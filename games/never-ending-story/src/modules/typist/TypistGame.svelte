@@ -581,8 +581,8 @@
       width: calc(100% - 28px);
       max-height: calc(100% - 28px);
       margin: auto;
-      background: rgba(247, 248, 250, 0.72);
-      backdrop-filter: blur(6px);
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: none;
       border-radius: 14px;
       padding: 18px 16px 16px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);

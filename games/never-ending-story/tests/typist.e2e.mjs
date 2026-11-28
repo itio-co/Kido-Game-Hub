@@ -113,7 +113,8 @@ async function assertBackgroundPortrait(page, where) {
     const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
     return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] == null ? 1 : +m[4] } : { raw: c };
   });
-  assert.ok(bg.a != null && bg.a > 0.35 && bg.a < 0.85, `${where}: quote panel should be translucent, got ${JSON.stringify(bg)}`);
+  assert.ok(bg.r >= 250 && bg.g >= 250 && bg.b >= 250, `${where}: quote panel should be white, got ${JSON.stringify(bg)}`);
+  assert.ok(bg.a != null && Math.abs(bg.a - 0.8) <= 0.05, `${where}: quote panel alpha should be ~80%, got ${JSON.stringify(bg)}`);
 }
 
 async function assertSideBySide(page, where) {
