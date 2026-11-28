@@ -1,0 +1,54 @@
+// Typist random-quote picker and a smoke check on the moved parser/catalog.
+import { pickRandomDrill, allDrills } from '../src/modules/typist/shuffle.ts';
+import { parseTypist } from '../src/modules/typist/sources/typParser.ts';
+import { MINI_TYP } from './fixtures/typistMini.ts';
+
+declare const process: { exitCode?: number };
+let failed = 0;
+let passed = 0;
+function test(name: string, fn: () => void): void {
+  try {
+    fn();
+    passed++;
+  } catch (e) {
+    failed++;
+    console.error(`FAIL ${name}: ${(e as Error).message}`);
+  }
+}
+function ok(c: boolean, msg: string): void {
+  if (!c) throw new Error(msg);
+}
+
+const lessons = parseTypist(MINI_TYP).lessons;
+test('mini typist file has drills in more than one lesson', () => {
+  ok(lessons.length >= 2, `lessons ${lessons.length}`);
+  ok(allDrills(lessons).length >= 3, `drills ${allDrills(lessons).length}`);
+});
+
+test('pickRandomDrill uses the full pool and can avoid the current drill', () => {
+  const all = allDrills(lessons);
+  const first = pickRandomDrill(lessons, { random: () => 0 });
+  ok(!!first && first.drill.id === all[0]!.drill.id, 'index 0');
+  const last = pickRandomDrill(lessons, { random: () => 0.999 });
+  ok(!!last && last.drill.id === all[all.length - 1]!.drill.id, 'last index');
+  const avoid = all[0]!.drill.id;
+  const ids = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    const got = pickRandomDrill(lessons, { avoid, random: () => (i + 0.5) / 40 });
+    ok(!!got && got.drill.id !== avoid, `avoid failed on ${got?.drill.id}`);
+    if (got) ids.add(got.drill.id);
+  }
+  ok(ids.size >= 2, `should cover more than one other drill, got ${[...ids]}`);
+});
+
+test('pickRandomDrill returns the only drill when avoid would empty the pool', () => {
+  const onlyDrill = allDrills(lessons)[0]!;
+  const one = [{ ...onlyDrill.lesson, drills: [onlyDrill.drill] }];
+  const only = onlyDrill.drill.id;
+  const got = pickRandomDrill(one, { avoid: only, random: () => 0.5 });
+  ok(!!got && got.drill.id === only, 'falls back to the only drill');
+  ok(pickRandomDrill([]) === null, 'empty lessons');
+});
+
+console.log(`typist: ${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;
