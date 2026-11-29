@@ -1,3 +1,4 @@
+import { assetUrl } from './assetUrl.ts';
 import * as THREE from 'three';
 
 /**
@@ -50,7 +51,6 @@ export type ShowcaseAsset = {
   orbit: { target: number; distance: number; height: number };
 };
 
-const BASE = import.meta.env.BASE_URL;
 
 /** Corners of the nightstand (assets-src/nightstand/blender/dims.json: W 61, D 40.5, H 55, top 6.6, legs 7.5 inset 0.9). */
 function nightstandKeyPoints(): { id: string; label: string; p: [number, number, number] }[] {
@@ -81,11 +81,11 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
     slug: 'player-room/nightstand',
     title: 'ตู้ข้างเตียง',
     variants: [
-      { id: 'lowpoly', label: 'Low-poly (เกม)', url: `${BASE}models/nightstand.glb`, flat: true },
-      { id: 'master', label: 'Master', url: `${BASE}models/nightstand-master.glb` },
+      { id: 'lowpoly', label: 'Low-poly (เกม)', url: assetUrl('models/nightstand.glb'), flat: true },
+      { id: 'master', label: 'Master', url: assetUrl('models/nightstand-master.glb') },
     ],
     ref: {
-      src: `${BASE}showcase/nightstand-ref.png`,
+      src: assetUrl('showcase/nightstand-ref.png'),
       width: 252,
       height: 284,
       /**
@@ -99,7 +99,7 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
         position: new THREE.Vector3(1.51665, 1.36477, 3.04096),
         quaternion: new THREE.Quaternion(-0.139571, 0.230806, 0.028608, 0.962512),
       },
-      mockup: { src: `${BASE}img/player-room-wide.jpg`, width: 720, height: 1280, crop: { x: 368, y: 540 } },
+      mockup: { src: assetUrl('img/player-room-wide.jpg'), width: 720, height: 1280, crop: { x: 368, y: 540 } },
       keyPoints: nightstandKeyPoints(),
       camParams: [61.02402536913852, 40.53803905099494, 6.575529655854545, 0.8650713919262639, 7.509763478210199],
     },
@@ -110,11 +110,11 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
     slug: 'flow/living-room/clock',
     title: 'นาฬิกาแขวน',
     variants: [
-      { id: 'lowpoly', label: 'Low-poly (เกม)', url: `${BASE}models/clock.glb`, flat: true },
-      { id: 'master', label: 'Master', url: `${BASE}models/clock-master.glb` },
+      { id: 'lowpoly', label: 'Low-poly (เกม)', url: assetUrl('models/clock.glb'), flat: true },
+      { id: 'master', label: 'Master', url: assetUrl('models/clock-master.glb') },
     ],
     ref: {
-      src: `${BASE}showcase/clock-ref.png`,
+      src: assetUrl('showcase/clock-ref.png'),
       width: 96,
       height: 108,
       // Approximate pose fitted to eight hand-picked rim corners, not a measured camera.
@@ -125,7 +125,7 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
         position: new THREE.Vector3(-0.526687510519, -0.034769209310, 1.064529187444),
         quaternion: new THREE.Quaternion(0.102343082966, -0.221152262947, 0.035609945211, 0.969200444575),
       },
-      mockup: { src: `${BASE}img/living-wide.jpg`, width: 720, height: 1280, crop: { x: 48, y: 108 } },
+      mockup: { src: assetUrl('img/living-wide.jpg'), width: 720, height: 1280, crop: { x: 48, y: 108 } },
       keyPoints: [
         { id: 'Rim01', label: 'มุมกรอบ 1', p: [-7.870057685, -2.050000000, 42.000000000] },
         { id: 'Rim02', label: 'มุมกรอบ 2', p: [7.870057685, -2.050000000, 42.000000000] },

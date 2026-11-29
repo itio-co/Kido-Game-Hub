@@ -677,7 +677,7 @@
     position: absolute;
     z-index: 5;
     right: 12px;
-    bottom: calc(var(--hud-btn-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
     height: 64px;
     min-width: 64px;
     padding: 0 16px 0 12px;
@@ -703,7 +703,7 @@
     position: absolute;
     z-index: 7;
     right: 12px;
-    bottom: calc(var(--hud-btn-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
     display: flex;
     gap: 8px;
     align-items: center;
@@ -739,7 +739,7 @@
     z-index: 5;
     left: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--hud-msg-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-msg-bottom) + var(--safe-bottom));
     width: max-content;
     max-width: min(78%, 320px);
     margin: 0;

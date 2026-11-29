@@ -324,11 +324,13 @@ async function asset(req: Request, env: Env, path: string): Promise<Response> {
   }
   if (!hit.value) return new Response('Not found', { status: 404 });
   const etag = `"${hit.metadata?.h ?? ''}"`;
-  const immutable = key.startsWith('/assets/');
+  const versioned = new URL(req.url).searchParams.has('v');
+  const htmlOrSw = key.endsWith('.html') || key.endsWith('sw.js');
+  const immutable = !htmlOrSw && (key.startsWith('/assets/') || versioned);
   const headers = {
     'content-type': hit.metadata?.ct ?? 'application/octet-stream',
     etag,
-    'cache-control': immutable ? 'public, max-age=31536000, immutable' : key.endsWith('.html') || key.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600',
+    'cache-control': immutable ? 'public, max-age=31536000, immutable' : htmlOrSw ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
   };
   if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });

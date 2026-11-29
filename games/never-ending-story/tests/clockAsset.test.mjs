@@ -23,8 +23,10 @@ const expected = [...asset.exports.partNodes].sort();
 
 // Vite supplies BASE_URL. Test the real registry with a non-root base, preserving
 // its Three.js constructors while stripping TS as a normal build would.
-const registrySource = (await read('src/lib/showcaseAssets.ts')).toString()
-  .replace('import.meta.env.BASE_URL',JSON.stringify('/nested/game/'));
+const assetUrlSource = (await read('src/lib/assetUrl.ts')).toString()
+  .replaceAll('import.meta.env.BASE_URL', JSON.stringify('/nested/game/'));
+const registrySource = assetUrlSource + '\n' + (await read('src/lib/showcaseAssets.ts')).toString()
+  .replace(/import \{ assetUrl \} from '\.\/assetUrl\.ts';\n/, '');
 const registryJs = ts.transpileModule(registrySource,{
   compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
 }).outputText.replace("from 'three'",`from '${import.meta.resolve('three')}'`);

@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { PlayerRoom } from '../lib/types';
   import { t } from '../lib/i18n';
+  import { imageUrl } from '../lib/imageUrl.ts';
+  import { containBox } from '../lib/roomFit.ts';
   import { KEEPSAKE_SHELF_ID, PHOTO_OVERLAY, isGrandpaPhoto, photoOnShelf as onShelf, type GrandpaPhotoState } from '../lib/decor';
   import { calendarLayers, type CalendarState } from '../lib/calendarDecor';
 
@@ -26,11 +29,29 @@
     showMarkers?: boolean;
   } = $props();
 
-  const backdropSrc = $derived(`${import.meta.env.BASE_URL}img/${room.backdrop}`);
-  const photoOverlaySrc = $derived(`${import.meta.env.BASE_URL}img/decor/${PHOTO_OVERLAY}`);
+  const backdropSrc = $derived(imageUrl(room.backdrop));
+  const photoOverlaySrc = $derived(imageUrl(`decor/${PHOTO_OVERLAY}`));
   const photoOnShelf = $derived(onShelf(decor, grandpaPhoto));
   const calendarLayer = $derived(calendarLayers(calendar));
-  const decorSrc = (file: string) => `${import.meta.env.BASE_URL}img/decor/${file}`;
+  const decorSrc = (file: string) => imageUrl(`decor/${file}`);
+
+  let frameEl = $state<HTMLDivElement | null>(null);
+  let frame = $state({ w: 390, h: 693 });
+  const box = $derived(containBox(frame.w, frame.h));
+
+  onMount(() => {
+    const el = frameEl;
+    if (!el) return;
+    const read = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) frame = { w, h };
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   function center(hotspot: (typeof room.hotspots)[number]) {
     const { left, top, width, height } = hotspot.screen;
@@ -44,45 +65,48 @@
   }
 </script>
 
-<div class="room">
-  <img class="backdrop" src={backdropSrc} alt={room.title} draggable="false" />
-  {#if calendarLayer.patch}
-    <img class="backdrop decor-overlay" data-layer="calendar-patch" src={decorSrc(calendarLayer.patch)} alt="" draggable="false" />
-  {/if}
-  {#if calendarLayer.design}
-    <img class="backdrop decor-overlay" data-layer="calendar-design" src={decorSrc(calendarLayer.design)} alt="" draggable="false" />
-  {/if}
-  {#if photoOnShelf}
-    <img class="backdrop decor-overlay" data-layer="grandpa-photo" src={photoOverlaySrc} alt="" draggable="false" />
-  {/if}
-  {#if showMarkers}
-    <button type="button" class="miss" aria-label="พื้นห้อง" onclick={() => onMiss()}></button>
-  {/if}
-  <div class="spots">
-    {#if showMarkers}
-      {#each room.hotspots as hotspot (hotspot.id)}
-        {@const at = center(hotspot)}
-        {@const filled = hotspot.kind === 'decor-slot' && !!decor[hotspot.id] && !(hotspot.id === KEEPSAKE_SHELF_ID && !photoOnShelf)}
-        <button
-          type="button"
-          class="spot"
-          class:decor={hotspot.kind === 'decor-slot' && !filled}
-          class:hint={hintId === hotspot.id}
-          class:below={at.y < 12}
-          style="left:{at.x}%;top:{at.y}%"
-          aria-label={hotspot.title}
-          aria-pressed={selectedId === hotspot.id}
-          onclick={(event) => {
-            event.stopPropagation();
-            onTap(hotspot.id);
-          }}
-        >
-          <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
-          {#if selectedId === hotspot.id}
-            <span class="pill">{slotLabel(hotspot, filled)}</span>
-          {/if}
-        </button>
-      {/each}
+<div class="room" bind:this={frameEl}>
+  <img class="room-bleed" src={backdropSrc} alt="" aria-hidden="true" draggable="false" />
+  <div class="room-art" style="left:{box.left}%;top:{box.top}%;width:{box.width}%;height:{box.height}%">
+    <img class="backdrop" src={backdropSrc} alt={room.title} draggable="false" />
+    {#if calendarLayer.patch}
+      <img class="backdrop decor-overlay" data-layer="calendar-patch" src={decorSrc(calendarLayer.patch)} alt="" draggable="false" />
     {/if}
+    {#if calendarLayer.design}
+      <img class="backdrop decor-overlay" data-layer="calendar-design" src={decorSrc(calendarLayer.design)} alt="" draggable="false" />
+    {/if}
+    {#if photoOnShelf}
+      <img class="backdrop decor-overlay" data-layer="grandpa-photo" src={photoOverlaySrc} alt="" draggable="false" />
+    {/if}
+    {#if showMarkers}
+      <button type="button" class="miss" aria-label="พื้นห้อง" onclick={() => onMiss()}></button>
+    {/if}
+    <div class="spots">
+      {#if showMarkers}
+        {#each room.hotspots as hotspot (hotspot.id)}
+          {@const at = center(hotspot)}
+          {@const filled = hotspot.kind === 'decor-slot' && !!decor[hotspot.id] && !(hotspot.id === KEEPSAKE_SHELF_ID && !photoOnShelf)}
+          <button
+            type="button"
+            class="spot"
+            class:decor={hotspot.kind === 'decor-slot' && !filled}
+            class:hint={hintId === hotspot.id}
+            class:below={at.y < 12}
+            style="left:{at.x}%;top:{at.y}%"
+            aria-label={hotspot.title}
+            aria-pressed={selectedId === hotspot.id}
+            onclick={(event) => {
+              event.stopPropagation();
+              onTap(hotspot.id);
+            }}
+          >
+            <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
+            {#if selectedId === hotspot.id}
+              <span class="pill">{slotLabel(hotspot, filled)}</span>
+            {/if}
+          </button>
+        {/each}
+      {/if}
+    </div>
   </div>
 </div>
