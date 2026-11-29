@@ -205,4 +205,6 @@
   .name .save:disabled { opacity: 0.5; }
   .share-priv { margin: 0 0 14px; }
   .share-priv .note { margin: 8px 0 0; }
+  /* Keep Close in document flow so it does not cover ดูเรื่องเปิดอีกครั้ง. */
+  :global(.sheet .close) { position: static; }
 </style>
