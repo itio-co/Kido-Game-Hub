@@ -64,4 +64,4 @@ core >=0.6.46, minigame-core ^1.3.0, typing ^1.0.3 (ใช้เอนจิน�
 
 รูปผู้เขียนที่ license ใช้ได้ รวมเครดิตไว้ใน `src/modules/typist/portraits/CREDITS.md`
 
-รูป stock ต่อหมวดเป็นภาพที่ license ให้ใช้ซ้ำได้ (เช่น CC0, CC BY, CC BY-SA จากคลังสาธารณะอย่าง Flickr / Wikimedia) รวมเครดิตช่างภาพ ใบอนุญาต และลิงก์ต้นทางไว้ครั้งเดียวใน `src/modules/typist/stock/CREDITS.md` และใน manifest ของแต่ละหมวดที่ `src/modules/typist/stock/catalog.json`
+รูป stock ต่อหมวดเป็นภาพถ่ายหรือศิลปะแนวคลาสสิก / นามธรรมที่เข้ากับธีมของหมวด (เช่น เฟืองสำหรับ Optimization, คอมพิวเตอร์วินเทจสำหรับ Older Legacy Languages) คัดจากคลังสาธารณสมบัติและสัญญาอนุญาตให้ใช้ซ้ำได้ เช่น Wikimedia Commons, The Met Open Access, Cleveland Museum of Art Open Access, NASA image library, และภาพถ่าย CC0 / CC BY / CC BY-SA จาก Openverse รวมเครดิตช่างภาพหรือศิลปิน ใบอนุญาต และลิงก์ต้นทางไว้ครั้งเดียวใน `src/modules/typist/stock/CREDITS.md` และใน manifest ของแต่ละหมวดที่ `src/modules/typist/stock/catalog.json`
