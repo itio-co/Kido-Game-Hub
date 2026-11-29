@@ -4,6 +4,7 @@
 
   type Node = {
     code: string;
+    roomCode?: string | null;
     parent: string | null;
     depth: number;
     module: string;
@@ -18,7 +19,7 @@
   type Tree = { root: string; nodes: Node[]; totals: { shares: number; visits: number; plays: number; newPlayers: number } };
 
   let query = $state('');
-  let roots = $state<{ code: string; name: string; module: string; created_at: number }[]>([]);
+  let roots = $state<{ code: string; roomCode?: string | null; room_code?: string | null; name: string; module: string; created_at: number }[]>([]);
   let tree = $state<Tree | null>(null);
   let error = $state('');
 
@@ -63,7 +64,7 @@
     <ul class="tree" data-testid="god-shares-tree">
       {#each tree.nodes as n (n.code)}
         <li style={`padding-left:${8 + n.depth * 18}px`}>
-          <div class="who"><b>{n.name}</b><span>{n.module} · {n.code}</span></div>
+          <div class="who"><b>{n.name}</b><span>{n.module} · {n.roomCode ?? n.code}</span></div>
           <div class="meta">{t('god.shares.row', { depth: n.depth, visits: n.visits, plays: n.plays, score: n.score })}{#if n.newPlayers} · {t('god.shares.new')}{/if}</div>
         </li>
       {/each}
@@ -74,7 +75,7 @@
         <li>
           <button type="button" data-testid="god-shares-root" data-code={r.code} onclick={() => void openRoot(r.code)}>
             <b>{r.name}</b>
-            <span>{r.module} · {r.code}</span>
+            <span>{r.module} · {r.roomCode ?? r.room_code ?? r.code}</span>
           </button>
         </li>
       {/each}

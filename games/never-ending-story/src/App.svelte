@@ -30,7 +30,7 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
-  import { LandingView, ShareSheet, shareCodeFromLocation } from './modules/share';
+  import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
   import { loadPlayerRoom } from './lib/loadRoom';
@@ -57,7 +57,7 @@
   let save = $state<SaveV1>(readSave());
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -623,6 +623,14 @@
     {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
       <button
         type="button"
+        class="join-chip"
+        data-testid="join-room-btn"
+        aria-label={t('share.room.chip')}
+        title={t('share.room.chip')}
+        onclick={() => (overlay = 'join-room')}
+      >{t('share.room.chip')}</button>
+      <button
+        type="button"
         class="streak-chip"
         class:lit={streakView.state === 'done'}
         class:cold={streakView.count === 0}
@@ -645,12 +653,23 @@
         onTextSize={setTextSize}
         onSound={setSound}
         onClose={() => (overlay = null)}
+        onJoinRoom={() => (overlay = 'join-room')}
         onReplayPrologue={() => { overlay = null; prologueKey += 1; showPrologue = true; }}
         showGod={godButtonVisible(godReady)}
         godOn={floatPrefs.on}
         onGodToggle={toggleGod}
       />
+    {:else if overlay === 'join-room'}
+      <JoinRoom
+        onClose={() => (overlay = null)}
+        onJoin={(code) => {
+          overlay = null;
+          landingCode = code;
+          history.pushState(null, '', shareUrlFor(code).replace(location.origin, '') || `${appBase()}/r/${code}`);
+        }}
+      />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
+
       <StreakPanel view={streakView} synced={!!streak} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
@@ -703,7 +722,22 @@
 </div>
 
 <style>
+  .join-chip {
+    position: absolute;
+    left: 12px;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 2px solid #39e0ff;
+    border-radius: 999px;
+    background: #06212f;
+    color: #39e0ff;
+    font: inherit;
+    font-weight: 800;
+  }
   .streak-chip {
+
     position: absolute;
     z-index: 5;
     right: 12px;

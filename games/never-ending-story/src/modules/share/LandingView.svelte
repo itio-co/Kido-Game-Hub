@@ -3,7 +3,8 @@
   import { t } from '../../lib/i18n';
   import { formatTime } from '../minigame-core';
   import BoardView from './BoardView.svelte';
-  import { beaconVisit, fetchBoard, fetchShare, startSharedPlay, type PublicShare } from './client';
+  import { beaconVisit, fetchBoard, fetchShare, shareUrlFor, startSharedPlay, type PublicShare } from './client';
+  import QrFrame from './QrFrame.svelte';
   import type { ShareBoard } from './board';
 
   let { code, onClose, onPlayed }: { code: string; onClose: () => void; onPlayed?: () => void } = $props();
@@ -44,11 +45,16 @@
     <p class="fine">{t('share.landing.loading')}</p>
   {:else}
     <header class="hero">
-      <p class="kicker">{t('share.landing.kicker')}</p>
+      <p class="kicker">{t('share.room.kicker')}</p>
       <h1 data-testid="share-landing-name">{data.name}</h1>
       <p class="score" data-testid="share-landing-score">{data.stats.score.toLocaleString()}</p>
       <p class="meta">{data.setting?.module ?? ''} · {data.setting?.level ?? ''} · {formatTime(data.stats.timeMs)}</p>
       <p class="did">{t('share.landing.challenge')}</p>
+      {#if data.roomCode}
+        <p class="code" data-testid="share-landing-room">{data.roomCode}</p>
+        <QrFrame value={shareUrlFor(data.roomCode)} size={128} />
+        <p class="fine">{t('share.room.scan')}</p>
+      {/if}
       <div class="chips">
         <span class="chip">{t('share.landing.exact')}</span>
       </div>
@@ -75,6 +81,17 @@
   .score { margin: 8px 0 0; font-size: 3rem; font-weight: 800; color: #ffcf4a; line-height: 1; }
   .meta, .did, .fine { color: #9ad8ea; }
   .did { margin: 12px 0; font-size: 1.05rem; }
+  .code {
+    display: inline-block;
+    margin: 0 0 10px;
+    padding: 4px 12px;
+    border: 1px solid #ffcf4a;
+    border-radius: 999px;
+    color: #ffcf4a;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    font-size: 1.05rem;
+  }
   .chips { display: flex; justify-content: center; gap: 8px; margin: 0 0 14px; }
   .chip { border: 1px solid #39e0ff; border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; color: #39e0ff; }
   .play {

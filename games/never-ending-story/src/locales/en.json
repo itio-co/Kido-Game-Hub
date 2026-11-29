@@ -809,5 +809,21 @@
   "god.shares.kpi.plays": "Plays",
   "god.shares.kpi.new": "New players",
   "god.shares.row": "Depth {depth} · visits {visits} · plays {plays} · {score} pts",
-  "god.shares.new": "New player"
+  "god.shares.new": "New player",
+  "share.room.sheetTitle": "Share this Challenge Room",
+  "share.room.sheetHint": "Send the 6-character code, or let a friend scan the QR",
+  "share.room.copyCode": "Copy code",
+  "share.room.system": "Share via app",
+  "share.room.joinTitle": "Join a Challenge Room",
+  "share.room.joinHint": "Enter the 6-character code your friend sent",
+  "share.room.join": "Join room",
+  "share.room.cancel": "Cancel",
+  "share.room.code": "Room code",
+  "share.room.joinNote": "Codes have no 0, O, 1, I or L. Or open the link they shared.",
+  "share.room.badCode": "The code must be 6 characters, with no 0, O, 1, I or L",
+  "share.room.missing": "This room was not found",
+  "share.room.scan": "Scan the QR or use the code to join the room",
+  "share.room.kicker": "Challenge Room",
+  "share.room.chip": "Join room",
+  "share.room.settings": "Join a Challenge Room"
 }

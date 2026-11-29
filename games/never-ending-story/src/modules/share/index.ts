@@ -1,6 +1,6 @@
 /** Public entry of the share module. */
 export { registerShareAdapter, getShareAdapter, parseShareSetting, displayShareName, seedFromContent, playHashFor, ANON_NAME, type ShareSettingV1, type ShareAdapter, type ShareStats } from './contract';
-export { CODE_RE, newShareCode, normalizeShareCode } from './codes';
+export { CODE_RE, ROOM_RE, ROOM_ALPHABET, newShareCode, newRoomCode, normalizeShareCode, normalizeRoomCode, normalizeAnyCode } from './codes';
 export { isCrawlerUa } from './crawlers';
 export {
   openShare, createShare, fetchShare, fetchBoard, beaconVisit, reportPlay, reportFinish,
@@ -12,6 +12,7 @@ export type { PublicShare, CreatedShare } from './client';
 export type { ShareBoard, BoardRow } from './board';
 export { default as ShareSheet } from './ShareSheet.svelte';
 export { default as LandingView } from './LandingView.svelte';
+export { default as JoinRoom } from './JoinRoom.svelte';
 export { default as BoardView } from './BoardView.svelte';
 export { default as SessionBoard } from './SessionBoard.svelte';
 export { default as GodShares } from './GodShares.svelte';

@@ -809,5 +809,21 @@
   "god.shares.kpi.plays": "เล่น",
   "god.shares.kpi.new": "ผู้เล่นใหม่",
   "god.shares.row": "ลึก {depth} · เข้าชม {visits} · เล่น {plays} · {score} คะแนน",
-  "god.shares.new": "ผู้เล่นใหม่"
+  "god.shares.new": "ผู้เล่นใหม่",
+  "share.room.sheetTitle": "แชร์ห้อง Challenge",
+  "share.room.sheetHint": "ส่งรหัส 6 ตัวให้เพื่อน หรือให้สแกน QR",
+  "share.room.copyCode": "คัดลอกรหัส",
+  "share.room.system": "แชร์ผ่านแอป",
+  "share.room.joinTitle": "เข้าห้อง Challenge",
+  "share.room.joinHint": "ใส่รหัส 6 ตัวที่เพื่อนส่งมา",
+  "share.room.join": "เข้าห้อง",
+  "share.room.cancel": "ยกเลิก",
+  "share.room.code": "รหัสห้อง",
+  "share.room.joinNote": "รหัสไม่มีตัว 0 O 1 I L · หรือเปิดลิงก์ที่เพื่อนแชร์",
+  "share.room.badCode": "รหัสต้องมี 6 ตัว และไม่มี 0 O 1 I L",
+  "share.room.missing": "ไม่พบห้องนี้",
+  "share.room.scan": "สแกน QR หรือใช้รหัสเพื่อเข้าห้อง",
+  "share.room.kicker": "ห้อง Challenge",
+  "share.room.chip": "เข้าห้อง",
+  "share.room.settings": "เข้าห้อง Challenge"
 }

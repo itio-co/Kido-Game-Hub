@@ -178,11 +178,13 @@ CREATE TABLE IF NOT EXISTS shares (
   module_version TEXT NOT NULL,
   setting_json TEXT NOT NULL,
   stats_json TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  room_code TEXT
 );
 CREATE INDEX IF NOT EXISTS shares_root ON shares (root_share_code, depth, created_at);
 CREATE INDEX IF NOT EXISTS shares_player ON shares (player_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS shares_session ON shares (session_id);
+CREATE UNIQUE INDEX IF NOT EXISTS shares_room_code ON shares (room_code);
 
 CREATE TABLE IF NOT EXISTS share_visits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

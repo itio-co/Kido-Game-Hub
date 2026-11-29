@@ -469,7 +469,7 @@ export default {
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       if (path === '/modules.json') return new Response('Not found', { status: 404 }); // admin-only via /api/god/modules
-      const sharePage = /^\/s\/([A-Za-z0-9]{10})(\/og\.png)?$/i.exec(path);
+      const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);
       if (sharePage) {
         const code = sharePage[1]!;
         if (sharePage[2]) return shareOgResponse(env, code);

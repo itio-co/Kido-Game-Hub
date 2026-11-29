@@ -1,6 +1,6 @@
-// 0.7.1 share API: create from a verified typist run, board Top 10, name opt-out, crawler visits,
+// 0.7.1 share API: create from a verified typist run, Challenge Room codes, board Top 10, name opt-out, crawler visits,
 // referral parent/root/depth, and an OG PNG actually rendered by the Worker.
-// Migration 008 is also applied to the post-0.7.0 (007) schema. Test-only tokens; never real secrets.
+// Migrations 008 and 009 are also applied to earlier schemas. Test-only tokens; never real secrets.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -37,7 +37,15 @@ function applySql(db, sql) {
 
 const SCHEMA = readFileSync('worker/schema.sql', 'utf8');
 const MIG008 = readFileSync('worker/migrations/008_share.sql', 'utf8');
-const KV = { async getWithMetadata() { return { value: null, metadata: null }; }, async get() { return null; }, async put() {}, async delete() {} };
+const MIG009 = readFileSync('worker/migrations/009_room_code.sql', 'utf8');
+const INDEX = new TextEncoder().encode('<!doctype html><html><head></head><body></body></html>');
+const KV = {
+  async getWithMetadata(key) {
+    if (key === '/index.html') return { value: INDEX, metadata: { ct: 'text/html; charset=utf-8', h: 'test' } };
+    return { value: null, metadata: null };
+  },
+  async get() { return null; }, async put() {}, async delete() {},
+};
 const envOf = (sqlite) => ({ DB: d1(sqlite), ASSETS_KV: KV, APP_BASE: '/never', GOD_ADMIN_PASSWORD: 'test-only-god-password' });
 const call = (env, path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), env);
 const page = (env, path, init = {}) => worker.fetch(new Request('https://games.itio.space/never' + path, init), env);
@@ -77,10 +85,26 @@ const setting = { schema: 1, module: 'typist', moduleVersion: '1.1.0', variant: 
     const sqlite = new DatabaseSync(':memory:');
     applySql(sqlite, pre);
     applySql(sqlite, MIG008);
+    applySql(sqlite, MIG009);
     const cols = sqlite.prepare('PRAGMA table_info(players)').all().map((c) => c.name);
     assert.ok(cols.includes('referred_by_share_code'));
     assert.ok(cols.includes('share_hide_name'));
     assert.ok(sqlite.prepare("SELECT name FROM sqlite_master WHERE name='shares'").get());
+  }
+}
+
+{
+  let pre008;
+  try {
+    pre008 = execFileSync('git', ['show', 'HEAD:games/never-ending-story/worker/schema.sql'], { encoding: 'utf8' });
+  } catch { pre008 = null; }
+  if (pre008 && pre008.includes('CREATE TABLE IF NOT EXISTS shares') && !pre008.includes('room_code')) {
+    const sqlite009 = new DatabaseSync(':memory:');
+    applySql(sqlite009, pre008);
+    applySql(sqlite009, MIG009);
+    const cols = sqlite009.prepare('PRAGMA table_info(shares)').all().map((c) => c.name);
+    assert.ok(cols.includes('room_code'));
+    assert.ok(sqlite009.prepare("SELECT name FROM sqlite_master WHERE name='shares_room_code'").get());
   }
 }
 
@@ -100,7 +124,11 @@ const share = await created.json();
 assert.equal(share.ok, true);
 assert.equal(share.depth, 0);
 assert.equal(share.code.length, 10);
+assert.equal(share.roomCode.length, 6);
+assert.match(share.roomCode, /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/);
+assert.equal(share.urlPath, `/r/${share.roomCode}`);
 const code = share.code;
+const room = share.roomCode;
 assert.equal(share.root, code);
 
 const got = await call(env, `/share/${code}`);
@@ -206,6 +234,27 @@ assert.equal(og.headers.get('content-type'), 'image/png');
 const bytes = new Uint8Array(await og.arrayBuffer());
 assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 assert.ok(bytes.length > 200);
+
+// Room code lookup: /r/ROOM, /s/ROOM, /s/10CHAR, and board via the room code
+const viaRoom = await call(env, `/share/${room}`);
+assert.equal(viaRoom.status, 200, await viaRoom.clone().text());
+assert.equal((await viaRoom.json()).roomCode, room);
+const viaSharePath = await call(env, `/share/${code}`);
+assert.equal((await viaSharePath.json()).code, code);
+const boardRoom = await call(env, `/share/${room}/board`, { headers: { authorization: `Bearer ${tokenA}` } });
+assert.equal(boardRoom.status, 200, await boardRoom.clone().text());
+assert.ok((await boardRoom.json()).me);
+const apiRoom = await call(env, `/room/${room}`);
+assert.equal(apiRoom.status, 200, await apiRoom.clone().text());
+const landingR = await page(env, `/r/${room}`);
+assert.equal(landingR.status, 200, await landingR.clone().text());
+const landingSRoom = await page(env, `/s/${room}`);
+assert.equal(landingSRoom.status, 200, await landingSRoom.clone().text());
+const landingSCode = await page(env, `/s/${code}`);
+assert.equal(landingSCode.status, 200, await landingSCode.clone().text());
+const ogRoom = await page(env, `/r/${room}/og.png`);
+assert.equal(ogRoom.status, 200, await ogRoom.clone().text());
+assert.equal(ogRoom.headers.get('content-type'), 'image/png');
 
 // first-touch referred_by
 const prefs = await (await call(env, '/players/me/share-prefs', { headers: { authorization: `Bearer ${tokenB}` } })).json();

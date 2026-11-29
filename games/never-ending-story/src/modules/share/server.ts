@@ -2,7 +2,7 @@
  * Worker handlers for share links, visit/play/finish conversions, the session board,
  * OG images, and the god-admin tree list.
  */
-import { CODE_RE, newShareCode, normalizeShareCode } from './codes';
+import { newShareCode, newRoomCode, normalizeShareCode, normalizeRoomCode, normalizeAnyCode, ROOM_RE } from './codes';
 import { isCrawlerUa } from './crawlers';
 import { displayShareName, parseShareSetting, type ShareSettingV1, type ShareStats } from './contract';
 import { shareBoard } from './board';
@@ -73,10 +73,36 @@ type ShareRow = {
   setting_json: string;
   stats_json: string;
   created_at: number;
+  room_code: string | null;
 };
 
-async function loadShare(env: ShareEnv, code: string): Promise<ShareRow | null> {
-  return env.DB.prepare('SELECT * FROM shares WHERE code=?').bind(code).first<ShareRow>();
+async function loadShare(env: ShareEnv, raw: string): Promise<ShareRow | null> {
+  const room = normalizeRoomCode(raw);
+  if (room) {
+    const byRoom = await env.DB.prepare('SELECT * FROM shares WHERE room_code=?').bind(room).first<ShareRow>();
+    if (byRoom) return byRoom;
+  }
+  const share = normalizeShareCode(raw);
+  if (share) return env.DB.prepare('SELECT * FROM shares WHERE code=?').bind(share).first<ShareRow>();
+  return null;
+}
+
+async function allocRoomCode(env: ShareEnv): Promise<string> {
+  for (let i = 0; i < 8; i++) {
+    const room = newRoomCode();
+    const clash = await env.DB.prepare('SELECT 1 FROM shares WHERE room_code=?').bind(room).first();
+    if (!clash) return room;
+  }
+  return newRoomCode();
+}
+
+async function ensureRoomCode(env: ShareEnv, row: ShareRow): Promise<string> {
+  if (row.room_code && ROOM_RE.test(row.room_code)) return row.room_code;
+  const room = await allocRoomCode(env);
+  await env.DB.prepare("UPDATE shares SET room_code=? WHERE code=? AND (room_code IS NULL OR room_code='')").bind(room, row.code).run();
+  const fresh = await env.DB.prepare('SELECT room_code FROM shares WHERE code=?').bind(row.code).first<{ room_code: string | null }>();
+  row.room_code = fresh?.room_code ?? room;
+  return row.room_code;
 }
 
 function statsOf(row: ShareRow): ShareStats {
@@ -90,9 +116,11 @@ function settingOf(row: ShareRow): ShareSettingV1 | null {
 async function publicShare(env: ShareEnv, row: ShareRow, visitNonce?: string) {
   const player = await env.DB.prepare('SELECT nickname, share_hide_name FROM players WHERE playerId=?').bind(row.player_id).first<{ nickname: string | null; share_hide_name: number | null }>();
   const setting = settingOf(row);
+  const roomCode = await ensureRoomCode(env, row);
   return {
     ok: true,
     code: row.code,
+    roomCode,
     root: row.root_share_code,
     depth: row.depth,
     name: displayShareName(player?.nickname, player?.share_hide_name),
@@ -138,7 +166,7 @@ async function createShare(req: Request, env: ShareEnv): Promise<Response> {
   if (run.playerId !== pid) return err(403, 'not your run');
 
   let parent: ShareRow | null = null;
-  const parentCode = typeof b.parentCode === 'string' ? normalizeShareCode(b.parentCode) : null;
+  const parentCode = typeof b.parentCode === 'string' ? normalizeAnyCode(b.parentCode) : null;
   if (parentCode) {
     parent = await loadShare(env, parentCode);
     if (!parent) return err(400, 'bad parent');
@@ -160,17 +188,18 @@ async function createShare(req: Request, env: ShareEnv): Promise<Response> {
     if (!clash) break;
     code = newShareCode();
   }
+  const roomCode = await allocRoomCode(env);
   const root = parent ? parent.root_share_code : code;
   const depth = parent ? parent.depth + 1 : 0;
   try {
     await env.DB.prepare(
-      `INSERT INTO shares (code, player_id, session_id, parent_share_code, root_share_code, depth, module, module_version, setting_json, stats_json, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(code, pid, sessionId, parent?.code ?? null, root, depth, setting.module, setting.moduleVersion, JSON.stringify(setting), JSON.stringify(stats), now).run();
+      `INSERT INTO shares (code, player_id, session_id, parent_share_code, root_share_code, depth, module, module_version, setting_json, stats_json, created_at, room_code)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).bind(code, pid, sessionId, parent?.code ?? null, root, depth, setting.module, setting.moduleVersion, JSON.stringify(setting), JSON.stringify(stats), now, roomCode).run();
   } catch {
     return err(409, 'code clash');
   }
-  return json({ ok: true, code, urlPath: `/s/${code}`, root, depth });
+  return json({ ok: true, code, roomCode, urlPath: `/r/${roomCode}`, sharePath: `/s/${code}`, root, depth });
 }
 
 async function getShare(req: Request, env: ShareEnv, code: string): Promise<Response> {
@@ -190,13 +219,14 @@ async function visitShare(req: Request, env: ShareEnv, code: string): Promise<Re
   const pid = await playerFromToken(env, req);
   const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || '';
   const ipHash = ip ? await sha256Hex(ip) : null;
+  const shareCode = row.code;
   await env.DB.prepare(
     'INSERT INTO share_visits (share_code, player_id, ip_hash, user_agent, created_at) VALUES (?,?,?,?,?)',
-  ).bind(code, pid, ipHash, String(req.headers.get('user-agent') ?? '').slice(0, 200), now).run();
+  ).bind(shareCode, pid, ipHash, String(req.headers.get('user-agent') ?? '').slice(0, 200), now).run();
   await env.DB.prepare(
     'INSERT INTO share_conversions (share_code, player_id, kind, session_id, created_at) VALUES (?,?,?,?,?)',
-  ).bind(code, pid, 'visit', null, now).run();
-  if (pid) await maybeFirstTouch(env, pid, code);
+  ).bind(shareCode, pid, 'visit', null, now).run();
+  if (pid) await maybeFirstTouch(env, pid, shareCode);
   return json({ ok: true, counted: true });
 }
 
@@ -211,16 +241,17 @@ async function playShare(req: Request, env: ShareEnv, code: string): Promise<Res
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
   const now = Date.now();
+  const shareCode = row.code;
   await env.DB.prepare(
     'INSERT INTO share_conversions (share_code, player_id, kind, session_id, created_at) VALUES (?,?,?,?,?)',
-  ).bind(code, pid, 'play', null, now).run();
+  ).bind(shareCode, pid, 'play', null, now).run();
   if (pid) {
-    await maybeFirstTouch(env, pid, code);
+    await maybeFirstTouch(env, pid, shareCode);
     const p = await env.DB.prepare('SELECT created_at FROM players WHERE playerId=?').bind(pid).first<{ created_at: number }>();
     if (p && now - p.created_at < 10 * 60_000) {
       await env.DB.prepare(
         'INSERT INTO share_conversions (share_code, player_id, kind, session_id, created_at) VALUES (?,?,?,?,?)',
-      ).bind(code, pid, 'new_player', null, now).run();
+      ).bind(shareCode, pid, 'new_player', null, now).run();
     }
   }
   return json({ ok: true });
@@ -238,13 +269,15 @@ async function finishShare(req: Request, env: ShareEnv, code: string): Promise<R
   if (!run || run.playerId !== pid) return err(404, 'run not found');
   await env.DB.prepare(
     'INSERT INTO share_conversions (share_code, player_id, kind, session_id, created_at) VALUES (?,?,?,?,?)',
-  ).bind(code, pid, 'finish', sessionId, Date.now()).run();
+  ).bind(row.code, pid, 'finish', sessionId, Date.now()).run();
   return json({ ok: true });
 }
 
 async function getBoard(req: Request, env: ShareEnv, code: string): Promise<Response> {
+  const row = await loadShare(env, code);
+  if (!row) return err(404, 'not found');
   const me = await playerFromToken(env, req);
-  const board = await shareBoard(env.DB, code, me);
+  const board = await shareBoard(env.DB, row.code, me);
   if (!board) return err(404, 'not found');
   return json({ ok: true, ...board });
 }
@@ -277,13 +310,15 @@ export async function shareLandingHtml(baseHtml: string, env: ShareEnv, req: Req
   const player = await env.DB.prepare('SELECT nickname, share_hide_name FROM players WHERE playerId=?').bind(row.player_id).first<{ nickname: string | null; share_hide_name: number | null }>();
   const input = { name: player?.nickname ?? '', hideName: !!player?.share_hide_name, stats: statsOf(row), setting };
   const origin = new URL(req.url).origin;
-  const img = `${origin}${base}/s/${code}/og.png`;
+  const room = await ensureRoomCode(env, row);
+  const img = `${origin}${base}/r/${room}/og.png`;
+  const page = `${origin}${base}/r/${room}`;
   const tags = [
     `<meta property="og:title" content="${esc(ogTitle(input))}">`,
     `<meta property="og:description" content="${esc(ogDescription(input))}">`,
     `<meta property="og:image" content="${esc(img)}">`,
     `<meta property="og:type" content="website">`,
-    `<meta property="og:url" content="${esc(origin + base + '/s/' + code)}">`,
+    `<meta property="og:url" content="${esc(page)}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta name="twitter:title" content="${esc(ogTitle(input))}">`,
     `<meta name="twitter:description" content="${esc(ogDescription(input))}">`,
@@ -301,10 +336,11 @@ function esc(s: string): string {
 export async function shareApi(req: Request, env: ShareEnv, path: string): Promise<Response | null> {
   if (path === '/shares' && req.method === 'POST') return createShare(req, env);
 
-  let m = /^\/share\/([A-Za-z0-9]{10})(?:\/(visit|play|finish|board|og\.png))?$/.exec(path)
-    ?? /^\/shares\/([A-Za-z0-9]{10})(?:\/(visit|play|finish|board|og\.png))?$/.exec(path);
+  let m = /^\/share\/([A-Za-z0-9]{6,10})(?:\/(visit|play|finish|board|og\.png))?$/.exec(path)
+    ?? /^\/shares\/([A-Za-z0-9]{6,10})(?:\/(visit|play|finish|board|og\.png))?$/.exec(path)
+    ?? /^\/room\/([A-Za-z0-9]{6})(?:\/(visit|play|finish|board|og\.png))?$/.exec(path);
   if (!m) return null;
-  const code = normalizeShareCode(m[1]);
+  const code = normalizeAnyCode(m[1]);
   if (!code) return err(400, 'bad code');
   const rest = m[2] ?? '';
   if (!rest && req.method === 'GET') return getShare(req, env, code);
@@ -327,11 +363,11 @@ export async function readSharePrefs(env: ShareEnv, playerId: string): Promise<{
 }
 
 export async function setReferredByOnRegister(env: ShareEnv, playerId: string, raw: unknown): Promise<void> {
-  const code = typeof raw === 'string' ? normalizeShareCode(raw) : null;
+  const code = typeof raw === 'string' ? normalizeAnyCode(raw) : null;
   if (!code) return;
   const share = await loadShare(env, code);
   if (!share) return;
-  await maybeFirstTouch(env, playerId, code);
+  await maybeFirstTouch(env, playerId, share.code);
 }
 
 /** Indented referral tree for god admin (super_god). */
@@ -341,32 +377,33 @@ export async function shareGodApi(req: Request, env: ShareEnv, path: string): Pr
     const q = (u.searchParams.get('q') ?? '').trim();
     const root = u.searchParams.get('root');
     if (root) {
-      const code = normalizeShareCode(root);
+      const code = normalizeAnyCode(root);
       if (!code) return err(400, 'bad code');
       return json({ ok: true, ...(await treeList(env, code)) });
     }
     const like = q ? `%${q.replace(/[%_]/g, '')}%` : null;
     const { results } = like
       ? await env.DB.prepare(
-          `SELECT s.code, s.player_id, s.module, s.depth, s.root_share_code, s.created_at, p.nickname, p.share_hide_name
+          `SELECT s.code, s.room_code, s.player_id, s.module, s.depth, s.root_share_code, s.created_at, p.nickname, p.share_hide_name
            FROM shares s LEFT JOIN players p ON p.playerId=s.player_id
-           WHERE s.code LIKE ? OR s.player_id LIKE ? OR IFNULL(p.nickname,'') LIKE ?
+           WHERE s.code LIKE ? OR IFNULL(s.room_code,'') LIKE ? OR s.player_id LIKE ? OR IFNULL(p.nickname,'') LIKE ?
            ORDER BY s.created_at DESC LIMIT 100`,
-        ).bind(like, like, like).all()
+        ).bind(like, like, like, like).all()
       : await env.DB.prepare(
-          `SELECT s.code, s.player_id, s.module, s.depth, s.root_share_code, s.created_at, p.nickname, p.share_hide_name
+          `SELECT s.code, s.room_code, s.player_id, s.module, s.depth, s.root_share_code, s.created_at, p.nickname, p.share_hide_name
            FROM shares s LEFT JOIN players p ON p.playerId=s.player_id
            WHERE s.depth=0 ORDER BY s.created_at DESC LIMIT 50`,
         ).all();
     const rows = (results ?? []).map((r: Record<string, unknown>) => ({
       ...r,
+      roomCode: r.room_code ?? null,
       name: displayShareName(r.nickname as string, r.share_hide_name as number),
     }));
     return json({ ok: true, rows });
   }
-  const m = /^\/shares\/([A-Za-z0-9]{10})$/.exec(path);
+  const m = /^\/shares\/([A-Za-z0-9]{6,10})$/.exec(path);
   if (m && req.method === 'GET') {
-    const code = normalizeShareCode(m[1]);
+    const code = normalizeAnyCode(m[1]);
     if (!code) return err(400, 'bad code');
     const tree = await treeList(env, code);
     if (!tree) return err(404, 'not found');
@@ -380,7 +417,7 @@ async function treeList(env: ShareEnv, code: string) {
   if (!rootRow) return null;
   const root = rootRow.root_share_code;
   const { results } = await env.DB.prepare(
-    `SELECT s.code, s.player_id, s.module, s.depth, s.parent_share_code, s.root_share_code, s.created_at, s.stats_json,
+    `SELECT s.code, s.room_code, s.player_id, s.module, s.depth, s.parent_share_code, s.root_share_code, s.created_at, s.stats_json,
             p.nickname, p.share_hide_name
      FROM shares s LEFT JOIN players p ON p.playerId=s.player_id
      WHERE s.root_share_code=? ORDER BY s.depth ASC, s.created_at ASC`,
@@ -401,6 +438,7 @@ async function treeList(env: ShareEnv, code: string) {
     const t = tally.get(String(r.code)) ?? {};
     return {
       code: r.code,
+      roomCode: r.room_code ?? null,
       parent: r.parent_share_code,
       depth: r.depth,
       module: r.module,

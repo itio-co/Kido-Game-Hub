@@ -57,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   // LINE login return carries a one-time ?code=: network only, never stored in the cache.
   if (file === 'callback') return;
   // Share landing and OG image: always network, never cached (referral + preview).
-  if (url.pathname.includes('/s/')) return;
+  if (url.pathname.includes('/s/') || url.pathname.includes('/r/')) return;
   // HTML / navigations: network-first so a new deploy shows immediately; cache is the offline fallback.
   if (request.mode === 'navigate' || file === '' || file.endsWith('.html')) {
     event.respondWith(networkFirst(request));
