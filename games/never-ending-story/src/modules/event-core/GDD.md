@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | event-core |
-| เวอร์ชัน | 1.2.14 |
+| เวอร์ชัน | 1.2.16 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/design/story-pack-format-th.md` |
 
@@ -60,7 +60,7 @@ story pack JSON รูปใน `public/img/` แพ็ก event-01 กำหน
 `eventProgressBody` ให้ `{ status, progress: { evidence, solved, deduced, reward, posterShown, endingSeen, seen, mapUnlocked } }` ตาราง `player_events` ไม่เปลี่ยน `mapUnlocked` เป็นจริงเมื่อเซฟมีหลักฐานที่จิ๊กซอว์ใช้ปลดปุ่ม
 
 ## 11. Dependencies + เวอร์ชัน
-core >=0.6.24, minigame-core ^1.1.0, crossword, jigsaw, slide ^1.0.0, stirfry ^1.1.0 (สมุดคดีอ่านสถิติผัด), piano ^1.0.0 (การ์ดฝึกเล่นอ่านดาวเปียโน), typing ^1.0.0 (การ์ดฝึกเล่นอ่านดาวพิมพ์ดีด)
+core >=0.6.24, minigame-core ^1.1.0, crossword, jigsaw, slide ^1.0.0, stirfry ^1.1.0 (สมุดคดีอ่านสถิติผัด), piano ^1.0.0 (การ์ดฝึกเล่นอ่านดาวเปียโน), typing ^1.0.0 (การ์ดฝึกเล่นอ่านดาวพิมพ์ดีด), typist ^1.0.0 (การ์ดฝึกเล่นอ่านดาวคำคมโปรแกรมมิ่ง)
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - **[backlog]** ย้ายข้อความไทยที่ยังฝังใน FlowView เข้า locales
@@ -69,6 +69,7 @@ core >=0.6.24, minigame-core ^1.1.0, crossword, jigsaw, slide ^1.0.0, stirfry ^1
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.2.16 | 0.6.46 | การ์ดฝึกเล่นรองรับเกม `typist` (เปิดเส้นทาง `#/play/typist` สุ่มคำคมทันที) การ์ดแสดงดาวที่สะสม และ `FLOW_DATA_REV` เป็น 0.6.46 |
 | 1.2.15 | 0.6.42 | การ์ดฝึกเล่นรองรับเกม `typing` (เปิดเส้นทาง `#/play/typing`) การ์ดแสดงดาวรวมของพิมพ์ดีด |
 | 1.2.14 | 0.6.41 | การ์ดฝึกเล่นรองรับเกม `piano` (เปิดเส้นทาง `#/play/piano` เหมือนผัดกับย่า) การ์ดแสดงดาวรวมของเปียโน |
 | 1.2.13 | 0.6.39 | ชนะมินิเกมในคดีหรือฝึกเล่น (ตอนขึ้นไดอะล็อกผลชนะ) แล้วเรียก `reportWin` ของ minigame-core เพื่อนับบอร์ดสตรีค |

@@ -4,11 +4,11 @@ import { accuracy, cellMark, cellsOf, correctChars, createState, elapsedMs, eras
 import { exerciseCount, exerciseFor, SETS, setById } from '../src/modules/typing/content.ts';
 import { TYPING_DIFFICULTIES, TYPING_RULESETS, TYPING_VERSION, typingRuleset } from '../src/modules/typing/ruleset.ts';
 import { defaultPrefs, parsePrefs } from '../src/modules/typing/store.ts';
-import { normalizeForTyping, parseTypist, tokenize } from '../src/modules/typing/sources/typParser.ts';
-import { createTypTextSource, createTypUrlSource, quotesSource, SourceError, TYPIST_QUOTES_URL, TYPIST_SOURCES } from '../src/modules/typing/sources/typist.ts';
-import { SAMPLE_TYP } from '../src/modules/typing/sources/sample.ts';
-import { authorFromInstruction, buildQuoteCard, looksLikePersonName, wrapQuote } from '../src/modules/typing/quote.ts';
-import { findPortrait, initialsOf, portraitCatalog } from '../src/modules/typing/portrait.ts';
+import { normalizeForTyping, parseTypist, tokenize } from '../src/modules/typist/sources/typParser.ts';
+import { createTypTextSource, createTypUrlSource, quotesSource, SourceError, TYPIST_QUOTES_URL, TYPIST_SOURCES } from '../src/modules/typist/sources/typist.ts';
+import { SAMPLE_TYP } from '../src/modules/typist/sources/sample.ts';
+import { authorFromInstruction, buildQuoteCard, cardForDrill, looksLikePersonName, wrapQuote } from '../src/modules/typist/quote.ts';
+import { findPortrait, initialsOf, portraitCatalog } from '../src/modules/typist/portrait.ts';
 import { MINI_TYP } from './fixtures/typistMini.ts';
 
 declare const process: { exitCode?: number; env: Record<string, string | undefined> };
@@ -165,10 +165,10 @@ test('built-in sets: four sets, cycling exercises, Thai set reads locale keys', 
 
 test('prefs: defaults, validation, plays counter', () => {
   const d = defaultPrefs();
-  ok(d.difficulty === 'easy' && d.set === 'home' && d.source === TYPIST_SOURCES[0].id, 'defaults');
+  ok(d.difficulty === 'easy' && d.set === 'home' && !('source' in d), 'defaults');
   ok(JSON.stringify(parsePrefs(null)) === JSON.stringify(d) && JSON.stringify(parsePrefs('{nope')) === JSON.stringify(d), 'bad input');
   const p = parsePrefs(JSON.stringify({ difficulty: 'hard', set: 'thai', source: 'sample', plays: { thai: 2, home: -1, x: 4 } }));
-  ok(p.difficulty === 'hard' && p.set === 'thai' && p.source === 'sample' && p.plays.thai === 2 && p.plays.home === undefined, 'valid prefs kept, junk dropped');
+  ok(p.difficulty === 'hard' && p.set === 'thai' && !('source' in p) && p.plays.thai === 2 && p.plays.home === undefined, 'valid prefs kept, typist source ignored, junk dropped');
   ok(parsePrefs(JSON.stringify({ difficulty: 'insane', set: 'zzz', source: 'zzz' })).set === 'home', 'unknown values fall back');
 });
 
@@ -219,10 +219,11 @@ test('parseTypist: drill ids are unique and safe for best-score keys', () => {
   ok(ids.every((id) => /^[A-Za-z0-9_-]+$/.test(id)), `safe ${ids}`);
 });
 
-test('bundled sample parses into two lessons with both drill kinds and an intro', () => {
+test('bundled sample parses into two lessons of typable quote cards with both drill kinds and an intro', () => {
   const r = parseTypist(SAMPLE_TYP);
   ok(r.lessons.length === 2 && r.title === 'Sample course', 'two lessons');
   ok(r.lessons[0].intro.length > 20 && r.lessons.flatMap((l) => l.drills).some((d) => d.kind === 'drill') && r.lessons.flatMap((l) => l.drills).some((d) => d.kind === 'speed'), 'kinds and intro');
+  ok(r.lessons.flatMap((l) => l.drills).every((d) => cardForDrill(d)), 'every sample drill is a quote card');
   ok(r.lessons.flatMap((l) => l.drills).every((d) => /^[\x20-\x7e]+$/.test(d.text)), 'typable text');
   ok(r.warnings.length === 0, `no warnings: ${r.warnings}`);
 });

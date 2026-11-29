@@ -7,7 +7,7 @@
   const initials = $derived(initialsOf(author));
 </script>
 
-<div class="port" data-testid="typing-portrait" data-author={author} data-kind={entry ? 'photo' : 'silhouette'} data-qid={entry?.qid ?? ''}>
+<div class="port" data-testid="typist-portrait" data-author={author} data-kind={entry ? 'photo' : 'silhouette'} data-qid={entry?.qid ?? ''}>
   {#if entry}
     <img class="photo" src={portraitSrc(entry.file)} alt="" width="400" height="500" />
   {:else}

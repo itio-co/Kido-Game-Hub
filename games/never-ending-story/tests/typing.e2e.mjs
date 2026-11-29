@@ -100,91 +100,6 @@ const PHONE = { width: 740, height: 360 };
 let step = 0;
 const ok = (msg) => console.log(`ok ${++step} ${msg}`);
 
-/** Open a typist drill whose label contains `name`. */
-async function openAuthorDrill(page, name, useTap = false) {
-  const go = async (loc) => (useTap ? loc.tap() : loc.click());
-  if (await page.locator('[data-testid="typing-typist"]').count()) await go(q(page, 'typing-typist'));
-  await page.waitForSelector('[data-testid="typing-lessons"]', { timeout: 15000 });
-  const lessons = page.locator('[data-testid^="typing-lesson-"]');
-  const n = await lessons.count();
-  for (let i = 0; i < n; i++) {
-    await go(lessons.nth(i));
-    const drill = page.locator('[data-testid^="typing-drill-"]').filter({ hasText: name }).first();
-    if (await drill.count()) {
-      await go(drill);
-      await page.waitForSelector('[data-testid="typing-quote-card"]');
-      return;
-    }
-  }
-  throw new Error('no typist drill for ' + name);
-}
-
-async function typableText(page) {
-  return (await page.locator('[data-testid="typing-text"] .ch').allTextContents()).join('').replaceAll(' ', ' ');
-}
-
-/** Portrait <img> must be under the app base (not a root-absolute /img/...) and actually decode. */
-async function assertPortraitLoaded(page, author) {
-  const img = page.locator('[data-testid="typing-portrait"] img');
-  await img.waitFor({ state: 'visible', timeout: 10000 });
-  const src = await img.getAttribute('src');
-  assert.ok(src, `${author}: missing portrait src`);
-  assert.ok(!src.startsWith('/img/'), `${author}: portrait src is root-absolute ${src}`);
-  const abs = new URL(src, page.url());
-  const basePath = new URL(BASE).pathname.endsWith('/') ? new URL(BASE).pathname : new URL(BASE).pathname + '/';
-  const expectedPrefix = basePath + 'img/typing/portraits/';
-  assert.ok(
-    abs.pathname.startsWith(expectedPrefix),
-    `${author}: resolved path ${abs.pathname} should start with ${expectedPrefix} (src=${src})`,
-  );
-  await img.evaluate((el) => (el.complete ? null : new Promise((resolve, reject) => {
-    el.addEventListener('load', resolve, { once: true });
-    el.addEventListener('error', () => reject(new Error('portrait image error ' + el.src)), { once: true });
-  })));
-  const naturalWidth = await img.evaluate((el) => el.naturalWidth);
-  assert.ok(naturalWidth > 0, `${author}: portrait did not load (naturalWidth=${naturalWidth}, src=${src}, resolved=${abs.href})`);
-}
-
-async function assertSideBySide(page, where) {
-  const card = await q(page, 'typing-quote-card').boundingBox();
-  const quote = await q(page, 'typing-quote').boundingBox();
-  const port = await q(page, 'typing-portrait').boundingBox();
-  assert.ok(quote && port && card, `${where}: quote and portrait visible`);
-  assert.ok(port.x >= quote.x + quote.width - 8, `${where}: portrait should sit to the right of the quote ${JSON.stringify({ quote, port })}`);
-  assert.ok(port.height >= card.height * 0.9, `${where}: portrait fills the card height ${JSON.stringify({ card, port })}`);
-  const ratio = port.width / card.width;
-  assert.ok(ratio >= 0.28 && ratio <= 0.48, `${where}: portrait should be ~35-40% of the card width, got ${ratio.toFixed(2)} ${JSON.stringify({ card, port })}`);
-}
-
-
-async function assertBackgroundPortrait(page, where) {
-  const card = await q(page, 'typing-quote-card').boundingBox();
-  const panel = await q(page, 'typing-text').boundingBox();
-  const port = await q(page, 'typing-portrait').boundingBox();
-  assert.ok(panel && port && card, `${where}: quote panel and portrait visible`);
-  assert.ok(Math.abs(port.x - card.x) <= 2 && Math.abs(port.width - card.width) <= 4, `${where}: portrait should span the card width ${JSON.stringify({ card, port })}`);
-  assert.ok(port.height >= card.height * 0.9, `${where}: portrait should fill the card height ${JSON.stringify({ card, port })}`);
-  assert.ok(panel.y >= port.y - 1 && panel.y + panel.height <= port.y + port.height + 4, `${where}: quote panel should sit over the portrait ${JSON.stringify({ panel, port })}`);
-  const title = await page.locator('.ttl').boundingBox();
-  const stat = await page.locator('.stat').boundingBox();
-  assert.ok(title && stat && stat.y >= title.y + title.height - 2, `${where}: HUD should sit on its own row under the title ${JSON.stringify({ title, stat })}`);
-}
-
-/** The current caret character must stay inside the visible viewport, below the header and above the footer. */
-async function assertCaretInView(page, where) {
-  const cur = page.locator('[data-testid="typing-text"] .ch.cursor').first();
-  await cur.waitFor({ state: 'visible' });
-  const box = await cur.boundingBox();
-  const header = await page.locator('.top').boundingBox();
-  const foot = await page.locator('.foot').boundingBox();
-  const vp = page.viewportSize();
-  assert.ok(box && vp, `${where}: caret and viewport`);
-  assert.ok(box.y >= 0 && box.y + box.height <= vp.height, `${where}: caret outside viewport ${JSON.stringify({ box, vp })}`);
-  assert.ok(box.x >= 0 && box.x + box.width <= vp.width, `${where}: caret outside viewport x ${JSON.stringify({ box, vp })}`);
-  if (header) assert.ok(box.y + 0.5 >= header.y + header.height, `${where}: caret is under the header ${JSON.stringify({ box, header })}`);
-  if (foot) assert.ok(box.y + box.height <= foot.y + 0.5, `${where}: caret is under the footer ${JSON.stringify({ box, foot })}`);
-}
-
 // ---- 1. menu + practice card data ----
 {
   const { ctx, page, errors } = await open('#/play/typing', { viewport: DESKTOP });
@@ -327,105 +242,6 @@ async function assertCaretInView(page, where) {
   ok('Thai set: text from locale, marks grouped, finishes');
 }
 
-// ---- 6. Typist lessons: online file ----
-{
-  const { ctx, page, errors, requests } = await open('#/play/typing', { viewport: DESKTOP });
-  await q(page, 'typing-typist').click();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  assert.equal(await root(page, 'data-screen'), 'typist');
-  assert.equal(await root(page, 'data-load'), 'ready');
-  assert.deepEqual(requests, [REMOTE], 'fetched the course file once');
-  const lessons = await page.locator('[data-testid^="typing-lesson-"]').count();
-  if (real) assert.equal(lessons, 25, 'real course has 25 lessons');
-  else assert.equal(lessons, 2);
-  assert.match((await text(page, 'typing-credit')) ?? '', /raw\.githubusercontent\.com\/rawitat\/gtypist_lessons/);
-  const first = real ? 'GENERAL' : 'ALPHA';
-  await q(page, `typing-lesson-${first}`).click();
-  const drills = await page.locator('[data-testid^="typing-drill-"]').count();
-  assert.ok(drills >= 2, 'drills listed');
-  await shot(page, '05-typist-lessons-desktop.png');
-  const drillId = real ? 'G_3' : 'A_1';
-  await q(page, `typing-drill-${drillId}`).click();
-  assert.equal(await root(page, 'data-screen'), 'play');
-  assert.equal(await root(page, 'data-card'), 'quote');
-  assert.equal(await root(page, 'data-author'), real ? 'Olin Shivers' : 'Ada Lovelace');
-  assert.equal(await page.locator('[data-testid="typing-instruction"]').count(), 0, 'instruction is not shown on the quote card (it is not typable)');
-  assert.ok(await q(page, 'typing-quote-card').count());
-  const typed = (await page.locator('[data-testid="typing-text"] .ch').allTextContents()).join('').replaceAll('\u00a0', ' ');
-  assert.ok(typed.length > 10 && !typed.includes('\n'));
-  const expected = real ? '"I object to doing things that computers can do." - Olin Shivers' : '"Keep it simple and keep it small." - Ada Lovelace';
-  assert.equal(typed, expected);
-  await q(page, 'typing-text').click();
-  await typeSlow(page, typed.slice(0, Math.floor(typed.length / 2)), 110);
-  await page.keyboard.type('#');
-  await shot(page, '06-typist-drill-midrun-desktop.png');
-  await page.keyboard.press('Backspace');
-  await typeSlow(page, typed.slice(Math.floor(typed.length / 2)));
-  await page.waitForSelector('[data-testid="minigame-win-dialog"]');
-  assert.match((await text(page, 'minigame-win-game')) ?? '', /Typist/);
-  const best = await page.evaluate(() => JSON.parse(localStorage.getItem('nesg.minigame-best.v1') ?? '{}'));
-  assert.ok(best[`typist-quotes-${drillId}:easy`]?.stars >= 1, 'Typist best saved under its own key');
-  // close → back to the lesson list with a star on the drill
-  await page.locator('.win-card button').last().click();
-  assert.equal(await root(page, 'data-screen'), 'typist');
-  assert.match((await q(page, `typing-drill-${drillId}`).textContent()) ?? '', /★/);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-  ok(`Typist online: ${lessons} lessons, ${drills} drills in the first, drill played and saved`);
-}
-
-// ---- 6b. Quote card desktop (Stroustrup when the real course is present, else Ada Lovelace) ----
-{
-  const { ctx, page, errors } = await open('#/play/typing', { viewport: DESKTOP });
-  const author = real ? 'Bjarne Stroustrup' : 'Ada Lovelace';
-  await openAuthorDrill(page, author, false);
-  assert.equal(await root(page, 'data-card'), 'quote');
-  assert.equal(await q(page, 'typing-portrait').getAttribute('data-kind'), 'photo', author + ' uses a catalog photo');
-  await assertPortraitLoaded(page, author);
-  await assertSideBySide(page, 'desktop');
-  await q(page, 'typing-text').click();
-  await shot(page, 'quote-desktop.png');
-  const typed = await typableText(page);
-  const prefix = typed.slice(0, Math.min(28, Math.max(8, Math.floor(typed.length * 0.3))));
-  await typeSlow(page, prefix.slice(0, -1), 20);
-  await page.keyboard.type('#');
-  const marksNow = await marks(page);
-  assert.ok(marksNow.includes('bad'), 'error highlight mid-typing');
-  await shot(page, 'quote-midrun-error.png');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-  ok('quote card desktop + mid-typing error');
-}
-
-// ---- 7. Typist lessons: failure UI, retry, bundled fallback ----
-{
-  const { ctx, page } = await open('#/play/typing', { viewport: DESKTOP, remote: 'fail' });
-  await q(page, 'typing-typist').click();
-  await page.waitForSelector('[data-testid="typing-error"]');
-  assert.equal(await root(page, 'data-load'), 'error');
-  assert.match((await text(page, 'typing-error')) ?? '', /./);
-  await shot(page, '07-typist-error-desktop.png');
-  await q(page, 'typing-retry').click();
-  await page.waitForSelector('[data-testid="typing-error"]');
-  await q(page, 'typing-use-sample').click();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  assert.equal(await root(page, 'data-source'), 'sample');
-  assert.equal(await page.locator('[data-testid^="typing-lesson-"]').count(), 2, 'sample lessons');
-  assert.ok(await page.locator('[data-testid="typing-lesson-KEYS"]').count());
-  await q(page, 'typing-lesson-KEYS').click();
-  assert.ok(await page.locator('[data-testid="typing-drills"] [data-kind="drill"]').count(), 'drill kind present');
-  await q(page, 'typing-lesson-TIPS').click();
-  assert.ok(await page.locator('[data-testid="typing-drills"] [data-kind="speed"]').count(), 'speed kind present');
-  // switching back to the online source and retrying works once the network is back
-  await page.unroute(REMOTE);
-  await page.route(REMOTE, (route) => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: remoteBody }));
-  await q(page, 'typing-source-quotes').click();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  assert.equal(await root(page, 'data-source'), 'quotes');
-  await ctx.close();
-  ok('Typist failure: error UI, retry, bundled sample fallback, back online');
-}
-
 // ---- 8. tablet and phone landscape layouts + reduced motion ----
 {
   const { ctx, page, errors } = await open('#/play/typing', { viewport: TABLET, touch: true });
@@ -436,16 +252,6 @@ async function assertCaretInView(page, where) {
   const box = await q(page, 'typing-text').boundingBox();
   assert.ok(box.width > 900 && box.height > 250, `text area uses the tablet screen ${JSON.stringify(box)}`);
   await shot(page, '09-typing-midrun-tablet-landscape.png');
-  await q(page, 'typing-exit').tap();
-  await q(page, 'typing-typist').tap();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  await shot(page, '10-typist-lessons-tablet-landscape.png');
-  const tabletAuthor = real ? 'Bjarne Stroustrup' : 'Ada Lovelace';
-  await openAuthorDrill(page, tabletAuthor, true);
-  assert.equal(await root(page, 'data-card'), 'quote');
-  await assertSideBySide(page, 'tablet');
-  await q(page, 'typing-text').tap();
-  await shot(page, 'quote-tablet-landscape.png');
   assert.deepEqual(errors, []);
   await ctx.close();
 }
@@ -470,82 +276,9 @@ async function assertCaretInView(page, where) {
   const cur = await page.locator('.ch.cursor').first().boundingBox();
   assert.ok(small.height >= 60 && cur && cur.y >= small.y && cur.y + cur.height <= small.y + small.height + 1, `cursor visible with the keyboard open ${JSON.stringify([small, cur])}`);
   await shot(page, '14-typing-phone-landscape-keyboard-open.png');
-  await page.setViewportSize(PHONE);
-  await q(page, 'typing-exit').tap();
-  await q(page, 'typing-typist').tap();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  await q(page, 'typing-lesson-' + (real ? 'GENERAL' : 'ALPHA')).tap();
-  await shot(page, '13-typist-lessons-phone-landscape.png');
-  const phoneAuthor = real ? 'Bjarne Stroustrup' : 'Ada Lovelace';
-  await openAuthorDrill(page, phoneAuthor, true);
-  assert.equal(await root(page, 'data-card'), 'quote');
-  await assertSideBySide(page, 'phone landscape');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.ok(overflow <= 0, 'quote card has no horizontal overflow on phone');
-  await q(page, 'typing-text').tap();
-  await shot(page, 'quote-phone-landscape.png');
   assert.deepEqual(errors, []);
   await ctx.close();
 }
-
-// ---- 9. narrow portrait: background photo + caret stays in view when the keyboard shrinks the viewport ----
-const PORTRAIT_PHONE = { width: 390, height: 844 };
-{
-  const { ctx, page, errors } = await open('#/play/typing', { viewport: PORTRAIT_PHONE, touch: true });
-  await q(page, 'typing-typist').tap();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  const firstLesson = real ? 'GENERAL' : 'ALPHA';
-  await q(page, 'typing-lesson-' + firstLesson).tap();
-  await page.locator('[data-testid^="typing-drill-"]').first().tap();
-  await page.waitForSelector('[data-testid="typing-quote-card"]');
-  await page.locator('[data-testid="typing-input"]').evaluate((el) => el.focus());
-  await assertBackgroundPortrait(page, '390x844');
-  await assertCaretInView(page, '390x844');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-}
-for (const vp of [{ width: 390, height: 420, name: '390x420' }, { width: 412, height: 480, name: '412x480' }]) {
-  const { ctx, page, errors } = await open('#/play/typing', { viewport: vp, touch: true });
-  await q(page, 'typing-typist').tap();
-  await page.waitForSelector('[data-testid="typing-lessons"]');
-  await q(page, 'typing-lesson-' + (real ? 'GENERAL' : 'ALPHA')).tap();
-  await page.locator('[data-testid^="typing-drill-"]').first().tap();
-  await page.waitForSelector('[data-testid="typing-quote-card"]');
-  await page.locator('[data-testid="typing-input"]').evaluate((el) => el.focus());
-  await assertBackgroundPortrait(page, vp.name);
-  await assertCaretInView(page, vp.name);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-}
-ok('narrow portrait: background photo, HUD on its own row, caret in view at 390x420 and 412x480');
-
-if (real) {
-  const { ctx, page, errors } = await open('#/play/typing', { viewport: { width: 390, height: 420 }, touch: true });
-  await openAuthorDrill(page, 'Smalltalk Best Practice Patterns', true);
-  await page.locator('[data-testid="typing-input"]').evaluate((el) => el.focus());
-  await assertBackgroundPortrait(page, 'long quote 390x420');
-  await assertCaretInView(page, 'long quote 390x420');
-  const quoteH = await q(page, 'typing-quote').evaluate((el) => el.scrollHeight);
-  assert.ok(quoteH > 200, `long quote should be taller than the short panel, scrollHeight=${quoteH}`);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-  ok('narrow portrait: long quote caret stays in view at 390x420');
-}
-
-
-// wide / landscape keeps the photo on the right (844x390 no-regression)
-{
-  const WIDE = { width: 844, height: 390 };
-  const { ctx, page, errors } = await open('#/play/typing', { viewport: WIDE, touch: true });
-  const author = real ? 'Bjarne Stroustrup' : 'Ada Lovelace';
-  await openAuthorDrill(page, author, true);
-  assert.equal(await root(page, 'data-card'), 'quote');
-  await assertSideBySide(page, '844x390 landscape');
-  await assertCaretInView(page, '844x390 landscape');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-}
-ok('wide landscape 844x390 keeps the photo on the right');
 
 {
   const { ctx, page } = await open('#/play/typing', { viewport: DESKTOP, reduced: true });

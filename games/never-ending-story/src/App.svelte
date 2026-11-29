@@ -24,6 +24,7 @@
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
+  import { TypistGame } from './modules/typist';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
   import { loadPlayerRoom } from './lib/loadRoom';
@@ -106,9 +107,10 @@
   const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry'));
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
+  const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || !!challenge || showingBoard);
 
   function toPractice(): void {
     window.location.hash = '';
@@ -434,7 +436,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping} data-text={save.player.textSize}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize}>
   {#if !editing && !browsing && !fullscreenGame}<VersionBadge onUnlock={onVersionUnlock} />{/if}
   {#if celebrate}
     <StreakCelebrateDialog
@@ -466,6 +468,8 @@
     <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
   {:else if playingPiano}
     <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+  {:else if playingTypist}
+    <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
   {:else if playingTyping}
     <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
   {:else}

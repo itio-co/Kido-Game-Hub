@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const base = new URL('../', import.meta.url);
 const imageUrlSrc = await fs.readFile(new URL('src/lib/imageUrl.ts', base), 'utf8');
-const portraitSrcFile = await fs.readFile(new URL('src/modules/typing/portrait.ts', base), 'utf8');
+const portraitSrcFile = await fs.readFile(new URL('src/modules/typist/portrait.ts', base), 'utf8');
 
 function transpileWithBase(appBase) {
   const replaced = (imageUrlSrc + '\n' + portraitSrcFile.replace(
