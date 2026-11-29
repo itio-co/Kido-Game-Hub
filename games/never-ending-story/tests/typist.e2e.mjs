@@ -56,20 +56,22 @@ const playerId = JSON.stringify({ playerId: 'e2e-typist', nickname: 'นัก�
 
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 
-async function open(hash, { viewport, touch = false, remote = 'ok' } = {}) {
+async function open(hash, { viewport, touch = false, remote = 'ok', typ } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', (route) => route.abort());
+  const course = typ ?? remoteBody;
+  const stubCourse = remote === 'fail' ? false : Boolean(typ) || !real;
   if (remote === 'fail') {
     await page.route(REMOTE, (route) => route.abort('internetdisconnected'));
-  } else if (!real) {
+  } else if (stubCourse) {
     await page.route(REMOTE, (route) => route.fulfill({
       status: 200,
       contentType: 'text/plain; charset=utf-8',
       headers: { 'access-control-allow-origin': '*' },
-      body: remoteBody,
+      body: course,
     }));
   }
   await page.addInitScript(([save, id]) => {
@@ -175,7 +177,7 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   assert.equal(await q(page, 'typist-shuffle').count(), 1);
   assert.equal(await q(page, 'typist-restart').count(), 1);
   assert.equal(await q(page, 'typist-diff').count(), 1);
-  assert.match(await page.locator('.ttl .ver').innerText(), /typist@1\.0\.0/);
+  assert.match(await page.locator('.ttl .ver').innerText(), /typist@1\.0\.1/);
   const before = {
     author: await page.getAttribute('[data-testid="typist"]', 'data-author'),
     drill: await page.getAttribute('[data-testid="typist"]', 'data-drill'),
@@ -256,6 +258,62 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   await waitQuote(page);
   await ctx.close();
   ok('load error shows fallback and sample starts a quote');
+}
+
+
+{
+  const typ = `*:MENU
+B:Mini Quotes Course
+M:"lessons"
+ :C_CPP       "C, C++, Objective-C            C family"
+*:C_CPP
+I:[1] Bjarne Stroustrup
+S:There are only two kinds of languages.
+`;
+  const { ctx, page, errors } = await open('#/play/typist', { viewport: { width: 1280, height: 720 }, typ });
+  await waitQuote(page);
+  assert.equal(await page.getAttribute('[data-testid="typist-portrait"]', 'data-kind'), 'photo');
+  const src = await page.locator('[data-testid="typist-portrait"] img').getAttribute('src');
+  assert.match(src ?? '', /portraits/);
+  assert.doesNotMatch(src ?? '', /typist\/stock/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ok('a quote with a person image keeps the author portrait');
+}
+
+{
+  const typ = `*:MENU
+B:Mini Quotes Course
+M:"lessons"
+ :GENERAL       "General Wisdoms                Wisdoms"
+*:GENERAL
+I:[1] Zara Noportrait
+S:A short quote without a person image.
+`;
+  const { ctx, page, errors } = await open('#/play/typist', { viewport: { width: 390, height: 844 }, touch: true, typ });
+  await waitQuote(page);
+  assert.equal((await q(page, 'typist-category').innerText()).trim(), 'General Wisdoms');
+  assert.equal(await page.getAttribute('[data-testid="typist-portrait"]', 'data-kind'), 'stock');
+  const src = await page.locator('[data-testid="typist-portrait"] img').getAttribute('src');
+  assert.match(src ?? '', /typist\/stock\/general-wisdoms\//);
+  const w = await page.locator('[data-testid="typist-portrait"] img').evaluate((el) => el.complete ? el.naturalWidth : new Promise((resolve, reject) => {
+    el.addEventListener('load', () => resolve(el.naturalWidth), { once: true });
+    el.addEventListener('error', () => reject(new Error('stock image error ' + el.src)), { once: true });
+  }));
+  assert.ok(w > 0, `stock image should load, naturalWidth=${w}, src=${src}`);
+  const credit = (await q(page, 'typist-photo-credit').innerText()).trim();
+  assert.ok(credit.length > 0, 'stock photo credit is shown');
+  const ids = new Set([await page.getAttribute('[data-testid="typist-portrait"]', 'data-stock')]);
+  for (let i = 0; i < 24; i++) {
+    await q(page, 'typist-restart').click();
+    await waitQuote(page);
+    ids.add(await page.getAttribute('[data-testid="typist-portrait"]', 'data-stock'));
+  }
+  assert.ok(ids.size >= 2, `restart should re-roll the stock photo, got ${[...ids]}`);
+  await assertBackgroundPortrait(page, '390x844 stock');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ok('a quote without a person image uses a category stock photo, and restart may re-roll it');
 }
 
 await browser.close();

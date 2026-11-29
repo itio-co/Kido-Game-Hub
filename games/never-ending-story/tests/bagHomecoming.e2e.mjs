@@ -127,7 +127,7 @@ let checks = 0;
   await page.locator('[data-testid="trip-continue"]').click();
   await page.waitForTimeout(500);
   assert.equal(await page.locator('[data-testid="trip-summary"]').count(), 0, 'summary closes');
-  await activate(page, 'กล่องเก็บของ');
+  await activate(page, 'ที่เก็บของ');
   await page.waitForSelector('[data-testid="storage-panel"]', { timeout: 8000 });
   const stored = await page.locator('[data-testid="storage-panel"]').innerText();
   assert.ok(stored.includes('สติกเกอร์'), `storage has the sticker: ${stored}`);

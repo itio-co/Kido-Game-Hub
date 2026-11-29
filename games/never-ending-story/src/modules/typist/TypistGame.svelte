@@ -22,6 +22,7 @@
   import { SourceError, quotesSource, sampleSource, type Drill, type Lesson } from './sources';
   import { cardForDrill, type QuoteCard } from './quote';
   import { findPortrait } from './portrait';
+  import { pickStockPhoto, type StockPhoto } from './stock';
   import { pickRandomDrill } from './shuffle';
 
   function quoteLessons(list: Lesson[]): Lesson[] {
@@ -33,7 +34,7 @@
   const c = gameCopy('typist');
   const rs = typistRuleset(manifest.version)!;
 
-  type Run = { game: string; label: string; category: string; instruction: string; text: string; card: QuoteCard; drillId: string; lessonId: string };
+  type Run = { game: string; label: string; category: string; instruction: string; text: string; card: QuoteCard; drillId: string; lessonId: string; stockRoll: number };
 
   let prefs = $state<TypistPrefs>(readPrefs());
   let screen = $state<'load' | 'play'>('load');
@@ -84,12 +85,18 @@
     if (!card) return [];
     return wordsOf(cells.filter((cell) => cell.from >= card.authorFrom));
   });
+  const backdrop = $derived.by(() => {
+    const author = run?.card?.author ?? '';
+    const person = author ? findPortrait(author) : null;
+    if (person) return { kind: 'photo' as const, entry: person };
+    const stock: StockPhoto | null = run ? pickStockPhoto(run.category, run.stockRoll) : null;
+    if (stock) return { kind: 'stock' as const, entry: stock };
+    return { kind: 'silhouette' as const };
+  });
   const photoCredit = $derived.by(() => {
-    const author = run?.card?.author;
-    if (!author) return '';
-    const ent = findPortrait(author);
-    if (!ent) return '';
-    return c('photoCredit', { artist: ent.artist, license: ent.license });
+    if (backdrop.kind === 'photo') return c('photoCredit', { artist: backdrop.entry.artist, license: backdrop.entry.license });
+    if (backdrop.kind === 'stock') return c('photoCredit', { artist: backdrop.entry.photographer, license: backdrop.entry.license });
+    return '';
   });
 
   function isAuthorLead(cell: { from: number; text: string }): boolean {
@@ -140,6 +147,7 @@
       card,
       drillId: drill.id,
       lessonId: lesson.id,
+      stockRoll: (Math.random() * 0x100000000) >>> 0,
     });
   }
 
@@ -297,6 +305,8 @@
   data-lesson={run?.lessonId ?? ''}
   data-drill={run?.drillId ?? ''}
   data-card={run ? 'quote' : ''}
+  data-kind={backdrop.kind}
+  data-stock={backdrop.kind === 'stock' ? backdrop.entry.id : ''}
   data-version={manifest.version}
 >
   <header class="top">
@@ -357,7 +367,7 @@
         <p class="a" data-testid="typist-author">{#each authorWords as w, wi ('a'+wi)}<span class="w">{#each w as cell (cell.from)}<span class="ch {cellMark(st, cell)}{isAuthorLead(cell) ? ' lead' : ''}" data-mark={cellMark(st, cell)}>{cell.text === ' ' ? '\u00a0' : cell.text}</span>{/each}</span>{/each}</p>
       </div>
       <aside class="portrait-col" data-testid="typist-portrait-col">
-        <Portrait author={run.card.author} />
+        <Portrait author={run.card.author} backdrop={backdrop} />
         {#if photoCredit}<p class="photo-credit" data-testid="typist-photo-credit">{photoCredit}</p>{/if}
       </aside>
     </div>
