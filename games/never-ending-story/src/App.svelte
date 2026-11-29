@@ -725,7 +725,8 @@
   .join-chip {
     position: absolute;
     left: 12px;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
+    /* Sits above the bottom-left back button (64px), never under it. */
+    bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + 14px + var(--safe-bottom));
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;

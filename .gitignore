@@ -9,3 +9,10 @@ dist/
 
 # Local server bundle (never a public static asset)
 games/never-ending-story/.worker-build/
+
+# Workers Static Assets staging (built from dist by stage-assets.mjs)
+games/never-ending-story/.assets-stage/
+games/never-ending-story/.wrangler/
+
+games/never-ending-story/.dev.vars
+games/never-ending-story/wrangler.local.jsonc

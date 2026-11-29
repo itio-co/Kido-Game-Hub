@@ -32,6 +32,8 @@ interface GodKv {
 export interface GodEnv {
   DB: GodDb;
   ASSETS_KV: GodKv;
+  /** Workers Static Assets; modules.json lives at "<base>/modules.json" there (public requests are blocked by the Worker). */
+  ASSETS?: { fetch(req: Request): Promise<Response> };
   GOD_ADMIN_PASSWORD?: string;
   APP_BASE?: string;
 }
@@ -459,7 +461,12 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     return (await revokeSnapshot(snapStore(env.ASSETS_KV), snap[1])) ? json({ ok: true }) : fail(404, 'not-found');
   }
   if (path === '/modules' && req.method === 'GET') {
-    const reg = await env.ASSETS_KV.get('/modules.json', 'json');
+    let reg: unknown = null;
+    if (env.ASSETS) {
+      const res = await env.ASSETS.fetch(new Request(new URL(`${normalizeAppBase(env.APP_BASE)}/modules.json`, req.url)));
+      if (res.ok) reg = await res.json().catch(() => null);
+    }
+    reg ??= await env.ASSETS_KV.get('/modules.json', 'json');
     return reg ? json({ ok: true, registry: reg }) : fail(404, 'no-registry');
   }
   return fail(404, 'no-such-endpoint');
