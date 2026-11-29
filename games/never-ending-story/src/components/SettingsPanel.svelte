@@ -3,6 +3,7 @@
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
+  import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
 
   let {
@@ -39,6 +40,7 @@
   let draft = $state('');
   let touched = $state(false);
   let savedFlash = $state(false);
+  let hideName = $state(readHideName());
   const err = $derived(nicknameError(draft));
 
   function startEdit(): void {
@@ -62,6 +64,11 @@
     name = clean;
     editing = false;
     savedFlash = true;
+  }
+
+  function toggleHideName(): void {
+    hideName = !hideName;
+    void syncHideName(hideName);
   }
 </script>
 
@@ -109,6 +116,23 @@
     </section>
 
     <LineAccount />
+
+    <section class="share-priv" data-testid="settings-share-name">
+      <p>{t('settings.shareName')}</p>
+      <div class="row">
+        <button
+          type="button"
+          class="toggle"
+          class:on={!hideName}
+          aria-pressed={!hideName}
+          data-testid="settings-share-name-toggle"
+          onclick={toggleHideName}
+        >
+          {hideName ? t('settings.shareName.off') : t('settings.shareName.on')}
+        </button>
+      </div>
+      <p class="note">{t('settings.shareName.note')}</p>
+    </section>
 
     <p>{t('settings.size')}</p>
     <div class="row">

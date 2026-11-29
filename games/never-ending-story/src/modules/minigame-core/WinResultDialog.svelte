@@ -11,6 +11,7 @@
     onClose,
     onEndSession,
     extraFirst = false,
+    onShare,
     children,
   }: {
     result: WinResult;
@@ -25,11 +26,19 @@
      * and the child marked `data-win-default` gets focus, so Enter or Space presses it.
      */
     extraFirst?: boolean;
+    /** Share this verified session (share module). */
+    onShare?: () => void | Promise<void>;
     children?: Snippet;
   } = $props();
 
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let replaying = $state(false);
+  let sharing = $state(false);
+  async function share(): Promise<void> {
+    if (sharing || !onShare) return;
+    sharing = true;
+    try { await onShare(); } finally { sharing = false; }
+  }
   function replay(): void {
     if (replaying) return;
     replaying = true;
@@ -133,6 +142,11 @@
       <div class="extra first" bind:this={extraEl}>
         {@render children()}
       </div>
+    {/if}
+
+
+    {#if onShare}
+      <button type="button" class="share" data-testid="win-share" disabled={sharing} onclick={() => void share()}>{sharing ? t('share.busy') : t('share.cta')}</button>
     {/if}
 
     {#if hasActions}
@@ -392,4 +406,16 @@
     .record { margin: 0 0 4px; }
     .go, .ghost { min-height: 38px; padding: 4px 12px; }
   }
+  button.share {
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: #39e0ff;
+    color: #06212f;
+    font: inherit;
+    font-weight: 800;
+  }
+  button.share:disabled { opacity: 0.6; }
 </style>

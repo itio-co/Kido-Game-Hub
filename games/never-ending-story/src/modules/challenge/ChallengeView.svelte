@@ -21,6 +21,8 @@
   import { appendRun, newSessionId } from './runLog';
   import { unpackRun } from './runProto';
   import { submitRun } from '../../lib/cloudSync';
+  import { openShare } from '../share';
+  import { rememberChallengeShare, challengeShareSetting } from './share';
 
   let { params, onExit, onBoard }: { params: ChallengeParams; onExit: () => void; onBoard: () => void } = $props();
 
@@ -155,6 +157,7 @@
     run.combo = 0;
     run.elapsedMs = 0;
     run.sessionId = newSessionId();
+    rememberChallengeShare({ game: run.game, level: run.difficulty, seed: run.seed, ruleset: rulesetKey });
     run.phase = 'play';
   }
 
@@ -286,19 +289,9 @@
   }
 
   async function share(): Promise<void> {
-    const me = readPlayerId();
-    const url = shareUrl(challengeHash(run.game, run.difficulty, run.seed, { nick: me.nickname ?? '?', token: run.token ?? '', score: run.score, time: Math.floor(run.elapsedMs / 1000) }, rulesetKey));
-    const text = t('challenge.shareText', { game: t(`challenge.game.${run.game}`), score: run.score, time: fmtTime(run.elapsedMs / 1000) });
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: t('challenge.title'), text, url });
-        return;
-      }
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      note = t('challenge.copied');
-    } catch {
-      note = url;
-    }
+    const setting = challengeShareSetting() ?? rememberChallengeShare({ game: run.game, level: run.difficulty, seed: run.seed, ruleset: rulesetKey });
+    const ok = await openShare({ sessionId: run.sessionId, setting, stats: { score: run.score, timeMs: run.elapsedMs }, gameLabel: t(`challenge.game.${run.game}`) });
+    if (!ok) note = t('share.needRun');
   }
 
   function again(sameSeed: boolean): void {

@@ -12,6 +12,7 @@ import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom } from './scoreTags';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
   ASSETS_KV: KVNamespace;
@@ -106,6 +107,21 @@ function plausible(r: ChallengeRunPb): string | null {
     const maxScore = engine?.submit.maxScore ?? STIRFRY.maxScore;
     if (r.timeMs < minMs || r.timeMs > maxMs) return 'implausible time';
     if (r.score < 0 || r.score > maxScore) return 'implausible score';
+    if (r.timestampMs && r.timestampMs > Date.now() + 86_400_000) return 'future timestamp';
+    return null;
+  }
+  const SOLO: Record<string, { diffs: string[]; minMs: number; maxMs: number; maxScore: number }> = {
+    typist: { diffs: ['easy', 'normal', 'hard'], minMs: 1000, maxMs: 1_800_000, maxScore: 100_000 },
+    typing: { diffs: ['easy', 'normal', 'hard'], minMs: 1000, maxMs: 1_800_000, maxScore: 100_000 },
+    piano: { diffs: ['easy', 'normal', 'hard'], minMs: 1000, maxMs: 1_800_000, maxScore: 100_000 },
+  };
+  if (SOLO[r.game]) {
+    const lim = SOLO[r.game];
+    if (!lim.diffs.includes(r.difficulty)) return 'bad game/difficulty';
+    if (!Number.isInteger(r.seed) || r.seed < 1 || r.seed >= 2 ** 31) return 'bad seed';
+    if (!ID_RE.test(r.sessionId) || !ID_RE.test(r.playerId)) return 'bad ids';
+    if (r.timeMs < lim.minMs || r.timeMs > lim.maxMs) return 'implausible time';
+    if (r.score < 0 || r.score > lim.maxScore) return 'implausible score';
     if (r.timestampMs && r.timestampMs > Date.now() + 86_400_000) return 'future timestamp';
     return null;
   }
@@ -250,6 +266,15 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
     ).bind(pid, m[1], status, progress, now, status === 'completed' ? now : null, now).run();
     return json({ ok: true, eventId: m[1], status });
   }
+  if (path === '/share-prefs' && req.method === 'GET') {
+    return json({ ok: true, ...(await readSharePrefs(env, pid)) });
+  }
+  if (path === '/share-prefs' && req.method === 'PATCH') {
+    const b = await body(req);
+    const hide = !!b.hideName;
+    await applySharePrefs(env, pid, hide);
+    return json({ ok: true, hideName: hide });
+  }
   return err(404, 'no such endpoint');
 }
 
@@ -384,6 +409,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ ok: true, game, difficulty: diff, ruleset, rows: results });
   }
 
+  const share = await shareApi(req, env, path);
+  if (share) return share;
+
   return err(404, 'no such endpoint');
 }
 
@@ -441,6 +469,20 @@ export default {
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       if (path === '/modules.json') return new Response('Not found', { status: 404 }); // admin-only via /api/god/modules
+      const sharePage = /^\/s\/([A-Za-z0-9]{10})(\/og\.png)?$/i.exec(path);
+      if (sharePage) {
+        const code = sharePage[1]!;
+        if (sharePage[2]) return shareOgResponse(env, code);
+        const res = await asset(req, env, '/index.html');
+        const headers = new Headers(res.headers);
+        headers.set('cache-control', 'no-store');
+        headers.set('referrer-policy', 'no-referrer');
+        headers.delete('etag');
+        if (res.status !== 200) return new Response(res.body, { status: res.status, headers });
+        let html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        html = await shareLandingHtml(html, env, req, code, BASE);
+        return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
+      }
       const res = await asset(req, env, path);
       if (res.status === 200 && res.headers.get('content-type')?.includes('text/html')) {
         const headers = new Headers(res.headers); headers.delete('etag');

@@ -1,7 +1,11 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { readPlayerId } from '../../lib/playerId';
+  import { currentRuleset } from '../../lib/rulesetCatalog';
+  import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
+  import { rememberTypingShare, typingShareSetting } from './share';
   import { isAssistedInput } from '../../lib/scoreTags';
   import { cellMark, cellsOf, createState, eraseChar, summarize, typeChar, wordsOf, wpm as liveWpm, accuracy as liveAccuracy, errorCount, type TypingState } from './engine';
   import { exerciseCount, exerciseFor, SETS, setById, type SetId } from './content';
@@ -23,6 +27,7 @@
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let prefs = $state<TypingPrefs>(readPrefs());
   let screen = $state<Screen>('menu');
+  let lastSessionId = $state<string | null>(null);
   let phase = $state<'play' | 'done'>('play');
   let st = $state<TypingState>(createState(''));
   let run = $state<Run | null>(null);
@@ -101,6 +106,7 @@
   function startSet(): void {
     const set = setById(prefs.set);
     const plays = prefs.plays[set.id] ?? 0;
+    rememberTypingShare({ set: set.id, level: prefs.difficulty, exercise: plays });
     void beginRun({ game: `typing-${set.id}`, label: `${c('title')} · ${c(`set.${set.id}`)}`, instruction: c(`set.${set.id}.desc`), text: exerciseFor(set, plays, c) });
   }
 
@@ -120,7 +126,7 @@
     }
   }
 
-  function finish(): void {
+  async function finish(): Promise<void> {
     if (!run || phase === 'done') return;
     phase = 'done';
     window.clearInterval(timer);
@@ -128,10 +134,23 @@
     const sum = summarize(st, st.endMs ?? performance.now(), rs, rules);
     const key = bestKey(run.game, prefs.difficulty);
     const rec = recordBestScore(key, sum.score, sum.stars, sum.timeMs);
-    if (sum.stars >= 1) reportWin('typing', { difficulty: prefs.difficulty, score: sum.score, input: { autocomplete_used: st.assisted > 0, assisted_inputs: st.assisted } });
+    lastSessionId = null;
+    if (sum.stars >= 1) {
+      lastSessionId = crypto.randomUUID();
+      const me = readPlayerId();
+      const setting = typingShareSetting();
+      await submitFinishedRun({
+        sessionId: lastSessionId, playerId: me.playerId, nickname: me.nickname ?? '', game: 'typing', difficulty: prefs.difficulty,
+        seed: setting?.seed ?? 1, score: sum.score, timeMs: Math.max(1000, sum.timeMs), version: `${version};${currentRuleset('typing')}`, ruleset: currentRuleset('typing'), timestampMs: Date.now(),
+        challengerSessionId: '', challengerNickname: '', challengerScore: 0, challengerTimeMs: 0,
+      });
+      const code = fromShareCode();
+      if (code) { await reportFinish(code, lastSessionId); showSessionBoard(code, lastSessionId); }
+    }
     const id = prefs.set;
     savePrefs({ ...prefs, plays: { ...prefs.plays, [id]: (prefs.plays[id] ?? 0) + 1 } });
     refreshBests();
+    if (fromShareCode() && lastSessionId) return;
     winResult = {
       game: run.game,
       gameLabel: run.label,
@@ -210,12 +229,24 @@
     if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - box.clientHeight / 3);
   });
 
+  async function shareResult(): Promise<void> {
+    const setting = typingShareSetting();
+    if (!lastSessionId || !setting || !winResult) return;
+    await openShare({ sessionId: lastSessionId, setting, stats: { score: winResult.score ?? 0, timeMs: winResult.timeMs }, gameLabel: winResult.gameLabel });
+  }
+
   onMount(() => {
     window.addEventListener('keydown', onWindowKey);
     window.visualViewport?.addEventListener('resize', onViewport);
     window.visualViewport?.addEventListener('scroll', onViewport);
     onViewport();
-    if (host?.relaunch) startSet();
+    const replay = takeShareReplay('typing');
+    if (replay) {
+      const set = SETS.find((s) => s.id === replay.variant);
+      const level = (TYPING_DIFFICULTIES as readonly string[]).includes(replay.level) ? replay.level as TypingDifficulty : prefs.difficulty;
+      if (set) savePrefs({ ...prefs, set: set.id, difficulty: level });
+      startSet();
+    } else if (host?.relaunch) startSet();
   });
   onDestroy(() => {
     window.clearInterval(timer);
@@ -337,7 +368,10 @@
 </div>
 
 {#if winResult}
-  <WinResultDialog result={winResult} onReplay={restart} onClose={leave} />
+  {#if $sessionBoardScreen}
+    <SessionBoard code={$sessionBoardScreen.code} sessionId={$sessionBoardScreen.sessionId} gameLabel={run?.label} onReplay={restart} onClose={leave} />
+  {/if}
+  <WinResultDialog result={winResult} onReplay={restart} onClose={leave} onShare={lastSessionId ? shareResult : undefined} />
 {/if}
 
 <style>

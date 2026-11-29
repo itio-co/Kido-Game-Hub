@@ -30,13 +30,14 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
+  import { LandingView, ShareSheet, shareCodeFromLocation } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
   import { loadPlayerRoom } from './lib/loadRoom';
   import { readSave, writeSave } from './lib/save';
   import { DECOR_PHOTO, GRANDPA_PHOTO_SLUG, KEEPSAKE_SHELF_ID, isGrandpaPhoto, photoPlaced, shouldPlayPhotoPlacement, type GrandpaPhotoState } from './lib/decor';
   import { itemBySlug, itemCopy } from './modules/item';
-  import { appStorage } from './lib/deployment';
+  import { appBase, appStorage } from './lib/deployment';
   import { buildInfo } from './lib/buildInfo';
   import {
     GodFloat,
@@ -82,6 +83,11 @@
   let hintTimer = 0;
   let hintTier = 0;
   let route = $state(window.location.hash);
+  let landingCode = $state(shareCodeFromLocation());
+  function dismissLanding(goHome = true): void {
+    landingCode = null;
+    if (goHome) history.pushState(null, '', `${appBase()}/`);
+  }
   /** This device's God access, asked of the server: super_god (admin session), god / super_god player, or null. */
   let godRole = $state<Role | null>(null);
   const godReady = $derived(godRole !== null);
@@ -432,6 +438,10 @@
 </script>
 
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+  {#if landingCode}
+    <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
+  {/if}
+  <ShareSheet />
   <PullRefresh />
   {#if !editing && !browsing && !fullscreenGame}<VersionBadge onUnlock={onVersionUnlock} />{/if}
   {#if celebrate}

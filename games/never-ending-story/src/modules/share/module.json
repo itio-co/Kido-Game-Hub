@@ -1,0 +1,18 @@
+{
+  "id": "share",
+  "name": "Share & referrals",
+  "kind": "feature",
+  "version": "1.0.0",
+  "description": "Session share links, OG preview, exact-Challenge replay, referral tree, and a share-session Top 10 board.",
+  "entry": "src/modules/share/index.ts",
+  "publicEntries": [
+    "src/modules/share/index.ts",
+    "src/modules/share/contract.ts",
+    "src/modules/share/server.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.7.1",
+    "minigame-core": "^1.5.0"
+  },
+  "gdd": "src/modules/share/GDD.md"
+}

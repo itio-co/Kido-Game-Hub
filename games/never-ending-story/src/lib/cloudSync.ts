@@ -128,7 +128,8 @@ export async function ensureToken(): Promise<string | null> {
   const have = appStorage.getItem(TOKEN_KEY);
   if (have) return have;
   const me = readPlayerId();
-  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '' }) }, false);
+  const referredBy = appStorage.getItem('nesg.share.from') || undefined;
+  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '', referredBy }) }, false);
   if (!res?.ok) return null;
   const data = (await res.json()) as { token?: string };
   if (data.token) appStorage.setItem(TOKEN_KEY, data.token);

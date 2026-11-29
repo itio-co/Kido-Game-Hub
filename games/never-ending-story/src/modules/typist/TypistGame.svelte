@@ -1,7 +1,13 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { readPlayerId } from '../../lib/playerId';
+  import { currentRuleset } from '../../lib/rulesetCatalog';
+  import { t } from '../../lib/i18n';
+  import { closestReplay, fromShareCode, openShare, peekShareReplay, reportFinish, sessionBoardScreen, setClosestReplay, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
+  import { rememberTypistShare, typistShareSetting } from './share';
+  import { TYPIST_DIFFICULTIES, typistRuleset, type TypistDifficulty } from './ruleset';
   import { isAssistedInput } from '../../lib/scoreTags';
   import {
     cellMark,
@@ -17,7 +23,6 @@
     type TypingState,
   } from '../typing';
   import manifest from './module.json';
-  import { TYPIST_DIFFICULTIES, typistRuleset, type TypistDifficulty } from './ruleset';
   import { readPrefs, writePrefs } from './prefs';
   import type { TypistPrefs } from './store';
   import { SourceError, quotesSource, sampleSource, type Drill, type Lesson } from './sources';
@@ -58,6 +63,7 @@
   let loadCtl: AbortController | null = null;
   let usingSample = $state(false);
   let sourceId = $state('quotes');
+  let lastSessionId = $state<string | null>(null);
 
   const rules = $derived(rs.difficulties[prefs.difficulty]);
   const cells = $derived(cellsOf(st.target));
@@ -139,6 +145,7 @@
     const kind = c(`kind.${drill.kind}`);
     const card = cardForDrill(drill);
     if (!card) return;
+    rememberTypistShare({ variant: sourceId, level: prefs.difficulty, lessonId: lesson.id, drillId: drill.id });
     void beginRun({
       game: `typist-${sourceId}-${drill.id}`,
       label: `${c('title')} · ${lesson.title}`,
@@ -174,7 +181,7 @@
     onExit();
   }
 
-  function finish(): void {
+  async function finish(): Promise<void> {
     if (!run || phase === 'done') return;
     phase = 'done';
     window.clearInterval(timer);
@@ -182,23 +189,63 @@
     const sum = summarize(st, st.endMs ?? performance.now(), rs, rules);
     const key = bestKey(run.game, prefs.difficulty);
     const rec = recordBestScore(key, sum.score, sum.stars, sum.timeMs);
-    if (sum.stars >= 1) reportWin('typist', { difficulty: prefs.difficulty, score: sum.score, input: { autocomplete_used: st.assisted > 0, assisted_inputs: st.assisted } });
-    winResult = {
-      game: run.game,
-      gameLabel: run.label,
-      difficulty: c(`diff.${prefs.difficulty}`),
-      stars: sum.stars,
-      timeMs: sum.timeMs,
-      bestMs: rec.current.timeMs,
-      previousBestMs: rec.previous?.timeMs ?? null,
-      isNewRecord: rec.isNewRecord,
-      metric: 'score',
-      score: sum.score,
-      bestScore: rec.current.score ?? sum.score,
-      previousBestScore: rec.previous?.score ?? null,
-      subtitle: sum.stars === 0 ? c('result.retry', { min: Math.round(rules.minAccuracy * 100) }) : undefined,
-      detail: c('result.detail', { wpm: Math.round(sum.wpm), acc: Math.round(sum.accuracy * 100), err: sum.errors, combo: sum.maxCombo }),
-    };
+    lastSessionId = null;
+    if (sum.stars >= 1) {
+      lastSessionId = crypto.randomUUID();
+      const me = readPlayerId();
+      const setting = typistShareSetting();
+      await submitFinishedRun({
+        sessionId: lastSessionId,
+        playerId: me.playerId,
+        nickname: me.nickname ?? '',
+        game: 'typist',
+        difficulty: prefs.difficulty,
+        seed: setting?.seed ?? 1,
+        score: sum.score,
+        timeMs: Math.max(1000, sum.timeMs),
+        version: `${version};${currentRuleset('typist')}`,
+        ruleset: currentRuleset('typist'),
+        timestampMs: Date.now(),
+        challengerSessionId: '',
+        challengerNickname: '',
+        challengerScore: 0,
+        challengerTimeMs: 0,
+      });
+      const code = fromShareCode();
+      if (code) {
+        await reportFinish(code, lastSessionId);
+        showSessionBoard(code, lastSessionId);
+      }
+    }
+    if (!fromShareCode() || !lastSessionId) {
+      winResult = {
+        game: run.game,
+        gameLabel: run.label,
+        difficulty: c(`diff.${prefs.difficulty}`),
+        stars: sum.stars,
+        timeMs: sum.timeMs,
+        bestMs: rec.current.timeMs,
+        previousBestMs: rec.previous?.timeMs ?? null,
+        isNewRecord: rec.isNewRecord,
+        metric: 'score',
+        score: sum.score,
+        bestScore: rec.current.score ?? sum.score,
+        previousBestScore: rec.previous?.score ?? null,
+        subtitle: sum.stars === 0 ? c('result.retry', { min: Math.round(rules.minAccuracy * 100) }) : undefined,
+        detail: c('result.detail', { wpm: Math.round(sum.wpm), acc: Math.round(sum.accuracy * 100), err: sum.errors, combo: sum.maxCombo }),
+      };
+    }
+  }
+
+  async function shareResult(): Promise<void> {
+    const setting = typistShareSetting();
+    if (!lastSessionId || !setting || !winResult) return;
+    await openShare({
+      sessionId: lastSessionId,
+      setting,
+      stats: { score: winResult.score ?? 0, timeMs: winResult.timeMs, wpm: undefined },
+      gameLabel: winResult.gameLabel,
+    });
   }
 
   function onInput(e: Event): void {
@@ -263,13 +310,29 @@
     loadState = 'loading';
     screen = 'load';
     lessons = [];
-    usingSample = useSample;
-    sourceId = useSample ? 'sample' : 'quotes';
+    const queued = peekShareReplay('typist');
+    const sample = queued?.variant === 'sample' ? true : useSample;
+    usingSample = sample;
+    sourceId = sample ? 'sample' : 'quotes';
     try {
-      const got = await (useSample ? sampleSource : quotesSource).load(mine.signal);
+      const got = await (sample ? sampleSource : quotesSource).load(mine.signal);
       if (mine.signal.aborted) return;
       lessons = quoteLessons(got);
       loadState = 'ready';
+      const replay = takeShareReplay('typist');
+      if (replay?.level && (TYPIST_DIFFICULTIES as readonly string[]).includes(replay.level)) {
+        savePrefs({ ...prefs, difficulty: replay.level as TypistDifficulty });
+      }
+      if (replay?.contentId) {
+        const [lessonId, drillId] = replay.contentId.split('/');
+        const lesson = lessons.find((l) => l.id === lessonId);
+        const drill = lesson?.drills.find((d) => d.id === drillId);
+        if (lesson && drill) {
+          startDrill(lesson, drill);
+          return;
+        }
+        setClosestReplay(true);
+      }
       // A fresh session after สุ่มบทใหม่ avoids the quote the last session just played.
       const picked = pickRandomDrill(lessons, { avoid: host?.handoff.avoidDrill });
       if (!picked) throw new SourceError('empty', 'no drills found');
@@ -406,8 +469,14 @@
   {/if}
 </div>
 
+{#if $closestReplay}
+  <p class="share-banner" data-testid="share-closest">{t('share.banner.closest')}</p>
+{/if}
+{#if $sessionBoardScreen}
+  <SessionBoard code={$sessionBoardScreen.code} sessionId={$sessionBoardScreen.sessionId} gameLabel={run?.label} onReplay={() => (host ? host.replay(null, { avoidDrill: run?.drillId ?? '' }) : restart())} onClose={leave} />
+{/if}
 {#if winResult}
-  <WinResultDialog result={winResult} onReplay={restart} onClose={leave} extraFirst>
+  <WinResultDialog result={winResult} onReplay={restart} onClose={leave} extraFirst onShare={lastSessionId ? shareResult : undefined}>
     <button type="button" class="win-extra-primary" data-win-default data-testid="typist-shuffle-again" onclick={() => (host ? host.replay(null, { avoidDrill: run?.drillId ?? '' }) : shuffleQuote())}>{c('shuffle')}</button>
   </WinResultDialog>
 {/if}
@@ -675,4 +744,5 @@
     .txt { padding: 8px 12px; font-size: clamp(18px, 6vh, 30px); }
     .stat .opt { display: none; }
   }
+  .share-banner { margin: 0; padding: 6px 10px; background: #0d4a66; color: #ffcf4a; font-size: 0.85rem; text-align: center; }
 </style>

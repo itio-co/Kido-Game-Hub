@@ -1,3 +1,4 @@
+import './share';
 /** Public entry of the `typing` module. Other code imports from here only. */
 import { defineMinigame } from '../minigame-core/framework';
 import { bestKey, readBests } from '../minigame-core/result';

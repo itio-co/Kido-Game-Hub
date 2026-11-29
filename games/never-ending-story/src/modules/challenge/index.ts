@@ -1,3 +1,4 @@
+import './share';
 /** Public entry of the `challenge` module. Other code imports from here only. */
 import { defineMinigame } from '../minigame-core/framework';
 

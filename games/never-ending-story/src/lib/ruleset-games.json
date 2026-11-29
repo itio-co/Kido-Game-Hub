@@ -9,9 +9,30 @@
     "slide": "1.0.0"
   },
   "games": {
-    "stirfry": ["rhythm", "stirfry"],
-    "cross": ["challenge", "crossword"],
-    "jig": ["challenge", "jigsaw"],
-    "slide": ["challenge", "slide"]
+    "stirfry": [
+      "rhythm",
+      "stirfry"
+    ],
+    "cross": [
+      "challenge",
+      "crossword"
+    ],
+    "jig": [
+      "challenge",
+      "jigsaw"
+    ],
+    "slide": [
+      "challenge",
+      "slide"
+    ],
+    "typist": [
+      "typist"
+    ],
+    "typing": [
+      "typing"
+    ],
+    "piano": [
+      "piano"
+    ]
   }
 }
