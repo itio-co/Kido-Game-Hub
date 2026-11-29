@@ -11,6 +11,7 @@ export { default as TypistGame } from './TypistGame.svelte';
 export { TYPIST_DIFFICULTIES, TYPIST_RULESETS, TYPIST_VERSION, typistRuleset, type TypistDifficulty, type TypistRuleset } from './ruleset.ts';
 export { buildQuoteCard, cardForDrill, type QuoteCard } from './quote.ts';
 export { findPortrait, type PortraitEntry } from './portrait.ts';
+export { pickStockPhoto, stockCategoryKey, stockPhotosFor, type StockPhoto } from './stock.ts';
 export { TYPIST_QUOTES_URL, TYPIST_SOURCES, parseTypist, type Lesson, type LessonSource } from './sources/index.ts';
 export { pickRandomDrill, allDrills, type LessonDrill } from './shuffle.ts';
 

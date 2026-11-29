@@ -1,15 +1,35 @@
 <script lang="ts">
-  import { findPortrait, initialsOf, portraitSrc, silhouetteStyle } from './portrait';
+  import { initialsOf, portraitSrc, silhouetteStyle, type PortraitEntry } from './portrait';
+  import type { StockPhoto } from './stock';
 
-  let { author }: { author: string } = $props();
-  const entry = $derived(findPortrait(author));
+  type Backdrop =
+    | { kind: 'photo'; entry: PortraitEntry }
+    | { kind: 'stock'; entry: StockPhoto }
+    | { kind: 'silhouette' };
+
+  let { author, backdrop }: { author: string; backdrop: Backdrop } = $props();
   const style = $derived(silhouetteStyle(author));
   const initials = $derived(initialsOf(author));
+  const photo = $derived(backdrop.kind === 'photo' ? backdrop.entry : backdrop.kind === 'stock' ? backdrop.entry : null);
 </script>
 
-<div class="port" data-testid="typist-portrait" data-author={author} data-kind={entry ? 'photo' : 'silhouette'} data-qid={entry?.qid ?? ''}>
-  {#if entry}
-    <img class="photo" src={portraitSrc(entry.file)} alt="" width="400" height="500" />
+<div
+  class="port"
+  data-testid="typist-portrait"
+  data-author={author}
+  data-kind={backdrop.kind}
+  data-qid={backdrop.kind === 'photo' ? backdrop.entry.qid : ''}
+  data-stock={backdrop.kind === 'stock' ? backdrop.entry.id : ''}
+>
+  {#if photo}
+    <img
+      class="photo"
+      class:stock={backdrop.kind === 'stock'}
+      src={portraitSrc(photo.file)}
+      alt=""
+      width="400"
+      height="500"
+    />
   {:else}
     <svg class="sil" viewBox="0 0 200 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
       <rect width="200" height="240" fill="#d8dbe0" />
@@ -46,5 +66,8 @@
     height: 100%;
     object-fit: cover;
     object-position: center top;
+  }
+  .photo.stock {
+    object-position: center center;
   }
 </style>

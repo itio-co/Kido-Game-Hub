@@ -1,0 +1,16 @@
+{
+  "general-wisdoms": "General Wisdoms",
+  "philosophy-of-computing": "Philosophy of Computing",
+  "machine-intelligence": "Machine Intelligence",
+  "software-engineering": "Software Engineering",
+  "optimization": "Optimization",
+  "elements-of-programming-style": "Elements of Programming Style",
+  "the-art-of-unix-programming": "The Art of Unix Programming",
+  "lisp-and-fp": "Lisp and FP",
+  "c-cpp-objective-c": "C, C++, Objective-C",
+  "java-and-csharp": "Java and C#",
+  "dynamic-scripting": "Dynamic Scripting",
+  "object-oriented": "Object-Oriented",
+  "older-legacy-languages": "Older, Legacy Languages",
+  "facts-and-funny": "Facts & Funny"
+}
