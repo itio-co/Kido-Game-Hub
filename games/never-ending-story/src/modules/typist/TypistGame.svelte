@@ -581,7 +581,7 @@
       width: calc(100% - 28px);
       max-height: calc(100% - 28px);
       margin: auto;
-      background: rgba(255, 255, 255, 0.8);
+      background: var(--typist-quote-panel-bg);
       backdrop-filter: none;
       border-radius: 14px;
       padding: 18px 16px 16px;

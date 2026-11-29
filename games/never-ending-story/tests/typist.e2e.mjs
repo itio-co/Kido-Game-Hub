@@ -108,13 +108,32 @@ async function assertBackgroundPortrait(page, where) {
   assert.ok(Math.abs(port.x - card.x) <= 2 && Math.abs(port.width - card.width) <= 4, `${where}: portrait should span the card width ${JSON.stringify({ card, port })}`);
   assert.ok(port.height >= card.height * 0.9, `${where}: portrait should fill the card height ${JSON.stringify({ card, port })}`);
   assert.ok(panel.y >= port.y - 1 && panel.y + panel.height <= port.y + port.height + 4, `${where}: quote panel should sit over the portrait ${JSON.stringify({ panel, port })}`);
-  const bg = await q(page, 'typist-text').evaluate((el) => {
-    const c = getComputedStyle(el).backgroundColor;
+  const theme = await readQuotePanelTheme(page);
+  assert.equal(theme.rgb.replace(/\s/g, ''), '255,255,255', `${where}: default --typist-quote-panel-rgb should be white, got ${JSON.stringify(theme)}`);
+  assert.ok(Math.abs(theme.alpha - 0.8) <= 0.001, `${where}: default --typist-quote-panel-alpha should be 0.8, got ${JSON.stringify(theme)}`);
+  assertPanelMatchesToken(theme, where);
+}
+
+async function readQuotePanelTheme(page) {
+  return page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    const rgb = root.getPropertyValue('--typist-quote-panel-rgb').trim();
+    const alphaRaw = root.getPropertyValue('--typist-quote-panel-alpha').trim();
+    const tokenBg = root.getPropertyValue('--typist-quote-panel-bg').trim();
+    const c = getComputedStyle(document.querySelector('[data-testid="typist-text"]')).backgroundColor;
     const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] == null ? 1 : +m[4] } : { raw: c };
+    const bg = m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] == null ? 1 : +m[4] } : { raw: c };
+    return { rgb, alpha: Number(alphaRaw), tokenBg, bg };
   });
-  assert.ok(bg.r >= 250 && bg.g >= 250 && bg.b >= 250, `${where}: quote panel should be white, got ${JSON.stringify(bg)}`);
-  assert.ok(bg.a != null && Math.abs(bg.a - 0.8) <= 0.05, `${where}: quote panel alpha should be ~80%, got ${JSON.stringify(bg)}`);
+}
+
+function assertPanelMatchesToken(theme, where) {
+  const parts = theme.rgb.split(',').map((s) => Number(s.trim()));
+  assert.ok(parts.length === 3 && parts.every(Number.isFinite), `${where}: --typist-quote-panel-rgb should be r, g, b, got ${JSON.stringify(theme)}`);
+  assert.ok(Number.isFinite(theme.alpha), `${where}: --typist-quote-panel-alpha should be a number, got ${JSON.stringify(theme)}`);
+  assert.ok(theme.tokenBg.includes('var(--typist-quote-panel-rgb)') || theme.tokenBg.includes('rgba'), `${where}: --typist-quote-panel-bg should be defined, got ${JSON.stringify(theme)}`);
+  assert.ok(Math.abs(theme.bg.r - parts[0]) <= 2 && Math.abs(theme.bg.g - parts[1]) <= 2 && Math.abs(theme.bg.b - parts[2]) <= 2, `${where}: panel color should follow the theme token, got ${JSON.stringify(theme)}`);
+  assert.ok(theme.bg.a != null && Math.abs(theme.bg.a - theme.alpha) <= 0.05, `${where}: panel alpha should follow --typist-quote-panel-alpha, got ${JSON.stringify(theme)}`);
 }
 
 async function assertSideBySide(page, where) {
@@ -195,6 +214,9 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   await waitQuote(page);
   await q(page, 'typist-input').evaluate((el) => el.focus());
   await assertBackgroundPortrait(page, '390x844');
+  await page.evaluate(() => document.documentElement.style.setProperty('--typist-quote-panel-alpha', '0.4'));
+  assertPanelMatchesToken(await readQuotePanelTheme(page), '390x844 override 0.4');
+  await page.evaluate(() => document.documentElement.style.removeProperty('--typist-quote-panel-alpha'));
   await assertCaretInView(page, '390x844');
   const img = page.locator('[data-testid="typist-portrait"] img');
   if (await img.count()) {
