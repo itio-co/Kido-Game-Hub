@@ -1,3 +1,4 @@
+import './share';
 /** Public entry of the `typist` module. Other code imports from here only. */
 import { defineMinigame } from '../minigame-core/framework';
 import { readBests } from '../minigame-core/result';

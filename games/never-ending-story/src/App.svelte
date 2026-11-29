@@ -30,13 +30,14 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
+  import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
   import { loadPlayerRoom } from './lib/loadRoom';
   import { readSave, writeSave } from './lib/save';
   import { DECOR_PHOTO, GRANDPA_PHOTO_SLUG, KEEPSAKE_SHELF_ID, isGrandpaPhoto, photoPlaced, shouldPlayPhotoPlacement, type GrandpaPhotoState } from './lib/decor';
   import { itemBySlug, itemCopy } from './modules/item';
-  import { appStorage } from './lib/deployment';
+  import { appBase, appStorage } from './lib/deployment';
   import { buildInfo } from './lib/buildInfo';
   import {
     GodFloat,
@@ -56,7 +57,7 @@
   let save = $state<SaveV1>(readSave());
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -82,6 +83,11 @@
   let hintTimer = 0;
   let hintTier = 0;
   let route = $state(window.location.hash);
+  let landingCode = $state(shareCodeFromLocation());
+  function dismissLanding(goHome = true): void {
+    landingCode = null;
+    if (goHome) history.pushState(null, '', `${appBase()}/`);
+  }
   /** This device's God access, asked of the server: super_god (admin session), god / super_god player, or null. */
   let godRole = $state<Role | null>(null);
   const godReady = $derived(godRole !== null);
@@ -432,6 +438,10 @@
 </script>
 
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+  {#if landingCode}
+    <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
+  {/if}
+  <ShareSheet />
   <PullRefresh />
   {#if !editing && !browsing && !fullscreenGame}<VersionBadge onUnlock={onVersionUnlock} />{/if}
   {#if celebrate}
@@ -613,6 +623,14 @@
     {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
       <button
         type="button"
+        class="join-chip"
+        data-testid="join-room-btn"
+        aria-label={t('share.room.chip')}
+        title={t('share.room.chip')}
+        onclick={() => (overlay = 'join-room')}
+      >{t('share.room.chip')}</button>
+      <button
+        type="button"
         class="streak-chip"
         class:lit={streakView.state === 'done'}
         class:cold={streakView.count === 0}
@@ -635,12 +653,23 @@
         onTextSize={setTextSize}
         onSound={setSound}
         onClose={() => (overlay = null)}
+        onJoinRoom={() => (overlay = 'join-room')}
         onReplayPrologue={() => { overlay = null; prologueKey += 1; showPrologue = true; }}
         showGod={godButtonVisible(godReady)}
         godOn={floatPrefs.on}
         onGodToggle={toggleGod}
       />
+    {:else if overlay === 'join-room'}
+      <JoinRoom
+        onClose={() => (overlay = null)}
+        onJoin={(code) => {
+          overlay = null;
+          landingCode = code;
+          history.pushState(null, '', shareUrlFor(code).replace(location.origin, '') || `${appBase()}/r/${code}`);
+        }}
+      />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
+
       <StreakPanel view={streakView} synced={!!streak} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
@@ -693,7 +722,22 @@
 </div>
 
 <style>
+  .join-chip {
+    position: absolute;
+    left: 12px;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 2px solid #39e0ff;
+    border-radius: 999px;
+    background: #06212f;
+    color: #39e0ff;
+    font: inherit;
+    font-weight: 800;
+  }
   .streak-chip {
+
     position: absolute;
     z-index: 5;
     right: 12px;

@@ -3,6 +3,7 @@
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
+  import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
 
   let {
@@ -11,6 +12,7 @@
     onTextSize,
     onSound,
     onClose,
+    onJoinRoom,
     onReplayPrologue,
     showGod = false,
     godOn = false,
@@ -21,6 +23,7 @@
     onTextSize: (size: TextSize) => void;
     onSound: (enabled: boolean) => void;
     onClose: () => void;
+    onJoinRoom?: () => void;
     onReplayPrologue?: () => void;
     /** Shown only when this device already has a God admin session. */
     showGod?: boolean;
@@ -39,6 +42,7 @@
   let draft = $state('');
   let touched = $state(false);
   let savedFlash = $state(false);
+  let hideName = $state(readHideName());
   const err = $derived(nicknameError(draft));
 
   function startEdit(): void {
@@ -62,6 +66,11 @@
     name = clean;
     editing = false;
     savedFlash = true;
+  }
+
+  function toggleHideName(): void {
+    hideName = !hideName;
+    void syncHideName(hideName);
   }
 </script>
 
@@ -109,6 +118,24 @@
     </section>
 
     <LineAccount />
+
+    <section class="share-priv" data-testid="settings-share-name">
+      <p>{t('settings.shareName')}</p>
+      <div class="row">
+        <button
+          type="button"
+          class="toggle"
+          class:on={!hideName}
+          aria-pressed={!hideName}
+          data-testid="settings-share-name-toggle"
+          onclick={toggleHideName}
+        >
+          {hideName ? t('settings.shareName.off') : t('settings.shareName.on')}
+        </button>
+      </div>
+      <p class="note">{t('settings.shareName.note')}</p>
+      <button type="button" class="join-room" data-testid="settings-join-room" onclick={() => onJoinRoom?.()}>{t('share.room.settings')}</button>
+    </section>
 
     <p>{t('settings.size')}</p>
     <div class="row">
@@ -179,4 +206,19 @@
   .name small.ok { color: #9dffc3; opacity: 1; }
   .name .save { background: var(--cyan); color: #06212f; font-weight: 800; }
   .name .save:disabled { opacity: 0.5; }
+  .share-priv { margin: 0 0 14px; }
+  .join-room {
+    margin-top: 12px;
+    width: 100%;
+    min-height: 44px;
+    border-radius: 999px;
+    border: 2px solid #39e0ff;
+    background: transparent;
+    color: #39e0ff;
+    font: inherit;
+    font-weight: 800;
+  }
+  .share-priv .note { margin: 8px 0 0; }
+  /* Keep Close in document flow so it does not cover ดูเรื่องเปิดอีกครั้ง. */
+  :global(.sheet .close) { position: static; }
 </style>

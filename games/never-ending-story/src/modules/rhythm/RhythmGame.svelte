@@ -10,9 +10,10 @@
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
   import { bestKey, gameCopy, HOST_KEY, nextPhase, readBest, recordBestScore, RulesetBanner, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
 
-  let { pack, onExit }: { pack: RhythmPack; onExit: () => void } = $props();
+  let { pack, onExit, onShare, onRememberShare }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void } = $props();
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let run = $state<RhythmRun>(defaultRun());
+  let lastSessionId = $state<string | null>(null);
   let link = $state<RhythmLink>({ difficulty: null, seed: null, ruleset: null, from: null });
   const resolution = $derived(resolveGame(pack.leaderboardId, link.ruleset));
   const rulesetKey = $derived(resolution.ok ? resolution.key : currentRuleset(pack.leaderboardId));
@@ -57,6 +58,8 @@
     const me = readPlayerId();
     const elapsed = Math.round((P.durationSec - run.timeLeft) * 1000);
     const sessionId = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `sf-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+    lastSessionId = sessionId;
+    onRememberShare?.({ level: run.difficulty, seed: run.seed, ruleset: rulesetKey });
     const token = await submitFinishedRun({
       sessionId, playerId: me.playerId, nickname: me.nickname ?? '', game: pack.leaderboardId, difficulty: run.difficulty,
       seed: run.seed, score: Math.round(run.score), timeMs: Math.max(engineRules.submit.minMs, elapsed), version: `${version};${rulesetKey}`, ruleset: rulesetKey, timestampMs: Date.now(),
@@ -445,7 +448,7 @@
       </div>
     </div>
   {:else if winResult}
-    <WinResultDialog result={winResult} onReplay={retry} onClose={onExit} onEndSession={endSession}>
+    <WinResultDialog result={winResult} onReplay={retry} onClose={onExit} onEndSession={endSession} onShare={lastSessionId && onShare ? () => onShare(lastSessionId!) : undefined}>
       {#if needNick}
         <label class="win-nick">
           <span>{c('nickname')}</span>
@@ -455,8 +458,10 @@
       {:else}
         {#if onlineNote}<p class="win-extra-note">🌐 {onlineNote}</p>{/if}
         <button type="button" class="win-extra-ghost" onclick={() => (window.location.hash = '#/leaderboard')}>{c('board')}</button>
-        <button type="button" class="win-extra-ghost" onclick={shareLink}>{c('share')}</button>
-        {#if shareNote}<p class="win-extra-note">{shareNote}</p>{/if}
+        {#if !onShare}
+          <button type="button" class="win-extra-ghost" onclick={shareLink}>{c('share')}</button>
+          {#if shareNote}<p class="win-extra-note">{shareNote}</p>{/if}
+        {/if}
       {/if}
     </WinResultDialog>
   {/if}

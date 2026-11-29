@@ -4,6 +4,7 @@ import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink'
 import { playerPageParams } from './playerQuery';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot } from './wish';
+import { shareGodApi } from '../share/server';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
@@ -408,6 +409,10 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/wishes' && req.method === 'POST') return postWish(req, env, secret, who);
   if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') return readWishes(req, env, path);
   if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+  if (path === '/shares' || path.startsWith('/shares/')) {
+    const out = await shareGodApi(req, env, path);
+    if (out) return out;
+  }
   if (path === '/wishes/mark-read' && req.method === 'POST') return readWishes(req, env, path);
   if (path === '/dashboard' && req.method === 'GET') return dashboard(env);
   if (path === '/players' && req.method === 'GET') return playerList(env, new URL(req.url));

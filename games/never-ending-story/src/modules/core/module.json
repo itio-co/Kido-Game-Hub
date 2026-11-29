@@ -24,7 +24,8 @@
     "character": "^1.0.0",
     "cutscene": "^1.0.0",
     "item": "^1.0.0",
-    "typist": "^1.0.0"
+    "typist": "^1.0.0",
+    "share": "^1.0.0"
   },
   "paths": [
     "src",

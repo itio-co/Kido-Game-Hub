@@ -1,7 +1,11 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, readBest, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { readPlayerId } from '../../lib/playerId';
+  import { currentRuleset } from '../../lib/rulesetCatalog';
+  import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
+  import { clearPianoShare, pianoShareSetting, rememberPianoShare } from './share';
   import { PianoAudio } from './audio';
   import { accuracy, buildChart, createRun, isFinished, press, starsFor, sweep, type Run } from './engine';
   import { isPianoCode, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
@@ -22,6 +26,7 @@
   const finePointer = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   let prefs = $state<PianoPrefs>(readPrefs());
+  let lastSessionId = $state<string | null>(null);
   // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let screen = $state<'menu' | 'song' | 'free'>('menu');
@@ -149,6 +154,7 @@
     screen = 'song';
     phase = 'play';
     finishing = false;
+    rememberPianoShare({ song: song.id, level: prefs.difficulty });
     const chart = buildChart(song, timing, rules.leadInBeats, octaveStart(SONG_OCTAVE));
     run = createRun(chart);
     score = 0;
@@ -164,9 +170,17 @@
     window.clearTimeout(doneTimer);
     winResult = null;
     run = null;
+    clearPianoShare();
+    lastSessionId = null;
     screen = 'free';
     phase = 'play';
     msg = '';
+  }
+
+  async function sharePiano(): Promise<void> {
+    const setting = pianoShareSetting();
+    if (!lastSessionId || !setting || !winResult) return;
+    await openShare({ sessionId: lastSessionId, setting, stats: { score: winResult.score ?? 0, timeMs: winResult.timeMs }, gameLabel: winResult.gameLabel });
   }
 
   function toMenu(): void {
@@ -189,7 +203,7 @@
     }
   }
 
-  function finishSong(): void {
+  async function finishSong(): Promise<void> {
     if (!run || phase === 'done') return;
     phase = 'done';
     const stars = starsFor(accuracy(run, rules.scoring), rules.stars);
@@ -198,7 +212,20 @@
     const key = bestKey(game, prefs.difficulty);
     const timeMs = Math.round(run.chart.endMs);
     const rec = recordBestScore(key, finalScore, stars, timeMs);
-    if (stars >= 1) reportWin('piano');
+    lastSessionId = null;
+    if (stars >= 1) {
+      lastSessionId = crypto.randomUUID();
+      const me = readPlayerId();
+      const setting = pianoShareSetting();
+      await submitFinishedRun({
+        sessionId: lastSessionId, playerId: me.playerId, nickname: me.nickname ?? '', game: 'piano', difficulty: prefs.difficulty,
+        seed: setting?.seed ?? 1, score: finalScore, timeMs: Math.max(1000, timeMs), version: `${version};${currentRuleset('piano')}`, ruleset: currentRuleset('piano'), timestampMs: Date.now(),
+        challengerSessionId: '', challengerNickname: '', challengerScore: 0, challengerTimeMs: 0,
+      });
+      const code = fromShareCode();
+      if (code) { await reportFinish(code, lastSessionId); showSessionBoard(code, lastSessionId); }
+    }
+    if (fromShareCode() && lastSessionId) return;
     winResult = {
       game,
       gameLabel: `${c('title')} · ${c(`song.${song.id}`)}`,
@@ -263,6 +290,12 @@
   }
 
   onMount(() => {
+    const replay = takeShareReplay('piano');
+    if (replay?.variant) {
+      prefs = { ...prefs, song: replay.variant as typeof prefs.song, difficulty: (replay.level as typeof prefs.difficulty) ?? prefs.difficulty };
+      startSong();
+    }
+
     audio.setMuted(prefs.muted);
     if (host?.relaunch) startSong();
     window.addEventListener('keydown', onKeyDown);
@@ -457,7 +490,10 @@
 </div>
 
 {#if winResult}
-  <WinResultDialog result={winResult} onReplay={startSong} onClose={toMenu} />
+  {#if $sessionBoardScreen}
+    <SessionBoard code={$sessionBoardScreen.code} sessionId={$sessionBoardScreen.sessionId} gameLabel={winResult?.gameLabel} onReplay={startSong} onClose={toMenu} />
+  {/if}
+  <WinResultDialog result={winResult} onReplay={startSong} onClose={toMenu} onShare={lastSessionId ? sharePiano : undefined} />
 {/if}
 
 <style>

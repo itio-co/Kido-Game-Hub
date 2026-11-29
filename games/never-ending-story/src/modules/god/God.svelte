@@ -4,12 +4,13 @@
   import { ApiError, fmtDate, fmtTime, god, short } from './api';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
+  import { GodShares } from '../share';
   import '../../app.css';
   import { version } from '../../../package.json';
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'wishes';
-  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'wishes'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes';
+  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -121,6 +122,7 @@
       else if (section === 'line') data = await god<Row>('line');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
+      else if (section === 'shares') data = { ok: true };
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -445,6 +447,8 @@
             {/each}
           </tbody>
         </table>
+      {:else if section === 'shares'}
+        <GodShares />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <label class="wish-filter" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-testid="god-wishes-unread" checked={wishUnread} onchange={(e) => { wishUnread = e.currentTarget.checked; void load(); }} /> {t('god.wishes.unreadOnly')}</label>

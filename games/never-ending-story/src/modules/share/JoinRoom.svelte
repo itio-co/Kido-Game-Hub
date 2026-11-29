@@ -1,0 +1,122 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { t } from '../../lib/i18n';
+  import { normalizeRoomCode, ROOM_ALPHABET } from './codes';
+  import { fetchShare } from './client';
+
+  let { onClose, onJoin }: { onClose: () => void; onJoin: (code: string) => void } = $props();
+
+  let draft = $state('');
+  let error = $state('');
+  let busy = $state(false);
+  let input = $state<HTMLInputElement | undefined>(undefined);
+  onMount(() => input?.focus());
+
+  const chars = $derived(Array.from({ length: 6 }, (_, i) => draft[i] ?? ''));
+
+  function onInput(e: Event): void {
+    const raw = (e.target as HTMLInputElement).value.toUpperCase().replace(/[\s-]/g, '');
+    draft = [...raw].filter((c) => ROOM_ALPHABET.includes(c)).slice(0, 6).join('');
+    error = '';
+  }
+
+  async function submit(): Promise<void> {
+    const code = normalizeRoomCode(draft);
+    if (!code) { error = t('share.room.badCode'); return; }
+    busy = true;
+    error = '';
+    try {
+      const got = await fetchShare(code);
+      if (!got) { error = t('share.room.missing'); return; }
+      onJoin(got.roomCode || code);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') onClose();
+    if (e.key === 'Enter') void submit();
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="scrim" role="presentation" onclick={onClose} onkeydown={onKey} data-testid="join-room">
+  <div class="card" role="dialog" aria-labelledby="join-room-title" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+    <h2 id="join-room-title">{t('share.room.joinTitle')}</h2>
+    <p class="hint">{t('share.room.joinHint')}</p>
+    <label class="boxes">
+      <span class="sr">{t('share.room.code')}</span>
+      {#each chars as ch, i (i)}
+        <i class:on={draft.length === i || (draft.length === 6 && i === 5)}>{ch}</i>
+      {/each}
+      <input
+        bind:this={input}
+        value={draft}
+        oninput={onInput}
+        maxlength="6"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        inputmode="text"
+        data-testid="join-room-code"
+        aria-label={t('share.room.code')}
+      />
+    </label>
+    {#if error}<p class="err">{error}</p>{/if}
+    <button type="button" class="go" data-testid="join-room-go" disabled={busy || draft.length !== 6} onclick={() => void submit()}>{t('share.room.join')}</button>
+    <button type="button" class="ghost" onclick={onClose}>{t('share.room.cancel')}</button>
+    <p class="fine">{t('share.room.joinNote')}</p>
+  </div>
+</div>
+
+<style>
+  .scrim {
+    position: fixed; inset: 0; z-index: 80;
+    display: grid; place-items: center;
+    padding: 16px;
+    background: rgba(3, 12, 20, 0.72);
+  }
+  .card {
+    width: min(100%, 360px);
+    background: #06212f;
+    color: #eaf6ff;
+    border: 2px solid #0d4a66;
+    border-radius: 20px;
+    padding: 18px 16px 16px;
+    text-align: center;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  }
+  h2 { margin: 0 0 4px; font-size: 1.15rem; color: #39e0ff; }
+  .hint { margin: 0 0 16px; color: #9ad8ea; line-height: 1.4; }
+  .boxes {
+    position: relative;
+    display: flex; gap: 6px; justify-content: center;
+    margin: 0 0 16px;
+  }
+  .boxes i {
+    width: 42px; height: 52px;
+    border: 2px solid #39e0ff;
+    border-radius: 12px;
+    background: #0b1622;
+    display: grid; place-items: center;
+    font-size: 1.3rem; font-weight: 800; font-style: normal;
+  }
+  .boxes i.on { border-color: #ffcf4a; box-shadow: inset 0 0 0 1px #ffcf4a; }
+  .boxes input {
+    position: absolute; inset: 0;
+    opacity: 0.02;
+    width: 100%; height: 100%;
+    border: 0; background: transparent;
+    color: transparent; caret-color: transparent;
+    font-size: 1.5rem; letter-spacing: 2.4em;
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .err { color: #ff9a9a; margin: 0 0 8px; }
+  .fine { margin: 12px 0 0; font-size: 0.75rem; color: #7a9aaa; line-height: 1.4; }
+  button { width: 100%; min-height: 44px; border-radius: 999px; font: inherit; font-weight: 800; margin-top: 8px; }
+  .go { border: 0; background: #39e0ff; color: #06212f; }
+  .go:disabled { opacity: 0.5; }
+  .ghost { border: 2px solid #0d4a66; background: transparent; color: #eaf6ff; }
+</style>

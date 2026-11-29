@@ -10,6 +10,9 @@ import { CHALLENGE_RULESETS, CHALLENGE_VERSION, challengeScoring, type Challenge
 import { CROSS_RULESETS, CROSS_VERSION, crossRules, type CrossRuleset } from '../modules/crossword/ruleset';
 import { JIG_RULESETS, JIG_VERSION, jigRules, type JigRuleset } from '../modules/jigsaw/ruleset';
 import { SLIDE_RULESETS, SLIDE_VERSION, slideRules, type SlideRuleset } from '../modules/slide/ruleset';
+import { TYPIST_RULESETS, TYPIST_VERSION, typistRuleset, type TypistRuleset } from '../modules/typist/ruleset';
+import { TYPING_RULESETS, TYPING_VERSION, typingRuleset, type TypingRuleset } from '../modules/typing/ruleset';
+import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset, type PianoRuleset } from '../modules/piano/ruleset';
 
 export const LEGACY_APP = gamesDoc.legacyApp;
 const LEGACY = gamesDoc.legacy as Record<string, string>;
@@ -22,6 +25,9 @@ const REGISTRY: Record<string, { version: string; versions: string[] }> = {
   crossword: { version: CROSS_VERSION, versions: Object.keys(CROSS_RULESETS) },
   jigsaw: { version: JIG_VERSION, versions: Object.keys(JIG_RULESETS) },
   slide: { version: SLIDE_VERSION, versions: Object.keys(SLIDE_RULESETS) },
+  typist: { version: TYPIST_VERSION, versions: Object.keys(TYPIST_RULESETS) },
+  typing: { version: TYPING_VERSION, versions: Object.keys(TYPING_RULESETS) },
+  piano: { version: PIANO_VERSION, versions: Object.keys(PIANO_RULESETS) },
 };
 
 export function moduleRules(id: string): ModuleRules | null {

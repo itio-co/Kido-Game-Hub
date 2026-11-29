@@ -12,6 +12,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
 | `stirfry` | pack | Stir-fry with Grandma; depends on `rhythm` and `minigame-core` |
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
+| `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |
 | `event-core` | event-core | shared event framework: cutscenes, stage map, case notebook, event HUD, D1 progress document |
 | `event-01` | event | Event 01 content (`case-01`) on top of `event-core` |
 | `item` | feature | item identities (UUID, kind, title, slug, icon, description) plus the icon and detail views |

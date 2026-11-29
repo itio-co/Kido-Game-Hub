@@ -342,7 +342,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 .sheet {
   width: min(100%, 420px);
-  background: var(--hud);
+  /* Opaque, like the centered win/loading dialogs — var(--hud) is 92% and the room shows through. */
+  background: #06212f;
   border: 2px solid var(--cyan);
   border-radius: 16px;
   padding: 14px 14px 16px;
@@ -370,6 +371,8 @@ dialog.sheet::backdrop { display: none; }
   font-weight: 700;
   position: sticky;
   bottom: 0;
+  background: #06212f;
+  box-shadow: 0 -10px 14px #06212f;
 }
 /* Calendar panel: only the body scrolls; the close bar sits outside it, so it never covers content. */
 .sheet.calendar-sheet {
