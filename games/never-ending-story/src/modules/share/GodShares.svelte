@@ -72,7 +72,7 @@
     <ul class="roots">
       {#each roots as r (r.code)}
         <li>
-          <button type="button" onclick={() => void openRoot(r.code)}>
+          <button type="button" data-testid="god-shares-root" data-code={r.code} onclick={() => void openRoot(r.code)}>
             <b>{r.name}</b>
             <span>{r.module} · {r.code}</span>
           </button>

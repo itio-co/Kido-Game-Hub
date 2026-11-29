@@ -345,8 +345,14 @@
     }
   }
 
+  function onShowSessionBoard(event: Event): void {
+    const detail = (event as CustomEvent<{ code?: string; sessionId?: string }>).detail;
+    if (detail?.code && detail?.sessionId) showSessionBoard(detail.code, detail.sessionId);
+  }
+
   onMount(() => {
     window.addEventListener('keydown', onWindowKey);
+    window.addEventListener('nes-show-session-board', onShowSessionBoard);
     window.visualViewport?.addEventListener('resize', onViewport);
     window.visualViewport?.addEventListener('scroll', onViewport);
     onViewport();
@@ -356,6 +362,7 @@
     window.clearInterval(timer);
     loadCtl?.abort();
     window.removeEventListener('keydown', onWindowKey);
+    window.removeEventListener('nes-show-session-board', onShowSessionBoard);
     window.visualViewport?.removeEventListener('resize', onViewport);
     window.visualViewport?.removeEventListener('scroll', onViewport);
   });

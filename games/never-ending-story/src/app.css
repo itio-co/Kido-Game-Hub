@@ -342,7 +342,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 .sheet {
   width: min(100%, 420px);
-  background: var(--hud);
+  /* Opaque, like the centered win/loading dialogs — var(--hud) is 92% and the room shows through. */
+  background: #06212f;
   border: 2px solid var(--cyan);
   border-radius: 16px;
   padding: 14px 14px 16px;

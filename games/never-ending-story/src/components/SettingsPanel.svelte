@@ -203,4 +203,6 @@
   .name small.ok { color: #9dffc3; opacity: 1; }
   .name .save { background: var(--cyan); color: #06212f; font-weight: 800; }
   .name .save:disabled { opacity: 0.5; }
+  .share-priv { margin: 0 0 14px; }
+  .share-priv .note { margin: 8px 0 0; }
 </style>
