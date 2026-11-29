@@ -169,11 +169,38 @@ async function dashboard(env: GodEnv): Promise<Response> {
     one('SELECT count(*) n FROM players WHERE created_at>=?', now - 7 * DAY),
   ]);
   const byGame = (await env.DB.prepare('SELECT game, difficulty, count(*) n, max(score) best FROM runs GROUP BY game, difficulty ORDER BY game, difficulty').all()).results;
-  const recentRuns = (await env.DB.prepare(
-    `SELECT r.sessionId, r.playerId, COALESCE(NULLIF(p.nickname,''), r.nickname) nickname, r.game, r.difficulty, r.score, r.timeMs, r.verified, r.ts
-     FROM runs r LEFT JOIN players p ON p.playerId=r.playerId ORDER BY r.ts DESC LIMIT 10`).all()).results;
+  const recentRuns = await withTags(
+    (tags) => env.DB.prepare(
+      `SELECT r.sessionId, r.playerId, COALESCE(NULLIF(p.nickname,''), r.nickname) nickname, r.game, r.difficulty, r.score, r.timeMs, r.verified, r.ts${tags}
+       FROM runs r LEFT JOIN players p ON p.playerId=r.playerId ORDER BY r.ts DESC LIMIT 10`).all(),
+    'r.',
+  );
+  const recentWins = await optionalRows(() => env.DB.prepare(
+    `SELECT w.id, w.playerId, COALESCE(NULLIF(p.nickname,''), '') nickname, w.game, w.difficulty, w.score, w.created_at ts,
+       w.device_type, w.platform, w.display_mode, w.user_agent, w.autocomplete_used, w.assisted_inputs
+     FROM win_reports w LEFT JOIN players p ON p.playerId=w.playerId ORDER BY w.created_at DESC, w.id DESC LIMIT 10`).all());
   const recentPlayers = (await env.DB.prepare('SELECT playerId, nickname, created_at, last_seen FROM players ORDER BY created_at DESC LIMIT 10').all()).results;
-  return json({ ok: true, now, counts: { players, runs, active24, active7, new7 }, byGame, recentRuns, recentPlayers });
+  return json({ ok: true, now, counts: { players, runs, active24, active7, new7 }, byGame, recentRuns, recentWins, recentPlayers });
+}
+
+/** 0.7.0 score tags (migration 007). Older databases have no tag columns: read the rows without them. */
+const TAG_COLS = ['device_type', 'platform', 'display_mode', 'user_agent', 'autocomplete_used', 'assisted_inputs'];
+async function withTags(q: (tags: string) => Promise<{ results: unknown[] }>, alias = ''): Promise<unknown[]> {
+  try {
+    return (await q(TAG_COLS.map((c) => `, ${alias}${c}`).join(''))).results;
+  } catch (e) {
+    if (!/no such column/i.test(String((e as Error)?.message ?? e))) throw e;
+    return (await q('')).results;
+  }
+}
+/** Rows from a table that may not exist yet (before migration 007). */
+async function optionalRows(q: () => Promise<{ results: unknown[] }>): Promise<unknown[]> {
+  try {
+    return (await q()).results;
+  } catch (e) {
+    if (!/no such table/i.test(String((e as Error)?.message ?? e))) throw e;
+    return [];
+  }
 }
 
 async function playerList(env: GodEnv, url: URL): Promise<Response> {
@@ -245,14 +272,17 @@ async function playerDetail(env: GodEnv, id: string): Promise<Response> {
   const found = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role, role_updated_at, role_updated_by FROM players WHERE playerId=?').bind(id).first());
   if (!found) return fail(404, 'not-found');
   const player = { ...found, role: normalizeRole(found.role) };
-  const runs = (await env.DB.prepare('SELECT sessionId, game, difficulty, score, timeMs, verified, integrity_ok, version, ts FROM runs WHERE playerId=? ORDER BY ts DESC LIMIT 100').bind(id).all()).results;
+  const runs = await withTags((tags) => env.DB.prepare(`SELECT sessionId, game, difficulty, score, timeMs, verified, integrity_ok, version, ts${tags} FROM runs WHERE playerId=? ORDER BY ts DESC LIMIT 100`).bind(id).all());
+  const wins = await optionalRows(() => env.DB.prepare(
+    `SELECT id, game, difficulty, score, created_at ts, device_type, platform, display_mode, user_agent, autocomplete_used, assisted_inputs
+     FROM win_reports WHERE playerId=? ORDER BY created_at DESC, id DESC LIMIT 100`).bind(id).all());
   const events = (await env.DB.prepare('SELECT eventId, status, progress_json, started_at, completed_at, updated_at FROM player_events WHERE playerId=?').bind(id).all<Record<string, unknown>>()).results
     .map((e) => ({ ...e, progress: safeJson(e.progress_json), progress_json: undefined }));
   const st = await env.DB.prepare('SELECT schema_version, state_json, rev, updated_at FROM player_state WHERE playerId=?').bind(id).first<Record<string, unknown>>();
   const home = await env.DB.prepare('SELECT schema_version, room_json, rev, updated_at FROM player_home WHERE playerId=?').bind(id).first<Record<string, unknown>>();
   const line = await godLinePlayer({ DB: env.DB as unknown as LineDb }, id);
   return json({
-    ok: true, player, runs, events, line,
+    ok: true, player, runs, wins, events, line,
     state: st ? { rev: st.rev, updated_at: st.updated_at, bytes: String(st.state_json).length, summary: summarizeState(safeJson(st.state_json)) } : null,
     home: home ? { rev: home.rev, updated_at: home.updated_at, bytes: String(home.room_json).length, data: safeJson(home.room_json) } : null,
   });

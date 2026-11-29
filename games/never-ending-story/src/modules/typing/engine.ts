@@ -16,10 +16,12 @@ export type TypingState = {
   startMs: number | null;
   /** Set once the run is complete. */
   endMs: number | null;
+  /** Input events that were not one key press (keyboard suggestion/autocorrect, paste, drop, burst). Tagged, never blocked. */
+  assisted: number;
 };
 
 export function createState(text: string): TypingState {
-  return { target: toChars(text), typed: [], correctKeys: 0, wrongKeys: 0, combo: 0, maxCombo: 0, score: 0, startMs: null, endMs: null };
+  return { target: toChars(text), typed: [], correctKeys: 0, wrongKeys: 0, combo: 0, maxCombo: 0, score: 0, startMs: null, endMs: null, assisted: 0 };
 }
 
 export type Mark = 'ok' | 'bad' | 'cursor' | 'todo';
@@ -30,8 +32,11 @@ export function markAt(s: TypingState, i: number): Mark {
   return i === s.typed.length ? 'cursor' : 'todo';
 }
 
-export const isComplete = (s: TypingState, rules: Pick<TypingRules, 'backspace'>): boolean =>
-  s.target.length > 0 && s.typed.length === s.target.length && (!rules.backspace || errorCount(s) === 0);
+/**
+ * Done once every character has been typed, right or wrong (0.7.0). Red characters left on the line
+ * do not block the finish; they already cost score, combo, accuracy, WPM and stars.
+ */
+export const isComplete = (s: TypingState): boolean => s.target.length > 0 && s.typed.length === s.target.length;
 
 /** Wrong characters currently on the line (corrected ones are gone). */
 export function errorCount(s: TypingState): number {
@@ -60,7 +65,7 @@ export function typeChar(s: TypingState, ch: string, now: number, cfg: { rules: 
     s.wrongKeys += 1;
     s.combo = 0;
   }
-  if (isComplete(s, cfg.rules)) s.endMs = now;
+  if (isComplete(s)) s.endMs = now;
   return good ? 'ok' : 'bad';
 }
 

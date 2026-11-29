@@ -39,8 +39,18 @@ function d1(db) {
 }
 // Production-like database: the schema before NEG-40, then migration 006.
 const sqlite = new DatabaseSync(':memory:');
-sqlite.exec(execFileSync('git', ['show', 'origin/main:games/never-ending-story/worker/schema.sql'], { encoding: 'utf8' }));
-sqlite.exec(readFileSync('worker/migrations/006_line_login.sql', 'utf8'));
+// The pre-NEG-40 schema is read from the parent of the commit that added migration 006; without git history, use schema.sql as is.
+let preLine = null;
+try {
+  const added = execFileSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', '--', 'worker/migrations/006_line_login.sql'], { encoding: 'utf8' }).trim();
+  if (added) preLine = execFileSync('git', ['show', `${added}^:games/never-ending-story/worker/schema.sql`], { encoding: 'utf8' });
+} catch { preLine = null; }
+if (preLine) {
+  sqlite.exec(preLine);
+  sqlite.exec(readFileSync('worker/migrations/006_line_login.sql', 'utf8'));
+} else {
+  sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
+}
 const DB = d1(sqlite);
 
 // ---------- local ES256 key + mocked kido-auth ----------

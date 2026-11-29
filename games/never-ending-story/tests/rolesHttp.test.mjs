@@ -51,7 +51,7 @@ function makeDb({ legacy = false } = {}) {
           needCols();
           return { results: [...players].map(([id, p]) => ({ playerId: id, nickname: p.nickname, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, runs: 0 })) };
         }
-        if (s.startsWith('SELECT sessionId, game, difficulty') || s.startsWith('SELECT eventId, status')) return { results: [] };
+        if (s.startsWith('SELECT sessionId, game, difficulty') || s.startsWith('SELECT eventId, status') || s.includes('FROM win_reports')) return { results: [] };
         throw new Error('unexpected all: ' + s);
       },
       async run() {

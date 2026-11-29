@@ -163,9 +163,14 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   }));
   assert.ok(store.best['typing-sentences:easy']?.stars >= 1 && store.best['typing-sentences:easy'].score > 0, 'best saved');
   assert.equal(store.pending?.game, 'typing', 'streak win reported for typing');
+  // 0.7.0: the win carries level, score and tags; key presses (with a Backspace fix) are not 'assisted'.
+  assert.equal(store.pending.difficulty, 'easy');
+  assert.ok(store.pending.score > 0, 'score sent with the win');
+  assert.deepEqual([store.pending.tags?.device_type, store.pending.tags?.display_mode, store.pending.tags?.autocomplete_used, store.pending.tags?.assisted_inputs], ['web', 'browser', false, 0]);
+  assert.equal(await page.locator('[data-testid="typing-input"]').evaluate((el) => el.tagName + ':' + (el.closest('form') === null) + ':' + el.getAttribute('autocomplete') + ':' + el.getAttribute('data-form-type')), 'TEXTAREA:true:off:other', 'textarea outside any form, autofill off');
   assert.equal(store.prefs?.plays?.home, undefined);
   assert.equal(store.prefs?.plays?.sentences, 1, 'run counter advanced');
-  // replay restarts the same text; close returns to the menu
+  // replay boots a fresh session straight into the chosen set (v0.7.0 host remount); Esc returns to the menu
   await page.getByRole('button', { name: /เล่นอีกครั้ง|Play again|Replay/i }).first().click().catch(async () => { await page.locator('.win-card button').first().click(); });
   await page.waitForSelector('[data-testid="typing-text"]');
   assert.equal(await root(page, 'data-phase'), 'play');
@@ -214,7 +219,7 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   const trimmed = await set('asXY' + 'q'.repeat(len + 20));
   assert.equal(Array.from(trimmed).length, len, 'typing past the end is trimmed back to the line');
   assert.equal(await attr(page, 'typing-text', 'data-pos'), String(len));
-  assert.equal(await root(page, 'data-phase'), 'play', 'full line with errors is not finished on easy');
+  assert.equal(await root(page, 'data-phase'), 'done', 'a full line finishes even with red characters (0.7.0)');
   // paste is blocked
   await page.evaluate(() => {
     const el = document.querySelector('[data-testid="typing-input"]');
@@ -292,6 +297,23 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   await normal.ctx.close();
 }
 ok('tablet landscape, phone landscape, reduced motion');
+
+// ---- red characters do not block the finish (0.7.0): every level ends at the last character ----
+for (const level of ['easy', 'normal']) {
+  const { ctx, page, errors } = await open('#/play/typing', { viewport: { width: 390, height: 844 } });
+  await q(page, 'typing-set-sentences').click();
+  await q(page, `typing-diff-${level}`).click();
+  await q(page, 'typing-start').click();
+  await typeSlow(page, 'The qxick brown fox jumps over the lazy doq.', 20);
+  await page.waitForSelector('[data-testid="minigame-win-dialog"]', { timeout: 8000 });
+  assert.equal(await root(page, 'data-phase'), 'done', `${level}: finished with red characters left`);
+  assert.equal(await attr(page, 'typing-text', 'data-errors'), '2', `${level}: two red characters on the line`);
+  assert.match((await page.locator('.win-card').textContent()) ?? '', /2/, 'mistakes are listed in the result');
+  if (level === 'easy') await shot(page, '09-finish-with-mistakes-390x844.png');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}
+ok('red characters do not block the finish; mistakes still count');
 
 await browser.close();
 console.log(`typing e2e: ${step} groups passed (${real ? 'real course file' : 'inline stand-in course'})`);

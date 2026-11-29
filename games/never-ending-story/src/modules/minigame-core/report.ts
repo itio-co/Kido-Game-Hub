@@ -1,5 +1,7 @@
 /** Turn a finished run into the protobuf token and queue it for the leaderboard API. */
-import { reportStreakWin, submitRun } from '../../lib/cloudSync';
+import { reportStreakWin, submitRun, type WinDetail } from '../../lib/cloudSync';
+
+export type { WinDetail };
 import { packRun, type ChallengeRunPb } from './runProto';
 
 export type { ChallengeRunPb };
@@ -15,6 +17,6 @@ export async function submitFinishedRun(run: ChallengeRunPb, mine = true): Promi
  * A minigame outside ranked runs (story or practice) was won: count it for the daily streak.
  * Ranked runs already count when `submitFinishedRun` reaches the server. Best-effort, never throws.
  */
-export function reportWin(game: string): void {
-  void reportStreakWin(game).catch(() => undefined);
+export function reportWin(game: string, detail?: WinDetail): void {
+  void reportStreakWin(game, detail).catch(() => undefined);
 }

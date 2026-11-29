@@ -8,6 +8,7 @@ import { readPlayerId } from './playerId';
 import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, shouldShowCelebrate, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
+import { currentTags, type ClientTags } from './scoreTags';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 const RUNQ_KEY = 'nesg.runQueue.v1';
@@ -23,7 +24,17 @@ import { EVENT_ID } from '../modules/event-01';
 import { eventProgressBody } from '../modules/event-core/progress';
 
 type Meta = { stateRev: number; homeRev: number; localAt: number; dirty: boolean };
-type QueuedRun = { token: string; mine: boolean };
+/** Device tags are taken when the score is made, so a run sent later from the queue keeps them. */
+type QueuedRun = { token: string; mine: boolean; tags?: ClientTags };
+/** Optional score facts for a win report (0.7.0): shown in god admin, not used for the streak. */
+export type WinDetail = { difficulty?: string; score?: number; input?: { autocomplete_used: boolean; assisted_inputs: number } };
+function safeTags(extra?: WinDetail['input']): ClientTags | undefined {
+  try {
+    return { ...currentTags(), ...(extra ?? {}) };
+  } catch {
+    return undefined;
+  }
+}
 
 const API = (() => {
   try {
@@ -128,9 +139,28 @@ export async function ensureToken(): Promise<string | null> {
 export function submitRun(token: string, mine: boolean): void {
   if (!token) return;
   const q = readJson<QueuedRun[]>(RUNQ_KEY, []);
-  if (!q.some((r) => r.token === token)) q.push({ token, mine });
+  if (!q.some((r) => r.token === token)) q.push({ token, mine, tags: safeTags() });
   writeJson(RUNQ_KEY, q.slice(-100));
-  void flushRuns();
+  void trackStreak(flushRuns());
+}
+
+/** Win reports still waiting for the server; "play again" waits on these so the streak screen comes first. */
+const streakFlights = new Set<Promise<unknown>>();
+function trackStreak<T>(p: Promise<T>): Promise<T> {
+  streakFlights.add(p);
+  p.then(() => streakFlights.delete(p), () => streakFlights.delete(p));
+  return p;
+}
+
+/** Resolves when every in-flight win report has answered, or after `timeoutMs`. */
+export async function streakSettled(timeoutMs = 2500): Promise<void> {
+  if (!streakFlights.size) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled([...streakFlights]),
+    new Promise<void>((r) => { timer = setTimeout(r, timeoutMs); }),
+  ]);
+  clearTimeout(timer);
 }
 
 let flushing = false;
@@ -140,7 +170,7 @@ export async function flushRuns(): Promise<void> {
   try {
     for (const item of readJson<QueuedRun[]>(RUNQ_KEY, [])) {
       if (item.mine && !(await ensureToken())) break;
-      const runBody = item.mine ? { token: item.token, streakToken: streakToken() } : { token: item.token };
+      const runBody = item.mine ? { token: item.token, streakToken: streakToken(), tags: item.tags } : { token: item.token, tags: item.tags };
       const res = await call('runs', { method: 'POST', body: JSON.stringify(runBody) }, item.mine);
       if (!res || res.status >= 500 || res.status === 429) break; // offline: keep for later
       if (res.ok && item.mine) await keepStreakFrom(res);
@@ -212,20 +242,20 @@ export async function refreshStreak(): Promise<StreakCache | null> {
  * A story or practice minigame was won. The server counts the streak at most once per Bangkok day;
  * ranked runs count through POST /runs instead. Offline wins retry later the same day only.
  */
-export async function reportStreakWin(game: string): Promise<void> {
-  writeJson(STREAK_PENDING_KEY, { day: dayLabel(bangkokDay(Date.now())), game });
-  await flushStreakWin();
+export async function reportStreakWin(game: string, detail?: WinDetail): Promise<void> {
+  writeJson(STREAK_PENDING_KEY, { day: dayLabel(bangkokDay(Date.now())), game, difficulty: detail?.difficulty, score: detail?.score, tags: safeTags(detail?.input) });
+  await trackStreak(flushStreakWin());
 }
 
 async function flushStreakWin(): Promise<void> {
-  const pending = readJson<{ day: string; game: string } | null>(STREAK_PENDING_KEY, null);
+  const pending = readJson<{ day: string; game: string; difficulty?: string; score?: number; tags?: ClientTags } | null>(STREAK_PENDING_KEY, null);
   if (!pending) return;
   if (pending.day !== dayLabel(bangkokDay(Date.now()))) {
     appStorage.removeItem(STREAK_PENDING_KEY);
     return;
   }
   if (!(await ensureToken())) return;
-  const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: pending.game, streakToken: streakToken() }) });
+  const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: pending.game, difficulty: pending.difficulty, score: pending.score, tags: pending.tags, streakToken: streakToken() }) });
   if (!res || res.status >= 500 || res.status === 429) return;
   appStorage.removeItem(STREAK_PENDING_KEY);
   if (res.ok) keepStreak(((await res.json()) as { streak?: StreakReply }).streak);

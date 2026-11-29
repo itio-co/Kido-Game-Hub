@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, readBest, recordBestScore, reportWin, WinResultDialog, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBest, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
   import { PianoAudio } from './audio';
   import { accuracy, buildChart, createRun, isFinished, press, starsFor, sweep, type Run } from './engine';
   import { isPianoCode, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
@@ -22,6 +22,8 @@
   const finePointer = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   let prefs = $state<PianoPrefs>(readPrefs());
+  // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let screen = $state<'menu' | 'song' | 'free'>('menu');
   let phase = $state<'play' | 'paused' | 'done'>('play');
   let labels = $state(finePointer);
@@ -262,6 +264,7 @@
 
   onMount(() => {
     audio.setMuted(prefs.muted);
+    if (host?.relaunch) startSong();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', releaseAll);

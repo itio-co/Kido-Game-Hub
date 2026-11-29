@@ -177,7 +177,7 @@ const ok = (msg) => console.log(`ok ${++step} ${msg}`);
   assert.equal(await q(page, 'typist-shuffle').count(), 1);
   assert.equal(await q(page, 'typist-restart').count(), 1);
   assert.equal(await q(page, 'typist-diff').count(), 1);
-  assert.match(await page.locator('.ttl .ver').innerText(), /typist@1\.0\.1/);
+  assert.match(await page.locator('.ttl .ver').innerText(), /typist@1\.0\.2/);
   const before = {
     author: await page.getAttribute('[data-testid="typist"]', 'data-author'),
     drill: await page.getAttribute('[data-testid="typist"]', 'data-drill'),
@@ -314,6 +314,84 @@ S:A short quote without a person image.
   assert.deepEqual(errors, []);
   await ctx.close();
   ok('a quote without a person image uses a category stock photo, and restart may re-roll it');
+}
+
+{
+  // 0.7.0: red characters do not block the finish; they count as mistakes.
+  const { ctx, page, errors } = await open('#/play/typist', { viewport: { width: 390, height: 844 }, touch: true });
+  await waitQuote(page);
+  const text = await typableText(page);
+  const bad = text[0] + (text[1] === 'x' ? 'y' : 'x') + text.slice(2, -1) + (text.at(-1) === 'q' ? 'z' : 'q');
+  await q(page, 'typist-input').evaluate((el, value) => { el.focus(); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); }, bad);
+  await page.waitForSelector('[data-testid="minigame-win-dialog"]', { timeout: 8000 });
+  assert.equal(await q(page, 'typist').getAttribute('data-phase'), 'done', 'finished with red characters left');
+  assert.equal(await page.getAttribute('[data-testid="typist-text"]', 'data-errors'), '2', 'two red characters on the line');
+  assert.match(await q(page, 'minigame-win-detail').innerText(), /พิมพ์ผิด 2|errors? 2/i, 'mistakes listed in the result');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ok('red characters do not block the finish; mistakes are counted');
+}
+
+{
+  // 0.7.0 (t560u): the hidden field is a textarea outside any form with no credential/address-like name,
+  // so Chrome Android shows no autofill bar (keys, cards, location). Keyboard suggestions stay on.
+  const { ctx, page, errors } = await open('#/play/typist', { viewport: { width: 390, height: 844 }, touch: true });
+  await waitQuote(page);
+  const info = await q(page, 'typist-input').evaluate((el) => ({
+    tag: el.tagName, form: el.closest('form') === null, name: el.getAttribute('name'), id: el.getAttribute('id'), type: el.getAttribute('type'),
+    autocomplete: el.getAttribute('autocomplete'), formType: el.getAttribute('data-form-type'), aria: el.getAttribute('aria-autocomplete'),
+    rows: el.getAttribute('rows'), autocorrect: el.getAttribute('autocorrect'), spellcheck: el.getAttribute('spellcheck'),
+    inputmode: el.getAttribute('inputmode'), enterkeyhint: el.getAttribute('enterkeyhint'),
+  }));
+  assert.deepEqual(info, {
+    tag: 'TEXTAREA', form: true, name: null, id: null, type: null, autocomplete: 'off', formType: 'other', aria: 'none',
+    rows: '1', autocorrect: 'off', spellcheck: 'false', inputmode: 'text', enterkeyhint: 'done',
+  });
+  // Enter never adds a line break; typing goes on as before.
+  await q(page, 'typist-input').focus();
+  const text = await typableText(page);
+  await page.keyboard.type(text.slice(0, 3));
+  await page.keyboard.press('Enter');
+  assert.equal(await q(page, 'typist-input').inputValue(), text.slice(0, 3), 'no newline in the field');
+  assert.equal(await page.locator('[data-testid="typist-text"] .ch.ok').count(), 3);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ok('typing field is a textarea outside a form with autofill hints off');
+}
+
+{
+  // 0.7.0 (t558u/t559u): keyboard suggestions / bursts are tagged on the win, never blocked.
+  const readPending = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('nesg.streakPending.v1') ?? 'null'));
+  const play = async (assisted) => {
+    const { ctx, page, errors } = await open('#/play/typist', { viewport: { width: 390, height: 844 }, touch: true });
+    await waitQuote(page);
+    const text = await typableText(page);
+    await q(page, 'typist-input').focus();
+    if (assisted) {
+      // A suggestion that replaces the word, then a multi-character burst for the rest.
+      const cut = Math.min(4, text.length - 1);
+      await q(page, 'typist-input').evaluate((el, [v]) => { el.value = v; el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' })); }, [text.slice(0, cut)]);
+      await q(page, 'typist-input').evaluate((el, [v]) => { el.value = v; el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: v })); }, [text]);
+    } else {
+      await page.keyboard.type(text, { delay: 0 });
+    }
+    await page.waitForSelector('[data-testid="minigame-win-dialog"]', { timeout: 15000 });
+    const pending = await readPending(page);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    return pending;
+  };
+  const self = await play(false);
+  assert.equal(self?.game, 'typist');
+  assert.equal(self.tags?.autocomplete_used, false, 'normal key presses are not tagged');
+  assert.equal(self.tags?.assisted_inputs, 0);
+  assert.match(String(self.tags?.device_type), /^(mobile|tablet|web)$/, 'device tag present (headless UA reads as web)');
+  assert.match(String(self.difficulty), /^(easy|normal|hard)$/);
+  assert.ok(Number(self.score) > 0, 'score sent with the win');
+  const helped = await play(true);
+  assert.equal(helped.tags?.autocomplete_used, true, 'insertReplacementText / burst tagged');
+  assert.equal(helped.tags?.assisted_inputs, 2);
+  ok('assisted input is tagged on the win; normal typing is not');
 }
 
 await browser.close();

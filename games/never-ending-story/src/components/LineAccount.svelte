@@ -1,17 +1,40 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n';
+  import { appStorage } from '../lib/deployment';
   import { lineStatus, localHasProgress, startLineLogin, takeNotice, unlinkLine, type LineNotice, type LineStatus } from '../lib/lineAuth';
+
+  // Collapsible "Connect" section. Default: collapsed once linked, open otherwise; a tap is remembered on this device.
+  const OPEN_KEY = 'nesg.settings.connectOpen';
+  const LINKED_KEY = 'nesg.settings.lineLinked';
+  const read = (key: string): string | null => { try { return appStorage.getItem(key); } catch { return null; } };
+  const write = (key: string, value: string): void => { try { appStorage.setItem(key, value); } catch { /* private mode */ } };
 
   // undefined = checking, null = offline / API unavailable.
   let status = $state<LineStatus | null | undefined>(undefined);
-  let notice = $state<LineNotice | 'unlinked' | 'offline' | null>(takeNotice());
+  // Success notices (bound, same, adopted, merged) are not shown: the linked card already says so.
+  const first = takeNotice();
+  let notice = $state<LineNotice | 'unlinked' | 'offline' | null>(first === 'error' || first === 'cancelled' ? first : null);
   let busy = $state(false);
+  let choice = $state<string | null>(read(OPEN_KEY));
   const progress = localHasProgress();
+  // Before the status arrives, use the last known link state so the section does not jump open then shut.
+  const linkedNow = $derived(status ? status.linked : read(LINKED_KEY) === '1');
+  const open = $derived(notice ? true : choice ? choice === 'open' : !linkedNow);
 
   onMount(() => {
-    void lineStatus().then((s) => (status = s));
+    void lineStatus().then((s) => {
+      status = s;
+      if (s) write(LINKED_KEY, s.linked ? '1' : '0');
+    });
   });
+
+  function toggle(): void {
+    const next = open ? 'closed' : 'open';
+    if (next === 'closed') notice = null;
+    choice = next;
+    write(OPEN_KEY, next);
+  }
 
   async function login(): Promise<void> {
     busy = true;
@@ -20,40 +43,81 @@
 
   async function unlink(): Promise<void> {
     busy = true;
-    if (await unlinkLine()) { status = { linked: false, boundAt: null, merges: 0, canUnlink: false }; notice = 'unlinked'; }
+    if (await unlinkLine()) { status = { linked: false, boundAt: null, merges: 0, canUnlink: false }; write(LINKED_KEY, '0'); notice = 'unlinked'; }
     busy = false;
   }
 
   const noticeText = (n: string) => (n === 'unlinked' ? t('settings.line.unlinked') : n === 'offline' ? t('settings.line.offline') : t(`settings.line.notice.${n}`));
+  const summary = $derived(status === undefined ? '' : status === null ? t('settings.connect.offline') : status.linked ? t('settings.line.linked') : t('settings.connect.notLinked'));
 </script>
 
-<section class="line" data-testid="settings-line" data-state={status === undefined ? 'checking' : status === null ? 'offline' : status.linked ? 'linked' : progress ? 'connect' : 'login'}>
-  <p class="label">{t('settings.line')}</p>
-  {#if status === undefined}
-    <p class="hint">{t('settings.line.checking')}</p>
-  {:else if status === null}
-    <p class="hint">{t('settings.line.offline')}</p>
-  {:else if status.linked}
-    <div class="linked" data-testid="settings-line-linked">
-      <span class="dot" aria-hidden="true"></span>
-      <div><strong>{t('settings.line.linked')}</strong><span>{t('settings.line.linkedHint')}</span></div>
+<section class="connect" class:open data-testid="settings-line" data-open={open ? 'true' : 'false'} data-state={status === undefined ? 'checking' : status === null ? 'offline' : status.linked ? 'linked' : progress ? 'connect' : 'login'}>
+  <button type="button" class="connect-toggle" data-testid="settings-line-toggle" aria-expanded={open} aria-controls="settings-line-body" onclick={toggle}>
+    <span class="label">{t('settings.connect')}</span>
+    <span class="current" class:on={status?.linked}>{#if status?.linked}<i class="dot" aria-hidden="true"></i>{/if}{summary}</span>
+    <span class="chevron" aria-hidden="true">▾</span>
+  </button>
+  {#if open}
+    <div id="settings-line-body" class="body" data-testid="settings-line-body">
+      {#if status === undefined}
+        <p class="hint">{t('settings.line.checking')}</p>
+      {:else if status === null}
+        <p class="hint">{t('settings.line.offline')}</p>
+      {:else if status.linked}
+        <div class="linked" data-testid="settings-line-linked">
+          <div class="who">
+            <span class="dot" aria-hidden="true"></span>
+            <div><strong>{t('settings.line.linked')}</strong><span>{t('settings.line.linkedHint')}</span></div>
+          </div>
+          {#if status.canUnlink}
+            <p class="hint">{t('settings.line.unlinkNote')}</p>
+            <button type="button" class="toggle wide" data-testid="settings-line-unlink" disabled={busy} onclick={unlink}>{t('settings.line.unlink')}</button>
+          {:else}
+            <p class="hint" data-testid="settings-line-merged">{t('settings.line.mergedNote')}</p>
+          {/if}
+        </div>
+      {:else}
+        <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
+        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>{progress ? t('settings.line.connect') : t('settings.line.login')}</button>
+      {/if}
+      {#if notice}<small class="notice" class:bad={notice === 'error' || notice === 'offline'} data-testid="settings-line-notice">{noticeText(notice)}</small>{/if}
     </div>
-    {#if status.canUnlink}
-      <p class="hint">{t('settings.line.unlinkNote')}</p>
-      <button type="button" class="toggle wide" data-testid="settings-line-unlink" disabled={busy} onclick={unlink}>{t('settings.line.unlink')}</button>
-    {:else}
-      <p class="hint">{t('settings.line.mergedNote')}</p>
-    {/if}
-  {:else}
-    <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
-    <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>{progress ? t('settings.line.connect') : t('settings.line.login')}</button>
   {/if}
-  {#if notice}<small class="notice" class:bad={notice === 'error' || notice === 'offline'} data-testid="settings-line-notice">{noticeText(notice)}</small>{/if}
 </section>
 
 <style>
-  .line { margin: 0 0 14px; }
-  .label { margin: 0 0 6px; }
+  .connect { margin: 0 0 14px; }
+  .connect-toggle {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--cyan);
+    background: #0d4a66;
+    color: white;
+    padding: 8px 12px;
+    font: inherit;
+    text-align: left;
+  }
+  .connect-toggle .label { font-weight: 700; }
+  .connect-toggle .current {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    opacity: 0.85;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .connect-toggle .chevron { transition: transform 150ms ease; }
+  .connect.open .connect-toggle .chevron { transform: rotate(180deg); }
+  .body { margin: 8px 0 0; }
   .hint { margin: 0 0 8px !important; font-size: 0.8em; opacity: 0.8; line-height: 1.45 !important; }
   .linebtn, .wide {
     width: 100%;
@@ -65,18 +129,16 @@
   .linebtn { background: #06c755; border: 1px solid #06c755; color: #06210d; }
   .linebtn:disabled, .wide:disabled { opacity: 0.6; }
   .linked {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    margin: 0 0 8px;
+    padding: 10px 12px 12px;
     border-radius: 12px;
     border: 1px solid rgba(57, 224, 255, 0.45);
     background: #0b1622;
   }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #06c755; flex: 0 0 auto; }
-  .linked strong { display: block; }
-  .linked span { display: block; font-size: 0.8em; opacity: 0.8; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .linked .hint { margin: 10px 0 8px !important; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #06c755; flex: 0 0 auto; display: inline-block; }
+  .who strong { display: block; }
+  .who span:not(.dot) { display: block; font-size: 0.8em; opacity: 0.8; }
   .notice { display: block; margin: 6px 0 0; color: #9dffc3; }
   .notice.bad { color: #ff9a9a; }
 </style>

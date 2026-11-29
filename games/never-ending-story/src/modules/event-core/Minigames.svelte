@@ -24,7 +24,7 @@
   const difficultyLabel = $derived(session.practice ? `ด่าน ${session.lvN}` : session.difficulty);
 </script>
 
-<div class="mg">
+<div class="mg" data-gameplay="story">
   <div class="mgbar">
     {#if session.practice}<span class="prac">ฝึก · ด่าน {session.lvN}</span>{/if}
     <span class="t">⏱ {elapsed} · 🏆 <span data-testid="minigame-hud-best">{bestText}</span> <small>({difficultyLabel})</small></span>

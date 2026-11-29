@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick as nextTick } from 'svelte';
+  import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, readBests, recordBestScore, reportWin, WinResultDialog, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { isAssistedInput } from '../../lib/scoreTags';
   import {
     cellMark,
     cellsOf,
@@ -29,8 +30,11 @@
     return list.map((l) => ({ ...l, drills: l.drills.filter((d) => cardForDrill(d)) })).filter((l) => l.drills.length);
   }
   import Portrait from './Portrait.svelte';
+  // Safari's autocorrect attribute is not in the textarea typings.
+  const SAFARI_NO_AUTOCORRECT: Record<string, string> = { autocorrect: 'off' };
 
   let { onExit }: { onExit: () => void } = $props();
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   const c = gameCopy('typist');
   const rs = typistRuleset(manifest.version)!;
 
@@ -44,7 +48,7 @@
   let winResult = $state<WinResult | null>(null);
   let now = $state(performance.now());
   let focused = $state(false);
-  let inputEl = $state<HTMLInputElement | undefined>(undefined);
+  let inputEl = $state<HTMLTextAreaElement | undefined>(undefined);
   let textEl = $state<HTMLDivElement | undefined>(undefined);
   let vv = $state<{ h: number; top: number } | null>(null);
   let timer = 0;
@@ -63,17 +67,14 @@
   const secondsNow = $derived(started ? Math.floor(((st.endMs ?? now) - (st.startMs ?? now)) / 1000) : 0);
   const errorsLeft = $derived(errorCount(st));
   const pct = $derived(st.target.length ? Math.round((st.typed.length / st.target.length) * 100) : 0);
-  const fullLine = $derived(st.typed.length >= st.target.length && st.target.length > 0);
   const hint = $derived(
     !focused && phase === 'play'
       ? c('hint.tap')
-      : fullLine && errorsLeft > 0 && rules.backspace
-        ? c('hint.fix')
-        : !started
-          ? rules.backspace
-            ? c('hint.start')
-            : c('hint.noback')
-          : '\u00a0',
+      : !started
+        ? rules.backspace
+          ? c('hint.start')
+          : c('hint.noback')
+        : '\u00a0',
   );
   const quoteWords = $derived.by(() => {
     const card = run?.card;
@@ -181,7 +182,7 @@
     const sum = summarize(st, st.endMs ?? performance.now(), rs, rules);
     const key = bestKey(run.game, prefs.difficulty);
     const rec = recordBestScore(key, sum.score, sum.stars, sum.timeMs);
-    if (sum.stars >= 1) reportWin('typist');
+    if (sum.stars >= 1) reportWin('typist', { difficulty: prefs.difficulty, score: sum.score, input: { autocomplete_used: st.assisted > 0, assisted_inputs: st.assisted } });
     winResult = {
       game: run.game,
       gameLabel: run.label,
@@ -200,12 +201,14 @@
     };
   }
 
-  function onInput(): void {
+  function onInput(e: Event): void {
     if (!inputEl || phase !== 'play' || screen !== 'play') return;
     const typed = st.typed;
-    const next = Array.from(inputEl.value);
+    const next = Array.from(inputEl.value.replace(/[\r\n]/g, ''));
     let p = 0;
     while (p < typed.length && p < next.length && typed[p] === next[p]) p++;
+    // Keyboard suggestions, autocorrect, paste or a multi-character burst are tagged on the score, never blocked.
+    if (isAssistedInput((e as InputEvent).inputType, next.length - p)) st.assisted += 1;
     for (let i = typed.length - p; i > 0; i--) eraseChar(st, rules);
     const t0 = performance.now();
     for (const ch of next.slice(p)) typeChar(st, ch, t0, { rules, scoring: rs.scoring });
@@ -267,7 +270,8 @@
       if (mine.signal.aborted) return;
       lessons = quoteLessons(got);
       loadState = 'ready';
-      const picked = pickRandomDrill(lessons);
+      // A fresh session after สุ่มบทใหม่ avoids the quote the last session just played.
+      const picked = pickRandomDrill(lessons, { avoid: host?.handoff.avoidDrill });
       if (!picked) throw new SourceError('empty', 'no drills found');
       startDrill(picked.lesson, picked.drill);
     } catch (e) {
@@ -371,14 +375,19 @@
         {#if photoCredit}<p class="photo-credit" data-testid="typist-photo-credit">{photoCredit}</p>{/if}
       </aside>
     </div>
-    <input
+    <textarea
       bind:this={inputEl}
       class="hid"
       data-testid="typist-input"
-      type="text"
+      rows="1"
+      wrap="off"
       autocomplete="off"
+      data-form-type="other"
+      data-lpignore="true"
+      data-1p-ignore
+      aria-autocomplete="none"
       autocapitalize="off"
-      autocorrect="off"
+      {...SAFARI_NO_AUTOCORRECT}
       spellcheck="false"
       inputmode="text"
       enterkeyhint="done"
@@ -389,7 +398,7 @@
       onblur={() => (focused = false)}
       onpaste={(e) => e.preventDefault()}
       ondrop={(e) => e.preventDefault()}
-    />
+    ></textarea>
     <footer class="foot">
       <div class="bar" role="progressbar" aria-label={c('progressAria')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style="width:{pct}%"></i></div>
       <p class="hint" data-testid="typist-hint" role="status">{hint}</p>
@@ -398,8 +407,8 @@
 </div>
 
 {#if winResult}
-  <WinResultDialog result={winResult} onReplay={restart} onClose={leave}>
-    <button type="button" class="win-extra-primary" data-testid="typist-shuffle-again" onclick={shuffleQuote}>{c('shuffle')}</button>
+  <WinResultDialog result={winResult} onReplay={restart} onClose={leave} extraFirst>
+    <button type="button" class="win-extra-primary" data-win-default data-testid="typist-shuffle-again" onclick={() => (host ? host.replay(null, { avoidDrill: run?.drillId ?? '' }) : shuffleQuote())}>{c('shuffle')}</button>
   </WinResultDialog>
 {/if}
 
@@ -647,7 +656,7 @@
   .ch.bad { color: #fff; background: #e0405a; }
   .ch.cursor { color: #04182a; background: #7ee0ff; animation: blink 1s steps(2, jump-none) infinite; }
   @keyframes blink { 50% { background: rgba(126, 224, 255, 0.35); } }
-  .hid { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+  .hid { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; resize: none; overflow: hidden; white-space: pre; }
   .foot { flex: none; display: flex; flex-direction: column; gap: 4px; }
   .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
   .bar i { display: block; height: 100%; background: #7ee0ff; transition: width 80ms linear; }
