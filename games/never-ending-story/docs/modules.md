@@ -5,7 +5,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | id | kind | owns |
 |---|---|---|
 | `core` | core | app shell, hub room, save, i18n, cloudSync, prologue, `worker/`. Its version **is the app version** in `package.json`. |
-| `minigame-core` | minigame-core | shared minigame framework: lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells |
+| `minigame-core` | minigame-core | shared minigame framework: lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
 | `crossword`, `jigsaw`, `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
@@ -74,6 +74,8 @@ A **mechanism** (`kind: "engine"`) owns the rules: timing, judging, combo, scori
 - `npm run check:modules` requires every `minigame`, `engine`, and `pack`, plus the `challenge` feature, to depend on `minigame-core`. Every `event` must depend on `event-core`.
 
 ## Why challenge stays a feature
+
+Games may declare a `compatibility` profile on `defineMinigame` (orientation, optional device class, minimum viewport, input needs, and whether to try `screen.orientation.lock`). `MinigameHost` enforces it with a full-screen overlay, a pause signal (`host.compatible` / `COMPAT_KEY`), and a best-effort orientation lock. The default is no restrictions (`orientation: any`). Piano is the first game to require landscape; other current minigames stay `any`.
 
 `minigame-core` is the shell every game shares. `challenge` is the crossword/jigsaw/slide product: seeded boards, its scoring `ruleset.json`, the versus banner, and the leaderboard screen. Folding that into the framework would make rhythm and stir-fry depend on puzzle boards. Challenge imports the framework's public entry for paths, phases, the run token, and the ruleset shells.
 

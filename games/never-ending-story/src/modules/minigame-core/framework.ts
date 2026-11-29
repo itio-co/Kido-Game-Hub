@@ -15,7 +15,22 @@ export {
 export { nextPhase, type PhaseEvent, type RunPhase } from './lifecycle';
 export { RULESET_SRC as RULESET_SEGMENT, minigameRoute, seededPath, withChallenger } from './share';
 export { gameCopy } from './copy';
-export { defineMinigame, playModeFromContext, type MinigameDef, type MinigameKind, type PlayMode } from './define';
+export { defineMinigame, playModeFromContext, minigameDef, profileFor, type MinigameDef, type MinigameKind, type PlayMode } from './define';
+export {
+  compatibilityIssues,
+  isCompatible,
+  orientationOf,
+  primaryIssue,
+  resolveProfile,
+  type DeviceType,
+  type CompatEnv,
+  type CompatibilityIssue,
+  type CompatibilityProfile,
+  type InputNeed,
+  type OrientationNeed,
+  type ResolvedProfile,
+  type ScreenOrientationKind,
+} from './compatibility';
 export {
   b64url,
   decodeRun,

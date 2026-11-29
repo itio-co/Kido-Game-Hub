@@ -825,5 +825,16 @@
   "share.room.scan": "สแกน QR หรือใช้รหัสเพื่อเข้าห้อง",
   "share.room.kicker": "ห้อง Challenge",
   "share.room.chip": "เข้าห้อง",
-  "share.room.settings": "เข้าห้อง Challenge"
+  "share.room.settings": "เข้าห้อง Challenge",
+"minigame.compat.title.orientation": "กรุณาหมุนจอ",
+  "minigame.compat.title.viewport": "จอเล็กเกินไป",
+  "minigame.compat.title.device": "เล่นบนอุปกรณ์นี้ไม่ได้",
+  "minigame.compat.title.input": "ขาดอุปกรณ์อินพุต",
+  "minigame.compat.rotateLandscape": "หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่นเกมนี้",
+  "minigame.compat.rotatePortrait": "หมุนโทรศัพท์เป็นแนวตั้งเพื่อเล่นเกมนี้",
+  "minigame.compat.paused": "เกมจะหยุดไว้จนกว่าจะหมุนจอ",
+  "minigame.compat.viewport": "ขยายหน้าต่างให้ใหญ่ขึ้นเพื่อเล่นเกมนี้",
+  "minigame.compat.device": "อุปกรณ์นี้ยังไม่รองรับเกมนี้",
+  "minigame.compat.inputTouch": "เกมนี้ต้องใช้หน้าจอสัมผัส",
+  "minigame.compat.inputKeyboard": "เกมนี้ต้องใช้คีย์บอร์ด"
 }
