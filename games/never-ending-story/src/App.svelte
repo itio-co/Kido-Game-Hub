@@ -19,6 +19,8 @@
   import VersionBadge from './components/VersionBadge.svelte';
   import StreakPanel from './components/StreakPanel.svelte';
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
+  import LineMergeSheet from './components/LineMergeSheet.svelte';
+  import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
@@ -50,6 +52,7 @@
   let room = $state<PlayerRoom | null>(null);
   let save = $state<SaveV1>(readSave());
   let error = $state<string | null>(null);
+  let linePending = $state(pendingMerge());
   let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
@@ -445,6 +448,10 @@
       onClose={() => (celebrate = null)}
     />
   {/if}
+  {#if linePending}
+    <!-- Back from LINE sign-in with a save on both sides: confirm the merge into the first player. -->
+    <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
+  {/if}
   {#if showGodLogin}
     <GodLogin onSuccess={() => { showGodLogin = false; showGodBubble('super_god'); }} onClose={() => (showGodLogin = false)} />
   {/if}
@@ -677,7 +684,7 @@
     position: absolute;
     z-index: 5;
     right: 12px;
-    bottom: calc(var(--hud-btn-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
     height: 64px;
     min-width: 64px;
     padding: 0 16px 0 12px;
@@ -703,7 +710,7 @@
     position: absolute;
     z-index: 7;
     right: 12px;
-    bottom: calc(var(--hud-btn-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
     display: flex;
     gap: 8px;
     align-items: center;
@@ -739,7 +746,7 @@
     z-index: 5;
     left: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--hud-msg-bottom) + env(safe-area-inset-bottom));
+    bottom: calc(var(--hud-msg-bottom) + var(--safe-bottom));
     width: max-content;
     max-width: min(78%, 320px);
     margin: 0;

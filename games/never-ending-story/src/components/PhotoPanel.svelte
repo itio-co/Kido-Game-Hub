@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from '../lib/i18n';
+  import { imageUrl } from '../lib/imageUrl.ts';
   import { PHOTO_OVERLAY, type GrandpaPhotoState } from '../lib/decor';
 
   let {
@@ -23,7 +24,7 @@
   const FRAME = { x: 452, y: 265, w: 104, h: 123 };
   const SHOW_W = 150;
   const k = SHOW_W / FRAME.w;
-  const frameStyle = `width:${SHOW_W}px;height:${Math.round(FRAME.h * k)}px;background-image:url('${import.meta.env.BASE_URL}img/decor/${PHOTO_OVERLAY}');background-size:${720 * k}px ${1280 * k}px;background-position:${-FRAME.x * k}px ${-FRAME.y * k}px`;
+  const frameStyle = `width:${SHOW_W}px;height:${Math.round(FRAME.h * k)}px;background-image:url('${imageUrl(`decor/${PHOTO_OVERLAY}`)}');background-size:${720 * k}px ${1280 * k}px;background-position:${-FRAME.x * k}px ${-FRAME.y * k}px`;
 
   async function toggleManage(): Promise<void> {
     manageOpen = !manageOpen;

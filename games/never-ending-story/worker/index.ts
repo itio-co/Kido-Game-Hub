@@ -9,8 +9,10 @@ import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
+import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
+import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 
-interface Env {
+interface Env extends AuthEnv {
   ASSETS_KV: KVNamespace;
   DB: D1Database;
   GOD_ADMIN_PASSWORD?: string;
@@ -64,7 +66,18 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 async function tokenOk(env: Env, playerId: string, token: string | null): Promise<boolean> {
   if (!token) return false;
   const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
-  return !!row?.token_hash && row.token_hash === (await sha256Hex(token));
+  const h = await sha256Hex(token);
+  if (!!row?.token_hash && row.token_hash === h) return true;
+  // Another device of the same player (LINE sign-in) or a merged player's token redirected here.
+  return (await extraTokenPlayer(env.DB, h))?.playerId === playerId;
+}
+
+/** A merged (tombstoned) player id cannot be registered again. Databases before NEG-40 have no such column. */
+async function mergedInto(env: Env, playerId: string): Promise<string | null> {
+  try {
+    const r = await env.DB.prepare('SELECT merged_into FROM players WHERE playerId=?').bind(playerId).first<{ merged_into: string | null }>();
+    return r?.merged_into ?? null;
+  } catch { return null; }
 }
 
 /** Stir-fry (rhythm minigame): one 60 s round, no seed/difficulty ("normal"). Generous cap above the best possible play. */
@@ -115,8 +128,49 @@ function plausible(r: ChallengeRunPb): string | null {
 async function playerFromToken(env: Env, req: Request): Promise<string | null> {
   const t = bearer(req);
   if (!t) return null;
-  const row = await env.DB.prepare('SELECT playerId FROM players WHERE token_hash=?').bind(await sha256Hex(t)).first<{ playerId: string }>();
-  return row?.playerId ?? null;
+  const h = await sha256Hex(t);
+  const row = await env.DB.prepare('SELECT playerId FROM players WHERE token_hash=?').bind(h).first<{ playerId: string }>();
+  if (row?.playerId) return row.playerId;
+  return (await extraTokenPlayer(env.DB, h))?.playerId ?? null;
+}
+
+/** The redirect URI is derived from the request, never taken from the client: LINE and kido-auth match it exactly. */
+const callbackUri = (req: Request, env: Env) => `${new URL(req.url).origin}${normalizeAppBase(env.APP_BASE)}/callback`;
+
+/** LINE login routes (NEG-40). Kido/LINE tokens stay inside this function; only NES results are returned. */
+async function lineApi(req: Request, env: Env, path: string): Promise<Response | null> {
+  const cfg = authConfig(env);
+  if (path === '/auth/config' && req.method === 'GET') {
+    return json({ ok: true, enabled: true, clientId: cfg.clientId, channelId: await lineChannel(cfg), redirectUri: callbackUri(req, env) });
+  }
+  if (path === '/auth/line/session' && req.method === 'POST') {
+    const b = await body(req);
+    const code = String(b.code ?? '');
+    if (!code || code.length > 512) return err(400, 'bad code');
+    let id: { subject: string; kidoSub: string };
+    try { id = await lineIdentity(code, callbackUri(req, env), cfg); } catch (e) {
+      return e instanceof AuthError ? err(e.status, e.code) : err(502, 'auth-unavailable');
+    }
+    const local = await playerFromToken(env, req);
+    const out = await lineSession(env, id.subject, id.kidoSub, local);
+    if (out.status === 'error') return err(out.httpStatus, out.error);
+    return json({ ok: true, ...out });
+  }
+  if (path === '/players/me/line' || path === '/players/me/line/merge') {
+    const pid = await playerFromToken(env, req);
+    if (!pid) return err(401, 'unauthorized');
+    if (path === '/players/me/line/merge' && req.method === 'POST') {
+      const out = await confirmMerge(env, String((await body(req)).ticket ?? ''), pid);
+      return out.ok ? json({ ok: true, status: 'merged', playerId: out.playerId, token: out.token, nickname: out.nickname }) : err(out.status, out.error);
+    }
+    if (path === '/players/me/line' && req.method === 'GET') return json({ ok: true, ...(await lineStatus(env, pid)) });
+    if (path === '/players/me/line' && req.method === 'DELETE') {
+      const out = await lineUnlink(env, pid);
+      return out.ok ? json({ ok: true, linked: false }) : err(409, out.error ?? 'unlink');
+    }
+    return err(405, 'method');
+  }
+  return null;
 }
 
 const MAX_JSON = 200_000;
@@ -156,6 +210,13 @@ async function safeStreak(work: () => Promise<StreakReply>): Promise<StreakReply
 async function meApi(req: Request, env: Env, path: string): Promise<Response> {
   const pid = await playerFromToken(env, req);
   if (!pid) return err(401, 'unauthorized');
+  // The client compares this with its local playerId: a merged (tombstoned) player follows it to the primary.
+  const res = await meRoutes(req, env, path, pid);
+  res.headers.set('x-nes-player-id', pid);
+  return res;
+}
+
+async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
@@ -195,6 +256,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces requireRole(..., 'god').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
+  if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
+    const out = await lineApi(req, env, path);
+    if (out) return out;
+  }
   const now = Date.now();
 
   if (path === '/players/register' && req.method === 'POST') {
@@ -204,6 +269,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const nick = cleanNick(b.nickname);
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
+    if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
     const token = newToken();
     const h = await sha256Hex(token);
     await env.DB.prepare(
@@ -219,7 +285,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/players/me' && req.method === 'GET') {
     const t = bearer(req);
     const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t)) : null;
-    return me ? json({ ok: true, playerId: me.playerId, role: me.role }) : err(401, 'unauthorized');
+    if (!me) return err(401, 'unauthorized');
+    const res = json({ ok: true, playerId: me.playerId, role: me.role });
+    res.headers.set('x-nes-player-id', me.playerId);
+    return res;
   }
 
   if (path.startsWith('/players/me/')) return meApi(req, env, path.slice('/players/me'.length));
@@ -324,11 +393,13 @@ async function asset(req: Request, env: Env, path: string): Promise<Response> {
   }
   if (!hit.value) return new Response('Not found', { status: 404 });
   const etag = `"${hit.metadata?.h ?? ''}"`;
-  const immutable = key.startsWith('/assets/');
+  const versioned = new URL(req.url).searchParams.has('v');
+  const htmlOrSw = key.endsWith('.html') || key.endsWith('sw.js');
+  const immutable = !htmlOrSw && (key.startsWith('/assets/') || versioned);
   const headers = {
     'content-type': hit.metadata?.ct ?? 'application/octet-stream',
     etag,
-    'cache-control': immutable ? 'public, max-age=31536000, immutable' : key.endsWith('.html') || key.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600',
+    'cache-control': immutable ? 'public, max-age=31536000, immutable' : htmlOrSw ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
   };
   if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
@@ -370,6 +441,11 @@ export default {
       const res = await asset(req, env, path);
       if (res.status === 200 && res.headers.get('content-type')?.includes('text/html')) {
         const headers = new Headers(res.headers); headers.delete('etag');
+        if (path === '/callback') {
+          // LINE login return (?code=&state=): never cache it, never leak the code in a Referer.
+          headers.set('cache-control', 'no-store');
+          headers.set('referrer-policy', 'no-referrer');
+        }
         return new Response(req.method === 'HEAD' ? null : injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`), { headers });
       }
       return res;

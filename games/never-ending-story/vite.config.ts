@@ -1,6 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { editorFilesPlugin } from './scripts/editorFilesPlugin.mjs';
+// @ts-expect-error module has no types
+import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 
 function modulesPlugin(): Plugin {
   return {
@@ -46,7 +48,7 @@ function precachePlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), modulesPlugin(), precachePlugin(), editorFilesPlugin()],
+  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },

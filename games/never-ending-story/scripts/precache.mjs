@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { contentHash, shouldVersionPrecache } from './assetManifest.mjs';
 
 async function walk(dir) {
   const out = [];
@@ -53,6 +54,8 @@ self.addEventListener('fetch', (event) => {
   const file = url.pathname.split('/').pop() || '';
   // Admin page + module registry: always network, never cached.
   if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) return;
+  // LINE login return carries a one-time ?code=: network only, never stored in the cache.
+  if (file === 'callback') return;
   // HTML / navigations: network-first so a new deploy shows immediately; cache is the offline fallback.
   if (request.mode === 'navigate' || file === '' || file.endsWith('.html')) {
     event.respondWith(networkFirst(request));
@@ -60,7 +63,7 @@ self.addEventListener('fetch', (event) => {
   }
   // Story JSON shares a stable URL. Cache-first kept the previous case-flow.json
   // (no unlocksHouseMap) after the new script loaded, which opened the house-map button.
-  if (url.pathname.includes('/data/') && file.endsWith('.json')) {
+  if (url.pathname.includes('/data/') && file.endsWith('.json') && !url.searchParams.has('v')) {
     event.respondWith(networkFirst(request));
     return;
   }
@@ -83,7 +86,7 @@ async function networkFirst(request) {
 }
 
 async function fromCacheOrNetwork(request) {
-  const cached = await caches.match(request, { ignoreSearch: true });
+  const cached = await caches.match(request);
   if (cached) return cached;
   try {
     const response = await fetch(request);
@@ -107,10 +110,13 @@ export async function generatePrecache(outDir) {
   const hash = createHash('sha256');
   const urls = [];
   for (const file of files) {
+    const rel = path.relative(outDir, file).split(path.sep).join('/');
     const url = toRelativeUrl(outDir, file);
-    urls.push(url);
-    hash.update(url);
-    hash.update(await readFile(file));
+    const buf = await readFile(file);
+    const versioned = shouldVersionPrecache(rel) ? `${url}?v=${contentHash(buf)}` : url;
+    urls.push(versioned);
+    hash.update(versioned);
+    hash.update(buf);
   }
   const cacheId = hash.digest('hex').slice(0, 12);
   const swPath = path.join(outDir, 'sw.js');

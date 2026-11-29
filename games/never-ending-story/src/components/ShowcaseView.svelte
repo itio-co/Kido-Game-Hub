@@ -4,6 +4,7 @@
   import NightstandView from './NightstandView.svelte';
   import type { NightstandVariant } from '../lib/nightstandStage';
   import { findAsset } from '../lib/showcaseAssets';
+  import { assetUrl } from '../lib/assetUrl.ts';
 
   let { room }: { room: PlayerRoom } = $props();
 
@@ -12,7 +13,7 @@
     return found && found.kind === 'nightstand' ? found : null;
   });
 
-  const mock = `${import.meta.env.BASE_URL}showcase/nightstand-ref.png`;
+  const mock = assetUrl('showcase/nightstand-ref.png');
 
   const initial: NightstandVariant = location.hash.includes('model=master') ? 'master' : 'lowpoly';
   let variant = $state<NightstandVariant>(initial);

@@ -1,8 +1,9 @@
+import { assetUrl } from './assetUrl.ts';
 import { validateRoom } from './catalog';
 import type { PlayerRoom } from './types';
 
 export async function loadPlayerRoom(): Promise<PlayerRoom> {
-  const url = `${import.meta.env.BASE_URL}data/player-room.json`;
+  const url = assetUrl('data/player-room.json');
   const response = await fetch(url);
   if (!response.ok) throw new Error(`โหลดห้องไม่ได้ (${response.status})`);
   const data: unknown = await response.json();

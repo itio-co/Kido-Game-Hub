@@ -1,0 +1,155 @@
+/**
+ * LINE login in the browser (NEG-40): web OAuth through kido-auth, no LIFF.
+ * Settings -> LINE authorize -> /never/callback?code&state -> Worker trades the code and links the player.
+ * The browser never holds kido or LINE tokens: only the one-time state and, for a pending merge, a short ticket.
+ */
+import { appBase, appStorage } from './deployment';
+import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
+import { hasProgress } from './lineMerge';
+
+const STATE_KEY = 'nesg.auth.state';
+const PENDING_KEY = 'nesg.auth.pending';
+const NOTICE_KEY = 'nesg.auth.notice';
+const STATE_TTL_MS = 10 * 60 * 1000;
+
+export type LineConfig = { clientId: string; channelId: string; redirectUri: string };
+export type LineStatus = { linked: boolean; boundAt: number | null; merges: number; canUnlink: boolean };
+export type MergeSide = { playerId: string; nickname: string; streak: number; best: number; items: number; runs: number };
+export type MergePreview = { primary: MergeSide; source: MergeSide; result: { streak: number; best: number; items: number } };
+export type PendingMerge = { ticket: string; preview: MergePreview; at: number };
+export type LineNotice = 'bound' | 'same' | 'adopted' | 'merged' | 'error' | 'cancelled';
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = appStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+const writeJson = (key: string, v: unknown) => appStorage.setItem(key, JSON.stringify(v));
+
+/** `/never/callback` (or the deployment base + /callback). */
+export function callbackPath(): string {
+  return `${appBase()}/callback`;
+}
+export function isCallback(path = location.pathname): boolean {
+  return path === callbackPath();
+}
+
+export async function lineConfig(): Promise<LineConfig | null> {
+  const res = await apiCall('auth/config', {}, false);
+  if (!res?.ok) return null;
+  const data = (await res.json()) as Partial<LineConfig> & { enabled?: boolean };
+  return data.enabled && data.channelId && data.redirectUri ? { clientId: String(data.clientId), channelId: data.channelId, redirectUri: data.redirectUri } : null;
+}
+
+/** LINE authorize URL. `redirect_uri` must match the URI registered in LINE Developers exactly. */
+export function lineAuthorizeUrl(cfg: LineConfig, state: string, userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
+  const q = new URLSearchParams({ response_type: 'code', client_id: cfg.channelId, redirect_uri: cfg.redirectUri, state, scope: 'profile openid' });
+  // Inside the LINE app, allow LINE's auto login (the in-app session is already signed in).
+  if (/\bLine\//i.test(userAgent)) q.set('disable_auto_login', 'false');
+  return `https://access.line.me/oauth2/v2.1/authorize?${q.toString()}`;
+}
+
+function randomState(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** Start LINE login from Settings. Registers this device first so the Worker can link the current save. */
+export async function startLineLogin(): Promise<'redirect' | 'offline'> {
+  const cfg = await lineConfig();
+  if (!cfg) return 'offline';
+  if (await ensureToken()) await pushNow();
+  const state = randomState();
+  writeJson(STATE_KEY, { state, at: Date.now(), hash: location.hash || '#/' });
+  location.assign(lineAuthorizeUrl(cfg, state));
+  return 'redirect';
+}
+
+type SessionReply = {
+  ok?: boolean; error?: string; status?: string; playerId?: string; token?: string; nickname?: string;
+  ticket?: string; preview?: MergePreview;
+};
+
+/** Handle `/never/callback`: check state, let the Worker trade the code, apply the result, return to the game. */
+export async function handleCallback(href = location.href): Promise<string> {
+  const url = new URL(href);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const saved = readJson<{ state: string; at: number; hash: string }>(STATE_KEY);
+  appStorage.removeItem(STATE_KEY);
+  const back = `${appBase()}/${saved?.hash && saved.hash.startsWith('#') ? saved.hash : '#/'}`;
+  const done = (notice: LineNotice) => { writeJson(NOTICE_KEY, { notice, at: Date.now() }); return back; };
+  if (url.searchParams.get('error')) return done('cancelled');
+  if (!code || !state || !saved || saved.state !== state || Date.now() - saved.at > STATE_TTL_MS) return done('error');
+  const res = await apiCall('auth/line/session', { method: 'POST', body: JSON.stringify({ code }) });
+  if (!res?.ok) return done('error');
+  const data = (await res.json()) as SessionReply;
+  if (data.status === 'adopted' && data.playerId && data.token) {
+    switchPlayer(data.playerId, data.token, data.nickname ?? null);
+    return done('adopted');
+  }
+  if (data.status === 'merge-needed' && data.ticket && data.preview) {
+    writeJson(PENDING_KEY, { ticket: data.ticket, preview: data.preview, at: Date.now() } satisfies PendingMerge);
+    return back;
+  }
+  return done(data.status === 'same' ? 'same' : 'bound');
+}
+
+export function pendingMerge(): PendingMerge | null {
+  const p = readJson<PendingMerge>(PENDING_KEY);
+  if (!p || Date.now() - p.at > STATE_TTL_MS) {
+    appStorage.removeItem(PENDING_KEY);
+    return null;
+  }
+  return p;
+}
+
+export function cancelMerge(): void {
+  appStorage.removeItem(PENDING_KEY);
+}
+
+/** Confirm the merge sheet. On success this device switches to the first player and reloads its save. */
+export async function confirmMerge(): Promise<{ ok: boolean; error?: string }> {
+  const p = pendingMerge();
+  if (!p) return { ok: false, error: 'ticket-expired' };
+  const res = await apiCall('players/me/line/merge', { method: 'POST', body: JSON.stringify({ ticket: p.ticket }) });
+  if (!res) return { ok: false, error: 'offline' };
+  const data = (await res.json()) as SessionReply;
+  if (!res.ok || !data.playerId || !data.token) return { ok: false, error: data.error ?? 'merge-failed' };
+  appStorage.removeItem(PENDING_KEY);
+  switchPlayer(data.playerId, data.token, data.nickname ?? null);
+  writeJson(NOTICE_KEY, { notice: 'merged', at: Date.now() });
+  return { ok: true };
+}
+
+/** One-shot result shown in Settings after returning from LINE. */
+export function takeNotice(): LineNotice | null {
+  const n = readJson<{ notice: LineNotice; at: number }>(NOTICE_KEY);
+  appStorage.removeItem(NOTICE_KEY);
+  return n && Date.now() - n.at < STATE_TTL_MS ? n.notice : null;
+}
+
+export async function lineStatus(): Promise<LineStatus | null> {
+  if (!appStorage.getItem('nesg.playerToken.v1')) return { linked: false, boundAt: null, merges: 0, canUnlink: false };
+  const res = await apiCall('players/me/line');
+  if (!res?.ok) return null;
+  return (await res.json()) as LineStatus;
+}
+
+export async function unlinkLine(): Promise<boolean> {
+  const res = await apiCall('players/me/line', { method: 'DELETE' });
+  return !!res?.ok;
+}
+
+/** Local progress check for the Settings copy (sign in vs. connect this save). */
+export function localHasProgress(): boolean {
+  const read = (k: string) => readJson<unknown>(k);
+  const streak = readJson<{ view?: { count?: number; best?: number; totalWins?: number } }>('nesg.streak.v1');
+  return hasProgress({
+    state: { 'nesg.player.v1': read('nesg.player.v1'), 'nesg.minigame-best.v1': read('nesg.minigame-best.v1'), 'nesg.stirfry.v1': read('nesg.stirfry.v1') },
+    streak: streak?.view ? { count: streak.view.count, best: streak.view.best, totalWins: streak.view.totalWins } : null,
+  });
+}

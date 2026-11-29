@@ -1,3 +1,4 @@
+import { assetUrl } from './assetUrl.ts';
 import { SHOWCASE_ASSETS, type ShowcaseAsset } from './showcaseAssets';
 import flow from '../../public/data/case-flow.json';
 import nightstand from '../../assets-src/nightstand/asset.json';
@@ -10,7 +11,6 @@ export type AssetRecord = {
   image: string; imageMode?: 'turntable' | 'render'; source: string; description: string;
   model?: ShowcaseAsset; metadata?: typeof nightstand | typeof clock;
 };
-const BASE = import.meta.env.BASE_URL;
 const manifests = [nightstand, clock];
 export const ASSET_KINDS: { id: AssetFilter; label: string; short: string }[] = [
   { id: 'all', label: 'All assets', short: 'All assets' },
@@ -30,7 +30,7 @@ const models: AssetRecord[] = SHOWCASE_ASSETS.map((model) => {
   return {
     key: model.slug, title: model.title, titleEn: metadata?.titleEn ?? model.title,
     kind: 'model', slug: model.slug, model, metadata,
-    image: `${BASE}catalog/${clockModel ? 'clock-three-quarter.png' : 'nightstand-turntable.png'}`,
+    image: assetUrl(`catalog/${clockModel ? 'clock-three-quarter.png' : 'nightstand-turntable.png'}`),
     imageMode: clockModel ? 'render' : 'turntable',
     source: `assets-src/${model.slug.split('/').pop()}/asset.json`,
     description: metadata?.statusNotes ?? 'Editable model from the project registry.',
@@ -56,7 +56,7 @@ const images: AssetRecord[] = Object.keys(import.meta.glob('/public/img/*.jpg'))
     return {
       key: `img/${filename}`, title: record?.title ?? filename, titleEn: record?.titleEn ?? filename,
       kind: record?.kind ?? 'scene', slug: record?.slug ?? `img/${filename}`,
-      image: `${BASE}img/${filename}`, source: `public/img/${filename}`,
+      image: assetUrl(`img/${filename}`), source: `public/img/${filename}`,
       description: filename === 'player-room-wide.jpg'
         ? 'Original player-room artwork used as the visual reference for the 3D room.'
         : 'Existing 2D project artwork. An image asset, not an editable 3D model.',

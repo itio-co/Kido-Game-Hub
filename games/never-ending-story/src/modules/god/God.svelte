@@ -8,8 +8,8 @@
   import { version } from '../../../package.json';
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'games' | 'events' | 'modules' | 'snapshots' | 'wishes';
-  const SECTIONS: Section[] = ['dashboard', 'players', 'games', 'events', 'modules', 'snapshots', 'wishes'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'wishes';
+  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'wishes'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -111,6 +111,7 @@
       } else if (subId) { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
+      else if (section === 'line') data = await god<Row>('line');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}`);
@@ -287,6 +288,25 @@
             {/each}
           </div>
         </section>
+        {#if detail.line}
+          <section class="line" data-testid="god-player-line">
+            <h2>{t('god.line.title')}</h2>
+            {#if detail.line.mergedInto}
+              <p class="tomb" data-testid="god-player-tombstone">{t('god.line.tombstoneOf')} <a href="#/players/{encodeURIComponent(detail.line.mergedInto)}"><code>{short(detail.line.mergedInto)}</code></a> · {fmtDate(detail.line.mergedAt)}</p>
+            {/if}
+            {#if detail.line.link}
+              <p>{t('god.line.bound')} · {fmtDate(detail.line.link.bound_at)} · {t('god.line.lastLogin')} {fmtDate(detail.line.link.last_login_at)}</p>
+              <p class="note">{t('god.line.subject')} <code>{detail.line.link.line_subject}</code> · {t('god.line.devices')} {detail.line.extraDevices}</p>
+            {:else if !detail.line.mergedInto}<p class="note">{t('god.line.notBound')}</p>{/if}
+            {#if detail.line.sources.length}
+              <p>{t('god.line.sources')}: {#each detail.line.sources as src, i (src.playerId)}{i ? ', ' : ''}<a href="#/players/{encodeURIComponent(src.playerId)}">{src.nickname || short(src.playerId)}</a>{/each}</p>
+            {/if}
+            {#if detail.line.merges.length}
+              <table class="wide"><thead><tr><th>{t('god.col.when')}</th><th>{t('god.line.kind')}</th><th>{t('god.line.from')}</th><th>{t('god.line.into')}</th><th>{t('god.line.streak')}</th><th>{t('god.line.backup')}</th></tr></thead>
+                <tbody>{#each detail.line.merges as m (m.id)}<tr><td>{fmtDate(m.started_at)}</td><td>{t(`god.line.kind.${m.kind}`)}</td><td><code>{short(m.source_id)}</code></td><td><code>{short(m.primary_id)}</code></td><td>{m.summary?.before?.primary?.streak ?? 0}/{m.summary?.before?.source?.streak ?? 0} → <b>{m.summary?.after?.streak ?? '-'}</b> ({t('god.line.best')} {m.summary?.after?.best ?? '-'})</td><td><code>{m.backup_id}</code></td></tr>{/each}</tbody></table>
+            {/if}
+          </section>
+        {/if}
         <div class="two">
           <section><h2>{t('god.player.state')}</h2>
             {#if detail.state}<p class="note">rev {detail.state.rev} · {detail.state.bytes} B · {fmtDate(detail.state.updated_at)}</p>
@@ -331,6 +351,19 @@
             <tbody>{#each board as r, i (r.sessionId)}<tr><td>{i + 1}</td><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : '–'}</td><td>{fmtDate(r.ts)}</td><td><button type="button" class="danger sm" onclick={() => removeRun(r)}>{t('god.games.remove')}</button></td></tr>
             {:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
         {/if}
+      {:else if section === 'line' && data?.links}
+        <section data-testid="god-line-links"><h2>{t('god.line.links')} ({data.links.length})</h2>
+          <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.line.subject')}</th><th>{t('god.line.boundAt')}</th><th>{t('god.line.lastLogin')}</th><th>{t('god.line.devices')}</th><th>{t('god.line.tombstones')}</th></tr></thead>
+            <tbody>{#each data.links as l (l.playerId + l.line_subject)}<tr><td><a href="#/players/{encodeURIComponent(l.playerId)}">{l.nickname || t('god.noName')}</a></td><td><code>{short(l.playerId)}</code></td><td><code>{l.line_subject}</code></td><td>{fmtDate(l.bound_at)}</td><td>{fmtDate(l.last_login_at)}</td><td>{l.devices}</td><td>{l.tombstones}</td></tr>{:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
+        </section>
+        <section data-testid="god-line-tombstones"><h2>{t('god.line.tombstoneList')} ({data.tombstones.length})</h2>
+          <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.line.into')}</th><th>{t('god.col.when')}</th></tr></thead>
+            <tbody>{#each data.tombstones as x (x.playerId)}<tr><td><a href="#/players/{encodeURIComponent(x.playerId)}">{x.nickname || t('god.noName')}</a></td><td><code>{short(x.playerId)}</code></td><td><a href="#/players/{encodeURIComponent(x.merged_into)}">{x.primary_nickname || short(x.merged_into)}</a></td><td>{fmtDate(x.merged_at)}</td></tr>{:else}<tr><td colspan="4">{t('god.empty')}</td></tr>{/each}</tbody></table>
+        </section>
+        <section data-testid="god-line-merges"><h2>{t('god.line.mergeLog')} ({data.merges.length})</h2>
+          <table class="wide"><thead><tr><th>{t('god.col.when')}</th><th>{t('god.line.kind')}</th><th>{t('god.line.from')}</th><th>{t('god.line.into')}</th><th>{t('god.line.streak')}</th><th>{t('god.line.items')}</th><th>{t('god.line.backup')}</th></tr></thead>
+            <tbody>{#each data.merges as m (m.id)}<tr><td>{fmtDate(m.started_at)}</td><td>{t(`god.line.kind.${m.kind}`)}</td><td><a href="#/players/{encodeURIComponent(m.source_id)}">{m.summary?.before?.source?.nickname || short(m.source_id)}</a></td><td><a href="#/players/{encodeURIComponent(m.primary_id)}">{m.summary?.before?.primary?.nickname || short(m.primary_id)}</a></td><td>{m.summary?.before?.primary?.streak ?? 0}/{m.summary?.before?.source?.streak ?? 0} → <b>{m.summary?.after?.streak ?? '-'}</b> ({t('god.line.best')} {m.summary?.after?.best ?? '-'})</td><td>{m.summary?.after?.items ?? '-'}</td><td><code>{m.backup_id}</code>{#if !m.finished_at} ⚠{/if}</td></tr>{:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
+        </section>
       {:else if section === 'events' && data}
         {#each data.events as e (e.eventId)}
           <section class="event">
@@ -465,6 +498,7 @@
   .crumb { opacity: 0.7; }
   .burger { display: none; order: -1; }
   .content { grid-column: 2; grid-row: 2; padding: 20px; overflow-x: auto; min-width: 0; overscroll-behavior-y: contain; }
+  .line .tomb { color: #ffcf4a; }
   nav { grid-column: 1; grid-row: 2; border-right: 1px solid #234; background: #0b1520; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; }
   nav a { padding: 10px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; }
   nav a.on { background: #12324a; color: var(--cyan); font-weight: 700; }

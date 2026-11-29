@@ -105,12 +105,14 @@ test('bottom-right icons share the back-button baseline and messages sit above t
   ok(css.includes('--hud-btn-size: 64px'), 'btn size token');
   ok(css.includes('--hud-msg-gap: 16px'), 'message gap token');
   ok(css.includes('--hud-msg-bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + var(--hud-msg-gap))'), 'message sits 14+64+16 above the edge');
-  ok(/\.back,\s*\.case,\s*\.hud-icon\s*\{[^}]*bottom:\s*calc\(var\(--hud-btn-bottom\) \+ env\(safe-area-inset-bottom\)\)/.test(css.replace(/\n/g, ' ')), 'shared button baseline');
-  ok(/\.toast\.toast-low\s*\{[^}]*bottom:\s*calc\(var\(--hud-msg-bottom\) \+ env\(safe-area-inset-bottom\)\)/.test(css.replace(/\n/g, ' ')), 'low toast uses message token');
+  ok(/\.back,\s*\.case,\s*\.hud-icon\s*\{[^}]*bottom:\s*calc\(var\(--hud-btn-bottom\) \+ var\(--safe-bottom\)\)/.test(css.replace(/\n/g, ' ')), 'shared button baseline');
+  ok(/\.toast\.toast-low\s*\{[^}]*bottom:\s*calc\(var\(--hud-msg-bottom\) \+ var\(--safe-bottom\)\)/.test(css.replace(/\n/g, ' ')), 'low toast uses message token');
   ok(app.includes('.bottom-actions .hud-icon'), 'row icons are in the action bar');
   const row = app.slice(app.indexOf('.bottom-actions .hud-icon'), app.indexOf('.bottom-actions .hud-icon') + 180);
   ok(row.includes('position: relative') && row.includes('bottom: auto'), 'row icons drop inherited absolute bottom');
-  ok(app.includes('bottom: calc(var(--hud-msg-bottom) + env(safe-area-inset-bottom))'), 'flow-sub uses message token');
+  ok(app.includes('bottom: calc(var(--hud-msg-bottom) + var(--safe-bottom))'), 'flow-sub uses message token');
+  ok(css.includes('--safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--visual-bottom, 0px))'), 'safe-bottom combines env and visual inset');
+  ok(/height:\s*100svh/.test(css) && /height:\s*100dvh/.test(css), 'shell height uses svh and dvh');
 });
 
 test('locale strings for the HUD icons', () => {
