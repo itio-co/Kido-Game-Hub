@@ -7,6 +7,7 @@ import { appStorage, appBase } from './deployment';
 import { readPlayerId } from './playerId';
 import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, shouldShowCelebrate, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
+import { SYNC_KEYS } from './lineMerge';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 const RUNQ_KEY = 'nesg.runQueue.v1';
@@ -16,7 +17,8 @@ const STREAK_KEY = 'nesg.streak.v1';
 /** A story/practice win made offline today, sent when the API is reachable again the same Bangkok day. */
 const STREAK_PENDING_KEY = 'nesg.streakPending.v1';
 export const STREAK_EVENT = 'nes-streak';
-const STATE_KEYS = ['nesg.player.v1', 'nesg.stirfry.v1', 'nesg.eggs.v1'] as const;
+/** Synced into player_state. Bests and module prefs joined in NEG-40 so a LINE restore on a new device is complete. */
+const STATE_KEYS = SYNC_KEYS;
 import { EVENT_ID } from '../modules/event-01';
 import { eventProgressBody } from '../modules/event-core/progress';
 
@@ -53,10 +55,43 @@ async function call(path: string, init: RequestInit = {}, auth = true): Promise<
     const res = await fetch(API + path, { ...init, headers, credentials: 'omit' });
     // A static host (preview) answers with HTML or 404: treat as offline.
     if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
+    followPlayer(res.headers.get('x-nes-player-id'));
     return res;
   } catch {
     return null;
   }
+}
+
+/** Raw API call for other client modules (LINE login). Same offline rules as every sync call. */
+export const apiCall = call;
+
+function resetSyncMeta(): void {
+  writeJson(META_KEY, { stateRev: 0, homeRev: 0, localAt: 0, dirty: false } satisfies Meta);
+  appStorage.removeItem(STREAK_KEY);
+}
+
+/**
+ * Switch this device to another player (LINE sign-in on a new device, or after a merge). The next pull adopts that
+ * player's cloud save. The token is written to storage only, never logged.
+ */
+export function switchPlayer(playerId: string, token: string | null, nickname: string | null): void {
+  appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId, nickname: nickname?.trim() || null }));
+  if (token) appStorage.setItem(TOKEN_KEY, token);
+  resetSyncMeta();
+}
+
+/** A merged (tombstoned) player's token now authenticates as the primary: follow it so this device loads that save. */
+function followPlayer(serverId: string | null): void {
+  if (!serverId) return;
+  const me = readPlayerId();
+  if (serverId === me.playerId) return;
+  switchPlayer(serverId, null, null);
+  void (async () => {
+    const res = await call(`players/${encodeURIComponent(serverId)}`, {}, false);
+    if (!res?.ok) return;
+    const nick = ((await res.json()) as { player?: { nickname?: string } }).player?.nickname;
+    if (nick) appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: serverId, nickname: nick }));
+  })();
 }
 
 /** This device's role from the server (GET /players/me). Null when offline, not registered, or the token is rejected. */
@@ -250,6 +285,13 @@ export function markDirty(): void {
   setMeta({ dirty: true, localAt: Date.now() });
   clearTimeout(timer);
   timer = window.setTimeout(() => void pushAll(), 2500);
+}
+
+/** Upload the whole local save now (before LINE sign-in, so the server judges and merges the latest progress). */
+export async function pushNow(): Promise<void> {
+  setMeta({ dirty: true, localAt: Date.now() });
+  clearTimeout(timer);
+  await pushAll();
 }
 
 export async function pushAll(): Promise<void> {

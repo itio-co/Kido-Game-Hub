@@ -82,8 +82,40 @@ Prologue, Hub, FlowView, Settings, Leaderboard. god admin อยู่ในโ�
 - `GET /api/players/me` (Bearer) ตอบ `{ok, playerId, role}` ไคลเอนต์ใช้ (`fetchMyRole` ใน `cloudSync.ts`) เพื่อแสดงปุ่ม GOD ให้ผู้เล่น god / super_god ไม่ใช่เพื่อกำหนดสิทธิ์ สิทธิ์จริงตรวจที่เซิร์ฟเวอร์ทุกครั้ง
 - ฟีเจอร์ฝั่งเซิร์ฟเวอร์ที่ต้องจำกัดสิทธิ์ใช้ `requireRole(req, env, 'god' | 'super_god')` จาก `src/modules/god/server.ts` (Worker import ได้) ไม่เขียนเช็กบทบาทเอง
 
+### 9.5 เข้าสู่ระบบด้วย LINE และรวมเซฟ (0.6.48; ปล่อยพร้อม god 2.3.0)
+- ไม่บังคับ เกมเล่นได้เหมือนเดิมโดยไม่ต้องมีบัญชี LINE ทางเข้าอยู่ในหน้าตั้งค่า หัวข้อ "บัญชี LINE" ใต้ชื่อที่แสดง (`src/components/LineAccount.svelte`)
+  - เครื่องที่ยังไม่มีความคืบหน้า: ปุ่ม "เข้าสู่ระบบด้วย LINE"
+  - เครื่องที่มีเซฟอยู่แล้ว: ปุ่ม "เชื่อมต่อบัญชี LINE" (ความคืบหน้าในเครื่องยังอยู่ครบ)
+  - เชื่อมแล้ว: แสดง "เชื่อมแล้ว" ปุ่มยกเลิกการเชื่อมมีเฉพาะบัญชีที่ยังไม่เคยรวมเซฟ
+- ใช้ LINE Login แบบเว็บ (ไม่ใช้ LIFF) ผ่าน kido-auth client `nes` scope `profile openid` หน้า callback อยู่ที่ path จริง `/never/callback` (ไม่ใช่ hash) เพราะ LINE ส่ง `?code=&state=` กลับมาและต้องตรงกับ redirect URI ที่ลงทะเบียนทุกตัวอักษร
+  - เบราว์เซอร์เก็บแค่ `state` สุ่ม 10 นาที (`nesg.auth.state`) ไม่เก็บ token ของ kido หรือ LINE
+  - Worker แลก code ที่ kido-auth `POST /auth/line` เอง (kido-auth ไม่เปิด CORS) แล้วตรวจ access token แบบออฟไลน์: ES256 จาก JWKS ของ public URL (ส่ง User-Agent ของเกม), `iss` = `NES_AUTH_ISSUER` (ค่าเริ่มต้น `http://localhost/kido/api/auth` ตามที่ kido-auth ประกาศ ไม่ใช่ public URL), `aud` = `nes`, ต้องมี `exp` และ `sub`
+  - คีย์ที่ใช้ผูกและรวมคือ LINE subject จาก GraphQL `myAuthAccount.linkedProviders` ไม่ใช่ `sub` ของ JWT (`sub` เก็บไว้ตรวจสอบย้อนหลังเท่านั้น)
+  - ไม่มี LINE channel secret ใน NES เลย secret อยู่ที่ kido-auth อย่างเดียว ช่อง LINE ดึงจาก `GET {public}/clients/nes/line-channel` ถ้าดึงไม่ได้ใช้ `NES_LINE_LOGIN_CHANNEL_ID`
+- หลังกลับจาก LINE (`lineSession` ใน `src/lib/lineLink.ts`)
+  - บัญชี LINE ยังไม่ผูก: ผูกผู้เล่นปัจจุบันเป็น "ผู้เล่นแรก" (primary)
+  - ผูกกับผู้เล่นนี้อยู่แล้ว: ไม่ทำอะไร
+  - ผูกกับคนอื่น และเครื่องนี้ไม่มีความคืบหน้า: เครื่องนี้ใช้ผู้เล่นแรกเลย (ได้ token เครื่องใหม่ เครื่องเดิมไม่หลุด) ไม่รวมอะไร
+  - ผูกกับคนอื่น แต่ผู้เล่นแรกไม่มีความคืบหน้า และเครื่องนี้มี: เซฟของเครื่องนี้กลายเป็นผู้เล่นแรกแทน ผู้เล่นแรกเดิมที่ว่างถูกรวมเข้ามา (ข้อยกเว้นผู้เล่นแรกว่าง)
+  - ทั้งสองฝั่งมีความคืบหน้า: แสดงหน้า "รวมข้อมูลผู้เล่น" พร้อมตัวเลขของทั้งสองฝั่งและผลหลังรวม กดยืนยันภายใน 10 นาที (ticket เก็บเป็น hash)
+  - "ความคืบหน้า" คือ มีหลักฐานหรือคดีที่ไขแล้ว มีของสะสม มีสตรีค มีสถิติมินิเกม มีรอบที่ยืนยันแล้ว หรือมีอีเวนต์ (`hasProgress` ใน `src/lib/lineMerge.ts`) แค่ดูเรื่องเปิดจบไม่นับ เพราะเครื่องใหม่ต้องผ่านเรื่องเปิดก่อนจะเข้าหน้าตั้งค่าได้
+- กติการวม (`src/lib/lineMerge.ts`, ruleset `line-merge/1`) รวมเข้าผู้เล่นแรกเสมอ
+  - สตรีค: ปัจจุบันและสูงสุดเก็บค่าสูงสุด ใช้ระเบียนของคนที่สตรีคปัจจุบันสูงสุดเป็นฐาน วันล่าสุด ถ่าน และแถว 14 วันจึงตรงกับสตรีคนั้น เสมอกันดูวันล่าสุดที่ใหม่กว่า แล้วสูงสุดที่มากกว่า แล้วผู้เล่นแรก `totalWins` บวกกัน ตัวนับวันนี้คงไว้ถ้าฐานเล่นวันนี้
+  - เซฟหลัก: หลักฐาน คดีที่ไข ของสะสม (`storage`, `tripLoot`) รวมแบบไม่ซ้ำ ธง (`solved` ฯลฯ) ใช้ OR `exploreHints` เก็บค่าสูงสุด ดาวต่อด่านเก็บค่าสูงสุด ค่าตั้งค่า ความยาก และตำแหน่งหน้าจอใช้ของผู้เล่นแรก
+  - สถิติดีที่สุด (`nesg.minigame-best.v1`, ผัดกระทะ): ต่อเกมต่อระดับ เวลาที่เร็วกว่า ดาวและคะแนนที่สูงกว่า ไข่อีสเตอร์ใช้ OR และค่าสูงสุด
+  - ห้อง: ช่องตกแต่งรวมกัน ช่องเดียวกันใช้ของผู้เล่นแรก อีเวนต์: จบแล้วชนะ อาร์เรย์รวม ธง OR เวลาเริ่ม/จบเก็บค่าแรกสุด
+  - รอบบนกระดานคะแนนย้ายเป็นของผู้เล่นแรก (คนเดียวไม่ขึ้นสองแถว) บทบาทเก็บระดับสูงสุด (ไม่ทำให้ god หาย)
+  - ไม่รวม: คำขอ Wish ลิงก์แชร์ การตั้งค่าไอคอน God และคิวที่ยังไม่ส่งของเครื่อง
+- ความปลอดภัยของข้อมูล
+  - ก่อนเขียนทุกครั้งสำรองทุกแถวที่เกี่ยวข้องลง `player_merge_backups` (ไม่ลบใน v1) และเขียนบันทึกลง `player_merges` (ก่อน/หลัง สตรีค ของสะสม รหัสสำรอง) ไม่มี token ในทั้งสองตาราง
+  - ไม่ลบผู้เล่น ผู้เล่นที่ถูกรวมเป็น tombstone (`players.merged_into`, `merged_at`) token เดิมของมันย้ายไป `player_tokens` ชี้ไปที่ผู้เล่นแรก เครื่องเก่าที่เปิดเซฟเดิมจึงยังเข้าได้ API ส่ง header `x-nes-player-id` แล้วไคลเอนต์สลับไปผู้เล่นแรกและดึงเซฟเอง id ที่เป็น tombstone ลงทะเบียนใหม่ไม่ได้
+  - รวมซ้ำเป็น no-op ผู้เล่นคนที่สามที่มาเชื่อมทีหลังรวมเข้าผู้เล่นแรกเดิมและเพิ่มบันทึกแถวใหม่
+  - หลายเครื่องพร้อมกัน: token เพิ่ม (`player_tokens`, hash เท่านั้น) ไม่ไล่เครื่องอื่นออก `players.token_hash` เดิมยังใช้ได้
+- ซิงก์บนคลาวด์ขยาย (`STATE_KEYS` = `SYNC_KEYS`): เพิ่ม `nesg.minigame-best.v1` และค่าตั้งค่า `nesg.typist.v1`, `nesg.typing.v1`, `nesg.piano.v1` เพื่อให้เข้าบนเครื่องใหม่แล้วได้ครบ รอบท้าเพื่อนที่เล่นค้างยังอยู่ในเครื่อง
+- API ใหม่: `GET /api/auth/config`, `POST /api/auth/line/session` `{code}` (Bearer ไม่บังคับ), `GET|DELETE /api/players/me/line`, `POST /api/players/me/line/merge` `{ticket}`
+
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
-D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีคอลัมน์ `ruleset`), `players` มีคอลัมน์ `role`, `role_updated_at`, `role_updated_by` (0.6.40; `worker/migrations/004_roles.sql`), `god_wishes` (0.6.40: ข้อความ ภาพหน้าจอ และสถานะอ่านของ Wish; `worker/migrations/005_wishes.sql`), `player_streak` (0.6.39: `record_json` สตรีค ถ่าน วันล่าสุด ชนะทั้งหมด และประวัติ 14 วัน), `god_login` · localStorage เซฟหลัก, `nesg.playerId.v1` (รหัสผู้เล่นและชื่อเล่น), `nesg.streak.v1` (token สตรีคที่เข้ารหัสและบอร์ดล่าสุด), `nesg.streakPending.v1` (ชัยชนะที่ยังส่งไม่ได้ของวันนี้), `nesg.streakCelebrate.v1` (วันที่แสดงหน้าฉลองสตรีคแล้วบนเครื่องนี้) · Worker secret `STREAK_TOKEN_KEY` ใช้เข้ารหัส token (AES-GCM) ถ้าไม่ได้ตั้ง สตรีคยังนับได้แต่ไม่มี token
+D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีคอลัมน์ `ruleset`), `players` มีคอลัมน์ `role`, `role_updated_at`, `role_updated_by` (0.6.40; `worker/migrations/004_roles.sql`), `god_wishes` (0.6.40: ข้อความ ภาพหน้าจอ และสถานะอ่านของ Wish; `worker/migrations/005_wishes.sql`), `player_streak` (0.6.39: `record_json` สตรีค ถ่าน วันล่าสุด ชนะทั้งหมด และประวัติ 14 วัน), `god_login`, LINE login (0.6.48; `worker/migrations/006_line_login.sql`): `player_line_links`, `player_tokens`, `player_line_pending`, `player_merge_backups`, `player_merges`, คอลัมน์ `players.merged_into` / `merged_at` · Worker env (ไม่ใช่ secret) `NES_AUTH_PUBLIC_URL`, `NES_AUTH_ISSUER`, `NES_AUTH_CLIENT_ID`, `NES_LINE_LOGIN_CHANNEL_ID` มีค่าเริ่มต้นในโค้ด · localStorage เซฟหลัก, `nesg.auth.state` / `nesg.auth.pending` / `nesg.auth.notice` (state ของ LINE login, ticket รวมเซฟ, ข้อความผลลัพธ์), `nesg.playerId.v1` (รหัสผู้เล่นและชื่อเล่น), `nesg.streak.v1` (token สตรีคที่เข้ารหัสและบอร์ดล่าสุด), `nesg.streakPending.v1` (ชัยชนะที่ยังส่งไม่ได้ของวันนี้), `nesg.streakCelebrate.v1` (วันที่แสดงหน้าฉลองสตรีคแล้วบนเครื่องนี้) · Worker secret `STREAK_TOKEN_KEY` ใช้เข้ารหัส token (AES-GCM) ถ้าไม่ได้ตั้ง สตรีคยังนับได้แต่ไม่มี token
 
 ## 11. Dependencies + เวอร์ชัน
 ใช้ minigame-core, event-core, crossword, jigsaw, slide, stirfry, piano, typing, challenge, event-01, god, god-mode (ดู `module.json`)
@@ -96,7 +128,7 @@ D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีค
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 0.6.48 | 0.6.48 | ไฟล์รูป ข้อมูล และเสียงใต้ `public/` โหลดด้วย URL ที่ต่อ `?v=` จากแฮชของไฟล์นั้น เมื่อไฟล์เปลี่ยน URL ก็เปลี่ยนตาม เบราว์เซอร์จึงได้ของใหม่ทันทีโดยไม่ต้องรอแคชหมดอายุ · ห้องของฉันจัดวางรูปแบบ contain จอสูงกว่า 9:16 จึงไม่ตัดประตู เตียง ลิ้นชัก และโต๊ะญี่ปุ่นด้านข้าง ส่วนที่เหลือเติมด้วยภาพห้องเบลอ · ปุ่มล่างใช้ `--safe-bottom` จาก `env(safe-area-inset-bottom)` และช่องว่างของ visual viewport โครงแอปใช้ `svh`/`dvh` จึงไม่จมใต้แถบระบบ |
+| 0.6.48 | 0.6.48 | ไฟล์รูป ข้อมูล และเสียงใต้ `public/` โหลดด้วย URL ที่ต่อ `?v=` จากแฮชของไฟล์นั้น เมื่อไฟล์เปลี่ยน URL ก็เปลี่ยนตาม เบราว์เซอร์จึงได้ของใหม่ทันทีโดยไม่ต้องรอแคชหมดอายุ · ห้องของฉันจัดวางรูปแบบ contain จอสูงกว่า 9:16 จึงไม่ตัดประตู เตียง ลิ้นชัก และโต๊ะญี่ปุ่นด้านข้าง ส่วนที่เหลือเติมด้วยภาพห้องเบลอ · ปุ่มล่างใช้ `--safe-bottom` จาก `env(safe-area-inset-bottom)` และช่องว่างของ visual viewport โครงแอปใช้ `svh`/`dvh` จึงไม่จมใต้แถบระบบ · เข้าสู่ระบบด้วย LINE ผ่าน kido-auth (ไม่บังคับ) ในหน้าตั้งค่า เครื่องใหม่ดึงเซฟกลับได้ ผู้เล่นเดิมเชื่อมเซฟกับ LINE ได้ ถ้าบัญชี LINE เดียวกันมีหลายผู้เล่นจะรวมเข้าผู้เล่นแรก (สตรีคเก็บค่าสูงสุด ของสะสมรวม สถิติดีสุดเก็บค่าสูงสุด) สำรองก่อนรวมทุกครั้ง ผู้เล่นที่ถูกรวมพาไปผู้เล่นแรกอัตโนมัติ ล็อกอินได้หลายเครื่อง ซิงก์สถิติดีสุดและค่าตั้งค่ามินิเกมด้วย หน้าแอดมินดูการผูก tombstone และบันทึกการรวม (`god` 2.3.0) ต้องรัน migration `006_line_login.sql` |
 | 0.6.47 | 0.6.47 | เกมคำคมโปรแกรมมิ่ง (`typist` 1.0.1) ถ้าคำคมไม่มีรูปผู้เขียน จะสุ่มรูป stock จากชุด 20 รูปของหมวดนั้นมาเป็นพื้นหลัง รูปผู้เขียนยังมาก่อน · ลิ้นชักตู้ข้างเตียงในห้องของฉันเป็นที่เก็บของ (`Items Storage`) สำหรับของสะสมที่ได้จากเหตุการณ์ มุมฝึกเล่นย้ายไปที่โต๊ะญี่ปุ่นเตี้ย (ฉะบูได) และเบาะนั่งบนพรม เอาช่องของตกแต่งกลางพรมออก เหลือช่องซ้ายกับขวา (`item-box` 1.0.2) |
 | 0.6.46 | 0.6.46 | แยกคำคมโปรแกรมมิ่งเป็นเกม `typist` 1.0.0 (เข้าเกมสุ่มคำคมจากทุกหมวดทันที โชว์หมวดด้านบน ปุ่มสุ่มบทใหม่) พิมพ์ดีด (`typing` 1.0.3) เหลือชุดฝึกในตัว จอแคบแนวตั้งแผ่นคำคมพื้นขาวโปร่ง 70% (ตั้งค่าได้ด้วย `--typist-quote-panel-alpha`) พอให้เห็นรูปพื้นหลังรางๆ (`event-core` 1.2.16) |
 | 0.6.45 | 0.6.45 | ในหน้าตั้งค่าเปลี่ยนชื่อเล่นที่แสดงในเกมและบนกระดานคะแนนได้ และสุ่มจากรายชื่อเล่นที่ใช้กันทั่วไป (ไทยหรืออังกฤษตามภาษาของแอป) ชื่อตัวละครในเรื่องไม่เปลี่ยน |
@@ -141,3 +173,6 @@ D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีค
 
 ## Deployment space (0.6.14)
 Worker รับ APP_BASE เช่น `/never`, `/never/dev` หรือ `/dev/never`; แต่ละ deployment ต้องใช้ KV/D1 และ secret แยกกัน หน้า HTML ส่ง base ให้ client เพื่อแยก localStorage และ API โดย production ยังคงใช้ key เดิม พื้นที่ทดสอบใช้ service worker แบบ network-only ไม่ลบ cache ของ production
+
+## เครดิต
+- ขั้นตอน LINE Login แบบเว็บ (authorize / callback / scope) อ้างอิงเอกสาร LINE Login v2.1 ของ LINE Corporation

@@ -99,5 +99,14 @@ export async function withRoleColumns<T>(db: RoleDb, work: () => Promise<T>): Pr
 /** The player behind a bearer token hash, with a normalized role. Null when the token matches nobody. */
 export async function playerRoleByTokenHash(db: RoleDb, tokenHash: string): Promise<{ playerId: string; role: Role } | null> {
   const row = await withRoleColumns(db, () => db.prepare('SELECT playerId, role FROM players WHERE token_hash=?').bind(tokenHash).first<{ playerId: string; role: unknown }>());
-  return row ? { playerId: row.playerId, role: normalizeRole(row.role) } : null;
+  if (row) return { playerId: row.playerId, role: normalizeRole(row.role) };
+  // Extra device tokens (LINE sign-in on another device, or a merged player's token now pointing at its primary).
+  // A database without the player_tokens table simply has none.
+  try {
+    const extra = await db.prepare('SELECT p.playerId, p.role FROM player_tokens t JOIN players p ON p.playerId=t.playerId WHERE t.token_hash=?')
+      .bind(tokenHash).first<{ playerId: string; role: unknown }>();
+    return extra ? { playerId: extra.playerId, role: normalizeRole(extra.role) } : null;
+  } catch {
+    return null;
+  }
 }

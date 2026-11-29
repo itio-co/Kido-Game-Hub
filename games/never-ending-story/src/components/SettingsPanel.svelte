@@ -2,6 +2,7 @@
   import { t, getLocale } from '../lib/i18n';
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
+  import LineAccount from './LineAccount.svelte';
   import type { TextSize } from '../lib/types';
 
   let {
@@ -106,6 +107,8 @@
         </div>
       {/if}
     </section>
+
+    <LineAccount />
 
     <p>{t('settings.size')}</p>
     <div class="row">

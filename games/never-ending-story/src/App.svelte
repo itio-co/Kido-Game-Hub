@@ -19,6 +19,8 @@
   import VersionBadge from './components/VersionBadge.svelte';
   import StreakPanel from './components/StreakPanel.svelte';
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
+  import LineMergeSheet from './components/LineMergeSheet.svelte';
+  import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
@@ -50,6 +52,7 @@
   let room = $state<PlayerRoom | null>(null);
   let save = $state<SaveV1>(readSave());
   let error = $state<string | null>(null);
+  let linePending = $state(pendingMerge());
   let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
@@ -444,6 +447,10 @@
       batteryGranted={celebrate.batteryGranted}
       onClose={() => (celebrate = null)}
     />
+  {/if}
+  {#if linePending}
+    <!-- Back from LINE sign-in with a save on both sides: confirm the merge into the first player. -->
+    <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
   {#if showGodLogin}
     <GodLogin onSuccess={() => { showGodLogin = false; showGodBubble('super_god'); }} onClose={() => (showGodLogin = false)} />

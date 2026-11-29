@@ -1,5 +1,6 @@
 import { normalizeAppBase } from '../../lib/deployment';
 import { atLeast, checkRoleChange, normalizeRole, playerRoleByTokenHash, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { playerPageParams } from './playerQuery';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot } from './wish';
@@ -249,8 +250,9 @@ async function playerDetail(env: GodEnv, id: string): Promise<Response> {
     .map((e) => ({ ...e, progress: safeJson(e.progress_json), progress_json: undefined }));
   const st = await env.DB.prepare('SELECT schema_version, state_json, rev, updated_at FROM player_state WHERE playerId=?').bind(id).first<Record<string, unknown>>();
   const home = await env.DB.prepare('SELECT schema_version, room_json, rev, updated_at FROM player_home WHERE playerId=?').bind(id).first<Record<string, unknown>>();
+  const line = await godLinePlayer({ DB: env.DB as unknown as LineDb }, id);
   return json({
-    ok: true, player, runs, events,
+    ok: true, player, runs, events, line,
     state: st ? { rev: st.rev, updated_at: st.updated_at, bytes: String(st.state_json).length, summary: summarizeState(safeJson(st.state_json)) } : null,
     home: home ? { rev: home.rev, updated_at: home.updated_at, bytes: String(home.room_json).length, data: safeJson(home.room_json) } : null,
   });
@@ -379,6 +381,8 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/wishes/mark-read' && req.method === 'POST') return readWishes(req, env, path);
   if (path === '/dashboard' && req.method === 'GET') return dashboard(env);
   if (path === '/players' && req.method === 'GET') return playerList(env, new URL(req.url));
+  // LINE links, tombstones and the merge log (view only; no tokens, LINE subjects masked).
+  if (path === '/line' && req.method === 'GET') return json({ ok: true, ...(await godLineOverview({ DB: env.DB as unknown as LineDb })) });
   let m = /^\/players\/([^/]+)$/.exec(path);
   if (m) {
     const id = decodeURIComponent(m[1]);

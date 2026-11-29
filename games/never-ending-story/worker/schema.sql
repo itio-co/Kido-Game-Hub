@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS players (
   last_seen  INTEGER NOT NULL,
   role            TEXT NOT NULL DEFAULT 'player', -- player | god | super_god (0.6.40); only God admin changes it
   role_updated_at INTEGER,                        -- ms, audit of the last role change
-  role_updated_by TEXT                            -- 'password' (God admin) or the super god's playerId
+  role_updated_by TEXT,                           -- 'password' (God admin) or the super god's playerId
+  merged_into     TEXT,                           -- NEG-40: set when this player was merged into another (tombstone)
+  merged_at       INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   sessionId          TEXT PRIMARY KEY,
@@ -91,3 +93,48 @@ CREATE TABLE IF NOT EXISTS god_wishes (
   read_at      INTEGER
 );
 CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
+-- NEG-40 LINE login (same as migrations/006_line_login.sql without the ALTERs).
+CREATE TABLE IF NOT EXISTS player_tokens (
+  token_hash  TEXT PRIMARY KEY,
+  playerId    TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'device',
+  from_player TEXT,
+  created_at  INTEGER NOT NULL,
+  last_seen   INTEGER
+);
+CREATE INDEX IF NOT EXISTS player_tokens_player ON player_tokens (playerId);
+CREATE TABLE IF NOT EXISTS player_line_links (
+  line_subject  TEXT PRIMARY KEY,
+  playerId      TEXT NOT NULL,
+  kido_sub      TEXT,
+  bound_at      INTEGER NOT NULL,
+  last_login_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS player_line_links_player ON player_line_links (playerId);
+CREATE TABLE IF NOT EXISTS player_line_pending (
+  ticket_hash  TEXT PRIMARY KEY,
+  line_subject TEXT NOT NULL,
+  kido_sub     TEXT,
+  playerId     TEXT NOT NULL,
+  created_at   INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS player_merge_backups (
+  id         TEXT PRIMARY KEY,
+  merge_id   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  data_json  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS player_merges (
+  id           TEXT PRIMARY KEY,
+  line_subject TEXT NOT NULL,
+  primary_id   TEXT NOT NULL,
+  source_id    TEXT NOT NULL,
+  kind         TEXT NOT NULL DEFAULT 'merge',
+  ruleset      TEXT NOT NULL,
+  backup_id    TEXT,
+  summary_json TEXT,
+  started_at   INTEGER NOT NULL,
+  finished_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id);

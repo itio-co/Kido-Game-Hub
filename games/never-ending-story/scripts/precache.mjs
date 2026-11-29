@@ -54,6 +54,8 @@ self.addEventListener('fetch', (event) => {
   const file = url.pathname.split('/').pop() || '';
   // Admin page + module registry: always network, never cached.
   if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) return;
+  // LINE login return carries a one-time ?code=: network only, never stored in the cache.
+  if (file === 'callback') return;
   // HTML / navigations: network-first so a new deploy shows immediately; cache is the offline fallback.
   if (request.mode === 'navigate' || file === '' || file.endsWith('.html')) {
     event.respondWith(networkFirst(request));
