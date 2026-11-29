@@ -110,7 +110,7 @@ async function assertBackgroundPortrait(page, where) {
   assert.ok(panel.y >= port.y - 1 && panel.y + panel.height <= port.y + port.height + 4, `${where}: quote panel should sit over the portrait ${JSON.stringify({ panel, port })}`);
   const theme = await readQuotePanelTheme(page);
   assert.equal(theme.rgb.replace(/\s/g, ''), '255,255,255', `${where}: default --typist-quote-panel-rgb should be white, got ${JSON.stringify(theme)}`);
-  assert.ok(Math.abs(theme.alpha - 0.8) <= 0.001, `${where}: default --typist-quote-panel-alpha should be 0.8, got ${JSON.stringify(theme)}`);
+  assert.ok(Math.abs(theme.alpha - 0.7) <= 0.001, `${where}: default --typist-quote-panel-alpha should be 0.7, got ${JSON.stringify(theme)}`);
   assertPanelMatchesToken(theme, where);
 }
 

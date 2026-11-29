@@ -67,7 +67,7 @@
   --hud-msg-bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + var(--hud-msg-gap));
   /* Typist option-C quote panel over the portrait (narrow portrait). */
   --typist-quote-panel-rgb: 255, 255, 255;
-  --typist-quote-panel-alpha: 0.8;
+  --typist-quote-panel-alpha: 0.7;
   --typist-quote-panel-bg: rgba(var(--typist-quote-panel-rgb), var(--typist-quote-panel-alpha));
 }
 
