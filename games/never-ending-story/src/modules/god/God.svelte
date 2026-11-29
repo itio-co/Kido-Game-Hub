@@ -63,7 +63,14 @@
     return [...KIND_ORDER.filter((k) => present.includes(k)), ...present.filter((k) => !KIND_ORDER.includes(k)).sort()];
   });
 
-  const gameName = (g: string) => t(`god.game.${g}`);
+  // Win reports (0.7.0) also name unranked games (typing, typist, piano...): fall back to the game's own title.
+  const gameName = (g: string) => {
+    const k = `god.game.${g}`;
+    const name = t(k);
+    if (name !== k) return name;
+    const title = t(`${g}.title`);
+    return title !== `${g}.title` ? title : g;
+  };
   const diffName = (d: string) => (d === 'normal' ? t('god.games.normal') : t(`challenge.diff.${d}`));
   function flash(msg: string) { toast = msg; setTimeout(() => (toast = ''), 2500); }
   function errText(e: unknown): string {
@@ -204,6 +211,18 @@
   });
 </script>
 
+<!-- 0.7.0 score tags (god 2.4.0): device · platform · app/browser · typing help; the full User-Agent is the tooltip. -->
+{#snippet scoreTags(r: any)}
+  {#if r.device_type || r.platform || r.user_agent}
+    <span class="tags" data-testid="score-tags" title={r.user_agent ?? ''}>
+      <span class="tag">{t(`god.device.${r.device_type ?? 'unknown'}`)}</span>
+      <span class="tag">{r.platform ?? '?'}</span>
+      {#if r.display_mode}<span class="tag">{t(`god.display.${r.display_mode}`)}</span>{/if}
+      {#if r.autocomplete_used === 1}<span class="tag warn" data-testid="tag-assisted">{t('god.tags.assisted', { n: r.assisted_inputs ?? 0 })}</span>{:else if r.autocomplete_used === 0}<span class="tag">{t('god.tags.typedSelf')}</span>{/if}
+    </span>
+  {:else}<span class="tags none">{t('god.tags.none')}</span>{/if}
+{/snippet}
+
 {#if snapshotId}
   <SnapshotPage id={snapshotId} token={snapshotToken} />
 {:else if authed === null}
@@ -242,7 +261,9 @@
           <tbody>{#each data.byGame as r (r.game + r.difficulty)}<tr><td>{gameName(r.game)}</td><td>{diffName(r.difficulty)}</td><td>{r.n}</td><td>{r.best}</td></tr>{:else}<tr><td colspan="4">{t('god.empty')}</td></tr>{/each}</tbody></table>
         <div class="two">
           <section><h2>{t('god.dash.recentRuns')}</h2>
-            <table><tbody>{#each data.recentRuns as r (r.sessionId)}<tr><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+            <table><tbody>{#each data.recentRuns as r (r.sessionId)}<tr><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{@render scoreTags(r)}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+            <h2>{t('god.dash.recentWins')}</h2>
+            <table data-testid="god-recent-wins"><tbody>{#each data.recentWins ?? [] as w (w.id)}<tr><td><a href="#/players/{encodeURIComponent(w.playerId)}">{w.nickname || short(w.playerId)}</a></td><td>{gameName(w.game)}{w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}</td><td>{w.score ?? '–'}</td><td>{@render scoreTags(w)}</td><td>{fmtDate(w.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
           </section>
           <section><h2>{t('god.dash.recentPlayers')}</h2>
             <table><tbody>{#each data.recentPlayers as p (p.playerId)}<tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a></td><td><code>{short(p.playerId)}</code></td><td>{fmtDate(p.created_at)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
@@ -318,7 +339,9 @@
           <section><h2>{t('god.player.events')}</h2>
             {#each detail.events as e (e.eventId)}<p><b>{e.eventId}</b> · {t(`god.status.${e.status}`)} · {t('god.player.evidence')} {Array.isArray(e.progress?.evidence) ? e.progress.evidence.length : 0}/4 · {fmtDate(e.updated_at)}</p>{:else}<p>{t('god.empty')}</p>{/each}
             <h2>{t('god.player.runs')}</h2>
-            <table><tbody>{#each detail.runs as r (r.sessionId)}<tr><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : ''}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+            <table><tbody>{#each detail.runs as r (r.sessionId)}<tr><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : ''}</td><td>{@render scoreTags(r)}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+            <h2>{t('god.player.wins')}</h2>
+            <table data-testid="god-player-wins"><tbody>{#each detail.wins ?? [] as w (w.id)}<tr><td>{gameName(w.game)}{w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}</td><td>{w.score ?? '–'}</td><td>{@render scoreTags(w)}</td><td>{fmtDate(w.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
           </section>
         </div>
         <section class="admin">
@@ -567,4 +590,8 @@
     table.wide { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; }
     .bar { grid-template-columns: 120px 1fr 32px; }
   }
+  .tags { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: rgba(127, 127, 127, 0.16); white-space: nowrap; }
+  .tag.warn { background: rgba(230, 150, 30, 0.25); }
+  .tags.none { opacity: 0.5; font-size: 11px; }
 </style>

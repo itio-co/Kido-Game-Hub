@@ -79,9 +79,17 @@ html, body, #app {
   height: 100svh;
   height: 100dvh;
   margin: 0;
-  overscroll-behavior-y: none;
 }
 html { touch-action: manipulation; }
+/*
+ * Pull-to-refresh (0.7.0): the browser's own gesture works outside gameplay. It is off while a game is
+ * mounted ([data-gameplay]) and where PullRefresh.svelte draws its own gesture (html.pull-custom).
+ */
+html:has([data-gameplay]), html:has([data-gameplay]) body, html:has([data-gameplay]) #app,
+html.pull-custom, html.pull-custom body, html.pull-custom #app,
+html:has([data-gameplay]) .phone, html.pull-custom .phone {
+  overscroll-behavior-y: none;
+}
 body {
   background: #10141c;
   color: var(--ink);
@@ -107,7 +115,6 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   max-height: 100svh;
   max-height: 100dvh;
   overflow: hidden;
-  overscroll-behavior-y: none;
   background: #e0b48a;
   user-select: none;
 }
@@ -323,9 +330,12 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   z-index: 6;
   background: rgba(0, 0, 0, 0.45);
   display: flex;
+  /* Room modals sit in the middle of the safe viewport; "safe" falls back to the top when a sheet is taller than the space. */
   align-items: flex-start;
+  align-items: safe center;
   justify-content: center;
-  padding: 64px 12px 88px;
+  padding: calc(80px + env(safe-area-inset-top, 0px)) 12px calc(80px + var(--safe-bottom));
+  overflow-y: auto;
   animation: fade-in 300ms linear;
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -339,7 +349,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   color: var(--ink);
   margin: 0;
   position: relative;
-  max-height: calc(100dvh - 156px);
+  max-height: calc(100svh - 164px - env(safe-area-inset-top, 0px) - var(--safe-bottom));
+  max-height: calc(100dvh - 164px - env(safe-area-inset-top, 0px) - var(--safe-bottom));
   overflow: auto;
   overscroll-behavior-y: contain;
 }

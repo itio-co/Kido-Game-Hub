@@ -1,4 +1,5 @@
-// Pull-to-refresh is disabled on the game and god admin pages.
+// Pull-to-refresh (0.7.0): allowed on the game page outside gameplay, off while [data-gameplay] is mounted
+// or where the built-in gesture runs (html.pull-custom); always off on the god admin page.
 // Inner lists still declare overscroll-behavior contain so they scroll locally.
 //   node tests/overscroll.test.mjs
 import assert from 'node:assert/strict';
@@ -10,8 +11,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
 const appCss = read('src/app.css');
-assert.match(appCss, /html,\s*body,\s*#app[^}]*overscroll-behavior-y:\s*none/, 'html/body/#app disable pull-to-refresh');
-assert.match(appCss, /\.phone\s*\{[^}]*overscroll-behavior-y:\s*none/, '.phone disables pull-to-refresh');
+assert.doesNotMatch(appCss, /^html,\s*body,\s*#app\s*\{[^}]*overscroll-behavior-y:\s*none/m, 'html/body/#app allow pull-to-refresh by default');
+assert.doesNotMatch(appCss, /^\.phone\s*\{[^}]*overscroll-behavior-y:\s*none/m, '.phone allows pull-to-refresh by default');
+const gate = appCss.match(/html:has\(\[data-gameplay\]\)[^{]*\{[^}]*\}/)?.[0] ?? '';
+assert.match(gate, /overscroll-behavior-y:\s*none/, 'gameplay turns pull-to-refresh off');
+for (const sel of ['html:has([data-gameplay]) body', 'html:has([data-gameplay]) .phone', 'html.pull-custom', 'html.pull-custom .phone']) assert.ok(gate.includes(sel), `gate covers ${sel}`);
+assert.match(read('src/modules/minigame-core/MinigameHost.svelte'), /data-gameplay="minigame"/, 'minigame host marks gameplay');
+assert.match(read('src/modules/event-core/Minigames.svelte'), /data-gameplay="story"/, 'story minigames mark gameplay');
 assert.match(appCss, /\.sheet\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'dialogs/sheets still scroll locally');
 
 const flow = read('src/modules/event-core/FlowView.svelte');
@@ -29,4 +35,4 @@ assert.match(god, /pre\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'god pre bloc
 const bag = read('src/modules/item-box/ItemBox.svelte');
 assert.match(bag, /overscroll-behavior-y:\s*contain/, 'bag/item-box list still scrolls locally');
 
-console.log('ok overscroll: game and god admin disable pull-to-refresh; inner lists contain');
+console.log('ok overscroll: pull-to-refresh outside gameplay only; god admin off; inner lists contain');

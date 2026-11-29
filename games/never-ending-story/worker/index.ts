@@ -9,6 +9,7 @@ import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
+import { logWin, tagRun, tagsFrom } from './scoreTags';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 
@@ -226,6 +227,7 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
     const b = await body(req);
     if (!WIN_GAME_RE.test(String(b.game ?? ''))) return err(400, 'bad game');
     const streak = await safeStreak(() => streakWin(env, pid, b.streakToken));
+    await logWin(env.DB, { playerId: pid, game: String(b.game), difficulty: b.difficulty, score: b.score, tags: tagsFrom(req, b.tags), now: Date.now() });
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
   }
   if (path === '/state') return revDoc(req, env, pid, 'player_state', 'state_json');
@@ -358,6 +360,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     ).bind(run.sessionId, run.playerId, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
       run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
+    if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
     const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, run.playerId, b.streakToken)) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }

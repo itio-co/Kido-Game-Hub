@@ -2,7 +2,7 @@
   "id": "typist",
   "name": "Typist",
   "kind": "minigame",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Programming-quotes typing game: enter and immediately play a random quote from every category, with author portraits or a category stock photo when no person image is available, shuffle, combo score, and 1-3 stars by difficulty. Lessons are loaded at runtime from a gtypist (.typ) source through a source-adapter layer. Gameplay params are versioned in ruleset.json.",
   "entry": "src/modules/typist/index.ts",
   "publicEntries": [

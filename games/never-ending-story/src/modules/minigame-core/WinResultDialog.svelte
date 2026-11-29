@@ -1,24 +1,45 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import { formatScore, formatTime, type WinResult } from './result';
-  import type { Snippet } from 'svelte';
+  import { getContext, type Snippet } from 'svelte';
+  import { HOST_KEY, type MinigameHostApi } from './host';
 
   let {
     result,
     onContinue,
     onReplay,
     onClose,
+    onEndSession,
+    extraFirst = false,
     children,
   }: {
     result: WinResult;
     onContinue?: () => void;
+    /** Used only outside a MinigameHost; inside one, "play again" always boots a fresh session. */
     onReplay?: () => void;
     onClose?: () => void;
+    /** Clears the module's saved in-progress run when this session ends (session data only). */
+    onEndSession?: () => void;
+    /**
+     * The game's own buttons (children) are the default action: shown above play again / close,
+     * and the child marked `data-win-default` gets focus, so Enter or Space presses it.
+     */
+    extraFirst?: boolean;
     children?: Snippet;
   } = $props();
 
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  let replaying = $state(false);
+  function replay(): void {
+    if (replaying) return;
+    replaying = true;
+    if (host) host.replay(onEndSession);
+    else onReplay?.();
+  }
+
   let scrim = $state<HTMLDivElement | undefined>(undefined);
   let continueBtn = $state<HTMLButtonElement | undefined>(undefined);
+  let extraEl = $state<HTMLDivElement | undefined>(undefined);
   const scoreMetric = $derived(result.metric === 'score');
   const subtitle = $derived(result.subtitle ?? t('minigame.winSubtitle'));
   const hasActions = $derived(!!onReplay || !!onClose);
@@ -30,7 +51,8 @@
     if (!node) return;
     const host = document.querySelector('.phone');
     if (host && node.parentElement !== host) host.appendChild(node);
-    continueBtn?.focus();
+    const preferred = extraFirst ? extraEl?.querySelector<HTMLElement>('[data-win-default]') : null;
+    (preferred ?? continueBtn)?.focus();
     return () => {
       node.remove();
     };
@@ -107,15 +129,22 @@
       <p class="hints" data-testid="minigame-win-detail">{result.detail}</p>
     {/if}
 
+    {#if children && extraFirst}
+      <div class="extra first" bind:this={extraEl}>
+        {@render children()}
+      </div>
+    {/if}
+
     {#if hasActions}
       <div class="actions">
         {#if onReplay}
           <button
             bind:this={continueBtn}
             type="button"
-            class="go"
+            class={extraFirst ? 'ghost' : 'go'}
             data-testid="minigame-win-replay"
-            onclick={() => onReplay?.()}
+            disabled={replaying}
+            onclick={replay}
           >
             {t('minigame.winReplay')}
           </button>
@@ -143,7 +172,7 @@
       </button>
     {/if}
 
-    {#if children}
+    {#if children && !extraFirst}
       <div class="extra">
         {@render children()}
       </div>
@@ -291,6 +320,9 @@
     color: #fff;
   }
   .extra { margin-top: 10px; }
+  .extra.first { margin: 0 0 10px; }
+  .extra.first :global(button:first-child) { margin-top: 0; }
+  .extra :global(button.win-extra-primary:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
   .extra :global(.win-extra-note) {
     margin: 0 0 8px;
     font-size: var(--fs-sm);

@@ -26,7 +26,14 @@ CREATE TABLE IF NOT EXISTS runs (
   challenger_session TEXT,
   integrity_ok       INTEGER NOT NULL DEFAULT 0,
   verified           INTEGER NOT NULL DEFAULT 0, -- 1 = submitted with the owner's bearer token
-  created_at         INTEGER NOT NULL
+  created_at         INTEGER NOT NULL,
+  -- 0.7.0 score tags (migration 007); NULL for older rows
+  device_type        TEXT,
+  platform           TEXT,
+  display_mode       TEXT,
+  user_agent         TEXT,
+  autocomplete_used  INTEGER,
+  assisted_inputs    INTEGER
 );
 CREATE INDEX IF NOT EXISTS runs_board ON runs (game, difficulty, verified, score DESC, timeMs ASC);
 CREATE INDEX IF NOT EXISTS runs_ruleset_board ON runs (game, difficulty, ruleset, verified, score DESC, timeMs ASC);
@@ -138,3 +145,21 @@ CREATE TABLE IF NOT EXISTS player_merges (
   finished_at  INTEGER
 );
 CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id);
+
+-- 0.7.0 (migration 007): wins outside ranked runs with their score and device/input tags.
+CREATE TABLE IF NOT EXISTS win_reports (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  playerId          TEXT NOT NULL,
+  game              TEXT NOT NULL,
+  difficulty        TEXT,
+  score             INTEGER,
+  device_type       TEXT,
+  platform          TEXT,
+  display_mode      TEXT,
+  user_agent        TEXT,
+  autocomplete_used INTEGER,
+  assisted_inputs   INTEGER,
+  created_at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS win_reports_player ON win_reports (playerId, created_at DESC);
+CREATE INDEX IF NOT EXISTS win_reports_recent ON win_reports (created_at DESC);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import { bestFor, clearRun, defaultRun, readRun, recordBest, starsFor, writeRun, type RhythmRun } from './store';
@@ -8,9 +8,10 @@
   import { rhythmRuleset } from './ruleset';
   import { buildChart, chartId, isChartSeed, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty, type RhythmLink } from './chart';
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
-  import { bestKey, gameCopy, nextPhase, readBest, recordBestScore, RulesetBanner, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, nextPhase, readBest, recordBestScore, RulesetBanner, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
 
   let { pack, onExit }: { pack: RhythmPack; onExit: () => void } = $props();
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let run = $state<RhythmRun>(defaultRun());
   let link = $state<RhythmLink>({ difficulty: null, seed: null, ruleset: null, from: null });
   const resolution = $derived(resolveGame(pack.leaderboardId, link.ruleset));
@@ -178,6 +179,13 @@
     start();
   }
 
+  /** The session ends: drop the saved result so a fresh session starts from the menu; keep bests and the chosen difficulty. */
+  function endSession(): void {
+    const difficulty = readRun(pack.storageKey).difficulty;
+    clearRun(pack.storageKey);
+    writeRun(pack.storageKey, { ...readRun(pack.storageKey), difficulty });
+  }
+
   function saveNick(): void {
     if (!nickname.trim()) return;
     setNickname(nickname);
@@ -332,6 +340,8 @@
     addEventListener('hashchange', applyLink);
     readPlayerId();
     raf = requestAnimationFrame(tick);
+    // A fresh session booted by "play again" starts its round at once (same difficulty), after the host's splash.
+    if (host?.relaunch && run.phase === 'ready') start();
   });
 
   /** A challenge link fixes the chart; it wins over a saved run that is not in progress. Unsupported rulesets do not start. */
@@ -435,7 +445,7 @@
       </div>
     </div>
   {:else if winResult}
-    <WinResultDialog result={winResult} onReplay={retry} onClose={onExit}>
+    <WinResultDialog result={winResult} onReplay={retry} onClose={onExit} onEndSession={endSession}>
       {#if needNick}
         <label class="win-nick">
           <span>{c('nickname')}</span>

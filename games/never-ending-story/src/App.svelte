@@ -17,11 +17,14 @@
   import Sheet from './components/Sheet.svelte';
   import LoadingDialog from './components/LoadingDialog.svelte';
   import VersionBadge from './components/VersionBadge.svelte';
+  import PullRefresh from './components/PullRefresh.svelte';
   import StreakPanel from './components/StreakPanel.svelte';
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
+  import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
+  import { MinigameHost } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -57,21 +60,11 @@
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
+  // The streak-complete screen is owned by lib/streakGate: held while a win dialog or a "play again" gate is open.
   let celebrate = $state<StreakCelebrate | null>(null);
-  let celebrateTimer = 0;
-  function queueCelebrate(offer: StreakCelebrate): void {
-    window.clearTimeout(celebrateTimer);
-    const start = Date.now();
-    const tick = () => {
-      const busy = typeof document !== 'undefined' && document.querySelector('[data-testid="minigame-win-dialog"]');
-      if (!busy || Date.now() - start > 8000) {
-        celebrate = offer;
-        return;
-      }
-      celebrateTimer = window.setTimeout(tick, 200);
-    };
-    celebrateTimer = window.setTimeout(tick, 400);
-  }
+  $effect(() => subscribeCelebrate((c) => (celebrate = c)));
+  /** Name shown on the splash/loading screen between two sessions of a minigame. */
+  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
     void refreshStreak().then((next) => {
@@ -410,7 +403,7 @@
       streak = readStreak();
       const detail = (event as CustomEvent<{ counted?: boolean; batteryGranted?: boolean; refilled?: boolean; view?: typeof streakView }>).detail;
       const offer = takeStreakCelebrate({ ...detail, view: detail?.view ?? streak?.view });
-      if (offer) queueCelebrate(offer);
+      if (offer) offerCelebrate(offer);
     };
     window.addEventListener(STREAK_EVENT, onStreak);
     void refreshStreak().then((next) => {
@@ -434,18 +427,18 @@
       window.removeEventListener(STREAK_EVENT, onStreak);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
-      window.clearTimeout(celebrateTimer);
     };
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+  <PullRefresh />
   {#if !editing && !browsing && !fullscreenGame}<VersionBadge onUnlock={onVersionUnlock} />{/if}
   {#if celebrate}
     <StreakCelebrateDialog
       view={celebrate.view}
       batteryGranted={celebrate.batteryGranted}
-      onClose={() => (celebrate = null)}
+      onClose={dismissCelebrate}
     />
   {/if}
   {#if linePending}
@@ -467,18 +460,38 @@
     <ShowcaseView {room} />
   {:else if challenge}
     {#key route}
-      <ChallengeView params={challenge} onExit={toPractice} onBoard={() => (window.location.hash = '#/leaderboard')} />
+      <MinigameHost game={`challenge-${challenge.game}`} label={gameLabel(challenge.game)}>
+        {#snippet children()}
+          <ChallengeView params={challenge} onExit={toPractice} onBoard={() => (window.location.hash = '#/leaderboard')} />
+        {/snippet}
+      </MinigameHost>
     {/key}
   {:else if showingBoard}
     <LeaderboardView onExit={toPractice} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
   {:else if playingStirfry}
-    <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+    <MinigameHost game="stirfry" label={gameLabel('stirfry')}>
+      {#snippet children()}
+        <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+      {/snippet}
+    </MinigameHost>
   {:else if playingPiano}
-    <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+    <MinigameHost game="piano" label={gameLabel('piano')}>
+      {#snippet children()}
+        <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+      {/snippet}
+    </MinigameHost>
   {:else if playingTypist}
-    <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+    <MinigameHost game="typist" label={gameLabel('typist')}>
+      {#snippet children()}
+        <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+      {/snippet}
+    </MinigameHost>
   {:else if playingTyping}
-    <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+    <MinigameHost game="typing" label={gameLabel('typing')}>
+      {#snippet children()}
+        <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+      {/snippet}
+    </MinigameHost>
   {:else}
     <div class="stage" class:is-fading={session.fading}>
       <div class="room-layer" class:hidden={session.screen !== 'player-room'}>

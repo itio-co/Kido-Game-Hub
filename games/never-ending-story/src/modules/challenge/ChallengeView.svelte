@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { artworkFile } from '../cutscene';
-  import { bestKey, nextPhase, readBest, recordBestScore, RulesetBanner, starsFromHints, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type WinResult } from '../minigame-core';
+  import { bestKey, HOST_KEY, nextPhase, readBest, recordBestScore, RulesetBanner, starsFromHints, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import {
     DIFFICULTIES, challengeHash, clearRun, compare, fmtTime, leaderboard, newSeed, readRun,
@@ -55,6 +55,7 @@
     };
   }
 
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   const saved = readRun<Run>();
   let run = $state<Run>(saved && saved.id === runId(params) ? saved : freshRun(params));
   const resolution = $derived(resolveGame(params.game, params.ruleset));
@@ -313,6 +314,8 @@
 
   onMount(() => {
     if (run.phase === 'result') presentWin(false);
+    // A fresh session booted by "play again" starts its round at once (same game and difficulty) after the host's splash.
+    else if (host?.relaunch && run.phase === 'pick' && hasNick) start();
     timer = window.setInterval(() => {
       if (run.phase === 'play' && document.visibilityState === 'visible') run.elapsedMs += 250;
     }, 250);
@@ -420,7 +423,7 @@
     </div>
   {:else if resolution.ok}
     {#if winResult}
-      <WinResultDialog result={winResult} onReplay={() => again(true)} onClose={exit}>
+      <WinResultDialog result={winResult} onReplay={() => again(true)} onClose={exit} onEndSession={clearRun}>
         {#if run.from && verdict}
           <div class="win-vs {verdict}" data-testid="challenge-vs">
             <b>{t(`challenge.${verdict}`, { nick: run.from.nick })}</b>

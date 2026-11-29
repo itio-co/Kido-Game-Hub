@@ -63,7 +63,7 @@ test('right characters mark ok, wrong ones bad, the next one is the cursor', () 
   typeAll(s, 'cx', 0);
   ok(markAt(s, 0) === 'ok' && markAt(s, 1) === 'bad' && markAt(s, 2) === 'cursor', 'marks');
   ok(errorCount(s) === 1 && s.wrongKeys === 1 && s.correctKeys === 1, 'counts');
-  ok(!isComplete(s, rs.difficulties.easy), 'not complete');
+  ok(!isComplete(s), 'not complete');
 });
 
 test('first key starts the clock; WPM = matching chars / 5 per minute', () => {
@@ -84,20 +84,23 @@ test('a wrong key moves on, resets combo, and counts against accuracy even after
   ok(s.combo === 0 && s.maxCombo === 2 && s.typed.length === 3, 'combo reset, cursor moved');
   ok(eraseChar(s, rs.difficulties.easy) && s.typed.length === 2, 'backspace');
   typeAll(s, 'cd', 400);
-  ok(isComplete(s, rs.difficulties.easy) && s.endMs !== null, 'complete after the fix');
+  ok(isComplete(s) && s.endMs !== null, 'complete after the fix');
   ok(Math.abs(accuracy(s) - 4 / 5) < 1e-9, 'accuracy counts the mistake: 4 of 5 keys');
   ok(s.wrongKeys === 1 && errorCount(s) === 0, 'no errors left on the line');
 });
 
-test('easy/normal must fix errors before finishing; extra keys at the end are ignored', () => {
-  const s = createState('go');
-  typeAll(s, 'gx', 0);
-  ok(s.typed.length === 2 && s.endMs === null, 'full line with an error is not done');
-  ok(typeChar(s, 'o', 200, cfg('normal')) === 'ignored', 'ignored past the end');
-  eraseChar(s, rs.difficulties.normal);
-  typeChar(s, 'o', 300, cfg('normal'));
-  ok(s.endMs === 300 && correctChars(s) === 2, 'finished');
-  ok(typeChar(s, 'z', 400, cfg('normal')) === 'ignored' && !eraseChar(s, rs.difficulties.normal), 'locked after the finish');
+test('every level finishes at the last character even with red ones left; mistakes cost score and accuracy', () => {
+  for (const level of ['easy', 'normal', 'hard'] as const) {
+    const clean = createState('good');
+    typeAll(clean, 'good', 0, level);
+    const s = createState('good');
+    typeAll(s, 'gxod', 0, level);
+    ok(s.typed.length === 4 && s.endMs !== null && errorCount(s) === 1, `${level}: done with one red character`);
+    ok(typeChar(s, 'z', 400, cfg(level)) === 'ignored' && !eraseChar(s, rs.difficulties[level]), `${level}: locked after the finish`);
+    const sum = summarize(s, 400, rs, rs.difficulties[level]);
+    const best = summarize(clean, 400, rs, rs.difficulties[level]);
+    ok(sum.errors === 1 && sum.accuracy === 3 / 4 && sum.score < best.score && sum.wpm < best.wpm, `${level}: the mistake counts`);
+  }
 });
 
 test('hard mode: no backspace, finishes at the last character even with errors', () => {

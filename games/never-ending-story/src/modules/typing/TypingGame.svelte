@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick as nextTick } from 'svelte';
+  import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, readBests, recordBestScore, reportWin, WinResultDialog, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, reportWin, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { isAssistedInput } from '../../lib/scoreTags';
   import { cellMark, cellsOf, createState, eraseChar, summarize, typeChar, wordsOf, wpm as liveWpm, accuracy as liveAccuracy, errorCount, type TypingState } from './engine';
   import { exerciseCount, exerciseFor, SETS, setById, type SetId } from './content';
   import manifest from './module.json';
   import { TYPING_DIFFICULTIES, typingRuleset, type TypingDifficulty } from './ruleset';
   import { readPrefs, writePrefs } from './prefs';
   import type { TypingPrefs } from './store';
+  // Safari's autocorrect attribute is not in the textarea typings.
+  const SAFARI_NO_AUTOCORRECT: Record<string, string> = { autocorrect: 'off' };
 
   let { onExit }: { onExit: () => void } = $props();
   const c = gameCopy('typing');
@@ -16,6 +19,8 @@
   type Screen = 'menu' | 'play';
   type Run = { game: string; label: string; instruction: string; text: string };
 
+  // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen set.
+  const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let prefs = $state<TypingPrefs>(readPrefs());
   let screen = $state<Screen>('menu');
   let phase = $state<'play' | 'done'>('play');
@@ -25,7 +30,7 @@
   let now = $state(performance.now());
   let focused = $state(false);
   let bests = $state(readBests());
-  let inputEl = $state<HTMLInputElement | undefined>(undefined);
+  let inputEl = $state<HTMLTextAreaElement | undefined>(undefined);
   let textEl = $state<HTMLDivElement | undefined>(undefined);
   let vv = $state<{ h: number; top: number } | null>(null);
   let timer = 0;
@@ -39,17 +44,14 @@
   const secondsNow = $derived(started ? Math.floor(((st.endMs ?? now) - (st.startMs ?? now)) / 1000) : 0);
   const errorsLeft = $derived(errorCount(st));
   const pct = $derived(st.target.length ? Math.round((st.typed.length / st.target.length) * 100) : 0);
-  const fullLine = $derived(st.typed.length >= st.target.length && st.target.length > 0);
   const hint = $derived(
     !focused && phase === 'play'
       ? c('hint.tap')
-      : fullLine && errorsLeft > 0 && rules.backspace
-        ? c('hint.fix')
-        : !started
-          ? rules.backspace
-            ? c('hint.start')
-            : c('hint.noback')
-          : '\u00a0',
+      : !started
+        ? rules.backspace
+          ? c('hint.start')
+          : c('hint.noback')
+        : '\u00a0',
   );
 
 
@@ -126,7 +128,7 @@
     const sum = summarize(st, st.endMs ?? performance.now(), rs, rules);
     const key = bestKey(run.game, prefs.difficulty);
     const rec = recordBestScore(key, sum.score, sum.stars, sum.timeMs);
-    if (sum.stars >= 1) reportWin('typing');
+    if (sum.stars >= 1) reportWin('typing', { difficulty: prefs.difficulty, score: sum.score, input: { autocomplete_used: st.assisted > 0, assisted_inputs: st.assisted } });
     const id = prefs.set;
     savePrefs({ ...prefs, plays: { ...prefs.plays, [id]: (prefs.plays[id] ?? 0) + 1 } });
     refreshBests();
@@ -152,12 +154,14 @@
    * Every keystroke arrives as a change of the hidden input's value, so physical and soft keyboards behave the same.
    * The value is diffed against what is already typed: removed tail = backspaces, new tail = typed characters.
    */
-  function onInput(): void {
+  function onInput(e: Event): void {
     if (!inputEl || phase !== 'play' || screen !== 'play') return;
     const typed = st.typed;
-    const next = Array.from(inputEl.value);
+    const next = Array.from(inputEl.value.replace(/[\r\n]/g, ''));
     let p = 0;
     while (p < typed.length && p < next.length && typed[p] === next[p]) p++;
+    // Keyboard suggestions, autocorrect, paste or a multi-character burst are tagged on the score, never blocked.
+    if (isAssistedInput((e as InputEvent).inputType, next.length - p)) st.assisted += 1;
     for (let i = typed.length - p; i > 0; i--) eraseChar(st, rules);
     const t0 = performance.now();
     for (const ch of next.slice(p)) typeChar(st, ch, t0, { rules, scoring: rs.scoring });
@@ -211,6 +215,7 @@
     window.visualViewport?.addEventListener('resize', onViewport);
     window.visualViewport?.addEventListener('scroll', onViewport);
     onViewport();
+    if (host?.relaunch) startSet();
   });
   onDestroy(() => {
     window.clearInterval(timer);
@@ -300,14 +305,19 @@
     </div>
   {/if}
   {#if screen === 'play'}
-    <input
+    <textarea
       bind:this={inputEl}
       class="hid"
       data-testid="typing-input"
-      type="text"
+      rows="1"
+      wrap="off"
       autocomplete="off"
+      data-form-type="other"
+      data-lpignore="true"
+      data-1p-ignore
+      aria-autocomplete="none"
       autocapitalize="off"
-      autocorrect="off"
+      {...SAFARI_NO_AUTOCORRECT}
       spellcheck="false"
       inputmode="text"
       enterkeyhint="done"
@@ -318,7 +328,7 @@
       onblur={() => (focused = false)}
       onpaste={(e) => e.preventDefault()}
       ondrop={(e) => e.preventDefault()}
-    />
+    ></textarea>
     <footer class="foot">
       <div class="bar" role="progressbar" aria-label={c('progressAria')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style="width:{pct}%"></i></div>
       <p class="hint" data-testid="typing-hint" role="status">{hint}</p>
@@ -403,7 +413,7 @@
   .ch.bad { color: #fff; background: #e0405a; }
   .ch.cursor { color: #04182a; background: #7ee0ff; animation: blink 1s steps(2, jump-none) infinite; }
   @keyframes blink { 50% { background: rgba(126, 224, 255, 0.35); } }
-  .hid { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+  .hid { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; resize: none; overflow: hidden; white-space: pre; }
   .foot { flex: none; display: flex; flex-direction: column; gap: 4px; }
   .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
   .bar i { display: block; height: 100%; background: #7ee0ff; transition: width 80ms linear; }

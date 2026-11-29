@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | engine |
-| เวอร์ชัน | 1.1.2 |
+| เวอร์ชัน | 1.1.3 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/design/never-ending-story-game-spec-v0.4-th.md` |
 
@@ -58,6 +58,8 @@
 ## 9. UX / หน้าจอ
 intro (เลือกระดับ, ชาร์ต #seed, สุ่มชาร์ตใหม่, แชร์ลิงก์ชาร์ต, ป้ายท้าจากเพื่อน) → play (HUD: เวลา, คะแนน, combo, มาตรแรงดัน, Stage, ปุ่ม) → ไดอะล็อกผลชนะร่วม (`WinResultDialog`): ดาว คะแนนเทียบสถิติดีที่สุดของระดับนั้น ป้ายสถิติใหม่ เวลา รายละเอียดรอบ ปุ่มเล่นอีกครั้งและปิด พร้อมช่องชื่อ ปุ่มกระดานคะแนน และแชร์เมื่อต้องการ
 
+กด **เล่นอีกครั้ง** ปิด session นี้ ล้างผลรอบเก่าที่เก็บในเครื่องผ่าน `onEndSession` (เก็บระดับที่เลือกและสถิติดีที่สุดไว้) แล้วเปิด session ใหม่ผ่านหน้า splash/โหลดเกม รอบใหม่เริ่มเองไม่ต้องผ่านหน้า intro ลำดับหลังชนะและหลัก session จบในตัวดู `docs/gdd/core.md` §9.3 (ลำดับหลังชนะ) และ `minigame-core` §9
+
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 `POST /never/api/runs` (Bearer player token) ด้วย protobuf run token: game = `pack.leaderboardId`, difficulty = ระดับที่เลือก, **seed = seed ของชาร์ต**, score, timeMs, `version` = `<app>;<ruleset>` (แอปไว้ดูอย่างเดียว ไม่ใช้แยกกระดาน), **`ruleset` = `rhythm@<engine>+<pack>@<packVer>`** เช่น `rhythm@1.1.0+stirfry@1.2.0` เก็บในคอลัมน์ `runs.ruleset` · Worker ตรวจว่า ruleset อยู่ใน allowlist, difficulty ∈ easy/normal/hard, seed เป็นจำนวนเต็ม 1..2^31−1, เวลาและคะแนนไม่เกินค่าใน ruleset (`minMs` 3000, `slackSec` 5, `maxScore` 25000)
 
@@ -74,6 +76,7 @@ minigame-core ^1.3.0 (เฟสจบรอบ, ลิงก์, `submitFinished
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.1.3 | 0.7.0 | เล่นอีกครั้งเปิด session ใหม่ผ่าน `MinigameHost` (`onEndSession` ล้างผลรอบเก่า เก็บระดับและสถิติดีที่สุด และ `relaunch` เริ่มรอบใหม่เอง) ruleset 1.1.3 ค่าเหมือน 1.1.2 ทุกอย่าง แต่กระดานคะแนนผัดกับย่าใช้ key กติกาใหม่ |
 | 1.1.2 | 0.6.40 | ใช้ `WinResultDialog` เมื่อจบรอบ และเก็บคะแนนดีสุดแยกตามระดับความยาก ค่ากติกาใน `ruleset.json` เท่า 1.1.1 |
 | 1.1.0 | 0.6.11 | ค่าเกมเท่า 0.6.10 แต่ถูกตรึงใน `ruleset.json` ลิงก์แชร์ติด `rhythm@1.1.0` คู่กับเวอร์ชัน pack กระดานแยกตามกติกานี้ |
 | 1.1.0 | 0.6.10 | ชาร์ตแบบ seed, ระดับ easy/normal/hard, ลิงก์ท้า, seed ใน run token, ป้าย judgement ไม่ค้าง |
