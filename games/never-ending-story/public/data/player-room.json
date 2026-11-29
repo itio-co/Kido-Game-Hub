@@ -706,6 +706,27 @@
           "#d48bb8"
         ]
       }
+    },
+    {
+      "id": "c8e4b19a-6d2f-4a7c-9e31-5b0f2d8a47c3",
+      "kind": "desk",
+      "title": "โต๊ะญี่ปุ่น",
+      "titleEn": "Chabudai",
+      "slug": "player-room/chabudai",
+      "position": [
+        0.0,
+        0,
+        0.55
+      ],
+      "size": [
+        0.7,
+        0.18,
+        0.55
+      ],
+      "colors": {
+        "wood": "#c8844a",
+        "top": "#d49258"
+      }
     }
   ],
   "hotspots": [
@@ -748,29 +769,29 @@
       "titleEn": "Practice corner",
       "slug": "player-room/hotspot/practice",
       "action": "practice",
-      "targetId": "3a07eebc-03c1-421c-87a7-7e6d0037ceae",
+      "targetId": "c8e4b19a-6d2f-4a7c-9e31-5b0f2d8a47c3",
       "anchor": [
-        0.42,
-        0.74,
-        -0.32
+        0.0,
+        0.22,
+        0.55
       ],
       "hit": {
         "position": [
-          0.42,
-          0.5,
-          -0.42
+          0.0,
+          0.16,
+          0.55
         ],
         "size": [
-          0.46,
-          0.36,
-          0.36
+          0.7,
+          0.2,
+          0.5
         ]
       },
       "screen": {
-        "left": 54,
-        "top": 47,
-        "width": 32,
-        "height": 6
+        "left": 30,
+        "top": 71,
+        "width": 36,
+        "height": 12
       }
     },
     {
@@ -980,60 +1001,27 @@
       "targetId": "464ce4ea-51d4-46c8-9b70-93f53ab317f9",
       "emptyHint": "ช่องบนพรมว่างอยู่",
       "anchor": [
-        -0.4,
+        -0.55,
         0.06,
-        0.25
+        0.15
       ],
       "hit": {
         "position": [
-          -0.4,
+          -0.55,
           0.06,
-          0.25
+          0.15
         ],
         "size": [
-          0.22,
+          0.18,
           0.1,
-          0.22
+          0.18
         ]
       },
       "screen": {
-        "left": 10,
-        "top": 72,
-        "width": 26,
-        "height": 14
-      }
-    },
-    {
-      "id": "b08a7569-2fb4-4c7f-9e88-e5ac54ac0121",
-      "kind": "decor-slot",
-      "title": "พรมกลาง",
-      "titleEn": "Center rug slot",
-      "slug": "player-room/decor/rug-center",
-      "action": "decor",
-      "targetId": "464ce4ea-51d4-46c8-9b70-93f53ab317f9",
-      "emptyHint": "ช่องบนพรมว่างอยู่",
-      "anchor": [
-        0.02,
-        0.06,
-        0.45
-      ],
-      "hit": {
-        "position": [
-          0.02,
-          0.06,
-          0.45
-        ],
-        "size": [
-          0.22,
-          0.1,
-          0.22
-        ]
-      },
-      "screen": {
-        "left": 38,
-        "top": 74,
-        "width": 26,
-        "height": 14
+        "left": 8,
+        "top": 70,
+        "width": 16,
+        "height": 11
       }
     },
     {
@@ -1046,59 +1034,59 @@
       "targetId": "464ce4ea-51d4-46c8-9b70-93f53ab317f9",
       "emptyHint": "ช่องบนพรมว่างอยู่",
       "anchor": [
-        0.42,
+        0.58,
         0.06,
-        0.25
+        0.28
       ],
       "hit": {
         "position": [
-          0.42,
+          0.58,
           0.06,
-          0.25
+          0.28
         ],
         "size": [
-          0.22,
+          0.2,
           0.1,
-          0.22
+          0.2
         ]
       },
       "screen": {
-        "left": 66,
+        "left": 72,
         "top": 76,
-        "width": 28,
-        "height": 14
+        "width": 22,
+        "height": 13
       }
     },
     {
       "id": "e7c1a0b2-4d5e-4f81-9c3a-7b2d6e5f8a11",
       "kind": "hotspot",
-      "title": "กล่องเก็บของ",
-      "titleEn": "Storage box",
+      "title": "ที่เก็บของ",
+      "titleEn": "Items Storage",
       "slug": "player-room/hotspot/storage",
       "action": "storage",
-      "targetId": "464ce4ea-51d4-46c8-9b70-93f53ab317f9",
+      "targetId": "3a07eebc-03c1-421c-87a7-7e6d0037ceae",
       "anchor": [
-        0.02,
-        0.2,
-        0.35
+        0.42,
+        0.28,
+        -0.42
       ],
       "hit": {
         "position": [
-          0.18,
-          0.12,
-          0.45
+          0.42,
+          0.28,
+          -0.42
         ],
         "size": [
-          0.28,
-          0.24,
+          0.36,
+          0.16,
           0.28
         ]
       },
       "screen": {
-        "left": 22,
-        "top": 64,
-        "width": 16,
-        "height": 12
+        "left": 55,
+        "top": 50,
+        "width": 22,
+        "height": 7
       }
     }
   ],
