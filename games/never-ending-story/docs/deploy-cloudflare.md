@@ -5,12 +5,12 @@ Live: https://games.itio.space/never/ (`/never` redirects to `/never/`).
 | Piece | Value |
 |---|---|
 | Worker | `nes-game` (`worker/index.ts`, bundled with `npx rolldown worker/index.ts --format esm`) |
-| Static files | Workers KV namespace `nes-game-assets` (`fd398000ddb740198d25474d340f9d13`), binding `ASSETS_KV`, key = path under `/never` (e.g. `/index.html`), metadata `{ct: content-type, h: hash}` |
+| Static files | From 0.7.2: Workers Static Assets, binding `ASSETS`, files staged under `/never/` by `scripts/cloudflare/stage-assets.mjs` (plus a generated `_headers`). Routing: `html_handling: none`, `not_found_handling: none`, `run_worker_first` for `/never`, `/never/`, `index.html`, `god.html`, `/god`, `/god/*`, `/callback`, `/s/*`, `/r/*` (share and room pages plus their `og.png`), `/api/*` (including `/api/share/*`), `modules.json`. Fallback and god snapshots: Workers KV `nes-game-assets` (`fd398000ddb740198d25474d340f9d13`), binding `ASSETS_KV`, key = path under `/never` (e.g. `/index.html`), metadata `{ct, h}` |
 | Database | D1 `nes-game` (`65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18`), binding `DB`, schema `worker/schema.sql` (idempotent) |
 | DNS | `games.itio.space` AAAA `100::` proxied (placeholder origin for the route) |
 | Route | `games.itio.space/never*` → `nes-game` |
 
-Why KV and not Workers Static Assets: the deploy connection's asset-upload JWT flow was not usable from the connector, so files are stored in KV and served by the worker (ETag, `immutable` cache for `/assets/*`, `no-cache` for HTML/`sw.js`, SPA fallback to `index.html`). With wrangler you can switch to `[assets]` later.
+Static Assets upload without wrangler (0.7.2): `POST /workers/scripts/{name}/assets-upload-session` with the manifest (`/never/...` → `{hash, size}`), then `POST /workers/assets/upload?base64=true` as multipart with the session JWT as `Authorization: Bearer` (only files Cloudflare asks for in `buckets`), then PUT the Worker with `assets: {jwt: <completion>, config}` and an `assets` binding. The box tooling (`nes-tools`, `deploy_assets.py`) writes these as Cloudflare MCP `execute` scripts; the upload step uses the sandbox `fetch` because `cloudflare.request()` always sends the session's own auth. Upload JWTs live only in box files and are never printed. Until 0.7.0 the files were in KV and served by the Worker (ETag, `immutable` cache for `/assets/*`, `no-cache` for HTML).
 
 ## Steps (any machine with API access)
 

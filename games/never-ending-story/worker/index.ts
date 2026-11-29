@@ -1,6 +1,8 @@
 /**
  * Cloudflare Worker for games.itio.space/never.
- * - Static files live in Workers KV (binding ASSETS_KV, key = path under /never, e.g. "/index.html").
+ * - Static files: Workers Static Assets (binding ASSETS, uploaded under the app base, e.g. "/never/index.html").
+ *   Without an ASSETS binding (dev Worker, tests) or on an asset miss, they come from Workers KV
+ *   (binding ASSETS_KV, key = path under /never, e.g. "/index.html"); KV keeps old hashed chunks for one release.
  * - Leaderboard API under /never/api backed by D1 (binding DB). See docs/online-leaderboard.md.
  */
 import { normalizeAppBase } from '../src/lib/deployment';
@@ -15,6 +17,8 @@ import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } f
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
+  /** Workers Static Assets (free, unlimited reads). Optional until every Worker is switched over. */
+  ASSETS?: Fetcher;
   ASSETS_KV: KVNamespace;
   DB: D1Database;
   GOD_ADMIN_PASSWORD?: string;
@@ -415,26 +419,53 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   return err(404, 'no such endpoint');
 }
 
-async function asset(req: Request, env: Env, path: string): Promise<Response> {
-  let key = path === '' || path.endsWith('/') ? `${path}index.html` : path;
-  let hit = await env.ASSETS_KV.getWithMetadata<{ ct: string; h: string }>(key, 'arrayBuffer');
-  if (!hit.value && !/\.[a-z0-9]+$/i.test(key)) {
-    key = '/index.html';
-    hit = await env.ASSETS_KV.getWithMetadata<{ ct: string; h: string }>(key, 'arrayBuffer');
-  }
-  if (!hit.value) return new Response('Not found', { status: 404 });
-  const etag = `"${hit.metadata?.h ?? ''}"`;
+const hasExt = (key: string) => /\.[a-z0-9]+$/i.test(key);
+
+/** Same cache policy for both stores: hashed /assets/ and ?v= URLs are immutable, HTML and sw.js revalidate. */
+function cachePolicy(req: Request, key: string): string {
   const versioned = new URL(req.url).searchParams.has('v');
   const htmlOrSw = key.endsWith('.html') || key.endsWith('sw.js');
   const immutable = !htmlOrSw && (key.startsWith('/assets/') || versioned);
+  return immutable ? 'public, max-age=31536000, immutable' : htmlOrSw ? 'no-cache' : 'public, max-age=3600';
+}
+
+/** Workers Static Assets lookup. Files are uploaded under the app base, so "/x" lives at "<base>/x". */
+async function staticAsset(req: Request, env: Env, base: string, key: string): Promise<Response | null> {
+  if (!env.ASSETS) return null;
+  const url = new URL(req.url);
+  // HTML is rewritten below (base injection), so never forward a conditional request for it.
+  const headers0 = key.endsWith('.html') ? undefined : req.headers;
+  const res = await env.ASSETS.fetch(new Request(`${url.origin}${base}${key}`, { method: req.method, headers: headers0 }));
+  if (res.status !== 200 && res.status !== 304) return null;
+  const headers = new Headers(res.headers);
+  headers.set('cache-control', cachePolicy(req, key));
+  headers.set('x-content-type-options', 'nosniff');
+  return new Response(res.status === 304 || req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+}
+
+async function kvAsset(req: Request, env: Env, key: string): Promise<Response | null> {
+  const hit = await env.ASSETS_KV.getWithMetadata<{ ct: string; h: string }>(key, 'arrayBuffer');
+  if (!hit.value) return null;
+  const etag = `"${hit.metadata?.h ?? ''}"`;
   const headers = {
     'content-type': hit.metadata?.ct ?? 'application/octet-stream',
     etag,
-    'cache-control': immutable ? 'public, max-age=31536000, immutable' : htmlOrSw ? 'no-cache' : 'public, max-age=3600',
+    'cache-control': cachePolicy(req, key),
     'x-content-type-options': 'nosniff',
   };
   if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
   return new Response(req.method === 'HEAD' ? null : hit.value, { headers });
+}
+
+async function asset(req: Request, env: Env, path: string, base = '/never'): Promise<Response> {
+  let key = path === '' || path.endsWith('/') ? `${path}index.html` : path;
+  const find = async (k: string) => (await staticAsset(req, env, base, k)) ?? (await kvAsset(req, env, k));
+  let res = await find(key);
+  if (!res && !hasExt(key)) {
+    key = '/index.html';
+    res = await find(key);
+  }
+  return res ?? new Response('Not found', { status: 404 });
 }
 
 function injectBase(html: string, base: string): string {
@@ -458,7 +489,7 @@ export default {
       if (req.method !== 'GET' && req.method !== 'HEAD') return err(405, 'method');
       // Admin SPA: /never/god and deep links /never/god/<section>/<id>. Relative asset URLs are rewritten to absolute /never/ paths.
       if (path === '/god' || path.startsWith('/god/')) {
-        const res = await asset(req, env, '/god.html');
+        const res = await asset(req, env, '/god.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         headers.set('x-frame-options', 'DENY');
@@ -473,7 +504,7 @@ export default {
       if (sharePage) {
         const code = sharePage[1]!;
         if (sharePage[2]) return shareOgResponse(env, code);
-        const res = await asset(req, env, '/index.html');
+        const res = await asset(req, env, '/index.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('cache-control', 'no-store');
         headers.set('referrer-policy', 'no-referrer');
@@ -483,7 +514,7 @@ export default {
         html = await shareLandingHtml(html, env, req, code, BASE);
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
-      const res = await asset(req, env, path);
+      const res = await asset(req, env, path, BASE);
       if (res.status === 200 && res.headers.get('content-type')?.includes('text/html')) {
         const headers = new Headers(res.headers); headers.delete('etag');
         if (path === '/callback') {
