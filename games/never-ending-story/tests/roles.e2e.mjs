@@ -21,7 +21,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 
 // ---------------------------------------------------------------- God admin
 {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: 'th-TH' });
   const page = await ctx.newPage();
   const players = [
     { playerId: 'e2e-player-aaaa0001', nickname: 'มะลิ', created_at: 1_700_000_000_000, last_seen: 1_700_100_000_000, registered: 1, role: 'player', runs: 4, best: 2100, events: null },
@@ -30,9 +30,11 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     { playerId: 'e2e-player-dddd0004', nickname: 'แขกไม่ลงชื่อ', created_at: 1_700_000_000_000, last_seen: 1_700_100_000_000, registered: 0, role: 'player', runs: 1, best: 100, events: null },
   ];
   const posts = [];
+  const filters = [];
   await page.route('**/api/god/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^.*\/api\/god\//, '');
+    if (path === 'players') filters.push(url.searchParams.get('filter') ?? 'all');
     if (path === 'me') return json(route, { ok: true, role: 'super_god', via: 'password' });
     if (path === 'players') return json(route, { ok: true, players, total: players.length, page: 1, pageSize: 20 });
     let m = /^players\/([^/]+)\/role$/.exec(path);
@@ -55,9 +57,22 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await badges.first().waitFor({ timeout: 20000 });
   assert.deepEqual(await badges.evaluateAll((els) => els.map((e) => e.getAttribute('data-role'))), ['player', 'god', 'super_god', 'player'], 'role badge per row');
   assert.deepEqual(await badges.evaluateAll((els) => els.map((e) => e.textContent.trim())), ['ผู้เล่น', 'GOD', 'SUPER GOD', 'ผู้เล่น'], 'Thai labels');
+  // 0.8.2: on a phone the list is cards and roles change only on the player page.
+  assert.equal(await page.locator('[data-testid="player-card"]').count(), 4, 'one card per player');
+  assert.equal(await page.locator('[data-testid="role-action"]').count(), 0, 'no role buttons in the phone list');
+  assert.equal(await page.locator('[data-testid="role-on-detail"]').isVisible(), true, 'hint points to the player page');
+  await shot(page, 'admin-players-roles.png');
+  await page.locator('[data-testid="player-filter-god"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="player-filter-god"]')?.getAttribute('aria-pressed') === 'true');
+  assert.equal(filters.at(-1), 'god', 'GOD chip asks the API for filter=god');
+  await page.locator('[data-testid="player-filter-all"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="player-filter-all"]')?.getAttribute('aria-pressed') === 'true');
+
+  // Desktop keeps the role action in each table row.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('[data-testid="god-sidebar"]').waitFor({ timeout: 5000 });
   const acts = await page.locator('[data-testid="role-action"]').allInnerTexts();
   assert.deepEqual(acts, ['เลื่อนเป็น GOD', 'ลดเป็นผู้เล่น', 'ลดเป็น GOD'], 'one action per registered row, none for the unclaimed player');
-  await shot(page, 'admin-players-roles.png');
 
   // Cancel changes nothing.
   await page.locator('[data-testid="role-action"]').first().click();
@@ -75,6 +90,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await page.locator('[data-testid="role-confirm-yes"]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="role-badge"]')[0]?.getAttribute('data-role') === 'god', null, { timeout: 5000 });
   assert.deepEqual(posts, [{ id: 'e2e-player-aaaa0001', role: 'god', confirmSuperGod: false }], 'promote request');
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Demoting a super god sends the explicit confirmation flag, from the detail page.
   await page.goto(new URL('god.html#/players/e2e-player-cccc0003', BASE).href, { waitUntil: 'domcontentloaded' });

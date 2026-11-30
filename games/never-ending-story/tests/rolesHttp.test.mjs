@@ -58,6 +58,8 @@ function makeDb({ legacy = false } = {}) {
           return v == null ? null : { value: v };
         }
         if (s.startsWith('SELECT count(*) AS n FROM god_role_audit')) return { n: audit.length };
+        // This stand-in has no Wish table, like a database before the Wish inbox.
+        if (s.startsWith('SELECT count(*) n FROM god_wishes')) throw new Error('D1_ERROR: no such table: god_wishes');
         throw new Error('unexpected first: ' + s);
       },
       async all() {
@@ -220,6 +222,14 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal(snap.status, 200, 'god can share a snapshot');
   for (const path of ['/god/players', '/god/dashboard', '/god/snapshots']) {
     assert.equal((await call(env, path, { headers: bearer(tokA) })).status, 200, `GET ${path} as god`);
+  }
+  // 0.8.2: no Wish table yet -> the nav badge count is null, not an error.
+  assert.equal((await (await call(env, '/god/dashboard', { headers: admin })).json()).unreadWishes, null, 'dashboard unreadWishes without a wish table');
+  // 0.8.2: player filters echo back; unknown filters fall back to all.
+  for (const [q, want] of [['god', 'god'], ['line', 'line'], ['unlinked', 'unlinked'], ['evil', 'all']]) {
+    const res = await call(env, `/god/players?filter=${q}`, { headers: admin });
+    assert.equal(res.status, 200, `filter ${q}`);
+    assert.equal((await res.json()).filter, want, `filter ${q} echo`);
   }
   assert.equal((await roleCall(env, bearer(tokA), B, { role: 'god' })).status, 403, 'god cannot promote others');
   assert.equal((await call(env, '/god/roles/audit', { headers: bearer(tokA) })).status, 403, 'god cannot read the audit');

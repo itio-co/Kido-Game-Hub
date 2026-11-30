@@ -4,12 +4,12 @@
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {
-        "en": "God menu labels use theme text so they stay readable",
-        "th": "ตัวหนังสือเมนู GOD ใช้สีธีมให้อ่านชัด"
+        "en": "Readable God menu, and a God admin page rebuilt for phones",
+        "th": "เมนู GOD อ่านชัด และหน้าแอดมิน GOD ออกแบบใหม่ให้ใช้บนมือถือ"
       },
       "body": {
-        "en": "The God float menu buttons (Admin, Inspect, Wish list, Wish) now use the theme text token on the theme surface, instead of hard-coded white. Labels stay readable on cream themes such as console and house, and still meet WCAG AA contrast on the dark case theme.",
-        "th": "ปุ่มเมนูไอคอนลอย GOD (แอดมิน, ตรวจข้อมูล, รายการคำขอ, ขอสิ่งที่อยากได้) ใช้สีข้อความของธีมบนพื้นผิวของธีม แทนสีขาวตายตัว ตัวหนังสืออ่านได้ในธีมครีม เช่น คอนโซลและบ้าน และยังผ่านเกณฑ์คอนทราสต์ WCAG AA ในธีมสมุดคดีสีเข้ม"
+        "en": "The God float menu buttons (Admin, Inspect, Wish list, Wish) now use the theme text token on the theme surface, instead of hard-coded white. Labels stay readable on cream themes such as console and house, and still meet WCAG AA contrast on the dark case theme. The God admin page (/never/god) is rebuilt for phones: a compact top bar, bottom tabs (Dashboard, Players, Wishes, Games, More) and a grouped menu drawer that no longer paints over the page, card layouts for stats, players and wishes, and a real sidebar on desktop. It also fixes the missing colours since 0.8.0, shows an unread-wish badge, relative times such as \"5 min\" (tap for the full date), and player filters for GOD, LINE linked and not linked. On a phone, roles change only from a player's page.",
+        "th": "ปุ่มเมนูไอคอนลอย GOD (แอดมิน, ตรวจข้อมูล, รายการคำขอ, ขอสิ่งที่อยากได้) ใช้สีข้อความของธีมบนพื้นผิวของธีม แทนสีขาวตายตัว ตัวหนังสืออ่านได้ในธีมครีม เช่น คอนโซลและบ้าน และยังผ่านเกณฑ์คอนทราสต์ WCAG AA ในธีมสมุดคดีสีเข้ม หน้าแอดมิน GOD (/never/god) ออกแบบใหม่ให้ใช้บนมือถือ: แถบบนกะทัดรัด แท็บล่าง (แดชบอร์ด ผู้เล่น คำขอ เกม เพิ่มเติม) และลิ้นชักเมนูแบ่งกลุ่มที่ไม่ทับเนื้อหาแล้ว ตัวเลข ผู้เล่น และคำขอแสดงเป็นการ์ด บนคอมพิวเตอร์มีเมนูด้านข้างจริง แก้สีหน้าแอดมินที่หายไปตั้งแต่ 0.8.0 มีตัวเลขคำขอที่ยังไม่อ่าน เวลาแสดงแบบ «5 นาที» (แตะเพื่อดูวันที่เต็ม) และตัวกรองผู้เล่น GOD ผูก LINE และยังไม่ผูก บนมือถือเปลี่ยนบทบาทได้จากหน้ารายละเอียดผู้เล่นเท่านั้น"
       },
       "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.2"
     },

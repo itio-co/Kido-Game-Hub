@@ -6,6 +6,8 @@
   import { atLeast, type Role } from '../../lib/roles';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
+  import { relAge } from './relTime';
+  import { PLAYER_FILTERS, type PlayerFilter } from './playerQuery';
   import { GodShares } from '../share';
   import '../../app.css';
   import { version } from '../../../package.json';
@@ -47,6 +49,26 @@
   if (deep && !snapshotId && !location.hash) history.replaceState(null, '', `${location.pathname.slice(0, location.pathname.indexOf('/god/'))}/god#/${deep[1]}`);
   let route = $state(location.hash);
   let drawer = $state(false);
+  /** Desktop layout (sidebar + tables) from 900px; below that the phone layout (bottom tabs + drawer + cards). */
+  const WIDE_QUERY = '(min-width: 900px)';
+  let wide = $state(typeof matchMedia === 'function' && matchMedia(WIDE_QUERY).matches);
+  /** Clock for relative ages; refreshed on every load. */
+  let nowMs = $state(Date.now());
+  /** Unread Wish count for the nav badge; null when unknown. */
+  let unreadWishes = $state<number | null>(null);
+  let playerFilter = $state<PlayerFilter>('all');
+  type NavGroup = { id: string; items: Section[] };
+  const NAV_GROUPS: NavGroup[] = [
+    { id: 'overview', items: ['dashboard'] },
+    { id: 'people', items: ['players', 'line'] },
+    { id: 'wishes', items: ['wishes'] },
+    { id: 'content', items: ['games', 'events', 'modules'] },
+    { id: 'sharing', items: ['snapshots', 'shares'] },
+    { id: 'system', items: ['accounts', 'roles'] },
+  ];
+  /** Phone bottom tabs; every other section is under "More" (the drawer). */
+  const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖' };
   let data = $state<Row | null>(null);
   let detail = $state<Row | null>(null);
   let loadError = $state('');
@@ -81,6 +103,27 @@
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
+  const navGroups = $derived(NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => navSections.includes(s)) })).filter((g) => g.items.length));
+  const tabs = $derived(TABS.filter((s) => navSections.includes(s)));
+  /** Dashboard runs grouped per game for the game cards. */
+  const gameCards = $derived.by(() => {
+    const by = new Map<string, { game: string; n: number; best: number; diffs: { d: string; n: number }[] }>();
+    for (const r of (section === 'dashboard' && Array.isArray(data?.byGame) ? data.byGame : []) as Row[]) {
+      const g = by.get(r.game) ?? { game: String(r.game), n: 0, best: 0, diffs: [] as { d: string; n: number }[] };
+      g.n += Number(r.n) || 0;
+      g.best = Math.max(g.best, Number(r.best) || 0);
+      g.diffs.push({ d: String(r.difficulty), n: Number(r.n) || 0 });
+      by.set(r.game, g);
+    }
+    return [...by.values()].sort((a, b) => b.n - a.n);
+  });
+  const maxGameRuns = $derived(Math.max(1, ...gameCards.map((g) => g.n)));
+  const initial = (name: unknown) => String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
+  /** "5 นาที" style age; null past 30 days so the caller shows the date. */
+  function rel(ms: unknown): string | null {
+    const a = relAge(typeof ms === 'string' ? Date.parse(ms) : ms, nowMs);
+    return a ? t(`god.rel.${a.unit}`, { n: a.n }) : null;
+  }
   const kinds = $derived.by((): string[] => {
     const present = [...new Set(modules.map((m) => String(m.kind)))];
     return [...KIND_ORDER.filter((k) => present.includes(k)), ...present.filter((k) => !KIND_ORDER.includes(k)).sort()];
@@ -121,6 +164,7 @@
     session = next;
     authed = true;
     skipAutoEnter = false;
+    void refreshUnread();
     return true;
   }
 
@@ -189,12 +233,15 @@
 
   async function load() {
     if (!authed) return;
-    loadError = ''; data = null; detail = null;
+    loadError = ''; data = null; detail = null; nowMs = Date.now();
     try {
-      if (section === 'dashboard') data = await god<Row>('dashboard');
+      if (section === 'dashboard') {
+        data = await god<Row>('dashboard');
+        if (typeof data.unreadWishes === 'number') unreadWishes = data.unreadWishes;
+      }
       else if (section === 'players') {
         if (playerId) { detail = await god<Row>(`players/${encodeURIComponent(playerId)}`); renameTo = String(detail.player?.nickname ?? ''); confirmText = ''; }
-        else data = await god<Row>(`players?q=${encodeURIComponent(query)}&page=${playerPage}`);
+        else data = await god<Row>(`players?q=${encodeURIComponent(query)}&page=${playerPage}${playerFilter === 'all' ? '' : `&filter=${playerFilter}`}`);
       } else if (subId) { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
@@ -206,6 +253,14 @@
       else if (section === 'accounts') data = await god<Row>('service-accounts');
       else if (section === 'roles') data = await god<Row>('roles/audit?limit=100');
     } catch (e) { loadError = errText(e); }
+  }
+
+  /** Unread Wish total (works for god and super_god). Silent on failure: the badge is a hint. */
+  async function refreshUnread() {
+    try {
+      const out = await god<Row>('wishes?unread=1&limit=1');
+      if (typeof out.total === 'number') unreadWishes = out.total;
+    } catch { /* keep the last count */ }
   }
 
   async function loadBoard() {
@@ -272,12 +327,14 @@
     try {
       await god('wishes/mark-read', { method: 'POST', body: JSON.stringify({ ids: [id] }) });
       await load();
+      void refreshUnread();
     } catch (e) { flash(errText(e)); }
   }
   async function decideWish(id: string, action: 'accept' | 'reject') {
     try {
       await god(`wishes/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: '{}' });
       await load();
+      void refreshUnread();
     } catch (e) { flash(errText(e)); }
   }
   let saName = $state('grant-a-wish-bot');
@@ -319,8 +376,11 @@
   onMount(() => {
     const onHash = () => { route = location.hash; drawer = false; };
     addEventListener('hashchange', onHash);
+    const mq = matchMedia(WIDE_QUERY);
+    const onMq = () => { wide = mq.matches; if (wide) drawer = false; };
+    mq.addEventListener('change', onMq);
     void checkSession();
-    return () => removeEventListener('hashchange', onHash);
+    return () => { removeEventListener('hashchange', onHash); mq.removeEventListener('change', onMq); };
   });
 
   $effect(() => {
@@ -340,6 +400,39 @@
     </span>
   {:else}<span class="tags none">{t('god.tags.none')}</span>{/if}
 {/snippet}
+
+<!-- Relative age; the full date is the tooltip and shows as a toast on tap. -->
+{#snippet when(ms: unknown)}
+  {@const r = rel(ms)}
+  {#if r}<button type="button" class="when" title={fmtDate(typeof ms === 'string' ? Date.parse(ms) : ms)} data-testid="god-when" onclick={(e) => { e.preventDefault(); e.stopPropagation(); flash(fmtDate(typeof ms === 'string' ? Date.parse(ms) : ms)); }}>{r}</button>{:else}{fmtDate(typeof ms === 'string' ? Date.parse(ms) : ms)}{/if}
+{/snippet}
+
+{#snippet navList()}
+  <nav class="groups" aria-label={t('god.menu')}>
+    {#each navGroups as g (g.id)}
+      <div class="nav-group">
+        <small>{t(`god.navGroup.${g.id}`)}</small>
+        {#each g.items as s (s)}
+          <a href="#/{s}" class="nav-item" class:on={section === s} aria-current={section === s ? 'page' : undefined} data-testid="god-nav-{s}"><span class="ic" aria-hidden="true">{NAV_ICON[s]}</span>{t(`god.nav.${s}`)}{#if s === 'wishes' && unreadWishes}<span class="count">{unreadWishes}</span>{/if}</a>
+        {/each}
+      </div>
+    {/each}
+  </nav>
+  <div class="foot">
+    <button type="button" class="logout" data-testid="god-logout" onclick={logout}>{t('god.logout')}</button>
+    <small class="ver">Never Ending Story · v{version}</small>
+  </div>
+{/snippet}
+
+{#snippet personRow(id: unknown, nick: unknown, sub: string, right: unknown, ts: unknown, tags: any)}
+  <li class="row">
+    <span class="av" aria-hidden="true">{initial(nick)}</span>
+    <div class="t"><a href="#/players/{encodeURIComponent(String(id))}">{nick || short(id)}</a><span>{sub}</span>{#if tags}{@render scoreTags(tags)}{/if}</div>
+    <div class="r">{#if right != null}<b>{right}</b>{/if}{@render when(ts)}</div>
+  </li>
+{/snippet}
+
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && drawer) drawer = false; }} />
 
 {#if snapshotId}
   <SnapshotPage id={snapshotId} token={snapshotToken} />
@@ -370,17 +463,19 @@
     </form>
   </main>
 {:else}
-  <div class="shell">
-    <header>
-      <b>Game of Dev</b>
-      <span class="crumb">{t(`god.nav.${section}`)}</span>
-      {#if session}<span class="role-pill" data-testid="god-session-role">{roleName(session.role)}</span>{/if}
-      <div class="lang-row header-lang" data-testid="god-language">
-        <button type="button" class="choice" class:on={getLocale() === 'th'} aria-pressed={getLocale() === 'th'} data-testid="god-lang-th" onclick={() => setGodLocale('th')}>{t('god.lang.th')}</button>
-        <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
+  <div class="shell" class:wide>
+    <header class="top">
+      {#if !wide}<button type="button" class="icon-btn burger" aria-label={t('god.menu')} aria-expanded={drawer} data-testid="god-menu" onclick={() => (drawer = !drawer)}>☰</button>{/if}
+      <div class="brand"><b>Game of Dev</b><span class="crumb">{t(`god.nav.${section}`)}</span></div>
+      <span class="spacer"></span>
+      {#if session}<span class="role-pill {session.role}" data-testid="god-session-role">{roleName(session.role)}</span>{/if}
+      <div class="seg" data-testid="god-language" role="group" aria-label={t('god.locale')}>
+        <button type="button" class:on={getLocale() === 'th'} aria-pressed={getLocale() === 'th'} data-testid="god-lang-th" onclick={() => setGodLocale('th')}>{t('god.lang.th')}</button>
+        <button type="button" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.enShort')}</button>
       </div>
-      <button type="button" class="burger" aria-label={t('god.menu')} onclick={() => (drawer = !drawer)}>☰</button>
     </header>
+    <div class="frame">
+    {#if wide}<aside class="side" data-testid="god-sidebar">{@render navList()}</aside>{/if}
     <main class="content">
       {#if session?.bootstrapEligible}
         <div class="bootstrap" data-testid="god-bootstrap">
@@ -391,22 +486,28 @@
       {#if loadError}<p class="gerr">{loadError} <button type="button" onclick={load}>{t('god.retry')}</button></p>{/if}
 
       {#if section === 'dashboard' && data}
-        <div class="cards">
+        <div class="cards stats">
           {#each [['players', data.counts.players], ['runs', data.counts.runs], ['active24', data.counts.active24], ['active7', data.counts.active7], ['new7', data.counts.new7]] as [k, v] (k)}
-            <div class="card"><small>{t(`god.dash.${k}`)}</small><strong>{v}</strong></div>
+            <div class="card"><small>{t(`god.dash.${k}`)}</small><strong>{Number(v).toLocaleString()}</strong></div>
           {/each}
         </div>
-        <h2>{t('god.dash.byGame')}</h2>
-        <table><thead><tr><th>{t('god.col.game')}</th><th>{t('god.col.diff')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th></tr></thead>
-          <tbody>{#each data.byGame as r (r.game + r.difficulty)}<tr><td>{gameName(r.game)}</td><td>{diffName(r.difficulty)}</td><td>{r.n}</td><td>{r.best}</td></tr>{:else}<tr><td colspan="4">{t('god.empty')}</td></tr>{/each}</tbody></table>
+        {#if unreadWishes}<a class="unread-bar" href="#/wishes" data-testid="god-unread-bar"><span class="count">{unreadWishes}</span><span class="grow">{t('god.dash.unreadWishes')}</span><span aria-hidden="true">›</span></a>{/if}
         <div class="two">
-          <section><h2>{t('god.dash.recentRuns')}</h2>
-            <table><tbody>{#each data.recentRuns as r (r.sessionId)}<tr><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{@render scoreTags(r)}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+          <section>
+            <h2>{t('god.dash.recentRuns')}</h2>
+            <ul class="rows">{#each data.recentRuns as r (r.sessionId)}{@render personRow(r.playerId, r.nickname, `${gameName(r.game)} · ${diffName(r.difficulty)}`, r.score, r.ts, r)}{:else}<li class="empty">{t('god.empty')}</li>{/each}</ul>
             <h2>{t('god.dash.recentWins')}</h2>
-            <table data-testid="god-recent-wins"><tbody>{#each data.recentWins ?? [] as w (w.id)}<tr><td><a href="#/players/{encodeURIComponent(w.playerId)}">{w.nickname || short(w.playerId)}</a></td><td>{gameName(w.game)}{w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}</td><td>{w.score ?? '–'}</td><td>{@render scoreTags(w)}</td><td>{fmtDate(w.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+            <ul class="rows" data-testid="god-recent-wins">{#each data.recentWins ?? [] as w (w.id)}{@render personRow(w.playerId, w.nickname, `${gameName(w.game)}${w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}`, w.score ?? '–', w.ts, w)}{:else}<li class="empty">{t('god.empty')}</li>{/each}</ul>
           </section>
-          <section><h2>{t('god.dash.recentPlayers')}</h2>
-            <table><tbody>{#each data.recentPlayers as p (p.playerId)}<tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a></td><td><code>{short(p.playerId)}</code></td><td>{fmtDate(p.created_at)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+          <section>
+            <h2>{t('god.dash.byGame')}</h2>
+            <div class="games-grid" data-testid="god-by-game">
+              {#each gameCards as g (g.game)}
+                <div class="game"><b>{gameName(g.game)}</b><b class="best" title={t('god.col.best')}>{g.best}</b><span>{g.diffs.map((x) => `${diffName(x.d)} ${x.n}`).join(' · ')}</span><span>{g.n} {t('god.col.runs')}</span><div class="meter"><i style="width:{(g.n / maxGameRuns) * 100}%"></i></div></div>
+              {:else}<p class="empty">{t('god.empty')}</p>{/each}
+            </div>
+            <h2>{t('god.dash.recentPlayers')}</h2>
+            <ul class="rows">{#each data.recentPlayers as p (p.playerId)}{@render personRow(p.playerId, p.nickname || t('god.noName'), short(p.playerId), null, p.created_at, null)}{:else}<li class="empty">{t('god.empty')}</li>{/each}</ul>
           </section>
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
@@ -415,11 +516,29 @@
           <input type="search" placeholder={t('god.player.search')} bind:value={query} />
           <button type="submit">{t('god.player.searchBtn')}</button>
         </form>
+        <div class="chips" role="group" aria-label={t('god.player.search')} data-testid="player-filters">
+          {#each PLAYER_FILTERS as f (f)}
+            <button type="button" class="chip" class:on={playerFilter === f} aria-pressed={playerFilter === f} data-testid="player-filter-{f}" onclick={() => { playerFilter = f; playerPage = 1; void load(); }}>{t(`god.player.filter.${f}`)}</button>
+          {/each}
+        </div>
         {#if data}
-          <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
-            <tbody>{#each data.players as p (p.playerId)}
-              <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canManageRoles && p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canManageRoles}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{fmtDate(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
-            {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
+          {#if wide}
+            <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
+              <tbody>{#each data.players as p (p.playerId)}
+                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canManageRoles && p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canManageRoles}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
+              {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
+          {:else}
+            {#if canManageRoles}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
+            <ul class="pcards" data-testid="player-cards">
+              {#each data.players as p (p.playerId)}
+                <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
+                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code></div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
+                  <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div></div>
+                  {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
+                </a></li>
+              {:else}<li class="empty">{t('god.empty')}</li>{/each}
+            </ul>
+          {/if}
           {@const total = Number(data.total ?? 0)}
           {@const pageSize = Number(data.pageSize ?? 20)}
           {@const pages = Math.max(1, Math.ceil(total / pageSize))}
@@ -434,7 +553,7 @@
         <h2>{detail.player.nickname || t('god.noName')} <code>{detail.player.playerId}</code></h2>
         <div class="cards">
           <div class="card"><small>{t('god.col.created')}</small><strong class="sm">{fmtDate(detail.player.created_at)}</strong></div>
-          <div class="card"><small>{t('god.col.lastSeen')}</small><strong class="sm">{fmtDate(detail.player.last_seen)}</strong></div>
+          <div class="card"><small>{t('god.col.lastSeen')}</small><strong class="sm">{@render when(detail.player.last_seen)}</strong></div>
           <div class="card"><small>{t('god.col.runs')}</small><strong>{detail.runs.length}</strong></div>
           <div class="card"><small>{t('god.player.registered')}</small><strong class="sm">{detail.player.registered ? t('god.yes') : t('god.no')}</strong></div>
           <div class="card"><small>{t('god.col.role')}</small><strong class="sm"><span class="role {detail.player.role}" data-testid="role-badge" data-role={detail.player.role}>{roleName(detail.player.role)}</span></strong></div>
@@ -598,36 +717,28 @@
           {/each}
           <label class="wish-unread"><input type="checkbox" data-testid="god-wishes-unread" checked={wishUnread} onchange={(e) => { wishUnread = e.currentTarget.checked; void load(); }} /> {t('god.wishes.unreadOnly')}</label>
         </div>
-        <table data-testid="god-wishes">
-          <tbody>
-            {#each data.wishes ?? [] as w (w.id)}
-              <tr data-testid="god-wish-row" data-status={w.status ?? 'new'}>
-                <td>
-                  <span class="tag wstat" data-testid="wish-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
-                  <span class="tag">{w.readAt ? t('god.wishes.read') : t('god.wishes.unread')}</span>
-                  {fmtDate(w.createdMs)} · <code>{short(w.id)}</code>
-                  {#if w.role}<span class="tag">{t(`god.role.${w.role}`)}</span>{/if}
-                  {#if w.playerId}<code>{short(w.playerId)}</code>{/if}<br />
-                  <span style="white-space:pre-wrap">{w.text}</span><br />
-                  <small>{w.title || w.screen || '–'} · v{w.appVersion || '–'}</small>
-                  {#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}
-                  {#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}<br />
-                  {#if w.screenshotUrl}<a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}
-                  {#if w.inspectUrl} <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}
-                </td>
-                <td class="wish-actions">
-                  {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}
-                    {#if w.status !== 'accepted'}<button type="button" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>{/if}
-                    {#if w.status !== 'rejected'}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
-                  {/if}
-                  {#if !w.readAt}<button type="button" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
-                </td>
-              </tr>
-            {:else}
-              <tr><td colspan="2">{t('god.wishes.empty')}</td></tr>
-            {/each}
-          </tbody>
-        </table>
+        <ul class="pcards" data-testid="god-wishes">
+          {#each data.wishes ?? [] as w (w.id)}
+            <li class="pcard wish" class:unread={!w.readAt} data-testid="god-wish-row" data-status={w.status ?? 'new'}>
+              <div class="head">
+                <span class="tag wstat {w.status ?? 'new'}" data-testid="wish-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
+                <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
+                {#if !w.readAt}<span class="tag">{t('god.wishes.unread')}</span>{/if}
+              </div>
+              <p class="text">{w.text}</p>
+              <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
+              <div class="wish-actions">
+                {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}
+                  {#if w.status !== 'accepted'}<button type="button" class="pri" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>{/if}
+                  {#if w.status !== 'rejected'}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
+                {/if}
+                {#if !w.readAt}<button type="button" class="ghost" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
+              </div>
+            </li>
+          {:else}
+            <li class="empty">{t('god.wishes.empty')}</li>
+          {/each}
+        </ul>
       {:else if section === 'accounts' && data}
         <h2>{t('god.accounts.title')}</h2>
         <p class="note">{t('god.accounts.blurb')}</p>
@@ -650,7 +761,7 @@
                   <b>{a.name}</b> · <code>{short(a.id)}</code>
                   {#if a.revokedAt}<span class="tag">{t('god.accounts.revoked')}</span>{/if}<br />
                   <small>{t('god.accounts.scopes')}: {(a.scopes ?? []).join(', ') || '–'}</small><br />
-                  <small>{t('god.accounts.lastUsed')}: {a.lastUsedAt ? fmtDate(a.lastUsedAt) : '–'}</small>
+                  <small>{t('god.accounts.lastUsed')}: {#if a.lastUsedAt}{@render when(a.lastUsedAt)}{:else}–{/if}</small>
                 </td>
                 <td>
                   {#if !a.revokedAt}
@@ -672,7 +783,7 @@
           <tbody>
             {#each data.grants ?? [] as g (g.id)}
               <tr>
-                <td>{fmtDate(g.at)}</td>
+                <td>{@render when(g.at)}</td>
                 <td><a href="#/players/{encodeURIComponent(g.player_id)}"><code>{short(g.player_id)}</code></a></td>
                 <td>{roleName(g.from_role)}</td>
                 <td>{roleName(g.to_role)}</td>
@@ -688,14 +799,22 @@
         <p class="center">{t('god.loading')}</p>
       {/if}
     </main>
-    {#if drawer}<button type="button" class="scrim-god" aria-label={t('god.close')} onclick={() => (drawer = false)}></button>{/if}
-    <nav class:open={drawer}>
-      {#each navSections as s (s)}
-        <a href="#/{s}" class:on={section === s}>{t(`god.nav.${s}`)}</a>
-      {/each}
-      <button type="button" class="logout" onclick={logout}>{t('god.logout')}</button>
-      <small class="ver">v{version}</small>
-    </nav>
+    </div>
+    {#if !wide}
+      <nav class="tabs" aria-label={t('god.menu')} data-testid="god-tabs">
+        {#each tabs as s (s)}
+          <a href="#/{s}" class:on={section === s} aria-current={section === s ? 'page' : undefined} data-testid="god-tab-{s}"><span class="ic" aria-hidden="true">{NAV_ICON[s]}</span>{s === 'wishes' ? t('god.tab.wishes') : t(`god.nav.${s}`)}{#if s === 'wishes' && unreadWishes}<span class="badge" data-testid="god-tab-badge">{unreadWishes}</span>{/if}</a>
+        {/each}
+        <button type="button" class:on={!tabs.includes(section)} aria-expanded={drawer} data-testid="god-tab-more" onclick={() => (drawer = true)}><span class="ic" aria-hidden="true">☰</span>{t('god.tab.more')}</button>
+      </nav>
+      {#if drawer}
+        <button type="button" class="scrim-god" aria-label={t('god.close')} onclick={() => (drawer = false)}></button>
+        <div class="drawer" role="dialog" aria-modal="true" aria-label={t('god.menu')} data-testid="god-drawer">
+          <div class="dh"><div class="brand"><b>Game of Dev</b><span>{session ? roleName(session.role) : ''}</span></div><span class="spacer"></span><button type="button" class="icon-btn" aria-label={t('god.close')} onclick={() => (drawer = false)}>✕</button></div>
+          {@render navList()}
+        </div>
+      {/if}
+    {/if}
     {#if roleAsk}
       <div class="role-scrim" role="presentation" onclick={() => (roleAsk = null)}>
         <div class="role-sheet" role="alertdialog" aria-modal="true" aria-label={t('god.role.confirmTitle')} data-testid="role-confirm" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') roleAsk = null; }}>
@@ -730,19 +849,7 @@
   button.sm { padding: 4px 8px; font-size: 0.85em; }
   .gerr { color: var(--danger); }
   .warn { color: var(--accent); }
-  .shell { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
-  header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
-  header b { color: var(--cyan); font-size: 1.2em; }
-  .crumb { opacity: 0.7; }
-  .burger { display: none; order: -1; }
-  .content { grid-column: 2; grid-row: 2; padding: 20px; overflow-x: auto; min-width: 0; overscroll-behavior-y: contain; }
   .line .tomb { color: var(--accent); }
-  nav { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); background: var(--surface); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; }
-  nav a { padding: 10px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; }
-  nav a.on { background: var(--chip); color: var(--cyan); font-weight: 700; }
-  nav .logout { margin-top: auto; background: transparent; }
-  .ver { opacity: 0.5; text-align: center; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
   .card strong { font-size: 1.8em; color: var(--cyan); }
   .card strong.sm { font-size: 1em; }
@@ -792,19 +899,6 @@
   .role-sheet { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--cyan); border-radius: 16px; padding: 18px; }
   .role-sheet h2 { margin-top: 0; }
   .toast-god { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--hud); border: 1px solid var(--cyan); padding: 10px 16px; border-radius: 12px; }
-  .scrim-god { display: none; }
-  @media (max-width: 760px) {
-    .shell { grid-template-columns: 1fr; }
-    .burger { display: block; }
-    .content { grid-column: 1; padding: 12px; }
-    .two { grid-template-columns: 1fr; }
-    nav { position: fixed; top: 0; left: 0; bottom: 0; width: 240px; z-index: 30; transform: translateX(-100%); transition: transform 0.2s; }
-    .pager { position: static; transform: none; width: auto; z-index: auto; background: transparent; border: 0; padding: 0; flex-direction: row; }
-    nav.open { transform: none; }
-    .scrim-god { display: block; position: fixed; inset: 0; z-index: 29; background: var(--scrim); border: 0; border-radius: 0; }
-    table.wide { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; }
-    .bar { grid-template-columns: 120px 1fr 32px; }
-  }
   .tags { display: inline-flex; flex-wrap: wrap; gap: 3px; }
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: var(--surface); white-space: nowrap; }
   .tag.warn { background: var(--surface); }
@@ -814,7 +908,6 @@
   .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--cyan); background: var(--surface); color: var(--foam); font-weight: 700; }
   .chip.on { background: var(--chip); }
   .tag.wstat { background: var(--chip); }
-  .wish-actions { display: flex; flex-direction: column; gap: 6px; white-space: nowrap; }
   .token-once { border: 2px solid var(--cyan); background: var(--hud); border-radius: 12px; padding: 12px; margin: 0 0 16px; display: grid; gap: 8px; }
   .token-once code { word-break: break-all; color: var(--cyan); }
   .sa-create { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 0 0 16px; }
@@ -822,7 +915,101 @@
 
   .login .or, .login .hint { font-size: 0.9em; text-align: center; }
   .login .account { background: var(--chip); border-color: var(--success, var(--cyan)); color: var(--foam); }
-  .role-pill { margin-left: auto; margin-right: 8px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--cyan); font-size: 0.75em; letter-spacing: 0.04em; }
   .bootstrap { background: var(--hud); border: 1px solid var(--cyan); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }
 
+  /* ---- 0.8.2 shell: phone first (top bar, bottom tabs, drawer), desktop sidebar from 900px ---- */
+  .shell { min-height: 100vh; background: var(--shade); background-image: radial-gradient(circle at 20% -10%, color-mix(in srgb, var(--surface-2) 70%, transparent), transparent 55%); color: var(--text); }
+  .top { position: sticky; top: 0; z-index: 20; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent); backdrop-filter: blur(8px); }
+  .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--border) 45%, transparent); background: transparent; font-size: 18px; }
+  .brand { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .brand b { color: var(--accent); font-size: 16px; white-space: nowrap; }
+  .brand span { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spacer, .grow { flex: 1; }
+  .role-pill { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
+  .role-pill.super_god { background: var(--accent); color: var(--accent-ink); }
+  .seg { display: inline-flex; border: 1px solid color-mix(in srgb, var(--border) 55%, transparent); border-radius: 999px; overflow: hidden; flex: none; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 12.5px; padding: 5px 10px; }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .content { padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); min-width: 0; max-width: 1180px; margin: 0 auto; overscroll-behavior-y: contain; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats .card:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; }
+  .unread-bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--border) 35%, transparent); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--surface) 80%, transparent); text-decoration: none; }
+  .count, .badge { font-size: 11px; font-weight: 700; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); text-align: center; }
+  .rows, .pcards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .rows > li, .pcards > li { margin: 0; }
+  .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); }
+  .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--accent); font-weight: 700; flex: none; }
+  .row .t, .pcard .t { min-width: 0; display: grid; gap: 2px; }
+  .row .t a { font-weight: 700; text-decoration: none; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .t > span { font-size: 12.5px; color: var(--text-muted); }
+  .row .r { text-align: right; font-size: 12px; color: var(--text-muted); display: grid; justify-items: end; }
+  .row .r b { font-size: 16px; color: var(--text); }
+  .empty { padding: 10px 12px; color: var(--text-muted); list-style: none; }
+  .when { all: unset; cursor: pointer; color: inherit; font-size: inherit; text-decoration: underline dotted color-mix(in srgb, var(--text-muted) 60%, transparent); text-underline-offset: 3px; }
+  .games-grid { display: grid; gap: 8px; }
+  .game { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); }
+  .game .best { color: var(--accent); }
+  .game span { font-size: 12.5px; color: var(--text-muted); }
+  .meter { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--foam) 12%, transparent); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); }
+  .pcard { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); color: var(--text); text-decoration: none; }
+  .pcard .head { display: flex; align-items: center; gap: 10px; }
+  .pcard .head .t { flex: 1; }
+  .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .kv b { display: block; font-size: 14px; color: var(--text); }
+  .wish.unread { border-left: 3px solid var(--accent); }
+  .wish .text { margin: 0; white-space: pre-wrap; }
+  .wish .meta { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .wish-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wish-actions:empty { display: none; }
+  .wish-actions button { min-height: 40px; }
+  button.pri { background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; }
+  .tag.wstat.new { background: var(--accent); color: var(--accent-ink); }
+  .tag.wstat.accepted, .tag.wstat.released { color: var(--success); }
+  .tag.wstat.rejected { color: var(--danger); }
+  .wish-filter, .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .chip { flex: none; }
+  .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .row .tags, .pcard .tags { margin-top: 2px; }
+  .row .tag, .pcard .tag { margin: 0; background: var(--chip); color: var(--chip-ink); }
+  .stats .card { background: color-mix(in srgb, var(--surface-2) 55%, transparent); border-color: color-mix(in srgb, var(--border) 35%, transparent); }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); backdrop-filter: blur(8px); }
+  .tabs a, .tabs button { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--text-muted); font-size: 11.5px; position: relative; text-align: center; }
+  .tabs .ic { font-size: 20px; line-height: 1; }
+  .tabs .on { color: var(--accent); font-weight: 700; }
+  .tabs .badge { position: absolute; top: 0; left: calc(50% + 6px); background: var(--danger); }
+  .scrim-god { position: fixed; inset: 0; z-index: 40; background: var(--scrim); border: 0; border-radius: 0; padding: 0; }
+  .drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: min(300px, 84vw); background: var(--surface-2); background-image: linear-gradient(var(--surface), var(--surface)); border-right: 1px solid color-mix(in srgb, var(--border) 45%, transparent); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .dh { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid color-mix(in srgb, var(--border) 25%, transparent); }
+  .nav-group { padding: 8px 10px 2px; }
+  .nav-group > small { display: block; padding: 0 8px 4px; font-size: 11px; letter-spacing: 0.06em; color: var(--text-muted); }
+  .nav-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
+  .nav-item .ic { width: 22px; text-align: center; }
+  .nav-item.on { background: var(--chip); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+  .nav-item .count { margin-left: auto; background: var(--danger); }
+  .foot { margin-top: auto; padding: 12px 14px 18px; border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent); display: grid; gap: 8px; }
+  .foot .logout { background: transparent; }
+  .ver { color: var(--text-muted); text-align: center; font-size: 12px; }
+  @media (min-width: 900px) {
+    .top { height: 60px; padding: 0 20px; }
+    .brand { flex-direction: row; align-items: baseline; gap: 10px; }
+    .brand b { font-size: 18px; }
+    .brand span { font-size: 14px; }
+    .frame { display: grid; grid-template-columns: 248px 1fr; }
+    .side { display: flex; flex-direction: column; position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; border-right: 1px solid color-mix(in srgb, var(--border) 25%, transparent); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+    .side .nav-item { min-height: 36px; font-size: 14px; }
+    .side .nav-group { padding: 6px 10px 2px; }
+    .content { padding: 20px 28px 40px; width: 100%; }
+    .stats { grid-template-columns: repeat(5, 1fr); }
+    .stats .card:last-child { grid-column: auto; display: grid; }
+    .two { grid-template-columns: 1.25fr 1fr; gap: 24px; align-items: start; }
+    .games-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  }
+  @media (max-width: 899px) {
+    .two { grid-template-columns: 1fr; }
+    .bar { grid-template-columns: 120px 1fr 32px; }
+    table.wide { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; }
+  }
 </style>
