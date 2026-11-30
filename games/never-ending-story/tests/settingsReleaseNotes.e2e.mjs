@@ -17,6 +17,11 @@ mkdirSync(SHOTS, { recursive: true });
 const version = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../package.json'), 'utf8'),
 ).version;
+// Newest catalog entry (the ship step upserts the new version via nes-release-notes.py --update-releases).
+const cmp = (a, b) => b.split('.').map(Number).reduce((d, n, i) => d || n - Number(a.split('.')[i]), 0);
+const newest = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/data/releases.json'), 'utf8'),
+).releases.map((r) => r.version).sort(cmp)[0];
 
 const playerSave = JSON.stringify({
   version: 1,
@@ -99,11 +104,11 @@ const panel = page.locator('[data-testid="release-notes-panel"]');
 await panel.waitFor({ state: 'visible' });
 assert.equal(await panel.locator('h2').innerText(), 'บันทึกการปล่อย');
 const first = page.locator('[data-testid="release-notes-item"]').first();
-assert.equal(await first.getAttribute('data-version'), '0.7.7');
+assert.equal(await first.getAttribute('data-version'), newest);
 assert.match(await first.innerText(), /ให้แอปที่ติดตั้งแล้วหมุนจอตามเครื่องได้/);
 const hrefs = await page.locator('[data-testid="release-notes-github"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
 assert.ok(hrefs.length > 0 && hrefs.every((h) => h && h.startsWith('https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v')));
-assert.equal(hrefs[0], 'https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.7');
+assert.equal(hrefs[0], `https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v${newest}`);
 await page.screenshot({ path: join(SHOTS, 'panel-th.png'), type: 'png' });
 
 await page.locator('[data-testid="release-notes-close"]').click();
