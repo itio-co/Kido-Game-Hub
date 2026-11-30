@@ -1477,9 +1477,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const [row, col] = sel.split(',').map(Number);
       if (row === 2 && col < 4) sel = `2,${col + 1}`;
       cross = { fill, sel };
+      if (practice && crossCorrect(fill)) void this.submitCross();
     },
     async submitCross() {
-      if (!practice && !crossCorrect(cross.fill)) { showToast(t('event.crossWrong')); return; }
+      if (!crossCorrect(cross.fill)) { showToast(t('event.crossWrong')); return; }
       offerWin(async () => {
         if (practice) { await finishPracticeLevel(); return; }
         markPuzzleCleared('crossword');

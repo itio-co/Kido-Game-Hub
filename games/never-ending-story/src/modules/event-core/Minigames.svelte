@@ -67,9 +67,11 @@
         <button type="button" onclick={() => session.typeLetter(letter)}>{letter}</button>
       {/each}
     </div>
-    <button type="button" class="mgbtn done" onclick={() => session.submitCross()}>
-      {session.practice ? t('event.clearLevel', { n: session.lvN }) : t('event.submit')}
-    </button>
+    {#if !session.practice}
+      <button type="button" class="mgbtn done" data-testid="crossword-submit" onclick={() => session.submitCross()}>
+        {t('event.submit')}
+      </button>
+    {/if}
   {:else if session.screen === 'jigsaw'}
     <JigsawBoard
       jig={session.jig}
@@ -77,9 +79,9 @@
       onUpdate={(next) => session.setJig(next)}
       onComplete={() => session.finishJigsaw()}
     />
-    {#if (session.practice || jigComplete(session.jig)) && !session.winResult}
+    {#if jigComplete(session.jig) && !session.winResult}
       <button type="button" class="mgbtn done" data-testid="jigsaw-done" onclick={() => session.finishJigsaw()}>
-        {session.practice ? t('event.clearLevel', { n: session.lvN }) : t('event.done')}
+        {t('event.done')}
       </button>
     {/if}
   {:else}
