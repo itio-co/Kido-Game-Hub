@@ -1,5 +1,6 @@
 import { appBase } from '../../lib/deployment';
-/** Admin API client. Session lives in an HttpOnly cookie; nothing secret is stored in JS. */
+import { playerAuthHeaders } from '../../lib/cloudSync';
+/** Admin API client. Session lives in an HttpOnly cookie and, for a god / super_god player, their game token as Bearer. Nothing secret is stored in JS or logged. */
 function apiUrl(): string {
   return new URL('api/god/', `${location.origin}${appBase()}/`).href;
 }
@@ -10,10 +11,16 @@ export class ApiError extends Error {
   }
 }
 
+/** True when this browser has a game player session. Does not return or log the token. */
+export function hasPlayerSession(): boolean {
+  return Boolean(playerAuthHeaders().authorization);
+}
+
 export async function god<T = Record<string, unknown>>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(apiUrl() + path, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(init.headers ?? {}) } });
+    const headers = { 'content-type': 'application/json', ...playerAuthHeaders(), ...(init.headers ?? {}) };
+    res = await fetch(apiUrl() + path, { ...init, credentials: 'same-origin', headers });
   } catch {
     throw new ApiError(0, 'network');
   }

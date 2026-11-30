@@ -39,9 +39,9 @@ export function saveFloatPrefs(write: (key: string, value: string) => void, pref
   write(GOD_FLOAT_KEY, JSON.stringify(next));
 }
 
-/** The «Admin» entry opens the password-protected admin page, so only a super god (admin session) is offered it. */
+/** The «Admin» entry opens /never/god. A god or super_god player can enter with their account; the password is only a fallback. */
 export function godAdminLinkVisible(role: string | null): boolean {
-  return role === 'super_god';
+  return role === 'god' || role === 'super_god';
 }
 
 /** Wish is for a god or super_god player, and for the admin password session (which acts as super_god). */

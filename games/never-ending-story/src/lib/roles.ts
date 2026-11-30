@@ -1,7 +1,8 @@
 /**
  * Player roles: player < god < super_god. Pure policy plus the D1 helpers shared by the Worker and the
  * God admin API. The Worker never trusts a role sent by a client; it reads `players.role` from D1.
- * `super_god` is also what a God admin password session acts as. See docs/online-leaderboard.md.
+ * `super_god` is also what a God admin password session acts as. Roles are owned by NES (not kido-auth).
+ * See docs/online-leaderboard.md.
  */
 
 export const ROLES = ['player', 'god', 'super_god'] as const;
@@ -34,27 +35,67 @@ export type RoleChangeInput = {
   next: unknown;
   /** Demoting a super god needs this explicit flag. */
   confirmSuperGod?: boolean;
+  /** True when at least one D1 row already has role super_god. Defaults to true (bootstrap closed). */
+  superGodExists?: boolean;
 };
 
 /**
  * Whether `actor` may move `target` to `next`.
- * - Only a super god may change roles at all.
- * - Anything that grants or removes super_god needs the God admin password session; it is never self-service.
- * - A player token can never change its own role.
+ * - Only a super god may change roles, except the one-time bootstrap below.
+ * - Bootstrap: if no D1 super_god exists yet, a god may promote themself to super_god once.
+ *   After any super_god exists, that path closes.
+ * - A super god (password session or player token) may grant or revoke god and super_god.
+ * - A player token cannot change its own role, except the bootstrap path.
  * - Only a registered player can hold a role: an unclaimed playerId is public on the leaderboard and anyone could claim it.
  */
-export function checkRoleChange(input: RoleChangeInput): { ok: true; next: Role; changed: boolean } | { ok: false; error: RoleChangeError } {
+export function checkRoleChange(input: RoleChangeInput): { ok: true; next: Role; changed: boolean; bootstrap?: boolean } | { ok: false; error: RoleChangeError } {
   const { actor, target } = input;
   if (!isRole(input.next)) return { ok: false, error: 'bad-role' };
   const next = input.next;
+  const superGodExists = input.superGodExists !== false;
+  if (
+    !superGodExists
+    && actor.role === 'god'
+    && actor.via === 'token'
+    && actor.playerId
+    && actor.playerId === target.playerId
+    && target.role === 'god'
+    && next === 'super_god'
+    && target.registered
+  ) {
+    return { ok: true, next, changed: true, bootstrap: true };
+  }
   if (!atLeast(actor.role, 'super_god')) return { ok: false, error: 'not-allowed' };
   if (actor.playerId && actor.playerId === target.playerId) return { ok: false, error: 'self-change' };
   if (next === target.role) return { ok: true, next, changed: false };
-  if ((next === 'super_god' || target.role === 'super_god') && actor.via !== 'password') return { ok: false, error: 'password-required' };
   if (next !== 'player' && !target.registered) return { ok: false, error: 'not-registered' };
   if (target.role === 'super_god' && input.confirmSuperGod !== true) return { ok: false, error: 'confirm-required' };
   return { ok: true, next, changed: true };
 }
+
+/** Prefix of the production player appointed as the first super god at release (0.7.6). */
+export const SEED_SUPER_GOD_PREFIX = '1eebd11c';
+export const SEED_META_KEY = 'seed_super_god_1eebd11c';
+
+export type SeedPlan =
+  | { action: 'skip-missing' }
+  | { action: 'skip-ambiguous'; count: number }
+  | { action: 'already'; playerId: string }
+  | { action: 'appoint'; playerId: string; from: Role };
+
+/** Decide how to apply the release seed. Never writes; the Worker applies a successful plan once. A missing match is skipped, not retried. */
+export function planSeedSuperGod(rows: { playerId: string; role: unknown }[]): SeedPlan {
+  if (rows.length === 0) return { action: 'skip-missing' };
+  if (rows.length !== 1) return { action: 'skip-ambiguous', count: rows.length };
+  const row = rows[0]!;
+  if (typeof row.playerId !== 'string' || !row.playerId.startsWith(SEED_SUPER_GOD_PREFIX) || row.playerId.length < 8 || row.playerId.length > 64) {
+    return { action: 'skip-ambiguous', count: rows.length };
+  }
+  const from = normalizeRole(row.role);
+  if (from === 'super_god') return { action: 'already', playerId: row.playerId };
+  return { action: 'appoint', playerId: row.playerId, from };
+}
+
 
 /** Structural D1 shape so this file typechecks with the app tsconfig (no Workers types). */
 interface RoleStatement {
@@ -110,3 +151,10 @@ export async function playerRoleByTokenHash(db: RoleDb, tokenHash: string): Prom
     return null;
   }
 }
+
+/** True when at least one player row is already super_god. */
+export async function superGodExists(db: RoleDb): Promise<boolean> {
+  const row = await withRoleColumns(db, () => db.prepare("SELECT 1 AS n FROM players WHERE role='super_god' LIMIT 1").first<{ n: number }>());
+  return !!row;
+}
+

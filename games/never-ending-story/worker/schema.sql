@@ -245,3 +245,22 @@ CREATE TABLE IF NOT EXISTS share_nonces (
   code TEXT NOT NULL,
   exp INTEGER NOT NULL
 );
+
+
+-- 0.8.1 role grant audit and seed metadata. No tokens. The Worker also creates these on first use.
+CREATE TABLE IF NOT EXISTS god_meta (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS god_role_audit (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         INTEGER NOT NULL,
+  player_id  TEXT NOT NULL,
+  from_role  TEXT NOT NULL,
+  to_role    TEXT NOT NULL,
+  actor_id   TEXT NOT NULL, -- playerId, 'password', or 'seed'
+  via        TEXT NOT NULL, -- password | token | seed
+  reason     TEXT NOT NULL  -- promote | demote | bootstrap | seed
+);
+CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC);

@@ -1,5 +1,5 @@
 // Role policy (src/lib/roles.ts): ordering, normalizing, who may change whom, and the lazy column heal. Run by `npm test`.
-import { atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, playerRoleByTokenHash, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
+import { atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, planSeedSuperGod, playerRoleByTokenHash, SEED_SUPER_GOD_PREFIX, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -61,10 +61,27 @@ await test('a player token cannot change its own role', () => {
   eq(checkRoleChange({ actor: godToken, target: selfGod, next: 'super_god' }), { ok: false, error: 'not-allowed' }, 'god to super');
 });
 
-await test('super_god is granted and removed only through the password session', () => {
-  eq(checkRoleChange({ actor: superToken, target: target('god'), next: 'super_god' }), { ok: false, error: 'password-required' }, 'token grants');
-  eq(checkRoleChange({ actor: superToken, target: target('super_god'), next: 'god', confirmSuperGod: true }), { ok: false, error: 'password-required' }, 'token removes');
+await test('a super god token or password session may grant and remove super_god', () => {
+  eq(checkRoleChange({ actor: superToken, target: target('god'), next: 'super_god' }), { ok: true, next: 'super_god', changed: true }, 'token grants');
+  eq(checkRoleChange({ actor: superToken, target: target('super_god'), next: 'god', confirmSuperGod: true }), { ok: true, next: 'god', changed: true }, 'token removes');
   eq(checkRoleChange({ actor: password, target: target('god'), next: 'super_god' }), { ok: true, next: 'super_god', changed: true }, 'password grants');
+});
+
+await test('bootstrap: a god may promote themself only when no super god exists', () => {
+  const selfGod = { playerId: godToken.playerId!, role: 'god' as const, registered: true };
+  eq(checkRoleChange({ actor: godToken, target: selfGod, next: 'super_god', superGodExists: false }), { ok: true, next: 'super_god', changed: true, bootstrap: true }, 'open');
+  eq(checkRoleChange({ actor: godToken, target: selfGod, next: 'super_god', superGodExists: true }), { ok: false, error: 'not-allowed' }, 'closed by existing super');
+  eq(checkRoleChange({ actor: godToken, target: selfGod, next: 'super_god' }), { ok: false, error: 'not-allowed' }, 'default closed');
+  eq(checkRoleChange({ actor: godToken, target: target('player'), next: 'super_god', superGodExists: false }), { ok: false, error: 'not-allowed' }, 'cannot bootstrap someone else');
+  eq(checkRoleChange({ actor: playerToken, target: { playerId: playerToken.playerId!, role: 'player', registered: true }, next: 'super_god', superGodExists: false }), { ok: false, error: 'not-allowed' }, 'plain player cannot');
+});
+
+await test('seed plan appoints a single matching player and skips otherwise', () => {
+  eq(planSeedSuperGod([]), { action: 'skip-missing' }, 'none');
+  const id = `${SEED_SUPER_GOD_PREFIX}-player-0001`;
+  eq(planSeedSuperGod([{ playerId: id, role: 'player' }]), { action: 'appoint', playerId: id, from: 'player' }, 'appoint');
+  eq(planSeedSuperGod([{ playerId: id, role: 'super_god' }]), { action: 'already', playerId: id }, 'already');
+  eq(planSeedSuperGod([{ playerId: id, role: 'god' }, { playerId: `${SEED_SUPER_GOD_PREFIX}-other-0002`, role: 'player' }]).action, 'skip-ambiguous', 'two matches');
 });
 
 await test('a super god token can promote and demote ordinary players', () => {

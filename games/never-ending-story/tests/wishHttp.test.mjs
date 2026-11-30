@@ -1,5 +1,5 @@
 // God Mode Wish: validation helpers plus the Worker endpoints against a real SQLite (node:sqlite) standing in for D1.
-// Role gate: a player is 403; a god can post, list and read, but not mark-read; a super god (or the admin password session) can also mark-read.
+// Role gate: a player is 403; a god can post, list, read and mark-read; a super god (or the admin password session) can too.
 // Run by `npm test`. Uses a test-only password and tokens; never a real secret.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -113,7 +113,7 @@ assert.equal(listedByGod.status, 200, 'a god player can list wishes');
 assert.equal((await listedByGod.json()).wishes[0].playerId, IDS.god);
 assert.equal((await get(`/api/god/wishes/${godWish.wish.id}`, bearer('god'))).status, 200, 'a god player can read a wish');
 assert.equal((await get(`/api/god/wishes/${godWish.wish.id}/screenshot`, bearer('god'))).status, 404, 'this god-posted wish has no screenshot, but the endpoint is allowed');
-assert.equal((await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j(bearer('god')), body: JSON.stringify({ ids: [godWish.wish.id] }) }), env)).status, 403, 'a god player cannot mark-read');
+assert.equal((await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j(bearer('god')), body: JSON.stringify({ ids: [godWish.wish.id] }) }), env)).status, 200, 'a god player can mark-read');
 
 assert.equal((await get('/api/god/wishes', bearer('super_god'))).status, 200, 'a super god token can list');
 const listedBySuper = await (await get('/api/god/wishes', bearer('super_god'))).json();
@@ -233,4 +233,4 @@ Date.now = () => Date.parse('2027-01-01T00:10:01Z');
 assert.equal((await postLate({ text: 'window passed' })).status, 200, 'the window slides');
 Date.now = realNow;
 
-console.log('wish helpers, roles (player 403, god lists/reads, mark-read is super god), paging, validation, redaction, since/unread and rate limit passed');
+console.log('wish helpers, roles (player 403, god lists/reads/mark-read), paging, validation, redaction, since/unread and rate limit passed');

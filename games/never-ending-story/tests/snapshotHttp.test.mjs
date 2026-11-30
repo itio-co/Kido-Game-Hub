@@ -17,7 +17,7 @@ const kv = {
   async put(key, value) { values.set(key, value); },
   async delete(key) { values.delete(key); },
 };
-const statement = { bind() { return this; }, async first() { return null; }, async run() { return { meta: { changes: 1 } }; } };
+const statement = { bind() { return this; }, async first() { return null; }, async run() { return { meta: { changes: 1 } }; }, async all() { return { results: [] }; } };
 const env = { APP_BASE: '/never', ASSETS_KV: kv, DB: { prepare() { return statement; } }, GOD_ADMIN_PASSWORD: 'test-only-password' };
 const req = (path, init) => new Request('https://games.itio.space/never' + path, init);
 

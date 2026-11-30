@@ -1,5 +1,5 @@
 import { normalizeAppBase } from '../../lib/deployment';
-import { atLeast, checkRoleChange, normalizeRole, playerRoleByTokenHash, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { atLeast, checkRoleChange, normalizeRole, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { playerPageParams } from './playerQuery';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
@@ -10,8 +10,11 @@ import { shareGodApi } from '../share/server';
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
  * Token hashes are never selected or returned.
- * Roles (player < god < super_god, see src/lib/roles.ts): the password session acts as super_god; a player's bearer token acts as
- * the role stored in D1 `players.role`. `requireRole` is the one gate for every god-only endpoint, here and in the Worker.
+ * Roles (player < god < super_god, see src/lib/roles.ts): owned by NES in D1, not by kido-auth. The password session acts as
+ * super_god; a player's bearer token acts as the role stored in `players.role`. `requireRole` is the one gate for every god-only
+ * endpoint, here and in the Worker. A logged-in god or super_god can open /never/god without the password. The password stays as fallback.
+ * A god can use the admin except granting/revoking roles and managing system accounts. Renames and dangerous deletes stay god-allowed
+ * (the question of restricting them to super_god was never answered).
  */
 /** Structural D1/KV shapes so this module typechecks with the app tsconfig (no Workers types). */
 interface GodStatement {
@@ -121,12 +124,54 @@ export async function requireRole(req: Request, env: GodEnv, min: Role = 'god'):
 
 async function ensureTables(env: GodEnv): Promise<void> {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_login (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_role_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, player_id TEXT NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, actor_id TEXT NOT NULL, via TEXT NOT NULL, reason TEXT NOT NULL)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC)').run();
+}
+
+async function writeRoleAudit(env: GodEnv, row: { at: number; playerId: string; from: Role; to: Role; actorId: string; via: string; reason: string }): Promise<void> {
+  await env.DB.prepare('INSERT INTO god_role_audit (at, player_id, from_role, to_role, actor_id, via, reason) VALUES (?,?,?,?,?,?,?)')
+    .bind(row.at, row.playerId, row.from, row.to, row.actorId, row.via, row.reason).run();
+}
+
+/**
+ * Appoint the production player whose id starts with 1eebd11c as super_god, once.
+ * Safe to call on every god API request: no-ops when already applied, skipped, or the player is not there yet.
+ * If the prefix matches nobody or more than one player, the seed is skipped and is not retried.
+ */
+async function ensureSeedSuperGod(env: GodEnv): Promise<void> {
+  const meta = await env.DB.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_META_KEY).first<{ value: string }>();
+  const value = meta?.value ?? '';
+  if (value === 'skip-ambiguous' || value === 'skip-missing' || value.startsWith('already:') || value.startsWith('appointed:')) return;
+  const { results } = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT playerId, role FROM players WHERE playerId LIKE ?').bind(`${SEED_SUPER_GOD_PREFIX}%`).all<{ playerId: string; role: unknown }>());
+  const plan = planSeedSuperGod(results ?? []);
+  const now = Date.now();
+  const setMeta = (next: string) => env.DB.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(SEED_META_KEY, next, now).run();
+  if (plan.action === 'skip-missing') { await setMeta('skip-missing'); return; }
+  if (plan.action === 'skip-ambiguous') { await setMeta('skip-ambiguous'); return; }
+  if (plan.action === 'already') { await setMeta(`already:${plan.playerId}`); return; }
+  const res = await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=?')
+    .bind('super_god', now, 'seed', plan.playerId, plan.from).run();
+  if (!res.meta.changes) return;
+  await writeRoleAudit(env, { at: now, playerId: plan.playerId, from: plan.from, to: 'super_god', actorId: 'seed', via: 'seed', reason: 'seed' });
+  await setMeta(`appointed:${plan.playerId}`);
+}
+
+async function listRoleAudit(env: GodEnv, url: URL): Promise<Response> {
+  const { page } = playerPageParams(url);
+  const rawLimit = Number(url.searchParams.get('limit') ?? url.searchParams.get('pageSize'));
+  const pageSize = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(100, Math.floor(rawLimit)) : 20;
+  const total = Number((await env.DB.prepare('SELECT count(*) AS n FROM god_role_audit').first<{ n: number }>())?.n ?? 0);
+  const offset = (page - 1) * pageSize;
+  const { results } = await env.DB.prepare('SELECT id, at, player_id, from_role, to_role, actor_id, via, reason FROM god_role_audit ORDER BY at DESC, id DESC LIMIT ? OFFSET ?').bind(pageSize, offset).all();
+  return json({ ok: true, grants: results, total, page, pageSize });
 }
 
 async function login(req: Request, env: GodEnv): Promise<Response> {
   const secret = env.GOD_ADMIN_PASSWORD;
   if (!secret) return fail(503, 'not-configured');
   await ensureTables(env);
+  await ensureSeedSuperGod(env);
   const ip = clientKey(req);
   const now = Date.now();
   const row = await env.DB.prepare('SELECT fails, locked_until FROM god_login WHERE ip=?').bind(ip).first<{ fails: number; locked_until: number }>();
@@ -237,22 +282,29 @@ const ROLE_STATUS: Record<RoleChangeError, number> = {
   'confirm-required': 409,
 };
 
-/** POST /players/:id/role {role, confirmSuperGod?}. Caller is already a super god; the policy lives in src/lib/roles.ts. */
-async function setRole(req: Request, env: GodEnv, who: Principal, id: string): Promise<Response> {
-  let body: { role?: unknown; confirmSuperGod?: unknown } = {};
-  try { body = (await req.json()) as typeof body; } catch { return fail(400, 'bad-json'); }
+/** POST /players/:id/role {role, confirmSuperGod?}. Policy lives in src/lib/roles.ts (includes one-time self-bootstrap). */
+async function setRole(req: Request, env: GodEnv, who: Principal, id: string, body?: { role?: unknown; confirmSuperGod?: unknown }): Promise<Response> {
+  if (!body) {
+    try { body = (await req.json()) as { role?: unknown; confirmSuperGod?: unknown }; } catch { return fail(400, 'bad-json'); }
+  }
   const row = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT role, (token_hash IS NOT NULL) AS registered FROM players WHERE playerId=?').bind(id).first<{ role: unknown; registered: number }>());
   if (!row) return fail(404, 'not-found');
   const current = normalizeRole(row.role);
-  const verdict = checkRoleChange({ actor: who, target: { playerId: id, role: current, registered: !!row.registered }, next: body.role, confirmSuperGod: body.confirmSuperGod === true });
+  const exists = await superGodExists(env.DB);
+  const verdict = checkRoleChange({ actor: who, target: { playerId: id, role: current, registered: !!row.registered }, next: body.role, confirmSuperGod: body.confirmSuperGod === true, superGodExists: exists });
   if (!verdict.ok) return fail(ROLE_STATUS[verdict.error], verdict.error);
   if (!verdict.changed) return json({ ok: true, playerId: id, role: current, changed: false });
   const now = Date.now();
-  // Compare-and-swap on the role we just read, so two admins cannot overwrite each other unseen.
-  const res = await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=?')
-    .bind(verdict.next, now, who.via === 'password' ? 'password' : who.playerId, id, current).run();
+  const actorId = who.via === 'password' ? 'password' : (who.playerId ?? 'token');
+  const reason = verdict.bootstrap ? 'bootstrap' : (atLeast(verdict.next, current) && verdict.next !== current && !(current === 'super_god') ? 'promote' : 'demote');
+  const res = verdict.bootstrap
+    ? await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=? AND NOT EXISTS (SELECT 1 FROM players WHERE role=?)')
+      .bind(verdict.next, now, actorId, id, current, 'super_god').run()
+    : await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=?')
+      .bind(verdict.next, now, actorId, id, current).run();
   if (!res.meta.changes) return fail(409, 'conflict');
-  return json({ ok: true, playerId: id, role: verdict.next, previous: current, changed: true, role_updated_at: now });
+  await writeRoleAudit(env, { at: now, playerId: id, from: current, to: verdict.next, actorId, via: who.via, reason });
+  return json({ ok: true, playerId: id, role: verdict.next, previous: current, changed: true, role_updated_at: now, bootstrap: !!verdict.bootstrap });
 }
 
 function summarizeState(doc: unknown): Record<string, unknown> | null {
@@ -456,6 +508,8 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, env) });
   const secret = env.GOD_ADMIN_PASSWORD;
   if (!secret) return fail(503, 'not-configured');
+  await ensureTables(env);
+  await ensureSeedSuperGod(env);
   const snap = /^\/snapshots\/([A-Za-z0-9_-]{32,80})$/.exec(path);
   if (snap && req.method === 'GET') {
     const token = new URL(req.url).searchParams.get('t') ?? '';
@@ -463,10 +517,23 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     if (!result.ok) return fail(result.error === 'bad-token' ? 401 : 410, result.error);
     return json({ ok: true, title: result.title, expiresAt: result.expiresAt, document: result.document });
   }
-  // Every endpoint below needs at least `god`. A god caller may POST /wishes, POST /snapshots, and GET the wish inbox; mark-read and every other route is super god only.
+  // Every endpoint below needs at least `god`. Role grant/revoke, the role audit, system accounts, and wish progress/released stay super_god (or a scoped system account).
   const who = await requireRole(req, env, 'god');
   if (who instanceof Response) return who;
-  if (path === '/me' && req.method === 'GET') return json({ ok: true, role: who.role, via: who.via });
+  if (path === '/me' && req.method === 'GET') {
+    const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
+    return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible });
+  }
+  let rolePath = /^\/players\/([^/]+)\/role$/.exec(path);
+  if (rolePath && req.method === 'POST') {
+    const id = decodeURIComponent(rolePath[1]);
+    if (!ID_RE.test(id)) return fail(400, 'bad-id');
+    return setRole(req, env, who, id);
+  }
+  if (path === '/bootstrap-super' && req.method === 'POST') {
+    if (!who.playerId) return fail(403, 'not-allowed');
+    return setRole(req, env, who, who.playerId, { role: 'super_god' });
+  }
   if (path === '/snapshots' && req.method === 'POST') {
     let body: { ttl?: unknown; document?: unknown } = {};
     try { body = await req.json() as { ttl?: unknown; document?: unknown }; } catch { return fail(400, 'bad-json'); }
@@ -479,11 +546,20 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') return readWishes(req, env, path);
   const decide = /^\/wishes\/([^/]+)\/(accept|reject)$/.exec(path);
   if (decide && req.method === 'POST') return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who);
-  if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+  if (path === '/roles/audit' && req.method === 'GET') {
+    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    return listRoleAudit(env, new URL(req.url));
+  }
   const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
-  if (move && req.method === 'POST') return godWishMove(req, env, decodeURIComponent(move[1]), move[2] as WishAction, who);
-  const sa = await serviceAccountsApi(req, env, path, who);
-  if (sa) return sa;
+  if (move && req.method === 'POST') {
+    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    return godWishMove(req, env, decodeURIComponent(move[1]), move[2] as WishAction, who);
+  }
+  if (path === '/service-accounts' || path.startsWith('/service-accounts/')) {
+    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    const sa = await serviceAccountsApi(req, env, path, who);
+    if (sa) return sa;
+  }
   if (path === '/shares' || path.startsWith('/shares/')) {
     const out = await shareGodApi(req, env, path);
     if (out) return out;
@@ -511,12 +587,6 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
       const res = await env.DB.batch(['runs', 'player_state', 'player_events', 'player_home', 'players'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE playerId=?`).bind(id)));
       return json({ ok: true, deleted: res.map((r) => r.meta.changes) });
     }
-  }
-  m = /^\/players\/([^/]+)\/role$/.exec(path);
-  if (m && req.method === 'POST') {
-    const id = decodeURIComponent(m[1]);
-    if (!ID_RE.test(id)) return fail(400, 'bad-id');
-    return setRole(req, env, who, id);
   }
   if (path === '/games' && req.method === 'GET') return games(env);
   m = /^\/games\/([a-z]+)\/board$/.exec(path);

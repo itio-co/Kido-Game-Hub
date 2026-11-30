@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
   import { appStorage } from '../../lib/deployment';
-  import { ApiError, fmtDate, fmtTime, god, short } from './api';
+  import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, short } from './api';
+  import { atLeast, type Role } from '../../lib/roles';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
   import { GodShares } from '../share';
@@ -23,8 +24,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts';
-  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts' | 'roles';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts', 'roles'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -32,6 +33,11 @@
   let password = $state('');
   let loginError = $state('');
   let busy = $state(false);
+  let accountBusy = $state(false);
+  /** After a token-session logout, do not auto-enter again until the player asks. */
+  let skipAutoEnter = $state(false);
+  type Session = { role: Role; via: 'password' | 'token'; playerId: string | null; bootstrapEligible: boolean };
+  let session = $state<Session | null>(null);
   // Path deep links (/never/god/games/stirfry) map onto the hash router.
   // A snapshot link stays on its path so it can open without a God session.
   const snapshotPath = /\/snapshot\/([^/]+)$/.exec(location.pathname);
@@ -69,7 +75,9 @@
   };
 
   const parts = $derived(route.replace(/^#\/?/, '').split('/'));
-  const section = $derived<Section>(SECTIONS.includes(parts[0] as Section) ? (parts[0] as Section) : 'dashboard');
+  const canManageRoles = $derived(!!session && atLeast(session.role, 'super_god'));
+  const navSections = $derived<Section[]>(canManageRoles ? ALL_SECTIONS : ALL_SECTIONS.filter((sec) => sec !== 'roles' && sec !== 'accounts'));
+  const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
@@ -90,15 +98,40 @@
   function flash(msg: string) { toast = msg; setTimeout(() => (toast = ''), 2500); }
   function errText(e: unknown): string {
     if (e instanceof ApiError) {
-      if (e.status === 401) { authed = false; return t('god.err.session'); }
+      if (e.status === 401) { authed = false; session = null; return t('god.err.session'); }
       return t('god.err.api', { code: e.code });
     }
     return t('god.err.api', { code: '?' });
   }
 
+  function readSession(data: Record<string, unknown>): Session {
+    const role = data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
+    return {
+      role,
+      via: data.via === 'token' ? 'token' : 'password',
+      playerId: typeof data.playerId === 'string' ? data.playerId : null,
+      bootstrapEligible: data.bootstrapEligible === true,
+    };
+  }
+
+  async function enterWithMe(): Promise<boolean> {
+    const me = await god<Record<string, unknown>>('me');
+    const next = readSession(me);
+    if (!atLeast(next.role, 'god')) return false;
+    session = next;
+    authed = true;
+    skipAutoEnter = false;
+    return true;
+  }
+
   async function checkSession() {
-    try { await god('me'); authed = true; } catch (e) {
+    try {
+      if (skipAutoEnter) { authed = false; return; }
+      if (await enterWithMe()) return;
       authed = false;
+    } catch (e) {
+      authed = false;
+      session = null;
       notConfigured = e instanceof ApiError && e.code === 'not-configured';
     }
   }
@@ -108,7 +141,10 @@
     busy = true; loginError = '';
     try {
       await god('login', { method: 'POST', body: JSON.stringify({ password }) });
-      password = ''; authed = true; void load();
+      password = '';
+      skipAutoEnter = false;
+      if (!(await enterWithMe())) authed = true;
+      void load();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'locked') loginError = t('god.login.locked', { min: Math.ceil(Number(e.data.retryAfterSec ?? 900) / 60) });
       else if (e instanceof ApiError && e.code === 'bad-password') loginError = t('god.login.bad', { n: Number(e.data.attemptsLeft ?? 0) });
@@ -117,9 +153,38 @@
     } finally { busy = false; }
   }
 
+  async function loginWithAccount() {
+    accountBusy = true; loginError = '';
+    try {
+      skipAutoEnter = false;
+      if (!(await enterWithMe())) loginError = t('god.login.accountForbidden');
+      else void load();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) loginError = t('god.login.accountForbidden');
+      else if (e instanceof ApiError && e.status === 401) loginError = t('god.login.accountMissing');
+      else if (e instanceof ApiError && e.code === 'not-configured') { notConfigured = true; loginError = t('god.login.notConfigured'); }
+      else loginError = errText(e);
+    } finally { accountBusy = false; }
+  }
+
   async function logout() {
     try { await god('logout', { method: 'POST' }); } catch { /* ignore */ }
+    if (session?.via === 'token') skipAutoEnter = true;
+    session = null;
     authed = false;
+  }
+
+  async function bootstrapSelf() {
+    if (!session?.bootstrapEligible || roleBusy) return;
+    roleBusy = true;
+    try {
+      await god('bootstrap-super', { method: 'POST', body: '{}' });
+      flash(t('god.role.bootstrapOk'));
+      await enterWithMe();
+      void load();
+    } catch (e) {
+      flash(e instanceof ApiError && t(`god.role.err.${e.code}`) !== `god.role.err.${e.code}` ? t(`god.role.err.${e.code}`) : errText(e));
+    } finally { roleBusy = false; }
   }
 
   async function load() {
@@ -139,6 +204,7 @@
       else if (section === 'shares') data = { ok: true };
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
       else if (section === 'accounts') data = await god<Row>('service-accounts');
+      else if (section === 'roles') data = await god<Row>('roles/audit?limit=100');
     } catch (e) { loadError = errText(e); }
   }
 
@@ -302,6 +368,7 @@
     <header>
       <b>Game of Dev</b>
       <span class="crumb">{t(`god.nav.${section}`)}</span>
+      {#if session}<span class="role-pill" data-testid="god-session-role">{roleName(session.role)}</span>{/if}
       <div class="lang-row header-lang" data-testid="god-language">
         <button type="button" class="choice" class:on={getLocale() === 'th'} aria-pressed={getLocale() === 'th'} data-testid="god-lang-th" onclick={() => setGodLocale('th')}>{t('god.lang.th')}</button>
         <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
@@ -309,6 +376,12 @@
       <button type="button" class="burger" aria-label={t('god.menu')} onclick={() => (drawer = !drawer)}>☰</button>
     </header>
     <main class="content">
+      {#if session?.bootstrapEligible}
+        <div class="bootstrap" data-testid="god-bootstrap">
+          <p>{t('god.role.bootstrapHelp')}</p>
+          <button type="button" data-testid="god-bootstrap-btn" disabled={roleBusy} onclick={bootstrapSelf}>{t('god.role.bootstrap')}</button>
+        </div>
+      {/if}
       {#if loadError}<p class="gerr">{loadError} <button type="button" onclick={load}>{t('god.retry')}</button></p>{/if}
 
       {#if section === 'dashboard' && data}
@@ -339,7 +412,7 @@
         {#if data}
           <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
             <tbody>{#each data.players as p (p.playerId)}
-              <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{fmtDate(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
+              <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canManageRoles && p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canManageRoles}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{fmtDate(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
             {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
           {@const total = Number(data.total ?? 0)}
           {@const pageSize = Number(data.pageSize ?? 20)}
@@ -364,11 +437,13 @@
           <h2>{t('god.role.manage')}</h2>
           <p class="note">{t('god.role.help')}</p>
           {#if detail.player.role_updated_at}<p class="note">{t('god.role.updated', { at: fmtDate(detail.player.role_updated_at) })} · {t('god.role.updatedBy', { by: detail.player.role_updated_by === 'password' ? t('god.role.byPassword') : short(detail.player.role_updated_by) })}</p>{/if}
+          {#if canManageRoles}
           <div class="role-row">
             {#each roleMoves(detail.player.role) as mv (mv.to)}
               <button type="button" data-testid="role-action-{mv.to}" disabled={!detail.player.registered} onclick={() => askRole(detail!.player, mv.to)}>{mv.label}</button>
             {/each}
           </div>
+          {/if}
         </section>
         {#if detail.line}
           <section class="line" data-testid="god-player-line">
@@ -583,13 +658,33 @@
             {/each}
           </tbody>
         </table>
+      {:else if section === 'roles' && data}
+        <h2>{t('god.nav.roles')}</h2>
+        <p class="note">{t('god.role.auditHelp')}</p>
+        <table data-testid="role-audit">
+          <thead><tr><th>{t('god.role.auditAt')}</th><th>{t('god.role.auditPlayer')}</th><th>{t('god.role.auditFrom')}</th><th>{t('god.role.auditTo')}</th><th>{t('god.role.auditBy')}</th><th>{t('god.role.auditReason')}</th></tr></thead>
+          <tbody>
+            {#each data.grants ?? [] as g (g.id)}
+              <tr>
+                <td>{fmtDate(g.at)}</td>
+                <td><a href="#/players/{encodeURIComponent(g.player_id)}"><code>{short(g.player_id)}</code></a></td>
+                <td>{roleName(g.from_role)}</td>
+                <td>{roleName(g.to_role)}</td>
+                <td>{g.actor_id === 'password' ? t('god.role.byPassword') : g.actor_id === 'seed' ? t('god.role.bySeed') : short(g.actor_id)}</td>
+                <td>{t(`god.role.reason.${g.reason}`) === `god.role.reason.${g.reason}` ? g.reason : t(`god.role.reason.${g.reason}`)}</td>
+              </tr>
+            {:else}
+              <tr><td colspan="6">{t('god.empty')}</td></tr>
+            {/each}
+          </tbody>
+        </table>
       {:else if !loadError}
         <p class="center">{t('god.loading')}</p>
       {/if}
     </main>
     {#if drawer}<button type="button" class="scrim-god" aria-label={t('god.close')} onclick={() => (drawer = false)}></button>{/if}
     <nav class:open={drawer}>
-      {#each SECTIONS as s (s)}
+      {#each navSections as s (s)}
         <a href="#/{s}" class:on={section === s}>{t(`god.nav.${s}`)}</a>
       {/each}
       <button type="button" class="logout" onclick={logout}>{t('god.logout')}</button>
@@ -717,5 +812,11 @@
   .token-once { border: 2px solid var(--cyan); background: var(--hud); border-radius: 12px; padding: 12px; margin: 0 0 16px; display: grid; gap: 8px; }
   .token-once code { word-break: break-all; color: var(--cyan); }
   .sa-create { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 0 0 16px; }
+
+
+  .login .or, .login .hint { font-size: 0.9em; text-align: center; }
+  .login .account { background: var(--chip); border-color: var(--success, var(--cyan)); color: var(--foam); }
+  .role-pill { margin-left: auto; margin-right: 8px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--cyan); font-size: 0.75em; letter-spacing: 0.04em; }
+  .bootstrap { background: var(--hud); border: 1px solid var(--cyan); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }
 
 </style>

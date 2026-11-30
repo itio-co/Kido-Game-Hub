@@ -155,7 +155,7 @@ async function openSheet(page) {
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a god player');
   assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a god player');
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1);
-  assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 0, 'a god player has no Admin item');
+  assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'a god player is offered the Admin page');
   await shot(page, 'wish-1b-god-player-menu.png');
   await ctx.close();
 }

@@ -175,7 +175,7 @@ const FAB = '[data-testid="god-float"]';
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1, 'Inspect is offered');
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a god player');
   assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a god player');
-  assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 0, 'the admin page needs the password, so a god player is not offered it');
+  assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'a god player is offered the Admin page');
   await shot(page, 'fab-god-player.png');
   await page.locator('[data-testid="god-float-inspect"]').click();
   await page.locator('[data-testid="god-inspect-share"]').click();

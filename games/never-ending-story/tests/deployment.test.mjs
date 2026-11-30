@@ -18,7 +18,7 @@ const html='<html><head><script src="./assets/main.js"></script></head><body>tes
 const kv={ async getWithMetadata(key) { return {value: ['/index.html','/god.html'].includes(key) ? new TextEncoder().encode(html).buffer : null,metadata:{ct:'text/html',h:'test'}}; } };
 const req=(base,path,init)=>new Request('https://games.itio.space'+base+path,init);
 for(const base of ['/never','/never/dev','/dev/never']){
- const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}}};
+ const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}},async all(){return {results:[]}}};
  const env={APP_BASE:base,ASSETS_KV:kv,DB:{prepare(){return statement}},GOD_ADMIN_PASSWORD:'test-only-password'};
  assert.equal((await worker.fetch(req(base,''),env)).headers.get('location'),'https://games.itio.space'+base+'/');
  const game=await worker.fetch(req(base,'/'),env);assert.equal(game.status,200);assert.match(await game.text(),new RegExp(`content="${base}"`));
