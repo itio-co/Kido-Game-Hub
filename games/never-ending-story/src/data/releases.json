@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.7.8",
+      "date": "2026-11-30",
+      "title": {
+        "en": "God menu stays on screen, grandma share card, keyboard-safe join dialog, version and release notes in Settings",
+        "th": "เมนู god ไม่หลุดจอ ภาพแชร์เชียร์กับย่า กล่องรหัสหนีคีย์บอร์ด และดูเวอร์ชันกับบันทึกการปล่อยในหน้าตั้งค่า"
+      },
+      "body": {
+        "en": "The god floating menu now stays inside the screen and no longer triggers pull-to-refresh while dragging. Shared links show a new preview card with the kid and grandma cheering. When joining a challenge room, the code dialog moves above the on-screen keyboard. Settings shows the game version at the bottom; tap it to read the release notes in game.",
+        "th": "เมนู god แบบลอยจะอยู่ในจอเสมอ และลากแล้วไม่ทำให้หน้ารีเฟรช ลิงก์ที่แชร์มีภาพตัวอย่างใหม่เป็นเด็กกับย่าเชียร์กัน ตอนใส่รหัสเข้าห้องแข่งขัน กล่องจะเลื่อนขึ้นเหนือคีย์บอร์ด และหน้าตั้งค่ามีเลขเวอร์ชันอยู่ล่างสุด กดเพื่ออ่านบันทึกการปล่อยในเกมได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.8"
+    },
+    {
       "version": "0.7.7",
       "date": "2026-11-30",
       "title": {
