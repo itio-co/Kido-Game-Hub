@@ -338,7 +338,7 @@
         >
           <defs>
             <filter id="jig-shadow-{clipId}" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="1.2" dy="2.2" stdDeviation="1.4" flood-color="#2a1608" flood-opacity="0.45" />
+              <feDropShadow dx="1.2" dy="2.2" stdDeviation="1.4" flood-color="var(--text)" flood-opacity="0.45" />
             </filter>
             <clipPath id={clipId}><path d={d} /></clipPath>
           </defs>
@@ -369,11 +369,10 @@
     width: 100%;
     touch-action: none;
     overflow: hidden;
-    background:
-      radial-gradient(circle at 30% 20%, rgba(255, 236, 200, 0.16), transparent 50%),
-      linear-gradient(180deg, #3d2a1c, #2a1b12 70%);
+    background: radial-gradient(circle at 30% 20%, var(--surface), transparent 50%),
+      linear-gradient(180deg, var(--surface), var(--surface) 70%);
     border-radius: 14px;
-    box-shadow: inset 0 0 0 2px #7a5230;
+    box-shadow: inset 0 0 0 2px var(--scrim);
   }
   .frame {
     position: absolute;
@@ -386,10 +385,10 @@
     height: auto;
     aspect-ratio: var(--aspect, 0.75);
     transform: translateX(-50%);
-    background: #efe2c8;
-    border: 10px solid #6b4328;
+    background: var(--surface);
+    border: 10px solid var(--border);
     border-radius: 8px;
-    box-shadow: 0 6px 0 #3a2414, inset 0 0 0 2px #c9a36a;
+    box-shadow: 0 6px 0 var(--scrim), inset 0 0 0 2px var(--scrim);
     box-sizing: border-box;
   }
   .ghost {
@@ -402,7 +401,7 @@
   .slot {
     position: absolute;
     box-sizing: border-box;
-    border: 1px dashed rgba(80, 50, 20, 0.28);
+    border: 1px dashed var(--text-muted);
     pointer-events: none;
   }
   .slot.filled { border-color: transparent; }
@@ -415,15 +414,15 @@
   }
   .piece.dragging { cursor: grabbing; }
   .piece.locked { cursor: default; pointer-events: none; }
-  .piece.sel:not(.locked) { filter: drop-shadow(0 0 6px #39e0ff); }
+  .piece.sel:not(.locked) { filter: drop-shadow(0 0 6px var(--accent)); }
   .piece svg { display: block; overflow: visible; pointer-events: none; }
   .wood {
-    stroke: #3b2414;
+    stroke: var(--border);
     stroke-width: 2.4;
     stroke-linejoin: round;
   }
   .edge {
-    stroke: rgba(255, 232, 196, 0.55);
+    stroke: var(--text-muted);
     stroke-width: 1;
     stroke-linejoin: round;
   }

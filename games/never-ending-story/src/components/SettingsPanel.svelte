@@ -234,13 +234,13 @@
     min-height: 36px;
     border-radius: 999px;
     border: 1px solid var(--cyan);
-    background: #123246;
-    color: #eaf6ff;
+    background: var(--surface-2);
+    color: var(--text);
     font-weight: 800;
     letter-spacing: 0.06em;
     padding: 6px 12px;
   }
-  .god.on { background: #ffcf4a; color: #3a2a00; }
+  .god.on { background: var(--accent); color: var(--accent-ink); }
   .name { margin: 0 0 14px; }
   .name p { margin: 0 0 6px; }
   .name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -253,13 +253,13 @@
     padding: 10px 12px;
     border-radius: 12px;
     border: 2px solid var(--cyan);
-    background: var(--paper, #0b1622);
-    color: var(--ink, #fff);
+    background: var(--paper, var(--surface-2));
+    color: var(--ink, var(--text));
   }
   .name small { display: block; margin: 6px 0 8px; opacity: 0.8; }
-  .name small.bad { color: #ff9a9a; opacity: 1; }
-  .name small.ok { color: #9dffc3; opacity: 1; }
-  .name .save { background: var(--cyan); color: #06212f; font-weight: 800; }
+  .name small.bad { color: var(--danger); opacity: 1; }
+  .name small.ok { color: var(--brand-line-ok); opacity: 1; }
+  .name .save { background: var(--cyan); color: var(--accent-ink); font-weight: 800; }
   .name .save:disabled { opacity: 0.5; }
   .share-priv { margin: 0 0 14px; }
   .join-room {
@@ -267,9 +267,9 @@
     width: 100%;
     min-height: 44px;
     border-radius: 999px;
-    border: 2px solid var(--line, #39e0ff);
+    border: 2px solid var(--line, var(--border));
     background: transparent;
-    color: var(--ink, #39e0ff);
+    color: var(--ink, var(--accent));
     font: inherit;
     font-weight: 800;
   }
@@ -287,7 +287,7 @@
     min-height: 44px;
     border: 0;
     background: transparent;
-    color: var(--ink, #b7d7e8);
+    color: var(--ink);
     opacity: 0.8;
     font: inherit;
     font-size: 0.9em;

@@ -97,7 +97,7 @@
     position: absolute;
     inset: 0;
     z-index: 40;
-    background: rgba(0, 0, 0, 0.62);
+    background: var(--scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -110,12 +110,12 @@
     width: 100%;
     max-width: 320px;
     margin: 0;
-    background: #06212f;
-    border: 2px solid #39e0ff;
+    background: var(--surface);
+    border: 2px solid var(--border);
     border-radius: 16px;
     padding: 16px 16px 18px;
-    color: #eaf6ff;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    color: var(--text);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--scrim) 80%, transparent);
     outline: none;
   }
   .leave-card h2 { margin: 0 0 8px; font-size: calc(var(--fs) + 2px); }
@@ -125,10 +125,10 @@
     min-height: 44px;
     width: 100%;
     border-radius: 10px;
-    border: 1px solid #39e0ff;
+    border: 1px solid var(--border);
     font-weight: 700;
     padding: 8px 14px;
   }
-  .stay { background: #0d4a66; color: #fff; }
-  .leave { background: #8B1E4F; color: #fff; border-color: #ffb3c9; }
+  .stay { background: var(--chip); color: var(--text); }
+  .leave { background: var(--danger); color: var(--text); border-color: var(--danger); }
 </style>

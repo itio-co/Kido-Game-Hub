@@ -72,39 +72,39 @@
     overflow: auto;
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
     box-sizing: border-box;
-    background: #06212f;
-    color: #eaf6ff;
+    background: var(--surface);
+    color: var(--text);
   }
   .hero { text-align: center; }
-  .kicker { margin: 8px 0 0; letter-spacing: 0.14em; text-transform: uppercase; color: #39e0ff; font-weight: 800; font-size: 0.8rem; }
+  .kicker { margin: 8px 0 0; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); font-weight: 800; font-size: 0.8rem; }
   h1 { margin: 8px 0 0; font-size: 1.6rem; }
-  .score { margin: 8px 0 0; font-size: 3rem; font-weight: 800; color: #ffcf4a; line-height: 1; }
-  .meta, .did, .fine { color: #9ad8ea; }
+  .score { margin: 8px 0 0; font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .meta, .did, .fine { color: var(--text); }
   .did { margin: 12px 0; font-size: 1.05rem; }
   .code {
     display: inline-block;
     margin: 0 0 10px;
     padding: 4px 12px;
-    border: 1px solid #ffcf4a;
+    border: 1px solid var(--accent);
     border-radius: 999px;
-    color: #ffcf4a;
+    color: var(--accent);
     font-weight: 800;
     letter-spacing: 0.14em;
     font-size: 1.05rem;
   }
   .chips { display: flex; justify-content: center; gap: 8px; margin: 0 0 14px; }
-  .chip { border: 1px solid #39e0ff; border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; color: #39e0ff; }
+  .chip { border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; color: var(--text); }
   .play {
     width: 100%; max-width: 360px; min-height: 48px;
     border: 0; border-radius: 999px;
-    background: #39e0ff; color: #06212f;
+    background: var(--surface); color: var(--text);
     font: inherit; font-weight: 800; font-size: 1.1rem;
   }
   .ghost {
     display: block; width: 100%; max-width: 360px; margin: 14px auto 0;
     min-height: 44px; border-radius: 999px;
-    border: 2px solid #0d4a66; background: transparent; color: #eaf6ff;
+    border: 2px solid var(--border); background: transparent; color: var(--text);
     font: inherit;
   }
-  .err { color: #ff9a9a; }
+  .err { color: var(--danger); }
 </style>

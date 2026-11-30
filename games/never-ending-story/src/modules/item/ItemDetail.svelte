@@ -56,8 +56,8 @@
     height: 36px;
     border-radius: 50%;
     border: 0;
-    background: #fff;
-    color: #333;
+    background: var(--surface-2);
+    color: var(--text);
     font-size: 18px;
   }
 </style>

@@ -2,6 +2,7 @@ import type { PuzzleKey } from './types';
 import { CROSS_KEYS, type CrossState } from '../crossword';
 import { startPracticeJig, type JigState } from '../jigsaw';
 import type { SlideState } from '../slide';
+import { palette } from '../theme/palette.ts';
 
 // Puzzle rules live in their minigame modules; re-exported here for the event session.
 export * from '../crossword';
@@ -49,20 +50,20 @@ export const LEVEL_COUNT = 14;
 export const LEVEL_THEME: Record<PuzzleKey, { name: string; bg: string; path: string; icon: string }> = {
   cross: {
     name: 'ครอสเวิร์ด',
-    bg: 'repeating-linear-gradient(0deg,#f7f3e6 0 27px,#b9d3e8 27px 28px)',
-    path: '#2b4a6b',
+    bg: palette.eventPuzzle.crossBg,
+    path: palette.eventPuzzle.pathA,
     icon: '📰',
   },
   jig: {
     name: 'จิ๊กซอว์',
-    bg: 'radial-gradient(circle at 30% 20%,#f3e7c9,#d9c39a)',
-    path: '#7a5a2e',
+    bg: palette.eventPuzzle.jigBg,
+    path: palette.eventPuzzle.pathB,
     icon: '🗺',
   },
   slide: {
     name: 'เลื่อนบล็อก',
-    bg: 'repeating-linear-gradient(90deg,#a8743f 0 46px,#9a6836 46px 92px)',
-    path: '#3b2412',
+    bg: palette.eventPuzzle.slideBg,
+    path: palette.eventPuzzle.pathC,
     icon: '🧩',
   },
 };

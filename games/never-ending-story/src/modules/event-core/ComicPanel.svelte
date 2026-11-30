@@ -155,7 +155,7 @@
   .cs {
     position: absolute;
     inset: 0;
-    background: #000;
+    background: var(--surface);
     overflow: hidden;
     touch-action: pan-y;
     user-select: none;
@@ -175,15 +175,15 @@
   .cap {
     box-sizing: border-box;
     margin: 0;
-    background: #fff6dc;
-    color: #3a2a10;
+    background: var(--surface);
+    color: var(--text);
     border-radius: 10px;
     /* Same inner padding as the speech bubbles (10×12 at the design size). */
     padding: 10px 12px;
     font-size: var(--fs);
     line-height: 1.45;
     text-align: left;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 64%, transparent);
   }
   .stage {
     flex: 1 1 auto;
@@ -209,8 +209,8 @@
     z-index: 3;
     box-sizing: border-box;
     pointer-events: none;
-    border: 2px solid #ff3b5c;
-    background: rgba(255, 59, 92, 0.28);
+    border: 2px solid var(--border);
+    background: var(--surface);
   }
   /* Inset the bubble layer from the art frame (>= 10px, a little more on a wider art box). */
   .lines { position: absolute; inset: max(10px, 3cqw); z-index: 2; pointer-events: none; }
@@ -223,8 +223,8 @@
     left: min(var(--x), calc(100% - var(--w)));
     top: var(--y);
     max-width: min(var(--w), 100%);
-    background: #fff;
-    color: #2b2233;
+    background: var(--surface-2);
+    color: var(--text);
     border-radius: 16px;
     /* Same 10×12 rhythm as the caption, with a floor so small art never jams the text against the border.
        Use a unitless coefficient times cqw — `10px * 100cqw` is an invalid length×length product and
@@ -235,17 +235,17 @@
     font-size: clamp(12px, calc(var(--fs) * (100cqw / 390px)), var(--fs));
     line-height: 1.4;
     text-align: left;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 64%, transparent);
   }
-  .bub b { display: block; font-size: var(--fs-sm); font-size: clamp(10px, calc(var(--fs-sm) * (100cqw / 390px)), var(--fs-sm)); color: #b0567a; }
+  .bub b { display: block; font-size: var(--fs-sm); font-size: clamp(10px, calc(var(--fs-sm) * (100cqw / 390px)), var(--fs-sm)); color: var(--text); }
   .bub .txt { display: block; }
   /* Bottom bar: the dots, the tap hint and the actions; keeps clear of the app's round back button
      at the bottom-left (12px + 64px). */
   .foot { flex: 0 0 auto; z-index: 3; padding: 0 4% calc(14px + env(safe-area-inset-bottom)); pointer-events: none; }
   .bar { min-height: 64px; display: flex; align-items: center; gap: 10px; padding-left: 76px; }
   .dots { display: flex; gap: 8px; flex: 0 0 auto; }
-  .dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
-  .dots i.on { background: #fff; }
-  .tapnext { flex: 1 1 auto; min-width: 0; color: #fff; font-size: var(--fs-sm); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); text-align: right; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--foam) 40%, transparent); }
+  .dots i.on { background: var(--surface-2); }
+  .tapnext { flex: 1 1 auto; min-width: 0; color: var(--text); font-size: var(--fs-sm); text-shadow: 0 1px 3px var(--scrim); text-align: right; }
   .actions { flex: 0 0 auto; pointer-events: auto; }
 </style>

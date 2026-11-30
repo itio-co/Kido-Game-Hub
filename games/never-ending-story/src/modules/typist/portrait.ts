@@ -1,6 +1,7 @@
 /** Local author-portrait catalog (free-licensed stills) plus a faceless silhouette fallback. */
 import { imageUrl } from '../../lib/imageUrl.ts';
 import catalog from './portraits/catalog.json' with { type: 'json' };
+import { palette } from '../theme/palette.ts';
 
 export type PortraitEntry = {
   author: string;
@@ -49,9 +50,9 @@ export function initialsOf(author: string): string {
 
 export type SilhouetteStyle = { hair: string; shirt: string; skin: string; hairStyle: 0 | 1 | 2 | 3 };
 
-const HAIR_COLORS = ['#1c1612', '#3a2415', '#6a3b1a', '#c4a15a', '#4a4a4a', '#d8c7a2'];
-const SHIRTS = ['#2c4a6e', '#6b2d3c', '#2d5a45', '#5a3d7a', '#8a4b1f', '#1f4f6b'];
-const SKIN = ['#e2b896', '#c48a62', '#8d5a3b', '#f0c9a0'];
+const HAIR_COLORS = palette.typistPortrait.hair;
+const SHIRTS = palette.typistPortrait.shirts;
+const SKIN = palette.typistPortrait.skin;
 
 function hash(s: string): number {
   let h = 2166136261;

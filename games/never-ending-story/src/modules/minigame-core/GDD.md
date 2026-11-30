@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | minigame-core |
-| เวอร์ชัน | 1.7.3 |
+| เวอร์ชัน | 1.7.4 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 

@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findAsset } from './showcaseAssets';
 import { applyToCamera, camFromMatched } from './editor/cameraMatch';
+import { palette } from '../modules/theme/palette.ts';
 
 export type NightstandStage = { dispose: () => void };
 export type NightstandVariant = 'lowpoly' | 'master';
 
 /** Cream wall sampled to the crop's background. */
-const WALL = '#f0c9a0';
+const WALL = palette.nightstand.wood;
 
 const NIGHTSTAND = findAsset('player-room/nightstand')!;
 
@@ -38,8 +39,8 @@ export function mountNightstandStage(
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
   // Warm key from the upper left (same direction as the Blender preview sun), warm ambient fill.
-  scene.add(new THREE.HemisphereLight('#ffe6cc', '#7a4a2a', 1.15));
-  const sun = new THREE.DirectionalLight('#ffdcb4', 3.1);
+  scene.add(new THREE.HemisphereLight(palette.nightstand.hemiSky, palette.nightstand.hemiGround, 1.15));
+  const sun = new THREE.DirectionalLight(palette.nightstand.sun, 3.1);
   sun.position.set(-1.3, 1.9, 0.7);
   scene.add(sun);
 
@@ -58,24 +59,24 @@ export function mountNightstandStage(
   const wall = add(new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshBasicMaterial({ color: WALL })));
   wall.position.set(0, 1.2, -0.3);
   const skirt = add(
-    new THREE.Mesh(new THREE.BoxGeometry(6, 0.085, 0.04), new THREE.MeshBasicMaterial({ color: '#e8c4a2' })),
+    new THREE.Mesh(new THREE.BoxGeometry(6, 0.085, 0.04), new THREE.MeshBasicMaterial({ color: palette.nightstand.a })),
   );
   skirt.position.set(0, 0.042, -0.28);
   const skirtLine = add(
-    new THREE.Mesh(new THREE.BoxGeometry(6, 0.012, 0.05), new THREE.MeshBasicMaterial({ color: '#d7b08a' })),
+    new THREE.Mesh(new THREE.BoxGeometry(6, 0.012, 0.05), new THREE.MeshBasicMaterial({ color: palette.nightstand.b })),
   );
   skirtLine.position.set(0, 0.09, -0.275);
-  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: '#3f2410' })));
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: palette.nightstand.c })));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.02;
-  const plankTones = ['#6b3a1c', '#7a4522', '#5a3016', '#8a4e28', '#623616', '#734222'];
+  const plankTones = [palette.nightstand.d, palette.nightstand.e, palette.nightstand.f, palette.nightstand.g, palette.nightstand.h, palette.nightstand.i];
   const plankD = 0.072;
   const plankGap = 0.006;
   for (let i = 0; i < 40; i += 1) {
     const plank = add(
       new THREE.Mesh(
         new THREE.BoxGeometry(6, 0.02, plankD),
-        new THREE.MeshBasicMaterial({ color: plankTones[i % plankTones.length] ?? '#5c3016' }),
+        new THREE.MeshBasicMaterial({ color: plankTones[i % plankTones.length] ?? palette.nightstand.j }),
       ),
     );
     plank.position.set(0, -0.01, -0.26 + i * (plankD + plankGap));
@@ -88,9 +89,9 @@ export function mountNightstandStage(
   const shadowCtx = shadowCanvas.getContext('2d');
   if (shadowCtx) {
     const shade = shadowCtx.createRadialGradient(64, 64, 10, 64, 64, 62);
-    shade.addColorStop(0, 'rgba(28,14,6,0.62)');
-    shade.addColorStop(0.55, 'rgba(28,14,6,0.28)');
-    shade.addColorStop(1, 'rgba(28,14,6,0)');
+    shade.addColorStop(0, palette.nightstand.shadow);
+    shade.addColorStop(0.55, palette.nightstand.shadowSoft);
+    shade.addColorStop(1, palette.nightstand.shadowClear);
     shadowCtx.fillStyle = shade;
     shadowCtx.fillRect(0, 0, 128, 128);
   }

@@ -10,6 +10,7 @@ import { applyToCamera, camFromMatched, type ViewRect } from './cameraMatch';
 import { recoveryDepth } from './viewFrame';
 import { placementInImage, placementProblem, placedPart, placedPoint, clipForHistoryStep, type BringHistory, type BringProblem } from './bringToImage';
 import type { Box2 } from './viewFrame';
+import { palette } from '../../modules/theme/palette.ts';
 import {
   SNAP_KINDS,
   ZERO,
@@ -131,21 +132,21 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 40);
-  scene.add(new THREE.HemisphereLight('#ffe6cc', '#7a4a2a', 1.15));
-  const sun = new THREE.DirectionalLight('#ffdcb4', 3.1);
+  scene.add(new THREE.HemisphereLight(palette.editor.hemiSky, palette.editor.hemiGround, 1.15));
+  const sun = new THREE.DirectionalLight(palette.editor.sun, 3.1);
   sun.position.set(-1.3, 1.9, 0.7);
   scene.add(sun);
-  const grid = new THREE.GridHelper(2, 20, '#5f7f99', '#3a4f62');
+  const grid = new THREE.GridHelper(2, 20, palette.editor.gridMajor, palette.editor.gridMinor);
   scene.add(grid);
 
   const holder = new THREE.Group();
   scene.add(holder);
-  const box = new THREE.BoxHelper(new THREE.Object3D(), '#ffe14d');
+  const box = new THREE.BoxHelper(new THREE.Object3D(), palette.editor.box);
   (box.material as THREE.LineBasicMaterial).depthTest = false;
   box.renderOrder = 10;
   box.visible = false;
   scene.add(box);
-  const wholeBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#ffe14d'));
+  const wholeBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(palette.editor.box));
   (wholeBox.material as THREE.LineBasicMaterial).depthTest = false;
   wholeBox.renderOrder = 10; wholeBox.visible = false; scene.add(wholeBox);
 
@@ -159,9 +160,9 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
   scene.add(gizmoHelper);
 
   // Display modes for camera matching
-  const wireMat = new THREE.MeshBasicMaterial({ color: '#39f3ff', wireframe: true });
+  const wireMat = new THREE.MeshBasicMaterial({ color: palette.editor.wire, wireframe: true });
   const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  const edgeMat = new THREE.LineBasicMaterial({ color: '#39f3ff' });
+  const edgeMat = new THREE.LineBasicMaterial({ color: palette.editor.wire });
   const edgesGroup = new THREE.Group();
   edgesGroup.visible = false;
   scene.add(edgesGroup);
@@ -355,7 +356,7 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
       view = 'orbit';
       orbit.enabled = true;
       grid.visible = true;
-      scene.background = new THREE.Color('#22303d');
+      scene.background = new THREE.Color(palette.editor.background);
       setOrbitCamera();
     }
     render();
@@ -588,7 +589,7 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
   let altDown = false;
   let lastPointer = 'mouse';
   let drag: { start: THREE.Vector3; world: Float32Array; screen: Float32Array; kinds: Uint8Array } | null = null;
-  const SNAP_COLORS: Record<SnapKind, string> = { vertex: '#ff4fd8', edge: '#39f3ff', face: '#7dff6a', bbox: '#ffe14d', grid: '#ffffff' };
+  const SNAP_COLORS: Record<SnapKind, string> = { vertex: palette.editor.snapVertex, edge: palette.editor.snapEdge, face: palette.editor.snapFace, bbox: palette.editor.snapBbox, grid: palette.editor.snapGrid };
   const marker = new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
     new THREE.PointsMaterial({ size: 30, sizeAttenuation: false, depthTest: false, transparent: true, map: ringTexture() }),
@@ -604,14 +605,14 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
     const g = c.getContext('2d');
     if (!g) return null;
     g.lineWidth = 9;
-    g.strokeStyle = '#000';
+    g.strokeStyle = palette.shade;
     g.beginPath();
     g.arc(32, 32, 24, 0, Math.PI * 2);
     g.stroke();
     g.lineWidth = 5;
-    g.strokeStyle = '#fff';
+    g.strokeStyle = palette.foam;
     g.stroke();
-    g.fillStyle = '#fff';
+    g.fillStyle = palette.foam;
     g.beginPath();
     g.arc(32, 32, 5, 0, Math.PI * 2);
     g.fill();
@@ -866,7 +867,7 @@ export function createModelEditor(canvas: HTMLCanvasElement, onChange: (snap: Ed
   function baseColor(base: Base): string {
     const first = base.materials.values().next().value;
     const mat = (Array.isArray(first) ? first[0] : first) as THREE.MeshStandardMaterial | undefined;
-    return mat?.color ? `#${mat.color.getHexString()}` : '#ffffff';
+    return mat?.color ? `#${mat.color.getHexString()}` : palette.editor.snapGrid;
   }
 
   // ---------- picking ----------

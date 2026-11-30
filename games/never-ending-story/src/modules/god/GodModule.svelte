@@ -191,33 +191,33 @@
 <style>
   .title { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
-  .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; border: 1px solid var(--cyan); color: #fff; }
-  .chip.on { background: var(--cyan); color: #06212f; }
+  .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; border: 1px solid var(--cyan); color: var(--foam); }
+  .chip.on { background: var(--cyan); color: var(--text); }
   .gback { display: inline-block; margin-bottom: 6px; color: var(--cyan); }
-  .bad { color: #ff9a9a; }
-  .tag.kind { font-size: 0.75em; padding: 1px 8px; border-radius: 6px; background: #12324a; color: var(--cyan); }
+  .bad { color: var(--danger); }
+  .tag.kind { font-size: 0.75em; padding: 1px 8px; border-radius: 6px; background: var(--chip); color: var(--cyan); }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px; }
-  .card { background: #111e2c; border: 1px solid #234; border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
+  .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
   .card strong { color: var(--cyan); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }
   dt { opacity: 0.7; }
   dd { margin: 0; word-break: break-word; }
   table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #1f2d3c; vertical-align: top; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
   a { color: var(--cyan); }
-  button.danger { background: #5a1620; border: 1px solid #ff6b7a; color: #fff; border-radius: 8px; padding: 4px 8px; }
+  button.danger { background: var(--danger); border: 1px solid var(--danger); color: var(--foam); border-radius: 8px; padding: 4px 8px; }
   .note { opacity: 0.7; font-size: 0.9em; }
-  .gdd { background: #0f1a27; border: 1px solid #234; border-radius: 12px; padding: 4px 18px 16px; line-height: 1.6; max-width: 900px; }
+  .gdd { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 18px 16px; line-height: 1.6; max-width: 900px; }
   .gdd :global(h2) { font-size: 1.3em; color: var(--cyan); }
   .gdd :global(h3) { font-size: 1.1em; margin-top: 18px; }
   .gdd :global(table) { margin: 8px 0; }
-  .gdd :global(code) { background: #0b1622; padding: 1px 5px; border-radius: 4px; }
-  .gdd :global(pre) { background: #0b1622; padding: 10px; border-radius: 8px; overflow: auto; overscroll-behavior-y: contain; }
+  .gdd :global(code) { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  .gdd :global(pre) { background: var(--surface-2); padding: 10px; border-radius: 8px; overflow: auto; overscroll-behavior-y: contain; }
   .gdd :global(blockquote) { border-left: 3px solid var(--cyan); margin: 8px 0; padding-left: 10px; opacity: 0.85; }
   .cast { display: grid; gap: 14px; }
-  .castcard { background: #0f1a27; border: 1px solid #234; border-radius: 12px; padding: 12px; }
-  .castcard img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 8px; background: #000; }
-  .castcard pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1622; padding: 8px; border-radius: 8px; font-size: 0.82em; }
+  .castcard { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .castcard img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 8px; background: var(--shade); }
+  .castcard pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 8px; border-radius: 8px; font-size: 0.82em; }
   .castcard h3, .castcard h4 { margin: 10px 0 4px; }
   @media (max-width: 760px) { table { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; } .gdd { padding: 4px 10px 12px; } }
 </style>

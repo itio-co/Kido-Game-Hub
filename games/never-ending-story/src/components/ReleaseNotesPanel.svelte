@@ -57,7 +57,7 @@
     z-index: 3;
     display: flex;
     flex-direction: column;
-    background: var(--sheet, #06212f);
+    background: var(--sheet, var(--surface));
     color: var(--ink, inherit);
     border-radius: inherit;
     padding: 14px 14px 16px;
@@ -77,7 +77,7 @@
   .item {
     margin: 0 0 14px;
     padding: 0 0 14px;
-    border-bottom: 1px solid color-mix(in srgb, var(--line, #39e0ff) 25%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--line, var(--border)) 25%, transparent);
   }
   .item:last-child { margin-bottom: 0; padding-bottom: 4px; border-bottom: 0; }
   .meta {
@@ -92,7 +92,7 @@
   .title { margin: 0 0 6px; font-weight: 700; line-height: 1.4; }
   .body { margin: 0 0 8px; line-height: 1.5; opacity: 0.92; }
   .github {
-    color: var(--line, #39e0ff);
+    color: var(--line, var(--accent));
     font-weight: 700;
     text-decoration: none;
   }

@@ -100,19 +100,19 @@
 </div>
 
 <style>
-  .photo { position: absolute; inset: 0; background: #1c2430; }
+  .photo { position: absolute; inset: 0; background: var(--surface); }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  img.contain { object-fit: contain; background: #efe6d2; }
+  img.contain { object-fit: contain; background: var(--surface-2); }
   .layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
   .hit { fill: transparent; cursor: pointer; }
-  .dot { fill: var(--spot, #bff6ff); pointer-events: none; }
-  .done .dot { fill: var(--spot-done, #9aa); }
-  .hint .dot { fill: #ffe066; transform-box: fill-box; transform-origin: center; transform: scale(1.8); }
+  .dot { fill: var(--spot, var(--accent)); pointer-events: none; }
+  .done .dot { fill: var(--spot-done); }
+  .hint .dot { fill: var(--accent); transform-box: fill-box; transform-origin: center; transform: scale(1.8); }
   .lock { pointer-events: none; }
-  .floors { position: absolute; z-index: 3; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 0; border: 2px solid var(--line, #39e0ff); border-radius: 999px; overflow: hidden; background: var(--hud, rgba(6, 30, 48, 0.9)); color: var(--ink, #cfe9f5); }
+  .floors { position: absolute; z-index: 3; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 0; border: 2px solid var(--line, var(--border)); border-radius: 999px; overflow: hidden; background: var(--hud); color: var(--ink); }
   .floors button { border: 0; background: transparent; color: inherit; font-weight: 700; font-size: var(--fs-sm, 15px); padding: 6px 18px; min-width: 76px; }
-  .floors button.on { background: var(--accent, #39e0ff); color: var(--accent-ink, #06212f); }
+  .floors button.on { background: var(--accent, var(--accent)); color: var(--accent-ink, var(--accent-ink)); }
   .lbl { pointer-events: none; }
-  .lbl rect { fill: var(--pill, rgba(6, 30, 48, 0.94)); stroke: var(--line, #39e0ff); stroke-width: 3; }
-  .lbl text { fill: var(--pill-ink, #eaf6ff); font-family: "Noto Sans Thai", "Noto Sans", sans-serif; font-weight: 700; }
+  .lbl rect { fill: var(--pill, var(--surface)); stroke: var(--line, var(--border)); stroke-width: 3; }
+  .lbl text { fill: var(--pill-ink, var(--surface-2)); font-family: "Noto Sans Thai", "Noto Sans", sans-serif; font-weight: 700; }
 </style>

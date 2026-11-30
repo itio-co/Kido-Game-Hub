@@ -2,7 +2,7 @@
   "id": "piano",
   "name": "Piano",
   "kind": "minigame",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Piano minigame: landscape on-screen keyboard whose octave count follows screen width (finger-sized white keys, shift within C2–C6), two-hand physical keyboard, chords, synthesized Web Audio tones, falling-note songs with easy/normal/hard, combo, stars and local bests, plus free play. Declares a minigame-core compatibility profile (landscape + orientation lock). Gameplay params are versioned in ruleset.json.",
   "entry": "src/modules/piano/index.ts",
   "publicEntries": [

@@ -43,7 +43,7 @@
     border-radius: var(--radius-pill, 999px);
     border: 2px solid var(--line, var(--cyan));
     background: var(--accent, var(--cyan));
-    color: var(--accent-ink, #06212f);
+    color: var(--accent-ink, var(--accent-ink));
     font: inherit;
     font-weight: 800;
   }

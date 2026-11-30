@@ -36,8 +36,8 @@
     font-size: 11px;
     font-weight: 700;
     line-height: 1.2;
-    color: rgba(255, 255, 255, 0.9);
-    background: rgba(0, 0, 0, 0.45);
+    color: var(--typist-on-photo-glow);
+    background: color-mix(in srgb, var(--scrim) 80%, transparent);
     padding: 2px 6px;
     border-radius: 8px;
     border: 0;

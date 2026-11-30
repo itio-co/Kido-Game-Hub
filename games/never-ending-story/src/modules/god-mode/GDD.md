@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.3.1 |
+| เวอร์ชัน | 1.3.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `src/modules/god/GDD.md` |
 

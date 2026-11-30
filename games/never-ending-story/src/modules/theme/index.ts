@@ -4,3 +4,5 @@ export { declaredEventTheme, isEventSurface, resolveTheme, type ThemeResolveInpu
 export { setPlayerTheme } from './prefs.ts';
 export { default as ThemePicker } from './ThemePicker.svelte';
 export { default as ThemeSheet } from './ThemeSheet.svelte';
+export { palette } from './palette.ts';
+export { cssToken } from './cssToken.ts';

@@ -62,17 +62,17 @@
 </div>
 
 <style>
-  .prologue { position: absolute; inset: 0; z-index: 20; background: #000; }
-  .skip { position: absolute; z-index: 6; bottom: 16px; background: rgba(0, 0, 0, 0.55); color: #fff; border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; }
+  .prologue { position: absolute; inset: 0; z-index: 20; background: var(--surface); }
+  .skip { position: absolute; z-index: 6; bottom: 16px; background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; }
   .skip { right: 12px; top: 16px; bottom: auto; }
-  .name { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: linear-gradient(#10141c, #1c2a3a); color: var(--ink); }
+  .name { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: linear-gradient(var(--surface), var(--surface)); color: var(--ink); }
   .name h1 { margin: 0; font-size: 1.5em; }
   .name p { margin: 0; line-height: 1.5; }
-  .name input { font: inherit; font-size: 1.2em; padding: 12px 14px; border-radius: 14px; border: 3px solid var(--cyan); background: #0b1622; color: #fff; }
+  .name input { font: inherit; font-size: 1.2em; padding: 12px 14px; border-radius: 14px; border: 3px solid var(--cyan); background: var(--surface-2); color: var(--text); }
   .name small { opacity: 0.8; }
-  .name small.bad { color: #ff9a9a; opacity: 1; }
+  .name small.bad { color: var(--danger); opacity: 1; }
   .name button { font: inherit; font-weight: 700; border-radius: 14px; padding: 12px; border: 2px solid var(--cyan); }
   .alt { background: transparent; color: var(--ink); }
-  .go { background: var(--cyan); color: #06212f; font-size: 1.1em; }
+  .go { background: var(--cyan); color: var(--accent-ink); font-size: 1.1em; }
   .go:disabled { opacity: 0.5; }
 </style>

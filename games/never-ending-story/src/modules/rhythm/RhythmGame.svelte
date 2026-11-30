@@ -469,11 +469,11 @@
 
 <style>
   .diffs { display: flex; gap: 8px; justify-content: center; margin: 10px 0 4px; }
-  .diff { flex: 1; border-radius: 999px; padding: 8px 6px; border: 1px solid #5fd3ff; background: transparent; color: #eaf6ff; font-weight: 700; }
-  .diff.on { background: #5fd3ff; color: #06212f; }
+  .diff { flex: 1; border-radius: 999px; padding: 8px 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; }
+  .diff.on { background: var(--accent); color: var(--accent-ink); }
   .chartline { text-align: center; font-size: 0.78em; opacity: 0.9; margin: 6px 0; overflow-wrap: anywhere; }
   .ghost.mini { padding: 3px 10px; font-size: 0.85em; }
-  .vs { text-align: center; font-weight: 700; color: #ffd34d; }
+  .vs { text-align: center; font-weight: 700; color: var(--accent); }
   .ver.ruleset { display: block; font-size: 0.72em; opacity: 0.85; word-break: break-all; }
   .sf {
     position: absolute;
@@ -481,11 +481,11 @@
     z-index: 9;
     height: 100dvh;
     max-height: 100dvh;
-    background-color: #15202b;
+    background-color: var(--surface);
     background-size: cover;
     background-position: center;
-    background-image: linear-gradient(rgba(10, 14, 20, 0.35), rgba(10, 14, 20, 0.55)), var(--kitchen);
-    color: #eaf6ff;
+    background-image: linear-gradient(var(--surface), var(--surface)), var(--kitchen);
+    color: var(--text);
     display: flex;
     flex-direction: column;
     padding: calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
@@ -507,9 +507,9 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    border: 2px solid #39e0ff;
-    background: rgba(6, 24, 40, 0.92);
-    color: #fff;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
     font-size: 22px;
     font-weight: 700;
     line-height: 1;
@@ -522,7 +522,7 @@
     place-items: center;
     font-variant-numeric: tabular-nums;
     font-weight: 800;
-    background: rgba(0, 0, 0, 0.45);
+    background: color-mix(in srgb, var(--scrim) 80%, transparent);
     border-radius: 10px;
   }
   .play {
@@ -536,10 +536,10 @@
   .meters { display: grid; gap: 6px; }
   .meter-label { display: flex; justify-content: space-between; font-size: var(--fs-sm); font-weight: 700; margin-bottom: 2px; }
   .num { font-variant-numeric: tabular-nums; }
-  .bar { position: relative; height: 14px; border-radius: 8px; background: #0a1822; border: 1px solid #39e0ff; overflow: hidden; }
-  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #39e0ff, #7dffb3); }
-  .bar.heat i { background: linear-gradient(90deg, #4db2ff, #ffcf4a, #ff5d73); }
-  .bar em { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.65); }
+  .bar { position: relative; height: 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--accent), var(--success)); }
+  .bar.heat i { background: linear-gradient(90deg, var(--surface), var(--accent), var(--danger)); }
+  .bar em { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--foam) 65%, transparent); }
   .meter.row { display: grid; grid-template-columns: auto auto 28px 1fr; gap: 8px; align-items: center; font-size: var(--fs-sm); font-weight: 700; }
   .combo { min-width: 28px; text-align: center; opacity: 0.9; }
   .sf-stage {
@@ -557,11 +557,11 @@
     font-size: calc(var(--fs) + 1px);
     text-align: center;
   }
-  .prompt.add { color: #7dffb3; }
+  .prompt.add { color: var(--success); }
   .msgslot {
     min-height: 1.3em;
     font-weight: 800;
-    color: #ffcf4a;
+    color: var(--accent);
     text-align: center;
   }
   .wok {
@@ -575,14 +575,14 @@
     flex: none;
     overflow: visible;
   }
-  .wok.flash :global(.pan) { box-shadow: 0 0 0 4px #ffcf4a, 0 14px 30px rgba(0, 0, 0, 0.55); }
-  .wok.due :global(.pan) { box-shadow: 0 0 0 4px #7dffb3, 0 14px 30px rgba(0, 0, 0, 0.55); }
+  .wok.flash :global(.pan) { box-shadow: 0 0 0 4px var(--accent), 0 14px 30px var(--scrim); }
+  .wok.due :global(.pan) { box-shadow: 0 0 0 4px var(--success), 0 14px 30px var(--scrim); }
   .ring {
     position: absolute;
     inset: 4%;
     border-radius: 50%;
-    border: 4px solid rgba(57, 224, 255, calc(0.1 + var(--glow) * 0.85));
-    box-shadow: 0 0 calc(8px + var(--glow) * 22px) rgba(57, 224, 255, calc(var(--glow) * 0.9));
+    border: 4px solid color-mix(in srgb, var(--accent) calc(10% + var(--glow) * 85%), transparent);
+    box-shadow: 0 0 calc(8px + var(--glow) * 22px) color-mix(in srgb, var(--accent) calc(var(--glow) * 90%), transparent);
     pointer-events: none;
     transition: border-color 40ms linear, box-shadow 40ms linear;
   }
@@ -598,19 +598,19 @@
     min-height: 64px;
     max-height: 64px;
     border-radius: 16px;
-    border: 2px solid #39e0ff;
-    background: #0d4a66;
-    color: #fff;
+    border: 2px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
     font-weight: 800;
     font-size: calc(var(--fs) + 2px);
   }
-  .stir { background: #ffcf4a !important; color: #3a2a00 !important; border-color: #ffcf4a !important; }
+  .stir { background: var(--accent) !important; color: var(--accent-ink) !important; border-color: var(--accent) !important; }
   .ing:disabled { opacity: 0.4; }
-  .ing.due { background: #39e0ff; color: #06212f; box-shadow: 0 0 0 3px rgba(57,224,255,0.35); }
+  .ing.due { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
   .panel {
     margin: auto 0;
-    background: #0d2a3c;
-    border: 2px solid #39e0ff;
+    background: var(--surface);
+    border: 2px solid var(--border);
     border-radius: 16px;
     padding: 18px;
     text-align: center;
@@ -623,8 +623,8 @@
     height: 52px;
     border: 0;
     border-radius: 12px;
-    background: #39e0ff;
-    color: #06212f;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-weight: 800;
     font-size: var(--fs);
   }
@@ -634,8 +634,8 @@
     margin-top: 8px;
     height: 48px;
     background: transparent;
-    border: 1px solid #39e0ff;
-    color: #fff;
+    border: 1px solid var(--border);
+    color: var(--text);
     border-radius: 12px;
     font-weight: 700;
   }

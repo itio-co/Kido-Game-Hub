@@ -61,14 +61,14 @@
 
 <style>
   .comparison { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
-  .line { position: absolute; top: 0; bottom: 0; left: clamp(1px, var(--split), calc(100% - 1px)); width: 2px; transform: translateX(-50%); background: #ffe14d; box-shadow: 0 0 3px #000a; }
-  .divider { position: absolute; top: 0; bottom: 0; left: clamp(0px, calc(var(--split) - 24px), calc(100% - 48px)); width: 48px; padding: 0; border: 0; background: transparent; color: #1b240c; cursor: ew-resize; touch-action: none; pointer-events: auto; user-select: none; }
-  .grip { position: absolute; left: 0; top: 60%; transform: translateY(-50%); width: 48px; min-height: 48px; box-sizing: border-box; border: 2px solid #fff4ad; border-radius: 13px; background: #ffe14d; box-shadow: 0 3px 14px #0008; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  .line { position: absolute; top: 0; bottom: 0; left: clamp(1px, var(--split), calc(100% - 1px)); width: 2px; transform: translateX(-50%); background: var(--accent); box-shadow: 0 0 3px var(--scrim); }
+  .divider { position: absolute; top: 0; bottom: 0; left: clamp(0px, calc(var(--split) - 24px), calc(100% - 48px)); width: 48px; padding: 0; border: 0; background: transparent; color: var(--text); cursor: ew-resize; touch-action: none; pointer-events: auto; user-select: none; }
+  .grip { position: absolute; left: 0; top: 60%; transform: translateY(-50%); width: 48px; min-height: 48px; box-sizing: border-box; border: 2px solid var(--border); border-radius: 13px; background: var(--accent); box-shadow: 0 3px 14px var(--scrim); display: flex; flex-direction: column; justify-content: center; align-items: center; }
   .arrows { font-size: 24px; line-height: 24px; font-weight: 800; }
   small { font-size: 9px; line-height: 15px; white-space: nowrap; }
-  .divider:hover .grip, .divider.dragging .grip { background: #fff3a1; }
+  .divider:hover .grip, .divider.dragging .grip { background: var(--surface); }
   .divider:focus-visible { outline: 0; }
-  .divider:focus-visible .grip { outline: 3px solid #fff; outline-offset: 4px; }
+  .divider:focus-visible .grip { outline: 3px solid var(--border); outline-offset: 4px; }
   /* Keep the grip clear of the side toolbars at the 0/100% endpoints on shorter portrait screens. */
   @media (max-height: 500px) { .grip { top: 50%; } }
   @media (min-height: 501px) and (max-height: 760px) { .grip { top: calc(100% - 90px); } }

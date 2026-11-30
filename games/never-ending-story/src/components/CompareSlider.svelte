@@ -78,7 +78,7 @@
     overflow: hidden;
     touch-action: none;
     cursor: ew-resize;
-    background: #c4925c;
+    background: var(--accent);
   }
   .fill {
     position: absolute;
@@ -101,8 +101,8 @@
     top: 10px;
     padding: 4px 10px;
     border-radius: 10px;
-    background: rgba(6, 24, 40, 0.78);
-    color: #fff;
+    background: var(--scrim);
+    color: var(--text);
     font-size: 28px;
     font-weight: 700;
     line-height: 1.1;
@@ -118,8 +118,8 @@
     bottom: 0;
     width: 4px;
     margin-left: -2px;
-    background: #fff;
-    box-shadow: 0 0 0 1px rgba(8, 24, 40, 0.55);
+    background: var(--surface-2);
+    box-shadow: 0 0 0 1px var(--scrim);
     pointer-events: none;
   }
   .handle {
@@ -130,11 +130,11 @@
     height: 52px;
     margin: -26px 0 0 -26px;
     border-radius: 50%;
-    border: 3px solid #fff;
-    background: #083044;
-    color: #fff;
+    border: 3px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
     display: grid;
     place-items: center;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--scrim) 64%, transparent);
   }
 </style>

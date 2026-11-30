@@ -80,15 +80,15 @@
     position: absolute;
     inset: 0;
     overflow: auto;
-    background: #1b2430;
-    color: #eaf6ff;
+    background: var(--surface);
+    color: var(--text);
     padding: 16px 14px 28px;
   }
   .kicker {
     margin: 0;
     font-size: 13px;
     letter-spacing: 0.04em;
-    color: #8fdfff;
+    color: var(--accent);
   }
   h1 {
     margin: 2px 0 12px;
@@ -105,7 +105,7 @@
     gap: 6px;
   }
   dl div { display: grid; grid-template-columns: 52px 1fr; gap: 8px; }
-  dt { color: #8fdfff; font-size: 13px; }
+  dt { color: var(--accent); font-size: 13px; }
   dd {
     margin: 0;
     font-size: 13px;
@@ -129,17 +129,17 @@
     flex: 1;
     min-height: 44px;
     border-radius: 10px;
-    border: 2px solid #3a5a74;
-    background: #10202e;
-    color: #eaf6ff;
+    border: 2px solid var(--text-muted);
+    background: var(--surface-2);
+    color: var(--text);
     font: inherit;
     font-size: 15px;
     font-weight: 700;
   }
   .toggle button.on {
-    background: #8fdfff;
-    border-color: #8fdfff;
-    color: #082030;
+    background: var(--accent);
+    border-color: var(--border);
+    color: var(--surface-2);
   }
   .edit-link {
     display: flex;
@@ -148,11 +148,11 @@
     min-height: 48px;
     margin: 0 0 22px;
     border-radius: 10px;
-    background: #ffcf4d;
-    color: #2a1a00;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-size: 17px;
     font-weight: 700;
     text-decoration: none;
   }
-  .hint { margin: 0 0 8px; font-size: 14px; color: #c5d7e6; }
+  .hint { margin: 0 0 8px; font-size: 14px; color: var(--text-muted); }
 </style>

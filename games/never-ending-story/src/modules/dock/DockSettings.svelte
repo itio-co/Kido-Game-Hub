@@ -46,7 +46,7 @@
   }
   .choice.on {
     background: var(--accent, var(--cyan));
-    color: var(--accent-ink, #06212f);
+    color: var(--accent-ink, var(--accent-ink));
     border-color: var(--accent, var(--cyan));
   }
   .note { margin: 8px 0 0; opacity: 0.85; font-size: 0.92em; }

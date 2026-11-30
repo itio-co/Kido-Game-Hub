@@ -56,9 +56,9 @@
 
 :root {
   color-scheme: dark;
-  --cyan: #39e0ff;
-  --ink: #eaf6ff;
-  --hud: rgba(6, 24, 40, 0.92);
+  --cyan: var(--accent);
+  --ink: var(--text);
+  --hud: var(--surface);
   --fs: 17px;
   --fs-sm: 14px;
   --hud-btn-bottom: 14px;
@@ -66,8 +66,6 @@
   --hud-msg-gap: 16px;
   --hud-msg-bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + var(--hud-msg-gap));
   /* Typist option-C quote panel over the portrait (narrow portrait). */
-  --typist-quote-panel-rgb: 255, 255, 255;
-  --typist-quote-panel-alpha: 0.7;
   --typist-quote-panel-bg: rgba(var(--typist-quote-panel-rgb), var(--typist-quote-panel-alpha));
   --visual-bottom: 0px;
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--visual-bottom, 0px));
@@ -91,7 +89,7 @@ html:has([data-gameplay]) .phone, html.pull-custom .phone {
   overscroll-behavior-y: none;
 }
 body {
-  background: #10141c;
+  background: var(--surface);
   color: var(--ink);
   font-family: "Noto Sans Thai", "Noto Sans", sans-serif;
   font-size: var(--fs);
@@ -115,7 +113,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   max-height: 100svh;
   max-height: 100dvh;
   overflow: hidden;
-  background: #e0b48a;
+  background: var(--surface);
   user-select: none;
 }
 
@@ -141,7 +139,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   inset: 0;
   width: 100%;
   height: 100%;
-  background: #1a1410;
+  background: var(--room-void);
 }
 .room-bleed {
   position: absolute;
@@ -207,25 +205,25 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--spot, #bff6ff);
+  background: var(--spot, var(--accent));
 }
 .spot.decor .mark {
   width: 16px;
   height: 16px;
-  background: color-mix(in srgb, var(--paper, #fff) 72%, transparent);
-  box-shadow: inset 0 0 0 2px var(--spot, #bff6ff);
-  color: var(--ink, #0d4a66);
+  background: color-mix(in srgb, var(--paper, var(--surface-2)) 72%, transparent);
+  box-shadow: inset 0 0 0 2px var(--spot, var(--accent));
+  color: var(--ink, var(--chip));
   font-size: 13px;
   font-weight: 700;
   line-height: 16px;
   display: grid;
   place-items: center;
 }
-.spot.decor .mark span { color: var(--ink, #083044); }
+.spot.decor .mark span { color: var(--ink); }
 .spot.hint .mark {
   width: 18px;
   height: 18px;
-  background: #ffe066;
+  background: var(--accent);
   box-shadow: none;
 }
 
@@ -244,16 +242,16 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   flex: 0 0 auto;
   box-sizing: border-box;
   border-radius: 1px 1px 0 0;
-  box-shadow: inset 1.5px 0 0 rgba(255, 255, 255, 0.38), inset -1px 0 0 rgba(0, 0, 0, 0.28);
+  box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--foam) 38%, transparent), inset -1px 0 0 color-mix(in srgb, var(--scrim) 51%, transparent);
 }
 .room-art .shelf-books .spine-want {
-  background: linear-gradient(90deg, #d8c197, #b79a6c 55%, #8f7854);
+  background: var(--bookmark-spine-want);
 }
 .room-art .shelf-books .spine-reading {
-  background: linear-gradient(90deg, #e8a24c, #c46a22 55%, #9a4e16);
+  background: var(--bookmark-spine-reading);
 }
 .room-art .shelf-books .spine-finished {
-  background: linear-gradient(90deg, #9a544c, #6b322c 55%, #4a221e);
+  background: var(--bookmark-spine-finished);
 }
 .room-art .shelf-more {
   position: absolute;
@@ -261,8 +259,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   transform: translate(-4px, 4px) translate(-100%, 0);
   padding: 1px 5px;
   border-radius: 6px;
-  background: #6b3f22;
-  color: #fff8ea;
+  background: var(--border);
+  color: var(--bookmark-paper);
   font-size: 11px;
   font-weight: 800;
   line-height: 1.35;
@@ -383,7 +381,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--scrim) 80%, transparent);
   display: flex;
   /* Room modals sit in the middle of the safe viewport; "safe" falls back to the top when a sheet is taller than the space. */
   align-items: flex-start;
@@ -398,7 +396,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sheet {
   width: min(100%, 420px);
   /* Opaque, like the centered win/loading dialogs — var(--hud) is 92% and the room shows through. */
-  background: var(--sheet, #06212f);
+  background: var(--sheet, var(--surface));
   border: 2px solid var(--line, var(--cyan));
   border-radius: 16px;
   padding: 14px 14px 16px;
@@ -416,8 +414,8 @@ dialog.sheet::backdrop { display: none; }
 .sheet .close, .tutor button, .choice, .toggle {
   min-height: 44px;
   border-radius: 10px;
-  border: 1px solid var(--line, var(--cyan));
-  background: var(--btn, #0d4a66);
+  border: 1px solid var(--line);
+  background: var(--btn, var(--chip));
   color: var(--btn-ink, white);
   padding: 8px 14px;
 }
@@ -426,8 +424,8 @@ dialog.sheet::backdrop { display: none; }
   font-weight: 700;
   position: sticky;
   bottom: 0;
-  background: var(--sheet, #06212f);
-  box-shadow: 0 -10px 14px var(--sheet, #06212f);
+  background: var(--sheet, var(--surface));
+  box-shadow: 0 -10px 14px var(--sheet, var(--accent-ink));
 }
 /* Settings and calendar: only the body scrolls; the close bar sits outside it, so it never covers content. */
 .sheet.settings-sheet,
@@ -455,11 +453,11 @@ dialog.sheet::backdrop { display: none; }
 .settings-sheet .sheet-foot {
   flex: 0 0 auto;
   padding-top: 10px;
-  background: var(--sheet, #06212f);
+  background: var(--sheet, var(--surface));
   position: relative;
   z-index: 1;
 }
-.sheet .action { margin-bottom: 8px; background: #ffcf4a; color: #3a2a00; }
+.sheet .action { margin-bottom: 8px; background: var(--accent); color: var(--accent-ink); }
 
 .tutor {
   position: absolute;
@@ -471,7 +469,7 @@ dialog.sheet::backdrop { display: none; }
   border: 2px solid var(--cyan);
   border-radius: 16px;
   padding: 14px 14px 12px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--scrim) 64%, transparent);
 }
 .tutor h2 { margin: 0 0 6px; font-size: var(--fs); }
 .tutor p { margin: 0 0 12px; line-height: 1.45; white-space: pre-line; }
@@ -480,14 +478,14 @@ dialog.sheet::backdrop { display: none; }
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--foam) 35%, transparent);
   display: block;
 }
 .steps i.on { background: var(--cyan); }
 .tutor button { width: 100%; font-weight: 700; }
 
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.choice.on, .toggle.on { background: var(--cyan); color: #06212f; font-weight: 700; }
+.choice.on, .toggle.on { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
 .note { opacity: 0.8; font-size: var(--fs-sm); }
 
 .cal {
@@ -517,7 +515,7 @@ dialog.sheet::backdrop { display: none; }
   aspect-ratio: 1;
   min-height: 0;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.55);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -536,7 +534,7 @@ dialog.sheet::backdrop { display: none; }
 }
 .grid .day.mark {
   font-weight: 700;
-  background: rgba(255, 230, 140, 0.72);
+  background: color-mix(in srgb, var(--accent) 72%, transparent);
 }
 .grid .day.today { box-shadow: inset 0 0 0 2px currentColor; }
 .entries { list-style: none; margin: 0; padding: 0; }
@@ -546,7 +544,7 @@ dialog.sheet::backdrop { display: none; }
   margin: 4px 0;
   border-radius: 8px;
   border: 0;
-  background: rgba(255, 255, 255, 0.55);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   color: inherit;
   padding: 8px;
   line-height: 1.4;
@@ -584,8 +582,8 @@ dialog.sheet::backdrop { display: none; }
   align-items: center;
   gap: 8px;
   border-radius: 10px;
-  border: 1px solid var(--line, var(--cyan));
-  background: var(--btn, #0d4a66);
+  border: 1px solid var(--line);
+  background: var(--btn, var(--chip));
   color: var(--btn-ink, white);
   padding: 8px 12px;
   margin-bottom: 8px;
@@ -604,13 +602,13 @@ dialog.sheet::backdrop { display: none; }
 }
 .themes .change-toggle .chevron { transition: transform 150ms ease; }
 .themes.open .change-toggle .chevron { transform: rotate(180deg); }
-.themes .wall-action { width: 100%; background: #3a2a14; border-color: #ffcf4a; }
+.themes .wall-action { width: 100%; background: var(--chip); border-color: var(--accent); }
 /* Grandpa photo panel (reuses the calendar sheet layout: scrolling body + close bar outside it) */
 .photo-sheet h2 { margin: 0 0 10px; }
 .photo-sheet .keepsake { margin: 0 0 12px; display: grid; justify-items: center; gap: 8px; }
 .photo-sheet .keepsake .frame {
   background-repeat: no-repeat;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--scrim) 64%, transparent));
 }
 .photo-sheet .keepsake.stored .frame { opacity: 0.5; filter: grayscale(0.5); }
 .photo-sheet .keepsake figcaption { font-size: var(--fs-sm); text-align: center; opacity: 0.9; }
@@ -622,9 +620,9 @@ dialog.sheet::backdrop { display: none; }
   top: calc(58px + env(safe-area-inset-top));
   transform: translateX(-50%);
   max-width: calc(100% - 32px);
-  background: var(--pill, #0d4a66);
-  border: 1px solid var(--line, var(--cyan));
-  color: var(--pill-ink, white);
+  background: var(--pill, var(--chip));
+  border: 1px solid var(--line);
+  color: var(--pill-ink);
   border-radius: 10px;
   padding: 8px 12px;
   font-size: var(--fs-sm);
@@ -644,5 +642,5 @@ dialog.sheet::backdrop { display: none; }
   place-items: center;
   padding: 24px;
   text-align: center;
-  background: #1c2838;
+  background: var(--surface);
 }

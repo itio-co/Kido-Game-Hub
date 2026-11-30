@@ -47,7 +47,7 @@
     inset: 0;
     border-radius: 24px;
     overflow: hidden;
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 14px 30px var(--scrim);
     transform: scale(calc(1 + var(--beat) * 0.02));
     transition: transform 60ms linear, filter 120ms linear;
   }
@@ -60,11 +60,11 @@
   @keyframes hop { 0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-14px) rotate(-3deg); } 100% { transform: translateY(0) rotate(0); } }
   @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
   .steam { position: absolute; inset: 0; pointer-events: none; }
-  .steam i { position: absolute; bottom: 45%; width: 22%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(rgba(255,255,255,0.75), rgba(255,255,255,0)); animation: puff 700ms ease-out forwards; }
+  .steam i { position: absolute; bottom: 45%; width: 22%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--foam) 75%, transparent), color-mix(in srgb, var(--foam) 0%, transparent)); animation: puff 700ms ease-out forwards; }
   .steam i:nth-child(1) { left: 22%; }
   .steam i:nth-child(2) { left: 42%; animation-delay: 60ms; }
   .steam i:nth-child(3) { left: 60%; animation-delay: 120ms; }
   @keyframes puff { from { transform: translateY(0) scale(0.6); opacity: 0.9; } to { transform: translateY(-70%) scale(1.6); opacity: 0; } }
-  .smoke { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(40, 40, 40, 0.55), rgba(40, 40, 40, 0) 60%); animation: smoke 1.6s ease-in-out infinite; pointer-events: none; }
+  .smoke { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--shade) 55%, transparent), color-mix(in srgb, var(--shade) 55%, transparent) 60%); animation: smoke 1.6s ease-in-out infinite; pointer-events: none; }
   @keyframes smoke { 50% { opacity: 0.4; transform: translateY(-6%); } }
 </style>

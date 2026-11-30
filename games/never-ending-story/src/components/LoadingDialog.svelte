@@ -31,7 +31,7 @@
     position: absolute;
     inset: 0;
     z-index: 50;
-    background: rgba(0, 0, 0, 0.62);
+    background: var(--scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -42,12 +42,12 @@
     width: 100%;
     max-width: 320px;
     margin: 0;
-    background: #06212f;
-    border: 2px solid #39e0ff;
+    background: var(--surface);
+    border: 2px solid var(--border);
     border-radius: 16px;
     padding: 16px 16px 18px;
-    color: #eaf6ff;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    color: var(--text);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--scrim) 80%, transparent);
     text-align: center;
   }
   .loading-card h2 { margin: 0 0 8px; font-size: calc(var(--fs) + 2px); }
@@ -56,8 +56,8 @@
     width: 28px;
     height: 28px;
     margin: 4px auto 0;
-    border: 3px solid rgba(57, 224, 255, 0.25);
-    border-top-color: #39e0ff;
+    border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-top-color: var(--border);
     border-radius: 50%;
     animation: loading-spin 0.8s linear infinite;
   }

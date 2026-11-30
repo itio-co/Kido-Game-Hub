@@ -50,17 +50,17 @@
 <style>
   .lead { font-size: 1.05em; }
   .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
-  .card { display: flex; flex-direction: column; background: #0b1622; border: 1px solid rgba(57, 224, 255, 0.35); border-radius: 12px; padding: 10px 10px 12px; min-width: 0; }
+  .card { display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 12px; padding: 10px 10px 12px; min-width: 0; }
   .card .tag { font-size: 0.72em; opacity: 0.75; margin: 0 0 4px; }
   .card strong { font-size: 1em; margin: 0 0 8px; overflow-wrap: anywhere; }
   .card span { font-size: 0.78em; opacity: 0.9; line-height: 1.45; }
-  .keep { padding: 10px 12px; border-radius: 12px; background: #0b1622; border: 1px solid rgba(57, 224, 255, 0.35); font-size: 0.85em; }
+  .keep { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: 0.85em; }
   .keep b { color: var(--cyan); }
   .warn { font-size: 0.78em; opacity: 0.85; line-height: 1.45; }
-  .err { color: #ff9a9a; font-size: 0.85em; }
+  .err { color: var(--danger); font-size: 0.85em; }
   .actions { display: flex; gap: 8px; }
   .actions button { flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-weight: 800; border: 1px solid var(--cyan); }
   .ghost { background: transparent; color: var(--ink); }
-  .go { background: #ffcf4a; border-color: #ffcf4a !important; color: #3a2a00; }
+  .go { background: var(--accent); border-color: var(--accent) !important; color: var(--accent-ink); }
   .actions button:disabled { opacity: 0.6; }
 </style>

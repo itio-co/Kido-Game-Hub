@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cssToken } from '../modules/theme/cssToken.ts';
   import type { V2 } from '../lib/editor/camMath';
   import { AXIS_COLORS, AXIS_NAMES, type MatchState } from '../lib/editor/matchState.svelte';
   import { joints, snapEndpoint, snapLine, SNAP_PX, type End, type EndRef, type SnapTarget } from '../lib/editor/guideSnap';
@@ -162,7 +163,7 @@
   const fmtPx = (v: number | null | undefined): string => (v === null || v === undefined ? '—' : `${v < 10 ? v.toFixed(1) : Math.round(v)} px`);
   const tickColor = (off: number | null): string => {
     const d = Math.abs(off ?? 99) / (st.refPerImg || 1);
-    return d < 1 ? '#3ddc6a' : d <= 2.5 ? '#ffb020' : '#ff3030';
+    return d < 1 ? cssToken('--success') : d <= 2.5 ? cssToken('--accent') : cssToken('--danger');
   };
 
   /** Per line: residual to its axis VP (degrees), colour band, outlier flag and the faint ray to the VP. */
@@ -926,82 +927,82 @@
   .vray.master { stroke-width: 2; opacity: 0.85; }
   .vray.full.master { stroke-width: 2.2; opacity: 0.9; }
   .mbadge { pointer-events: none; }
-  .mbadge circle { fill: rgba(6, 16, 24, 0.85); }
+  .mbadge circle { fill: var(--scrim); }
   .mbadge text { font-weight: 700; }
   .lmaster { stroke-width: 9; opacity: 0.35; stroke-linecap: round; }
   .lseg.master { stroke-width: 4; }
-  .lmenu { position: absolute; z-index: 6; width: 220px; display: grid; gap: 4px; padding: 8px; border: 2px solid; border-radius: 10px; background: rgba(10, 20, 30, 0.96); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+  .lmenu { position: absolute; z-index: 6; width: 220px; display: grid; gap: 4px; padding: 8px; border: 2px solid; border-radius: 10px; background: var(--surface); box-shadow: 0 6px 24px var(--scrim); }
   .lmenu .mtitle { font-weight: 700; font-size: 14px; padding: 0 4px 2px; }
-  .lmenu .mitem { min-height: 44px; font-size: 16px; text-align: left; padding: 0 12px; border-radius: 8px; border: 1px solid #3a5670; background: #1a2836; color: #e6f1fa; display: flex; align-items: center; }
+  .lmenu .mitem { min-height: 44px; font-size: 16px; text-align: left; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; align-items: center; }
   .lmenu button.mitem { cursor: pointer; }
-  .lmenu .mitem.done { border-style: dashed; color: #ffe14d; }
-  .lmenu .mitem.close { color: #9fb3c4; }
+  .lmenu .mitem.done { border-style: dashed; color: var(--accent); }
+  .lmenu .mitem.close { color: var(--text-muted); }
   .vray { stroke-width: 1; opacity: 0.4; pointer-events: none; }
   .vray.full { stroke-width: 1.2; opacity: 0.5; }
   .ghost { pointer-events: none; }
   .gray { stroke-width: 1; opacity: 0.22; }
   .gseg { stroke-width: 2; opacity: 0.45; stroke-dasharray: 8 4; }
   .gdot { opacity: 0.45; }
-  .hl { stroke: #fff; stroke-width: 11; stroke-linecap: round; opacity: 0.9; pointer-events: none; stroke-dasharray: 3 3; filter: drop-shadow(0 0 3px #ff00d4); }
+  .hl { stroke: var(--border); stroke-width: 11; stroke-linecap: round; opacity: 0.9; pointer-events: none; stroke-dasharray: 3 3; filter: drop-shadow(0 0 3px var(--scrim)); }
   .edgelayer { pointer-events: none; }
-  .edim { fill: #000; opacity: 0.62; pointer-events: none; }
+  .edim { fill: var(--surface); opacity: 0.62; pointer-events: none; }
   .eimg { pointer-events: none; image-rendering: auto; }
   .ehalo { stroke-width: 16; stroke-linecap: round; opacity: 0.32; pointer-events: none; }
-  .ehalo.good { stroke: #3ddc6a; }
-  .ehalo.warn { stroke: #ffb020; }
-  .ehalo.bad { stroke: #ff3030; }
-  .ehalo.none { stroke: #9aa7b4; stroke-dasharray: 4 6; }
+  .ehalo.good { stroke: var(--success); }
+  .ehalo.warn { stroke: var(--accent); }
+  .ehalo.bad { stroke: var(--danger); }
+  .ehalo.none { stroke: var(--text-muted); stroke-dasharray: 4 6; }
   .ticks { pointer-events: none; }
   .tick { stroke-width: 1.6; }
-  .tickmiss { fill: #9aa7b4; opacity: 0.7; }
-  .elabel { font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, 0.85); pointer-events: none; fill: #e8f6ff; }
-  .elabel.good { fill: #7dffa0; }
-  .elabel.warn { fill: #ffc65c; }
-  .elabel.bad { fill: #ff8a8a; }
-  .lsnap.edge { color: #9ff; }
+  .tickmiss { fill: var(--text-muted); opacity: 0.7; }
+  .elabel { font-weight: 700; paint-order: stroke; stroke: var(--scrim); pointer-events: none; fill: var(--text); }
+  .elabel.good { fill: var(--success); }
+  .elabel.warn { fill: var(--surface); }
+  .elabel.bad { fill: var(--surface); }
+  .lsnap.edge { color: var(--text); }
   .halo { stroke-width: 9; stroke-linecap: round; opacity: 0.55; pointer-events: none; }
-  .halo.good { stroke: #3ddc6a; }
-  .halo.warn { stroke: #ffb020; }
-  .halo.bad { stroke: #ff3030; }
+  .halo.good { stroke: var(--success); }
+  .halo.warn { stroke: var(--accent); }
+  .halo.bad { stroke: var(--danger); }
   .halo.outlier { stroke-dasharray: 6 4; opacity: 0.85; }
-  .rlabel { font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); pointer-events: none; }
-  .rlabel.warn { fill: #ffb020; }
-  .rlabel.bad { fill: #ff6b6b; }
+  .rlabel { font-weight: 700; paint-order: stroke; stroke: var(--scrim); pointer-events: none; }
+  .rlabel.warn { fill: var(--accent); }
+  .rlabel.bad { fill: var(--surface); }
   .lockray { stroke-width: 2; stroke-dasharray: 10 4 2 4; opacity: 0.95; pointer-events: none; }
   .seg.sel { stroke-width: 5; }
-  .horizon { stroke: #ffe14d; stroke-width: 1.5; stroke-dasharray: 2 5; opacity: 0.9; }
+  .horizon { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 5; opacity: 0.9; }
   .handle { cursor: move; }
   .seg-hit { stroke: transparent; stroke-width: 22; stroke-linecap: round; fill: none; pointer-events: stroke; }
-  .joint rect { fill: none; stroke: #ffe14d; stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
+  .joint rect { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
   .snap { pointer-events: none; }
   .loupe {
     position: absolute; z-index: 5; pointer-events: none; border-radius: 50%; overflow: hidden;
-    border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.5); background: #0b1620;
+    border: 3px solid var(--border); box-shadow: 0 0 0 2px var(--scrim), 0 6px 18px var(--scrim); background: var(--surface);
   }
   .loupe { isolation: isolate; }
   .loupe svg, .loupe canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .lmodel.diff { mix-blend-mode: difference; }
   .lseg { stroke-width: 2; }
   .lend { stroke-width: 1.5; }
-  .lpair { fill: none; stroke: #ff4dd8; stroke-width: 2; }
-  .reticle line { stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 0 1px #000); }
-  .rdot { fill: #ff2d2d; }
+  .lpair { fill: none; stroke: var(--border); stroke-width: 2; }
+  .reticle line { stroke: var(--border); stroke-width: 1.5; filter: drop-shadow(0 0 1px var(--scrim)); }
+  .rdot { fill: var(--surface); }
   .lsnap {
     position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; font-weight: 700;
-    color: #ffe14d; background: rgba(0, 0, 0, 0.65); padding: 1px 6px; border-radius: 6px;
+    color: var(--accent); background: var(--scrim); padding: 1px 6px; border-radius: 6px;
   }
-  .snap line { stroke: #fff; stroke-width: 1.5; }
-  .snap-ring { fill: rgba(255, 225, 77, 0.18); stroke: #ffe14d; stroke-width: 3; }
-  .snap text { fill: #ffe14d; font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); stroke-width: 3px; }
+  .snap line { stroke: var(--border); stroke-width: 1.5; }
+  .snap-ring { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+  .snap text { fill: var(--accent); font-weight: 700; paint-order: stroke; stroke: var(--scrim); stroke-width: 3px; }
   .hit { fill: transparent; }
-  .dot { stroke: #fff; stroke-width: 2; opacity: 0.88; }
-  .dot.sel { stroke: #ffe14d; stroke-width: 3; }
-  .pin { fill: #fff; }
+  .dot { stroke: var(--border); stroke-width: 2; opacity: 0.88; }
+  .dot.sel { stroke: var(--accent); stroke-width: 3; }
+  .pin { fill: var(--surface-2); }
   .vp line, .vp circle { stroke-width: 2; }
-  .vp text, .plabel { font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, 0.75); stroke-width: 3px; }
-  .proj { fill: none; stroke: #39f3ff; stroke-width: 2.5; }
-  .resid { stroke: #39f3ff; stroke-width: 1.5; }
-  .pdot { fill: #ff4dd8; stroke: #fff; stroke-width: 2; }
-  .pdot.sel { stroke: #ffe14d; stroke-width: 3; }
-  .plabel { fill: #ff9cf0; }
+  .vp text, .plabel { font-weight: 700; paint-order: stroke; stroke: var(--scrim); stroke-width: 3px; }
+  .proj { fill: none; stroke: var(--border); stroke-width: 2.5; }
+  .resid { stroke: var(--border); stroke-width: 1.5; }
+  .pdot { fill: var(--surface); stroke: var(--border); stroke-width: 2; }
+  .pdot.sel { stroke: var(--accent); stroke-width: 3; }
+  .plabel { fill: var(--surface); }
 </style>

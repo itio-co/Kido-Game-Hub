@@ -72,11 +72,11 @@
     overflow: auto;
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
     box-sizing: border-box;
-    background: #06212f;
-    color: #eaf6ff;
+    background: var(--surface);
+    color: var(--text);
   }
   .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
   button { width: 100%; min-height: 44px; border-radius: 999px; font: inherit; font-weight: 800; }
-  .go { border: 0; background: #39e0ff; color: #06212f; }
-  .ghost { border: 2px solid #0d4a66; background: transparent; color: #eaf6ff; }
+  .go { border: 0; background: var(--accent); color: var(--accent-ink); }
+  .ghost { border: 2px solid var(--border); background: transparent; color: var(--text); }
 </style>

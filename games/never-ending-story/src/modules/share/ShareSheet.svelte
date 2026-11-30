@@ -67,34 +67,34 @@
     position: fixed; inset: 0; z-index: 80;
     display: grid; place-items: center;
     padding: 16px;
-    background: rgba(3, 12, 20, 0.72);
+    background: var(--scrim);
   }
   .card {
     width: min(100%, 360px);
-    background: #06212f;
-    color: #eaf6ff;
-    border: 2px solid #0d4a66;
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--border);
     border-radius: 20px;
     padding: 18px 16px 16px;
     text-align: center;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--scrim) 80%, transparent);
     max-height: min(90dvh, 760px);
     overflow: auto;
   }
-  h2 { margin: 0 0 4px; font-size: 1.15rem; color: #39e0ff; }
-  .hint { margin: 0 0 12px; color: #9ad8ea; line-height: 1.4; font-size: 0.9rem; }
+  h2 { margin: 0 0 4px; font-size: 1.15rem; color: var(--accent); }
+  .hint { margin: 0 0 12px; color: var(--text-muted); line-height: 1.4; font-size: 0.9rem; }
   .code {
     margin: 0 0 12px;
     font-size: 2.2rem;
     font-weight: 800;
     letter-spacing: 0.14em;
-    color: #fff;
+    color: var(--text);
   }
-  .link { margin: 12px 0 0; font-size: 0.75rem; color: #39e0ff; word-break: break-all; }
+  .link { margin: 12px 0 0; font-size: 0.75rem; color: var(--accent); word-break: break-all; }
   input {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
   }
   button { width: 100%; min-height: 44px; border-radius: 999px; font: inherit; font-weight: 800; margin-top: 8px; }
-  .go { border: 0; background: #39e0ff; color: #06212f; }
-  .ghost { border: 2px solid #0d4a66; background: transparent; color: #eaf6ff; }
+  .go { border: 0; background: var(--accent); color: var(--accent-ink); }
+  .ghost { border: 2px solid var(--border); background: transparent; color: var(--text); }
 </style>

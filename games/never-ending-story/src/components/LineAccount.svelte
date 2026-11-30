@@ -94,8 +94,8 @@
     align-items: center;
     gap: 8px;
     border-radius: 10px;
-    border: 1px solid var(--line, var(--cyan));
-    background: var(--paper, #0d4a66);
+    border: 1px solid var(--line);
+    background: var(--paper, var(--chip));
     color: var(--ink, white);
     padding: 8px 12px;
     font: inherit;
@@ -126,19 +126,19 @@
     font: inherit;
     font-weight: 800;
   }
-  .linebtn { background: #06c755; border: 1px solid #06c755; color: #06210d; }
+  .linebtn { background: var(--brand-line); border: 1px solid var(--brand-line); color: var(--brand-line-ink); }
   .linebtn:disabled, .wide:disabled { opacity: 0.6; }
   .linked {
     padding: 10px 12px 12px;
     border-radius: 12px;
-    border: 1px solid var(--line, rgba(57, 224, 255, 0.45));
-    background: var(--paper, #0b1622);
+    border: 1px solid var(--line, color-mix(in srgb, var(--accent) 45%, transparent));
+    background: var(--paper, var(--surface-2));
   }
   .who { display: flex; align-items: center; gap: 10px; }
   .linked .hint { margin: 10px 0 8px !important; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #06c755; flex: 0 0 auto; display: inline-block; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand-line); flex: 0 0 auto; display: inline-block; }
   .who strong { display: block; }
   .who span:not(.dot) { display: block; font-size: 0.8em; opacity: 0.8; }
-  .notice { display: block; margin: 6px 0 0; color: #9dffc3; }
-  .notice.bad { color: #ff9a9a; }
+  .notice { display: block; margin: 6px 0 0; color: var(--brand-line-ok); }
+  .notice.bad { color: var(--danger); }
 </style>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { NightstandEntity } from './types';
 import { buildNightstand } from './props/builders';
 import type { Build } from './props/kit';
+import { palette } from '../modules/theme/palette.ts';
 
 export type OrbitView = { dispose: () => void };
 
@@ -11,7 +12,7 @@ export function mountOrbit(canvas: HTMLCanvasElement, entity: NightstandEntity):
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor('#efe4d4');
+  renderer.setClearColor(palette.orbit.clear);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 20);
@@ -19,11 +20,11 @@ export function mountOrbit(canvas: HTMLCanvasElement, entity: NightstandEntity):
   camera.position.set(0.85, height * 0.95, 1.05);
   camera.lookAt(0, height * 0.42, 0);
 
-  scene.add(new THREE.AmbientLight('#fff2e0', 1.15));
-  const sun = new THREE.DirectionalLight('#ffe0bf', 1.1);
+  scene.add(new THREE.AmbientLight(palette.orbit.ambient, 1.15));
+  const sun = new THREE.DirectionalLight(palette.orbit.sun, 1.1);
   sun.position.set(-1.2, 2.4, 1.6);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight('#fff6ea', 0.45);
+  const fill = new THREE.DirectionalLight(palette.orbit.fill, 0.45);
   fill.position.set(1.4, 1.2, 0.4);
   scene.add(fill);
 

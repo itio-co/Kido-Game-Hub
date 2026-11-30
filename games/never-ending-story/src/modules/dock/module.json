@@ -2,7 +2,7 @@
   "id": "dock",
   "name": "Dock",
   "kind": "shell",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Shared side-panel layout framework (register, expand vs collapse, player presets). Independent of event-core and minigame-core.",
   "entry": "src/modules/dock/index.ts",
   "publicEntries": [

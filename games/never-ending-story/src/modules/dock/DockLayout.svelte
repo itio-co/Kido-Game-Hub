@@ -133,7 +133,7 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: var(--paper, #f3e6cf);
+    color: var(--paper);
     font: inherit;
     font-size: 0.82em;
     font-weight: 800;
