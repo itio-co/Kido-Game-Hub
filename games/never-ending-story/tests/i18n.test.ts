@@ -230,6 +230,8 @@ const SCAN_SKIP_FILE = [
   /props\/bookshelf\.ts$/,
   /character\/registry\.ts$/,
   /share\/contract\.ts$/,
+  /share\/ogAtlas\.ts$/,
+  /share\/ogFont\.ts$/,
 ];
 const QUOTED_THAI = /(['"`])((?:\\.|[\s\S])*?[\u0E00-\u0E7F](?:\\.|[\s\S])*?)\1/;
 

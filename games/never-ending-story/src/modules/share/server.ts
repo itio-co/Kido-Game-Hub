@@ -6,7 +6,7 @@ import { newShareCode, newRoomCode, normalizeShareCode, normalizeRoomCode, norma
 import { isCrawlerUa } from './crawlers';
 import { displayShareName, parseShareSetting, type ShareSettingV1, type ShareStats } from './contract';
 import { shareBoard } from './board';
-import { ogDescription, ogTitle, renderOgPng, type OgInput } from './og';
+import { OG_HEIGHT, OG_WIDTH, ogDescription, ogTitle, renderOgPng, type OgInput } from './og';
 
 type ShareStmt = {
   bind(...a: unknown[]): ShareStmt;
@@ -313,19 +313,26 @@ export async function shareLandingHtml(baseHtml: string, env: ShareEnv, req: Req
   const room = await ensureRoomCode(env, row);
   const img = `${origin}${base}/r/${room}/og.png`;
   const page = `${origin}${base}/r/${room}`;
+  const title = ogTitle(input);
+  const desc = ogDescription(input);
   const tags = [
-    `<meta property="og:title" content="${esc(ogTitle(input))}">`,
-    `<meta property="og:description" content="${esc(ogDescription(input))}">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(desc)}">`,
     `<meta property="og:image" content="${esc(img)}">`,
+    `<meta property="og:image:width" content="${OG_WIDTH}">`,
+    `<meta property="og:image:height" content="${OG_HEIGHT}">`,
+    `<meta property="og:image:type" content="image/png">`,
+    `<meta property="og:image:alt" content="${esc(desc)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${esc(page)}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
-    `<meta name="twitter:title" content="${esc(ogTitle(input))}">`,
-    `<meta name="twitter:description" content="${esc(ogDescription(input))}">`,
+    `<meta name="twitter:title" content="${esc(title)}">`,
+    `<meta name="twitter:description" content="${esc(desc)}">`,
     `<meta name="twitter:image" content="${esc(img)}">`,
-    `<title>${esc(ogTitle(input))}</title>`,
+    `<title>${esc(title)}</title>`,
   ].join('');
-  return baseHtml.replace('<head>', `<head>${tags}`);
+  const stripped = baseHtml.replace(/<meta[^>]*(?:property|name)=["'](?:og|twitter):[^"']+["'][^>]*>\s*/gi, '');
+  return stripped.replace('<head>', `<head>${tags}`);
 }
 
 function esc(s: string): string {

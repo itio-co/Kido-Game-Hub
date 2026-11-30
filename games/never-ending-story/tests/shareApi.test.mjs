@@ -234,6 +234,8 @@ assert.equal(og.headers.get('content-type'), 'image/png');
 const bytes = new Uint8Array(await og.arrayBuffer());
 assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 assert.ok(bytes.length > 200);
+assert.equal((bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19], 1200);
+assert.equal((bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23], 630);
 
 // Room code lookup: /r/ROOM, /s/ROOM, /s/10CHAR, and board via the room code
 const viaRoom = await call(env, `/share/${room}`);
@@ -248,6 +250,12 @@ const apiRoom = await call(env, `/room/${room}`);
 assert.equal(apiRoom.status, 200, await apiRoom.clone().text());
 const landingR = await page(env, `/r/${room}`);
 assert.equal(landingR.status, 200, await landingR.clone().text());
+const landingHtml = await landingR.clone().text();
+assert.match(landingHtml, /property="og:image:width" content="1200"/);
+assert.match(landingHtml, /property="og:image:height" content="630"/);
+assert.match(landingHtml, /property="og:image:type" content="image\/png"/);
+assert.match(landingHtml, /name="twitter:card" content="summary_large_image"/);
+assert.match(landingHtml, /property="og:image" content="https:\/\/games\.itio\.space\/never\/r\/[A-Z0-9]+\/og\.png"/);
 const landingSRoom = await page(env, `/s/${room}`);
 assert.equal(landingSRoom.status, 200, await landingSRoom.clone().text());
 const landingSCode = await page(env, `/s/${code}`);
