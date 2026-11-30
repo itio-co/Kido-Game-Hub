@@ -7,7 +7,7 @@
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
   import { clearPianoShare, pianoShareSetting, rememberPianoShare } from './share';
   import { PianoAudio } from './audio';
-  import { accuracy, buildChart, createRun, isFinished, press, starsFor, sweep, type Run } from './engine';
+  import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, type Run } from './engine';
   import { isPianoCode, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
   import { buildKeys, clampOctave, noteName, octaveStart, songStartOctave, spanForWidth, type KeyDef } from './notes';
   import manifest from './module.json';
@@ -53,6 +53,8 @@
 
   let pressed = $state<Record<number, number>>({});
   let held = new Map<string, number>();
+  /** Pointer/key id → hold-note index waiting for a release judgement. */
+  let heldNote = new Map<string, number>();
   let tick = $state(0);
   let score = $state(0);
   let combo = $state(0);
@@ -90,6 +92,7 @@
       const res = press(run, midi, songTime(), timing, rules.scoring);
       if (res.kind === 'perfect' || res.kind === 'good') {
         flash(res.kind, c(res.kind));
+        if (run.chart.notes[res.index]?.hold) heldNote.set(id, res.index);
       } else if (res.kind === 'wrong') {
         flash('wrong', c('wrong'));
         wrongMidi = midi;
@@ -100,7 +103,7 @@
     }
   }
 
-  function noteUp(id: string): void {
+  function noteUp(id: string, musical = true): void {
     const midi = held.get(id);
     if (midi === undefined) return;
     held.delete(id);
@@ -110,10 +113,19 @@
     else next[midi] = left;
     pressed = next;
     audio.release(id);
+    const index = heldNote.get(id);
+    if (index !== undefined) heldNote.delete(id);
+    if (musical && screen === 'song' && phase === 'play' && run && index !== undefined) {
+      const res = release(run, index, songTime(), timing, rules.scoring);
+      if (res.kind === 'perfect' || res.kind === 'good') flash(res.kind, c(`release.${res.kind}`));
+      else if (res.kind === 'miss') flash('miss', c('release.miss'));
+      score = Math.round(run.score);
+      combo = run.combo;
+    }
   }
 
-  function releaseAll(): void {
-    for (const id of [...held.keys()]) noteUp(id);
+  function releaseAll(musical = false): void {
+    for (const id of [...held.keys()]) noteUp(id, musical);
     audio.releaseAll();
   }
 
@@ -159,6 +171,7 @@
     rememberPianoShare({ song: song.id, level: prefs.difficulty });
     const chart = buildChart(song, timing, rules.leadInBeats, octaveStart(SONG_OCTAVE));
     run = createRun(chart);
+    heldNote.clear();
     score = 0;
     combo = 0;
     msg = '';
@@ -273,7 +286,7 @@
     tick = (tick + 1) % 1_000_000;
     if (isFinished(run) && !finishing) {
       finishing = true;
-      doneTimer = window.setTimeout(finishSong, 450);
+      doneTimer = window.setTimeout(finishSong, Math.max(450, Math.round(timing.fallMs * HIT_LINE_FROM_BOTTOM + 250)));
     }
   }
 
@@ -356,14 +369,18 @@
     const out: { id: number; left: number; width: number; y: number; h: number; status: string; name: string }[] = [];
     for (const note of run.chart.notes) {
       const status = run.status[note.id];
-      if (status === 'perfect' || status === 'good') continue;
+      const released = run.releaseStatus[note.id];
       const key = keyByMidi.get(note.midi);
       if (!key) continue;
-      const bottom = ((t - (note.at - timing.fallMs)) / timing.fallMs) * fallH;
-      const h = Math.max(30, ((note.beats * timing.beatMs) / timing.fallMs) * fallH * 0.9);
+      const bottom = noteHeadY(t, note.at, timing.fallMs, fallH);
+      const h = noteHeight(note.durationMs, timing.fallMs, fallH, note.hold);
       if (bottom < 0 || bottom - h > fallH) continue;
       const width = (100 / layout.whites) * 0.86;
-      out.push({ id: note.id, left: key.center - width / 2, width, y: bottom - h, h, status: status ?? 'wait', name: noteName(note.midi).replace(/\d/, '') });
+      let look = status ?? 'wait';
+      if (note.hold && (status === 'perfect' || status === 'good') && released === null) look = 'holding';
+      else if (status === 'miss' || released === 'miss') look = 'miss';
+      else if (status === 'perfect' || status === 'good') look = status;
+      out.push({ id: note.id, left: key.center - width / 2, width, y: bottom - h, h, status: look, name: noteName(note.midi).replace(/\d/, '') });
     }
     return out;
   });
@@ -593,12 +610,29 @@
     .diff { height: 36px; }
     .song { min-height: 40px; padding: 6px 12px; }
   }
-  .fall { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: linear-gradient(var(--surface-2), var(--surface)); overflow: hidden; border: 1px solid var(--border); }
+  .fall { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: linear-gradient(var(--surface-2), var(--surface)); overflow: hidden; border: 1px solid var(--border); --piano-hitline-from-bottom: 18%; }
   .prog { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); }
   .prog i { display: block; height: 100%; background: var(--accent); }
   .note { position: absolute; top: 0; border-radius: 8px; background: var(--piano-note); color: var(--accent-ink); font-weight: 800; font-size: 13px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--surface-2) 55%, transparent); will-change: transform; }
-  .note.miss { background: var(--surface-2); color: var(--text-muted); border-color: transparent; opacity: 0.6; }
-  .hitline { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--piano-hitline); box-shadow: 0 0 10px var(--piano-hitline); }
+  .note.miss { background: var(--surface-2); color: var(--text-muted); border-color: transparent; opacity: 0.55; }
+  .note.holding, .note.perfect, .note.good {
+    background: var(--piano-note-hit);
+    box-shadow: 0 0 14px var(--piano-note-hit);
+    border-color: var(--piano-hitline);
+  }
+  .note.holding { outline: 2px solid var(--piano-hitline); }
+  .hitline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--piano-hitline-from-bottom);
+    height: 6px;
+    background: var(--piano-hitline);
+    box-shadow: 0 0 12px var(--piano-hitline), 0 0 2px var(--piano-hitline);
+    border-radius: 2px;
+    z-index: 3;
+    pointer-events: none;
+  }
   .msg { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font-size: 22px; font-weight: 900; pointer-events: none; }
   .msg.perfect { color: var(--accent); }
   .msg.good { color: var(--success); }

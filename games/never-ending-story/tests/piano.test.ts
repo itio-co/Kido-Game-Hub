@@ -1,5 +1,5 @@
 // Piano rules: pitch math, key layout, keyboard map, songs, chart, judging, scoring, prefs.
-import { accuracy, buildChart, createRun, isFinished, maxScore, press, starsFor, sweep } from '../src/modules/piano/engine.ts';
+import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, judgementCount, maxScore, noteHeadY, press, release, starsFor, sweep } from '../src/modules/piano/engine.ts';
 import { labelForMidi, midiForCode, isPianoCode, LOWER_CODES, UPPER_CODES } from '../src/modules/piano/keymap.ts';
 import { buildKeys, clampOctave, clampSpan, isBlack, midiFreq, MIN_WHITE_PX, noteName, octaveStart, songStartOctave, spanForWidth, whitesForSpan } from '../src/modules/piano/notes.ts';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset } from '../src/modules/piano/ruleset.ts';
@@ -150,16 +150,21 @@ test('notes past the good window become misses; the run finishes when all are ju
   const run = fresh();
   ok(sweep(run, 0, timing) === 0, 'nothing missed at the start');
   const last = run.chart.notes[run.chart.notes.length - 1];
-  const missed = sweep(run, last.at + timing.goodMs + 1, timing);
-  ok(missed === run.chart.notes.length && run.miss === missed && run.combo === 0, 'all missed');
+  const until = Math.max(last.at, last.releaseAt) + timing.goodMs + 1;
+  const missed = sweep(run, until, timing);
+  ok(missed === judgementCount(run.chart) && run.miss === missed && run.combo === 0, 'all missed');
   ok(isFinished(run), 'finished');
 });
 
 test('perfect run: accuracy 1, max score matches, three stars', () => {
   const run = fresh();
-  for (const n of run.chart.notes) press(run, n.midi, n.at, timing, sc);
-  ok(run.perfect === run.chart.notes.length && run.maxCombo === run.chart.notes.length, 'all perfect');
-  ok(accuracy(run, sc) === 1 && run.score === maxScore(run.chart.notes.length, sc), 'full marks');
+  for (const n of run.chart.notes) {
+    press(run, n.midi, n.at, timing, sc);
+    if (n.hold) ok(release(run, n.id, n.releaseAt, timing, sc).kind === 'perfect', `${n.id} release`);
+  }
+  const judgements = judgementCount(run.chart);
+  ok(run.perfect === judgements && run.maxCombo === judgements, 'all perfect');
+  ok(accuracy(run, sc) === 1 && run.score === maxScore(judgements, sc), 'full marks');
   ok(starsFor(1, rules.stars) === 3, 'three stars');
 });
 
@@ -169,11 +174,11 @@ test('star thresholds', () => {
   const run = fresh();
   run.perfect = 5;
   run.good = 5;
-  ok(Math.abs(accuracy(run, sc) - (5 + 5 * sc.goodWeight) / run.chart.notes.length) < 1e-9, 'good counts partly');
+  ok(Math.abs(accuracy(run, sc) - (5 + 5 * sc.goodWeight) / judgementCount(run.chart)) < 1e-9, 'good counts partly');
 });
 
 test('chords: two keys down together both sound (two notes at the same time are separate hits)', () => {
-  const run = createRun({ notes: [{ id: 0, at: 1000, midi: 60, beats: 1 }, { id: 1, at: 1000, midi: 64, beats: 1 }], endMs: 2000 });
+  const run = createRun({ notes: [{ id: 0, at: 1000, midi: 60, beats: 1, durationMs: 600, releaseAt: 1600, hold: false }, { id: 1, at: 1000, midi: 64, beats: 1, durationMs: 600, releaseAt: 1600, hold: false }], endMs: 2000 });
   ok(press(run, 60, 1000, timing, sc).kind === 'perfect' && press(run, 64, 1000, timing, sc).kind === 'perfect', 'chord hits');
 });
 
@@ -182,6 +187,68 @@ test('prefs parse safely and clamp', () => {
   const p = parsePrefs(JSON.stringify({ octave: 99, muted: true, difficulty: 'hard', song: 'mary' }));
   ok(p.octave === 5 && p.muted && p.difficulty === 'hard' && p.song === 'mary', 'valid values');
   ok(parsePrefs(JSON.stringify({ difficulty: 'x', song: 'y' })).difficulty === 'easy', 'bad values fall back');
+});
+
+
+test('the note head meets the hit line at the press time', () => {
+  const fallMs = 2000;
+  const laneH = 250;
+  ok(Math.abs(noteHeadY(1000, 1000, fallMs, laneH) - laneH * (1 - HIT_LINE_FROM_BOTTOM)) < 1e-9, 'head at line when due');
+  ok(Math.abs(noteHeadY(1000 - fallMs, 1000, fallMs, laneH)) < 1e-9, 'head at the top when it enters');
+  ok(HIT_LINE_FROM_BOTTOM >= 0.15 && HIT_LINE_FROM_BOTTOM <= 0.2, 'line is 15–20% up');
+});
+
+test('short notes are press-only; a release does nothing', () => {
+  const run = createRun({ notes: [{ id: 0, at: 1000, midi: 60, beats: 1, durationMs: 600, releaseAt: 1600, hold: false }], endMs: 2000 });
+  ok(!run.chart.notes[0].hold, 'short');
+  ok(press(run, 60, 1000, timing, sc).kind === 'perfect' && run.combo === 1, 'press');
+  ok(release(run, 0, 1600, timing, sc).kind === 'stray' && run.combo === 1, 'no release judge');
+  ok(isFinished(run), 'finished after press');
+});
+
+test('hold notes judge press and release; both count in combo', () => {
+  const run = createRun({
+    notes: [{ id: 0, at: 1000, midi: 60, beats: 2, durationMs: 1200, releaseAt: 2200, hold: true }],
+    endMs: 3000,
+  });
+  ok(judgementCount(run.chart) === 2, 'two judgements');
+  ok(press(run, 60, 1000, timing, sc).kind === 'perfect' && run.combo === 1 && run.perfect === 1, 'press');
+  ok(!isFinished(run), 'still holding');
+  ok(release(run, 0, 2200, timing, sc).kind === 'perfect' && run.combo === 2 && run.perfect === 2, 'release extends combo');
+  ok(isFinished(run) && run.score === maxScore(2, sc), 'hold complete');
+});
+
+test('a good hold release still extends combo; an early or missed release breaks it', () => {
+  const run = createRun({
+    notes: [
+      { id: 0, at: 1000, midi: 60, beats: 2, durationMs: 1200, releaseAt: 2200, hold: true },
+      { id: 1, at: 2800, midi: 64, beats: 2, durationMs: 1200, releaseAt: 4000, hold: true },
+      { id: 2, at: 4600, midi: 67, beats: 2, durationMs: 1200, releaseAt: 5800, hold: true },
+    ],
+    endMs: 7000,
+  });
+  press(run, 60, 1000, timing, sc);
+  const goodRel = release(run, 0, 2200 + timing.perfectMs + 20, timing, sc);
+  ok(goodRel.kind === 'good' && run.combo === 2, 'good release extends combo');
+
+  press(run, 64, 2800, timing, sc);
+  ok(run.combo === 3, 'next press continues combo');
+  const early = release(run, 1, 4000 - timing.goodMs - 20, timing, sc);
+  ok(early.kind === 'miss' && run.combo === 0 && run.miss === 1, 'early release breaks combo');
+
+  press(run, 67, 4600, timing, sc);
+  ok(run.combo === 1, 'combo restarts after the miss');
+  const late = sweep(run, 5800 + timing.goodMs + 1, timing);
+  ok(late === 1 && run.releaseStatus[2] === 'miss' && run.combo === 0, 'held too long is a miss');
+});
+
+test('a missed hold press also misses the release', () => {
+  const run = createRun({
+    notes: [{ id: 0, at: 1000, midi: 60, beats: 2, durationMs: 1200, releaseAt: 2200, hold: true }],
+    endMs: 3000,
+  });
+  ok(sweep(run, 1000 + timing.goodMs + 1, timing) === 2 && run.miss === 2, 'press and release missed together');
+  ok(isFinished(run) && run.releaseStatus[0] === 'miss', 'finished');
 });
 
 console.log(`piano: ${passed} passed, ${failed} failed`);
