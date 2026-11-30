@@ -437,28 +437,33 @@
   </header>
   {#if screen === 'menu'}
     <main class="menu">
-      <section class="col" aria-label={c('menu.songs')}>
-        <h2>{c('menu.songs')}</h2>
-        <div class="songs" role="radiogroup" aria-label={c('menu.songs')}>
-          {#each SONGS as s (s.id)}
-            {@const st = bestStars(s.id)}
-            <button type="button" role="radio" aria-checked={prefs.song === s.id} class="song" class:on={prefs.song === s.id} data-song={s.id} onclick={() => pickSong(s.id)}>
-              <span>{c(`song.${s.id}`)}</span><i aria-label="stars">{'★'.repeat(st)}{'☆'.repeat(3 - st)}</i>
-            </button>
-          {/each}
-        </div>
-      </section>
-      <section class="col side">
+      <section class="controls" aria-label={c('menu.level')}>
         <h2>{c('menu.level')}</h2>
         <div class="diffs" role="radiogroup" aria-label={c('menu.level')}>
           {#each PIANO_DIFFICULTIES as d (d)}
             <button type="button" role="radio" aria-checked={prefs.difficulty === d} class="diff" class:on={prefs.difficulty === d} data-diff={d} onclick={() => pickDifficulty(d)}>{c(`diff.${d}`)}</button>
           {/each}
         </div>
-        <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
-        <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
-        <p class="how">{c('howto.touch')}</p>
-        <p class="how keys">{c('howto.keys')}</p>
+        <div class="plays">
+          <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
+          <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
+        </div>
+        <details class="how-box">
+          <summary>{c('howto.title')}</summary>
+          <p class="how">{c('howto.touch')}</p>
+          <p class="how keys">{c('howto.keys')}</p>
+        </details>
+      </section>
+      <section class="songs-wrap" aria-label={c('menu.songs')}>
+        <h2>{c('menu.songs')}</h2>
+        <div class="songs" role="radiogroup" aria-label={c('menu.songs')} data-testid="piano-songs">
+          {#each SONGS as s (s.id)}
+            {@const st = bestStars(s.id)}
+            <button type="button" role="radio" aria-checked={prefs.song === s.id} class="song" class:on={prefs.song === s.id} data-song={s.id} data-testid="piano-song-{s.id}" onclick={() => pickSong(s.id)}>
+              <span>{c(`song.${s.id}`)}</span><i aria-label="stars">{'★'.repeat(st)}{'☆'.repeat(3 - st)}</i>
+            </button>
+          {/each}
+        </div>
       </section>
     </main>
   {:else}
@@ -545,19 +550,31 @@
   }
   .ib.on { background: var(--border); color: var(--accent-ink); }
   .ib:disabled { opacity: 0.35; }
-  .menu { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; overflow: auto; align-items: start; touch-action: pan-y; }
-  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .col h2 { margin: 0; font-size: 13px; opacity: 0.8; font-weight: 700; }
-  .songs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .song { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-height: 60px; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--chip); color: var(--text); font-weight: 700; font-size: 14px; text-align: left; }
-  .song i { font-style: normal; color: var(--accent); letter-spacing: 2px; }
-  .song.on { border-color: var(--accent); background: var(--surface-2); }
+  .menu { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; touch-action: pan-y; }
+  .controls, .songs-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .controls { flex: 0 0 auto; }
+  .songs-wrap { flex: 1 1 auto; min-height: 0; }
+  .controls h2, .songs-wrap h2 { margin: 0; font-size: 13px; color: var(--text-muted); font-weight: 700; }
+  .plays { display: flex; flex-direction: column; gap: 6px; }
+  .songs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; }
+  .song { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--chip); color: var(--text); font-weight: 700; font-size: 15px; text-align: left; }
+  .song span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .song i { font-style: normal; color: var(--accent); letter-spacing: 2px; flex: 0 0 auto; }
+  .song.on { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
   .diffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .diff { height: 40px; border-radius: 10px; border: 2px solid var(--border); background: var(--chip); color: var(--text); font-weight: 800; }
   .diff.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   .primary { height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 17px; }
   .ghost { height: 42px; border-radius: 12px; border: 2px solid var(--border); background: transparent; color: var(--text); font-weight: 700; font-size: 15px; }
-  .how { margin: 0; font-size: 12px; line-height: 1.35; opacity: 0.8; }
+  .how-box { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
+  .how-box summary { cursor: pointer; font-weight: 700; color: var(--text); }
+  .how { margin: 6px 0 0; font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+  @media (orientation: landscape) {
+    .plays { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .primary, .ghost { height: 40px; font-size: 15px; }
+    .diff { height: 36px; }
+    .song { min-height: 40px; padding: 6px 12px; }
+  }
   .fall { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: linear-gradient(var(--surface-2), var(--surface)); overflow: hidden; border: 1px solid var(--border); }
   .prog { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); }
   .prog i { display: block; height: 100%; background: var(--accent); }
