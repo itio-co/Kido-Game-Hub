@@ -35,6 +35,7 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
+  import { BookmarkGame, bookmarkCounts, emptyBookmark } from './modules/bookmark';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -76,7 +77,7 @@
   let celebrate = $state<StreakCelebrate | null>(null);
   $effect(() => subscribeCelebrate((c) => (celebrate = c)));
   /** Name shown on the splash/loading screen between two sessions of a minigame. */
-  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
+  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'bookmark'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
     void refreshStreak().then((next) => {
@@ -121,15 +122,28 @@
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
+  const playingBookmark = $derived(mini === 'rhythm' && route.startsWith('#/play/bookmark'));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBookmark || !!challenge || showingBoard);
+  const shelfCounts = $derived(bookmarkCounts(save.player.bookmark ?? emptyBookmark()));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
   function toPractice(): void {
     window.location.hash = '';
     route = '';
     void session.go('practice');
+  }
+
+  function toRoom(): void {
+    window.location.hash = '';
+    route = '';
+    void session.go('player-room');
+  }
+
+  function persistBookmark(next: NonNullable<SaveV1['player']['bookmark']>): void {
+    save = { ...save, player: { ...save.player, bookmark: next } };
+    writeSave(save);
   }
 
   const calendar = $derived.by((): CalendarEntity | null => {
@@ -227,6 +241,7 @@
       else if (hotspot.action === 'calendar') overlay = 'calendar';
       else if (hotspot.action === 'case-board') void session.go('notebook');
       else if (hotspot.action === 'storage') session.openStorage();
+      else if (hotspot.action === 'bookmark') window.location.hash = '#/play/bookmark';
       return;
     }
     selectedId = id;
@@ -497,7 +512,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -563,6 +578,12 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
+  {:else if playingBookmark}
+    <MinigameHost game="bookmark" label={gameLabel('bookmark')} onExit={toRoom}>
+      {#snippet children()}
+        <BookmarkGame library={save.player.bookmark ?? emptyBookmark()} onChange={persistBookmark} onExit={toRoom} />
+      {/snippet}
+    </MinigameHost>
   {:else}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
     <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked}>
@@ -596,6 +617,8 @@
           decor={save.player.decor}
           calendar={save.player.room.calendar}
           grandpaPhoto={save.player.room.grandpaPhoto}
+          bookCount={shelfCounts.total}
+          readingCount={shelfCounts.reading}
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />

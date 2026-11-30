@@ -174,7 +174,7 @@ export type SceneObject =
 
 export type Buildable = SceneObject | ShelfRowEntity | BookEntity;
 
-export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage';
+export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage' | 'bookmark';
 
 export type HitBox = { position: Vec3; size: Vec3 };
 
@@ -253,6 +253,19 @@ export type PlayerProfile = {
   uiTheme?: ThemeId;
   /** Side-panel layout preset and placements. */
   dock?: DockPrefs;
+  /** Book Mark library (bookmark@1.0.0). Omitted in pre-0.8 saves. */
+  bookmark?: {
+    books: Array<{
+      id: string;
+      title: string;
+      author: string;
+      category: string;
+      status: 'want' | 'reading' | 'finished';
+      percent?: number;
+      page?: number;
+      totalPages?: number;
+    }>;
+  };
 };
 
 /** What this player has learned. Not the case's objective facts. */

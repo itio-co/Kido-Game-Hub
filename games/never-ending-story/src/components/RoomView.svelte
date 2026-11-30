@@ -15,6 +15,8 @@
     decor = {},
     calendar = 'original',
     grandpaPhoto = 'shelf',
+    bookCount = 0,
+    readingCount = 0,
     onTap = () => {},
     onMiss = () => {},
     showMarkers = true,
@@ -25,6 +27,8 @@
     decor?: Record<string, string | null>;
     calendar?: CalendarState;
     grandpaPhoto?: GrandpaPhotoState;
+    bookCount?: number;
+    readingCount?: number;
     onTap?: (id: string) => void;
     onMiss?: () => void;
     showMarkers?: boolean;
@@ -94,7 +98,12 @@
             class:hint={hintId === hotspot.id}
             class:below={at.y < 12}
             style="left:{at.x}%;top:{at.y}%"
-            aria-label={localizedField(hotspot, 'title', getLocale())}
+            data-testid={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' ? 'hotspot-bookmark' : undefined}
+            aria-label={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' && bookCount > 0
+              ? (readingCount > 0
+                  ? t('bookmark.shelfAriaReading', { total: bookCount, reading: readingCount })
+                  : t('bookmark.shelfAria', { total: bookCount }))
+              : localizedField(hotspot, 'title', getLocale())}
             aria-pressed={selectedId === hotspot.id}
             onclick={(event) => {
               event.stopPropagation();
@@ -102,6 +111,9 @@
             }}
           >
             <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
+            {#if hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' && bookCount > 0}
+              <span class="shelf-badge" data-testid="bookmark-shelf-badge">{bookCount}</span>
+            {/if}
             {#if selectedId === hotspot.id}
               <span class="pill">{slotLabel(hotspot, filled)}</span>
             {/if}

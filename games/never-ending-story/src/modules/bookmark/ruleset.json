@@ -1,0 +1,11 @@
+{
+  "1.0.0": {
+    "statuses": [
+      "want",
+      "reading",
+      "finished"
+    ],
+    "percentMin": 0,
+    "percentMax": 100
+  }
+}

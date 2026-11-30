@@ -12,6 +12,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
+| `bookmark` | minigame | Book Mark: a book list opened from the bookshelf in the player's room; categories, want/reading/finished, and reading progress (% and page); saved on the player save; depends on `minigame-core` |
 | `stirfry` | pack | Stir-fry with Grandma; depends on `rhythm` and `minigame-core` |
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
 | `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |
