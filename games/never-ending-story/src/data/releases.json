@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.0",
+      "date": "2026-11-30",
+      "title": {
+        "en": "New themes and wide-screen side panels, plus Book Mark on your bookshelf",
+        "th": "ธีมใหม่และแผงข้างบนจอกว้าง พร้อม Book Mark บนชั้นหนังสือ"
+      },
+      "body": {
+        "en": "Choose a theme for your room (Console, Grandma's House, Case Notebook) from the hub or Settings; events can set their own theme. On wide screens, the map and helper sit on the left and the notebook and bag on the right. New Book Mark on the room bookshelf: list your books, sort them into categories, set want to read, reading or finished, and track the page and percent you are on. Your books appear as spines on the shelf.",
+        "th": "เลือกธีมห้องได้ (จอคู่ในบ้าน บ้านย่า สมุดคดี) จากห้องหรือหน้าตั้งค่า และ Event ตั้งธีมของตัวเองได้ บนจอกว้างแผนที่กับผู้ช่วยอยู่ซ้าย สมุดกับกระเป๋าอยู่ขวา มี Book Mark ใหม่ที่ชั้นหนังสือในห้อง ลิสต์หนังสือ แบ่งหมวด ตั้งสถานะอยากอ่าน กำลังอ่าน อ่านจบ และจดหน้ากับเปอร์เซ็นต์ที่อ่านค้างไว้ หนังสือจะโชว์เป็นสันเล่มบนชั้น"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.0"
+    },
+    {
       "version": "0.7.8",
       "date": "2026-11-30",
       "title": {
