@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
+// Pin Thai: 0.7.5 detects locale from the browser and persists it on old saves.
+// A headless en-US context would otherwise relabel spots (ชั้นของที่ระลึก → Keepsake shelf).
+
 const SHOTS = process.env.SHOTS ?? '';
 const VIEWPORTS = [[390, 844], [360, 640]];
 const SHELF = '6bb33448-6b61-4564-91e1-125bae9cf57c';
@@ -16,7 +19,7 @@ const LABEL = { shelf: 'เก็บรูปลง', stored: 'วางรู�
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const seed = (grandpaPhoto) => JSON.stringify({
   version: 1,
-  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: { [SHELF]: PHOTO }, room: { calendar: 'original', grandpaPhoto } },
+  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, locale: 'th', calendarTheme: null, decor: { [SHELF]: PHOTO }, room: { calendar: 'original', grandpaPhoto } },
   knowledge: { evidence: [], solvedCaseIds: ['case-01'], exploreHints: 0 },
   caseState: { facts: {} },
 });
@@ -26,7 +29,7 @@ const layerCount = (page) => page.locator('.room img[data-layer="grandpa-photo"]
 let checks = 0;
 for (const [width, height] of VIEWPORTS) {
   for (const start of ['shelf', 'stored']) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'th-TH' });
     const page = await ctx.newPage();
     await page.route('**/api/**', (route) => route.abort());
     await page.addInitScript(([s]) => {

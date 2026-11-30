@@ -132,6 +132,8 @@ run_e2e() {
   fi
 }
 
+# calendarPanelLayout / photoPanelLayout pin locale: 'th' and context th-TH
+# (0.7.5 otherwise labels spots in English on a headless en-US browser).
 if [[ "$RUN_CALENDAR" == 1 ]]; then
   run_e2e calendarPanelLayout "$GAME/tests/calendarPanelLayout.e2e.mjs" v28
 fi
