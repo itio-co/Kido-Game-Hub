@@ -20,7 +20,7 @@ export function practiceSetup(game: PuzzleKey, level: number, cross: CrossState,
     cross.sel = '2,2';
   }
   if (game === 'jig') {
-    const next = startPracticeJig('ปานกลาง', Math.max(0, 8 - level));
+    const next = startPracticeJig('medium', Math.max(0, 8 - level));
     Object.assign(jig, next);
   }
   if (game === 'slide') {

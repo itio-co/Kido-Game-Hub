@@ -89,7 +89,7 @@ export function freshEventRun(blanks: PuzzleBlanks): Omit<EventRunState, 'cleare
     reward: false,
     poster: false,
     caseDone: false,
-    difficulty: 'ปานกลาง',
+    difficulty: 'medium',
     page: 0,
     slot: 'now',
     hints: 0,

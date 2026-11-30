@@ -5,9 +5,9 @@
   "slug": "flow/case-01",
   "titleEn": "Case 01",
   "difficulties": [
-    "ง่าย",
-    "ปานกลาง",
-    "ยาก"
+    "easy",
+    "medium",
+    "hard"
   ],
   "events": [
     {
@@ -20,7 +20,8 @@
       "subtitle": "อัลบั้มครอบครัวหายไป",
       "cover": "cutscene-01-p2.jpg",
       "unlockAfter": null,
-      "lockedHint": null
+      "lockedHint": null,
+      "subtitleEn": "The family album is missing"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000064",
@@ -32,7 +33,9 @@
       "subtitle": "ลิ้นชักหมายเลข 7",
       "cover": "study-wide.jpg",
       "unlockAfter": "case-01",
-      "lockedHint": "ปลดล็อกเมื่อจบคดี 01"
+      "lockedHint": "ปลดล็อกเมื่อจบคดี 01",
+      "subtitleEn": "Drawer number 7",
+      "lockedHintEn": "Unlocks when you finish Case 01"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000065",
@@ -44,7 +47,9 @@
       "subtitle": "เร็ว ๆ นี้",
       "cover": "kitchen-wide.jpg",
       "unlockAfter": "case-02",
-      "lockedHint": "ปลดล็อกเมื่อจบคดี 02"
+      "lockedHint": "ปลดล็อกเมื่อจบคดี 02",
+      "subtitleEn": "Coming soon",
+      "lockedHintEn": "Unlocks when you finish Case 02"
     }
   ],
   "pages": [
@@ -66,7 +71,10 @@
           "text": "ได้ค่ะคุณแม่ พรุ่งนี้พวกเราจะไปเยี่ยมนะคะ",
           "x": 4,
           "y": 10,
-          "w": 34
+          "w": 34,
+          "titleEn": "Mom",
+          "whoEn": "Mom",
+          "textEn": "Yes, Mom. We'll go visit her tomorrow."
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000067",
@@ -77,7 +85,10 @@
           "text": "เย้! ไปหาคุณย่า!",
           "x": 40,
           "y": 58,
-          "w": 44
+          "w": 44,
+          "titleEn": "Me",
+          "whoEn": "Me",
+          "textEn": "Yay! Let's go see Grandma!"
         }
       ],
       "faces": [
@@ -116,7 +127,9 @@
           "w": 32,
           "h": 21
         }
-      ]
+      ],
+      "titleEn": "Grandma calls",
+      "captionEn": "Friday night, Grandma Mali calls Mom."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000006a",
@@ -136,7 +149,10 @@
           "text": "มาแล้วเหรอจ๊ะหลาน ย่าคิดถึงจังเลย",
           "x": 2,
           "y": 36,
-          "w": 36
+          "w": 36,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali",
+          "textEn": "You're here, dear! Grandma has missed you so much."
         }
       ],
       "faces": [
@@ -161,7 +177,9 @@
           "w": 24,
           "h": 15
         }
-      ]
+      ],
+      "titleEn": "Arriving at Grandma's",
+      "captionEn": "Saturday morning, the family arrives at Grandma's house."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000006d",
@@ -181,7 +199,10 @@
           "text": "อัลบั้มรูปครอบครัวหายไปจากชั้นจ้ะ ในนั้นมีรูปปู่ตอนหนุ่ม ๆ ด้วย",
           "x": 2,
           "y": 35,
-          "w": 28
+          "w": 28,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali",
+          "textEn": "The family photo album is missing from the shelf. It has a photo of Grandpa when he was young, too."
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000006c",
@@ -192,7 +213,10 @@
           "text": "ไม่ต้องห่วงนะย่า หนูจะช่วยตามหาเอง!",
           "x": 58,
           "y": 74,
-          "w": 40
+          "w": 40,
+          "titleEn": "Me",
+          "whoEn": "Me",
+          "textEn": "Don't worry, Grandma. I'll help look for it!"
         }
       ],
       "faces": [
@@ -210,7 +234,9 @@
           "w": 28,
           "h": 18
         }
-      ]
+      ],
+      "titleEn": "The album is missing",
+      "captionEn": "But Grandma looks uneasy…"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000096",
@@ -230,7 +256,9 @@
           "text": "ending.line.1.child",
           "x": 8,
           "y": 18,
-          "w": 46
+          "w": 46,
+          "titleEn": "Me",
+          "whoEn": "Me"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000098",
@@ -241,9 +269,12 @@
           "text": "ending.line.1.grandma",
           "x": 48,
           "y": 50,
-          "w": 46
+          "w": 46,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali"
         }
-      ]
+      ],
+      "titleEn": "Ending 1"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000099",
@@ -263,7 +294,9 @@
           "text": "ending.line.2.grandma",
           "x": 6,
           "y": 46,
-          "w": 50
+          "w": 50,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000009b",
@@ -274,9 +307,12 @@
           "text": "ending.line.2.child",
           "x": 52,
           "y": 72,
-          "w": 42
+          "w": 42,
+          "titleEn": "Me",
+          "whoEn": "Me"
         }
-      ]
+      ],
+      "titleEn": "Ending 2"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000009c",
@@ -296,9 +332,12 @@
           "text": "ending.line.3.grandma",
           "x": 8,
           "y": 18,
-          "w": 70
+          "w": 70,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali"
         }
-      ]
+      ],
+      "titleEn": "Ending 3"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000009e",
@@ -318,7 +357,9 @@
           "text": "ending.line.4.grandma",
           "x": 6,
           "y": 46,
-          "w": 52
+          "w": 52,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali"
         },
         {
           "id": "a4c0e001-0000-4000-8000-0000000000a0",
@@ -329,9 +370,12 @@
           "text": "ending.line.4.child",
           "x": 50,
           "y": 72,
-          "w": 44
+          "w": 44,
+          "titleEn": "Me",
+          "whoEn": "Me"
         }
-      ]
+      ],
+      "titleEn": "Ending 4"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000a1",
@@ -351,7 +395,9 @@
           "text": "ending.line.5.grandma",
           "x": 6,
           "y": 46,
-          "w": 56
+          "w": 56,
+          "titleEn": "Grandma Mali",
+          "whoEn": "Grandma Mali"
         },
         {
           "id": "a4c0e001-0000-4000-8000-0000000000a3",
@@ -362,9 +408,12 @@
           "text": "ending.line.5.child",
           "x": 48,
           "y": 72,
-          "w": 46
+          "w": 46,
+          "titleEn": "Me",
+          "whoEn": "Me"
         }
-      ]
+      ],
+      "titleEn": "Ending 5"
     }
   ],
   "evidence": [
@@ -374,7 +423,9 @@
       "title": "ข้อความของน้าริน",
       "slug": "flow/evidence/e01",
       "code": "E01",
-      "text": "ข้อความของน้าริน: \"ขอย้ายเก็บก่อน — ริน / เก็บตามผังเดิมนะ โต๊ะยังเปียกอยู่\""
+      "text": "ข้อความของน้าริน: \"ขอย้ายเก็บก่อน — ริน / เก็บตามผังเดิมนะ โต๊ะยังเปียกอยู่\"",
+      "titleEn": "Aunt Rin's note",
+      "textEn": "Aunt Rin's note: \"I had to move it for now — Rin / Please put it back by the usual plan. The table is still wet.\""
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000006f",
@@ -382,7 +433,9 @@
       "title": "โต๊ะที่เปียก",
       "slug": "flow/evidence/e02",
       "code": "E02",
-      "text": "โต๊ะที่เปียก (น้ำจากแจกันหก)"
+      "text": "โต๊ะที่เปียก (น้ำจากแจกันหก)",
+      "titleEn": "The wet table",
+      "textEn": "The wet table (water from the vase spilled)"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000070",
@@ -390,7 +443,9 @@
       "title": "กล่องมีรูปดาว",
       "slug": "flow/evidence/e03",
       "code": "E03",
-      "text": "ลุงเมฆ: กล่องมีรูปดาว"
+      "text": "ลุงเมฆ: กล่องมีรูปดาว",
+      "titleEn": "A box with a star",
+      "textEn": "Uncle Mek: a box with a star on it"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000071",
@@ -398,7 +453,9 @@
       "title": "แผนผังที่เก็บภาพ",
       "slug": "flow/evidence/e04",
       "code": "E04",
-      "text": "แผนผังบ้าน: ภาพถ่ายเก็บใต้หน้าต่างห้องทำงานชั้น 2"
+      "text": "แผนผังบ้าน: ภาพถ่ายเก็บใต้หน้าต่างห้องทำงานชั้น 2",
+      "titleEn": "The photo storage plan",
+      "textEn": "House plan: photos are kept under the study window on floor 2"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000b3",
@@ -406,7 +463,9 @@
       "title": "ผ้าเปียกและแจกันเติมน้ำใหม่",
       "slug": "flow/evidence/e06",
       "code": "E06",
-      "text": "ผ้าในครัวยังเปียก และแจกันถูกเติมน้ำใหม่ — มีคนเช็ดน้ำหกแล้วจัดแจกันใหม่"
+      "text": "ผ้าในครัวยังเปียก และแจกันถูกเติมน้ำใหม่ — มีคนเช็ดน้ำหกแล้วจัดแจกันใหม่",
+      "titleEn": "A wet cloth and a refilled vase",
+      "textEn": "The kitchen cloth is still wet and the vase has been refilled — someone wiped up the spill and set the vase again."
     }
   ],
   "slots": [
@@ -419,7 +478,9 @@
       "part": "day",
       "image": "living-wide-yesterday.jpg",
       "unlockBy": "E02",
-      "hint": "พลังย้อนเวลายังไม่พอสำหรับปฏิทิน"
+      "hint": "พลังย้อนเวลายังไม่พอสำหรับปฏิทิน",
+      "titleEn": "Yesterday evening (21 Oct)",
+      "hintEn": "You don't have enough rewind power for the calendar yet."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000074",
@@ -433,7 +494,9 @@
         "E01",
         "E06"
       ],
-      "hint": "ลองอ่านข้อความบนโต๊ะ หรือดูผ้าเปียกกับแจกันในครัวก่อน"
+      "hint": "ลองอ่านข้อความบนโต๊ะ หรือดูผ้าเปียกกับแจกันในครัวก่อน",
+      "titleEn": "This afternoon, 2:00 p.m.",
+      "hintEn": "Try reading the note on the table, or look at the wet cloth and the vase in the kitchen first."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000075",
@@ -444,7 +507,8 @@
       "part": "hour",
       "image": "living-wide.jpg",
       "unlockBy": null,
-      "hint": null
+      "hint": null,
+      "titleEn": "Now, 5:00 p.m."
     }
   ],
   "scenes": [
@@ -463,13 +527,17 @@
           "floor": 1,
           "title": "ชั้น 1",
           "image": "house-map.jpg",
-          "hud": "ชั้น 1 · เลือกห้องที่จะไป"
+          "hud": "ชั้น 1 · เลือกห้องที่จะไป",
+          "titleEn": "Floor 1",
+          "hudEn": "Floor 1 · Choose a room to go to"
         },
         {
           "floor": 2,
           "title": "ชั้น 2",
           "image": "house-map-2f.jpg",
-          "hud": "ชั้น 2 · เลือกห้องที่จะไป"
+          "hud": "ชั้น 2 · เลือกห้องที่จะไป",
+          "titleEn": "Floor 2",
+          "hudEn": "Floor 2 · Choose a room to go to"
         }
       ],
       "spots": [
@@ -516,7 +584,8 @@
           "when": "always",
           "action": {
             "type": "locked",
-            "text": "ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ"
+            "text": "ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ",
+            "textEn": "Grandma's bedroom is locked. You can't go in yet."
           },
           "doneEvidence": null,
           "floor": 1
@@ -564,7 +633,8 @@
           "when": "always",
           "action": {
             "type": "locked",
-            "text": "ห้องนอนลุงเมฆกับป้า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ"
+            "text": "ห้องนอนลุงเมฆกับป้า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ",
+            "textEn": "Uncle Mek and Auntie's bedroom is locked. You can't go in yet."
           },
           "doneEvidence": null,
           "floor": 2
@@ -585,7 +655,8 @@
           "doneEvidence": null,
           "floor": 2
         }
-      ]
+      ],
+      "hudEn": "Choose a room to go to"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000002e",
@@ -673,7 +744,8 @@
           "when": "now",
           "action": {
             "type": "locked",
-            "text": "ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ"
+            "text": "ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ",
+            "textEn": "Grandma's bedroom is locked. You can't go in yet."
           },
           "doneEvidence": null
         },
@@ -688,7 +760,8 @@
           "when": "now",
           "action": {
             "type": "toast",
-            "text": "สัญลักษณ์ตรงแล้ว แต่ตำแหน่งนี้ตรงกับผังเก็บภาพถ่ายหรือยัง?"
+            "text": "สัญลักษณ์ตรงแล้ว แต่ตำแหน่งนี้ตรงกับผังเก็บภาพถ่ายหรือยัง?",
+            "textEn": "The symbol is right, but does this spot match the photo storage plan?"
           },
           "doneEvidence": null
         },
@@ -747,9 +820,11 @@
           "when": "afternoon",
           "action": {
             "type": "toast",
-            "text": "กล่องนี้อยู่ที่เดิมทุกช่วงเวลา"
+            "text": "กล่องนี้อยู่ที่เดิมทุกช่วงเวลา",
+            "textEn": "This box stays in the same place at every time of day."
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "Star box (beside the sofa)"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000026",
@@ -767,7 +842,8 @@
               "แย่จัง แจกันล้ม น้ำหกเต็มโต๊ะเลย ต้องรีบเช็ดก่อน",
               "ของบนโต๊ะต้องยกออกไปก่อน เดี๋ยวเปียกหมด"
             ],
-            "evidence": "E02"
+            "evidence": "E02",
+            "whoEn": "Aunt Rin"
           },
           "doneEvidence": "E02"
         },
@@ -783,9 +859,12 @@
             "type": "evidence",
             "evidence": "E02",
             "who": "ย้อนเวลา: บ่ายนี้",
-            "text": "แจกันล้ม น้ำหกนองโต๊ะ — น้ารินกำลังเช็ดอยู่ และอัลบั้มวางอยู่ข้าง ๆ เกือบเปียก!"
+            "text": "แจกันล้ม น้ำหกนองโต๊ะ — น้ารินกำลังเช็ดอยู่ และอัลบั้มวางอยู่ข้าง ๆ เกือบเปียก!",
+            "whoEn": "Time rewind: this afternoon",
+            "textEn": "The vase fell over and water flooded the table — Aunt Rin is wiping it up, and the album is sitting next to it, almost wet!"
           },
-          "doneEvidence": "E02"
+          "doneEvidence": "E02",
+          "titleEn": "The vase fell over"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000028",
@@ -800,9 +879,11 @@
             "who": "ย้อนเวลา: บ่ายนี้",
             "lines": [
               "บ่ายนี้อัลบั้มยังอยู่บนโต๊ะ แต่ตอนนี้หายไป ใครยกไปตอนเช็ดน้ำนะ?"
-            ]
+            ],
+            "whoEn": "Time rewind: this afternoon"
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "The album (this afternoon)"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000029",
@@ -814,9 +895,11 @@
           "when": "afternoon",
           "action": {
             "type": "toast",
-            "text": "ชิ้นแผนผังยังอยู่ในถาด"
+            "text": "ชิ้นแผนผังยังอยู่ในถาด",
+            "textEn": "The floor-plan pieces are still in the tray"
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "Floor-plan piece tray"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000002a",
@@ -828,9 +911,11 @@
           "when": "yesterday",
           "action": {
             "type": "toast",
-            "text": "กล่องนี้อยู่ที่เดิมทุกช่วงเวลา"
+            "text": "กล่องนี้อยู่ที่เดิมทุกช่วงเวลา",
+            "textEn": "This box stays in the same place at every time of day."
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "Star box (beside the sofa)"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000002b",
@@ -846,9 +931,11 @@
             "lines": [
               "พรุ่งนี้หลานจะมา ย่าจะหยิบอัลบั้มเล่มนี้ลงไปเปิดให้ดูตอนเช้า",
               "รูปเก่า ๆ บ้านเรามีที่เก็บประจำนะ แต่เล่มนี้ย่าชอบไว้ใกล้ตัว"
-            ]
+            ],
+            "whoEn": "Grandma Mali"
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "Grandma Mali (yesterday)"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000002c",
@@ -863,9 +950,11 @@
             "who": "ย้อนเวลา: เมื่อวาน",
             "lines": [
               "อัลบั้มปกดอกไม้ตั้งอยู่บนชั้นบน ใกล้มือย่า"
-            ]
+            ],
+            "whoEn": "Time rewind: yesterday"
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "The album on the shelf"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000002d",
@@ -877,9 +966,11 @@
           "when": "yesterday",
           "action": {
             "type": "toast",
-            "text": "ชิ้นแผนผังยังเรียงอยู่ในถาดครบ"
+            "text": "ชิ้นแผนผังยังเรียงอยู่ในถาดครบ",
+            "textEn": "All the floor-plan pieces are still arranged in the tray"
           },
-          "doneEvidence": null
+          "doneEvidence": null,
+          "titleEn": "Floor-plan piece tray"
         },
         {
           "id": "a4c0e001-0000-4000-8000-0000000000a9",
@@ -894,7 +985,8 @@
             "type": "egg-fan"
           }
         }
-      ]
+      ],
+      "hudEn": "Goal: find the family album"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000031",
@@ -918,7 +1010,8 @@
           "when": "always",
           "action": {
             "type": "toast",
-            "text": "อยู่ในโซนที่หาแล้ว ลองเทียบสัญลักษณ์กับสิ่งที่ลุงเมฆเห็นอีกครั้ง"
+            "text": "อยู่ในโซนที่หาแล้ว ลองเทียบสัญลักษณ์กับสิ่งที่ลุงเมฆเห็นอีกครั้ง",
+            "textEn": "You're in an area you've already searched. Try matching the symbol with what Uncle Mek saw again."
           },
           "doneEvidence": null
         },
@@ -937,7 +1030,8 @@
           },
           "doneEvidence": null
         }
-      ]
+      ],
+      "hudEn": "Goal: find the right box"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000034",
@@ -985,7 +1079,8 @@
         "now": "kitchen-wide.jpg",
         "afternoon": "kitchen-wide-past.jpg",
         "yesterday": "kitchen-wide-past.jpg"
-      }
+      },
+      "hudEn": "Optional"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000037",
@@ -1011,7 +1106,9 @@
             "type": "evidence",
             "evidence": "E06",
             "who": "ผ้าเปียก",
-            "text": "ผ้าที่ใช้เช็ดโต๊ะยังเปียก — มีคนเช็ดน้ำหกไปไม่นาน"
+            "text": "ผ้าที่ใช้เช็ดโต๊ะยังเปียก — มีคนเช็ดน้ำหกไปไม่นาน",
+            "whoEn": "Wet cloth",
+            "textEn": "The cloth used to wipe the table is still wet — someone cleaned up a spill not long ago."
           },
           "doneEvidence": "E06"
         },
@@ -1028,11 +1125,14 @@
             "type": "evidence",
             "evidence": "E06",
             "who": "แจกันเติมน้ำใหม่",
-            "text": "แจกันถูกเติมน้ำใหม่ แถวฐานยังมีรอยน้ำ — มีคนจัดใหม่หลังน้ำหก"
+            "text": "แจกันถูกเติมน้ำใหม่ แถวฐานยังมีรอยน้ำ — มีคนจัดใหม่หลังน้ำหก",
+            "whoEn": "The refilled vase",
+            "textEn": "The vase has been refilled and the base is still damp — someone set it again after the spill."
           },
           "doneEvidence": "E06"
         }
-      ]
+      ],
+      "hudEn": "A trail of spilled water"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000003b",
@@ -1058,11 +1158,13 @@
             "type": "inspect-note",
             "evidence": "E01",
             "front": "ขอย้ายเก็บก่อน\nเก็บตามผังเดิมนะ\nโต๊ะยังเปียกอยู่\n\n— ริน",
-            "back": ""
+            "back": "",
+            "frontEn": "I had to move it for now.\nPlease put it back by the usual plan.\nThe table is still wet.\n\n— Rin"
           },
           "doneEvidence": "E01"
         }
-      ]
+      ],
+      "hudEn": "Tap to inspect"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000003d",
@@ -1090,7 +1192,8 @@
           },
           "doneEvidence": "E04"
         }
-      ]
+      ],
+      "hudEn": "Magnetic floor-plan pieces are scattered"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000003f",
@@ -1120,7 +1223,8 @@
           },
           "doneEvidence": null
         }
-      ]
+      ],
+      "hudEn": "Talk to Grandma Mali"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000041",
@@ -1149,7 +1253,8 @@
           },
           "doneEvidence": null
         }
-      ]
+      ],
+      "hudEn": "Talk to Uncle Mek"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000044",
@@ -1173,7 +1278,8 @@
           "when": "always",
           "action": {
             "type": "toast",
-            "text": "กล่องสีน้ำเงินติดรูปดาว"
+            "text": "กล่องสีน้ำเงินติดรูปดาว",
+            "textEn": "A blue box with a star on it"
           },
           "doneEvidence": null
         },
@@ -1191,7 +1297,8 @@
           },
           "doneEvidence": null
         }
-      ]
+      ],
+      "hudEn": "A blue box with a star · a sliding-block lock on the lid"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000047",
@@ -1234,7 +1341,8 @@
           },
           "doneEvidence": null
         }
-      ]
+      ],
+      "hudEn": "Bring the album back to Grandma"
     }
   ],
   "dialogues": [
@@ -1251,15 +1359,20 @@
           "kind": "choice",
           "title": "ถามเรื่องอัลบั้ม",
           "slug": "flow/dialogue/grandma-open/ask",
-          "next": "flow/dialogue/grandma-ask"
+          "next": "flow/dialogue/grandma-ask",
+          "titleEn": "Asking about the album"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000049",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/grandma-open/close"
+          "slug": "flow/dialogue/grandma-open/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Grandma starts the story",
+      "whoEn": "Grandma Mali",
+      "textEn": "You're here, dear! Grandma can't find the family album. It has a photo of Grandpa when he was young, you know."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000004c",
@@ -1273,9 +1386,13 @@
           "id": "a4c0e001-0000-4000-8000-00000000004b",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/grandma-ask/close"
+          "slug": "flow/dialogue/grandma-ask/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Grandma talks about the album",
+      "whoEn": "Grandma Mali",
+      "textEn": "This morning Grandma still saw it on the coffee table, but this afternoon Aunt Rin came in to tidy up."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000004e",
@@ -1294,7 +1411,9 @@
             "type": "ending-comic"
           }
         }
-      ]
+      ],
+      "titleEn": "Grandma is glad",
+      "whoEn": "Grandma Mali"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000051",
@@ -1309,15 +1428,20 @@
           "kind": "choice",
           "title": "ช่วยเติมครอสเวิร์ด",
           "slug": "flow/dialogue/mek-open/help",
-          "next": "flow/dialogue/mek-crossword"
+          "next": "flow/dialogue/mek-crossword",
+          "titleEn": "Help finish the crossword"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000050",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/mek-open/close"
+          "slug": "flow/dialogue/mek-open/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Uncle Mek tells the story",
+      "whoEn": "Uncle Mek",
+      "textEn": "How did you get here? Uncle is filling in a crossword. Want to help?"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000054",
@@ -1335,15 +1459,20 @@
           "action": {
             "type": "minigame",
             "screen": "crossword"
-          }
+          },
+          "titleEn": "Open the crossword"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000053",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/mek-crossword/close"
+          "slug": "flow/dialogue/mek-crossword/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Uncle invites you to the crossword",
+      "whoEn": "Uncle Mek",
+      "textEn": "If you like word games, you can help Uncle finish this page. There are only a few clues left."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000056",
@@ -1357,9 +1486,13 @@
           "id": "a4c0e001-0000-4000-8000-000000000055",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/mek-thanks/close"
+          "slug": "flow/dialogue/mek-thanks/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Uncle says thank you",
+      "whoEn": "Uncle Mek",
+      "textEn": "All done! Thank you so much. Rin put the album in the box with the star. Uncle saw her carry it past the table, but he didn't see where she put it down."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000058",
@@ -1373,9 +1506,13 @@
           "id": "a4c0e001-0000-4000-8000-000000000057",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/album-open/close"
+          "slug": "flow/dialogue/album-open/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Open the album",
+      "whoEn": "Grandma Mali",
+      "textEn": "Found it! This is the one with the flower cover."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000005a",
@@ -1395,7 +1532,9 @@
             "screen": "grandma"
           }
         }
-      ]
+      ],
+      "titleEn": "Grandpa's photo",
+      "whoEn": "Me"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000005c",
@@ -1409,9 +1548,13 @@
           "id": "a4c0e001-0000-4000-8000-00000000005b",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/album-rin/close"
+          "slug": "flow/dialogue/album-rin/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Rin explains",
+      "whoEn": "Rin",
+      "textEn": "You found it, didn't you? Water just spilled on the table, so I quickly put the album in a box and left a note."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000005e",
@@ -1430,7 +1573,10 @@
             "type": "take-poster"
           }
         }
-      ]
+      ],
+      "titleEn": "Poster",
+      "whoEn": "Poster",
+      "textEn": "The rest of the pictures are at the Library of Yesterday — drawer number 7."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000060",
@@ -1448,9 +1594,13 @@
           "action": {
             "type": "go",
             "screen": "study"
-          }
+          },
+          "titleEn": "Go up to the study on floor 2"
         }
-      ]
+      ],
+      "titleEn": "The case board is complete",
+      "whoEn": "Grandma Mali",
+      "textEn": "Well done, dear! The key is in your bag. Use it to open the star box under the window in the study on floor 2."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000062",
@@ -1464,9 +1614,13 @@
           "id": "a4c0e001-0000-4000-8000-000000000061",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/map-clue/close"
+          "slug": "flow/dialogue/map-clue/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "The plan shows where it is kept",
+      "whoEn": "Floor plan",
+      "textEn": "The “photos and letters” section is under the study window on floor 2. The area beside the sofa in the living room is for toys."
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000a7",
@@ -1489,9 +1643,12 @@
           "id": "a4c0e001-0000-4000-8000-0000000000a8",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/grandma-need-poster/close"
+          "slug": "flow/dialogue/grandma-need-poster/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Grandma has the album back",
+      "whoEn": "Grandma Mali"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000aa",
@@ -1505,9 +1662,12 @@
           "id": "a4c0e001-0000-4000-8000-0000000000ab",
           "kind": "choice",
           "title": "ปิด",
-          "slug": "flow/dialogue/grandma-has-key/close"
+          "slug": "flow/dialogue/grandma-has-key/close",
+          "titleEn": "Close"
         }
-      ]
+      ],
+      "titleEn": "Grandma says to use the key",
+      "whoEn": "Grandma Mali"
     }
   ],
   "games": [
@@ -1518,7 +1678,8 @@
       "slug": "flow/minigame/crossword",
       "titleEn": "Crossword",
       "game": "crossword",
-      "hud": "มินิเกม: ครอสเวิร์ด"
+      "hud": "มินิเกม: ครอสเวิร์ด",
+      "hudEn": "Minigame: crossword"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000077",
@@ -1528,7 +1689,8 @@
       "titleEn": "Jigsaw",
       "game": "jigsaw",
       "hud": "มินิเกม: จิ๊กซอว์",
-      "unlocksHouseMap": "E04"
+      "unlocksHouseMap": "E04",
+      "hudEn": "Minigame: jigsaw"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000078",
@@ -1537,7 +1699,8 @@
       "slug": "flow/minigame/slide",
       "titleEn": "Sliding block",
       "game": "slide",
-      "hud": "มินิเกม: พากุญแจ K ไปทางออกด้านขวา"
+      "hud": "มินิเกม: พากุญแจ K ไปทางออกด้านขวา",
+      "hudEn": "Minigame: get key K to the exit on the right"
     }
   ],
   "practice": [
@@ -1548,10 +1711,12 @@
       "slug": "flow/practice/stirfry",
       "game": "stirfry",
       "icon": "🍳",
-      "group": "ฝีมือ",
+      "group": "skill",
       "caseNo": "hub",
       "future": false,
-      "route": "#/play/stirfry"
+      "route": "#/play/stirfry",
+      "titleEn": "Stir-fry with Grandma",
+      "groupEn": "Skill"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000c0",
@@ -1560,10 +1725,12 @@
       "slug": "flow/practice/piano",
       "game": "piano",
       "icon": "🎹",
-      "group": "ฝีมือ",
+      "group": "skill",
       "caseNo": "hub",
       "future": false,
-      "route": "#/play/piano"
+      "route": "#/play/piano",
+      "titleEn": "Piano",
+      "groupEn": "Skill"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000c1",
@@ -1572,10 +1739,12 @@
       "slug": "flow/practice/typing",
       "game": "typing",
       "icon": "⌨️",
-      "group": "ฝีมือ",
+      "group": "skill",
       "caseNo": "hub",
       "future": false,
-      "route": "#/play/typing"
+      "route": "#/play/typing",
+      "titleEn": "Typing",
+      "groupEn": "Skill"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000c2",
@@ -1584,10 +1753,12 @@
       "slug": "flow/practice/typist",
       "game": "typist",
       "icon": "💬",
-      "group": "ฝีมือ",
+      "group": "skill",
       "caseNo": "hub",
       "future": false,
-      "route": "#/play/typist"
+      "route": "#/play/typist",
+      "titleEn": "Programming quotes",
+      "groupEn": "Skill"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000079",
@@ -1596,9 +1767,11 @@
       "slug": "flow/practice/cross-0",
       "game": "cross",
       "icon": "📰",
-      "group": "คำ",
+      "group": "words",
       "caseNo": "01",
-      "future": false
+      "future": false,
+      "titleEn": "Crossword",
+      "groupEn": "Words"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007a",
@@ -1607,9 +1780,11 @@
       "slug": "flow/practice/jig-1",
       "game": "jig",
       "icon": "🗺",
-      "group": "ภาพ",
+      "group": "pictures",
       "caseNo": "01",
-      "future": false
+      "future": false,
+      "titleEn": "Floor-plan jigsaw",
+      "groupEn": "Pictures"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007b",
@@ -1618,9 +1793,11 @@
       "slug": "flow/practice/slide-2",
       "game": "slide",
       "icon": "🧩",
-      "group": "ตรรกะ",
+      "group": "logic",
       "caseNo": "01",
-      "future": false
+      "future": false,
+      "titleEn": "Slide",
+      "groupEn": "Logic"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000b1",
@@ -1629,10 +1806,12 @@
       "slug": "flow/practice/fan",
       "game": "fan",
       "icon": "🪭",
-      "group": "ตรรกะ",
+      "group": "logic",
       "caseNo": "soon",
       "future": true,
-      "route": "#/play/fan"
+      "route": "#/play/fan",
+      "titleEn": "Fix the fan blade",
+      "groupEn": "Logic"
     },
     {
       "id": "a4c0e001-0000-4000-8000-0000000000b2",
@@ -1641,10 +1820,12 @@
       "slug": "flow/practice/photobox",
       "game": "photobox",
       "icon": "📦",
-      "group": "ภาพ",
+      "group": "pictures",
       "caseNo": "soon",
       "future": true,
-      "route": "#/play/photobox"
+      "route": "#/play/photobox",
+      "titleEn": "Sort the photo boxes",
+      "groupEn": "Pictures"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007c",
@@ -1653,9 +1834,11 @@
       "slug": "flow/practice/future-3",
       "game": "ex",
       "icon": "🔍",
-      "group": "ภาพ",
+      "group": "pictures",
       "caseNo": "02",
-      "future": true
+      "future": true,
+      "titleEn": "Spot the difference",
+      "groupEn": "Pictures"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007d",
@@ -1664,9 +1847,11 @@
       "slug": "flow/practice/future-4",
       "game": "ex",
       "icon": "🃏",
-      "group": "ภาพ",
+      "group": "pictures",
       "caseNo": "03",
-      "future": true
+      "future": true,
+      "titleEn": "Memory match",
+      "groupEn": "Pictures"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007e",
@@ -1675,9 +1860,11 @@
       "slug": "flow/practice/future-5",
       "game": "ex",
       "icon": "🔐",
-      "group": "คำ",
+      "group": "words",
       "caseNo": "02",
-      "future": true
+      "future": true,
+      "titleEn": "Decode",
+      "groupEn": "Words"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000007f",
@@ -1686,9 +1873,11 @@
       "slug": "flow/practice/future-6",
       "game": "ex",
       "icon": "🌀",
-      "group": "ตรรกะ",
+      "group": "logic",
       "caseNo": "04",
-      "future": true
+      "future": true,
+      "titleEn": "Maze",
+      "groupEn": "Logic"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000080",
@@ -1697,9 +1886,11 @@
       "slug": "flow/practice/future-7",
       "game": "ex",
       "icon": "🚰",
-      "group": "ตรรกะ",
+      "group": "logic",
       "caseNo": "05",
-      "future": true
+      "future": true,
+      "titleEn": "Connect the pipes",
+      "groupEn": "Logic"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000081",
@@ -1708,9 +1899,11 @@
       "slug": "flow/practice/future-8",
       "game": "ex",
       "icon": "🗓",
-      "group": "คำ",
+      "group": "words",
       "caseNo": "03",
-      "future": true
+      "future": true,
+      "titleEn": "Put the events in order",
+      "groupEn": "Words"
     }
   ],
   "questions": [
@@ -1734,7 +1927,8 @@
           "title": "ย่ามะลิ",
           "slug": "flow/question/who/grandma",
           "value": "grandma",
-          "image": "living-grandma.jpg"
+          "image": "living-grandma.jpg",
+          "titleEn": "Grandma Mali"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000083",
@@ -1742,7 +1936,8 @@
           "title": "ลุงเมฆ",
           "slug": "flow/question/who/mek",
           "value": "mek",
-          "image": "uncle-mek.jpg"
+          "image": "uncle-mek.jpg",
+          "titleEn": "Uncle Mek"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000084",
@@ -1750,9 +1945,13 @@
           "title": "น้าริน",
           "slug": "flow/question/who/rin",
           "value": "rin",
-          "image": "rin.jpg"
+          "image": "rin.jpg",
+          "titleEn": "Aunt Rin"
         }
-      ]
+      ],
+      "titleEn": "Who moved the album",
+      "promptEn": "1. Who moved the album?",
+      "hintEn": "Try reading the paper on the table again. Who wrote it?"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000089",
@@ -1773,23 +1972,29 @@
           "kind": "choice",
           "title": "น้ำหกบนโต๊ะ",
           "slug": "flow/question/why/water",
-          "value": "water"
+          "value": "water",
+          "titleEn": "Water spilled on the table"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000087",
           "kind": "choice",
           "title": "แอบซ่อนไว้",
           "slug": "flow/question/why/hide",
-          "value": "hide"
+          "value": "hide",
+          "titleEn": "Hidden away"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000088",
           "kind": "choice",
           "title": "หยิบไปดูรูป",
           "slug": "flow/question/why/look",
-          "value": "look"
+          "value": "look",
+          "titleEn": "Taken to look at the photos"
         }
-      ]
+      ],
+      "titleEn": "Why it was moved",
+      "promptEn": "2. Why was it moved?",
+      "hintEn": "The kitchen cloth is still wet and the vase has been refilled. Try rewinding time to see what happened."
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000008d",
@@ -1809,23 +2014,29 @@
           "kind": "choice",
           "title": "ห้องนั่งเล่น",
           "slug": "flow/question/where/living",
-          "value": "living"
+          "value": "living",
+          "titleEn": "Living room"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000008b",
           "kind": "choice",
           "title": "ห้องทำงานชั้น 2 (ใต้หน้าต่าง)",
           "slug": "flow/question/where/study",
-          "value": "study"
+          "value": "study",
+          "titleEn": "Study on floor 2 (under the window)"
         },
         {
           "id": "a4c0e001-0000-4000-8000-00000000008c",
           "kind": "choice",
           "title": "ครัว",
           "slug": "flow/question/where/kitchen",
-          "value": "kitchen"
+          "value": "kitchen",
+          "titleEn": "Kitchen"
         }
-      ]
+      ],
+      "titleEn": "Where it was put",
+      "promptEn": "3. Where was it put? (tap the floor plan)",
+      "hintEn": "This house has always kept old photos in the same place. Try assembling the map pieces that are scattered around."
     }
   ],
   "goals": [
@@ -1837,7 +2048,10 @@
       "code": "table",
       "room": "ห้องนั่งเล่น",
       "at": "living-room",
-      "object": "โต๊ะกลาง"
+      "object": "โต๊ะกลาง",
+      "titleEn": "Check the coffee table",
+      "roomEn": "Living room",
+      "objectEn": "Coffee table"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000008f",
@@ -1847,7 +2061,10 @@
       "code": "tray",
       "room": "ห้องนั่งเล่น",
       "at": "living-room",
-      "object": "ถาดชิ้นแผนผัง"
+      "object": "ถาดชิ้นแผนผัง",
+      "titleEn": "Assemble the floor plan",
+      "roomEn": "Living room",
+      "objectEn": "Floor-plan piece tray"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000090",
@@ -1857,7 +2074,10 @@
       "code": "mek",
       "room": "ห้องนั่งเล่น",
       "at": "living-room",
-      "object": "ลุงเมฆ"
+      "object": "ลุงเมฆ",
+      "titleEn": "Talk to Uncle Mek",
+      "roomEn": "Living room",
+      "objectEn": "Uncle Mek"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000091",
@@ -1867,7 +2087,10 @@
       "code": "deduce",
       "room": "สมุดคดี",
       "at": null,
-      "object": "ปุ่มสมุดคดี"
+      "object": "ปุ่มสมุดคดี",
+      "titleEn": "Solve the case",
+      "roomEn": "Case notebook",
+      "objectEn": "Case notebook button"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000092",
@@ -1877,7 +2100,10 @@
       "code": "box",
       "room": "ห้องทำงาน ชั้น 2",
       "at": "study",
-      "object": "กล่องรูปดาว"
+      "object": "กล่องรูปดาว",
+      "titleEn": "Open the star box",
+      "roomEn": "Study, floor 2",
+      "objectEn": "Star box"
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000093",
@@ -1887,7 +2113,10 @@
       "code": "home",
       "room": "บ้านของฉัน",
       "at": "player-room",
-      "object": "ช่องวางของ"
+      "object": "ช่องวางของ",
+      "titleEn": "Go home",
+      "roomEn": "My house",
+      "objectEn": "Storage slot"
     }
   ],
   "calendarTravel": false

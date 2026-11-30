@@ -1,4 +1,4 @@
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18nCore';
 
 /** `gameCopy('stirfry')('title')` reads `stirfry.title` from the locale tables. */
 export function gameCopy(prefix: string) {

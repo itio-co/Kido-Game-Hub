@@ -1,0 +1,42 @@
+{
+  "terms": [
+    {
+      "id": "challenge",
+      "en": "Challenge",
+      "th": "แข่งขัน",
+      "forbiddenTh": ["ชาเลนจ์", "การท้าทาย", "การแข่งขัน"],
+      "note": "Short player-facing button and chip labels use the single word แข่งขัน / Challenge."
+    },
+    {
+      "id": "challengeRoom",
+      "en": "Challenge Room",
+      "th": "ห้องแข่งขัน",
+      "forbiddenTh": ["ห้อง Challenge", "ห้องชาเลนจ์"]
+    },
+    {
+      "id": "share",
+      "en": "Share",
+      "th": "แชร์"
+    },
+    {
+      "id": "settings",
+      "en": "Settings",
+      "th": "ตั้งค่า"
+    },
+    {
+      "id": "displayName",
+      "en": "Display name",
+      "th": "ชื่อที่แสดง"
+    },
+    {
+      "id": "nesPlayer",
+      "en": "NES player",
+      "th": "ผู้เล่น NES"
+    },
+    {
+      "id": "god",
+      "en": "GOD",
+      "th": "GOD"
+    }
+  ]
+}

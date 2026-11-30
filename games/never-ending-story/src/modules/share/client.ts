@@ -3,6 +3,7 @@ import { writable } from 'svelte/store';
 import { apiCall, ensureToken, flushRuns } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { getShareAdapter, parseShareSetting, playHashFor, type ShareSettingV1, type ShareStats } from './contract';
+import { t, getLocale } from '../../lib/i18n';
 import { normalizeAnyCode, normalizeRoomCode } from './codes';
 import type { ShareBoard } from './board';
 
@@ -85,17 +86,22 @@ export function shareUrlFor(roomCode: string): string {
 }
 
 function shareText(score: number, game: string, roomCode?: string): string {
-  const where = roomCode ? `มาเข้าห้องแข่งขัน ${roomCode} กัน` : 'มาแข่งขันนี้กัน';
-  return `ฉันได้ ${score.toLocaleString('en-US')} คะแนนใน ${game}! ${where}`;
+  const where = roomCode ? t('share.system.room', { code: roomCode }) : t('share.system.plain');
+  return t('share.system.body', { score: score.toLocaleString('en-US'), game, where });
+}
+
+function withShareLocale(setting: ShareSettingV1): ShareSettingV1 {
+  return { ...setting, params: { ...setting.params, locale: getLocale() } };
 }
 
 export async function createShare(sessionId: string, setting: ShareSettingV1, stats?: ShareStats): Promise<CreatedShare | { ok: false; error: string }> {
   await flushRuns();
   await ensureToken();
   const parentCode = fromShareCode();
+  const stamped = withShareLocale(setting);
   const res = await apiCall('shares', {
     method: 'POST',
-    body: JSON.stringify({ sessionId, setting, parentCode, ...(stats ? { stats } : {}) }),
+    body: JSON.stringify({ sessionId, setting: stamped, parentCode, ...(stats ? { stats } : {}) }),
   });
   if (!res?.ok) {
     const err = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : 'offline';

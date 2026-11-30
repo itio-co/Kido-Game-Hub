@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n';
+  import { flowDifficulty } from '../../lib/flowDifficulty';
   import { imageUrl } from '../../lib/imageUrl';
   import { artworkFile } from '../cutscene';
   import { jigComplete } from '../jigsaw';
@@ -21,14 +23,14 @@
   const elapsed = $derived(formatTime(session.puzzleElapsedMs(now)));
   const best = $derived(session.puzzleBestMs());
   const bestText = $derived(best != null ? formatTime(best) : '—');
-  const difficultyLabel = $derived(session.practice ? `ด่าน ${session.lvN}` : session.difficulty);
+  const difficultyLabel = $derived(session.practice ? t('event.practiceLevel', { n: session.lvN }) : t(`challenge.diff.${flowDifficulty(session.difficulty)}`));
 </script>
 
 <div class="mg" data-gameplay="story">
   <div class="mgbar">
-    {#if session.practice}<span class="prac">ฝึก · ด่าน {session.lvN}</span>{/if}
+    {#if session.practice}<span class="prac">{t('event.practiceTag', { n: session.lvN })}</span>{/if}
     <span class="t">⏱ {elapsed} · 🏆 <span data-testid="minigame-hud-best">{bestText}</span> <small>({difficultyLabel})</small></span>
-    <button type="button" class="mgbtn" onclick={() => session.puzzleHint()}>คำใบ้</button>
+    <button type="button" class="mgbtn" onclick={() => session.puzzleHint()}>{t('event.hint')}</button>
   </div>
 
   {#if session.screen === 'crossword'}
@@ -55,9 +57,9 @@
         {/each}
       </div>
       <p class="clues">
-        <b>แนวนอน</b> 1. สิ่งที่เห็นเป็นจุดส่องแสงบนท้องฟ้ายามค่ำคืน ✓<br />
-        3. อีกคำหนึ่งที่หมายถึง “สวย” ←<br />
-        <b>แนวตั้ง</b> 2. ทำให้สิ่งของอยู่บนโต๊ะ เช่น “___ หนังสือบนโต๊ะ”
+        <b>{t('event.cross.across')}</b> 1. {t('event.cross.clue1')}<br />
+        3. {t('event.cross.clue3')}<br />
+        <b>{t('event.cross.down')}</b> 2. {t('event.cross.clue2')}
       </p>
     </div>
     <div class="keys">
@@ -66,7 +68,7 @@
       {/each}
     </div>
     <button type="button" class="mgbtn done" onclick={() => session.submitCross()}>
-      {session.practice ? `ผ่านด่าน ${session.lvN}` : 'ส่งคำตอบ'}
+      {session.practice ? t('event.clearLevel', { n: session.lvN }) : t('event.submit')}
     </button>
   {:else if session.screen === 'jigsaw'}
     <JigsawBoard
@@ -77,7 +79,7 @@
     />
     {#if (session.practice || jigComplete(session.jig)) && !session.winResult}
       <button type="button" class="mgbtn done" data-testid="jigsaw-done" onclick={() => session.finishJigsaw()}>
-        {session.practice ? `ผ่านด่าน ${session.lvN}` : 'เสร็จ'}
+        {session.practice ? t('event.clearLevel', { n: session.lvN }) : t('event.done')}
       </button>
     {/if}
   {:else}
@@ -100,7 +102,7 @@
         {/each}
       </div>
     </div>
-    <p class="slide-note">แตะบล็อกเพื่อเลื่อน · A แนวตั้ง · B และ K แนวนอน · ไม่มีจำกัดเวลา</p>
+    <p class="slide-note">{t('event.slideNote')}</p>
   {/if}
 </div>
 

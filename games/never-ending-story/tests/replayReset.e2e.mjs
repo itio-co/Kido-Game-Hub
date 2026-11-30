@@ -86,7 +86,7 @@ assert.equal(flow.caseDone, false, 'this-run caseDone reset');
 assert.equal(flow.cleared, true, 'cleared kept');
 assert.deepEqual(flow.bag ?? [], [], 'bag reset');
 assert.equal(flow.nav?.page, 0, 'page reset');
-assert.equal(flow.difficulty, 'ปานกลาง', 'difficulty back to default');
+assert.equal(flow.difficulty, 'medium', 'difficulty back to default');
 assert.deepEqual(flow.played, ['flow/practice/cross'], 'practice unlocks kept');
 assert.deepEqual(flow.levels.cross, [3, 2], 'high scores kept');
 assert.equal(await page.getByText('ข้ามเรื่องเปิด').count(), 1, 'skip intro still available after a cleared replay');

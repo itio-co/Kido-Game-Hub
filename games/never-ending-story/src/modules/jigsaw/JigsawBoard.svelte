@@ -3,6 +3,7 @@
   import { jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
   import { piecePath, tabDepth } from './edges.ts';
   import { jigProfile, type JigProfile } from './ruleset.ts';
+  import { t } from '../../lib/i18n';
 
   let {
     jig,
@@ -286,7 +287,7 @@
     data-seed={board.seed}
     style="--aspect:{aspect}"
     role="application"
-    aria-label="กระดานจิ๊กซอว์"
+    aria-label={t('jigsaw.board')}
     oncontextmenu={(event) => event.preventDefault()}
   >
     <div class="frame" bind:this={boardEl} data-testid="jigsaw-frame">
@@ -325,7 +326,7 @@
         style={pieceStyle(piece, dragging)}
         role="button"
         tabindex={piece.locked ? -1 : 0}
-        aria-label="ชิ้น {piece.id + 1}"
+        aria-label={t('jigsaw.piece', { n: piece.id + 1 })}
         aria-disabled={piece.locked}
         onpointerdown={(event) => downOnPiece(event, piece.id)}
       >

@@ -374,14 +374,16 @@ dialog.sheet::backdrop { display: none; }
   background: #06212f;
   box-shadow: 0 -10px 14px #06212f;
 }
-/* Calendar panel: only the body scrolls; the close bar sits outside it, so it never covers content. */
+/* Settings and calendar: only the body scrolls; the close bar sits outside it, so it never covers content. */
+.sheet.settings-sheet,
 .sheet.calendar-sheet {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding-bottom: 12px;
 }
-.calendar-sheet .sheet-body {
+.calendar-sheet .sheet-body,
+.settings-sheet .sheet-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -393,7 +395,15 @@ dialog.sheet::backdrop { display: none; }
   flex: 0 0 auto;
   padding-top: 10px;
 }
-.calendar-sheet .sheet-foot .close { position: static; }
+.calendar-sheet .sheet-foot .close,
+.settings-sheet .sheet-foot .close { position: static; }
+.settings-sheet .sheet-foot {
+  flex: 0 0 auto;
+  padding-top: 10px;
+  background: #06212f;
+  position: relative;
+  z-index: 1;
+}
 .sheet .action { margin-bottom: 8px; background: #ffcf4a; color: #3a2a00; }
 
 .tutor {
