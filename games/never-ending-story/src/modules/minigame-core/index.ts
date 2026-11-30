@@ -1,4 +1,20 @@
 /** Public entry. Client games import from here. The Worker keeps using ruleset math through src/lib/ruleset.ts. */
+export {
+  installDialogKeyboard,
+  readVisibleFrame,
+  keyboardInset,
+  shouldLift,
+  liftMetrics,
+  isTextInput,
+  findKeyboardDialog,
+  VISIBLE_FRAME_EVENT,
+  VISIBLE_FRAME_KEY,
+  LIFT_INSET_MIN,
+  type VisibleFrame,
+  type FrameHost,
+  type Box,
+  type LiftMetrics,
+} from './dialogKeyboard';
 export * from './framework';
 export { reportWin, submitFinishedRun } from './report';
 export { default as RulesetBanner } from './RulesetBanner.svelte';

@@ -12,7 +12,7 @@
   ],
   "dependsOn": {
     "core": ">=0.7.1",
-    "minigame-core": "^1.5.0"
+    "minigame-core": "^1.7.3"
   },
   "gdd": "src/modules/share/GDD.md"
 }
