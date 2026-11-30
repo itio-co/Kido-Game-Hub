@@ -1,12 +1,15 @@
 <script lang="ts">
   /**
    * Enforces a minigame compatibility profile: overlay, optional orientation lock, and status for pause.
-   * Games declare the profile; this shell stays generic.
+   * Games declare the profile; this shell stays generic. Orientation is mobile-only; the player can
+   * continue in the current orientation for this session or exit via the same path as back.
    */
   import { onDestroy, onMount, tick } from 'svelte';
   import { t } from '../../lib/i18n';
   import { currentTags } from '../../lib/scoreTags';
   import {
+    issueAfterBypass,
+    orientationAppliesTo,
     orientationOf,
     primaryIssue,
     resolveProfile,
@@ -21,14 +24,19 @@
   let {
     profile,
     status,
+    onExit,
   }: {
     profile?: CompatibilityProfile;
     /** Shared $state box so the host and the game can pause when `ok` is false. */
     status: CompatStatus;
+    /** Same exit path as the game's back button (hub / practice / previous screen). */
+    onExit?: () => void;
   } = $props();
 
   let scrim = $state<HTMLDivElement | undefined>(undefined);
   let locked = false;
+  /** Once set, an orientation mismatch stays dismissed until the required orientation is met or this session ends. */
+  let bypassOrientation = $state(false);
   const resolved = $derived(resolveProfile(profile));
 
   function env(): CompatEnv {
@@ -50,12 +58,26 @@
   }
 
   function sync(): void {
-    apply(primaryIssue(profile, env()));
+    const raw = primaryIssue(profile, env());
+    if (raw?.kind !== 'orientation') bypassOrientation = false;
+    apply(issueAfterBypass(raw, bypassOrientation));
   }
 
   async function tryLock(): Promise<void> {
     if (!resolved.orientationLock || resolved.orientation === 'any') return;
+    if (!orientationAppliesTo(currentTags().device_type)) return;
     locked = (await tryLockOrientation(resolved.orientation)) || locked;
+  }
+
+  function continueAnyway(event?: Event): void {
+    event?.stopPropagation();
+    bypassOrientation = true;
+    apply(issueAfterBypass(primaryIssue(profile, env()), true));
+  }
+
+  function exit(event?: Event): void {
+    event?.stopPropagation();
+    onExit?.();
   }
 
   onMount(() => {
@@ -135,13 +157,23 @@
               <stop offset="1" stop-color="#9fdcf0" />
             </linearGradient>
           </defs>
-          <g transform="rotate(-22 64 64)">
-            <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
-            <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
-            <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
-          </g>
-          <path d="M98 42c12 8 16 24 10 38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
-          <path d="M104 76 l12 -2 -6 12" fill="#ffd34d" />
+          {#if status.issue.need === 'landscape'}
+            <g transform="rotate(-22 64 64)">
+              <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
+              <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
+              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
+            </g>
+            <path d="M98 42c12 8 16 24 10 38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
+            <path d="M104 76 l12 -2 -6 12" fill="#ffd34d" />
+          {:else}
+            <g transform="rotate(68 64 64)">
+              <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
+              <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
+              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
+            </g>
+            <path d="M30 86c-12 -8 -16 -24 -10 -38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
+            <path d="M24 52 l-12 2 6 -12" fill="#ffd34d" />
+          {/if}
         </svg>
       </div>
     {/if}
@@ -149,6 +181,28 @@
     <p id="minigame-compat-detail">{detail(status.issue)}</p>
     {#if status.issue.kind === 'orientation'}
       <p class="hint">{t('minigame.compat.paused')}</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="go"
+          data-testid="minigame-compat-continue"
+          onclick={continueAnyway}
+          onkeydown={(e) => e.stopPropagation()}
+        >
+          {status.issue.need === 'landscape' ? t('minigame.compat.continuePortrait') : t('minigame.compat.continueLandscape')}
+        </button>
+        {#if onExit}
+          <button type="button" class="ghost" data-testid="minigame-compat-exit" onclick={exit} onkeydown={(e) => e.stopPropagation()}>
+            {t('minigame.compat.exit')}
+          </button>
+        {/if}
+      </div>
+    {:else if onExit}
+      <div class="actions">
+        <button type="button" class="ghost" data-testid="minigame-compat-exit" onclick={exit} onkeydown={(e) => e.stopPropagation()}>
+          {t('minigame.compat.exit')}
+        </button>
+      </div>
     {/if}
   </div>
 {/if}
@@ -172,4 +226,36 @@
   h2 { margin: 0 0 10px; font-size: calc(var(--fs) + 10px); font-weight: 800; }
   p { margin: 0; font-size: var(--fs); line-height: 1.45; color: #cfe8f4; max-width: 280px; }
   .hint { margin-top: 18px; font-size: var(--fs-sm); color: #9ad8ea; }
+  .actions {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 280px);
+  }
+  .go, .ghost {
+    border-radius: 10px;
+    font-weight: 700;
+    width: 100%;
+  }
+  .go {
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid #39e0ff;
+    background: #0d4a66;
+    color: #fff;
+    font-size: var(--fs);
+  }
+  .ghost {
+    min-height: 40px;
+    width: auto;
+    min-width: 7.5em;
+    padding: 6px 16px;
+    border: 1px solid rgba(57, 224, 255, 0.45);
+    background: transparent;
+    color: #9ad8ea;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
 </style>

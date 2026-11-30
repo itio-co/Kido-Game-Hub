@@ -836,5 +836,8 @@
   "minigame.compat.viewport": "ขยายหน้าต่างให้ใหญ่ขึ้นเพื่อเล่นเกมนี้",
   "minigame.compat.device": "อุปกรณ์นี้ยังไม่รองรับเกมนี้",
   "minigame.compat.inputTouch": "เกมนี้ต้องใช้หน้าจอสัมผัส",
-  "minigame.compat.inputKeyboard": "เกมนี้ต้องใช้คีย์บอร์ด"
+  "minigame.compat.inputKeyboard": "เกมนี้ต้องใช้คีย์บอร์ด",
+  "minigame.compat.continuePortrait": "เล่นต่อแนวตั้ง",
+  "minigame.compat.continueLandscape": "เล่นต่อแนวนอน",
+  "minigame.compat.exit": "ออก"
 }

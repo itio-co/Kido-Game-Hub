@@ -1,7 +1,10 @@
 // Generic compatibility profile: orientation, viewport, device, input. Pure functions, no DOM.
 import {
+  SCENE_PORTRAIT_PROFILE,
   compatibilityIssues,
   isCompatible,
+  issueAfterBypass,
+  orientationAppliesTo,
   orientationOf,
   primaryIssue,
   resolveProfile,
@@ -95,6 +98,28 @@ await test('piano-shaped profile: landscape + lock', () => {
   const piano: CompatibilityProfile = { orientation: 'landscape', orientationLock: true };
   ok(resolveProfile(piano).orientationLock === true, 'lock on');
   ok(!isCompatible(piano, phonePortrait) && isCompatible(piano, phoneLandscape), 'piano phones');
+});
+
+await test('orientation is enforced on mobile only, not tablet or desktop', () => {
+  const p: CompatibilityProfile = { orientation: 'landscape' };
+  const deskPortrait: CompatEnv = { orientation: 'portrait', width: 500, height: 900, device: 'web', touch: false };
+  const tabletPortrait: CompatEnv = { orientation: 'portrait', width: 768, height: 1024, device: 'tablet', touch: true };
+  ok(orientationAppliesTo('mobile') && !orientationAppliesTo('tablet') && !orientationAppliesTo('web'), 'device filter');
+  ok(isCompatible(p, deskPortrait), 'desktop portrait not blocked');
+  ok(isCompatible(p, tabletPortrait), 'tablet portrait not blocked');
+  ok(!isCompatible(p, phonePortrait), 'mobile still blocked');
+  ok(isCompatible(SCENE_PORTRAIT_PROFILE, phonePortrait), 'scene portrait ok on phone');
+  ok(!isCompatible(SCENE_PORTRAIT_PROFILE, phoneLandscape), 'scene blocks landscape phone');
+  ok(isCompatible(SCENE_PORTRAIT_PROFILE, desktop), 'scene does not block desktop');
+});
+
+await test('issueAfterBypass drops orientation only, until the required orientation is met', () => {
+  const issue = primaryIssue({ orientation: 'landscape' }, phonePortrait);
+  ok(issue?.kind === 'orientation', 'raw issue');
+  ok(issueAfterBypass(issue, false)?.kind === 'orientation', 'still shown');
+  ok(issueAfterBypass(issue, true) === null, 'bypassed');
+  const viewport = primaryIssue({ minViewport: { width: 2000 } }, phonePortrait);
+  ok(issueAfterBypass(viewport, true)?.kind === 'viewport', 'other issues remain');
 });
 
 await test('defineMinigame registers the profile for the host to look up', () => {

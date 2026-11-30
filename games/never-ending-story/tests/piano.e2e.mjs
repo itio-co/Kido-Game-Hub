@@ -48,12 +48,15 @@ const audioSpy = () => {
   };
 };
 
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36';
+
 async function open(hash, { viewport, touch = true, mobile = touch, reduced = false, extra = null } = {}) {
   const ctx = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
     hasTouch: touch,
     isMobile: mobile,
+    userAgent: mobile ? PHONE_UA : undefined,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
   });
   const page = await ctx.newPage();
@@ -300,6 +303,8 @@ const PHONE_LAND = { width: 844, height: 390 };
   assert.equal(await overlay.getAttribute('data-issue'), 'orientation');
   assert.equal(await overlay.getAttribute('data-need'), 'landscape');
   assert.ok((await overlay.innerText()).includes('กรุณาหมุนจอ'), 'Thai rotate title');
+  assert.ok((await q(page, 'minigame-compat-continue').innerText()).includes('เล่นต่อแนวตั้ง'), 'continue in portrait');
+  assert.ok((await q(page, 'minigame-compat-exit').innerText()).includes('ออก'), 'exit');
   assert.equal(await q(page, 'piano-rotate').count(), 0, 'no CSS-rotate hint');
   assert.equal(await page.locator('[data-testid="minigame-host"]').getAttribute('data-compatible'), '0');
   const before = (await audio(page)).started;
@@ -315,6 +320,40 @@ const PHONE_LAND = { width: 844, height: 390 };
   await page.touchscreen.tap(k.x + k.width / 2, k.y + k.height - 10);
   assert.ok((await audio(page)).freqs.some((f) => Math.abs(f - 329.63) < 0.1), 'E4 sounded after rotating');
   await shot(page, '6b-landscape-after-rotate.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- portrait phone: continue in portrait and stay dismissed on resize
+{
+  const { ctx, page, errors } = await open('#/play/piano', { viewport: { width: 390, height: 844 } });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'minigame-compat-continue').click();
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  assert.equal(await page.locator('[data-testid="minigame-host"]').getAttribute('data-compatible'), '1');
+  await shot(page, '6c-portrait-continue.png');
+  await page.setViewportSize({ width: 400, height: 860 });
+  await page.waitForTimeout(250);
+  assert.equal(await overlay.count(), 0, 'overlay stays dismissed after a portrait resize');
+  assert.equal(await page.locator('[data-testid="minigame-host"]').getAttribute('data-compatible'), '1');
+  await q(page, 'piano-free').click();
+  await q(page, 'piano-keys').waitFor({ state: 'visible', timeout: 5000 });
+  await shot(page, '6d-portrait-playing.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- portrait overlay exit uses the same path as back
+{
+  const { ctx, page, errors } = await open('#/play/piano', { viewport: { width: 390, height: 844 } });
+  await q(page, 'minigame-compat-exit').waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'minigame-compat-exit').click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="piano"]'), null, { timeout: 8000 });
+  const card = page.locator('.gcard', { hasText: 'เปียโน' });
+  await card.waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'left the piano overlay');
+  await shot(page, '6e-portrait-exit-practice.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
 }
@@ -380,6 +419,12 @@ const PHONE_LAND = { width: 844, height: 390 };
   await q(page, 'piano-exit').click();
   await page.waitForFunction(() => !document.querySelector('[data-testid="piano"]'));
   await page.waitForTimeout(400);
+  // Practice is a portrait scene: a landscape phone shows the rotate overlay.
+  const sceneGate = q(page, 'minigame-compat-overlay');
+  if (await sceneGate.isVisible()) {
+    await q(page, 'minigame-compat-continue').click();
+    await sceneGate.waitFor({ state: 'hidden', timeout: 8000 });
+  }
   const card = page.locator('.gcard', { hasText: 'เปียโน' });
   await card.waitFor({ state: 'visible', timeout: 10000 });
   assert.ok((await card.innerText()).includes('⭐'), 'card shows stars');

@@ -35,7 +35,7 @@ npm run preview
 
 ## Install (PWA)
 
-The built site is an installable web app. `public/manifest.webmanifest` names it **Never Ending Story Game**, locks portrait orientation, and uses standalone display. Theme color is `#10141c`. Icons at 192 and 512 live in `public/icons/`, with a maskable pair whose artwork sits inside the center safe circle. The manifest does not set `id`. The installed app's identity is the start URL, so a copy served from a subfolder stays that folder's app.
+The built site is an installable web app. `public/manifest.webmanifest` names it **Never Ending Story Game**, allows any orientation (portrait story scenes and landscape minigames lock in JavaScript, with an overlay if the lock fails), and uses standalone display. Theme color is `#10141c`. Icons at 192 and 512 live in `public/icons/`, with a maskable pair whose artwork sits inside the center safe circle. The manifest does not set `id`. The installed app's identity is the start URL, so a copy served from a subfolder stays that folder's app.
 
 The production build writes `dist/sw.js`. That worker precaches every file in `dist` except itself. URLs in the cache list are relative (`./index.html`, `./assets/...`), so they resolve next to the worker when the folder is served from a subpath. The cache name includes a hash of those files. A new build installs, calls `skipWaiting`, deletes the previous cache, and reloads an already-open page once so the new files replace the old ones. The first visit does not reload. Returning to the app checks for an update.
 

@@ -10,7 +10,7 @@
   import { defaultReady, runNextRound, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
   import { COMPAT_KEY, HOST_KEY, type CompatStatus, type MinigameHostApi } from './host';
   import { type CompatibilityProfile } from './compatibility';
-import { profileFor } from './define';
+  import { profileFor } from './define';
   import CompatibilityGate from './CompatibilityGate.svelte';
 
   let {
@@ -18,6 +18,7 @@ import { profileFor } from './define';
     label,
     ready,
     compatibility,
+    onExit,
     children,
   }: {
     game: string;
@@ -26,6 +27,8 @@ import { profileFor } from './define';
     ready?: () => unknown;
     /** Overrides the profile registered on `defineMinigame`. */
     compatibility?: CompatibilityProfile;
+    /** Same exit path the game's back button uses; offered on the compatibility overlay. */
+    onExit?: () => void;
     children: Snippet<[number]>;
   } = $props();
 
@@ -99,7 +102,9 @@ import { profileFor } from './define';
       {@render children(session)}
     {/key}
   {/if}
-  <CompatibilityGate {profile} status={compat} />
+  {#key session}
+    <CompatibilityGate {profile} status={compat} {onExit} />
+  {/key}
   {#if step}
     <div class="mg-splash" data-testid="minigame-splash" data-step={step} role="presentation">
       {#if step === 'splash'}
