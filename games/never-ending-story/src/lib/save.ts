@@ -1,7 +1,7 @@
 import { appStorage } from './deployment';
 import type { FlowProgress, SaveV1, TextSize } from './types';
 import { flowDifficulty } from './flowDifficulty';
-import { detectLocale, isLocale, type Locale } from './i18nCore';
+import { resolvePlayerLocale } from './playerLocale';
 import { markDirty } from './cloudSync';
 import { DEFAULT_GRANDPA_PHOTO, normalizeDecor } from './decor';
 import { DEFAULT_CALENDAR, normalizeRoomDecor } from './calendarDecor';
@@ -59,10 +59,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+
+function persistNewPlayer(): SaveV1 {
+  const nav = typeof navigator === 'undefined' ? undefined : navigator;
+  const localeRes = resolvePlayerLocale({ hasSave: false }, nav);
+  const save = defaultSave();
+  save.player.locale = localeRes.locale;
+  save.player.localeSource = localeRes.localeSource;
+  writeSave(save);
+  return save;
+}
+
 export function readSave(): SaveV1 {
   try {
     const raw = appStorage.getItem(SAVE_KEY);
-    if (!raw) return defaultSave();
+    if (!raw) return persistNewPlayer();
     const data: unknown = JSON.parse(raw);
     if (!isRecord(data) || data.version !== 1) return defaultSave();
     const base = defaultSave();
@@ -73,8 +84,11 @@ export function readSave(): SaveV1 {
     const levels = isRecord(flow.levels) ? flow.levels : {};
     const stars = (value: unknown): number[] => (Array.isArray(value) ? value.filter((item) => typeof item === 'number') : []);
     const textSize = SIZES.includes(player.textSize as TextSize) ? (player.textSize as TextSize) : 'md';
-    const storedLocale = isLocale(player.locale);
-    const locale: Locale = isLocale(player.locale) ? player.locale : detectLocale(typeof navigator === 'undefined' ? undefined : navigator);
+    const nav = typeof navigator === 'undefined' ? undefined : navigator;
+    const localeRes = resolvePlayerLocale(
+      { hasSave: true, locale: player.locale, localeSource: player.localeSource },
+      nav,
+    );
     const rawDifficulty = typeof flow.difficulty === 'string' ? flow.difficulty : '';
     const difficulty = flowDifficulty(flow.difficulty);
     const rawDecor = isRecord(player.decor) ? (player.decor as Record<string, string | null>) : {};
@@ -92,7 +106,8 @@ export function readSave(): SaveV1 {
         prologueSeen: player.prologueSeen === true,
         textSize,
         soundEnabled: player.soundEnabled === true,
-        locale,
+        locale: localeRes.locale,
+        localeSource: localeRes.localeSource,
         calendarTheme: typeof player.calendarTheme === 'string' ? player.calendarTheme : null,
         decor: decorReport.decor,
         room,
@@ -153,7 +168,7 @@ export function readSave(): SaveV1 {
           : undefined,
       },
     };
-    if (decorReport.changed || !storedLocale || rawDifficulty !== difficulty) writeSave(save);
+    if (decorReport.changed || localeRes.persist || rawDifficulty !== difficulty) writeSave(save);
     return save;
   } catch {
     return defaultSave();

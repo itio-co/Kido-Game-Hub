@@ -239,8 +239,10 @@ export type PlayerProfile = {
   prologueSeen: boolean;
   textSize: TextSize;
   soundEnabled: boolean;
-  /** Player UI language. Omitted in old saves; `readSave` fills it from `detectLocale`. */
+  /** Player UI language. Omitted in pre-0.7.5 saves; `readSave` then keeps `th`. */
   locale?: 'th' | 'en';
+  /** How locale was chosen. Omitted on 0.7.5 writes. Settings sets `user`. */
+  localeSource?: 'auto' | 'user' | 'legacy';
   calendarTheme: string | null;
   decor: Record<string, string | null>;
   /** What hangs on the player-room wall (calendar design, or taken down). */

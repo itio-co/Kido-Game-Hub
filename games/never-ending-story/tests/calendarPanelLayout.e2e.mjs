@@ -7,12 +7,15 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
+// Pin Thai: 0.7.5 detects locale from the browser and persists it on old saves.
+// A headless en-US context would otherwise relabel spots (ปฏิทิน → Calendar).
+
 const SHOTS = process.env.SHOTS ?? '';
 const VIEWPORTS = [[390, 844], [360, 640]];
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const seed = (solved) => JSON.stringify({
   version: 1,
-  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original' } },
+  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, locale: 'th', calendarTheme: null, decor: {}, room: { calendar: 'original' } },
   knowledge: { evidence: [], solvedCaseIds: solved, exploreHints: 0 },
   caseState: { facts: {} },
 });
@@ -21,7 +24,7 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
 let checks = 0;
 for (const [width, height] of VIEWPORTS) {
   for (const locked of [true, false]) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'th-TH' });
     const page = await ctx.newPage();
     await page.route('**/api/**', (route) => route.abort());
     await page.addInitScript(([s]) => {
