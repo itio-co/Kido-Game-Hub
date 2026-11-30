@@ -437,23 +437,6 @@
   </header>
   {#if screen === 'menu'}
     <main class="menu">
-      <section class="controls" aria-label={c('menu.level')}>
-        <h2>{c('menu.level')}</h2>
-        <div class="diffs" role="radiogroup" aria-label={c('menu.level')}>
-          {#each PIANO_DIFFICULTIES as d (d)}
-            <button type="button" role="radio" aria-checked={prefs.difficulty === d} class="diff" class:on={prefs.difficulty === d} data-diff={d} onclick={() => pickDifficulty(d)}>{c(`diff.${d}`)}</button>
-          {/each}
-        </div>
-        <div class="plays">
-          <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
-          <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
-        </div>
-        <details class="how-box">
-          <summary>{c('howto.title')}</summary>
-          <p class="how">{c('howto.touch')}</p>
-          <p class="how keys">{c('howto.keys')}</p>
-        </details>
-      </section>
       <section class="songs-wrap" aria-label={c('menu.songs')}>
         <h2>{c('menu.songs')}</h2>
         <div class="songs" role="radiogroup" aria-label={c('menu.songs')} data-testid="piano-songs">
@@ -463,6 +446,23 @@
               <span>{c(`song.${s.id}`)}</span><i aria-label="stars">{'★'.repeat(st)}{'☆'.repeat(3 - st)}</i>
             </button>
           {/each}
+        </div>
+      </section>
+      <section class="controls" aria-label={c('menu.level')}>
+        <details class="how-box">
+          <summary>{c('howto.title')}</summary>
+          <p class="how">{c('howto.touch')}</p>
+          <p class="how keys">{c('howto.keys')}</p>
+        </details>
+        <h2>{c('menu.level')}</h2>
+        <div class="diffs" role="radiogroup" aria-label={c('menu.level')}>
+          {#each PIANO_DIFFICULTIES as d (d)}
+            <button type="button" role="radio" aria-checked={prefs.difficulty === d} class="diff" class:on={prefs.difficulty === d} data-diff={d} onclick={() => pickDifficulty(d)}>{c(`diff.${d}`)}</button>
+          {/each}
+        </div>
+        <div class="plays">
+          <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
+          <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
         </div>
       </section>
     </main>
@@ -552,8 +552,13 @@
   .ib:disabled { opacity: 0.35; }
   .menu { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; touch-action: pan-y; }
   .controls, .songs-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .controls { flex: 0 0 auto; }
   .songs-wrap { flex: 1 1 auto; min-height: 0; }
+  .controls {
+    flex: 0 0 auto;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    background: var(--surface);
+  }
   .controls h2, .songs-wrap h2 { margin: 0; font-size: 13px; color: var(--text-muted); font-weight: 700; }
   .plays { display: flex; flex-direction: column; gap: 6px; }
   .songs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; }
@@ -570,7 +575,20 @@
   .how-box summary { cursor: pointer; font-weight: 700; color: var(--text); }
   .how { margin: 6px 0 0; font-size: 12px; line-height: 1.35; color: var(--text-muted); }
   @media (orientation: landscape) {
-    .plays { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas:
+        "how how"
+        "title title"
+        "level plays";
+      gap: 6px 10px;
+      align-items: end;
+    }
+    .how-box { grid-area: how; }
+    .controls h2 { grid-area: title; }
+    .diffs { grid-area: level; }
+    .plays { grid-area: plays; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .primary, .ghost { height: 40px; font-size: 15px; }
     .diff { height: 36px; }
     .song { min-height: 40px; padding: 6px 12px; }
