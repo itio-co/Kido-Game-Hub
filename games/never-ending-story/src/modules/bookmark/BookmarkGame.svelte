@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
-  import { installBookmarkKeyboard } from './formKeyboard.ts';
+  import { installDialogKeyboard } from '../minigame-core/dialogKeyboard';
   import {
     BOOK_STATUSES,
     PRESET_CATEGORIES,
@@ -39,13 +39,9 @@
   let draftTotal = $state('');
   let confirmDelete = $state(false);
   let formError = $state('');
-  let pageEl = $state<HTMLDivElement | null>(null);
 
-  $effect(() => {
-    const el = pageEl;
-    if (!el) return;
-    return installBookmarkKeyboard(el);
-  });
+  // Shared helper (idempotent; share also installs it). The form carries data-keyboard-dialog.
+  $effect(() => installDialogKeyboard());
 
   const filters = $derived(usedCategories(books));
   const shown = $derived(filter === 'all' ? books : books.filter((book) => book.category === filter));
@@ -149,7 +145,7 @@
   }
 </script>
 
-<div class="bm" bind:this={pageEl} data-testid="bookmark-game" data-gameplay>
+<div class="bm" data-testid="bookmark-game" data-gameplay>
   <header class="top">
     <button type="button" class="ib" data-testid="bookmark-exit" aria-label={t('bookmark.back')} onclick={onExit}>←</button>
     <h1>{t('bookmark.title')}</h1>

@@ -239,7 +239,7 @@ for (const [label, opts] of [['phone', phone], ['desktop', desk]]) {
   console.log(`bookmark.e2e ${label}: ok`);
 }
 
-// Phone add-form stays above a simulated software keyboard (same hook as minigame-core 1.7.3).
+// Phone add-form stays above a simulated software keyboard (minigame-core 1.7.3 installDialogKeyboard).
 {
   const W = 412;
   const H = 915;
@@ -271,10 +271,10 @@ for (const [label, opts] of [['phone', phone], ['desktop', desk]]) {
     window.dispatchEvent(new Event('nes-visible-frame'));
     window.visualViewport?.dispatchEvent(new Event('resize'));
     return new Promise((resolve) => requestAnimationFrame(() => {
-      resolve(document.querySelector('[data-testid="bookmark-game"]')?.getAttribute('data-keyboard-inset') ?? null);
+      resolve(document.querySelector('[data-testid="bookmark-form"]')?.getAttribute('data-keyboard-lifted') ?? null);
     }));
   }, { width: W, visible: VISIBLE });
-  assert.ok(inset && Number(inset) >= 80, `form should pad for the keyboard, got ${inset}`);
+  assert.ok(inset === '1' || inset === 'scroll', `form should lift for the keyboard, got ${inset}`);
   const boxOf = (sel) => page.evaluate(({ sel, visible }) => {
     const el = document.querySelector(sel);
     if (!el) return null;
