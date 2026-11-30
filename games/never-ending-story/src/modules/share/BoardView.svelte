@@ -44,10 +44,10 @@
 {/if}
 
 <style>
-  .board { margin: 12px 0 0; color: #eaf6ff; }
-  header h3 { margin: 0; font-size: 1rem; color: #39e0ff; }
-  .sub { margin: 4px 0 10px; color: #9ad8ea; font-size: 0.85rem; line-height: 1.4; }
-  .empty { margin: 8px 0; color: #9ad8ea; }
+  .board { margin: 12px 0 0; color: var(--text); }
+  header h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+  .sub { margin: 4px 0 10px; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4; }
+  .empty { margin: 8px 0; color: var(--text-muted); }
   ol { list-style: none; margin: 0; padding: 0; }
   li {
     display: grid;
@@ -56,15 +56,15 @@
     align-items: center;
     padding: 8px 10px;
     border-radius: 10px;
-    border: 1px solid #0d4a66;
+    border: 1px solid var(--border);
     margin-bottom: 6px;
-    background: #0a2c3e;
+    background: var(--surface-2);
   }
-  li.me { border-color: #ffcf4a; background: #1a3a22; box-shadow: inset 0 0 0 1px #ffcf4a; }
-  .rank { font-weight: 800; color: #ffcf4a; }
+  li.me { border-color: var(--accent); background: var(--success); box-shadow: inset 0 0 0 1px var(--accent); }
+  .rank { font-weight: 800; color: var(--accent); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .score { font-weight: 800; }
-  .time { color: #9ad8ea; font-variant-numeric: tabular-nums; }
-  .pin-label { margin: 10px 0 4px; font-size: 0.8rem; color: #9ad8ea; }
+  .time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .pin-label { margin: 10px 0 4px; font-size: 0.8rem; color: var(--text-muted); }
   .teaser li { padding: 6px 8px; }
 </style>

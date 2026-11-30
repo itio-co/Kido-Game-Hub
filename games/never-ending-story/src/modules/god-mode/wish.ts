@@ -97,6 +97,9 @@ export type WishRow = {
   inspectUrl: string | null;
   screenshotUrl: string | null;
   readAt: string | null;
+  status: 'new' | 'accepted' | 'rejected' | 'in_progress' | 'released';
+  storyId: string | null;
+  releasedVersion: string | null;
 };
 
 export type WishPage = { wishes: WishRow[]; total: number; page: number; pageSize: number };
@@ -117,6 +120,9 @@ function asRow(raw: Record<string, unknown>): WishRow {
     inspectUrl: typeof raw.inspectUrl === 'string' ? raw.inspectUrl : null,
     screenshotUrl: typeof raw.screenshotUrl === 'string' ? raw.screenshotUrl : null,
     readAt: typeof raw.readAt === 'string' ? raw.readAt : null,
+    status: raw.status === 'accepted' || raw.status === 'rejected' || raw.status === 'in_progress' || raw.status === 'released' ? raw.status : 'new',
+    storyId: typeof raw.storyId === 'string' ? raw.storyId : null,
+    releasedVersion: typeof raw.releasedVersion === 'string' ? raw.releasedVersion : null,
   };
 }
 

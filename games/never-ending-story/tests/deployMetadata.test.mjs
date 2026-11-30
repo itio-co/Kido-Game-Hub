@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+
+function stripJsonc(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+const wranglerPath = 'wrangler.jsonc';
+const wrangler = JSON.parse(stripJsonc(fs.readFileSync(wranglerPath, 'utf8')));
+assert.equal(wrangler.name, 'nes-game');
+assert.ok(!('vars' in wrangler) || !wrangler.vars?.APP_BASE, 'production wrangler omits APP_BASE');
+const dumped = JSON.stringify(wrangler);
+assert.ok(!/\/dev\/never/i.test(dumped), 'no dev APP_BASE in wrangler.jsonc');
+assert.ok(!/nes-game-dev/.test(dumped), 'wrangler.jsonc must not target the dev Worker');
+assert.equal(wrangler.kv_namespaces?.[0]?.binding, 'ASSETS_KV');
+assert.equal(wrangler.d1_databases?.[0]?.binding, 'DB');
+assert.equal(wrangler.assets?.binding, 'ASSETS');
+assert.ok(!wrangler.d1_databases?.[0]?.migrations, 'do not auto-run D1 migrations');
+// Secret values must never appear; names may appear only in comments (already stripped).
+for (const key of ['GOD_ADMIN_PASSWORD', 'STREAK_TOKEN_KEY', 'GOD_ADMIN_PASSWORD_STORE', 'STREAK_TOKEN_KEY_STORE']) {
+  assert.ok(!dumped.includes(key), `wrangler.jsonc parsed config must not embed ${key}`);
+}
+
+const pyFiles = [
+  '.agents/tools/lib/deploy_prepare.py',
+  '.agents/tools/lib/deploy_assets.py',
+];
+for (const file of pyFiles) {
+  const src = fs.readFileSync(file, 'utf8');
+  assert.match(src, /keep_bindings:\s*\[/, file);
+  assert.ok(src.includes('"secret_text"'), file);
+  assert.ok(src.includes('"secret_key"'), file);
+  assert.ok(src.includes('"secrets_store_secret"'), `${file} must keep Secrets Store bindings`);
+  assert.ok(!/keep_bindings: \[[^\]]*APP_BASE/.test(src), file);
+}
+
+// Generate put-worker metadata (no network) and check keep_bindings / no dev APP_BASE.
+const py = `
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('.agents/tools/lib').resolve()))
+from deploy_prepare import put_worker_js
+src = put_worker_js('// test-only worker source')
+# Extract the metadata object literals from the generated JS.
+assert 'keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"]' in src
+assert 'nes-game-dev' not in src
+assert 'if (/dev/i.test' in src or "looks like dev" in src
+print('ok')
+`;
+const run = spawnSync('python3', ['-c', py], { encoding: 'utf8', cwd: process.cwd() });
+assert.equal(run.status, 0, run.stderr || run.stdout);
+assert.match(run.stdout, /ok/);
+console.log('deployMetadata: wrangler.jsonc + keep_bindings ok');

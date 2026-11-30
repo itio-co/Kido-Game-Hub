@@ -864,10 +864,10 @@
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;
-    border: 2px solid var(--line, #39e0ff);
+    border: 2px solid var(--line, var(--border));
     border-radius: 999px;
-    background: var(--hud, #06212f);
-    color: var(--ink, #39e0ff);
+    background: var(--hud, var(--surface));
+    color: var(--ink, var(--accent));
     font: inherit;
     font-weight: 800;
   }
@@ -879,10 +879,10 @@
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;
-    border: 2px solid var(--line, #39e0ff);
+    border: 2px solid var(--line, var(--border));
     border-radius: 999px;
-    background: var(--hud, #06212f);
-    color: var(--ink, #39e0ff);
+    background: var(--hud, var(--surface));
+    color: var(--ink, var(--accent));
     font: inherit;
     font-weight: 800;
   }
@@ -898,18 +898,18 @@
     border-radius: 32px;
     border: 3px solid var(--cyan);
     background: var(--hud);
-    color: #ffcf4a;
+    color: var(--accent);
     display: flex;
     align-items: center;
     gap: 4px;
     font-family: "Itim", "Noto Sans Thai", sans-serif;
   }
-  .streak-chip .n { font-size: 26px; line-height: 1; color: #fff3c8; font-variant-numeric: tabular-nums; }
-  .streak-chip.lit { box-shadow: 0 0 12px rgba(255, 207, 74, 0.55); }
-  .streak-chip.cold { color: #7d93a3; }
-  .streak-chip.cold .n { color: #c3d3de; }
+  .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .streak-chip.cold { color: var(--text-muted); }
+  .streak-chip.cold .n { color: var(--text-muted); }
   .placement-layer { position: absolute; inset: 0; z-index: 6; }
-  .placement-layer :global(.skip) { background: rgba(0, 0, 0, 0.55); color: #fff; border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+  .placement-layer :global(.skip) { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
   .phone.wide { width: 100vw; }
   .room-layer { position: absolute; inset: 0; }
   .room-layer.hidden { visibility: hidden; pointer-events: none; }
@@ -959,9 +959,9 @@
     margin: 0;
     padding: 6px 12px;
     border-radius: 12px;
-    background: var(--pill, rgba(6, 24, 40, 0.9));
+    background: var(--pill, var(--surface));
     color: var(--pill-ink, var(--ink));
-    border: 1px solid var(--line, var(--cyan));
+    border: 1px solid var(--line);
     font-size: var(--fs-sm);
     line-height: 1.35;
     text-align: center;

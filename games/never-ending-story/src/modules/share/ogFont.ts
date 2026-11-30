@@ -1,5 +1,6 @@
 /** Itim atlas text + a compact Thai shaper for Worker-rendered OG cards. */
 import { ATLAS_PX, ATLAS_W, ATLAS_Z, GLYPHS, type AtlasGlyph } from './ogAtlas';
+import { palette } from '../theme/palette.ts';
 
 const ABOVE = new Set(['ั', 'ิ', 'ี', 'ึ', 'ื', '็', 'ํ', '๎']);
 const BELOW = new Set(['ุ', 'ู', 'ฺ']);
@@ -232,7 +233,7 @@ export function drawTextOutlined(
   size: number,
   color: string,
   align: 'left' | 'center' | 'right' = 'left',
-  outline = '#2A140C',
+  outline = palette.og.ink,
   radius = 3,
 ): number {
   if (radius > 0) {

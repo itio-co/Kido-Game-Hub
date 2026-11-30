@@ -1,3 +1,29 @@
+/* Fallback palette (god pages and pre-theme paint). Themed .phone overrides these. */
+:root {
+  --text: #eaf6ff;
+  --text-muted: #9ad8ea;
+  --surface: rgba(6, 24, 40, 0.92);
+  --surface-2: #0d4a66;
+  --accent: #39e0ff;
+  --accent-ink: #06212f;
+  --danger: #ff8a7a;
+  --success: #7dffb3;
+  --chip: #0d4a66;
+  --chip-ink: #eaf6ff;
+  --border: #39e0ff;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --foam: #ffffff;
+  --shade: #000000;
+  --cyan: var(--accent);
+  --ink: var(--text);
+  --hud: var(--surface);
+  --line: var(--border);
+  --paper: var(--surface-2);
+  --sheet: var(--surface);
+  --btn: var(--chip);
+  --btn-ink: var(--chip-ink);
+}
+
 /* Swappable design tokens. Applied via .phone[data-theme="…"]. Default is console. */
 
 .phone {
@@ -19,6 +45,65 @@
   --pill-ink: #eaf6ff;
   --btn: #0d4a66;
   --btn-ink: #eaf6ff;
+
+  --text: var(--ink);
+  --text-muted: #9ad8ea;
+  --surface: var(--hud);
+  --surface-2: #0d4a66;
+  --danger: #ff8a7a;
+  --success: #7dffb3;
+  --chip: var(--btn);
+  --chip-ink: var(--btn-ink);
+  --border: var(--line);
+  --scrim: rgba(0, 0, 0, 0.55);
+
+  /* Gameplay art (unique to one minigame). Shared chrome uses the semantic tokens above. */
+  --piano-key-white: linear-gradient(#fdfdfd, #e6e0f0);
+  --piano-key-white-edge: #8d7fa8;
+  --piano-key-white-ink: #2a1a3a;
+  --piano-key-white-down: linear-gradient(#ffe9a3, #ffd34d);
+  --piano-key-black: linear-gradient(#3a3a46, #0c0a12);
+  --piano-key-black-ink: #e8dcff;
+  --piano-key-black-down: linear-gradient(#7a5cc4, #4a2f90);
+  --piano-key-edge: #000000;
+  --piano-key-label: rgba(120, 90, 190, 0.18);
+  --piano-key-label-on-black: rgba(255, 255, 255, 0.16);
+  --piano-note: linear-gradient(#ffd34d, #ff9f4d);
+  --piano-note-hit: #ffe14a;
+  --piano-hitline: #39e0ff;
+  --piano-metro: #39e0ff;
+  --piano-metro-ink: #06212f;
+  --typing-todo: #9fb2d6;
+  --typing-bad: #e0405a;
+  --typing-caret-flash: color-mix(in srgb, var(--accent) 35%, transparent);
+  --typist-quote-paper: #f3f5f7;
+  --typist-quote-ink: #1c232b;
+  --typist-quote-muted: #5a6570;
+  --typist-quote-ok: #1c7a4a;
+  --typist-quote-bad: #d12b45;
+  --typist-quote-caret-ink: #1c140c;
+  --typist-lead-todo: #e6e8ea;
+  --typist-lead-ok: #c5cec8;
+  --typist-on-photo-ink: #14191f;
+  --typist-on-photo-glow: rgba(255, 255, 255, 0.9);
+  --typist-stage-veil: rgba(8, 14, 28, 0.45);
+  --bookmark-spine-want: linear-gradient(90deg, #d8c197, #b79a6c 55%, #8f7854);
+  --bookmark-spine-reading: linear-gradient(90deg, #e8a24c, #c46a22 55%, #9a4e16);
+  --bookmark-spine-finished: linear-gradient(90deg, #9a544c, #6b322c 55%, #4a221e);
+  --bookmark-paper: #fff8ea;
+  --bookmark-paper-disabled: #f0e4ce;
+  --brand-line: #06c755;
+  --brand-line-ink: #06210d;
+  --brand-line-ok: #9dffc3;
+  --foam: #ffffff;
+  --shade: #000000;
+  --room-void: #1a1410;
+  --qr-dark: #06212f;
+  --qr-light: #ffffff;
+  --typist-quote-panel-rgb: 255, 255, 255;
+  --typist-quote-panel-alpha: 0.7;
+  --typist-quote-panel-bg: rgba(var(--typist-quote-panel-rgb), var(--typist-quote-panel-alpha));
+
 }
 
 
@@ -46,6 +131,28 @@
   --pill-ink: #2a1c12;
   --btn: #efe0c4;
   --btn-ink: #2a1c12;
+
+  --text: #2a1c12;
+  --text-muted: #6a4e38;
+  --surface: #f3e6cf;
+  --surface-2: #e8d4b0;
+  --danger: #a83220;
+  --success: #1e6b3a;
+  --chip: #efe0c4;
+  --chip-ink: #2a1c12;
+  --border: #5a3318;
+  --scrim: rgba(42, 28, 18, 0.48);
+
+  --typist-quote-paper: #f3e6cf;
+  --typist-quote-ink: #2a1c12;
+  --typist-quote-muted: #6a4e38;
+  --typist-on-photo-ink: #2a1c12;
+  --bookmark-paper: #fff8ea;
+  --bookmark-paper-disabled: #e8d4b0;
+  --piano-note-hit: #ffcd3a;
+  --piano-hitline: #c46a2b;
+  --piano-metro: #c46a2b;
+  --piano-metro-ink: #fff8ea;
 }
 
 .phone[data-theme="house"] {
@@ -72,6 +179,28 @@
   --pill-ink: #3a2416;
   --btn: #f7ebd4;
   --btn-ink: #3a2416;
+
+  --text: #3a2416;
+  --text-muted: #6a4a32;
+  --surface: #fbf3e4;
+  --surface-2: #efe0c0;
+  --danger: #a83220;
+  --success: #1e6b3a;
+  --chip: #f7ebd4;
+  --chip-ink: #3a2416;
+  --border: #a0562e;
+  --scrim: rgba(58, 36, 22, 0.48);
+
+  --typist-quote-paper: #fbf3e4;
+  --typist-quote-ink: #3a2416;
+  --typist-quote-muted: #6a4a32;
+  --typist-on-photo-ink: #3a2416;
+  --bookmark-paper: #fff8ea;
+  --bookmark-paper-disabled: #efe0c0;
+  --piano-note-hit: #ffcd3a;
+  --piano-hitline: #c45c2c;
+  --piano-metro: #c45c2c;
+  --piano-metro-ink: #fff8ea;
 }
 
 .phone[data-theme="case"] {
@@ -98,6 +227,32 @@
   --pill-ink: #f3e6c8;
   --btn: #1c2230;
   --btn-ink: #f3e6c8;
+
+  --text: #f3e6c8;
+  --text-muted: #b8a888;
+  --surface: #161b26;
+  --surface-2: #1c2230;
+  --danger: #e08070;
+  --success: #8fdf9a;
+  --chip: #1c2230;
+  --chip-ink: #f3e6c8;
+  --border: #c9a46a;
+  --scrim: rgba(0, 0, 0, 0.55);
+
+  --typist-quote-paper: #1c2230;
+  --typist-quote-ink: #f3e6c8;
+  --typist-quote-muted: #b8a888;
+  --typist-on-photo-ink: #f3e6c8;
+  --typist-lead-todo: #b8a888;
+  --typist-lead-ok: #8fdf9a;
+  --typist-on-photo-glow: rgba(243, 230, 200, 0.35);
+  --typist-stage-veil: rgba(0, 0, 0, 0.45);
+  --bookmark-paper: #1c2230;
+  --bookmark-paper-disabled: #161b26;
+  --piano-note-hit: #f3d36a;
+  --piano-hitline: #c9a46a;
+  --piano-metro: #c9a46a;
+  --piano-metro-ink: #161b26;
 }
 
 .phone[data-text="sm"] { --fs: calc(var(--fs) - 2px); --fs-sm: calc(var(--fs-sm) - 1px); }
@@ -363,4 +518,14 @@
 /* When the side dock is open, keep the back button on the stage, not over the map. */
 .phone:has([data-testid="dock-shell"]) .back {
   left: calc(var(--dock-w) + 12px);
+}
+
+/* Semantic aliases so existing 0.8.0 rules keep working. */
+.phone[data-theme] {
+  --ink: var(--text);
+  --line: var(--border);
+  --paper: var(--surface-2);
+  --sheet: var(--surface);
+  --btn: var(--chip);
+  --btn-ink: var(--chip-ink);
 }

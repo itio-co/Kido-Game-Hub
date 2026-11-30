@@ -1,12 +1,13 @@
+import { palette } from '../theme/palette.ts';
 /** Sliding-block puzzle rules (event + practice board). */
 export type SlideBlock = { r: number; c: number; len: number; v: 0 | 1; col: string; key?: boolean; label: string };
 export type SlideState = Record<'A' | 'B' | 'K', SlideBlock>;
 
 export function freshSlide(): SlideState {
   return {
-    A: { r: 0, c: 2, len: 2, v: 1, col: '#e0574f', label: 'A' },
-    B: { r: 2, c: 0, len: 2, v: 0, col: '#4f8fe0', label: 'B' },
-    K: { r: 1, c: 0, len: 2, v: 0, col: '#f2b632', key: true, label: '🗝 K' },
+    A: { r: 0, c: 2, len: 2, v: 1, col: palette.slide.a, label: 'A' },
+    B: { r: 2, c: 0, len: 2, v: 0, col: palette.slide.b, label: 'B' },
+    K: { r: 1, c: 0, len: 2, v: 0, col: palette.slide.key, key: true, label: '🗝 K' },
   };
 }
 

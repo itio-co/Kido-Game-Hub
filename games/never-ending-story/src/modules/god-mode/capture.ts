@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette.ts';
 /**
  * Screenshot of one DOM element without a library: the element is cloned with its computed styles,
  * images/canvases/fonts are inlined, and the clone is drawn through an SVG `foreignObject` onto a canvas.
@@ -153,7 +154,7 @@ export async function captureElement(el: HTMLElement, maxBytes = SHOT_MAX_BYTES)
       canvas.height = h;
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = palette.foam;
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       last = canvas.toDataURL('image/jpeg', SHOT_QUALITY[i]);

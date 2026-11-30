@@ -2,7 +2,7 @@
   "id": "stirfry",
   "name": "Stir-fry with Grandma",
   "kind": "pack",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Stir-fry with Grandma: rhythm pack with photoreal kitchen/wok art, wok frames mapped to cook progress and hits/misses, Thai copy. Gameplay params are versioned in ruleset.json.",
   "entry": "src/modules/stirfry/index.ts",
   "publicEntries": [

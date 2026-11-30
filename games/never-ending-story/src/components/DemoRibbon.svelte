@@ -25,14 +25,14 @@
     right: -34px;
     width: 148px;
     transform: rotate(45deg);
-    background: #c0392b;
-    color: #fff;
+    background: var(--danger);
+    color: var(--text);
     text-align: center;
     font-weight: 800;
     letter-spacing: 0.14em;
     font-size: 15px;
     line-height: 1;
     padding: 7px 0;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 64%, transparent);
   }
 </style>

@@ -103,18 +103,18 @@
     gap: 8px;
     padding: 8px 14px;
     border-radius: 999px;
-    background: #082030;
-    border: 1px solid #39e0ff;
-    color: #fff;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
     font-size: var(--fs-sm, 14px);
     font-weight: 700;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--scrim) 73%, transparent);
     pointer-events: none;
     opacity: 0;
     transition: opacity 120ms linear;
   }
   .pull.shown { opacity: 1; }
-  .pull[data-state='ready'] { background: #0d4a66; }
+  .pull[data-state='ready'] { background: var(--chip); }
   .icon {
     display: inline-grid;
     place-items: center;
@@ -122,12 +122,12 @@
     height: 22px;
     font-size: 18px;
     line-height: 1;
-    color: #39e0ff;
+    color: var(--accent);
     transition: transform 150ms ease-out;
   }
   .icon.spin {
-    border: 3px solid rgba(57, 224, 255, 0.25);
-    border-top-color: #39e0ff;
+    border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-top-color: var(--border);
     border-radius: 50%;
     animation: pull-spin 800ms linear infinite;
   }

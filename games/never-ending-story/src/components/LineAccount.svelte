@@ -78,7 +78,15 @@
         </div>
       {:else}
         <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
-        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>{progress ? t('settings.line.connect') : t('settings.line.login')}</button>
+        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>
+          <span class="line-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22">
+              <rect width="24" height="24" rx="6" />
+              <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="800">LINE</text>
+            </svg>
+          </span>
+          {progress ? t('settings.line.connect') : t('settings.line.login')}
+        </button>
       {/if}
       {#if notice}<small class="notice" class:bad={notice === 'error' || notice === 'offline'} data-testid="settings-line-notice">{noticeText(notice)}</small>{/if}
     </div>
@@ -94,8 +102,8 @@
     align-items: center;
     gap: 8px;
     border-radius: 10px;
-    border: 1px solid var(--line, var(--cyan));
-    background: var(--paper, #0d4a66);
+    border: 1px solid var(--line);
+    background: var(--paper, var(--chip));
     color: var(--ink, white);
     padding: 8px 12px;
     font: inherit;
@@ -126,19 +134,35 @@
     font: inherit;
     font-weight: 800;
   }
-  .linebtn { background: #06c755; border: 1px solid #06c755; color: #06210d; }
+  .linebtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--chip);
+    border: 2px solid var(--border);
+    color: var(--text);
+  }
   .linebtn:disabled, .wide:disabled { opacity: 0.6; }
+  .line-mark {
+    color: var(--brand-line);
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+  .line-mark svg { display: block; }
+  .line-mark rect { fill: currentColor; }
+  .line-mark text { fill: var(--foam); font-family: inherit; }
   .linked {
     padding: 10px 12px 12px;
     border-radius: 12px;
-    border: 1px solid var(--line, rgba(57, 224, 255, 0.45));
-    background: var(--paper, #0b1622);
+    border: 1px solid var(--line, color-mix(in srgb, var(--accent) 45%, transparent));
+    background: var(--paper, var(--surface-2));
   }
   .who { display: flex; align-items: center; gap: 10px; }
   .linked .hint { margin: 10px 0 8px !important; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #06c755; flex: 0 0 auto; display: inline-block; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); flex: 0 0 auto; display: inline-block; }
   .who strong { display: block; }
   .who span:not(.dot) { display: block; font-size: 0.8em; opacity: 0.8; }
-  .notice { display: block; margin: 6px 0 0; color: #9dffc3; }
-  .notice.bad { color: #ff9a9a; }
+  .notice { display: block; margin: 6px 0 0; color: var(--success); }
+  .notice.bad { color: var(--danger); }
 </style>

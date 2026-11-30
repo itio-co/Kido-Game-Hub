@@ -93,6 +93,29 @@ export class PianoAudio {
     for (const id of [...this.voices.keys()]) this.release(id, 0.08);
   }
 
+  /** Short click for the metronome. `delaySec` is seconds from now; accents are higher and a bit louder. */
+  click(accent: boolean, delaySec = 0): void {
+    if (this.muted) return;
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return;
+    const at = ctx.currentTime + Math.max(0, delaySec);
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = accent ? 1320 : 880;
+    const gain = ctx.createGain();
+    const peak = accent ? 0.28 : 0.16;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak, at + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(at);
+    osc.stop(at + 0.06);
+    osc.onended = () => {
+      try { gain.disconnect(); } catch { /* already gone */ }
+    };
+  }
+
   setMuted(next: boolean): void {
     this.muted = next;
     if (next) this.releaseAll();

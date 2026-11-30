@@ -24,9 +24,9 @@ test('the GOD control is hidden without an admin session', () => {
   ok(godFloatVisible(true, true) === true, 'float shows only when both are on');
 });
 
-test('the Admin menu entry is for a super god only', () => {
+test('the Admin menu entry is for a god or super god', () => {
   ok(godAdminLinkVisible('super_god') === true, 'super god');
-  ok(godAdminLinkVisible('god') === false, 'god player has no admin page');
+  ok(godAdminLinkVisible('god') === true, 'god player can open admin with their account');
   ok(godAdminLinkVisible('player') === false, 'player');
   ok(godAdminLinkVisible(null) === false, 'nobody');
 

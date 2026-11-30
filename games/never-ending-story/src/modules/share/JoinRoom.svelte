@@ -76,23 +76,23 @@
     position: fixed; inset: 0; z-index: 80;
     display: grid; place-items: center;
     padding: 16px;
-    background: rgba(3, 12, 20, 0.72);
+    background: var(--scrim);
   }
   .card {
     width: min(100%, 360px);
     max-height: 100%;
     overflow: auto;
     box-sizing: border-box;
-    background: var(--sheet, #06212f);
-    color: var(--ink, #eaf6ff);
-    border: 2px solid var(--line, #0d4a66);
+    background: var(--sheet, var(--surface));
+    color: var(--ink, var(--text));
+    border: 2px solid var(--line, var(--border));
     border-radius: 20px;
     padding: 18px 16px 16px;
     text-align: center;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--scrim) 80%, transparent);
   }
-  h2 { margin: 0 0 4px; font-size: 1.15rem; color: var(--line, #39e0ff); }
-  .hint { margin: 0 0 16px; color: var(--ink, #9ad8ea); opacity: 0.85; line-height: 1.4; }
+  h2 { margin: 0 0 4px; font-size: 1.15rem; color: var(--line, var(--accent)); }
+  .hint { margin: 0 0 16px; color: var(--ink, var(--text-muted)); opacity: 0.85; line-height: 1.4; }
   .boxes {
     position: relative;
     display: flex; gap: 6px; justify-content: center;
@@ -100,13 +100,13 @@
   }
   .boxes i {
     width: 42px; height: 52px;
-    border: 2px solid var(--line, #39e0ff);
+    border: 2px solid var(--line, var(--border));
     border-radius: 12px;
-    background: var(--paper, #0b1622);
+    background: var(--paper, var(--surface-2));
     display: grid; place-items: center;
     font-size: 1.3rem; font-weight: 800; font-style: normal;
   }
-  .boxes i.on { border-color: var(--accent, #ffcf4a); box-shadow: inset 0 0 0 1px var(--accent, #ffcf4a); }
+  .boxes i.on { border-color: var(--accent, var(--accent)); box-shadow: inset 0 0 0 1px var(--accent, var(--accent)); }
   .boxes input {
     position: absolute; inset: 0;
     opacity: 0.02;
@@ -116,12 +116,12 @@
     font-size: 1.5rem; letter-spacing: 2.4em;
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .err { color: #ff9a9a; margin: 0 0 8px; }
-  .fine { margin: 12px 0 0; font-size: 0.75rem; color: var(--ink, #7a9aaa); opacity: 0.65; line-height: 1.4; }
+  .err { color: var(--danger); margin: 0 0 8px; }
+  .fine { margin: 12px 0 0; font-size: 0.75rem; color: var(--ink); opacity: 0.65; line-height: 1.4; }
   button { width: 100%; min-height: 44px; border-radius: 999px; font: inherit; font-weight: 800; margin-top: 8px; }
-  .go { border: 0; background: var(--accent, #39e0ff); color: var(--accent-ink, #06212f); }
+  .go { border: 0; background: var(--accent, var(--accent)); color: var(--accent-ink, var(--accent-ink)); }
   .go:disabled { opacity: 0.5; }
-  .ghost { border: 2px solid var(--line, #0d4a66); background: transparent; color: var(--ink, #eaf6ff); }
+  .ghost { border: 2px solid var(--line, var(--border)); background: transparent; color: var(--ink, var(--text)); }
   /* When the visible viewport is shorter than the card (keyboard + landscape), drop
      secondary copy and tighten padding so the code boxes and actions still fit. */
   .card:global([data-keyboard-lifted="scroll"]) { padding: 10px 12px 12px; }

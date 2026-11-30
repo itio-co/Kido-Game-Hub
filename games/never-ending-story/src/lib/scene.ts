@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlayerRoom, Vec3 } from './types';
 import { dispatch, handlerFor } from './props/register';
 import type { Build } from './props/kit';
+import { palette } from '../modules/theme/palette.ts';
 
 export type RoomView = {
   resize: () => void;
@@ -57,7 +58,7 @@ export function mountRoom(canvas: HTMLCanvasElement, room: PlayerRoom): RoomView
   patch.target.position.set(-0.1, 0.02, 0.35);
   const fill = new THREE.DirectionalLight(room.lighting.fill.color, room.lighting.fill.intensity);
   fill.position.set(room.lighting.fill.position[0], room.lighting.fill.position[1], room.lighting.fill.position[2]);
-  const foreground = new THREE.SpotLight('#ffe6c4', 8, 2.6, 0.4, 0.8, 2);
+  const foreground = new THREE.SpotLight(palette.scene.fill, 8, 2.6, 0.4, 0.8, 2);
   foreground.position.set(0.05, 1.45, 2.05);
   foreground.target.position.set(0.02, 0, 1.25);
   scene.add(amb, hemi, sun, sun.target, patch, patch.target, fill, foreground, foreground.target);

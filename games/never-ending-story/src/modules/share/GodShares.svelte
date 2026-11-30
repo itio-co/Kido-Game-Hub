@@ -84,20 +84,20 @@
 </section>
 
 <style>
-  .shares { color: #eaf6ff; }
+  .shares { color: var(--text); }
   h2 { margin: 0 0 12px; }
   .search { display: flex; gap: 8px; margin: 0 0 12px; }
-  input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #0d4a66; background: #0b1622; color: #fff; font: inherit; }
+  input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--foam); font: inherit; }
   button { font: inherit; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
-  .kpis div { background: #0a2c3e; border: 1px solid #0d4a66; border-radius: 10px; padding: 8px; text-align: center; }
-  .kpis b { display: block; font-size: 1.2rem; color: #ffcf4a; }
-  .kpis span { font-size: 0.75rem; color: #9ad8ea; }
+  .kpis div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
+  .kpis b { display: block; font-size: 1.2rem; color: var(--accent); }
+  .kpis span { font-size: 0.75rem; color: var(--text); }
   ul { list-style: none; margin: 0; padding: 0; }
-  .tree li, .roots li { border-bottom: 1px solid #0d4a66; padding: 8px 0; }
+  .tree li, .roots li { border-bottom: 1px solid var(--border); padding: 8px 0; }
   .who { display: flex; gap: 8px; flex-wrap: wrap; }
-  .who span, .meta { color: #9ad8ea; font-size: 0.85rem; }
+  .who span, .meta { color: var(--text); font-size: 0.85rem; }
   .roots button { width: 100%; text-align: left; background: transparent; border: 0; color: inherit; display: flex; gap: 8px; }
   .back { margin: 0 0 10px; }
-  .err { color: #ff9a9a; }
+  .err { color: var(--danger); }
 </style>

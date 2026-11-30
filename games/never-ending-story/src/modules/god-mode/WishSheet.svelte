@@ -66,7 +66,7 @@
     z-index: 24;
     display: flex;
     align-items: flex-end;
-    background: rgba(4, 10, 16, 0.55);
+    background: var(--surface);
   }
   .wish {
     width: 100%;
@@ -75,9 +75,9 @@
     box-sizing: border-box;
     padding: 16px 14px calc(14px + env(safe-area-inset-bottom));
     border-radius: 18px 18px 0 0;
-    background: rgba(8, 18, 28, 0.98);
-    color: #eaf6ff;
-    border: 1px solid var(--cyan, #39e0ff);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--cyan, var(--border));
     border-bottom: 0;
     display: flex;
     flex-direction: column;
@@ -90,8 +90,8 @@
     aspect-ratio: 390 / 844;
     object-fit: cover;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    background: #0d4a66;
+    border: 1px solid color-mix(in srgb, var(--foam) 30%, transparent);
+    background: var(--surface);
   }
   .noshot { display: grid; place-items: center; font-size: 11px; text-align: center; padding: 4px; box-sizing: border-box; }
   .meta { margin: 0; font-size: 12px; line-height: 1.5; opacity: 0.85; word-break: break-all; }
@@ -101,8 +101,8 @@
     width: 100%;
     padding: 10px;
     border-radius: 10px;
-    border: 1px solid var(--cyan, #39e0ff);
-    background: #06121c;
+    border: 1px solid var(--cyan, var(--border));
+    background: var(--surface);
     color: inherit;
     font: inherit;
     resize: vertical;
@@ -112,14 +112,14 @@
     min-height: 44px;
     padding: 0 18px;
     border-radius: 10px;
-    border: 1px solid var(--cyan, #39e0ff);
-    background: #0d4a66;
+    border: 1px solid var(--cyan, var(--border));
+    background: var(--surface);
     color: white;
     font-weight: 700;
   }
-  button.primary { background: #f0a202; border-color: #f0a202; color: #3a2a00; }
+  button.primary { background: var(--surface); border-color: var(--border); color: var(--text); }
   button:disabled { opacity: 0.5; }
-  .err { margin: 0; color: #ffb020; font-size: 13px; }
-  .done { margin: 0; color: #9be8a5; }
-  a { color: var(--cyan, #39e0ff); }
+  .err { margin: 0; color: var(--accent); font-size: 13px; }
+  .done { margin: 0; color: var(--text); }
+  a { color: var(--cyan, var(--text)); }
 </style>

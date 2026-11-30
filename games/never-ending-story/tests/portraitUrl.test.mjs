@@ -16,6 +16,8 @@ function transpileWithBase(appBase) {
       "import { imageUrl } from '../../lib/imageUrl.ts';\n",
       '',
     ).replace("import catalog from './portraits/catalog.json' with { type: 'json' };\n", 'const catalog = [];\n')
+      .replace("import { palette } from '../theme/palette.ts';\n",
+        'const palette = { typistPortrait: { hair: ["#000"], shirts: ["#000"], skin: ["#000"] } };\n')
   ).replaceAll('import.meta.env.BASE_URL', JSON.stringify(appBase));
   const js = ts.transpileModule(replaced, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

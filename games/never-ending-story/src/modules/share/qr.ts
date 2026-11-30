@@ -2,12 +2,13 @@
 // typings live in vendor/uqr.mjs.d.ts; svelte-check/bundler resolution still needs this.
 // @ts-expect-error vendored ESM has no project allowJs
 import { encode } from './vendor/uqr.mjs';
+import { palette } from '../theme/palette.ts';
 
 export function qrSvg(text: string, opts?: { module?: number; dark?: string; light?: string; border?: number }): string {
   const border = opts?.border ?? 3;
   const unit = opts?.module ?? 6;
-  const dark = opts?.dark ?? '#06212f';
-  const light = opts?.light ?? '#ffffff';
+  const dark = opts?.dark ?? palette.qr.dark;
+  const light = opts?.light ?? palette.qr.light;
   const { data, size } = encode(text, { ecc: 'M', border: 0 });
   const dim = (size + border * 2) * unit;
   const parts: string[] = [];

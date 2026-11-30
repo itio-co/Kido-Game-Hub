@@ -49,7 +49,7 @@
 
       <div class="st-hero" class:cold={view.count === 0}>
         <svg class="st-bolt" viewBox="0 0 24 24" width="52" height="52" aria-hidden="true">
-          <path d="M13.6 2 4.8 13.4h6l-1.4 8.6 8.8-11.4h-6z" fill="currentColor" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round" />
+          <path d="M13.6 2 4.8 13.4h6l-1.4 8.6 8.8-11.4h-6z" fill="currentColor" stroke="var(--accent-ink)" stroke-width="1.2" stroke-linejoin="round" />
         </svg>
         <p class="st-count" data-testid="streak-count">{view.count}</p>
         <p class="st-unit">{t('streak.days')}</p>
@@ -117,7 +117,7 @@
     text-align: left;
   }
   .st-top h2 { margin: 0; }
-  .st-batteries { display: flex; gap: 6px; color: #ffcf4a; flex: none; }
+  .st-batteries { display: flex; gap: 6px; color: var(--accent); flex: none; }
   .st-battery { opacity: 0.4; }
   .st-battery.full { opacity: 1; }
   .st-hero {
@@ -126,10 +126,10 @@
     justify-content: center;
     gap: 6px;
     margin: 14px 0 2px;
-    color: #ffcf4a;
+    color: var(--accent);
   }
-  .st-hero.cold { color: #7d93a3; }
-  .st-bolt { filter: drop-shadow(0 0 8px rgba(255, 207, 74, 0.45)); }
+  .st-hero.cold { color: var(--text-muted); }
+  .st-bolt { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 45%, transparent)); }
   .st-hero.cold .st-bolt { filter: none; }
   .st-count {
     margin: 0;
@@ -137,12 +137,12 @@
     font-size: 64px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    color: #fff3c8;
+    color: var(--accent);
   }
-  .st-hero.cold .st-count { color: #c3d3de; }
-  .st-unit { margin: 18px 0 0; font-weight: 700; color: #ffe08a; align-self: flex-start; }
-  .st-hero.cold .st-unit { color: #c3d3de; }
-  .st-status { margin: 6px 0 14px; color: #cfe8f4; font-size: var(--fs-sm); }
+  .st-hero.cold .st-count { color: var(--text-muted); }
+  .st-unit { margin: 18px 0 0; font-weight: 700; color: var(--accent); align-self: flex-start; }
+  .st-hero.cold .st-unit { color: var(--text-muted); }
+  .st-status { margin: 6px 0 14px; color: var(--text-muted); font-size: var(--fs-sm); }
   .st-week {
     list-style: none;
     margin: 0 0 14px;
@@ -150,8 +150,8 @@
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 4px;
-    background: rgba(13, 74, 102, 0.45);
-    border: 1px solid rgba(57, 224, 255, 0.35);
+    background: color-mix(in srgb, var(--chip) 70%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 14px;
   }
   .st-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -161,16 +161,16 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    border: 2px solid rgba(234, 246, 255, 0.35);
-    background: rgba(6, 24, 40, 0.6);
-    color: #3a2a00;
+    border: 2px solid color-mix(in srgb, var(--border) 35%, transparent);
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    color: var(--accent-ink);
   }
-  .st-day.win .st-dot { background: #ffcf4a; border-color: #ffe08a; box-shadow: 0 0 10px rgba(255, 207, 74, 0.45); }
-  .st-day.saved .st-dot { background: #0d4a66; border-color: #39e0ff; color: #ffcf4a; }
-  .st-day.today .st-dot { outline: 2px solid #39e0ff; outline-offset: 2px; }
+  .st-day.win .st-dot { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .st-day.saved .st-dot { background: var(--chip); border-color: var(--border); color: var(--accent); }
+  .st-day.today .st-dot { outline: 2px solid var(--border); outline-offset: 2px; }
   .st-day.future .st-dot { opacity: 0.35; }
-  .st-label { font-size: 12px; color: #cfe8f4; }
-  .st-day.today .st-label { color: #39e0ff; font-weight: 700; }
+  .st-label { font-size: 12px; color: var(--text-muted); }
+  .st-day.today .st-label { color: var(--accent); font-weight: 700; }
   .st-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
   .st-card {
     display: flex;
@@ -178,12 +178,12 @@
     gap: 2px;
     padding: 10px 8px;
     border-radius: 12px;
-    background: #0d4a66;
-    border: 1px solid rgba(57, 224, 255, 0.5);
+    background: var(--chip);
+    border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   }
-  .st-card .st-k { font-size: var(--fs-sm); color: #9ad8ea; }
+  .st-card .st-k { font-size: var(--fs-sm); color: var(--text-muted); }
   .st-card .st-v { font-weight: 800; font-size: calc(var(--fs) + 3px); font-variant-numeric: tabular-nums; }
-  .st-refill { margin: 0 0 6px; font-size: var(--fs-sm); color: #ffe08a; }
-  .st-rules { margin: 0 0 4px; font-size: 13px; line-height: 1.45; color: #9ad8ea; }
-  .st-offline { margin: 6px 0 0; font-size: 13px; color: #ffb4a8; }
+  .st-refill { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--accent); }
+  .st-rules { margin: 0 0 4px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+  .st-offline { margin: 6px 0 0; font-size: 13px; color: var(--danger); }
 </style>

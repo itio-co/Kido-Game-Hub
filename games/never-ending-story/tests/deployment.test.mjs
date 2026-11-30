@@ -18,7 +18,7 @@ const html='<html><head><script src="./assets/main.js"></script></head><body>tes
 const kv={ async getWithMetadata(key) { return {value: ['/index.html','/god.html'].includes(key) ? new TextEncoder().encode(html).buffer : null,metadata:{ct:'text/html',h:'test'}}; } };
 const req=(base,path,init)=>new Request('https://games.itio.space'+base+path,init);
 for(const base of ['/never','/never/dev','/dev/never']){
- const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}}};
+ const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}},async all(){return {results:[]}}};
  const env={APP_BASE:base,ASSETS_KV:kv,DB:{prepare(){return statement}},GOD_ADMIN_PASSWORD:'test-only-password'};
  assert.equal((await worker.fetch(req(base,''),env)).headers.get('location'),'https://games.itio.space'+base+'/');
  const game=await worker.fetch(req(base,'/'),env);assert.equal(game.status,200);assert.match(await game.text(),new RegExp(`content="${base}"`));
@@ -34,6 +34,17 @@ for(const base of ['/never','/never/dev','/dev/never']){
   const sw=await worker.fetch(req(base,'/sw.js'),env);assert.equal(sw.status,200);const script=await sw.text();assert.ok(!script.includes('caches'));assert.ok(script.includes('clients.claim'));
   assert.equal((await worker.fetch(req('/never','/api/god/me'),env)).status,404);
  }
+}
+
+// Dual-read: Secrets Store binding is used when secret_text is absent (story nes-cf-builds-secrets).
+{
+ const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}},async all(){return {results:[]}}};
+ const env={APP_BASE:'/never',ASSETS_KV:kv,DB:{prepare(){return statement}},GOD_ADMIN_PASSWORD_STORE:{async get(){return 'test-only-password'}}};
+ const login=await worker.fetch(req('/never','/api/god/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'test-only-password'})}),env);
+ assert.equal(login.status,200,'god login via Secrets Store binding');
+ const envTextFirst={...env,GOD_ADMIN_PASSWORD:'test-only-password',GOD_ADMIN_PASSWORD_STORE:{async get(){return 'wrong-store-value'}}};
+ const loginText=await worker.fetch(req('/never','/api/god/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'test-only-password'})}),envTextFirst);
+ assert.equal(loginText.status,200,'secret_text still wins when both are set');
 }
 assert.equal((await worker.fetch(req('/never','/'),{APP_BASE:'/bad/../base'})).status,500);
 // Source guard: every application localStorage call goes through the partition adapter.

@@ -48,11 +48,11 @@
     min-height: 44px;
     border-radius: 10px;
     border: 1px solid var(--cyan);
-    background: #0b2230;
+    background: var(--surface);
     color: white;
     padding: 8px 12px;
     font: inherit;
   }
-  .err { color: #ffb4b4; }
+  .err { color: var(--danger); }
   .action { width: 100%; margin-bottom: 8px; }
 </style>

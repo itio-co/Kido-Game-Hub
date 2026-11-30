@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ShadowMode, Vec3 } from '../types';
+import { palette } from '../../modules/theme/palette.ts';
 
 export const DEG = Math.PI / 180;
 
@@ -40,7 +41,7 @@ export function material(
         color,
         map: opts?.map,
         flatShading: true,
-        emissive: opts?.emissive ?? '#000000',
+        emissive: opts?.emissive ?? palette.prop.black,
         transparent: (opts?.opacity ?? 1) < 1,
         opacity: opts?.opacity ?? 1,
       });

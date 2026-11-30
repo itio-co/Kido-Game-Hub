@@ -199,7 +199,7 @@
     position: absolute;
     inset: 0;
     z-index: 36;
-    background: rgba(0, 0, 0, 0.62);
+    background: var(--scrim);
     display: flex;
     justify-content: center;
     padding: 24px 16px;
@@ -213,12 +213,12 @@
     max-width: 320px;
     /* auto margins centre the card, and let it scroll from the top when the screen is short */
     margin: auto 0;
-    background: #06212f;
-    border: 2px solid #39e0ff;
+    background: var(--surface);
+    border: 2px solid var(--border);
     border-radius: 16px;
     padding: 20px 16px 18px;
-    color: #eaf6ff;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    color: var(--text);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--scrim) 80%, transparent);
     outline: none;
     text-align: center;
   }
@@ -227,7 +227,7 @@
     font-size: var(--fs-sm);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #9ad8ea;
+    color: var(--text-muted);
   }
   .win-card h2 {
     margin: 0;
@@ -238,8 +238,8 @@
   .diff {
     display: inline-block;
     margin: 0 0 12px;
-    background: #0d4a66;
-    border: 1px solid #39e0ff;
+    background: var(--chip);
+    border: 1px solid var(--border);
     border-radius: 999px;
     padding: 3px 10px;
     font-size: var(--fs-sm);
@@ -279,7 +279,7 @@
   .stats dt {
     margin: 0;
     font-size: var(--fs-sm);
-    color: #9ad8ea;
+    color: var(--text-muted);
   }
   .stats dd {
     margin: 2px 0 0;
@@ -290,14 +290,14 @@
   .time-line {
     margin: 0 0 10px;
     font-size: var(--fs-sm);
-    color: #cfe8f4;
+    color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
   .record {
     display: inline-block;
     margin: 0 0 10px;
-    background: #ffcf4a;
-    color: #3a2a00;
+    background: var(--accent);
+    color: var(--accent-ink);
     border-radius: 999px;
     padding: 3px 10px;
     font-weight: 800;
@@ -309,7 +309,7 @@
     70% { transform: scale(1.08); }
     100% { transform: scale(1); opacity: 1; }
   }
-  .hints { margin: 0 0 14px; font-size: var(--fs-sm); color: #cfe8f4; }
+  .hints { margin: 0 0 14px; font-size: var(--fs-sm); color: var(--text-muted); }
   .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -324,19 +324,19 @@
     padding: 8px 14px;
   }
   .go {
-    border: 1px solid #39e0ff;
-    background: #0d4a66;
-    color: #fff;
+    border: 1px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
   }
   .ghost {
-    border: 1px solid #39e0ff;
+    border: 1px solid var(--border);
     background: transparent;
-    color: #fff;
+    color: var(--text);
   }
   .extra { margin-top: 10px; }
   .extra.first { margin: 0 0 10px; }
   .extra.first :global(button:first-child) { margin-top: 0; }
-  .extra :global(button.win-extra-primary:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+  .extra :global(button.win-extra-primary:focus-visible) { outline: 3px solid var(--border); outline-offset: 2px; }
   .extra :global(.win-extra-note) {
     margin: 0 0 8px;
     font-size: var(--fs-sm);
@@ -351,9 +351,9 @@
   .extra :global(.win-nick input) {
     height: 44px;
     border-radius: 10px;
-    border: 1px solid #39e0ff;
-    background: #082030;
-    color: #fff;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     padding: 8px 10px;
   }
   .extra :global(button) {
@@ -366,8 +366,8 @@
   }
   .extra :global(button.win-extra-primary) {
     border: 0;
-    background: #39e0ff;
-    color: #06212f;
+    background: var(--accent);
+    color: var(--accent-ink);
   }
   .extra :global(.win-vs) {
     display: flex;
@@ -380,13 +380,13 @@
     margin: 0 0 8px;
     text-align: center;
   }
-  .extra :global(.win-vs.win) { background: #1f6b3a; }
-  .extra :global(.win-vs.lose) { background: #6b1f2a; }
-  .extra :global(.win-vs.tie) { background: #4a4a6b; }
+  .extra :global(.win-vs.win) { background: var(--success); }
+  .extra :global(.win-vs.lose) { background: var(--danger); }
+  .extra :global(.win-vs.tie) { background: var(--surface-2); }
   .extra :global(button.win-extra-ghost) {
-    border: 1px solid #39e0ff;
+    border: 1px solid var(--border);
     background: transparent;
-    color: #fff;
+    color: var(--text);
   }
   @media (prefers-reduced-motion: reduce) {
     .star.on, .record { animation: none; transform: none; opacity: 1; }
@@ -412,8 +412,8 @@
     margin: 0 0 8px;
     border: 0;
     border-radius: 999px;
-    background: #39e0ff;
-    color: #06212f;
+    background: var(--accent);
+    color: var(--accent-ink);
     font: inherit;
     font-weight: 800;
   }

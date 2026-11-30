@@ -22,9 +22,11 @@ interface Env extends AuthEnv {
   ASSETS_KV: KVNamespace;
   DB: D1Database;
   GOD_ADMIN_PASSWORD?: string;
+  GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
   /** Secret: seals the client streak token (AES-GCM). Without it the streak still counts, just with no token. */
   STREAK_TOKEN_KEY?: string;
+  STREAK_TOKEN_KEY_STORE?: { get(): Promise<string | null | undefined> };
 }
 
 const GAMES = ['cross', 'jig', 'slide'];

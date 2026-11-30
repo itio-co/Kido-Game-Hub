@@ -3,14 +3,65 @@ import { degreeSemitones, type Song } from './songs.ts';
 import type { PianoScoring, PianoTiming } from './ruleset.ts';
 
 export type Judge = 'perfect' | 'good' | 'miss';
-export type ChartNote = { id: number; at: number; midi: number; beats: number };
+export type ChartNote = {
+  id: number;
+  at: number;
+  midi: number;
+  beats: number;
+  durationMs: number;
+  releaseAt: number;
+  hold: boolean;
+};
 export type Chart = { notes: ChartNote[]; endMs: number };
+
+/** Fraction of the lane height the hit line sits above the keys. */
+export const HIT_LINE_FROM_BOTTOM = 0.18;
+/** Notes longer than one beat judge both the press (head) and the release (tail). */
+export const HOLD_MIN_BEATS = 1;
+
+/** Y of the note head (bottom edge), in px from the top of a lane `laneH` px tall. At t === note.at this is the hit line. */
+export function noteHeadY(t: number, noteAt: number, fallMs: number, laneH: number, fromBottom = HIT_LINE_FROM_BOTTOM): number {
+  const hitY = laneH * (1 - fromBottom);
+  return ((t - (noteAt - fallMs)) / fallMs) * hitY;
+}
+
+/** Pixel height of a falling note. Hold notes match their duration so the tail hits the line at releaseAt. */
+export function noteHeight(durationMs: number, fallMs: number, laneH: number, hold: boolean, fromBottom = HIT_LINE_FROM_BOTTOM, minPx = 30): number {
+  const hitY = laneH * (1 - fromBottom);
+  const h = (durationMs / fallMs) * hitY;
+  return hold ? h : Math.max(minPx, h);
+}
+
+function normalizeNote(note: ChartNote, id: number): ChartNote {
+  const durationMs = note.durationMs ?? 0;
+  const hold = note.hold ?? false;
+  return {
+    id: note.id ?? id,
+    at: note.at,
+    midi: note.midi,
+    beats: note.beats,
+    durationMs,
+    hold,
+    releaseAt: note.releaseAt ?? note.at + durationMs,
+  };
+}
 
 /** Notes of `song` placed on the clock. `baseMidi` is the C the song's scale starts on. */
 export function buildChart(song: Song, timing: Pick<PianoTiming, 'beatMs'>, leadInBeats: number, baseMidi: number): Chart {
   let beat = leadInBeats;
   const notes: ChartNote[] = song.notes.map(([degree, beats], id) => {
-    const note = { id, at: Math.round(beat * timing.beatMs), midi: baseMidi + degreeSemitones(degree), beats };
+    const at = Math.round(beat * timing.beatMs);
+    const durationMs = Math.round(beats * timing.beatMs);
+    const hold = beats > HOLD_MIN_BEATS;
+    const note: ChartNote = {
+      id,
+      at,
+      midi: baseMidi + degreeSemitones(degree),
+      beats,
+      durationMs,
+      releaseAt: at + durationMs,
+      hold,
+    };
     beat += beats;
     return note;
   });
@@ -20,6 +71,7 @@ export function buildChart(song: Song, timing: Pick<PianoTiming, 'beatMs'>, lead
 export type Run = {
   chart: Chart;
   status: (Judge | null)[];
+  releaseStatus: (Judge | null)[];
   combo: number;
   maxCombo: number;
   score: number;
@@ -30,12 +82,41 @@ export type Run = {
 };
 
 export function createRun(chart: Chart): Run {
-  return { chart, status: chart.notes.map(() => null), combo: 0, maxCombo: 0, score: 0, perfect: 0, good: 0, miss: 0, wrong: 0 };
+  const notes = chart.notes.map((note, id) => normalizeNote(note, id));
+  return {
+    chart: { ...chart, notes },
+    status: notes.map(() => null),
+    releaseStatus: notes.map(() => null),
+    combo: 0,
+    maxCombo: 0,
+    score: 0,
+    perfect: 0,
+    good: 0,
+    miss: 0,
+    wrong: 0,
+  };
 }
 
 export type PressResult = { kind: 'perfect' | 'good' | 'wrong' | 'stray'; index: number };
+export type ReleaseResult = { kind: 'perfect' | 'good' | 'miss' | 'stray'; index: number };
 
 const comboBonus = (combo: number, sc: PianoScoring): number => Math.min(combo, sc.comboCap) * sc.comboBonus;
+
+export function judgementCount(chart: Chart): number {
+  return chart.notes.reduce((n, note) => n + (note.hold ? 2 : 1), 0);
+}
+
+function award(run: Run, kind: 'perfect' | 'good', sc: PianoScoring): void {
+  run[kind] += 1;
+  run.score += (kind === 'perfect' ? sc.perfect : sc.good) + comboBonus(run.combo, sc);
+  run.combo += 1;
+  run.maxCombo = Math.max(run.maxCombo, run.combo);
+}
+
+function missOne(run: Run): void {
+  run.miss += 1;
+  run.combo = 0;
+}
 
 /**
  * A key went down at time `t`. It hits the nearest waiting note of that pitch inside the good window.
@@ -63,39 +144,72 @@ export function press(run: Run, midi: number, t: number, timing: Pick<PianoTimin
   }
   const kind = bestDelta <= timing.perfectMs ? 'perfect' : 'good';
   run.status[best] = kind;
-  run[kind] += 1;
-  run.score += (kind === 'perfect' ? sc.perfect : sc.good) + comboBonus(run.combo, sc);
-  run.combo += 1;
-  run.maxCombo = Math.max(run.maxCombo, run.combo);
+  award(run, kind, sc);
   return { kind, index: best };
 }
 
-/** Mark notes that slid past the good window as missed. Returns how many were newly missed. */
+/**
+ * A key went up at time `t` for hold note `index`. The release is judged when the tail reaches the hit line.
+ * An early or late release is a miss and breaks combo. Short notes (no hold) are ignored.
+ */
+export function release(run: Run, index: number, t: number, timing: Pick<PianoTiming, 'perfectMs' | 'goodMs'>, sc: PianoScoring): ReleaseResult {
+  const note = run.chart.notes[index];
+  if (!note?.hold || run.releaseStatus[index] !== null) return { kind: 'stray', index: -1 };
+  const pressKind = run.status[index];
+  if (pressKind !== 'perfect' && pressKind !== 'good') return { kind: 'stray', index: -1 };
+  const delta = t - note.releaseAt;
+  if (delta < -timing.goodMs || delta > timing.goodMs) {
+    run.releaseStatus[index] = 'miss';
+    missOne(run);
+    return { kind: 'miss', index };
+  }
+  const kind = Math.abs(delta) <= timing.perfectMs ? 'perfect' : 'good';
+  run.releaseStatus[index] = kind;
+  award(run, kind, sc);
+  return { kind, index };
+}
+
+/** Mark notes that slid past the good window as missed. Returns how many were newly missed (press and release). */
 export function sweep(run: Run, t: number, timing: Pick<PianoTiming, 'goodMs'>): number {
   let count = 0;
   run.chart.notes.forEach((note, i) => {
     if (run.status[i] === null && t - note.at > timing.goodMs) {
       run.status[i] = 'miss';
-      run.miss += 1;
-      run.combo = 0;
+      missOne(run);
+      count += 1;
+      if (note.hold && run.releaseStatus[i] === null) {
+        run.releaseStatus[i] = 'miss';
+        missOne(run);
+        count += 1;
+      }
+    }
+    if (
+      note.hold &&
+      run.releaseStatus[i] === null &&
+      (run.status[i] === 'perfect' || run.status[i] === 'good') &&
+      t - note.releaseAt > timing.goodMs
+    ) {
+      run.releaseStatus[i] = 'miss';
+      missOne(run);
       count += 1;
     }
   });
   return count;
 }
 
-export const isFinished = (run: Run): boolean => run.status.every((s) => s !== null);
+export const isFinished = (run: Run): boolean =>
+  run.status.every((s) => s !== null) && run.chart.notes.every((note, i) => !note.hold || run.releaseStatus[i] !== null);
 
-/** Best possible score if every note is perfect in a row. */
+/** Best possible score if every judgement is perfect in a row. */
 export function maxScore(count: number, sc: PianoScoring): number {
   let total = 0;
   for (let i = 0; i < count; i++) total += sc.perfect + comboBonus(i, sc);
   return total;
 }
 
-/** 0..1 share of notes played, a good hit counting `goodWeight`. */
+/** 0..1 share of judgements, a good hit counting `goodWeight`. */
 export function accuracy(run: Run, sc: Pick<PianoScoring, 'goodWeight'>): number {
-  const n = run.chart.notes.length;
+  const n = judgementCount(run.chart);
   return n === 0 ? 0 : (run.perfect + run.good * sc.goodWeight) / n;
 }
 

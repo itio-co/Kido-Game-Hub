@@ -5,6 +5,7 @@ import { drawTextOutlined, fitText, loadAtlas, textWidth } from './ogFont';
 import { OG_BG_COLORS, OG_BG_H, OG_BG_W, OG_BG_Z } from './ogBg';
 import thShare from './locales/th.json';
 import enShare from './locales/en.json';
+import { palette } from '../theme/palette.ts';
 
 const ogTables = emptyTables();
 addTable(ogTables, 'th', thShare);
@@ -23,12 +24,12 @@ export const OG_SAFE_PAD = 28;
 export const OG_CONTENT_W = OG_SAFE_W - OG_SAFE_PAD * 2;
 export const OG_CX = OG_WIDTH / 2;
 
-const CREAM = '#FFF6E8';
-const GOLD = '#FFD056';
-const DARE_GOLD = '#FFE08A';
-const PEACH = '#FFE4B8';
-const INK = '#2A140C';
-const FALLBACK_BG = '#3A2216';
+const CREAM = palette.og.cream;
+const GOLD = palette.og.gold;
+const DARE_GOLD = palette.og.dareGold;
+const PEACH = palette.og.peach;
+const INK = palette.og.ink;
+const FALLBACK_BG = palette.og.fallbackBg;
 
 export type OgInput = {
   name: string;
@@ -238,5 +239,5 @@ export function renderOgSvg(input: OgInput): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const did = esc(didItLine(input, locale));
   const dare = esc(ogT(locale, 'share.og.dare'));
-  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#3A2216"/><text x="600" y="430" text-anchor="middle" fill="#FFF6E8" stroke="#2A140C" stroke-width="4" font-size="48" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${did}</text><text x="600" y="528" text-anchor="middle" fill="#FFD056" stroke="#2A140C" stroke-width="6" font-size="148" font-family="Itim, 'Noto Sans', sans-serif">${esc(score)}</text><text x="600" y="586" text-anchor="middle" fill="#FFE08A" stroke="#2A140C" stroke-width="4" font-size="58" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${dare}</text><text x="600" y="622" text-anchor="middle" fill="#FFE4B8" stroke="#2A140C" stroke-width="3" font-size="34" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(game)}  ·  ${esc(diff)}</text></svg>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${FALLBACK_BG}"/><text x="600" y="430" text-anchor="middle" fill="${CREAM}" stroke="${INK}" stroke-width="4" font-size="48" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${did}</text><text x="600" y="528" text-anchor="middle" fill="${GOLD}" stroke="${INK}" stroke-width="6" font-size="148" font-family="Itim, 'Noto Sans', sans-serif">${esc(score)}</text><text x="600" y="586" text-anchor="middle" fill="${DARE_GOLD}" stroke="${INK}" stroke-width="4" font-size="58" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${dare}</text><text x="600" y="622" text-anchor="middle" fill="${PEACH}" stroke="${INK}" stroke-width="3" font-size="34" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(game)}  ·  ${esc(diff)}</text></svg>`;
 }

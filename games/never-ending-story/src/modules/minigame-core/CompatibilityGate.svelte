@@ -158,26 +158,26 @@
         <svg viewBox="0 0 128 128" width="128" height="128">
           <defs>
             <linearGradient id="mg-compat-g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#39e0ff" />
-              <stop offset="1" stop-color="#9fdcf0" />
+              <stop offset="0" stop-color="var(--accent)" />
+              <stop offset="1" stop-color="var(--accent)" />
             </linearGradient>
           </defs>
           {#if status.issue.need === 'landscape'}
             <g transform="rotate(-22 64 64)">
               <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
-              <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
-              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
+              <circle cx="64" cy="100" r="3.5" fill="var(--accent)" />
+              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="var(--accent)" />
             </g>
-            <path d="M98 42c12 8 16 24 10 38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
-            <path d="M104 76 l12 -2 -6 12" fill="#ffd34d" />
+            <path d="M98 42c12 8 16 24 10 38" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" />
+            <path d="M104 76 l12 -2 -6 12" fill="var(--accent)" />
           {:else}
             <g transform="rotate(68 64 64)">
               <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
-              <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
-              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
+              <circle cx="64" cy="100" r="3.5" fill="var(--accent)" />
+              <rect x="56" y="24" width="16" height="3" rx="1.5" fill="var(--accent)" />
             </g>
-            <path d="M30 86c-12 -8 -16 -24 -10 -38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
-            <path d="M24 52 l-12 2 6 -12" fill="#ffd34d" />
+            <path d="M30 86c-12 -8 -16 -24 -10 -38" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" />
+            <path d="M24 52 l-12 2 6 -12" fill="var(--accent)" />
           {/if}
         </svg>
       </div>
@@ -217,20 +217,20 @@
     position: absolute;
     inset: 0;
     z-index: 50; /* above win (36), splash (37), streak (38) */
-    background: rgba(4, 19, 29, 0.94);
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 32px 28px;
     text-align: center;
-    color: #eaf6ff;
+    color: var(--text);
     box-sizing: border-box;
   }
   .icon { width: 128px; height: 128px; margin: 0 0 22px; }
   h2 { margin: 0 0 10px; font-size: calc(var(--fs) + 10px); font-weight: 800; }
-  p { margin: 0; font-size: var(--fs); line-height: 1.45; color: #cfe8f4; max-width: 280px; }
-  .hint { margin-top: 18px; font-size: var(--fs-sm); color: #9ad8ea; }
+  p { margin: 0; font-size: var(--fs); line-height: 1.45; color: var(--text-muted); max-width: 280px; }
+  .hint { margin-top: 18px; font-size: var(--fs-sm); color: var(--text-muted); }
   .actions {
     margin-top: 22px;
     display: flex;
@@ -247,9 +247,9 @@
   .go {
     min-height: 48px;
     padding: 10px 16px;
-    border: 1px solid #39e0ff;
-    background: #0d4a66;
-    color: #fff;
+    border: 1px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
     font-size: var(--fs);
   }
   .ghost {
@@ -257,9 +257,9 @@
     width: auto;
     min-width: 7.5em;
     padding: 6px 16px;
-    border: 1px solid rgba(57, 224, 255, 0.45);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
     background: transparent;
-    color: #9ad8ea;
+    color: var(--text-muted);
     font-size: var(--fs-sm);
     font-weight: 600;
   }

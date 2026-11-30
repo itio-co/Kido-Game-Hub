@@ -98,15 +98,15 @@
     position: absolute;
     inset: 0;
     z-index: 6;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--scrim);
     padding: 72px 14px 96px;
     overflow: auto;
     overscroll-behavior-y: contain;
   }
   .calc {
-    background: repeating-linear-gradient(0deg, #f3e3c3 0 6px, #efdcb8 6px 7px);
-    color: #4a2e18;
-    border: 8px solid #8a5a34;
+    background: repeating-linear-gradient(0deg, var(--surface) 0 6px, var(--surface-2) 6px 7px);
+    color: var(--text);
+    border: 8px solid var(--border);
     border-radius: 14px;
     padding: 12px;
   }
@@ -114,8 +114,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(90deg, #6b3f22, #8a5a34);
-    color: #fff;
+    background: linear-gradient(90deg, var(--border), var(--border));
+    color: var(--text);
     border-radius: 10px;
     padding: 10px 12px;
     font-weight: 800;
@@ -130,8 +130,8 @@
     height: 36px;
     border-radius: 50%;
     border: 0;
-    background: #fff;
-    color: #333;
+    background: var(--surface-2);
+    color: var(--text);
     font-size: 18px;
   }
   .empty {
@@ -160,8 +160,8 @@
     aspect-ratio: 1;
     min-height: 72px;
     border-radius: 16px;
-    border: 3px dashed color-mix(in srgb, var(--line, #39e0ff) 55%, transparent);
-    background: color-mix(in srgb, var(--paper, #06212f) 40%, transparent);
+    border: 3px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
+    background: color-mix(in srgb, var(--paper, var(--surface)) 40%, transparent);
     box-sizing: border-box;
   }
   .empty-slot::after {

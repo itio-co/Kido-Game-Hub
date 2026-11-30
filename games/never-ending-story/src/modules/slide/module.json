@@ -2,7 +2,7 @@
   "id": "slide",
   "name": "Slide blocks",
   "kind": "minigame",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sliding-block puzzle rules and board state.",
   "entry": "src/modules/slide/index.ts",
   "publicEntries": [

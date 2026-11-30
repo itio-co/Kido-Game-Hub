@@ -26,7 +26,7 @@
     justify-content: center;
     gap: 12px;
     padding: 24px 16px calc(var(--hud-btn-bottom, 14px) + var(--hud-btn-size, 64px) + 16px);
-    background: rgba(8, 14, 22, 0.72);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
     box-sizing: border-box;
   }
   .paper {
@@ -37,10 +37,9 @@
   .face {
     width: 100%;
     border-radius: 6px 10px 8px 7px;
-    background:
-      radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.55), transparent 40%),
-      linear-gradient(180deg, #f7ebcf 0%, #f0dcb0 70%, #e8d09a 100%);
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(90, 60, 20, 0.18);
+    background: radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--surface-2) 55%, transparent), transparent 40%),
+      linear-gradient(180deg, var(--surface) 0%, var(--surface) 70%, var(--surface) 100%);
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--scrim) 80%, transparent), inset 0 0 0 1px var(--scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -53,7 +52,7 @@
     font-family: "Itim", "Noto Sans Thai", sans-serif;
     font-size: clamp(20px, 5.2vw, 28px);
     line-height: 1.7;
-    color: #2c1c12;
+    color: var(--text);
     text-align: center;
     white-space: pre-wrap;
   }
@@ -63,9 +62,9 @@
     min-width: 44%;
     max-width: 80%;
     border-radius: 12px;
-    border: 1px solid #39e0ff;
-    background: #0d4a66;
-    color: #fff;
+    border: 1px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
     font-weight: 800;
     font-size: var(--fs);
     padding: 10px 14px;

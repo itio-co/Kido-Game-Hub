@@ -30,6 +30,7 @@ import { jointMembers, linkEnds, removeLineLinks, unlinkEnd, type EndRef } from 
 import { applyMasterIds, ensureMasters, masterIds, masterOf, parseMasterMap, promoteMaster, setMasterFlag, type MasterMap } from './masterLine';
 import { alignLine, edgeMapFromRGBA, edgeOverlayRGBA, refineLine, type EdgeAlign, type EdgeMap } from './edgeAlign';
 import { consolidate as consolidateLines, fitAxes, parallelSuggestion, type Frame, type VpFit, type VpMode, type VpModes } from './vpFit';
+import { palette } from '../../modules/theme/palette.ts';
 import {
   agreement as agreementOf,
   groupRmsErrors,
@@ -128,7 +129,7 @@ async function computeEdges(src: string): Promise<{ map: EdgeMap; url: string; w
 /** 'drag' = difference view only while a guide/point is dragged, 'always' = left on, 'off' = normal overlay. */
 export type DiffMode = 'drag' | 'always' | 'off';
 
-export const AXIS_COLORS = ['#ff4d4d', '#3ddc6a', '#4d8dff'] as const;
+export const AXIS_COLORS = palette.editor.axis;
 export const AXIS_NAMES = ['X', 'Y', 'Z'] as const;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;

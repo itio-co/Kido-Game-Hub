@@ -3,12 +3,17 @@
 
 Placeholders are left for PR number, merge sha, Worker version, and times when
 those are not passed. Never reads or prints environment secrets.
+
+Pass --update-releases to upsert the in-game catalog at
+games/never-ending-story/src/data/releases.json (bundled at build time so the
+Settings panel works offline). Pass --validate-releases to check that file
+without writing notes. See games/never-ending-story/src/data/README.md.
 """
 from __future__ import annotations
 
 import argparse
-import os
 import json
+import re
 import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -30,18 +35,18 @@ BANGKOK = timezone(timedelta(hours=7))
 def repo_root(hint: str | None) -> Path:
     if hint:
         return Path(hint).resolve()
+    import os
     env = os.environ.get("NES_REPO")
     candidates = []
     if env:
         candidates.append(Path(env))
     here = Path.cwd()
     candidates.extend([here, *here.parents])
-    # tools live at games/never-ending-story/.agents/tools
     candidates.extend(Path(__file__).resolve().parents)
     fallback = os.environ.get("NES_REPO_FALLBACK")
     if fallback:
         candidates.append(Path(fallback))
-    candidates.append(Path("/workspace/kgh"))  # legacy box default
+    candidates.append(Path("/workspace/kgh"))
     seen: set[Path] = set()
     for p in candidates:
         p = p.resolve()
@@ -65,7 +70,7 @@ def load_manifest(path: Path) -> dict:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("version", help="app version, e.g. 0.6.31 or v0.6.31")
+    p.add_argument("version", nargs="?", default=None, help="app version, e.g. 0.6.31 or v0.6.31")
     p.add_argument("--repo", default=None)
     p.add_argument("--base", default="origin/main")
     p.add_argument("--head", default="HEAD")
@@ -81,6 +86,21 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--rollback-label", default=None, help="previous app version label, e.g. v0.6.30")
     p.add_argument("--deployed", default=None, help="deploy time already in UTC+7")
     p.add_argument("--out", default=None, help="write markdown here (also printed)")
+    p.add_argument(
+        "--releases-json",
+        default=None,
+        help="in-game catalog JSON (default: <repo>/games/never-ending-story/src/data/releases.json)",
+    )
+    p.add_argument(
+        "--update-releases",
+        action="store_true",
+        help="upsert this version into the in-game releases.json catalog",
+    )
+    p.add_argument(
+        "--validate-releases",
+        action="store_true",
+        help="validate the in-game releases.json catalog and exit if used alone",
+    )
     return p.parse_args()
 
 
@@ -94,6 +114,81 @@ def maybe_file(value: str | None) -> str | None:
 
 def fill(value: str | None, placeholder: str) -> str:
     return value if value else placeholder
+
+
+RELEASES_REL = Path("games/never-ending-story/src/data/releases.json")
+GITHUB_RELEASE = "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v{version}"
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.lstrip("v").split("."))
+
+
+def releases_path(repo: Path, override: str | None) -> Path:
+    return Path(override).resolve() if override else repo / RELEASES_REL
+
+
+def parse_deployed_date(deployed: str | None) -> str:
+    if deployed:
+        months = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
+        m = re.search(r"(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})", deployed)
+        if m and m.group(2) in months:
+            return f"{int(m.group(3)):04d}-{months[m.group(2)]:02d}-{int(m.group(1)):02d}"
+    return datetime.now(BANGKOK).date().isoformat()
+
+
+def validate_releases(data: object, *, path: Path) -> list[dict]:
+    if not isinstance(data, dict) or not isinstance(data.get("releases"), list):
+        raise SystemExit(f"error: {path} must be an object with a releases array")
+    seen: set[str] = set()
+    rows: list[dict] = []
+    for i, entry in enumerate(data["releases"]):
+        if not isinstance(entry, dict):
+            raise SystemExit(f"error: {path} releases[{i}] must be an object")
+        version = str(entry.get("version") or "")
+        if not version or any(not p.isdigit() for p in version.split(".")):
+            raise SystemExit(f"error: {path} releases[{i}] has a bad version")
+        if version in seen:
+            raise SystemExit(f"error: {path} duplicate version {version}")
+        seen.add(version)
+        date = str(entry.get("date") or "")
+        if len(date) != 10 or date[4] != "-" or date[7] != "-":
+            raise SystemExit(f"error: {path} {version} has a bad date {date!r}")
+        title = entry.get("title") if isinstance(entry.get("title"), dict) else {}
+        body = entry.get("body") if isinstance(entry.get("body"), dict) else {}
+        if not str(title.get("en") or "").strip():
+            raise SystemExit(f"error: {path} {version} is missing title.en")
+        if "th" not in title or "en" not in body or "th" not in body:
+            raise SystemExit(f"error: {path} {version} must have title/body en and th strings (th may be empty)")
+        expected = GITHUB_RELEASE.format(version=version)
+        if entry.get("url") != expected:
+            raise SystemExit(f"error: {path} {version} url must be {expected}")
+        rows.append(entry)
+    order = [row["version"] for row in rows]
+    if order != sorted(order, key=version_key, reverse=True):
+        raise SystemExit(f"error: {path} must be sorted newest-first")
+    return rows
+
+
+def load_releases(path: Path) -> dict:
+    if not path.is_file():
+        return {"releases": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"error: {path} is not valid JSON: {exc}") from exc
+    return data
+
+
+def upsert_release(path: Path, entry: dict) -> None:
+    data = load_releases(path)
+    releases = [row for row in data.get("releases", []) if isinstance(row, dict) and row.get("version") != entry["version"]]
+    releases.append(entry)
+    releases.sort(key=lambda row: version_key(str(row["version"])), reverse=True)
+    data["releases"] = releases
+    validate_releases(data, path=path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def notes(args: argparse.Namespace) -> tuple[str, list[str], dict]:
@@ -203,6 +298,14 @@ Production deploy of {title_en} ({pr_bit_en}) from merge commit {merge}.
 
 def main() -> int:
     args = parse_args()
+    if not args.version and not args.validate_releases:
+        raise SystemExit("error: version is required unless --validate-releases is set")
+    if args.validate_releases and not args.version and not args.update_releases:
+        repo = repo_root(args.repo)
+        path = releases_path(repo, args.releases_json)
+        rows = validate_releases(load_releases(path), path=path)
+        sys.stdout.write(f"{path}: {len(rows)} releases ok\n")
+        return 0
     md, tags, meta = notes(args)
     text = md.rstrip() + "\n\n## Tags to create\n\n" + "\n".join(f"- `{t}`" for t in tags) + "\n"
     if args.out:
@@ -214,6 +317,28 @@ def main() -> int:
             + "\n",
             encoding="utf-8",
         )
+    if args.update_releases or args.validate_releases:
+        repo = repo_root(args.repo or (load_manifest(Path(args.manifest)).get("repo") if args.manifest else None))
+        path = releases_path(repo, args.releases_json)
+        if args.update_releases:
+            version = args.version.lstrip("v")
+            title_en = maybe_file(args.title_en) or ""
+            title_th = maybe_file(args.title_th) or ""
+            body_en = maybe_file(args.body_en) or ""
+            body_th = maybe_file(args.body_th) or ""
+            if not title_en.strip():
+                raise SystemExit("error: --update-releases needs --title-en")
+            upsert_release(path, {
+                "version": version,
+                "date": parse_deployed_date(args.deployed),
+                "title": {"en": title_en.strip(), "th": title_th.strip()},
+                "body": {"en": body_en.strip(), "th": body_th.strip()},
+                "url": GITHUB_RELEASE.format(version=version),
+            })
+            sys.stdout.write(f"updated {path} with v{version}\n")
+        else:
+            rows = validate_releases(load_releases(path), path=path)
+            sys.stdout.write(f"{path}: {len(rows)} releases ok\n")
     sys.stdout.write(text)
     return 0
 

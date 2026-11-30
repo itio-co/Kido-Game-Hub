@@ -32,7 +32,7 @@
     />
   {:else}
     <svg class="sil" viewBox="0 0 200 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect width="200" height="240" fill="#d8dbe0" />
+      <rect width="200" height="240" fill="var(--surface-2)" />
       <ellipse cx="100" cy="250" rx="90" ry="50" fill={style.shirt} />
       <ellipse cx="100" cy="118" rx="44" ry="52" fill={style.skin} />
       {#if style.hairStyle === 0}
@@ -46,7 +46,7 @@
       {:else}
         <path d="M60 100c8-24 24-36 40-36s32 12 40 36c-12-8-24-8-40-8s-28 0-40 8z" fill={style.hair} />
       {/if}
-      <text x="100" y="200" text-anchor="middle" fill="#fff" font-size="28" font-weight="700" font-family="Noto Sans, sans-serif">{initials}</text>
+      <text x="100" y="200" text-anchor="middle" fill="var(--surface-2)" font-size="28" font-weight="700" font-family="Noto Sans, sans-serif">{initials}</text>
     </svg>
   {/if}
 </div>
@@ -58,7 +58,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #d8dbe0;
+    background: var(--surface-2);
   }
   .photo, .sil {
     display: block;

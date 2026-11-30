@@ -14,6 +14,7 @@ import type {
   WindowEntity,
 } from '../types';
 import { addBox, addCyl, canvasTexture, material, patternTexture, place, tag, type Build } from './kit';
+import { palette } from '../../modules/theme/palette.ts';
 
 function use<T extends Buildable>(entity: Buildable, kind: T['kind']): T {
   if (entity.kind !== kind) throw new Error(`expected ${kind}`);
@@ -107,7 +108,7 @@ export function buildFloor(build: Build, parent: THREE.Object3D, entity: Buildab
   tag(group, floor);
   place(group, floor.position);
   const [w, thick, d] = floor.size;
-  const grout = floor.colors[floor.colors.length - 1] ?? '#4a301c';
+  const grout = floor.colors[floor.colors.length - 1] ?? palette.prop.grout;
   const tones = floor.colors.slice(0, -1);
   const lights = tones.filter((_, index) => index % 2 === 0);
   const darks = tones.filter((_, index) => index % 2 === 1);
@@ -138,13 +139,13 @@ function outdoorCanvas(sky: string, tree: string, sun: string): HTMLCanvasElemen
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, 256);
-  skyGrad.addColorStop(0, '#c5ebff');
+  skyGrad.addColorStop(0, palette.prop.sky);
   skyGrad.addColorStop(0.42, sky);
-  skyGrad.addColorStop(0.62, '#9dcf6a');
-  skyGrad.addColorStop(1, '#5f8f3a');
+  skyGrad.addColorStop(0.62, palette.prop.field);
+  skyGrad.addColorStop(1, palette.prop.fieldDeep);
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#6fa844';
+  ctx.fillStyle = palette.prop.grass;
   ctx.fillRect(0, 150, 256, 106);
   ctx.fillStyle = tree;
   ctx.beginPath();
@@ -168,7 +169,7 @@ function outdoorCanvas(sky: string, tree: string, sun: string): HTMLCanvasElemen
     [214, 136, 96],
   ];
   for (const [x, y, h] of trees) {
-    ctx.fillStyle = '#3f7a32';
+    ctx.fillStyle = palette.prop.bush;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + 34, y + h);
@@ -317,10 +318,10 @@ export function buildBed(build: Build, parent: THREE.Object3D, entity: Buildable
     w: pw ?? 40,
     h: ph ?? 30,
     rot: rot ?? 0,
-    color: quiltColors[index % quiltColors.length] ?? '#f3c9b0',
+    color: quiltColors[index % quiltColors.length] ?? palette.prop.quilt,
   }));
-  const tex = patternTexture(build, 220, 280, '#f7e6d2', patches);
-  addBox(build, bedding, w - 0.04, 0.07, len * 0.62, 0, 0.38, len * 0.12, '#ffffff', { map: tex, shadow: 'cast' });
+  const tex = patternTexture(build, 220, 280, palette.prop.quiltBack, patches);
+  addBox(build, bedding, w - 0.04, 0.07, len * 0.62, 0, 0.38, len * 0.12, palette.prop.foam, { map: tex, shadow: 'cast' });
 
   group.add(frame, bedding);
   parent.add(group);
@@ -429,12 +430,12 @@ export function buildNightstand(build: Build, parent: THREE.Object3D, entity: Bu
   const topT = 0.04;
   const overhang = 0.002;
   const face = {
-    top: '#f2b56a',
-    front: '#c88845',
-    right: '#7a4524',
-    left: '#d09455',
-    back: '#9a6236',
-    under: '#6b3c22',
+    top: palette.prop.orange,
+    front: palette.prop.orangeMid,
+    right: palette.prop.orangeDeep,
+    left: palette.prop.tan,
+    back: palette.prop.tanMid,
+    under: palette.prop.tanDeep,
   };
   addFacedBox(build, group, topW, topT, topD, 0, height - topT / 2, 0, face);
   const chamfer = 0.008;
@@ -475,10 +476,10 @@ export function buildNightstand(build: Build, parent: THREE.Object3D, entity: Bu
   const drawerZ = drawerFront - drawerDepth / 2;
   addFacedBox(build, group, drawerW, drawerH, drawerDepth, 0, drawerY, drawerZ, {
     ...face,
-    front: '#c17d40',
+    front: palette.prop.c17,
     right: face.under,
     left: face.under,
-    top: '#a86a38',
+    top: palette.prop.a86,
   });
   const knobW = 0.08;
   const knobH = 0.03;
@@ -492,7 +493,7 @@ export function buildNightstand(build: Build, parent: THREE.Object3D, entity: Bu
   const gap = legX * 2 - legT;
   addFacedBox(
     build, group, gap * 0.92, drawerTop - 0.02, 0.012, 0, (drawerTop - 0.02) / 2, -legZ + 0.02,
-    { top: '#3a2214', front: '#3a2214', right: '#3a2214', left: '#3a2214', back: '#3a2214', under: '#3a2214' },
+    { top: palette.prop.deepWood, front: palette.prop.deepWood, right: palette.prop.deepWood, left: palette.prop.deepWood, back: palette.prop.deepWood, under: palette.prop.deepWood },
   );
 
   parent.add(group);
@@ -565,7 +566,7 @@ export function buildCalendar(build: Build, parent: THREE.Object3D, entity: Buil
   addBox(build, group, 0.012, 0.14, 0.012, w * 0.22, h / 2 + 0.08, 0.02, c.ink, { shadow: 'none' });
   addBox(build, group, w + 0.04, 0.06, 0.025, 0, h / 2 + 0.02, 0, c.head);
   const tex = canvasTexture(build, calendarPage(c.head, c.paper, c.ink));
-  addBox(build, group, w, h, 0.02, 0, 0, 0, '#ffffff', { map: tex, basic: true, shadow: 'none' });
+  addBox(build, group, w, h, 0.02, 0, 0, 0, palette.prop.foam, { map: tex, basic: true, shadow: 'none' });
   parent.add(group);
   return group;
 }
@@ -587,7 +588,7 @@ export function buildRug(build: Build, parent: THREE.Object3D, entity: Buildable
         w: 320 / cols - 14,
         h: 400 / rows - 14,
         rot: 0,
-        color: rug.colors.patches[(col + row * 2) % rug.colors.patches.length] ?? '#e25d6a',
+        color: rug.colors.patches[(col + row * 2) % rug.colors.patches.length] ?? palette.prop.accent,
       });
     }
   }
@@ -595,7 +596,7 @@ export function buildRug(build: Build, parent: THREE.Object3D, entity: Buildable
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
-  addBox(build, group, w, 0.02, d, 0, 0.012, 0, '#ffffff', { map: tex, shadow: 'receive' });
+  addBox(build, group, w, 0.02, d, 0, 0.012, 0, palette.prop.foam, { map: tex, shadow: 'receive' });
   parent.add(group);
   return group;
 }

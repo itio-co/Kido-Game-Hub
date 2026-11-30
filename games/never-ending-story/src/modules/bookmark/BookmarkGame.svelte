@@ -307,8 +307,8 @@
     z-index: 6;
     display: flex;
     flex-direction: column;
-    background: repeating-linear-gradient(0deg, #f3e3c3 0 6px, #efdcb8 6px 7px);
-    color: #4a2e18;
+    background: repeating-linear-gradient(0deg, var(--surface) 0 6px, var(--surface-2) 6px 7px);
+    color: var(--text);
     padding: 12px 14px 24px;
     overflow: auto;
     overscroll-behavior-y: contain;
@@ -318,8 +318,8 @@
     grid-template-columns: 44px 1fr auto;
     align-items: center;
     gap: 8px;
-    background: linear-gradient(90deg, #6b3f22, #8a5a34);
-    color: #fff;
+    background: linear-gradient(90deg, var(--border), var(--border));
+    color: var(--text);
     border-radius: 12px;
     padding: 8px 10px;
     margin-bottom: 12px;
@@ -339,8 +339,8 @@
     min-height: 44px;
     border: 0;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.18);
-    color: #fff;
+    background: color-mix(in srgb, var(--foam) 18%, transparent);
+    color: var(--text);
     font-size: 1.2rem;
   }
   .ib.add {
@@ -357,17 +357,17 @@
     margin-bottom: 12px;
   }
   .chip {
-    border: 2px solid #8a5a34;
-    background: #fff8ea;
-    color: #4a2e18;
+    border: 2px solid var(--border);
+    background: var(--bookmark-paper);
+    color: var(--text);
     border-radius: 999px;
     padding: 6px 12px;
     font-weight: 700;
     font-size: 0.9rem;
   }
   .chip.on {
-    background: #6b3f22;
-    color: #fff;
+    background: var(--border);
+    color: var(--text);
   }
   .empty {
     margin: 32px 8px;
@@ -389,9 +389,9 @@
     gap: 4px;
     width: 100%;
     text-align: left;
-    border: 2px solid #8a5a34;
+    border: 2px solid var(--border);
     border-radius: 12px;
-    background: #fff8ea;
+    background: var(--bookmark-paper);
     color: inherit;
     padding: 12px;
   }
@@ -401,21 +401,21 @@
     display: block;
     height: 8px;
     border-radius: 99px;
-    background: rgba(107, 63, 34, 0.18);
+    background: color-mix(in srgb, var(--border) 18%, transparent);
     overflow: hidden;
     margin-top: 4px;
   }
   .fill {
     display: block;
     height: 100%;
-    background: #8a5a34;
+    background: var(--border);
   }
   .form {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    background: #fff8ea;
-    border: 8px solid #8a5a34;
+    background: var(--bookmark-paper);
+    border: 8px solid var(--border);
     border-radius: 14px;
     padding: 14px;
   }
@@ -426,13 +426,13 @@
   input, select {
     font: inherit;
     padding: 10px 12px;
-    border: 2px solid #8a5a34;
+    border: 2px solid var(--border);
     border-radius: 10px;
-    background: #fff;
+    background: var(--surface-2);
     color: inherit;
     min-height: 44px;
   }
-  input:disabled { background: #f0e4ce; }
+  input:disabled { background: var(--bookmark-paper-disabled); }
   .statuses, .actions, .progress { display: flex; flex-wrap: wrap; gap: 8px; }
   .progress label { flex: 1 1 120px; }
   .primary, .ghost, .danger {
@@ -441,10 +441,10 @@
     padding: 0 16px;
     font-weight: 800;
   }
-  .primary { border: 0; background: #6b3f22; color: #fff; }
-  .ghost { border: 2px solid #8a5a34; background: transparent; color: #4a2e18; }
-  .danger { border: 2px solid #8a2a2a; background: #fff; color: #8a2a2a; margin-left: auto; }
-  .err { margin: 0; color: #8a2a2a; font-weight: 700; }
+  .primary { border: 0; background: var(--border); color: var(--text); }
+  .ghost { border: 2px solid var(--border); background: transparent; color: var(--text); }
+  .danger { border: 2px solid var(--danger); background: var(--surface-2); color: var(--danger); margin-left: auto; }
+  .err { margin: 0; color: var(--danger); font-weight: 700; }
   @media (min-width: 900px) {
     .bm { padding: 24px 18%; }
   }

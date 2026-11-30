@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.2.1 |
+| เวอร์ชัน | 1.2.2 |
 | อ้างอิง | GDD หลักของโปรเจกต์ `docs/design/never-ending-story-game-spec-v0.4-th.md` |
 
 ## 1. จุดประสงค์ / Pitch

@@ -364,11 +364,11 @@
     height: 64px;
     border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #ffe38a, #f0a202 55%, #c47b00);
-    color: #3a2a00;
+    background: radial-gradient(circle at 35% 30%, var(--surface), var(--surface) 55%, var(--surface));
+    color: var(--text);
     font-weight: 800;
     letter-spacing: 0.04em;
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 8px 18px var(--scrim);
     touch-action: none;
     overscroll-behavior: none;
     cursor: grab;
@@ -394,8 +394,8 @@
   .menu button, .inspect header button {
     min-height: 40px;
     border-radius: 10px;
-    border: 1px solid var(--cyan, #39e0ff);
-    background: #0d4a66;
+    border: 1px solid var(--cyan, var(--border));
+    background: var(--surface);
     color: white;
     font-weight: 700;
   }
@@ -409,16 +409,16 @@
     overflow: auto;
     padding: 12px;
     border-radius: 16px;
-    background: rgba(8, 18, 28, 0.96);
-    color: #eaf6ff;
-    border: 1px solid var(--cyan, #39e0ff);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--cyan, var(--border));
     user-select: text;
   }
   .inspect header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .ttl { display: flex; gap: 6px; align-items: center; font-size: 0.9rem; }
   .ttl select, .share button { min-height: 40px; border-radius: 10px; }
   .share { flex-basis: 100%; margin: 0; word-break: break-all; font-size: 12px; }
-  .share.err { color: #ffb020; }
+  .share.err { color: var(--accent); }
   .inspect h2 { margin: 0; font-size: 1rem; flex: 1; }
   .inspect details { margin-top: 8px; }
   .inspect summary { cursor: pointer; font-weight: 700; }

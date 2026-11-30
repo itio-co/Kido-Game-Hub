@@ -26,7 +26,7 @@ is_secret_name() {
 assert_not_secret_value() {
   # Called before printing a user-supplied string; never used on env lookups.
   local v="$1"
-  if [[ "$v" == *MESHY* || "$v" == *TRIPO* || "$v" == *GOD_ADMIN_PASSWORD* || "$v" == *STREAK_TOKEN_KEY* || "$v" == *GH_NEW_TOKEN* ]]; then
+  if [[ "$v" == *MESHY* || "$v" == *TRIPO* || "$v" == *GOD_ADMIN_PASSWORD* || "$v" == *STREAK_TOKEN_KEY* || "$v" == *GH_NEW_TOKEN* || "$v" == *GITLAB_TOKEN* || "$v" == *WISH_GRANT_TOKEN* || "$v" == nessa_* ]]; then
     die "refusing to print a value that looks like a secret name"
   fi
 }

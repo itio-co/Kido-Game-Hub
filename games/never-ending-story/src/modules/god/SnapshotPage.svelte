@@ -53,11 +53,11 @@
 </main>
 
 <style>
-  .snap { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; color: #eaf6ff; }
+  .snap { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; color: var(--text); }
   header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   h1 { margin: 0; font-size: 1.3rem; flex: 1; }
   p { margin: 0; }
-  button { min-height: 44px; border-radius: 10px; border: 1px solid #39e0ff; background: #0d4a66; color: white; font-weight: 700; padding: 8px 14px; }
-  pre { margin-top: 16px; white-space: pre-wrap; word-break: break-word; background: #08141c; border-radius: 12px; padding: 12px; font-size: 13px; line-height: 1.45; }
-  .warn { padding: 16px; border: 1px solid #ffb020; border-radius: 12px; background: #2a2010; }
+  button { min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: white; font-weight: 700; padding: 8px 14px; }
+  pre { margin-top: 16px; white-space: pre-wrap; word-break: break-word; background: var(--surface); border-radius: 12px; padding: 12px; font-size: 13px; line-height: 1.45; }
+  .warn { padding: 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
 </style>

@@ -125,7 +125,7 @@
     position: absolute;
     inset: 0;
     z-index: 37; /* above the game, below the streak screen (38) */
-    background: #04131d;
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -136,18 +136,18 @@
     width: 100%;
     max-width: 300px;
     text-align: center;
-    color: #eaf6ff;
+    color: var(--text);
     animation: mg-splash-in 220ms ease-out;
   }
-  .mg-splash-game { margin: 0 0 6px; font-size: var(--fs-sm); color: #9fdcf0; letter-spacing: 0.04em; }
+  .mg-splash-game { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--text-muted); letter-spacing: 0.04em; }
   .mg-splash-title { margin: 0 0 18px; font-size: calc(var(--fs) + 6px); font-weight: 800; }
   .mg-splash-note { margin: 14px 0 0; font-size: var(--fs-sm); opacity: 0.8; }
   .mg-splash-spinner {
     width: 34px;
     height: 34px;
     margin: 0 auto;
-    border: 3px solid rgba(57, 224, 255, 0.25);
-    border-top-color: #39e0ff;
+    border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-top-color: var(--border);
     border-radius: 50%;
     animation: mg-spin 800ms linear infinite;
   }
