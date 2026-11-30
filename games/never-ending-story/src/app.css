@@ -235,37 +235,53 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   display: flex;
   align-items: flex-end;
   justify-content: flex-start;
-  gap: 3.2%;
+  gap: 1.8%;
   pointer-events: none;
   box-sizing: border-box;
-  padding: 0 1%;
+  padding: 0 1.5%;
 }
 .room-art .shelf-books .spine {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   border-radius: 1px 1px 0 0;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.28), inset -1px 0 0 rgba(0, 0, 0, 0.22);
+  box-shadow: inset 1.5px 0 0 rgba(255, 255, 255, 0.38), inset -1px 0 0 rgba(0, 0, 0, 0.28);
 }
 .room-art .shelf-books .spine-want {
-  background: linear-gradient(90deg, #c9b489, #a89068 55%, #8f7854);
+  background: linear-gradient(90deg, #d8c197, #b79a6c 55%, #8f7854);
 }
 .room-art .shelf-books .spine-reading {
-  background: linear-gradient(90deg, #e09a45, #c46a22 55%, #9a4e16);
+  background: linear-gradient(90deg, #e8a24c, #c46a22 55%, #9a4e16);
 }
 .room-art .shelf-books .spine-finished {
-  background: linear-gradient(90deg, #8a4a42, #6b322c 55%, #4a221e);
+  background: linear-gradient(90deg, #9a544c, #6b322c 55%, #4a221e);
 }
-.room-art .shelf-books .shelf-more {
-  flex: 0 0 auto;
-  margin-left: 2%;
-  padding: 0 4px;
+.room-art .shelf-more {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-4px, 4px) translate(-100%, 0);
+  padding: 1px 5px;
   border-radius: 6px;
   background: #6b3f22;
   color: #fff8ea;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
-  line-height: 1.4;
-  align-self: flex-end;
+  line-height: 1.35;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.room-art .shelf-label {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  background: var(--hud);
+  color: var(--ink);
+  border: 2px solid var(--cyan);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .pill {
   position: absolute;

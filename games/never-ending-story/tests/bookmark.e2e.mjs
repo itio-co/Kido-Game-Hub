@@ -87,6 +87,78 @@ async function shot(page, name) {
   await page.screenshot({ path: join(SHOTS, name), type: 'png' });
 }
 
+
+function makeBooks(count) {
+  const statuses = ['reading', 'want', 'finished'];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `shelf-${i}`,
+    title: `เล่ม ${i + 1}`,
+    author: '',
+    category: i % 2 ? 'fiction' : 'nonfiction',
+    status: statuses[i % 3],
+    ...(statuses[i % 3] === 'reading' ? { percent: 45, page: 120, totalPages: 267 } : {}),
+  }));
+}
+
+async function setShelfBooks(page, count) {
+  await page.evaluate((books) => {
+    const save = JSON.parse(localStorage.getItem('nesg.player.v1') || '{}');
+    save.player = save.player || {};
+    save.player.bookmark = { books };
+    localStorage.setItem('nesg.player.v1', JSON.stringify(save));
+  }, makeBooks(count));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForRoom(page);
+}
+
+async function deselectShelf(page) {
+  const miss = page.locator('.room .miss');
+  if (await miss.count()) {
+    await miss.click({ position: { x: 16, y: 16 }, force: true });
+  } else {
+    await page.mouse.click(24, 200);
+  }
+  await page.waitForTimeout(200);
+}
+
+async function shotShelf(page, name, { selected = false, spines = 0, extra = 0 } = {}) {
+  if (selected) {
+    const spot = page.locator('[data-testid="hotspot-bookmark"]');
+    await spot.click();
+    await page.waitForTimeout(250);
+    await page.locator('[data-testid="bookmark-shelf-pill"]').waitFor({ state: 'visible', timeout: 5000 });
+  } else {
+    await deselectShelf(page);
+    assert.equal(await page.locator('[data-testid="bookmark-shelf-pill"]').count(), 0);
+  }
+  if (spines > 0) {
+    const list = page.locator('[data-testid="bookmark-shelf-spines"] .spine');
+    await list.first().waitFor({ state: 'visible', timeout: 8000 });
+    assert.equal(await list.count(), spines);
+  }
+  if (extra > 0) {
+    const badge = page.locator('[data-testid="bookmark-shelf-badge"]');
+    await badge.waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal((await badge.innerText()).trim(), `+${extra}`);
+  } else {
+    assert.equal(await page.locator('[data-testid="bookmark-shelf-badge"]').count(), 0);
+  }
+  if (selected && spines > 0) {
+    const gap = await page.evaluate(() => {
+      const pill = document.querySelector('[data-testid="bookmark-shelf-pill"]');
+      const bay = document.querySelector('[data-testid="bookmark-shelf-spines"]');
+      if (!pill || !bay) return { missing: true };
+      const a = pill.getBoundingClientRect();
+      const b = bay.getBoundingClientRect();
+      const overlap = !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+      return { overlap, pillBottom: a.bottom, bayTop: b.top };
+    });
+    assert.ok(!gap.missing, 'pill or spines missing');
+    assert.ok(!gap.overlap && gap.pillBottom <= gap.bayTop + 0.5, `pill covers spines ${JSON.stringify(gap)}`);
+  }
+  await shot(page, name);
+}
+
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: 'th-TH' };
 const desk = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: 'th-TH' };
 
@@ -151,26 +223,18 @@ for (const [label, opts] of [['phone', phone], ['desktop', desk]]) {
   assert.ok(again.includes('120'), again);
   await page.locator('[data-testid="bookmark-exit"]').click();
   await waitForRoom(page);
-  // Add two more books so the shelf shows mixed-status spines, then reload the room.
-  await page.evaluate(() => {
-    const save = JSON.parse(localStorage.getItem('nesg.player.v1') || '{}');
-    const books = save?.player?.bookmark?.books ?? [];
-    books.push(
-      { id: 'shelf-want', title: 'อยากอ่าน', author: '', category: 'fiction', status: 'want' },
-      { id: 'shelf-done', title: 'อ่านจบ', author: '', category: 'nonfiction', status: 'finished' },
-    );
-    save.player.bookmark = { books };
-    localStorage.setItem('nesg.player.v1', JSON.stringify(save));
-  });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForRoom(page);
-  const spines = page.locator('[data-testid="bookmark-shelf-spines"] .spine');
-  await spines.first().waitFor({ state: 'visible', timeout: 8000 });
-  assert.equal(await spines.count(), 3);
-  assert.equal(await page.locator('[data-testid="bookmark-shelf-badge"]').count(), 0);
-  await page.locator('[data-testid="hotspot-bookmark"]').click();
-  await page.waitForTimeout(300);
+  await setShelfBooks(page, 3);
+  await shotShelf(page, `${label}-room-shelf-3.png`, { selected: false, spines: 3 });
+  await shotShelf(page, `${label}-room-shelf-3-selected.png`, { selected: true, spines: 3 });
   await shot(page, `${label}-room-shelf-badge.png`);
+  if (label === 'phone') {
+    await setShelfBooks(page, 8);
+    await shotShelf(page, `${label}-room-shelf-8.png`, { selected: false, spines: 8 });
+    await shotShelf(page, `${label}-room-shelf-8-selected.png`, { selected: true, spines: 8 });
+    await setShelfBooks(page, 10);
+    await shotShelf(page, `${label}-room-shelf-10.png`, { selected: false, spines: 8, extra: 2 });
+    await shotShelf(page, `${label}-room-shelf-10-selected.png`, { selected: true, spines: 8, extra: 2 });
+  }
   await ctx.close();
   console.log(`bookmark.e2e ${label}: ok`);
 }

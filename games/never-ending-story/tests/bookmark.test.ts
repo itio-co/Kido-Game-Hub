@@ -104,7 +104,7 @@ test('shelfSpines is empty when there are no books and caps at eight', () => {
   ok(spines.length === SHELF_SPINE_MAX, String(spines.length));
   ok(spines[0]!.id === 'b0' && spines[0]!.status === 'want', 'first');
   ok(spines[1]!.status === 'reading', 'second');
-  ok(spines.every((s) => s.height >= 0.72 && s.height <= 1), 'height range');
+  ok(spines.every((s) => s.height >= 0.88 && s.height <= 1), 'height range');
 });
 
 console.log(`bookmark.test ${passed} passed, ${failed} failed`);

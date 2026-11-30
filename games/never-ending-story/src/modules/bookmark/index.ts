@@ -26,5 +26,5 @@ export {
   type PresetCategory,
 } from './store.ts';
 
-export { SHELF_BAY, SHELF_SPINE_MAX, shelfSpines, type ShelfSpine } from './shelf.ts';
+export { SHELF_BAY, SHELF_LABEL, SHELF_SPINE_MAX, SHELF_SPINE_WIDTH, shelfSpines, type ShelfSpine } from './shelf.ts';
 export { installBookmarkKeyboard } from './formKeyboard.ts';
