@@ -5,7 +5,8 @@ export { default as RulesetBanner } from './RulesetBanner.svelte';
 export { default as UnsupportedRuleset } from './UnsupportedRuleset.svelte';
 export { default as WinResultDialog } from './WinResultDialog.svelte';
 export { default as MinigameHost } from './MinigameHost.svelte';
-export { HOST_KEY, type MinigameHostApi } from './host';
+export { default as CompatibilityGate } from './CompatibilityGate.svelte';
+export { HOST_KEY, COMPAT_KEY, type MinigameHostApi, type CompatStatus } from './host';
 export { runNextRound, SPLASH_MIN_MS, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
 export {
   BEST_STORAGE_KEY,

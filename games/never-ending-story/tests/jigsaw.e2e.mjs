@@ -308,7 +308,7 @@ async function openChallenge(diffId, opts = {}) {
   ]);
   await page.goto(`${BASE}#/challenge/jig/${diffId}/${puzzleSeed}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-testid="challenge"]', { timeout: 20000 });
-  await page.getByRole('button', { name: 'เริ่มชาเลนจ์' }).click();
+  await page.getByRole('button', { name: 'เริ่มแข่งขัน' }).click();
   await page.waitForSelector('[data-testid="jigsaw-board"]', { timeout: 20000 });
   await page.waitForTimeout(400);
   return { ctx, page };

@@ -9,6 +9,7 @@ export const pianoGame = defineMinigame({
   id: 'piano',
   kind: 'minigame',
   modes: ['practice'],
+  compatibility: { orientation: 'landscape', orientationLock: true },
 });
 export { default as PianoGame } from './PianoGame.svelte';
 export { PIANO_DIFFICULTIES, PIANO_RULESETS, PIANO_VERSION, pianoRuleset, type PianoDifficulty, type PianoRuleset } from './ruleset.ts';

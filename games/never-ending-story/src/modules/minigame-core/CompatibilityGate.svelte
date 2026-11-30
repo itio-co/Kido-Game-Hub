@@ -1,0 +1,175 @@
+<script lang="ts">
+  /**
+   * Enforces a minigame compatibility profile: overlay, optional orientation lock, and status for pause.
+   * Games declare the profile; this shell stays generic.
+   */
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { t } from '../../lib/i18n';
+  import { currentTags } from '../../lib/scoreTags';
+  import {
+    orientationOf,
+    primaryIssue,
+    resolveProfile,
+    tryLockOrientation,
+    tryUnlockOrientation,
+    type CompatEnv,
+    type CompatibilityIssue,
+    type CompatibilityProfile,
+  } from './compatibility';
+  import type { CompatStatus } from './host';
+
+  let {
+    profile,
+    status,
+  }: {
+    profile?: CompatibilityProfile;
+    /** Shared $state box so the host and the game can pause when `ok` is false. */
+    status: CompatStatus;
+  } = $props();
+
+  let scrim = $state<HTMLDivElement | undefined>(undefined);
+  let locked = false;
+  const resolved = $derived(resolveProfile(profile));
+
+  function env(): CompatEnv {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const mq = window.matchMedia?.('(orientation: portrait)');
+    return {
+      orientation: mq ? (mq.matches ? 'portrait' : 'landscape') : orientationOf(width, height),
+      width,
+      height,
+      device: currentTags().device_type,
+      touch: navigator.maxTouchPoints > 0 || 'ontouchstart' in window,
+    };
+  }
+
+  function apply(issue: CompatibilityIssue | null): void {
+    status.ok = issue === null;
+    status.issue = issue;
+  }
+
+  function sync(): void {
+    apply(primaryIssue(profile, env()));
+  }
+
+  async function tryLock(): Promise<void> {
+    if (!resolved.orientationLock || resolved.orientation === 'any') return;
+    locked = (await tryLockOrientation(resolved.orientation)) || locked;
+  }
+
+  onMount(() => {
+    sync();
+    void tryLock();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    const mq = window.matchMedia?.('(orientation: portrait)');
+    mq?.addEventListener?.('change', sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+      mq?.removeEventListener?.('change', sync);
+    };
+  });
+
+  onDestroy(() => {
+    if (locked) tryUnlockOrientation();
+    apply(null);
+  });
+
+  $effect(() => {
+    const node = scrim;
+    if (!node) return;
+    const host = document.querySelector('.phone');
+    if (host && node.parentElement !== host) host.appendChild(node);
+    node.focus();
+    return () => {
+      node.remove();
+    };
+  });
+
+  $effect(() => {
+    void profile;
+    void tick();
+    if (typeof window !== 'undefined') sync();
+  });
+
+  function title(issue: CompatibilityIssue): string {
+    if (issue.kind === 'orientation') return t('minigame.compat.title.orientation');
+    if (issue.kind === 'viewport') return t('minigame.compat.title.viewport');
+    if (issue.kind === 'device') return t('minigame.compat.title.device');
+    return t('minigame.compat.title.input');
+  }
+
+  function detail(issue: CompatibilityIssue): string {
+    if (issue.kind === 'orientation') {
+      return issue.need === 'landscape' ? t('minigame.compat.rotateLandscape') : t('minigame.compat.rotatePortrait');
+    }
+    if (issue.kind === 'viewport') return t('minigame.compat.viewport');
+    if (issue.kind === 'device') return t('minigame.compat.device');
+    return issue.missing.includes('touch') ? t('minigame.compat.inputTouch') : t('minigame.compat.inputKeyboard');
+  }
+</script>
+
+{#if status.issue}
+  <div
+    bind:this={scrim}
+    class="compat"
+    data-testid="minigame-compat-overlay"
+    data-issue={status.issue.kind}
+    data-need={status.issue.kind === 'orientation' ? status.issue.need : undefined}
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="minigame-compat-title"
+    aria-describedby="minigame-compat-detail"
+    tabindex="-1"
+    onclick={() => void tryLock()}
+    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void tryLock(); } }}
+  >
+    {#if status.issue.kind === 'orientation'}
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 128 128" width="128" height="128">
+          <defs>
+            <linearGradient id="mg-compat-g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#39e0ff" />
+              <stop offset="1" stop-color="#9fdcf0" />
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-22 64 64)">
+            <rect x="40" y="18" width="48" height="92" rx="8" fill="none" stroke="url(#mg-compat-g)" stroke-width="4" />
+            <circle cx="64" cy="100" r="3.5" fill="#39e0ff" />
+            <rect x="56" y="24" width="16" height="3" rx="1.5" fill="#39e0ff" />
+          </g>
+          <path d="M98 42c12 8 16 24 10 38" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" />
+          <path d="M104 76 l12 -2 -6 12" fill="#ffd34d" />
+        </svg>
+      </div>
+    {/if}
+    <h2 id="minigame-compat-title">{title(status.issue)}</h2>
+    <p id="minigame-compat-detail">{detail(status.issue)}</p>
+    {#if status.issue.kind === 'orientation'}
+      <p class="hint">{t('minigame.compat.paused')}</p>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .compat {
+    position: absolute;
+    inset: 0;
+    z-index: 50; /* above win (36), splash (37), streak (38) */
+    background: rgba(4, 19, 29, 0.94);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 28px;
+    text-align: center;
+    color: #eaf6ff;
+    box-sizing: border-box;
+  }
+  .icon { width: 128px; height: 128px; margin: 0 0 22px; }
+  h2 { margin: 0 0 10px; font-size: calc(var(--fs) + 10px); font-weight: 800; }
+  p { margin: 0; font-size: var(--fs); line-height: 1.45; color: #cfe8f4; max-width: 280px; }
+  .hint { margin-top: 18px; font-size: var(--fs-sm); color: #9ad8ea; }
+</style>

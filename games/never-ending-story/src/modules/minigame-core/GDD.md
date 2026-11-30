@@ -3,18 +3,18 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | minigame-core |
-| เวอร์ชัน | 1.4.0 |
+| เวอร์ชัน | 1.6.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
 ## 1. จุดประสงค์ / Pitch
-เฟรมเวิร์กที่มินิเกม กลไก rhythm แพ็ก และโหมด challenge ใช้ร่วมกัน: ช่วงชีวิตของรอบ คีย์กติกา ลิงก์แชร์ โทเคนคะแนน เปลือก HUD ของกติกา และไดอะล็อกผลชนะที่ใช้ร่วมกันได้
+เฟรมเวิร์กที่มินิเกม กลไก rhythm แพ็ก และโหมด challenge ใช้ร่วมกัน: ช่วงชีวิตของรอบ คีย์กติกา ลิงก์แชร์ โทเคนคะแนน เปลือก HUD ของกติกา ไดอะล็อกผลชนะที่ใช้ร่วมกันได้ และ compatibility profile ที่เกมประกาศแล้วเอนจินบังคับใช้ (ทิศจอ ชนิดเครื่อง จอขั้นต่ำ อินพุต)
 
 ## 2. แฟนตาซีของผู้เล่น
 ผู้เล่นไม่เห็นโมดูลนี้ตรงๆ เห็นป้ายกติกา ลิงก์ท้าเพื่อน และผลส่งคะแนนเหมือนเดิม
 
 ## 3. Core loop
-1. `defineMinigame` ลงทะเบียนโมดูล (โหมด practice / story / challenge)
+1. `defineMinigame` ลงทะเบียนโมดูล (โหมด practice / story / challenge และ `compatibility` ถ้ามี)
 2. `minigameRoute` แยกแฮช `#/challenge` `#/play/` `#/leaderboard`
 3. `nextPhase` เปลี่ยน ready → play → result (มี pause/resume ใน API)
 4. `seededPath` + `withChallenger` สร้างลิงก์
@@ -25,6 +25,9 @@
 - ลิงก์และโทเคนได้ไบต์เดิม: `runProto.ts` ย้ายมาที่นี่ `challenge/proto.ts` ส่งต่อให้ Worker
 - คีย์กติกาเรียงชื่อโมดูล (`canonicalRuleset`) เหมือน `src/lib/ruleset.ts` ซึ่ง re-export จากที่นี่
 - ปุ่ม pause ยังไม่ขึ้นบนจอ เกมเรียก `nextPhase(..., 'end')` ตอนจบรอบเท่านั้น
+- Compatibility profile เป็นเครื่องมือกลางของเอนจิน ไม่ใช่โค้ดพิเศษของเกมแนวนอน เกมประกาศความต้องการใน `defineMinigame({ compatibility })` แล้ว `MinigameHost` / `CompatibilityGate` เป็นคนบังคับใช้
+- ฟิลด์โปรไฟล์: `orientation` (`landscape` | `portrait` | `any` ค่าเริ่มต้น `any`) · `orientationLock` (ค่าเริ่มต้นเป็น true เมื่อจำกัดทิศจอ ลอง `screen.orientation.lock` ใน PWA หรือโหมดเต็มจอ ถ้าไม่สำเร็จใช้โอเวอร์เลย์ iOS ไม่รองรับ lock) · `devices?` (`mobile` | `tablet` | `web` คลาสเดียวกับ score tags) · `minViewport?` `{ width?, height? }` พิกเซล CSS · `input?` (`touch` | `keyboard` บังคับเฉพาะ touch เพราะตรวจคีย์บอร์ดไม่ชัวร์)
+- ไม่ใส่โปรไฟล์ = ไม่จำกัด ตอนนี้มีแค่ `piano` ที่ตั้ง `orientation: landscape` พร้อมล็อกทิศจอ rhythm / stirfry / jigsaw / slide / crossword / typing / typist เป็น `any` เพราะเลย์เอาต์ใช้ได้ทั้งสองทิศ
 
 ## 5. Input / การควบคุม
 `RulesetBanner` และ `UnsupportedRuleset` เป็นเปลือกที่ใช้ใน rhythm และ challenge ปุ่มเล่นกติกาปัจจุบันกับออก
@@ -38,7 +41,7 @@
 เกมจับเวลาใช้เวลาที่น้อยกว่าเป็นสถิติที่ดีกว่า (`applyBest`) เกมคิดคะแนนใช้คะแนนที่มากกว่าเป็นสถิติที่ดีกว่า (`applyBestScore`) รอบแรกของระดับนั้นนับเป็นสถิติใหม่ คีย์เก่าที่ไม่มีระดับความยาก (เช่น `jig`) ถูกทิ้ง ไม่ย้ายไปทุกระดับ คีย์ภาษาไทยอย่าง `jig:ง่าย` ย้ายเป็น `jig:easy` ฟังก์ชัน `starsFromHints` ให้ดาว 3 / 2 / 1 ตามจำนวนคำใบ้ 0 / 1 / 2 ขึ้นไป สำหรับเกมที่ใช้คำใบ้
 
 ## 8. Content / config surface
-เกมส่ง `gameCopy(prefix)` ไปอ่าน `src/locales` · ข้อความไดอะล็อกผลชนะอยู่ที่คีย์ `minigame.win*`
+เกมส่ง `gameCopy(prefix)` ไปอ่าน `src/locales` · ข้อความไดอะล็อกผลชนะอยู่ที่คีย์ `minigame.win*` · ข้อความโอเวอร์เลย์ความเข้ากันได้อยู่ที่คีย์ `minigame.compat*`
 
 ## 9. UX / หน้าจอ
 ป้าย `data-testid="ruleset-banner"` และการ์ด `data-testid="ruleset-unsupported"`
@@ -47,7 +50,9 @@
 
 ในโฟลว์คดีมีปุ่มหลัก ต่อไป (`data-testid="minigame-win-continue"`) กดแล้วไปต่อโฟลว์เดิมของเกม (เช่น ได้หลักฐานหรือกลับไปที่คดี) ในเกมที่เล่นอิสระมีปุ่ม เล่นอีกครั้ง (`data-testid="minigame-win-replay"`) และ ปิด (`data-testid="minigame-win-close"`) กดพื้นหลังหรือ Escape ไม่ปิด
 
-`MinigameHost` (`data-testid="minigame-host"`, `data-session`, `data-step`) ห่อมินิเกมที่เล่นอิสระ ปุ่มเล่นอีกครั้งใน `WinResultDialog` เรียก `host.replay(onEndSession)` แทน `onReplay` ลำดับ: ถอดเกมเดิมออก → `onEndSession` ล้างรอบที่เก็บไว้ (ถ้ามี) → รอผลนับสตรีคที่ค้าง ≤ 2.5 วินาที → หน้าฉลองสตรีคที่ถูกกันไว้ (ครั้งเดียว) → หน้า splash/โหลดเกม (`data-testid="minigame-splash"` วงหมุน แสดงอย่างน้อย 700 ms และรอ `ready`) → `session += 1` แล้ว mount เกมใหม่ด้วย key ใหม่ เกมอ่าน `host.relaunch` ตอน mount เพื่อเริ่มรอบเองด้วยค่าที่เลือกไว้ ลำดับเขียนเป็นฟังก์ชันล้วนใน `nextRound.ts` (`runNextRound`) เพื่อทดสอบได้ รายละเอียดฝั่งผู้เล่นและหลัก session จบในตัวอยู่ใน `docs/gdd/core.md` §9.3
+`MinigameHost` อ่านโปรไฟล์จาก `defineMinigame` (หรือพร็อพ `compatibility` ที่ส่งมาทับ) แล้วให้ `CompatibilityGate` (`data-testid="minigame-compat-overlay"`) บังคับใช้: ถ้าทิศจอไม่ตรงจะโชว์โอเวอร์เลย์เต็มจอ "กรุณาหมุนจอ" ทับทุกอย่างรวมไดอะล็อกผล หน้าฉลองสตรีค และหน้าแชร์ (`z-index: 50`) เกมถูกบล็อกการแตะและได้รับสัญญาณพักผ่าน `host.compatible` / `COMPAT_KEY` จนกว่าจะเข้ากันได้ ลองล็อกทิศจอแบบ best-effort แล้วปลดตอนออกจากเกม ไดอะล็อกผลอยู่ในทิศเดียวกับเกมเพราะไม่มีการหมุนเลย์เอาต์ด้วย CSS อีกแล้ว
+
+`MinigameHost` (`data-testid="minigame-host"`, `data-session`, `data-step`, `data-compatible`) ห่อมินิเกมที่เล่นอิสระ ปุ่มเล่นอีกครั้งใน `WinResultDialog` เรียก `host.replay(onEndSession)` แทน `onReplay` ลำดับ: ถอดเกมเดิมออก → `onEndSession` ล้างรอบที่เก็บไว้ (ถ้ามี) → รอผลนับสตรีคที่ค้าง ≤ 2.5 วินาที → หน้าฉลองสตรีคที่ถูกกันไว้ (ครั้งเดียว) → หน้า splash/โหลดเกม (`data-testid="minigame-splash"` วงหมุน แสดงอย่างน้อย 700 ms และรอ `ready`) → `session += 1` แล้ว mount เกมใหม่ด้วย key ใหม่ เกมอ่าน `host.relaunch` ตอน mount เพื่อเริ่มรอบเองด้วยค่าที่เลือกไว้ ลำดับเขียนเป็นฟังก์ชันล้วนใน `nextRound.ts` (`runNextRound`) เพื่อทดสอบได้ รายละเอียดฝั่งผู้เล่นและหลัก session จบในตัวอยู่ใน `docs/gdd/core.md` §9.3
 
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 ฟิลด์ protobuf เดิม (ดู `proto/challenge_run.proto`) รวม `ruleset` ช่อง 15 คอลัมน์ D1 ไม่เปลี่ยน
@@ -64,6 +69,7 @@ core >=0.6.12
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.6.0 | 0.7.3 | เพิ่ม compatibility profile ใน `defineMinigame` และ `CompatibilityGate`: เกมประกาศทิศจอ / เครื่อง / จอขั้นต่ำ / อินพุต เอนจินบังคับใช้ด้วยโอเวอร์เลย์ สัญญาณพัก และลอง `orientation.lock` (iOS ไม่รองรับ lock จะเห็นแต่โอเวอร์เลย์) เปียโนเป็นเกมแรกที่ประกาศจอแนวนอน |
 | 1.5.0 | 0.7.1 | `WinResultDialog` รับ `onShare` แสดงปุ่มแชร์ผลนี้เหนือปุ่มเล่นอีกครั้ง/ปิด โดยไม่ import โมดูลแชร์โดยตรง (กันวงจร) |
 | 1.4.0 | 0.7.0 | เพิ่ม `MinigameHost` / `runNextRound` / `HOST_KEY`: เล่นอีกครั้งปิด session เดิมทั้งหมดแล้วเปิด session ใหม่ด้วย key ใหม่ หน้าฉลองสตรีคขึ้นหลังกดเล่นต่อและก่อนเกมใหม่ หน้า splash เป็นหน้าโหลด (≥ 700 ms รอเกมพร้อม) และ `WinResultDialog` รับ `onEndSession` และ `extraFirst` (ปุ่มของเกมเองเป็นปุ่มหลัก อยู่บนสุดและได้โฟกัส ปุ่มที่มี `data-win-default`) และ `host.handoff` ส่งค่าสั้น ๆ ไป session ใหม่ (เช่น คำคมที่ไม่ให้สุ่มซ้ำ) และ `MinigameHost` ติด `data-gameplay` เพื่อปิดการดึงลงเพื่อรีเฟรชระหว่างเล่น · `reportWin(game, detail?)` ส่งระดับ คะแนน และการช่วยพิมพ์ไปกับชัยชนะ (ไม่บังคับ) ทุกคะแนนติดแท็กเครื่องจาก `src/lib/scoreTags.ts` |
 | 1.3.1 | 0.6.41 | ไดอะล็อกผลชนะเลื่อนดูได้เมื่อจอเตี้ย และบีบระยะห่างให้พอดีบนมือถือแนวนอน (สูง ≤ 480px) ไม่เปลี่ยนพฤติกรรมอื่น |

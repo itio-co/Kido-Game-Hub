@@ -1,4 +1,4 @@
-// Piano minigame in a real browser: landscape phone, portrait rotation, two-hand keyboard, polyphony, song run.
+// Piano minigame in a real browser: landscape phone, portrait compatibility overlay, two-hand keyboard, polyphony, song run.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4175/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-piano-shots \
 //     node tests/piano.e2e.mjs
@@ -84,7 +84,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: PHONE_LAND });
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
-  assert.equal(await rootAttr(page, 'data-version'), '1.1.1');
+  assert.equal(await rootAttr(page, 'data-version'), '1.2.1');
   const box = await q(page, 'piano').boundingBox();
   assert.ok(box.width >= 843 && box.height >= 389, `fills the landscape screen ${JSON.stringify(box)}`);
   assert.ok(box.width > box.height, 'landscape');
@@ -149,6 +149,16 @@ const PHONE_LAND = { width: 844, height: 390 };
   await shot(page, '3-result-screen.png');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nesg.minigame-best.v1') ?? '{}'));
   assert.ok(stored['piano-twinkle:easy']?.score > 0, 'best score stored per song and level');
+  // The summary must not sit in a different orientation from the game: portrait shows the engine overlay on top.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await q(page, 'minigame-compat-overlay').waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await q(page, 'minigame-compat-overlay').getAttribute('data-issue'), 'orientation');
+  const overlayBox = await q(page, 'minigame-compat-overlay').boundingBox();
+  assert.ok(overlayBox && overlayBox.height >= 800 && overlayBox.width >= 380, `overlay fills the portrait screen ${JSON.stringify(overlayBox)}`);
+  await shot(page, '3b-result-portrait-overlay.png');
+  await page.setViewportSize(PHONE_LAND);
+  await q(page, 'minigame-compat-overlay').waitFor({ state: 'hidden', timeout: 8000 });
+  assert.ok(await q(page, 'minigame-win-dialog').isVisible(), 'summary still open after rotating back');
   await q(page, 'minigame-win-close').click();
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
   assert.ok((await page.locator('button[data-song="twinkle"] i').innerText()).includes('★'), 'menu shows earned stars');
@@ -282,22 +292,29 @@ const PHONE_LAND = { width: 844, height: 390 };
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- portrait phone: layout rotates to landscape
+// ---------------------------------------------------------------- portrait phone: engine overlay blocks until the device is landscape
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: { width: 390, height: 844 } });
-  await q(page, 'piano-free').click();
-  const box = await page.evaluate(() => {
-    const r = document.querySelector('[data-testid="piano"]').getBoundingClientRect();
-    return { w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), top: Math.round(r.top) };
-  });
-  assert.ok(Math.abs(box.w - 390) <= 1 && Math.abs(box.h - 844) <= 1 && box.left >= -1 && box.top >= -1, `rotated box fills the portrait screen ${JSON.stringify(box)}`);
-  assert.ok(await q(page, 'piano-rotate').isVisible(), 'rotate hint shows in portrait');
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await overlay.getAttribute('data-issue'), 'orientation');
+  assert.equal(await overlay.getAttribute('data-need'), 'landscape');
+  assert.ok((await overlay.innerText()).includes('กรุณาหมุนจอ'), 'Thai rotate title');
+  assert.equal(await q(page, 'piano-rotate').count(), 0, 'no CSS-rotate hint');
+  assert.equal(await page.locator('[data-testid="minigame-host"]').getAttribute('data-compatible'), '0');
+  const before = (await audio(page)).started;
+  await page.touchscreen.tap(195, 700);
+  assert.equal((await audio(page)).started, before, 'taps under the overlay do not play');
   await page.waitForTimeout(150);
-  await shot(page, '6-portrait-rotated-layout.png');
-  // a tap on the rotated key still lands on the right key
+  await shot(page, '6-portrait-compat-overlay.png');
+  await page.setViewportSize(PHONE_LAND);
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  assert.equal(await page.locator('[data-testid="minigame-host"]').getAttribute('data-compatible'), '1');
+  await q(page, 'piano-free').click();
   const k = await page.locator('[data-midi="64"]').boundingBox();
   await page.touchscreen.tap(k.x + k.width / 2, k.y + k.height - 10);
-  assert.ok((await audio(page)).freqs.some((f) => Math.abs(f - 329.63) < 0.1), 'E4 sounded');
+  assert.ok((await audio(page)).freqs.some((f) => Math.abs(f - 329.63) < 0.1), 'E4 sounded after rotating');
+  await shot(page, '6b-landscape-after-rotate.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
 }

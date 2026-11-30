@@ -8,20 +8,29 @@
   import { streakSettled } from '../../lib/cloudSync';
   import { beginRoundGate, endRoundGate, playHeldCelebrate } from '../../lib/streakGate';
   import { defaultReady, runNextRound, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
-  import { HOST_KEY, type MinigameHostApi } from './host';
+  import { COMPAT_KEY, HOST_KEY, type CompatStatus, type MinigameHostApi } from './host';
+  import { type CompatibilityProfile } from './compatibility';
+import { profileFor } from './define';
+  import CompatibilityGate from './CompatibilityGate.svelte';
 
   let {
     game,
     label,
     ready,
+    compatibility,
     children,
   }: {
     game: string;
     label: string;
     /** Ready signal for the next session (data/assets/lazy chunk). Defaults to fonts + two painted frames. */
     ready?: () => unknown;
+    /** Overrides the profile registered on `defineMinigame`. */
+    compatibility?: CompatibilityProfile;
     children: Snippet<[number]>;
   } = $props();
+
+  const profile = $derived(compatibility ?? profileFor(game));
+  const compat: CompatStatus = $state({ ok: true, issue: null });
 
   let session = $state(1);
   let mounted = $state(true);
@@ -34,6 +43,9 @@
   });
 
   const api: MinigameHostApi = {
+    get compatible() {
+      return compat.ok;
+    },
     get relaunch() {
       return session > 1;
     },
@@ -78,14 +90,16 @@
     },
   };
   setContext(HOST_KEY, api);
+  setContext(COMPAT_KEY, compat);
 </script>
 
-<div class="mg-host" data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'}>
+<div class="mg-host" data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
   {#if mounted}
     {#key session}
       {@render children(session)}
     {/key}
   {/if}
+  <CompatibilityGate {profile} status={compat} />
   {#if step}
     <div class="mg-splash" data-testid="minigame-splash" data-step={step} role="presentation">
       {#if step === 'splash'}

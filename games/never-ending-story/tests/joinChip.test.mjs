@@ -1,4 +1,4 @@
-// The hub "เข้าห้อง" chip must sit above the bottom-left back button (0.7.1 bug: it sat under it).
+// The hub "แข่งขัน" chip must sit above the bottom-left back button (0.7.1 bug: it sat under it).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = fs.readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8');

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, COMPAT_KEY, gameCopy, HOST_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type CompatStatus, type MinigameHostApi, type WinResult } from '../minigame-core';
   import { readPlayerId } from '../../lib/playerId';
   import { currentRuleset } from '../../lib/rulesetCatalog';
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
@@ -29,6 +29,8 @@
   let lastSessionId = $state<string | null>(null);
   // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  const compat = getContext<CompatStatus | undefined>(COMPAT_KEY);
+  let blockedByCompat = false;
   let screen = $state<'menu' | 'song' | 'free'>('menu');
   let phase = $state<'play' | 'paused' | 'done'>('play');
   let labels = $state(finePointer);
@@ -203,6 +205,22 @@
     }
   }
 
+  // The host publishes compatibility; this game pauses itself when the profile is not met.
+  $effect(() => {
+    const ok = compat?.ok ?? true;
+    if (!ok) {
+      if (screen === 'song' && phase === 'play') {
+        togglePause();
+        blockedByCompat = true;
+      } else {
+        releaseAll();
+      }
+    } else if (blockedByCompat) {
+      blockedByCompat = false;
+      if (screen === 'song' && phase === 'paused') togglePause();
+    }
+  });
+
   async function finishSong(): Promise<void> {
     if (!run || phase === 'done') return;
     phase = 'done';
@@ -302,13 +320,6 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', releaseAll);
     document.addEventListener('visibilitychange', onHide);
-    // Orientation lock only works in fullscreen or an installed app; the portrait layout rotates instead.
-    const orient = (window.screen as Screen & { orientation?: { lock?: (o: string) => Promise<void> } }).orientation;
-    try {
-      void orient?.lock?.('landscape')?.catch(() => undefined);
-    } catch {
-      // Not supported here.
-    }
     measureBoard();
     requestAnimationFrame(measureBoard);
     window.addEventListener('resize', measureBoard);
@@ -424,8 +435,6 @@
       <button type="button" class="ib" data-testid="piano-mute" aria-pressed={prefs.muted} aria-label={prefs.muted ? c('unmute') : c('mute')} onclick={toggleMute}>{prefs.muted ? '🔇' : '🔊'}</button>
     </div>
   </header>
-  <p class="rot" data-testid="piano-rotate">{c('rotate')}</p>
-
   {#if screen === 'menu'}
     <main class="menu">
       <section class="col" aria-label={c('menu.songs')}>
@@ -514,20 +523,6 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  /* Portrait phones: lay the game out sideways instead of squeezing the keys. */
-  @media (orientation: portrait) {
-    .pn {
-      inset: auto;
-      top: 0;
-      left: 100vw;
-      width: 100dvh;
-      height: 100vw;
-      transform-origin: top left;
-      transform: rotate(90deg);
-    }
-    .rot { display: block !important; }
-  }
-  .rot { display: none; margin: 0; text-align: center; font-size: 12px; opacity: 0.8; position: absolute; top: 4px; left: 0; right: 0; pointer-events: none; }
   .top { display: flex; align-items: center; gap: 8px; flex: none; min-height: 42px; }
   .ttl { min-width: 0; display: flex; flex-direction: column; }
   .ttl h1 { margin: 0; font-size: 16px; line-height: 1.1; white-space: nowrap; }
