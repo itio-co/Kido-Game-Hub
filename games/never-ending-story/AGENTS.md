@@ -69,3 +69,13 @@ Report checks passed, warnings, failures and checks not run separately.
 - Keep Worker output outside public `dist`. Validate the exact intended source,
   artifact, target and migration compatibility before release. Verify live routes
   and report deployment identity only after successful publication.
+
+## Agent skills and ship tools
+
+Production ship procedure and scripts live next to this file:
+
+- `.agents/skills/nes-ship/SKILL.md` — verify, hand off, deploy Worker `nes-game`, live-check, GitHub Release, kido close-out, overlay QA
+- `.agents/skills/nes-usage-log/SKILL.md` — append one AI-usage line after each production release
+- `.agents/tools/` — the scripts those skills run (`README.md`, `KIDO_RELEASE.md`)
+
+Do not deploy from this document alone; follow `nes-ship`. Never commit generated `tools/cache/`, `tools/work/`, usage-log data, or saved MCP results.
