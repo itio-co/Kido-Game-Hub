@@ -12,7 +12,7 @@ const SHOTS = process.env.SHOTS ?? '/workspace/nes-piano-shots';
 
 const playerSave = JSON.stringify({
   version: 1,
-  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original' } },
+  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, locale: 'th', calendarTheme: null, decor: {}, room: { calendar: 'original' } },
   knowledge: { evidence: [], solvedCaseIds: [], exploreHints: 0 },
   caseState: { facts: {} },
   flow: {
@@ -87,7 +87,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: PHONE_LAND });
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
-  assert.equal(await rootAttr(page, 'data-version'), '1.2.1');
+  assert.equal(await rootAttr(page, 'data-version'), '1.2.2');
   const box = await q(page, 'piano').boundingBox();
   assert.ok(box.width >= 843 && box.height >= 389, `fills the landscape screen ${JSON.stringify(box)}`);
   assert.ok(box.width > box.height, 'landscape');

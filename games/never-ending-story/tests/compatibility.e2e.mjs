@@ -17,7 +17,7 @@ const PHONE_PORT = { width: 390, height: 844 };
 function playerSave(nav = { screen: 'player-room', history: ['player-room'], context: 'hub' }) {
   return JSON.stringify({
     version: 1,
-    player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original' } },
+    player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, locale: 'th', calendarTheme: null, decor: {}, room: { calendar: 'original' } },
     knowledge: { evidence: [], solvedCaseIds: [], exploreHints: 0 },
     caseState: { facts: {} },
     flow: {
