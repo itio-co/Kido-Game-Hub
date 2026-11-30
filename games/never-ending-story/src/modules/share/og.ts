@@ -1,4 +1,4 @@
-/** Dynamic share-card PNG (1200×630) with a crop-safe, art-led dare layout, plus an SVG fallback. */
+/** Dynamic share-card PNG (1200×630) with a crop-safe dare layout over the ending-05 celebration panel, plus an SVG fallback. */
 import { displayShareName, localeOfSetting, type ShareSettingV1, type ShareStats } from './contract';
 import { addTable, emptyTables, lookup, type Locale } from '../../lib/i18nCore';
 import { drawTextOutlined, fitText, loadAtlas, textWidth } from './ogFont';
