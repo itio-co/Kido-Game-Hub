@@ -619,6 +619,7 @@
           grandpaPhoto={save.player.room.grandpaPhoto}
           bookCount={shelfCounts.total}
           readingCount={shelfCounts.reading}
+          shelfBooks={save.player.bookmark?.books ?? []}
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />

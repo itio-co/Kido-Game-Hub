@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
+  import { installBookmarkKeyboard } from './formKeyboard.ts';
   import {
     BOOK_STATUSES,
     PRESET_CATEGORIES,
@@ -38,6 +39,13 @@
   let draftTotal = $state('');
   let confirmDelete = $state(false);
   let formError = $state('');
+  let pageEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    const el = pageEl;
+    if (!el) return;
+    return installBookmarkKeyboard(el);
+  });
 
   const filters = $derived(usedCategories(books));
   const shown = $derived(filter === 'all' ? books : books.filter((book) => book.category === filter));
@@ -141,7 +149,7 @@
   }
 </script>
 
-<div class="bm" data-testid="bookmark-game" data-gameplay>
+<div class="bm" bind:this={pageEl} data-testid="bookmark-game" data-gameplay>
   <header class="top">
     <button type="button" class="ib" data-testid="bookmark-exit" aria-label={t('bookmark.back')} onclick={onExit}>←</button>
     <h1>{t('bookmark.title')}</h1>
@@ -156,6 +164,7 @@
     <form
       class="form"
       data-testid="bookmark-form"
+      data-keyboard-dialog
       onsubmit={(event) => {
         event.preventDefault();
         saveBook();

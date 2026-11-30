@@ -8,6 +8,7 @@ import {
   usedCategories,
   withProgress,
 } from '../src/modules/bookmark/store.ts';
+import { SHELF_SPINE_MAX, shelfSpines } from '../src/modules/bookmark/shelf.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -88,6 +89,22 @@ test('parseBookmark drops bad rows and duplicate ids', () => {
   ok(autoPercent(1, 0) === undefined, 'zero total');
   ok(autoPercent(300, 200) === 100, 'cap');
   ok(emptyBookmark().books.length === 0, 'empty');
+});
+
+test('shelfSpines is empty when there are no books and caps at eight', () => {
+  ok(shelfSpines([]).length === 0, 'empty');
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    id: `b${i}`,
+    title: `T${i}`,
+    author: '',
+    category: 'fiction',
+    status: (i % 3 === 0 ? 'want' : i % 3 === 1 ? 'reading' : 'finished') as 'want' | 'reading' | 'finished',
+  }));
+  const spines = shelfSpines(many);
+  ok(spines.length === SHELF_SPINE_MAX, String(spines.length));
+  ok(spines[0]!.id === 'b0' && spines[0]!.status === 'want', 'first');
+  ok(spines[1]!.status === 'reading', 'second');
+  ok(spines.every((s) => s.height >= 0.72 && s.height <= 1), 'height range');
 });
 
 console.log(`bookmark.test ${passed} passed, ${failed} failed`);

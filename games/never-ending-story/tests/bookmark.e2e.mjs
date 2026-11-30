@@ -151,14 +151,93 @@ for (const [label, opts] of [['phone', phone], ['desktop', desk]]) {
   assert.ok(again.includes('120'), again);
   await page.locator('[data-testid="bookmark-exit"]').click();
   await waitForRoom(page);
-  const badge = page.locator('[data-testid="bookmark-shelf-badge"]');
-  await badge.waitFor({ state: 'visible', timeout: 8000 });
-  assert.equal((await badge.innerText()).trim(), '1');
+  // Add two more books so the shelf shows mixed-status spines, then reload the room.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('nesg.player.v1') || '{}');
+    const books = save?.player?.bookmark?.books ?? [];
+    books.push(
+      { id: 'shelf-want', title: 'อยากอ่าน', author: '', category: 'fiction', status: 'want' },
+      { id: 'shelf-done', title: 'อ่านจบ', author: '', category: 'nonfiction', status: 'finished' },
+    );
+    save.player.bookmark = { books };
+    localStorage.setItem('nesg.player.v1', JSON.stringify(save));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForRoom(page);
+  const spines = page.locator('[data-testid="bookmark-shelf-spines"] .spine');
+  await spines.first().waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await spines.count(), 3);
+  assert.equal(await page.locator('[data-testid="bookmark-shelf-badge"]').count(), 0);
   await page.locator('[data-testid="hotspot-bookmark"]').click();
   await page.waitForTimeout(300);
   await shot(page, `${label}-room-shelf-badge.png`);
   await ctx.close();
   console.log(`bookmark.e2e ${label}: ok`);
+}
+
+// Phone add-form stays above a simulated software keyboard (same hook as minigame-core 1.7.3).
+{
+  const W = 412;
+  const H = 915;
+  const KB = 450;
+  const VISIBLE = H - KB;
+  const ctx = await browser.newContext({
+    viewport: { width: W, height: H },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+    locale: 'th-TH',
+  });
+  const page = await ctx.newPage();
+  await page.route('**/api/**', (route) => route.abort());
+  await page.addInitScript(([s]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('nesg.player.v1', s);
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, [seed()]);
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await waitForRoom(page);
+  await openShelf(page);
+  await page.locator('[data-testid="bookmark-add"]').click();
+  await page.waitForSelector('[data-testid="bookmark-form"]');
+  await page.locator('[data-testid="bookmark-title"]').click();
+  const inset = await page.evaluate(({ width, visible }) => {
+    window.__NES_VISIBLE_FRAME__ = { top: 0, left: 0, width, height: visible };
+    window.dispatchEvent(new Event('nes-visible-frame'));
+    window.visualViewport?.dispatchEvent(new Event('resize'));
+    return new Promise((resolve) => requestAnimationFrame(() => {
+      resolve(document.querySelector('[data-testid="bookmark-game"]')?.getAttribute('data-keyboard-inset') ?? null);
+    }));
+  }, { width: W, visible: VISIBLE });
+  assert.ok(inset && Number(inset) >= 80, `form should pad for the keyboard, got ${inset}`);
+  const boxOf = (sel) => page.evaluate(({ sel, visible }) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, fullyVisible: r.top >= -0.5 && r.bottom <= visible + 0.5 && r.height > 0 };
+  }, { sel, visible: VISIBLE });
+  const titleBox = await boxOf('[data-testid="bookmark-title"]');
+  assert.ok(titleBox?.fullyVisible, `title field hidden by keyboard ${JSON.stringify(titleBox)}`);
+  await page.locator('[data-testid="bookmark-status-reading"]').click();
+  await page.locator('[data-testid="bookmark-page"]').click();
+  await page.waitForTimeout(120);
+  const pageBox = await boxOf('[data-testid="bookmark-page"]');
+  const saveBox = await boxOf('[data-testid="bookmark-save"]');
+  assert.ok(pageBox?.fullyVisible, `page field hidden by keyboard ${JSON.stringify(pageBox)}`);
+  assert.ok(saveBox?.fullyVisible, `save button hidden by keyboard ${JSON.stringify(saveBox)}`);
+  if (SHOTS) {
+    await page.evaluate((kb) => {
+      const bar = document.createElement('div');
+      bar.setAttribute('data-testid', 'e2e-fake-keyboard');
+      bar.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${kb}px;z-index:99999;pointer-events:none;background:linear-gradient(#3a3a40,#1c1c20);color:#eee;display:flex;align-items:center;justify-content:center;font:700 14px sans-serif;letter-spacing:.04em;border-top:1px solid #555`;
+      bar.textContent = 'Keyboard';
+      document.body.appendChild(bar);
+    }, KB);
+    await shot(page, 'phone-add-form-keyboard.png');
+  }
+  await ctx.close();
+  console.log('bookmark.e2e keyboard: ok');
 }
 
 await browser.close();

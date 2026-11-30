@@ -25,3 +25,6 @@ export {
   type BookmarkState,
   type PresetCategory,
 } from './store.ts';
+
+export { SHELF_BAY, SHELF_SPINE_MAX, shelfSpines, type ShelfSpine } from './shelf.ts';
+export { installBookmarkKeyboard } from './formKeyboard.ts';

@@ -7,5 +7,14 @@
     ],
     "percentMin": 0,
     "percentMax": 100
+  },
+  "1.1.0": {
+    "statuses": [
+      "want",
+      "reading",
+      "finished"
+    ],
+    "percentMin": 0,
+    "percentMax": 100
   }
 }

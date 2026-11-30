@@ -7,6 +7,7 @@
   import { containBox } from '../lib/roomFit.ts';
   import { KEEPSAKE_SHELF_ID, PHOTO_OVERLAY, isGrandpaPhoto, photoOnShelf as onShelf, type GrandpaPhotoState } from '../lib/decor';
   import { calendarLayers, type CalendarState } from '../lib/calendarDecor';
+  import { SHELF_BAY, SHELF_SPINE_MAX, shelfSpines, type BookEntry } from '../modules/bookmark';
 
   let {
     room,
@@ -17,6 +18,7 @@
     grandpaPhoto = 'shelf',
     bookCount = 0,
     readingCount = 0,
+    shelfBooks = [],
     onTap = () => {},
     onMiss = () => {},
     showMarkers = true,
@@ -29,6 +31,7 @@
     grandpaPhoto?: GrandpaPhotoState;
     bookCount?: number;
     readingCount?: number;
+    shelfBooks?: readonly BookEntry[];
     onTap?: (id: string) => void;
     onMiss?: () => void;
     showMarkers?: boolean;
@@ -37,6 +40,8 @@
   const backdropSrc = $derived(imageUrl(room.backdrop));
   const photoOverlaySrc = $derived(imageUrl(`decor/${PHOTO_OVERLAY}`));
   const photoOnShelf = $derived(onShelf(decor, grandpaPhoto));
+  const spines = $derived(photoOnShelf ? [] : shelfSpines(shelfBooks));
+  const shelfExtra = $derived(Math.max(0, bookCount - SHELF_SPINE_MAX));
   const calendarLayer = $derived(calendarLayers(calendar));
   const decorSrc = (file: string) => imageUrl(`decor/${file}`);
 
@@ -83,6 +88,21 @@
     {#if photoOnShelf}
       <img class="backdrop decor-overlay" data-layer="grandpa-photo" src={photoOverlaySrc} alt="" draggable="false" />
     {/if}
+    {#if spines.length}
+      <div
+        class="shelf-books"
+        data-testid="bookmark-shelf-spines"
+        style="left:{SHELF_BAY.left}%;top:{SHELF_BAY.top}%;width:{SHELF_BAY.width}%;height:{SHELF_BAY.height}%"
+        aria-hidden="true"
+      >
+        {#each spines as spine (spine.id)}
+          <span class={`spine spine-${spine.status}`} style="height:{spine.height * 100}%"></span>
+        {/each}
+        {#if shelfExtra > 0}
+          <span class="shelf-more" data-testid="bookmark-shelf-badge">+{shelfExtra}</span>
+        {/if}
+      </div>
+    {/if}
     {#if showMarkers}
       <button type="button" class="miss" aria-label={t('room.floor')} onclick={() => onMiss()}></button>
     {/if}
@@ -111,9 +131,6 @@
             }}
           >
             <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
-            {#if hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' && bookCount > 0}
-              <span class="shelf-badge" data-testid="bookmark-shelf-badge">{bookCount}</span>
-            {/if}
             {#if selectedId === hotspot.id}
               <span class="pill">{slotLabel(hotspot, filled)}</span>
             {/if}

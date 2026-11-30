@@ -2,8 +2,8 @@
   "id": "bookmark",
   "name": "Book Mark",
   "kind": "minigame",
-  "version": "1.0.0",
-  "description": "Book list in the player's room: add, edit and delete books, assign categories, set want-to-read / reading / finished, and when reading track percent and the page left on. Opened from the bookshelf hotspot. Saved in the player save.",
+  "version": "1.1.0",
+  "description": "Book list in the player's room: add, edit and delete books, assign categories, set want-to-read / reading / finished, and when reading track percent and the page left on. Opened from the bookshelf hotspot. The wall shelf shows up to eight coloured spines for listed books. Saved in the player save.",
   "entry": "src/modules/bookmark/index.ts",
   "publicEntries": [
     "src/modules/bookmark/index.ts",
