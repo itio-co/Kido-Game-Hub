@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4175/';
-const SHOTS = process.env.SHOTS ?? '/workspace/nes-tools/work/neg-47-rotate-cancel/qa';
+const SHOTS = process.env.SHOTS ?? '/workspace/nes-tools/work/neg-56-pwa-rotate/qa';
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36';
 const PHONE_LAND = { width: 844, height: 390 };
 const PHONE_PORT = { width: 390, height: 844 };
@@ -32,7 +32,7 @@ const playerId = JSON.stringify({ playerId: 'e2e-compat', nickname: 'Tester' });
 mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 
-async function open({ viewport, mobile = true, save = playerSave(), hash = '' } = {}) {
+async function open({ viewport, mobile = true, save = playerSave(), hash = '', standalone = false } = {}) {
   const ctx = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
@@ -44,6 +44,7 @@ async function open({ viewport, mobile = true, save = playerSave(), hash = '' } 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', (route) => route.abort());
+  if (standalone) await stubStandaloneOrientation(page);
   await page.addInitScript(([body, id]) => {
     localStorage.setItem('nesg.player.v1', body);
     localStorage.setItem('nesg.playerId.v1', id);
@@ -57,7 +58,47 @@ async function open({ viewport, mobile = true, save = playerSave(), hash = '' } 
 }
 
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, name), type: 'png' });
+
 const q = (page, id) => page.locator(`[data-testid="${id}"]`);
+
+/** Installed-PWA display mode plus a stub Screen Orientation API that records lock/unlock. */
+async function stubStandaloneOrientation(page) {
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      if (typeof query === 'string' && (query.includes('display-mode: standalone') || query.includes('display-mode: fullscreen') || query.includes('display-mode: minimal-ui'))) {
+        return {
+          matches: query.includes('display-mode: standalone') || query.includes('display-mode: fullscreen'),
+          media: query,
+          onchange: null,
+          addEventListener() {},
+          removeEventListener() {},
+          addListener() {},
+          removeListener() {},
+          dispatchEvent() { return false; },
+        };
+      }
+      return original(query);
+    };
+    const calls = [];
+    const orientation = {
+      type: 'portrait-primary',
+      angle: 0,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      lock: async (type) => { calls.push({ op: 'lock', type }); },
+      unlock: () => { calls.push({ op: 'unlock' }); },
+    };
+    Object.defineProperty(screen, 'orientation', { configurable: true, get: () => orientation });
+    window.__orientationCalls = calls;
+  });
+}
+
+async function orientationCalls(page) {
+  return page.evaluate(() => window.__orientationCalls ?? []);
+}
+
 
 // ---------------------------------------------------------------- landscape phone on the hub: rotate-to-portrait overlay
 {
@@ -124,6 +165,42 @@ const q = (page, id) => page.locator(`[data-testid="${id}"]`);
   assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'desktop is not orientation-gated');
   await page.locator('button.back').waitFor({ state: 'visible', timeout: 8000 });
   await shot(page, '7f-desktop-landscape-no-overlay.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- standalone PWA: hub must not lock portrait (rotation stays free)
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND, standalone: true });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await overlay.getAttribute('data-need'), 'portrait');
+  const calls = await orientationCalls(page);
+  assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, `no portrait lock in standalone, got ${JSON.stringify(calls)}`);
+  assert.ok(calls.some((c) => c.op === 'lock' && c.type === 'any'), `hub locks any so a stale WebAPK portrait default cannot pin the window, got ${JSON.stringify(calls)}`);
+  await shot(page, '8-standalone-hub-no-portrait-lock.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- standalone PWA: piano locks landscape and unlocks on leave
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND, standalone: true, hash: '#/play/piano' });
+  await page.waitForSelector('[data-testid="piano"]', { timeout: 15000 });
+  await page.waitForTimeout(400);
+  let calls = await orientationCalls(page);
+  assert.ok(calls.some((c) => c.op === 'lock' && c.type === 'landscape'), `piano locks landscape, got ${JSON.stringify(calls)}`);
+  assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, 'piano must not lock portrait');
+  await shot(page, '8b-standalone-piano-landscape-lock.png');
+  await q(page, 'piano-exit').click();
+  await page.waitForSelector('[data-testid="piano"]', { state: 'detached', timeout: 8000 });
+  await page.waitForTimeout(400);
+  calls = await orientationCalls(page);
+  const lastLandscapeIdx = calls.findIndex((c) => c.op === 'lock' && c.type === 'landscape');
+  const lastAnyAfter = calls.findIndex((c, i) => i > lastLandscapeIdx && c.op === 'lock' && c.type === 'any');
+  assert.ok(lastAnyAfter > lastLandscapeIdx, `leaving piano locks any (not unlock, which would restore a stale portrait WebAPK), got ${JSON.stringify(calls)}`);
+  assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, 'hub after piano still does not lock portrait');
+  await shot(page, '8c-standalone-piano-exit-unlock.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
 }

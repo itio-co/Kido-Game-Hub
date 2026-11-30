@@ -83,9 +83,29 @@ try {
 
 const swSrc = renderServiceWorker('test', ['./img/x.jpg?v=1']);
 assert.ok(swSrc.includes("!url.searchParams.has('v')"));
+assert.ok(swSrc.includes(".webmanifest"), 'SW bypasses the web manifest so WebAPK updates see live orientation');
+assert.match(swSrc, /file\.endsWith\('\.webmanifest'\)/);
+assert.doesNotMatch(swSrc, /file === 'manifest\.webmanifest' \|\| file\.endsWith\('\.webmanifest'\)\) \{[^}]*respondWith/, 'manifest is not intercepted');
 
+
+
+{
+  const dir = await mkdtemp(path.join(tmpdir(), 'nes-precache-manifest-'));
+  try {
+    await writeFile(path.join(dir, 'index.html'), '<!doctype html>');
+    await writeFile(path.join(dir, 'manifest.webmanifest'), '{"orientation":"any"}');
+    const { urls, cacheId } = await generatePrecache(dir);
+    assert.ok(!urls.some((u) => u.includes('manifest.webmanifest')), `manifest must not be precached: ${urls.join(',')}`);
+    const sw = await readFile(path.join(dir, 'sw.js'), 'utf8');
+    assert.ok(sw.includes('.webmanifest'), 'bypass present in generated SW');
+    assert.ok(cacheId, 'cache id');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 const plugin = assetManifestPlugin();
+
 plugin.configResolved({ publicDir: publicDir });
 const pluginSrc = 'const manifest: Record<string, string> = {}; // nes-asset-manifest\nexport const x = manifest;';
 const baked = await plugin.transform(pluginSrc, '/abs/src/lib/assetUrl.ts?t=123');
