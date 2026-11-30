@@ -246,6 +246,7 @@
   function setPlayerLocale(next: Locale): void {
     setLocale(next);
     save.player.locale = next;
+    save.player.localeSource = 'user';
     commit();
   }
 
