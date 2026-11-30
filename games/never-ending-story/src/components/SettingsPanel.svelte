@@ -7,6 +7,10 @@
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
+  import type { ThemeId } from '../lib/themeIds';
+  import type { DockPrefs, DockPresetId } from '../modules/dock/types';
+  import { ThemePicker } from '../modules/theme';
+  import { DockSettings } from '../modules/dock';
 
   let {
     textSize,
@@ -21,6 +25,12 @@
     showGod = false,
     godOn = false,
     onGodToggle,
+    uiTheme,
+    eventLocked = false,
+    eventTheme = null,
+    dockPrefs,
+    onTheme,
+    onDockPreset,
   }: {
     textSize: TextSize;
     soundEnabled: boolean;
@@ -35,6 +45,12 @@
     showGod?: boolean;
     godOn?: boolean;
     onGodToggle?: () => void;
+    uiTheme: ThemeId;
+    eventLocked?: boolean;
+    eventTheme?: ThemeId | null;
+    dockPrefs: DockPrefs;
+    onTheme: (id: ThemeId) => void;
+    onDockPreset: (preset: DockPresetId) => void;
   } = $props();
 
   const sizes = $derived<{ id: TextSize; label: string }[]>([
@@ -103,6 +119,9 @@
       {/if}
     </header>
     <div class="sheet-body">
+    <ThemePicker value={uiTheme} {eventLocked} {eventTheme} onPick={onTheme} />
+    <DockSettings prefs={dockPrefs} onPreset={onDockPreset} />
+
     <section class="lang" data-testid="settings-language">
       <div class="lang-row">
         <p>{t('settings.language')}</p>
@@ -234,8 +253,8 @@
     padding: 10px 12px;
     border-radius: 12px;
     border: 2px solid var(--cyan);
-    background: #0b1622;
-    color: #fff;
+    background: var(--paper, #0b1622);
+    color: var(--ink, #fff);
   }
   .name small { display: block; margin: 6px 0 8px; opacity: 0.8; }
   .name small.bad { color: #ff9a9a; opacity: 1; }
@@ -248,9 +267,9 @@
     width: 100%;
     min-height: 44px;
     border-radius: 999px;
-    border: 2px solid #39e0ff;
+    border: 2px solid var(--line, #39e0ff);
     background: transparent;
-    color: #39e0ff;
+    color: var(--ink, #39e0ff);
     font: inherit;
     font-weight: 800;
   }
@@ -268,7 +287,8 @@
     min-height: 44px;
     border: 0;
     background: transparent;
-    color: #b7d7e8;
+    color: var(--ink, #b7d7e8);
+    opacity: 0.8;
     font: inherit;
     font-size: 0.9em;
     font-weight: 700;

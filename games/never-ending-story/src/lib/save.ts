@@ -5,6 +5,9 @@ import { resolvePlayerLocale } from './playerLocale';
 import { markDirty } from './cloudSync';
 import { DEFAULT_GRANDPA_PHOTO, normalizeDecor } from './decor';
 import { DEFAULT_CALENDAR, normalizeRoomDecor } from './calendarDecor';
+import { DEFAULT_THEME, parseTheme } from './themeIds';
+import { defaultDockPrefs, normalizeDockPrefs } from '../modules/dock/presets';
+import { emptyBookmark, parseBookmark } from '../modules/bookmark/store.ts';
 
 export const SAVE_KEY = 'nesg.player.v1';
 
@@ -21,6 +24,9 @@ export function defaultSave(): SaveV1 {
       calendarTheme: null,
       decor: {},
       room: { calendar: DEFAULT_CALENDAR, grandpaPhoto: DEFAULT_GRANDPA_PHOTO },
+      uiTheme: DEFAULT_THEME,
+      dock: defaultDockPrefs(),
+      bookmark: emptyBookmark(),
     },
     knowledge: {
       evidence: [],
@@ -111,6 +117,9 @@ export function readSave(): SaveV1 {
         calendarTheme: typeof player.calendarTheme === 'string' ? player.calendarTheme : null,
         decor: decorReport.decor,
         room,
+        uiTheme: parseTheme(player.uiTheme),
+        dock: normalizeDockPrefs(player.dock),
+        bookmark: parseBookmark(player.bookmark),
       },
       knowledge: {
         evidence: Array.isArray(knowledge.evidence) ? knowledge.evidence.filter((id) => typeof id === 'string') : [],

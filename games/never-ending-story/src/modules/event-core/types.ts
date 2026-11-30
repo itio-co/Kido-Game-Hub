@@ -120,6 +120,8 @@ export type FlowScene = Identity & {
 export type FlowEvent = Identity & {
   kind: 'event';
   eventId: string;
+  /** Optional pack theme for this event; overrides the flow default while the event is active. */
+  theme?: string;
   subtitle: string;
   cover: string;
   unlockAfter: string | null;
@@ -213,6 +215,8 @@ export type MiniGame = Identity & {
 
 export type CaseFlow = Identity & {
   kind: 'story-flow';
+  /** Default theme for events in this pack when an event does not declare its own. */
+  theme?: string;
   /** When false or omitted, day-rewind via the calendar stays locked. */
   calendarTravel?: boolean;
   events: FlowEvent[];

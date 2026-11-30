@@ -5,11 +5,14 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | id | kind | owns |
 |---|---|---|
 | `core` | core | app shell, hub room, save, i18n, cloudSync, prologue, `worker/`. Its version **is the app version** in `package.json`. |
+| `theme` | shell | swappable design tokens (default `console`); event packs may declare a theme; the player's room picker is saved on the player |
+| `dock` | shell | side-panel layout framework (expand vs collapse, player presets, YAML); independent of event-core and minigame-core |
 | `minigame-core` | minigame-core | shared minigame framework: lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
 | `crossword`, `jigsaw`, `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
+| `bookmark` | minigame | Book Mark: a book list opened from the bookshelf in the player's room; categories, want/reading/finished, and reading progress (% and page); wall-shelf spines and a phone-keyboard-safe form; saved on the player save; depends on `minigame-core` |
 | `stirfry` | pack | Stir-fry with Grandma; depends on `rhythm` and `minigame-core` |
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
 | `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |

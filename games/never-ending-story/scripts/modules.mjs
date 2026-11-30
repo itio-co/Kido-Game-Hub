@@ -139,6 +139,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     for (const m of reg.modules) if (!m.gddMarkdown) errors.push(`${m.id} has no GDD (set "gdd" in module.json and create the file; template: docs/gdd/TEMPLATE.md)`);
     for (const m of reg.modules) if (m.pack && !reg.modules.some((x) => x.id === m.pack.mechanism)) errors.push(`${m.id}: unknown mechanism ${m.pack.mechanism}`);
     for (const m of reg.modules) for (const d of m.dependsOn) if (!d.ok) errors.push(`${m.id} needs ${d.id} ${d.range}, found ${d.version}`);
+    // kind `shell` (dock, theme) is the UI framework layer and must not be required to depend on minigame-core.
     const needsMinigameCore = new Set(['minigame', 'engine', 'pack']);
     for (const m of reg.modules) {
       if ((needsMinigameCore.has(m.kind) || m.id === 'challenge') && !m.dependsOn.some((d) => d.id === 'minigame-core' && d.ok)) {

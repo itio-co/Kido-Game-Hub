@@ -5,6 +5,7 @@ import { watchVisualBottom } from './lib/visualInset.ts';
 import { pullOnStartup, startBackgroundSync } from './lib/cloudSync';
 import { handleCallback, isCallback } from './lib/lineAuth';
 import './app.css';
+import './modules/theme/themes.css';
 
 watchVisualBottom();
 

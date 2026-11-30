@@ -1,0 +1,15 @@
+{
+  "id": "theme",
+  "name": "Theme",
+  "kind": "shell",
+  "version": "1.0.0",
+  "description": "Swappable design tokens (palette, type, frames, radii, skins). Default theme is console. Events may declare a theme; the player's room picker is saved on the player.",
+  "entry": "src/modules/theme/index.ts",
+  "publicEntries": [
+    "src/modules/theme/index.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.6.24"
+  },
+  "gdd": "src/modules/theme/GDD.md"
+}

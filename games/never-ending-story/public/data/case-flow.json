@@ -1,6 +1,7 @@
 {
   "id": "a4c0e001-0000-4000-8000-000000000094",
   "kind": "story-flow",
+  "theme": "console",
   "title": "คดี 01 อัลบั้มครอบครัวที่หายไป",
   "slug": "flow/case-01",
   "titleEn": "Case 01",
@@ -17,6 +18,7 @@
       "slug": "flow/event/case-01",
       "titleEn": "Visit grandma",
       "eventId": "case-01",
+    "theme": "console",
       "subtitle": "อัลบั้มครอบครัวหายไป",
       "cover": "cutscene-01-p2.jpg",
       "unlockAfter": null,
@@ -30,6 +32,7 @@
       "slug": "flow/event/case-02",
       "titleEn": "Library of yesterday",
       "eventId": "case-02",
+    "theme": "case",
       "subtitle": "ลิ้นชักหมายเลข 7",
       "cover": "study-wide.jpg",
       "unlockAfter": "case-01",

@@ -1,0 +1,366 @@
+/* Swappable design tokens. Applied via .phone[data-theme="…"]. Default is console. */
+
+.phone {
+  --radius: 16px;
+  --radius-pill: 999px;
+  --frame: 4px;
+  --dock-w: min(240px, 20vw);
+  --title-font: "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: var(--cyan);
+  --paper: var(--hud);
+  --sheet: var(--hud);
+  --accent: var(--cyan);
+  --accent-ink: #06212f;
+  --wood: #6b3f22;
+  --theme-choice-h: 44px;
+  --spot: #bff6ff;
+  --spot-done: #9aa;
+  --pill: rgba(6, 24, 40, 0.9);
+  --pill-ink: #eaf6ff;
+  --btn: #0d4a66;
+  --btn-ink: #eaf6ff;
+}
+
+
+.phone[data-theme="console"] {
+  color-scheme: light;
+  --cyan: #6b3f22;
+  --ink: #2a1c12;
+  --hud: rgba(233, 215, 184, 0.96);
+  --fs: 19px;
+  --fs-sm: 16px;
+  --hud-btn-size: 68px;
+  --frame: 10px;
+  --radius: 20px;
+  --dock-w: min(260px, 22vw);
+  --title-font: Itim, "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #5a3318;
+  --paper: #f3e6cf;
+  --sheet: #efe0c4;
+  --accent: #c46a2b;
+  --accent-ink: #2a1c12;
+  --wood: #6b3f22;
+  --spot: #e0a04a;
+  --spot-done: #9a8060;
+  --pill: rgba(243, 230, 207, 0.96);
+  --pill-ink: #2a1c12;
+  --btn: #efe0c4;
+  --btn-ink: #2a1c12;
+}
+
+.phone[data-theme="house"] {
+  color-scheme: light;
+  --cyan: #8a4a28;
+  --ink: #3a2416;
+  --hud: rgba(247, 236, 214, 0.96);
+  --fs: 18px;
+  --fs-sm: 15px;
+  --hud-btn-size: 60px;
+  --frame: 5px;
+  --radius: 18px;
+  --dock-w: min(240px, 20vw);
+  --title-font: Itim, "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #a0562e;
+  --paper: #fbf3e4;
+  --sheet: #f7ebd4;
+  --accent: #c45c2c;
+  --accent-ink: #3a2416;
+  --wood: #8a4a28;
+  --spot: #c45c2c;
+  --spot-done: #9a7a5c;
+  --pill: rgba(251, 243, 228, 0.96);
+  --pill-ink: #3a2416;
+  --btn: #f7ebd4;
+  --btn-ink: #3a2416;
+}
+
+.phone[data-theme="case"] {
+  color-scheme: dark;
+  --cyan: #c9a46a;
+  --ink: #f3e6c8;
+  --hud: rgba(18, 22, 32, 0.94);
+  --fs: 16px;
+  --fs-sm: 13px;
+  --hud-btn-size: 56px;
+  --frame: 3px;
+  --radius: 8px;
+  --dock-w: min(240px, 20vw);
+  --title-font: "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #c9a46a;
+  --paper: #1c2230;
+  --sheet: #161b26;
+  --accent: #c43b3b;
+  --accent-ink: #f8efe0;
+  --wood: #2a2418;
+  --spot: #c9a46a;
+  --spot-done: #6a6458;
+  --pill: rgba(22, 27, 38, 0.94);
+  --pill-ink: #f3e6c8;
+  --btn: #1c2230;
+  --btn-ink: #f3e6c8;
+}
+
+.phone[data-text="sm"] { --fs: calc(var(--fs) - 2px); --fs-sm: calc(var(--fs-sm) - 1px); }
+.phone[data-text="lg"] { --fs: calc(var(--fs) + 3px); --fs-sm: calc(var(--fs-sm) + 2px); }
+
+.phone[data-theme] {
+  color: var(--ink);
+}
+
+.phone[data-theme] .hud .place {
+  font-family: var(--title-font);
+}
+
+.phone[data-theme="console"] .back,
+.phone[data-theme="console"] .hud-icon,
+.phone[data-theme="house"] .back,
+.phone[data-theme="house"] .hud-icon {
+  background: var(--hud);
+  color: var(--ink);
+  border-width: var(--frame);
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+
+.phone[data-theme="case"] .back,
+.phone[data-theme="case"] .hud-icon {
+  background: var(--hud);
+  color: var(--ink);
+  border-width: var(--frame);
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+
+.phone[data-theme] .sheet,
+.phone[data-theme] .settings-sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.phone[data-theme] .name input {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.phone[data-theme="console"] .name .save,
+.phone[data-theme="house"] .name .save,
+.phone[data-theme="console"] .choice.on,
+.phone[data-theme="house"] .choice.on,
+.phone[data-theme="console"] .toggle.on,
+.phone[data-theme="house"] .toggle.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.phone[data-theme] .join-room,
+.phone[data-theme] .join-chip,
+.phone[data-theme] .streak-chip,
+.phone[data-theme] .theme-chip {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--hud);
+}
+
+.phone[data-theme="console"] .hud .icon,
+.phone[data-theme="house"] .hud .icon,
+.phone[data-theme="case"] .hud .icon {
+  border-color: var(--line);
+  background: var(--hud);
+  color: var(--ink);
+}
+
+/* Shared chrome that still had the old cyan/dark skin. */
+.phone[data-theme] .sheet,
+.phone[data-theme] .settings-sheet,
+.phone[data-theme] .calendar-sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .sheet .close,
+.phone[data-theme] .sheet .close {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 -10px 14px var(--sheet);
+}
+.phone[data-theme] .choice,
+.phone[data-theme] .toggle,
+.phone[data-theme] .tutor button {
+  background: var(--btn);
+  color: var(--btn-ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .choice.on,
+.phone[data-theme] .toggle.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.phone[data-theme] .toast {
+  background: var(--pill);
+  color: var(--pill-ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .flow-sub {
+  background: var(--pill);
+  color: var(--pill-ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .connect-toggle,
+.phone[data-theme] .linked {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .name input {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .empty-slot::before {
+  border-color: color-mix(in srgb, var(--line) 55%, transparent);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.phone[data-theme] .join-chip,
+.phone[data-theme] .theme-chip,
+.phone[data-theme] .streak-chip,
+.phone[data-theme] .join-room {
+  background: var(--hud);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Event chrome: dialogs, notebook, picks, leave confirm, loading. */
+.phone[data-theme] .note-list,
+.phone[data-theme] .deduce,
+.phone[data-theme] .dlg,
+.phone[data-theme] .deduce section,
+.phone[data-theme] .egg-card,
+.phone[data-theme] .pick button,
+.phone[data-theme] .mgbtn,
+.phone[data-theme] .chips button,
+.phone[data-theme] .link,
+.phone[data-theme] .mode,
+.phone[data-theme] .btns button,
+.phone[data-theme] .time-sheet .calc {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .chips button.on,
+.phone[data-theme] .lvn.open,
+.phone[data-theme] .skip.loud,
+.phone[data-theme] .egg-card button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.phone[data-theme] .mgbar {
+  background: var(--hud);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Stir-fry / rhythm HUD (unique .sf wrapper). */
+.phone[data-theme] .sf .sf-exit,
+.phone[data-theme] .sf .controls button,
+.phone[data-theme] .sf .panel,
+.phone[data-theme] .sf .ghost {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .sf .bar {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.phone[data-theme] .sf .bar i {
+  background: linear-gradient(90deg, var(--accent), #7dffb3);
+}
+.phone[data-theme] .sf .ing.due,
+.phone[data-theme] .sf .primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.phone[data-theme] .sf .ring {
+  border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Win / loading / leave / compat overlays that appear in event or stir-fry. */
+.phone[data-theme] .win-card,
+.phone[data-theme] .compat,
+.phone[data-theme] .mg-splash-card {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .win-card button,
+.phone[data-theme] .compat button {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--btn);
+}
+
+/* Shift the version badge off the left dock tabs when the dock is expanded. */
+.phone:has([data-testid="dock-shell"]) [data-testid="version-badge"] {
+  left: calc(var(--dock-w) + 10px);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--hud) 88%, transparent);
+}
+.phone.wide .flow-sub,
+.phone.wide .toast.toast-low {
+  bottom: calc(16px + var(--safe-bottom));
+  max-width: min(46%, 460px);
+}
+
+.phone[data-theme] .leave-card,
+.phone[data-theme] .loading-card {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .leave-actions .stay,
+.phone[data-theme] .leave-actions .leave {
+  background: var(--btn);
+  color: var(--btn-ink);
+  border-color: var(--line);
+}
+
+/* Hub room dots (app.css .spot) already use --spot; keep a belt-and-suspenders rule. */
+.phone[data-theme] .spot .mark { background: var(--spot); }
+.phone[data-theme] .spot.decor .mark {
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  box-shadow: inset 0 0 0 2px var(--spot);
+  color: var(--ink);
+}
+.phone[data-theme] .spot.decor .mark span { color: var(--ink); }
+
+/* Stir-fry difficulty chips on the start card. */
+.phone[data-theme] .sf .diff {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--btn);
+}
+.phone[data-theme] .sf .diff.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+/* Pull-to-refresh chrome. */
+.phone[data-theme] .pull {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.phone[data-theme] .pull[data-state='ready'] { background: var(--accent); color: var(--accent-ink); }
+
+/* When the side dock is open, keep the back button on the stage, not over the map. */
+.phone:has([data-testid="dock-shell"]) .back {
+  left: calc(var(--dock-w) + 12px);
+}

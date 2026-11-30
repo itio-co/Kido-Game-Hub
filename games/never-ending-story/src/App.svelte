@@ -8,7 +8,11 @@
   import CalendarPanel from './components/CalendarPanel.svelte';
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
-  import { ComicPanel, FlowView, createFlow, loadFlow } from './modules/event-core';
+  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
+  import { DockLayout, applyPreset, dockRuntime, isDockWide, normalizeDockPrefs, type DockPresetId } from './modules/dock';
+  import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
+  import { parseTheme, type ThemeId } from './lib/themeIds';
+  import { ItemBox } from './modules/item-box';
   import Hud from './components/Hud.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
@@ -31,6 +35,7 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
+  import { BookmarkGame, bookmarkCounts, emptyBookmark } from './modules/bookmark';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -64,7 +69,7 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -72,7 +77,7 @@
   let celebrate = $state<StreakCelebrate | null>(null);
   $effect(() => subscribeCelebrate((c) => (celebrate = c)));
   /** Name shown on the splash/loading screen between two sessions of a minigame. */
-  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
+  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'bookmark'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
     void refreshStreak().then((next) => {
@@ -117,15 +122,28 @@
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
+  const playingBookmark = $derived(mini === 'rhythm' && route.startsWith('#/play/bookmark'));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBookmark || !!challenge || showingBoard);
+  const shelfCounts = $derived(bookmarkCounts(save.player.bookmark ?? emptyBookmark()));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
   function toPractice(): void {
     window.location.hash = '';
     route = '';
     void session.go('practice');
+  }
+
+  function toRoom(): void {
+    window.location.hash = '';
+    route = '';
+    void session.go('player-room');
+  }
+
+  function persistBookmark(next: NonNullable<SaveV1['player']['bookmark']>): void {
+    save = { ...save, player: { ...save.player, bookmark: next } };
+    writeSave(save);
   }
 
   const calendar = $derived.by((): CalendarEntity | null => {
@@ -155,6 +173,41 @@
   function commit(): void {
     writeSave($state.snapshot(save));
   }
+
+  let viewportW = $state(typeof window === 'undefined' ? 480 : window.innerWidth);
+  let viewportH = $state(typeof window === 'undefined' ? 800 : window.innerHeight);
+  const eventSurface = $derived(isEventSurface({
+    context: session.context,
+    playMode: session.playMode,
+    showCaseUi: session.showCaseUi,
+  }));
+  const eventTheme = $derived(declaredEventTheme(session.flow, session.runEventId));
+  const activeTheme = $derived(resolveTheme({
+    surface: eventSurface ? 'event' : 'hub',
+    playerTheme: save.player.uiTheme,
+    eventTheme,
+  }));
+  const dockPrefs = $derived(normalizeDockPrefs(save.player.dock));
+  const eventDockable = $derived(session.showCaseUi);
+  const dockWide = $derived(eventDockable && isDockWide(viewportW, viewportH));
+
+  function setUiTheme(id: ThemeId): void {
+    save.player.uiTheme = parseTheme(id);
+    commit();
+  }
+
+  function setDockPreset(preset: DockPresetId): void {
+    save.player.dock = applyPreset(preset, save.player.dock);
+    commit();
+  }
+
+  $effect(() => {
+    dockRuntime.wide = dockWide;
+    if (dockWide && session.overlay === 'bag') {
+      dockRuntime.rightTab = 'bag';
+      session.closeOverlay();
+    }
+  });
 
   function showToast(message: string): void {
     toast = message;
@@ -188,6 +241,7 @@
       else if (hotspot.action === 'calendar') overlay = 'calendar';
       else if (hotspot.action === 'case-board') void session.go('notebook');
       else if (hotspot.action === 'storage') session.openStorage();
+      else if (hotspot.action === 'bookmark') window.location.hash = '#/play/bookmark';
       return;
     }
     selectedId = id;
@@ -421,6 +475,9 @@
     const onHash = () => {
       route = window.location.hash;
     };
+    const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
+    onResize();
+    window.addEventListener('resize', onResize);
     window.addEventListener('hashchange', onHash);
     const onStreak = (event: Event) => {
       streak = readStreak();
@@ -446,6 +503,7 @@
       });
     return () => {
       ac.abort();
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
       window.clearTimeout(toastTimer);
@@ -454,7 +512,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -520,10 +578,38 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
+  {:else if playingBookmark}
+    <MinigameHost game="bookmark" label={gameLabel('bookmark')} onExit={toRoom}>
+      {#snippet children()}
+        <BookmarkGame library={save.player.bookmark ?? emptyBookmark()} onChange={persistBookmark} onExit={toRoom} />
+      {/snippet}
+    </MinigameHost>
   {:else}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
+    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked}>
+      {#snippet panel(id)}
+        {#if id === 'notebook'}
+          <NotebookPanel {session} />
+        {:else if id === 'helper'}
+          <HelperPanel {session} />
+        {:else if id === 'map'}
+          <MapPanel {session} />
+        {:else if id === 'bag'}
+          <ItemBox
+            title={t('bag.title')}
+            ownedIds={session.bag}
+            freshId={session.bagFreshId}
+            emptyText={t('bag.empty')}
+            closeLabel={t('bag.close')}
+            testid="dock-bag"
+            embedded
+          />
+        {/if}
+      {/snippet}
+      {#snippet stage()}
     <div class="stage" class:is-fading={session.fading}>
       <div class="room-layer" class:hidden={session.screen !== 'player-room'}>
+        {#if room}
         <RoomView
           {room}
           {selectedId}
@@ -531,9 +617,13 @@
           decor={save.player.decor}
           calendar={save.player.room.calendar}
           grandpaPhoto={save.player.room.grandpaPhoto}
+          bookCount={shelfCounts.total}
+          readingCount={shelfCounts.reading}
+          shelfBooks={save.player.bookmark?.books ?? []}
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />
+        {/if}
       </div>
       {#if session.ready && (session.screen !== 'player-room' || session.overlay === 'trip-summary' || session.overlay === 'storage' || session.overlay === 'bag')}
         <FlowView {session} />
@@ -556,6 +646,8 @@
         </div>
       {/if}
     </div>
+      {/snippet}
+    </DockLayout>
 
     <Hud
       title={session.screen === 'player-room' ? localizedField(room, 'title', getLocale()) : session.title}
@@ -575,7 +667,7 @@
       </svg>
     </button>
 
-    {#if showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true })}
+    {#if !dockWide && (showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true }))}
       <div class="bottom-actions">
         {#if showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true })}
           <button
@@ -642,6 +734,14 @@
     {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
       <button
         type="button"
+        class="theme-chip"
+        data-testid="room-theme-btn"
+        aria-label={t('theme.room.chip')}
+        title={t('theme.picker.title')}
+        onclick={() => (overlay = 'theme')}
+      >{t('theme.room.chip')}</button>
+      <button
+        type="button"
         class="join-chip"
         data-testid="join-room-btn"
         aria-label={t('share.room.chip')}
@@ -679,6 +779,20 @@
         showGod={godButtonVisible(godReady)}
         godOn={floatPrefs.on}
         onGodToggle={toggleGod}
+        uiTheme={parseTheme(save.player.uiTheme)}
+        eventLocked={eventSurface && !!eventTheme}
+        eventTheme={eventTheme ?? null}
+        dockPrefs={dockPrefs}
+        onTheme={setUiTheme}
+        onDockPreset={setDockPreset}
+      />
+    {:else if overlay === 'theme' && session.screen === 'player-room'}
+      <ThemeSheet
+        value={parseTheme(save.player.uiTheme)}
+        eventLocked={eventSurface && !!eventTheme}
+        eventTheme={eventTheme ?? null}
+        onPick={setUiTheme}
+        onClose={() => (overlay = null)}
       />
     {:else if overlay === 'join-room'}
       <JoinRoom
@@ -743,6 +857,20 @@
 </div>
 
 <style>
+  .theme-chip {
+    position: absolute;
+    left: 12px;
+    bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + 14px + var(--safe-bottom) + 52px);
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 2px solid var(--line, #39e0ff);
+    border-radius: 999px;
+    background: var(--hud, #06212f);
+    color: var(--ink, #39e0ff);
+    font: inherit;
+    font-weight: 800;
+  }
   .join-chip {
     position: absolute;
     left: 12px;
@@ -751,10 +879,10 @@
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;
-    border: 2px solid #39e0ff;
+    border: 2px solid var(--line, #39e0ff);
     border-radius: 999px;
-    background: #06212f;
-    color: #39e0ff;
+    background: var(--hud, #06212f);
+    color: var(--ink, #39e0ff);
     font: inherit;
     font-weight: 800;
   }
@@ -831,8 +959,9 @@
     margin: 0;
     padding: 6px 12px;
     border-radius: 12px;
-    background: rgba(6, 24, 40, 0.9);
-    border: 1px solid var(--cyan);
+    background: var(--pill, rgba(6, 24, 40, 0.9));
+    color: var(--pill-ink, var(--ink));
+    border: 1px solid var(--line, var(--cyan));
     font-size: var(--fs-sm);
     line-height: 1.35;
     text-align: center;

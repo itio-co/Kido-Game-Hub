@@ -70,6 +70,7 @@ const OWNER: Record<string, string> = {
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
+  bookmark: 'bookmark',
   jigsaw: 'jigsaw',
   event: 'event-core',
   trip: 'event-core',

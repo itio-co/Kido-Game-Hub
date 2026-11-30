@@ -94,9 +94,9 @@
     align-items: center;
     gap: 8px;
     border-radius: 10px;
-    border: 1px solid var(--cyan);
-    background: #0d4a66;
-    color: white;
+    border: 1px solid var(--line, var(--cyan));
+    background: var(--paper, #0d4a66);
+    color: var(--ink, white);
     padding: 8px 12px;
     font: inherit;
     text-align: left;
@@ -131,8 +131,8 @@
   .linked {
     padding: 10px 12px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(57, 224, 255, 0.45);
-    background: #0b1622;
+    border: 1px solid var(--line, rgba(57, 224, 255, 0.45));
+    background: var(--paper, #0b1622);
   }
   .who { display: flex; align-items: center; gap: 10px; }
   .linked .hint { margin: 10px 0 8px !important; }

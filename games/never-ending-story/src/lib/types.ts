@@ -1,3 +1,5 @@
+import type { ThemeId } from './themeIds';
+import type { DockPrefs } from '../modules/dock/types';
 import type { RoomDecorState } from './calendarDecor';
 import type { EntityKind } from './catalog';
 
@@ -172,7 +174,7 @@ export type SceneObject =
 
 export type Buildable = SceneObject | ShelfRowEntity | BookEntity;
 
-export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage';
+export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage' | 'bookmark';
 
 export type HitBox = { position: Vec3; size: Vec3 };
 
@@ -247,6 +249,23 @@ export type PlayerProfile = {
   decor: Record<string, string | null>;
   /** What hangs on the player-room wall (calendar design, or taken down). */
   room: RoomDecorState;
+  /** Player's room theme preference. Default console. Event-declared themes can override while an event is active. */
+  uiTheme?: ThemeId;
+  /** Side-panel layout preset and placements. */
+  dock?: DockPrefs;
+  /** Book Mark library (bookmark@1.0.0). Omitted in pre-0.8 saves. */
+  bookmark?: {
+    books: Array<{
+      id: string;
+      title: string;
+      author: string;
+      category: string;
+      status: 'want' | 'reading' | 'finished';
+      percent?: number;
+      page?: number;
+      totalPages?: number;
+    }>;
+  };
 };
 
 /** What this player has learned. Not the case's objective facts. */

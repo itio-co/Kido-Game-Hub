@@ -7,6 +7,7 @@
   import { containBox } from '../lib/roomFit.ts';
   import { KEEPSAKE_SHELF_ID, PHOTO_OVERLAY, isGrandpaPhoto, photoOnShelf as onShelf, type GrandpaPhotoState } from '../lib/decor';
   import { calendarLayers, type CalendarState } from '../lib/calendarDecor';
+  import { SHELF_BAY, SHELF_LABEL, SHELF_SPINE_MAX, SHELF_SPINE_WIDTH, shelfSpines, type BookEntry } from '../modules/bookmark';
 
   let {
     room,
@@ -15,6 +16,9 @@
     decor = {},
     calendar = 'original',
     grandpaPhoto = 'shelf',
+    bookCount = 0,
+    readingCount = 0,
+    shelfBooks = [],
     onTap = () => {},
     onMiss = () => {},
     showMarkers = true,
@@ -25,6 +29,9 @@
     decor?: Record<string, string | null>;
     calendar?: CalendarState;
     grandpaPhoto?: GrandpaPhotoState;
+    bookCount?: number;
+    readingCount?: number;
+    shelfBooks?: readonly BookEntry[];
     onTap?: (id: string) => void;
     onMiss?: () => void;
     showMarkers?: boolean;
@@ -33,6 +40,10 @@
   const backdropSrc = $derived(imageUrl(room.backdrop));
   const photoOverlaySrc = $derived(imageUrl(`decor/${PHOTO_OVERLAY}`));
   const photoOnShelf = $derived(onShelf(decor, grandpaPhoto));
+  const spines = $derived(photoOnShelf ? [] : shelfSpines(shelfBooks));
+  const shelfExtra = $derived(Math.max(0, bookCount - SHELF_SPINE_MAX));
+  const bookmarkSelected = $derived(room.hotspots.some((h) => h.action === 'bookmark' && h.id === selectedId));
+  const bookmarkLabel = $derived(localizedField(room.hotspots.find((h) => h.action === 'bookmark') ?? { title: '', titleEn: '' }, 'title', getLocale()));
   const calendarLayer = $derived(calendarLayers(calendar));
   const decorSrc = (file: string) => imageUrl(`decor/${file}`);
 
@@ -79,6 +90,35 @@
     {#if photoOnShelf}
       <img class="backdrop decor-overlay" data-layer="grandpa-photo" src={photoOverlaySrc} alt="" draggable="false" />
     {/if}
+    {#if spines.length}
+      <div
+        class="shelf-books"
+        data-testid="bookmark-shelf-spines"
+        style="left:{SHELF_BAY.left}%;top:{SHELF_BAY.top}%;width:{SHELF_BAY.width}%;height:{SHELF_BAY.height}%"
+        aria-hidden="true"
+      >
+        {#each spines as spine (spine.id)}
+          <span
+            class={`spine spine-${spine.status}`}
+            style="width:{SHELF_SPINE_WIDTH * 100}%;height:{spine.height * 100}%"
+          ></span>
+        {/each}
+      </div>
+    {/if}
+    {#if shelfExtra > 0 && !photoOnShelf}
+      <span
+        class="shelf-more"
+        data-testid="bookmark-shelf-badge"
+        style="left:{SHELF_BAY.left + SHELF_BAY.width}%;top:{SHELF_BAY.top + SHELF_BAY.height}%"
+      >+{shelfExtra}</span>
+    {/if}
+    {#if bookmarkSelected}
+      <span
+        class="shelf-label"
+        data-testid="bookmark-shelf-pill"
+        style="left:{SHELF_LABEL.left}%;top:{SHELF_LABEL.top}%"
+      >{bookmarkLabel}</span>
+    {/if}
     {#if showMarkers}
       <button type="button" class="miss" aria-label={t('room.floor')} onclick={() => onMiss()}></button>
     {/if}
@@ -94,7 +134,12 @@
             class:hint={hintId === hotspot.id}
             class:below={at.y < 12}
             style="left:{at.x}%;top:{at.y}%"
-            aria-label={localizedField(hotspot, 'title', getLocale())}
+            data-testid={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' ? 'hotspot-bookmark' : undefined}
+            aria-label={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' && bookCount > 0
+              ? (readingCount > 0
+                  ? t('bookmark.shelfAriaReading', { total: bookCount, reading: readingCount })
+                  : t('bookmark.shelfAria', { total: bookCount }))
+              : localizedField(hotspot, 'title', getLocale())}
             aria-pressed={selectedId === hotspot.id}
             onclick={(event) => {
               event.stopPropagation();
@@ -102,7 +147,7 @@
             }}
           >
             <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
-            {#if selectedId === hotspot.id}
+            {#if selectedId === hotspot.id && hotspot.action !== 'bookmark'}
               <span class="pill">{slotLabel(hotspot, filled)}</span>
             {/if}
           </button>
