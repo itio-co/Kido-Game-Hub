@@ -106,3 +106,125 @@ export function godAdminUrl(origin: string, base: string): string {
 export function leftoverMenuClick(openedByThisGesture: boolean, itemSawPointerDown: boolean): boolean {
   return openedByThisGesture === true && itemSawPointerDown !== true;
 }
+
+/** Gap between the bubble and the menu when the menu sits on a preferred side. */
+export const GOD_MENU_GAP_PX = 6;
+
+/** Inset from the allowed stage edge (and below the top HUD) when placing the menu. */
+export const GOD_MENU_MARGIN_PX = 8;
+
+export type Rect = { x: number; y: number; width: number; height: number };
+
+export type GodMenuInsets = { top: number; right: number; bottom: number; left: number };
+
+export type GodMenuPlacementInput = {
+  bubble: Rect;
+  menu: { width: number; height: number };
+  stage: { width: number; height: number };
+  insets?: Partial<GodMenuInsets>;
+  /** Bottom edge of the top HUD, in the same coordinates as `stage`. */
+  hudBottom?: number;
+  gap?: number;
+  margin?: number;
+};
+
+export type GodMenuSide = 'above' | 'below' | 'left' | 'right';
+
+export type GodMenuPlacement = {
+  /** Menu top-left in stage coordinates. */
+  x: number;
+  y: number;
+  side: GodMenuSide;
+  /** True when the natural-size menu sits fully inside the allowed rectangle. */
+  fits: boolean;
+  /** Allowed height; the view may set this as max-height when the menu is taller. */
+  maxHeight: number;
+};
+
+function clamp(value: number, min: number, max: number): number {
+  if (max < min) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+function boxesOverlap(a: Rect, b: Rect): boolean {
+  return !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+}
+
+/**
+ * Place the GOD menu inside the stage so it stays on-screen and clear of the
+ * top HUD. Prefers opening above the bubble, then below, then to the left,
+ * then to the right. Each try is centered on the bubble along the free axis
+ * and shifted just enough to stay inside the allowed rectangle (stage minus
+ * safe-area insets, a margin, and the HUD). If no side fits without covering
+ * the bubble, the roomiest side is used and the box is clamped, shrinking
+ * through `maxHeight` when the menu is taller than the allowed band.
+ */
+export function placeGodMenu(input: GodMenuPlacementInput): GodMenuPlacement {
+  const gap = input.gap ?? GOD_MENU_GAP_PX;
+  const margin = input.margin ?? GOD_MENU_MARGIN_PX;
+  const insets: GodMenuInsets = {
+    top: input.insets?.top ?? 0,
+    right: input.insets?.right ?? 0,
+    bottom: input.insets?.bottom ?? 0,
+    left: input.insets?.left ?? 0,
+  };
+  const hudBottom = input.hudBottom ?? 0;
+  const allowedLeft = insets.left + margin;
+  const allowedTop = Math.max(insets.top + margin, hudBottom > 0 ? hudBottom + margin : 0);
+  const allowedRight = input.stage.width - insets.right - margin;
+  const allowedBottom = input.stage.height - insets.bottom - margin;
+  const allowedWidth = Math.max(0, allowedRight - allowedLeft);
+  const allowedHeight = Math.max(0, allowedBottom - allowedTop);
+  const maxHeight = allowedHeight;
+  const width = Math.min(input.menu.width, allowedWidth);
+  const height = Math.min(input.menu.height, allowedHeight);
+  const bubble = input.bubble;
+  const midX = bubble.x + bubble.width / 2;
+  const midY = bubble.y + bubble.height / 2;
+
+  const clampX = (x: number): number => clamp(x, allowedLeft, allowedRight - width);
+  const clampY = (y: number): number => clamp(y, allowedTop, allowedBottom - height);
+
+  const inAllowed = (x: number, y: number): boolean =>
+    x >= allowedLeft - 0.01 &&
+    y >= allowedTop - 0.01 &&
+    x + width <= allowedRight + 0.01 &&
+    y + height <= allowedBottom + 0.01;
+
+  const coversBubble = (x: number, y: number): boolean =>
+    boxesOverlap({ x, y, width, height }, bubble);
+
+  const centeredX = clampX(midX - width / 2);
+  const centeredY = clampY(midY - height / 2);
+  const aboveY = bubble.y - gap - height;
+  const belowY = bubble.y + bubble.height + gap;
+  const leftX = bubble.x - gap - width;
+  const rightX = bubble.x + bubble.width + gap;
+
+  // Clamp each try into the allowed box first. A top-left bubble's natural
+  // "below" pose may sit a few pixels into the HUD margin; shifting it down
+  // to allowedTop is fine when it still clears the bubble.
+  const preferred: { x: number; y: number; side: GodMenuSide }[] = [
+    { x: centeredX, y: clampY(aboveY), side: 'above' },
+    { x: centeredX, y: clampY(belowY), side: 'below' },
+    { x: clampX(leftX), y: centeredY, side: 'left' },
+    { x: clampX(rightX), y: centeredY, side: 'right' },
+  ];
+  for (const candidate of preferred) {
+    if (inAllowed(candidate.x, candidate.y) && !coversBubble(candidate.x, candidate.y)) {
+      return { x: candidate.x, y: candidate.y, side: candidate.side, fits: true, maxHeight };
+    }
+  }
+
+  const space: { side: GodMenuSide; amount: number }[] = [
+    { side: 'above', amount: Math.max(0, bubble.y - gap - allowedTop) },
+    { side: 'below', amount: Math.max(0, allowedBottom - (bubble.y + bubble.height + gap)) },
+    { side: 'left', amount: Math.max(0, bubble.x - gap - allowedLeft) },
+    { side: 'right', amount: Math.max(0, allowedRight - (bubble.x + bubble.width + gap)) },
+  ];
+  space.sort((a, b) => b.amount - a.amount);
+  const side = space[0]?.side ?? 'below';
+  const x = side === 'left' || side === 'right' ? clampX(side === 'left' ? leftX : rightX) : centeredX;
+  const y = side === 'above' || side === 'below' ? clampY(side === 'above' ? aboveY : belowY) : centeredY;
+  return { x, y, side, fits: inAllowed(x, y) && height >= input.menu.height && width >= input.menu.width, maxHeight };
+}

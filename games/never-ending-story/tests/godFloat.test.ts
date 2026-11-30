@@ -1,4 +1,4 @@
-import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY } from '../src/modules/god-mode/floatState.ts';
+import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
 import { inspectDocument, inspectText, redact } from '../src/modules/god-mode/inspect.ts';
 
 declare const process: { exitCode?: number };
@@ -123,6 +123,85 @@ test('inspect redacts tokens and passwords and keeps game flags', () => {
   ok(cookie.cookie === '[redacted]', 'cookie');
 });
 
+
+
+
+test('the GOD menu opens above a mid-screen bubble and stays inside the stage', () => {
+  const bubble = { x: 163, y: 490, width: 64, height: 64 }; // x=0.78, y=0.62 on 390x844
+  const menu = { width: 168, height: 132 };
+  const placed = placeGodMenu({ bubble, menu, stage: { width: 390, height: 844 }, hudBottom: 48 });
+  ok(placed.side === 'above', placed.side);
+  ok(placed.fits === true, 'fits');
+  const expectedY = bubble.y - GOD_MENU_GAP_PX - menu.height;
+  ok(Math.abs(placed.y - expectedY) < 1e-9, JSON.stringify(placed));
+  ok(placed.x >= GOD_MENU_MARGIN_PX, 'left margin');
+  ok(placed.x + menu.width <= 390 - GOD_MENU_MARGIN_PX, 'right margin');
+  ok(placed.y >= 48 + GOD_MENU_MARGIN_PX, 'below the HUD');
+});
+
+test('a top-right bubble opens the menu below and shifts left of the right edge', () => {
+  const stage = { width: 473, height: 1024 };
+  const cx = 0.92 * stage.width;
+  const cy = 0.04 * stage.height;
+  const bubble = { x: cx - 32, y: cy - 32, width: 64, height: 64 };
+  const menu = { width: 168, height: 132 };
+  const placed = placeGodMenu({ bubble, menu, stage, hudBottom: 48 });
+  ok(placed.side === 'below', placed.side);
+  ok(placed.fits === true, 'fits ' + JSON.stringify(placed));
+  ok(placed.y >= bubble.y + bubble.height + GOD_MENU_GAP_PX - 1e-9, 'below the bubble');
+  ok(placed.y >= 48 + GOD_MENU_MARGIN_PX, 'below the HUD');
+  ok(placed.x + menu.width <= stage.width - GOD_MENU_MARGIN_PX + 1e-9, 'right edge ' + JSON.stringify(placed));
+  ok(placed.x >= GOD_MENU_MARGIN_PX - 1e-9, 'left edge');
+});
+
+test('a top-left bubble opens below and stays off the left edge', () => {
+  const stage = { width: 360, height: 640 };
+  const bubble = { x: 0.04 * stage.width - 32, y: 0.04 * stage.height - 32, width: 64, height: 64 };
+  const menu = { width: 168, height: 178 };
+  const placed = placeGodMenu({ bubble, menu, stage, hudBottom: 48 });
+  ok(placed.side === 'below', placed.side);
+  ok(placed.fits, JSON.stringify(placed));
+  ok(placed.x >= GOD_MENU_MARGIN_PX - 1e-9, 'left ' + JSON.stringify(placed));
+  ok(placed.x + menu.width <= stage.width - GOD_MENU_MARGIN_PX + 1e-9, 'right');
+});
+
+test('safe-area insets and the HUD shrink the allowed box', () => {
+  const stage = { width: 390, height: 844 };
+  const bubble = { x: 390 - 40 - 32, y: 12, width: 64, height: 64 };
+  const menu = { width: 168, height: 132 };
+  const insets = { top: 44, right: 16, bottom: 34, left: 16 };
+  const placed = placeGodMenu({ bubble, menu, stage, insets, hudBottom: 44 + 8 + 40 });
+  ok(placed.fits, JSON.stringify(placed));
+  ok(placed.x >= insets.left + GOD_MENU_MARGIN_PX - 1e-9, 'left inset');
+  ok(placed.x + menu.width <= stage.width - insets.right - GOD_MENU_MARGIN_PX + 1e-9, 'right inset');
+  ok(placed.y >= 44 + 8 + 40 + GOD_MENU_MARGIN_PX - 1e-9, 'HUD + top inset');
+  ok(placed.y + menu.height <= stage.height - insets.bottom - GOD_MENU_MARGIN_PX + 1e-9, 'bottom inset');
+});
+
+test('a short landscape stage opens the menu to the side when it cannot fit above or below', () => {
+  const stage = { width: 480, height: 390 };
+  const bubble = { x: 480 - 40 - 32, y: 390 / 2 - 32, width: 64, height: 64 };
+  const menu = { width: 168, height: 178 };
+  const placed = placeGodMenu({ bubble, menu, stage, hudBottom: 48 });
+  ok(placed.side === 'left', 'should flip left, got ' + placed.side + ' ' + JSON.stringify(placed));
+  ok(placed.fits, JSON.stringify(placed));
+  ok(placed.x + menu.width <= bubble.x + 1e-9, 'to the left of the bubble');
+  ok(placed.y >= 48 + GOD_MENU_MARGIN_PX - 1e-9, 'below the HUD');
+  ok(placed.y + menu.height <= stage.height - GOD_MENU_MARGIN_PX + 1e-9, 'above the bottom');
+});
+
+test('a menu taller than the allowed band is clamped and reports maxHeight', () => {
+  const stage = { width: 360, height: 200 };
+  const bubble = { x: 148, y: 80, width: 64, height: 64 };
+  const menu = { width: 168, height: 300 };
+  const placed = placeGodMenu({ bubble, menu, stage, hudBottom: 48 });
+  const allowedTop = 48 + GOD_MENU_MARGIN_PX;
+  const allowedBottom = 200 - GOD_MENU_MARGIN_PX;
+  ok(placed.maxHeight === allowedBottom - allowedTop, String(placed.maxHeight));
+  ok(placed.y === allowedTop, String(placed.y));
+  ok(placed.y + placed.maxHeight <= allowedBottom + 1e-9, 'clamped height');
+  ok(placed.fits === false, 'natural size does not fit');
+});
 
 test('a leftover click from the same tap does not activate a menu item', () => {
   ok(leftoverMenuClick(true, false) === true, 'click with no new pointerdown is leftover');

@@ -8,7 +8,7 @@
   import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
   import type { Role } from '../../lib/roles';
-  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, nextFloatPosition, type FloatPrefs } from './floatState';
+  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
 
   let {
@@ -44,6 +44,91 @@
   let originY = 0;
   /** True after a tap opens the menu, until a new pointerdown arrives on the menu. */
   let suppressItemClick = false;
+
+  let menuEl = $state<HTMLDivElement>();
+  let menuBox = $state<{ left: number; top: number; maxHeight?: number } | null>(null);
+
+  function readSafeAreaInsets(from: HTMLElement): { top: number; right: number; bottom: number; left: number } {
+    const probe = document.createElement('div');
+    probe.setAttribute('data-wish-skip', '');
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    from.appendChild(probe);
+    const css = getComputedStyle(probe);
+    const insets = {
+      top: Number.parseFloat(css.paddingTop) || 0,
+      right: Number.parseFloat(css.paddingRight) || 0,
+      bottom: Number.parseFloat(css.paddingBottom) || 0,
+      left: Number.parseFloat(css.paddingLeft) || 0,
+    };
+    probe.remove();
+    return insets;
+  }
+
+  function applyMenuPlacement(): void {
+    const stage = root?.offsetParent as HTMLElement | null;
+    if (!stage || !root || !menuEl) return;
+    const stageRect = stage.getBoundingClientRect();
+    const bubbleEl = root.querySelector('.bubble') as HTMLElement | null;
+    const bubbleRect = (bubbleEl ?? root).getBoundingClientRect();
+    const menuRect = menuEl.getBoundingClientRect();
+    if (menuRect.width <= 0 || menuRect.height <= 0 || stageRect.width <= 0 || stageRect.height <= 0) return;
+    const scaleX = stage.offsetWidth > 0 ? stageRect.width / stage.offsetWidth : 1;
+    const scaleY = stage.offsetHeight > 0 ? stageRect.height / stage.offsetHeight : 1;
+    const toLocal = (box: DOMRect) => ({
+      x: (box.left - stageRect.left) / scaleX,
+      y: (box.top - stageRect.top) / scaleY,
+      width: box.width / scaleX,
+      height: box.height / scaleY,
+    });
+    const hud = stage.querySelector('header.hud') as HTMLElement | null;
+    const hudBottom = hud ? (hud.getBoundingClientRect().bottom - stageRect.top) / scaleY : 0;
+    const next = placeGodMenu({
+      bubble: toLocal(bubbleRect),
+      menu: { width: menuRect.width / scaleX, height: menuRect.height / scaleY },
+      stage: { width: stage.offsetWidth, height: stage.offsetHeight },
+      insets: readSafeAreaInsets(root),
+      hudBottom,
+    });
+    const origin = toLocal(root.getBoundingClientRect());
+    const naturalHeight = menuRect.height / scaleY;
+    menuBox = {
+      left: next.x - origin.x,
+      top: next.y - origin.y,
+      maxHeight: next.maxHeight < naturalHeight - 0.5 ? next.maxHeight : undefined,
+    };
+  }
+
+  $effect(() => {
+    if (!menu) {
+      menuBox = null;
+      return;
+    }
+    void x;
+    void y;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      applyMenuPlacement();
+    };
+    void tick().then(() => {
+      run();
+      requestAnimationFrame(run);
+    });
+    const stage = root?.offsetParent as HTMLElement | null;
+    const observer = new ResizeObserver(run);
+    if (stage) observer.observe(stage);
+    if (menuEl) observer.observe(menuEl);
+    window.addEventListener('resize', run);
+    window.visualViewport?.addEventListener('resize', run);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      window.removeEventListener('resize', run);
+      window.visualViewport?.removeEventListener('resize', run);
+    };
+  });
+
 
   $effect(() => {
     if (!dragging) {
@@ -171,7 +256,15 @@
 
 <div class="god-float" class:capturing data-wish-skip bind:this={root} style="left:{x * 100}%;top:{y * 100}%">
   {#if menu}
-    <div class="menu" data-testid="god-float-menu">
+    <div
+      class="menu"
+      class:ready={!!menuBox}
+      bind:this={menuEl}
+      data-testid="god-float-menu"
+      style={menuBox
+        ? `left:${menuBox.left}px;top:${menuBox.top}px;${menuBox.maxHeight != null ? `max-height:${menuBox.maxHeight}px;overflow-y:auto;` : ''}`
+        : ''}
+    >
       {#if godAdminLinkVisible(role)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       <button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>
       {#if godWishVisible(role)}<button type="button" data-testid="god-float-wishes" onpointerdown={onMenuPointerDown} onclick={choose(openWishList)}>{t('god.float.wishList')}</button>{/if}
@@ -263,6 +356,13 @@
     gap: 6px;
     min-width: 168px;
     z-index: 1;
+    /* Hidden until placeGodMenu sets left/top, so the fallback above-center pose cannot paint off-screen. */
+    visibility: hidden;
+  }
+  .menu.ready {
+    visibility: visible;
+    bottom: auto;
+    transform: none;
   }
   .menu button, .inspect header button {
     min-height: 40px;
