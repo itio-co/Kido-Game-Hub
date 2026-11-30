@@ -35,6 +35,17 @@ for(const base of ['/never','/never/dev','/dev/never']){
   assert.equal((await worker.fetch(req('/never','/api/god/me'),env)).status,404);
  }
 }
+
+// Dual-read: Secrets Store binding is used when secret_text is absent (story nes-cf-builds-secrets).
+{
+ const statement={bind(){return this},async first(){return null},async run(){return {meta:{changes:1}}},async all(){return {results:[]}}};
+ const env={APP_BASE:'/never',ASSETS_KV:kv,DB:{prepare(){return statement}},GOD_ADMIN_PASSWORD_STORE:{async get(){return 'test-only-password'}}};
+ const login=await worker.fetch(req('/never','/api/god/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'test-only-password'})}),env);
+ assert.equal(login.status,200,'god login via Secrets Store binding');
+ const envTextFirst={...env,GOD_ADMIN_PASSWORD:'test-only-password',GOD_ADMIN_PASSWORD_STORE:{async get(){return 'wrong-store-value'}}};
+ const loginText=await worker.fetch(req('/never','/api/god/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'test-only-password'})}),envTextFirst);
+ assert.equal(loginText.status,200,'secret_text still wins when both are set');
+}
 assert.equal((await worker.fetch(req('/never','/'),{APP_BASE:'/bad/../base'})).status,500);
 // Source guard: every application localStorage call goes through the partition adapter.
 import fs from 'node:fs';import path from 'node:path';

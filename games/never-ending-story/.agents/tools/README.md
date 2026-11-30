@@ -56,7 +56,7 @@ migrations and it does not create or rotate secrets.
   script and never print, log, or return it. Do not rotate a secret that is
   already set unless you intend to invalidate client tokens.
 - Before `put-worker.js`, confirm its metadata uses
-  `keep_bindings: ["secret_text", "secret_key"]` (this keeps every secret by
+  `keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"]` (this keeps every secret by
   name, including `GOD_ADMIN_PASSWORD` and `STREAK_TOKEN_KEY`) and does not
   set a dev `APP_BASE`.
 - MCP `execute` scripts must be a bare `async () => { ... }` function: no
@@ -87,7 +87,7 @@ Check the pink contact sheet before shipping any new overlay.
 
 ## Security
 
-Scripts never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, `GH_NEW_TOKEN`, `GITLAB_TOKEN`, `NES_WISH_GRANT_TOKEN`, or system-account tokens (`nessa_…`). They do not read those variables, do not call wrangler login, and do not embed API tokens in the generated Cloudflare scripts (MCP `execute` uses the connected session). Generated `put-worker.js` keeps existing secret bindings by type (`keep_bindings: ["secret_text", "secret_key"]`) and never resends secret values.
+Scripts never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, `GH_NEW_TOKEN`, `GITLAB_TOKEN`, `NES_WISH_GRANT_TOKEN`, or system-account tokens (`nessa_…`). They do not read those variables, do not call wrangler login, and do not embed API tokens in the generated Cloudflare scripts (MCP `execute` uses the connected session). Generated `put-worker.js` keeps existing secret bindings by type (`keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"]`) and never resends secret values.
 
 On a failed live check, roll back to the recorded Worker version. Delete only the exact test player IDs that this ship created, if any.
 

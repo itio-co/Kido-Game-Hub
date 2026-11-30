@@ -200,7 +200,7 @@ def put_worker_js(worker_source: str) -> str:
           // Production omits APP_BASE so the Worker stays on /never.
           continue;
         }}
-        if (b.type === "secret_text" || b.type === "secret_key") {{
+        if (b.type === "secret_text" || b.type === "secret_key" || b.type === "secrets_store_secret") {{
           // Kept via keep_bindings; never resend secrets without a value.
           continue;
         }}
@@ -223,7 +223,7 @@ def put_worker_js(worker_source: str) -> str:
     main_module: "worker.js",
     compatibility_date: "2026-10-01",
     bindings,
-    keep_bindings: ["secret_text", "secret_key"],
+    keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"],
   }};
   const fd = new FormData();
   fd.append("metadata", new Blob([JSON.stringify(metadata)], {{ type: "application/json" }}));

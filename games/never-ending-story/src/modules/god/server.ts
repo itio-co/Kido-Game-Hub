@@ -6,6 +6,7 @@ import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPa
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
 import { shareGodApi } from '../share/server';
+import { readWorkerSecret } from '../../lib/workerSecret';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
@@ -39,6 +40,8 @@ export interface GodEnv {
   /** Workers Static Assets; modules.json lives at "<base>/modules.json" there (public requests are blocked by the Worker). */
   ASSETS?: { fetch(req: Request): Promise<Response> };
   GOD_ADMIN_PASSWORD?: string;
+  /** Secrets Store binding; different name from the secret_text. */
+  GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
 }
 
@@ -100,7 +103,7 @@ const cookie = (value: string, maxAge: number, env: GodEnv) =>
 
 /** Who is calling: the God admin password session (super_god, no player) or a player's bearer token (role from D1). Null = nobody. */
 async function principalOf(req: Request, env: GodEnv): Promise<Principal | null> {
-  const secret = env.GOD_ADMIN_PASSWORD;
+  const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (secret && (await sessionOk(req, secret, env))) return { role: 'super_god', via: 'password', playerId: null };
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
   if (!m) return null;
@@ -168,7 +171,7 @@ async function listRoleAudit(env: GodEnv, url: URL): Promise<Response> {
 }
 
 async function login(req: Request, env: GodEnv): Promise<Response> {
-  const secret = env.GOD_ADMIN_PASSWORD;
+  const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (!secret) return fail(503, 'not-configured');
   await ensureTables(env);
   await ensureSeedSuperGod(env);
@@ -506,7 +509,7 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (bearerToken && isServiceToken(bearerToken)) return serviceApi(req, env, path, bearerToken);
   if (path === '/login' && req.method === 'POST') return login(req, env);
   if (path === '/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, env) });
-  const secret = env.GOD_ADMIN_PASSWORD;
+  const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (!secret) return fail(503, 'not-configured');
   await ensureTables(env);
   await ensureSeedSuperGod(env);

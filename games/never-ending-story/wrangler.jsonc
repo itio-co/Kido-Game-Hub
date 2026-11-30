@@ -1,0 +1,64 @@
+/**
+ * Production Worker `nes-game` only (https://games.itio.space/never/).
+ * Never point this file at nes-game-dev or a dev APP_BASE (/dev/never, /never/dev).
+ * Secret values do not belong here — list names only. Existing Worker secrets
+ * GOD_ADMIN_PASSWORD and STREAK_TOKEN_KEY stay as secret_text on the Worker
+ * (kept at deploy time via keep_bindings). After the account Secrets Store exists,
+ * add the secrets_store_secrets block at the bottom (different binding names,
+ * store_id filled by the operator) and keep dual-read until the old secrets
+ * are retired in a later release.
+ *
+ * Workers Builds (dashboard, not applied by this file):
+ *   production branch  release/nes  (push this branch only when releasing)
+ *   preview / non-prod builds  off
+ *   build   make verify && stage + merge-old-chunks (see docs/cloudflare-builds.md)
+ *   deploy  npx wrangler versions upload -c games/never-ending-story/wrangler.jsonc
+ *   (no wrangler deploy, no auto-promote)
+ */
+{
+  "name": "nes-game",
+  "main": ".worker-build/worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Production omits APP_BASE so the Worker stays on /never.
+  "kv_namespaces": [
+    {
+      "binding": "ASSETS_KV",
+      "id": "fd398000ddb740198d25474d340f9d13"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nes-game",
+      "database_id": "65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18"
+      // No migrations array — do not auto-apply SQL on upload.
+    }
+  ],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".assets-stage",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/never",
+      "/never/",
+      "/never/index.html",
+      "/never/god.html",
+      "/never/god",
+      "/never/god/*",
+      "/never/callback",
+      "/never/s/*",
+      "/never/r/*",
+      "/never/api/*",
+      "/never/modules.json"
+    ]
+  }
+  // secrets_store_secrets: add only after the operator creates the store and
+  // fills store_id. Example (do not invent a store id):
+  // "secrets_store_secrets": [
+  //   { "binding": "GOD_ADMIN_PASSWORD_STORE", "store_id": "<STORE_ID>", "secret_name": "NES_GOD_ADMIN_PASSWORD" },
+  //   { "binding": "STREAK_TOKEN_KEY_STORE", "store_id": "<STORE_ID>", "secret_name": "NES_STREAK_TOKEN_KEY" }
+  // ]
+}

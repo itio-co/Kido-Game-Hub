@@ -82,7 +82,7 @@ Run from any cwd; pass `--repo` if the checkout is not obvious.
 
    Use `$file:/absolute/path` so MCP scripts are not pasted into chat. Do not run upload or put-worker steps during a dry run.
 
-   `nes-deploy.sh` does not apply D1 migrations and does not create or rotate secrets. If the release adds a table or a Worker secret, follow `tools/README.md` (set secrets as `secret_text` inside the execute script and never print them; confirm `keep_bindings: ["secret_text", "secret_key"]` and no dev `APP_BASE` before put-worker).
+   `nes-deploy.sh` does not apply D1 migrations and does not create or rotate secrets. If the release adds a table or a Worker secret, follow `tools/README.md` (set secrets as `secret_text` inside the execute script and never print them; confirm `keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"]` and no dev `APP_BASE` before put-worker).
 6. **Live check:**
 
    ```bash

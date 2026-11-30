@@ -92,7 +92,7 @@ def put_worker_body(worker_source: str, headers_text: str, jwt_expr: str) -> str
   const bindings = [];
   for (const b of raw) {{
     if (b.name === "APP_BASE") {{ if (/dev/i.test(String(b.text || ""))) throw new Error("live APP_BASE looks like dev; abort"); continue; }}
-    if (b.type === "secret_text" || b.type === "secret_key" || b.type === "assets") continue;
+    if (b.type === "secret_text" || b.type === "secret_key" || b.type === "secrets_store_secret" || b.type === "assets") continue;
     const copy = {{ type: b.type, name: b.name }};
     if (b.namespace_id) copy.namespace_id = b.namespace_id;
     if (b.id) copy.id = b.id;
@@ -106,7 +106,7 @@ def put_worker_body(worker_source: str, headers_text: str, jwt_expr: str) -> str
     main_module: "worker.js",
     compatibility_date: "2026-10-01",
     bindings,
-    keep_bindings: ["secret_text", "secret_key"],
+    keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"],
     assets: {{ jwt: {jwt_expr}, config: {json.dumps({**ASSET_CONFIG, "_headers": headers_text})} }},
   }};
   const fd = new FormData();

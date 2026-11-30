@@ -4,10 +4,12 @@
  */
 import { applyWin, bangkokDay, readRecord, tokenClaim, viewOf, type StreakRecord, type StreakView } from '../src/lib/streak';
 import { checkStreak, sealStreak, type TokenCheck } from './streakToken';
+import { readWorkerSecret } from '../src/lib/workerSecret';
 
 export interface StreakEnv {
   DB: D1Database;
   STREAK_TOKEN_KEY?: string;
+  STREAK_TOKEN_KEY_STORE?: { get(): Promise<string | null | undefined> };
 }
 
 export type StreakReply = { view: StreakView; token: string | null; check: TokenCheck; counted: boolean; refilled: boolean; batteryGranted: boolean };
@@ -40,14 +42,16 @@ async function load(env: StreakEnv, pid: string): Promise<{ rec: StreakRecord; r
 }
 
 async function seal(env: StreakEnv, pid: string, rec: StreakRecord): Promise<string | null> {
-  if (!env.STREAK_TOKEN_KEY) return null;
-  return sealStreak(env.STREAK_TOKEN_KEY, { pid, ...tokenClaim(rec) });
+  const key = await readWorkerSecret(env, 'STREAK_TOKEN_KEY');
+  if (!key) return null;
+  return sealStreak(key, { pid, ...tokenClaim(rec) });
 }
 
 /** Board view plus a fresh token for the stored record. Writes nothing. */
 export async function streakRead(env: StreakEnv, pid: string, clientToken: unknown, now = Date.now()): Promise<StreakReply> {
   const { rec } = await load(env, pid);
-  const check = await checkStreak(env.STREAK_TOKEN_KEY, clientToken, { pid, ...tokenClaim(rec) });
+  const key = await readWorkerSecret(env, 'STREAK_TOKEN_KEY');
+  const check = await checkStreak(key, clientToken, { pid, ...tokenClaim(rec) });
   return { view: viewOf(rec, bangkokDay(now)), token: await seal(env, pid, rec), check, counted: false, refilled: false, batteryGranted: false };
 }
 
@@ -59,7 +63,8 @@ export async function streakWin(env: StreakEnv, pid: string, clientToken: unknow
   const today = bangkokDay(now);
   for (let attempt = 0; attempt < 3; attempt++) {
     const { rec, rev } = await load(env, pid);
-    const check = await checkStreak(env.STREAK_TOKEN_KEY, clientToken, { pid, ...tokenClaim(rec) });
+    const key = await readWorkerSecret(env, 'STREAK_TOKEN_KEY');
+    const check = await checkStreak(key, clientToken, { pid, ...tokenClaim(rec) });
     const out = applyWin(rec, today);
     const next = out.record;
     const claim = tokenClaim(next);

@@ -49,3 +49,7 @@ Dev resources provisioned for this release:
 This does not implement independently released frontend modules. Build game/God
 as before and upload the resulting artifacts only to the selected space's KV.
 The localhost editor save endpoint is not a hosted authoring backend.
+
+## Workers Builds and Secrets Store (0.8.1, story `nes-cf-builds-secrets`)
+
+Production `wrangler.jsonc` lives in this folder (`name`: `nes-game`). It never sets a dev `APP_BASE` and never contains secret values. Old hashed `/never/assets/*` files are merged by `scripts/cloudflare/merge-old-chunks.mjs` before `wrangler versions upload`. The Worker reads `GOD_ADMIN_PASSWORD` and `STREAK_TOKEN_KEY` from `secret_text` first, then from optional Secrets Store bindings `GOD_ADMIN_PASSWORD_STORE` / `STREAK_TOKEN_KEY_STORE`. Operator steps (GitHub app, Builds connect, branch `release/nes`, watch paths, re-entering secrets through a masked card) are in `docs/cloudflare-builds.md`. Do not connect `nes-game-dev`.
