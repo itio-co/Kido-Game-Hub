@@ -91,5 +91,19 @@ if (violations.length) {
   if (violations.length > 80) console.error(`  … +${violations.length - 80} more`);
   assert.fail(`${violations.length} hardcoded color(s) outside the theme module`);
 } else {
-  console.log('themeColors: ok (no color literals outside src/modules/theme/)');
+  
+const godFloat = readFileSync(join(src, 'modules/god-mode/GodFloat.svelte'), 'utf8');
+const godFloatStyle = [...godFloat.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+assert.match(
+  godFloatStyle,
+  /\.menu button[^{]*\{[^}]*color:\s*var\(--text\)/,
+  'God float menu buttons must use var(--text) on var(--surface)',
+);
+assert.doesNotMatch(
+  godFloatStyle,
+  /\.menu button[^{]*\{[^}]*color:\s*white\b/,
+  'God float menu buttons must not hard-code white',
+);
+
+console.log('themeColors: ok (no color literals outside src/modules/theme/)');
 }

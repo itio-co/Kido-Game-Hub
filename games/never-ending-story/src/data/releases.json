@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.2",
+      "date": "2026-12-01",
+      "title": {
+        "en": "God menu labels use theme text so they stay readable",
+        "th": "ตัวหนังสือเมนู GOD ใช้สีธีมให้อ่านชัด"
+      },
+      "body": {
+        "en": "The God float menu buttons (Admin, Inspect, Wish list, Wish) now use the theme text token on the theme surface, instead of hard-coded white. Labels stay readable on cream themes such as console and house, and still meet WCAG AA contrast on the dark case theme.",
+        "th": "ปุ่มเมนูไอคอนลอย GOD (แอดมิน, ตรวจข้อมูล, รายการคำขอ, ขอสิ่งที่อยากได้) ใช้สีข้อความของธีมบนพื้นผิวของธีม แทนสีขาวตายตัว ตัวหนังสืออ่านได้ในธีมครีม เช่น คอนโซลและบ้าน และยังผ่านเกณฑ์คอนทราสต์ WCAG AA ในธีมสมุดคดีสีเข้ม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.2"
+    },
+    {
       "version": "0.8.1",
       "date": "2026-11-30",
       "title": {

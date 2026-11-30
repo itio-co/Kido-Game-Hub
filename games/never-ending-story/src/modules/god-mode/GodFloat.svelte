@@ -396,7 +396,7 @@
     border-radius: 10px;
     border: 1px solid var(--cyan, var(--border));
     background: var(--surface);
-    color: white;
+    color: var(--text);
     font-weight: 700;
   }
   .inspect {
