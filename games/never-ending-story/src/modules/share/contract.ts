@@ -73,11 +73,20 @@ export function parseShareSetting(raw: unknown): ShareSettingV1 | null {
 }
 
 export const ANON_NAME = 'ผู้เล่น NES';
+const ANON_NAME_EN = 'NES player';
 
-export function displayShareName(nickname: string | null | undefined, hide: boolean | number | null | undefined): string {
-  if (hide) return ANON_NAME;
+export function localeOfSetting(setting: { params?: Record<string, string | number | boolean | null> } | null | undefined): 'th' | 'en' {
+  return setting?.params?.locale === 'en' ? 'en' : 'th';
+}
+
+export function anonName(locale: 'th' | 'en' = 'th'): string {
+  return locale === 'en' ? ANON_NAME_EN : ANON_NAME;
+}
+
+export function displayShareName(nickname: string | null | undefined, hide: boolean | number | null | undefined, locale: 'th' | 'en' = 'th'): string {
+  if (hide) return anonName(locale);
   const n = String(nickname ?? '').trim();
-  return n || ANON_NAME;
+  return n || anonName(locale);
 }
 
 /** Stable 31-bit seed from a content id, for verified runs that still need a seed field. */

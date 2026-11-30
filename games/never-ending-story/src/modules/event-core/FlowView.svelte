@@ -7,6 +7,9 @@
   import { CASE_KEY_ID } from './progress';
   import { endingIdFor, primaryEventId } from './story';
   import { getLocale, t } from '../../lib/i18n';
+  import { localizedField } from '../../lib/localized';
+  import { PRACTICE_GROUPS, practiceGroup } from './types';
+  import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
   import { readEggs } from '../../lib/eggs';
   import { readStirFry } from '../stirfry';
@@ -33,13 +36,16 @@
     if (value && value.includes('.') && !value.includes(' ')) return t(value);
     return value;
   }
-  const groups = ['ทั้งหมด', 'คำ', 'ภาพ', 'ตรรกะ', 'ฝีมือ'];
+  function locField(entity: unknown, field: string): string {
+    return loc(localizedField(entity, field, getLocale()));
+  }
+  const groups = PRACTICE_GROUPS;
   const livingMarks: Record<number, string> = { 12: '💐', 22: '⭕' };
   const firstWeekday = new Date(2026, 9, 1).getDay();
   const dayCount = 31;
 
   function labelFor(spot: FlowSpot): string {
-    if (spot.slug !== 'flow/star-box/lock') return spot.title;
+    if (spot.slug !== 'flow/star-box/lock') return locField(spot, 'title');
     if (session.bag.includes(CASE_KEY_ID)) return t('box.useKey');
     return t('box.needCase');
   }
@@ -110,19 +116,19 @@
     {/if}
   {:else if session.screen === 'event-select'}
     <div class="evlist">
-      <p class="evh">ออกจากห้องแล้ว จะไปไหนดีนะ?</p>
+      <p class="evh">{t('event.leftRoom')}</p>
       {#each session.flow?.events ?? [] as event (event.id)}
         {@const open = !event.unlockAfter || (event.unlockAfter === storyId && session.cleared)}
         <button type="button" class="evcard" class:off={!open} onclick={() => session.openEvent(event.eventId)}>
           <img src={imageUrl(event.cover)} alt="" />
           {#if open}
-            <span class="badge">{event.eventId === storyId && session.cleared ? 'ไขแล้ว · เล่นซ้ำได้' : 'ใหม่'}</span>
+            <span class="badge">{event.eventId === storyId && session.cleared ? t('event.solvedReplay') : t('event.new')}</span>
           {:else}
-            <span class="lock">ล็อก</span>
+            <span class="lock">{t('event.lock')}</span>
           {/if}
           <span class="evt">
-            <b>{open ? event.title : '???'}</b>
-            <small>{open ? event.subtitle : session.cleared && event.unlockAfter === storyId ? 'เร็ว ๆ นี้' : event.lockedHint}</small>
+            <b>{open ? locField(event, 'title') : '???'}</b>
+            <small>{open ? locField(event, 'subtitle') : session.cleared && event.unlockAfter === storyId ? t('event.comingSoon') : locField(event, 'lockedHint')}</small>
           </span>
         </button>
       {/each}
@@ -130,11 +136,11 @@
   {:else if (session.screen === 'cutscene' || session.screen === 'ending-comic') && cut}
     <ComicPanel
       image={cut.image}
-      lines={cut.lines.map((line) => ({ ...line, text: loc(line.text) }))}
-      caption={loc(cut.caption)}
+      lines={cut.lines.map((line) => ({ ...line, text: locField(line, 'text') }))}
+      caption={locField(cut, 'caption')}
       tapLabel={session.screen === 'ending-comic'
         ? (session.page < pages.length - 1 ? t('ending.tapNext') : t('ending.tapDone'))
-        : (session.page < pages.length - 1 ? 'แตะเพื่ออ่านต่อ' : 'แตะเพื่อเริ่มคดี')}
+        : (session.page < pages.length - 1 ? t('event.tapRead') : t('event.tapStartCase'))}
       count={pages.length}
       index={session.page}
       faces={cut.faces ?? []}
@@ -151,10 +157,10 @@
     </ComicPanel>
   {:else if session.screen === 'difficulty'}
     <div class="pick" data-testid="difficulty-pick">
-      <h1>เลือกระดับความยากของคดีนี้</h1>
-      <p>เลือกได้ใหม่ทุกครั้งที่เริ่มคดี ไม่มีจำกัดเวลา</p>
+      <h1>{t('event.pickDifficultyTitle')}</h1>
+      <p>{t('event.pickDifficultyBody')}</p>
       {#each session.flow?.difficulties ?? [] as name (name)}
-        <button type="button" onclick={() => session.pickDifficulty(name)}>{name}</button>
+        <button type="button" onclick={() => session.pickDifficulty(name)}>{t(`challenge.diff.${flowDifficulty(name)}`)}</button>
       {/each}
     </div>
   {:else if session.screen === 'practice'}
@@ -165,24 +171,24 @@
     {@const unlockedCount = (session.flow?.practice ?? []).filter((game) => game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || (!game.future && session.played.includes(game.slug))).length}
     {@const totalCount = session.flow?.practice.length ?? 0}
     <div class="pgrid">
-      <p class="punlock">ปลดล็อกแล้ว {unlockedCount}/{totalCount} · เกมใหม่ปลดล็อกจากคดี</p>
+      <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
       <div class="chips">
         {#each groups as group (group)}
-          <button type="button" class:on={session.category === group} onclick={() => session.setCategory(group)}>{group}</button>
+          <button type="button" class:on={session.category === group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
         {/each}
       </div>
       <div class="cards">
-        {#each (session.flow?.practice ?? []).filter((game) => session.category === 'ทั้งหมด' || game.group === session.category) as game (game.id)}
+        {#each (session.flow?.practice ?? []).filter((game) => session.category === 'all' || practiceGroup(game.group) === session.category) as game (game.id)}
           {@const unlocked = game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || (!game.future && session.played.includes(game.slug))}
           {@const row = game.game === 'cross' || game.game === 'jig' || game.game === 'slide' ? session.levels[game.game] : []}
           {@const total = row.reduce((sum, value) => sum + (value || 0), 0)}
           <div class="gcardwrap">
             <button type="button" class="gcard" class:off={!unlocked} onclick={() => session.openPractice(game.slug)}>
-              {#if unlocked && !session.seen.includes(game.slug)}<i class="new">ใหม่</i>{/if}
+              {#if unlocked && !session.seen.includes(game.slug)}<i class="new">{t('event.new')}</i>{/if}
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
-              <b>{game.title}{game.future ? ' (ตัวอย่าง)' : ''}</b>
-              <small>{game.group}</small>
+              <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
+              <small>{t(`event.group.${practiceGroup(game.group)}`)}</small>
               {#if game.game === 'stirfry'}
                 <small>⭐ {stirBest.bestStars}/3 · {Math.round(stirBest.bestScore)}</small>
               {:else if game.game === 'piano'}
@@ -196,7 +202,7 @@
               {:else if game.caseNo === 'soon' || game.future}
                 <small>{t('practice.comingSoon')}</small>
               {:else}
-                <small>ปลดล็อกจากคดี {game.caseNo}</small>
+                <small>{t('event.unlockFromCase', { n: game.caseNo })}</small>
               {/if}
             </button>
             {#if unlocked && (game.game === 'cross' || game.game === 'jig' || game.game === 'slide')}
@@ -228,26 +234,26 @@
             style="left:{levelX(index)}%;top:{levelY(index)}px"
             onclick={() => session.openLevel(index)}
           >
-            <b>{open ? index + 1 : 'ล็อก'}</b>
+            <b>{open ? index + 1 : t('event.lock')}</b>
             {#if stars}<span>{'⭐'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>{/if}
           </button>
         {/each}
-        <p class="lvtitle" style="top:{levelHeight - 60}px">{theme.icon} เริ่มต้น</p>
+        <p class="lvtitle" style="top:{levelHeight - 60}px">{theme.icon} {t('event.levelStart')}</p>
       </div>
     </div>
   {:else if session.screen === 'notebook'}
     <div class="note-list">
-      <h1>สมุดคดี: อัลบั้มครอบครัวที่หายไป</h1>
+      <h1>{t('event.caseBoardTitle')}</h1>
       <ul>
         {#each session.flow?.evidence ?? [] as item (item.id)}
           <li class:have={session.evidence.includes(item.code)}>
-            {session.evidence.includes(item.code) ? `พบ ${item.code}` : `${item.code} ยังไม่พบ`}
-            {#if session.evidence.includes(item.code)}<span>{item.text}</span>{/if}
+            {session.evidence.includes(item.code) ? t('event.foundCode', { code: item.code }) : t('event.notFoundCode', { code: item.code })}
+            {#if session.evidence.includes(item.code)}<span>{locField(item, 'text')}</span>{/if}
           </li>
         {/each}
       </ul>
       {#if session.deduced}
-        <p>สรุปคดีแล้ว ไปเปิดกล่องในห้องทำงาน</p>
+        <p>{t('event.caseSolvedGoBox')}</p>
       {:else if session.canSolve}
         <button type="button" class="mgbtn" data-testid="solve-case" onclick={() => session.go('case-board')}>{t('notebook.solve')}</button>
       {:else}
@@ -259,37 +265,37 @@
       <div class="deduce-scroll">
       {#each session.flow?.questions ?? [] as question, index (question.id)}
         <section class:ok={session.marks[index] === 1} class:bad={session.marks[index] === -1}>
-          <h2>{question.prompt} {session.marks[index] === 1 ? 'ถูก' : ''}</h2>
+          <h2>{locField(question, 'prompt')} {session.marks[index] === 1 ? t('event.correct') : ''}</h2>
           {#if question.mode === 'portrait'}
             <div class="row">
               {#each question.answers as answer (answer.id)}
                 <button type="button" class="por" class:sel={session.picks[index] === answer.value} style="background-image:url('{answer.image ? imageUrl(answer.image) : ''}')" onclick={() => session.pickAnswer(index, answer.value ?? '')}>
-                  <span>{answer.title}</span>
+                  <span>{locField(answer, 'title')}</span>
                 </button>
               {/each}
             </div>
           {:else if question.mode === 'chips'}
             <div class="row">
               {#each question.answers as answer (answer.id)}
-                <button type="button" class="ch" class:sel={session.picks[index] === answer.value} onclick={() => session.pickAnswer(index, answer.value ?? '')}>{answer.title}</button>
+                <button type="button" class="ch" class:sel={session.picks[index] === answer.value} onclick={() => session.pickAnswer(index, answer.value ?? '')}>{locField(answer, 'title')}</button>
               {/each}
             </div>
           {:else}
             <div class="minis">
               <div class="mini" style="background-image:url('{imageUrl(artworkFile('prologue.house-map'))}')">
-                <span class="fl">{mapFloors[0]?.title ?? '1'}</span>
-                <button type="button" class:sel={session.picks[index] === 'living'} style="left:10.5%;top:34%;width:53.5%;height:28.7%" aria-label="ห้องนั่งเล่น" onclick={() => session.pickAnswer(index, 'living')}></button>
-                <button type="button" class:sel={session.picks[index] === 'kitchen'} style="left:64%;top:49.3%;width:25.5%;height:22.9%" aria-label="ครัว" onclick={() => session.pickAnswer(index, 'kitchen')}></button>
+                <span class="fl">{mapFloors[0] ? locField(mapFloors[0], 'title') : '1'}</span>
+                <button type="button" class:sel={session.picks[index] === 'living'} style="left:10.5%;top:34%;width:53.5%;height:28.7%" aria-label={t('event.room.living')} onclick={() => session.pickAnswer(index, 'living')}></button>
+                <button type="button" class:sel={session.picks[index] === 'kitchen'} style="left:64%;top:49.3%;width:25.5%;height:22.9%" aria-label={t('event.room.kitchen')} onclick={() => session.pickAnswer(index, 'kitchen')}></button>
               </div>
               <div class="mini" style="background-image:url('{imageUrl(artworkFile('house.map-2f'))}')">
-                <span class="fl">{mapFloors[1]?.title ?? '2'}</span>
-                <button type="button" class:sel={session.picks[index] === 'study'} style="left:64%;top:49.3%;width:25.5%;height:22.9%" aria-label="ห้องทำงาน" onclick={() => session.pickAnswer(index, 'study')}></button>
+                <span class="fl">{mapFloors[1] ? locField(mapFloors[1], 'title') : '2'}</span>
+                <button type="button" class:sel={session.picks[index] === 'study'} style="left:64%;top:49.3%;width:25.5%;height:22.9%" aria-label={t('event.room.study')} onclick={() => session.pickAnswer(index, 'study')}></button>
               </div>
             </div>
-            <p>{question.answers.find((answer) => answer.value === session.picks[index])?.title ?? 'แตะห้องบนแผนผัง'}</p>
+            <p>{locField(question.answers.find((answer) => answer.value === session.picks[index]), 'title') || t('event.tapRoom')}</p>
           {/if}
           <div class="row proof">
-            <span>หลักฐาน</span>
+            <span>{t('event.evidenceLabel')}</span>
             {#each session.evidence as code (code)}
               <button type="button" class="evc" class:sel={session.proof[index] === code} onclick={() => session.pickProof(index, code)}>{code}</button>
             {/each}
@@ -299,7 +305,7 @@
       </div>
       <div class="deduce-footer" data-testid="case-board-footer">
         <p class="deduce-hint" data-testid="case-board-hint">{t('case.confirmHint')}</p>
-        <button type="button" class="mgbtn" data-testid="case-board-confirm" onclick={() => session.gradeCase()}>ยืนยันข้อสรุป</button>
+        <button type="button" class="mgbtn" data-testid="case-board-confirm" onclick={() => session.gradeCase()}>{t('event.confirmSummary')}</button>
       </div>
     </div>
   {:else if session.screen === 'crossword' || session.screen === 'jigsaw' || session.screen === 'slide'}
@@ -360,31 +366,31 @@
     </div>
   {:else if session.overlay}
     <div class="time-sheet" data-testid={session.overlay === 'clock' ? 'clock-panel' : session.overlay === 'calendar' ? 'calendar-panel' : 'day-panel'}>
-      <button type="button" class="calx" aria-label="ปิด" onclick={() => session.closeOverlay()}>✕</button>
+      <button type="button" class="calx" aria-label={t('sheet.close')} onclick={() => session.closeOverlay()}>✕</button>
       <div class="calc">
         {#if session.overlay === 'calendar'}
-          <div class="calh"><span>ปฏิทินของย่ามะลิ</span><small>ตุลาคม 2569</small></div>
+          <div class="calh"><span>{t('event.grandmaCal.title')}</span><small>{t('event.grandmaCal.month')}</small></div>
           <div class="calg">
-            {#each ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as name (name)}<div class="dw">{name}</div>{/each}
+            {#each [0, 1, 2, 3, 4, 5, 6] as dow (dow)}<div class="dw">{t(`calendar.dow.${dow}`)}</div>{/each}
             {#each Array.from({ length: firstWeekday }) as _, index (index)}<div></div>{/each}
             {#each Array.from({ length: dayCount }, (_, index) => index + 1) as day (day)}
               <div class="d" class:m={livingMarks[day]} class:t={day === 22}>{day}{#if livingMarks[day]}<i>{livingMarks[day]}</i>{/if}</div>
             {/each}
           </div>
           <ul>
-            <li><b>12 ต.ค.</b> วันครบรอบแต่งงานของปู่กับย่า</li>
-            <li class="clue"><button type="button" onclick={() => session.showToast('ย่าเขียนไว้เองว่าบ่ายนี้น้ารินมาเก็บบ้าน — ใครอาจย้ายอัลบั้มนะ?')}>⭕ <b>22 ต.ค.</b> วงแดงวันนี้: บ่ายนี้ รินมาช่วยเก็บกวาดบ้าน</button></li>
+            <li><b>{t('event.grandmaCal.annivDate')}</b> {t('event.grandmaCal.anniv')}</li>
+            <li class="clue"><button type="button" onclick={() => session.showToast(t('event.grandmaCal.clueToast'))}>⭕ <b>{t('event.grandmaCal.clueDate')}</b> {t('event.grandmaCal.clue')}</button></li>
           </ul>
           <button type="button" class="link locked" data-testid="calendar-travel" onclick={() => session.openDayTravel()}>{t('time.calendarTravel')}</button>
         {:else}
-          <div class="calh"><span>{session.overlay === 'clock' ? 'นาฬิกา: ย้อนชั่วโมง' : 'ปฏิทิน: ย้อนวัน'}</span><small>พลังย้อนเวลา</small></div>
+          <div class="calh"><span>{session.overlay === 'clock' ? t('event.clockTitle') : t('event.calRewindTitle')}</span><small>{t('event.timePower')}</small></div>
           <ul>
             {#each (session.flow?.slots ?? []).filter((item) => session.overlay === 'day' || item.part === 'hour') as item (item.id)}
               {@const open = session.slotUnlocked(item.unlockBy)}
               <li>
                 {#if open}
                   <button type="button" data-testid={'clock-slot-' + item.slot} onclick={() => session.chooseSlot(item.slot)}>
-                    {item.slot === session.slot ? '▶ ' : ''}{item.title}
+                    {item.slot === session.slot ? '▶ ' : ''}{locField(item, 'title')}
                   </button>
                 {:else if session.overlay === 'day'}
                   <button type="button" class="locked" data-testid={'clock-slot-' + item.slot} onclick={() => session.chooseSlot(item.slot)}>{item.title}</button>

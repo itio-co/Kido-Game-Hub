@@ -1,12 +1,26 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../../lib/i18n';
+  import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
+  import { appStorage } from '../../lib/deployment';
   import { ApiError, fmtDate, fmtTime, god, short } from './api';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
   import { GodShares } from '../share';
   import '../../app.css';
   import { version } from '../../../package.json';
+
+  (function initGodLocale() {
+    const stored = appStorage.getItem(GOD_LOCALE_KEY);
+    const next = isLocale(stored) ? stored : detectLocale(typeof navigator === 'undefined' ? undefined : navigator);
+    setLocale(next);
+    if (!isLocale(stored)) appStorage.setItem(GOD_LOCALE_KEY, next);
+  })();
+
+  function setGodLocale(next: Locale): void {
+    setLocale(next);
+    appStorage.setItem(GOD_LOCALE_KEY, next);
+  }
+
 
   type Row = Record<string, any>;
   type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes';
@@ -234,6 +248,11 @@
     <form onsubmit={login}>
       <h1>Game of Dev</h1>
       <p>{t('god.login.subtitle')}</p>
+      <div class="lang-row" data-testid="god-language">
+        <span>{t('god.locale')}</span>
+        <button type="button" class="choice" class:on={getLocale() === 'th'} aria-pressed={getLocale() === 'th'} data-testid="god-lang-th" onclick={() => setGodLocale('th')}>{t('god.lang.th')}</button>
+        <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
+      </div>
       {#if notConfigured}<p class="warn">{t('god.login.notConfigured')}</p>{/if}
       <label>{t('god.login.password')}
         <input type="password" autocomplete="current-password" bind:value={password} required />
@@ -247,6 +266,10 @@
     <header>
       <b>Game of Dev</b>
       <span class="crumb">{t(`god.nav.${section}`)}</span>
+      <div class="lang-row header-lang" data-testid="god-language">
+        <button type="button" class="choice" class:on={getLocale() === 'th'} aria-pressed={getLocale() === 'th'} data-testid="god-lang-th" onclick={() => setGodLocale('th')}>{t('god.lang.th')}</button>
+        <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
+      </div>
       <button type="button" class="burger" aria-label={t('god.menu')} onclick={() => (drawer = !drawer)}>☰</button>
     </header>
     <main class="content">

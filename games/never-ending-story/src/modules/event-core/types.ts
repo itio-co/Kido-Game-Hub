@@ -1,6 +1,31 @@
 import type { Identity } from '../../lib/types';
 import type { FaceMask } from './bubbleLayout';
 
+
+export type PracticeGroup = 'all' | 'words' | 'pictures' | 'logic' | 'skill';
+export const PRACTICE_GROUPS: PracticeGroup[] = ['all', 'words', 'pictures', 'logic', 'skill'];
+
+export function practiceGroup(value: string | undefined | null): PracticeGroup {
+  switch (value) {
+    case 'คำ':
+    case 'words':
+      return 'words';
+    case 'ภาพ':
+    case 'pictures':
+      return 'pictures';
+    case 'ตรรกะ':
+    case 'logic':
+      return 'logic';
+    case 'ฝีมือ':
+    case 'skill':
+      return 'skill';
+    case 'ทั้งหมด':
+    case 'all':
+    default:
+      return 'all';
+  }
+}
+
 export type ScreenStatus = 'demo' | 'real';
 
 export type ScreenId =
@@ -155,7 +180,7 @@ export type PracticeGame = Identity & {
   game: 'cross' | 'jig' | 'slide' | 'ex' | 'stirfry' | 'piano' | 'typing' | 'typist' | 'fan' | 'photobox';
   route?: string;
   icon: string;
-  group: 'คำ' | 'ภาพ' | 'ตรรกะ' | 'ฝีมือ';
+  group: PracticeGroup;
   caseNo: string;
   future: boolean;
 };

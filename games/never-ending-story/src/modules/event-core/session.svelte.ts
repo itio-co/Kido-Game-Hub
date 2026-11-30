@@ -34,7 +34,10 @@ import type {
 } from './types';
 import type { NavContext } from '../../lib/types';
 import { replayEventRun } from './replay';
-import { t } from '../../lib/i18n';
+import { t, getLocale } from '../../lib/i18n';
+import { localizedField } from '../../lib/localized';
+import { flowDifficulty } from '../../lib/flowDifficulty';
+import { practiceGroup, type PracticeGroup } from './types';
 import {
   CASE_KEY_ID,
   CASE_PHOTO_ID,
@@ -131,7 +134,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let cleared = $state(false);
   let talkSlug = $state<string | null>(null);
   let eggReveal = $state(false);
-  let difficulty = $state('ปานกลาง');
+  let difficulty = $state('medium');
   let played = $state<string[]>([]);
   let seen = $state<string[]>([]);
   let levels = $state<FlowProgress['levels']>({ cross: [], jig: [], slide: [] });
@@ -141,7 +144,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let context = $state<NavContext>('hub');
   let lvGame = $state<PuzzleKey>('cross');
   let lvN = $state(1);
-  let category = $state('ทั้งหมด');
+  let category = $state<PracticeGroup>('all');
   let page = $state(0);
   let hints = $state(0);
   let hintTier = $state(0);
@@ -232,7 +235,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     winResult = {
       game,
       gameLabel: t(`challenge.game.${game}`),
-      difficulty: practice ? `ด่าน ${lvN}` : difficulty,
+      difficulty: practice ? t('event.practiceLevel', { n: lvN }) : t(`challenge.diff.${flowDifficulty(difficulty)}`),
       stars,
       timeMs,
       bestMs: rec.current.timeMs,
@@ -273,7 +276,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     deduced = report.deduced;
     repaired = report.violations;
     reward = saved?.reward ?? false;
-    difficulty = saved?.difficulty || 'ปานกลาง';
+    difficulty = flowDifficulty(saved?.difficulty);
     played = [...(saved?.played ?? [])];
     seen = [...(saved?.seen ?? [])];
     levels = {
@@ -352,7 +355,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   const scene = $derived(flow?.scenes.find((item) => item.screen === screen) ?? null);
   const status = $derived(registry?.screens.find((item) => item.screen === screen)?.status ?? 'demo');
-  const title = $derived(registry?.screens.find((item) => item.screen === screen)?.title ?? 'ห้องของฉัน');
+  const title = $derived(localizedField(registry?.screens.find((item) => item.screen === screen), 'title', getLocale()) || t('event.myRoom'));
 
   function persist(): void {
     onSave({
@@ -596,6 +599,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     return value;
   }
 
+  function locField(entity: unknown, field: string): string {
+    return resolveText(localizedField(entity, field, getLocale()));
+  }
+
+
   function openLines(who: string, lines: string[], index = 0): void {
     const last = index >= lines.length - 1;
     talk = {
@@ -604,7 +612,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       choices: [
         last
           ? { title: t('note.close'), run: dismissTalk }
-          : { title: 'ต่อ', run: () => openLines(who, lines, index + 1) },
+          : { title: t('event.continue'), run: () => openLines(who, lines, index + 1) },
       ],
     };
   }
@@ -781,11 +789,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'box-lock') {
       if (solved) {
-        showToast('เปิดกล่องนี้แล้ว');
+        showToast(t('event.boxOpenedAlready'));
         return;
       }
       if (!bag.includes(CASE_KEY_ID)) {
-        openLines('ย่ามะลิ', ['กล่องนี้ล็อกอยู่นะ ลองสรุปคดีบนกระดานให้ครบก่อนสิจ๊ะ']);
+        openLines(t('event.who.mali'), [t('event.boxLockedTalk')]);
         return;
       }
       hints = 0;
@@ -887,20 +895,25 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     hintTier = Math.min(hintTier + 1, 2);
     if (hintTier === 1) {
-      showToast(`คำใบ้: ลองไปดูที่ ${goal.room}`);
+      showToast(t('event.hintGoRoom', { room: locField(goal, 'room') }));
       return;
     }
-    const here = scene?.spots.find((item) => item.title.includes(goal.object) && (item.when === 'always' || item.when === slot));
+    const here = scene?.spots.find((item) => {
+      if (item.when !== 'always' && item.when !== slot) return false;
+      const titles = [localizedField(item, 'title', 'th'), localizedField(item, 'title', 'en')];
+      const objects = [localizedField(goal, 'object', 'th'), localizedField(goal, 'object', 'en')];
+      return titles.some((title) => objects.some((object) => title && object && (title.includes(object) || object.includes(title))));
+    });
     if (here && screen === goal.at) {
       hintSpot = here.id;
       window.clearTimeout(hintTimer);
       hintTimer = window.setTimeout(() => {
         hintSpot = null;
       }, 2500);
-      showToast(`คำใบ้: แตะ “${here.title}”`);
+      showToast(t('event.hintTap', { title: locField(here, 'title') }));
       return;
     }
-    showToast(`คำใบ้: ไปที่ ${goal.room} แล้วแตะ “${goal.object}”`);
+    showToast(t('event.hintGoTap', { room: locField(goal, 'room'), object: locField(goal, 'object') }));
   }
 
   function setContext(next: NavContext): void {
@@ -948,7 +961,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     row[lvN - 1] = Math.max(row[lvN - 1] ?? 0, stars);
     levels = { ...levels, [lvGame]: row };
     persist();
-    showToast(`ด่าน ${lvN} ได้ ${'⭐'.repeat(stars)} ปลดล็อกด่านถัดไป`);
+    showToast(t('event.levelStars', { n: lvN, stars: '⭐'.repeat(stars) }));
     endPractice();
     history = history.slice(0, -1);
     await go('level-map', true, false);
@@ -972,9 +985,9 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   function puzzleHint(): void {
     hints += 1;
     if (hints === 1) {
-      if (screen === 'crossword') showToast('คำใบ้: ช่องที่ต้องเติมคือข้อ 3 แนวนอน');
-      else if (screen === 'jigsaw') showToast('คำใบ้: ลากชิ้นไปวางที่ช่องของมัน');
-      else showToast('คำใบ้: บล็อก A ขวางทางกุญแจอยู่ — ลองขยับ A');
+      if (screen === 'crossword') showToast(t('event.hint.crossword'));
+      else if (screen === 'jigsaw') showToast(t('event.hint.jigsaw'));
+      else showToast(t('event.hint.slide'));
       if (screen === 'crossword') cross = { ...cross, sel: '2,2' };
       if (screen === 'jigsaw') {
         if (isJigBoard(jig)) {
@@ -1016,12 +1029,12 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   });
 
   const subtitle = $derived.by(() => {
-    if (screen === 'event-select') return 'แตะการ์ดเพื่อเริ่มเหตุการณ์';
+    if (screen === 'event-select') return t('event.tapCard');
     // comic pages: the dots in the panel's bottom bar are the page indicator (no extra pill over the caption)
     if (screen === 'cutscene' || screen === 'ending-comic') return '';
-    if (screen === 'difficulty') return 'เลือกได้ใหม่ทุกครั้งที่เริ่มคดี ไม่มีจำกัดเวลา';
+    if (screen === 'difficulty') return t('event.pickDifficultyBody');
     if (screen === 'practice') return '';
-    if (screen === 'level-map') return practice ? '' : 'ผ่านด่านเพื่อปลดล็อกด่านถัดไป';
+    if (screen === 'level-map') return practice ? '' : t('event.passToUnlock');
     if (screen === 'notebook') return t('hud.evidence', { n: countedEvidence(catalogCodes(flow), evidence).length, total: catalogCodes(flow).length || 4 });
     if (screen === 'case-board') return '';
     if (screen === 'crossword' || screen === 'jigsaw' || screen === 'slide') {
@@ -1037,7 +1050,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
           hints,
         });
       }
-      return `${flow?.games.find((item) => item.game === (screen === 'slide' ? 'slide' : 'crossword'))?.hud ?? ''} · คำใบ้ ${hints}`;
+      const hud = locField(flow?.games.find((item) => item.game === (screen === 'slide' ? 'slide' : 'crossword')), 'hud');
+      return t('event.hudHints', { hud, n: hints });
     }
     if (!scene || !flow) return '';
     if (screen === 'star-box' && solved) {
@@ -1047,10 +1061,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (solved && !poster && !caseDone && bag.includes(CASE_PHOTO_ID)) {
       return `${t('hud.takePoster')} · ${t('hud.evidence', { n: countedEvidence(catalogCodes(flow), evidence).length, total: catalogCodes(flow).length || 4 })}`;
     }
-    const slotTitle = flow.slots.find((item) => item.slot === slot)?.title ?? '';
+    const slotTitle = locField(flow.slots.find((item) => item.slot === slot), 'title');
     const clock = (scene.timed || slot !== 'now') && slotTitle ? `⏳ ${slotTitle} · ` : '';
     const found = countedEvidence(catalogCodes(flow), evidence).length;
-    const hud = scene.floors?.find((item) => item.floor === mapFloor)?.hud ?? scene.hud;
+    const floor = scene.floors?.find((item) => item.floor === mapFloor);
+    const hud = floor ? locField(floor, 'hud') : locField(scene, 'hud');
     return `${clock}${hud} · ${t('hud.evidence', { n: found, total: catalogCodes(flow).length || 4 })}`;
   });
 
@@ -1268,7 +1283,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       if (talk) { talk = null; return; }
       if (overlay) { overlay = null; return; }
       const prev = history[history.length - 1];
-      if (!prev) { showToast('อยู่หน้านี้แล้ว'); return; }
+      if (!prev) { showToast(t('event.alreadyHere')); return; }
       if (requestLeave(prev, { fromBack: true })) return;
       history = history.slice(0, -1);
       if (prev === 'player-room' || prev === 'level-map') endPractice();
@@ -1295,7 +1310,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const event = flow?.events.find((item) => item.eventId === eventId);
       if (!event) return;
       if (event.unlockAfter) {
-        showToast(cleared && event.unlockAfter === primaryEventId(flow) ? 'เร็ว ๆ นี้' : event.lockedHint ?? 'ยังล็อกอยู่');
+        showToast(cleared && event.unlockAfter === primaryEventId(flow) ? t('event.comingSoon') : locField(event, 'lockedHint') || t('event.stillLocked'));
         return;
       }
       resetEventRun();
@@ -1385,17 +1400,17 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       void go('ending-comic', true, false);
     },
     pickDifficulty(name: string) {
-      difficulty = name;
+      difficulty = flowDifficulty(name);
       context = 'event';
       practice = false;
       practiceRun = false;
       persist();
-      showToast(`ระดับ: ${name}`);
+      showToast(t('event.levelSet', { name: t(`challenge.diff.${flowDifficulty(name)}`) }));
       // Fresh event entry lands in living room; house map stays via แผนผังบ้าน.
       history = ['player-room', 'event-select'];
       void go('living-room', true, false);
     },
-    setCategory(next: string) { category = next; },
+    setCategory(next: PracticeGroup | string) { category = practiceGroup(next); },
     async openPractice(slug: string) {
       const card = flow?.practice.find((item) => item.slug === slug);
       if (!card) return;
@@ -1410,8 +1425,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       }
       if (card.future || card.game === 'ex' || card.game === 'fan' || card.game === 'photobox' || !played.includes(slug)) {
         showToast(card.future || card.caseNo === 'soon'
-          ? `เร็ว ๆ นี้ — ${card.title}`
-          : `ยังล็อก — ปลดล็อกจากคดี ${card.caseNo}`);
+          ? t('event.comingSoonDash', { title: locField(card, 'title') })
+          : t('event.lockedFromCase', { n: card.caseNo }));
         return;
       }
       seen = seen.includes(slug) ? seen : [...seen, slug];
@@ -1425,7 +1440,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const url = `${window.location.origin}${window.location.pathname}${path}`;
       try {
         await navigator.clipboard.writeText(url);
-        showToast('คัดลอกลิงก์แล้ว');
+        showToast(t('event.linkCopied'));
       } catch {
         showToast(url);
       }
@@ -1433,7 +1448,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     async openLevel(index: number) {
       const row = levels[lvGame];
       const open = index === 0 || (row[index - 1] ?? 0) > 0;
-      if (!open) { showToast('ผ่านด่านก่อนหน้าก่อนนะ'); return; }
+      if (!open) { showToast(t('event.passPrevious')); return; }
       lvN = index + 1;
       context = 'practice';
       practiceRun = true;
@@ -1453,7 +1468,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       cross = { fill, sel };
     },
     async submitCross() {
-      if (!practice && !crossCorrect(cross.fill)) { showToast('ยังไม่ครบหรือไม่ถูก — ลองคำใบ้ได้'); return; }
+      if (!practice && !crossCorrect(cross.fill)) { showToast(t('event.crossWrong')); return; }
       offerWin(async () => {
         if (practice) { await finishPracticeLevel(); return; }
         markPuzzleCleared('crossword');
@@ -1469,7 +1484,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     },
     placePiece(index: number) {
       if (jig.sel === index) jig = { ...jig, placed: [...jig.placed, index], sel: null };
-      else if (jig.sel !== null) showToast('ยังไม่ใช่ช่องนี้ ลองอีกที');
+      else if (jig.sel !== null) showToast(t('event.jigWrong'));
     },
     setJig(next: JigBoard) { jig = next; },
     async finishJigsaw() {
@@ -1498,7 +1513,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const move = stepBlock(slide, name);
       slide = cloneSlide(slide);
       if (move === 'win') await onSlideWin();
-      else if (!move) showToast('บล็อกนี้ขยับไม่ได้ตอนนี้');
+      else if (!move) showToast(t('event.slideStuck'));
     },
     puzzleHint,
     pickAnswer(index: number, value: string) {
@@ -1523,11 +1538,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const nextMarks = flow.questions.map((question, index) => {
         const rightAnswer = picks[index] === question.right;
         const rightProof = question.evidence.includes(proof[index] ?? '');
-        if (!hint && !(rightAnswer && rightProof)) hint = rightAnswer ? 'คำตอบอาจถูกแล้ว แต่หลักฐานใบนี้ยังไม่ได้บอกเรื่องนั้นนะ' : question.hint;
+        if (!hint && !(rightAnswer && rightProof)) hint = rightAnswer ? t('event.proofMismatch') : locField(question, 'hint');
         return rightAnswer && rightProof ? 1 : -1;
       });
       marks = nextMarks;
-      if (hint) openLines('ย่ามะลิ', [hint]);
+      if (hint) openLines(t('event.who.mali'), [hint]);
       else {
         deduced = true;
         if (!solved && !bag.includes(CASE_KEY_ID)) {

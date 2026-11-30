@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { CalendarEntity, CalendarThemeEntity } from '../lib/types';
   import { tick } from 'svelte';
-  import { t } from '../lib/i18n';
+  import { t, getLocale } from '../lib/i18n';
+  import { localizedField } from '../lib/localized';
   import { designForTheme, isCalendarState, isDesignLocked, themeForDesign, type CalendarState } from '../lib/calendarDecor';
 
   let {
@@ -25,7 +26,7 @@
   } = $props();
 
   const theme = $derived(calendar.themes.find((item) => item.id === themeId) ?? calendar.themes[0]);
-  const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  const weekdays = $derived([0,1,2,3,4,5,6].map((i) => t(`calendar.dow.${i}`)));
 
   const grid = $derived.by(() => {
     const [yearText, monthText] = calendar.month.split('-');
@@ -69,7 +70,8 @@
   const currentLabel = $derived.by(() => {
     if (wall === 'none') return t('calendar.downShort');
     const id = themeForDesign(calendar.themes, wall);
-    const title = calendar.themes.find((item) => item.id === id)?.title;
+    const found = calendar.themes.find((item) => item.id === id);
+    const title = found ? localizedField(found, 'title', getLocale()) : undefined;
     return title ?? '';
   });
 
@@ -99,12 +101,12 @@
 
 <div class="scrim" onclick={onClose} role="presentation">
   {#if theme}
-    <dialog class="sheet calendar-sheet" aria-label={calendar.title} open onclick={(event) => event.stopPropagation()}>
+    <dialog class="sheet calendar-sheet" aria-label={localizedField(calendar, 'title', getLocale())} open onclick={(event) => event.stopPropagation()}>
       <div class="sheet-body" data-testid="calendar-scroll" bind:this={body}>
       <div class="cal" style="background:{theme.paper};color:{theme.ink};border:4px solid {theme.frame}">
         <div class="cal-head" style="background:{theme.head}">
-          <span>{theme.art} {calendar.title}</span>
-          <small>{calendar.monthLabel}</small>
+          <span>{theme.art} {localizedField(calendar, 'title', getLocale())}</span>
+          <small>{localizedField(calendar, 'monthLabel', getLocale())}</small>
         </div>
         <div class="grid">
           {#each weekdays as name}
@@ -128,11 +130,11 @@
                 type="button"
                 onclick={() =>
                   onEntry(
-                    entry.eventRef ? `${entry.title} — ออกทางประตูเพื่อเลือกเหตุการณ์` : entry.title,
+                    entry.eventRef ? t('calendar.eventDoor', { title: localizedField(entry, 'title', getLocale()) }) : localizedField(entry, 'title', getLocale()),
                     entry.type,
                   )}
               >
-                {entry.icon} {dayLabel(entry.date)} {entry.title}
+                {entry.icon} {dayLabel(entry.date)} {localizedField(entry, 'title', getLocale())}
               </button>
             </li>
           {/each}
@@ -168,7 +170,7 @@
                     onclick={() => pick(item)}
                   >
                     <span class="swatch" style="background:{item.head};border-color:{item.frame}" aria-hidden="true">{item.art}</span>
-                    {locked(item) ? t('calendar.lockedPrefix') : ''}{item.title}
+                    {locked(item) ? t('calendar.lockedPrefix') : ''}{localizedField(item, 'title', getLocale())}
                   </button>
                 {/each}
               </div>

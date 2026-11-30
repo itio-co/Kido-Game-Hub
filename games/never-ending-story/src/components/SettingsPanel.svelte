@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t, getLocale } from '../lib/i18n';
+  import { t, getLocale, setLocale, type Locale } from '../lib/i18n';
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
@@ -9,8 +9,10 @@
   let {
     textSize,
     soundEnabled,
+    locale = getLocale(),
     onTextSize,
     onSound,
+    onLocale,
     onClose,
     onJoinRoom,
     onReplayPrologue,
@@ -20,8 +22,10 @@
   }: {
     textSize: TextSize;
     soundEnabled: boolean;
+    locale?: Locale;
     onTextSize: (size: TextSize) => void;
     onSound: (enabled: boolean) => void;
+    onLocale?: (locale: Locale) => void;
     onClose: () => void;
     onJoinRoom?: () => void;
     onReplayPrologue?: () => void;
@@ -31,11 +35,17 @@
     onGodToggle?: () => void;
   } = $props();
 
-  const sizes: { id: TextSize; label: string }[] = [
+  const sizes = $derived<{ id: TextSize; label: string }[]>([
     { id: 'sm', label: t('settings.size.sm') },
     { id: 'md', label: t('settings.size.md') },
     { id: 'lg', label: t('settings.size.lg') },
-  ];
+  ]);
+  const currentLocale = $derived(locale ?? getLocale());
+
+  function pickLocale(next: Locale): void {
+    setLocale(next);
+    onLocale?.(next);
+  }
 
   let name = $state(readPlayerId().nickname ?? '');
   let editing = $state(false);
@@ -75,7 +85,7 @@
 </script>
 
 <div class="scrim" onclick={onClose} role="presentation">
-  <dialog class="sheet" aria-label={t('settings.title')} open onclick={(event) => event.stopPropagation()}>
+  <dialog class="sheet settings-sheet" aria-label={t('settings.title')} open onclick={(event) => event.stopPropagation()}>
     <header class="head">
       <h2>{t('settings.title')}</h2>
       {#if showGod}
@@ -89,6 +99,16 @@
         >{t('god.float.toggle')}</button>
       {/if}
     </header>
+    <div class="sheet-body">
+    <section class="lang" data-testid="settings-language">
+      <div class="lang-row">
+        <p>{t('settings.language')}</p>
+        <div class="row">
+          <button type="button" class="choice" class:on={currentLocale === 'th'} aria-pressed={currentLocale === 'th'} data-testid="settings-lang-th" onclick={() => pickLocale('th')}>{t('settings.lang.th')}</button>
+          <button type="button" class="choice" class:on={currentLocale === 'en'} aria-pressed={currentLocale === 'en'} data-testid="settings-lang-en" onclick={() => pickLocale('en')}>{t('settings.lang.en')}</button>
+        </div>
+      </div>
+    </section>
 
     <section class="name" data-testid="settings-name">
       <p>{t('settings.name')}</p>
@@ -167,7 +187,10 @@
     {#if onReplayPrologue}
       <button type="button" class="toggle" data-testid="replay-prologue" onclick={onReplayPrologue}>{t('settings.replayPrologue')}</button>
     {/if}
+    </div>
+    <div class="sheet-foot">
     <button type="button" class="close" onclick={onClose}>{t('settings.close')}</button>
+    </div>
   </dialog>
 </div>
 
@@ -219,6 +242,10 @@
     font-weight: 800;
   }
   .share-priv .note { margin: 8px 0 0; }
-  /* Keep Close in document flow so it does not cover ดูเรื่องเปิดอีกครั้ง. */
-  :global(.sheet .close) { position: static; }
+  .lang { margin: 0 0 10px; }
+  .lang-row { display: flex; align-items: center; gap: 8px; }
+  .lang-row p { margin: 0; flex: 0 0 auto; }
+  .lang-row .row { margin: 0; flex: 1; }
+  /* Footer layout lives in app.css (.sheet.settings-sheet) so global .sheet .close
+     (position: sticky) cannot win on specificity/order and paint over the last controls. */
 </style>

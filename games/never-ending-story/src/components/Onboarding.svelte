@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   let {
     steps,
     index,
@@ -14,7 +15,7 @@
 </script>
 
 {#if step}
-  <section class="tutor" aria-label="บทสอน">
+  <section class="tutor" aria-label={t('onboarding.aria')}>
     <div class="steps" aria-hidden="true">
       {#each steps as _, stepIndex}
         <i class:on={stepIndex === index}></i>
@@ -22,6 +23,6 @@
     </div>
     <h2>{step.title}</h2>
     <p>{step.body}</p>
-    <button type="button" onclick={onNext}>{last ? 'เริ่มเล่น' : 'ถัดไป'}</button>
+    <button type="button" onclick={onNext}>{last ? t('onboarding.start') : t('onboarding.next')}</button>
   </section>
 {/if}

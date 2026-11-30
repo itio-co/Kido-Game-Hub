@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.5.1 |
+| เวอร์ชัน | 2.6.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -93,6 +93,7 @@ core >=0.6.39 (`i18n`, catalog กติกา, `src/lib/roles.ts`) Worker (`wor
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.6.0 | 0.7.5 | สลับภาษา ไทย / English แยกจากผู้เล่น บันทึกที่ `nesg.god.locale` แปลคำอังกฤษของแอดมินให้เป็นประโยคจริงแทนชื่อคีย์ ย้ายตารางข้อความไปที่ `locales/{th,en}.json` |
 | 2.5.1 | 0.7.2 | หน้า Modules (`GET /modules`) อ่าน `modules.json` จาก Workers Static Assets (`<base>/modules.json` ผ่าน binding `ASSETS`) ก่อน ถ้าไม่มีจึงอ่านจาก KV แบบเดิม URL สาธารณะ `/never/modules.json` ยังตอบ 404 เหมือนเดิม หน้าตาและการล็อกอินไม่เปลี่ยน |
 | 2.5.0 | 0.7.1 | แท็บสายแชร์ แสดงต้นไม้แนะนำเป็นรายการย่อหน้า ความลึก เข้าชม เล่น ผู้เล่นใหม่ เคารพการซ่อนชื่อ |
 | 2.4.0 | 0.7.0 | แท็กคะแนน: `GET /dashboard` เพิ่ม `recentWins` และคอลัมน์แท็กใน `recentRuns` `GET /players/:id` เพิ่ม `wins` และแท็กในแต่ละรอบ (`device_type`, `platform`, `display_mode`, `user_agent`, `autocomplete_used`, `assisted_inputs`) UI แสดงเป็นป้ายเล็ก ชี้ค้างดู User-Agent ฐานข้อมูลก่อน migration 007 ยังเปิดได้ (อ่านโดยไม่มีแท็ก) |

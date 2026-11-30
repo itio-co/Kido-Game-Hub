@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { mountNightstandStage, type NightstandVariant } from '../lib/nightstandStage';
 
@@ -13,7 +14,7 @@
 </script>
 
 <div class="stage">
-  <canvas bind:this={canvas} aria-label={orbit ? 'หมุนตู้ข้างเตียง' : 'ตู้ข้างเตียงสามมิติ'}></canvas>
+  <canvas bind:this={canvas} aria-label={orbit ? t('nightstand.orbit') : t('nightstand.still')}></canvas>
 </div>
 
 <style>

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { PlayerRoom } from '../lib/types';
-  import { t } from '../lib/i18n';
+  import { t, getLocale } from '../lib/i18n';
+  import { localizedField } from '../lib/localized';
   import { imageUrl } from '../lib/imageUrl.ts';
   import { containBox } from '../lib/roomFit.ts';
   import { KEEPSAKE_SHELF_ID, PHOTO_OVERLAY, isGrandpaPhoto, photoOnShelf as onShelf, type GrandpaPhotoState } from '../lib/decor';
@@ -59,16 +60,16 @@
   }
 
   function slotLabel(hotspot: (typeof room.hotspots)[number], filled: boolean): string {
-    if (!filled) return hotspot.title;
+    if (!filled) return localizedField(hotspot, 'title', getLocale());
     const value = decor[hotspot.id];
-    return isGrandpaPhoto(value) ? t('decor.photo') : (value ?? hotspot.title);
+    return isGrandpaPhoto(value) ? t('decor.photo') : (value ?? localizedField(hotspot, 'title', getLocale()));
   }
 </script>
 
 <div class="room" bind:this={frameEl}>
   <img class="room-bleed" src={backdropSrc} alt="" aria-hidden="true" draggable="false" />
   <div class="room-art" style="left:{box.left}%;top:{box.top}%;width:{box.width}%;height:{box.height}%">
-    <img class="backdrop" src={backdropSrc} alt={room.title} draggable="false" />
+    <img class="backdrop" src={backdropSrc} alt={localizedField(room, 'title', getLocale())} draggable="false" />
     {#if calendarLayer.patch}
       <img class="backdrop decor-overlay" data-layer="calendar-patch" src={decorSrc(calendarLayer.patch)} alt="" draggable="false" />
     {/if}
@@ -79,7 +80,7 @@
       <img class="backdrop decor-overlay" data-layer="grandpa-photo" src={photoOverlaySrc} alt="" draggable="false" />
     {/if}
     {#if showMarkers}
-      <button type="button" class="miss" aria-label="พื้นห้อง" onclick={() => onMiss()}></button>
+      <button type="button" class="miss" aria-label={t('room.floor')} onclick={() => onMiss()}></button>
     {/if}
     <div class="spots">
       {#if showMarkers}
@@ -93,7 +94,7 @@
             class:hint={hintId === hotspot.id}
             class:below={at.y < 12}
             style="left:{at.x}%;top:{at.y}%"
-            aria-label={hotspot.title}
+            aria-label={localizedField(hotspot, 'title', getLocale())}
             aria-pressed={selectedId === hotspot.id}
             onclick={(event) => {
               event.stopPropagation();

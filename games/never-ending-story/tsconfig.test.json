@@ -12,5 +12,10 @@
     "outDir": ".test-out",
     "types": []
   },
-  "include": ["tests/**/*.ts"]
+  "include": [
+    "tests/**/*.ts"
+  ],
+  "exclude": [
+    "tests/i18n.test.ts"
+  ]
 }

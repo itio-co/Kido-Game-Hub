@@ -1,0 +1,8 @@
+{
+  "jigsaw.board": "กระดานจิ๊กซอว์",
+  "jigsaw.hud": "จิ๊กซอว์ · {n} ชิ้น · {rotation} · คำใบ้ {hints}",
+  "jigsaw.piece": "ชิ้น {n}",
+  "jigsaw.rotation.free": "หมุนได้อิสระ",
+  "jigsaw.rotation.none": "ไม่ต้องหมุน",
+  "jigsaw.rotation.quarter": "แตะเพื่อหมุน 90°"
+}

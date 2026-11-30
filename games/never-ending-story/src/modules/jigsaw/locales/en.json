@@ -1,0 +1,8 @@
+{
+  "jigsaw.board": "Jigsaw board",
+  "jigsaw.hud": "Jigsaw · {n} pieces · {rotation} · hints {hints}",
+  "jigsaw.piece": "Piece {n}",
+  "jigsaw.rotation.free": "rotate freely",
+  "jigsaw.rotation.none": "no rotation needed",
+  "jigsaw.rotation.quarter": "tap to rotate 90°"
+}

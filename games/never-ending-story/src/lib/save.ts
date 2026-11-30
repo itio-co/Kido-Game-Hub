@@ -1,5 +1,7 @@
 import { appStorage } from './deployment';
 import type { FlowProgress, SaveV1, TextSize } from './types';
+import { flowDifficulty } from './flowDifficulty';
+import { detectLocale, isLocale, type Locale } from './i18nCore';
 import { markDirty } from './cloudSync';
 import { DEFAULT_GRANDPA_PHOTO, normalizeDecor } from './decor';
 import { DEFAULT_CALENDAR, normalizeRoomDecor } from './calendarDecor';
@@ -38,7 +40,7 @@ export function defaultFlow(): FlowProgress {
     solved: false,
     deduced: false,
     reward: false,
-    difficulty: 'ปานกลาง',
+    difficulty: 'medium',
     played: [],
     seen: [],
     levels: { cross: [], jig: [], slide: [] },
@@ -71,6 +73,10 @@ export function readSave(): SaveV1 {
     const levels = isRecord(flow.levels) ? flow.levels : {};
     const stars = (value: unknown): number[] => (Array.isArray(value) ? value.filter((item) => typeof item === 'number') : []);
     const textSize = SIZES.includes(player.textSize as TextSize) ? (player.textSize as TextSize) : 'md';
+    const storedLocale = isLocale(player.locale);
+    const locale: Locale = isLocale(player.locale) ? player.locale : detectLocale(typeof navigator === 'undefined' ? undefined : navigator);
+    const rawDifficulty = typeof flow.difficulty === 'string' ? flow.difficulty : '';
+    const difficulty = flowDifficulty(flow.difficulty);
     const rawDecor = isRecord(player.decor) ? (player.decor as Record<string, string | null>) : {};
     const decorReport = normalizeDecor(rawDecor);
     const solvedCaseIds = Array.isArray(knowledge.solvedCaseIds)
@@ -86,6 +92,7 @@ export function readSave(): SaveV1 {
         prologueSeen: player.prologueSeen === true,
         textSize,
         soundEnabled: player.soundEnabled === true,
+        locale,
         calendarTheme: typeof player.calendarTheme === 'string' ? player.calendarTheme : null,
         decor: decorReport.decor,
         room,
@@ -103,7 +110,7 @@ export function readSave(): SaveV1 {
         solved: flow.solved === true,
         deduced: flow.deduced === true,
         reward: flow.reward === true,
-        difficulty: typeof flow.difficulty === 'string' ? flow.difficulty : 'ปานกลาง',
+        difficulty,
         played: Array.isArray(flow.played) ? flow.played.filter((id) => typeof id === 'string') : [],
         seen: Array.isArray(flow.seen) ? flow.seen.filter((id) => typeof id === 'string') : [],
         levels: {
@@ -146,7 +153,7 @@ export function readSave(): SaveV1 {
           : undefined,
       },
     };
-    if (decorReport.changed) writeSave(save);
+    if (decorReport.changed || !storedLocale || rawDifficulty !== difficulty) writeSave(save);
     return save;
   } catch {
     return defaultSave();

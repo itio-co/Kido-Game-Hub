@@ -1,5 +1,17 @@
 /** Dynamic share-card PNG (1200×630) plus the SVG used as a fallback description. */
-import { displayShareName, type ShareSettingV1, type ShareStats } from './contract';
+import { displayShareName, localeOfSetting, type ShareSettingV1, type ShareStats } from './contract';
+import { addTable, emptyTables, lookup, type Locale } from '../../lib/i18nCore';
+import thShare from './locales/th.json';
+import enShare from './locales/en.json';
+
+const ogTables = emptyTables();
+addTable(ogTables, 'th', thShare);
+addTable(ogTables, 'en', enShare);
+
+function ogT(locale: Locale, key: string, vars?: Record<string, string | number>): string {
+  return lookup(ogTables, locale, key, vars);
+}
+
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
@@ -12,15 +24,17 @@ export type OgInput = {
 };
 
 export function ogTitle(input: OgInput): string {
-  return `${displayShareName(input.name, input.hideName)} ชวนมาแข่งขันนี้`;
+  const locale = localeOfSetting(input.setting);
+  return ogT(locale, 'share.og.invite', { name: displayShareName(input.name, input.hideName, locale) });
 }
 
 export function ogDescription(input: OgInput): string {
+  const locale = localeOfSetting(input.setting);
   const score = input.stats.score.toLocaleString('en-US');
   const game = input.setting.module;
-  const bits = [`${score} คะแนน`, game, input.setting.level];
+  const bits = [ogT(locale, 'share.og.score', { score }), game, input.setting.level];
   if (input.stats.wpm != null) bits.push(`${Math.round(input.stats.wpm)} WPM`);
-  return `${bits.join(' · ')} · เปิดแล้วกดร่วมแข่งขันเดียวกันได้`;
+  return ogT(locale, 'share.og.footer', { bits: bits.join(' · ') });
 }
 
 /** Tiny 5×7 glyphs for 0-9 A-Z and a few punctuation marks (bit rows, MSB left, 5 bits). */
@@ -181,7 +195,7 @@ export async function renderOgPng(input: OgInput): Promise<Uint8Array> {
   if (input.stats.accuracy != null) extras.push(`${Math.round(input.stats.accuracy)}%`);
   blitText(px, extras.join('  ·  ').replace(/·/g, '.'), 80, 400, 4, '#eaf6ff');
 
-  const rawName = displayShareName(input.name, input.hideName);
+  const rawName = displayShareName(input.name, input.hideName, localeOfSetting(input.setting));
   const ascii = /^[\x20-\x7e]+$/.test(rawName) ? rawName : 'PLAYER';
   blitText(px, ascii.slice(0, 24), 80, 470, 3, '#9ad8ea');
   blitText(px, 'PLAY THIS CHALLENGE', 80, 540, 4, '#39e0ff');
@@ -189,7 +203,7 @@ export async function renderOgPng(input: OgInput): Promise<Uint8Array> {
 }
 
 export function renderOgSvg(input: OgInput): string {
-  const name = displayShareName(input.name, input.hideName);
+  const name = displayShareName(input.name, input.hideName, localeOfSetting(input.setting));
   const score = input.stats.score.toLocaleString('en-US');
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#06212f"/><rect x="36" y="36" width="1128" height="558" fill="none" stroke="#39e0ff" stroke-width="8"/><text x="80" y="120" fill="#39e0ff" font-size="36" font-family="sans-serif">NES</text><text x="80" y="200" fill="#9ad8ea" font-size="32" font-family="sans-serif">${esc(input.setting.module)} · ${esc(input.setting.level)}</text><text x="80" y="380" fill="#ffcf4a" font-size="140" font-family="sans-serif" font-weight="700">${esc(score)}</text><text x="80" y="500" fill="#eaf6ff" font-size="36" font-family="sans-serif">${esc(name)}</text><text x="80" y="570" fill="#39e0ff" font-size="32" font-family="sans-serif">Play this Challenge</text></svg>`;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from './lib/i18n';
+  import { t, setLocale, getLocale, type Locale } from './lib/i18n';
+  import { localizedField, localizedList, localizedPair } from './lib/localized';
   import { showBagAndNotebook, showHouseMapHud } from './lib/hudIcons';
   import EditorView from './components/EditorView.svelte';
   import AssetBrowser from './components/AssetBrowser.svelte';
@@ -55,6 +56,12 @@
 
   let room = $state<PlayerRoom | null>(null);
   let save = $state<SaveV1>(readSave());
+  setLocale(save.player.locale ?? 'th');
+  $effect(() => {
+    const _ = getLocale();
+    document.documentElement.lang = _;
+    document.title = t('app.title');
+  });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
   let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room'>(null);
@@ -199,7 +206,7 @@
       void session.back();
       return;
     }
-    if (room) showToast(room.hud.hereToast);
+    if (room) showToast(localizedField(room.hud, 'hereToast', getLocale()));
   }
 
   function onHint(): void {
@@ -211,7 +218,8 @@
     hintTier = hintTier >= 2 ? 1 : hintTier + 1;
     save.knowledge.exploreHints += 1;
     commit();
-    const line = room.hud.hintLines[hintTier - 1] ?? room.hud.hintLines[0];
+    const lines = localizedList(room.hud, 'hintLines', getLocale());
+    const line = lines[hintTier - 1] ?? lines[0];
     showToast(line);
     window.clearTimeout(hintTimer);
     if (hintTier === 2) {
@@ -232,7 +240,13 @@
   function setSound(enabled: boolean): void {
     save.player.soundEnabled = enabled;
     commit();
-    showToast(enabled ? 'เปิดเสียงแล้ว ยังไม่มีเสียงในหน้านี้' : 'ปิดเสียงแล้ว');
+    showToast(enabled ? t('app.sound.enabled') : t('app.sound.disabled'));
+  }
+
+  function setPlayerLocale(next: Locale): void {
+    setLocale(next);
+    save.player.locale = next;
+    commit();
   }
 
   function setTheme(id: string): void {
@@ -311,7 +325,7 @@
     if (placed) return placed;
     if (session.reward && decorHotspot.id === KEEPSAKE_SHELF_ID) return t('decor.ready');
     if (session.reward) return t('decor.shelfOnly');
-    return decorHotspot.emptyHint;
+    return localizedField(decorHotspot, 'emptyHint', getLocale());
   }
 
   function decorActionLabel(): string {
@@ -401,7 +415,7 @@
         if (!ac.signal.aborted) room = loaded;
       })
       .catch((reason: unknown) => {
-        if (!ac.signal.aborted) error = reason instanceof Error ? reason.message : 'เปิดห้องไม่ได้';
+        if (!ac.signal.aborted) error = reason instanceof Error ? reason.message : t('app.roomOpenFailed');
       });
     const onHash = () => {
       route = window.location.hash;
@@ -427,7 +441,7 @@
         }
       })
       .catch((reason: unknown) => {
-        if (!ac.signal.aborted) showToast(reason instanceof Error ? reason.message : 'เปิดหน้าจอไม่ได้');
+        if (!ac.signal.aborted) showToast(reason instanceof Error ? reason.message : t('app.screenOpenFailed'));
       });
     return () => {
       ac.abort();
@@ -467,7 +481,7 @@
   {:else if error}
     <p class="error">{error}</p>
   {:else if !room}
-    <p class="status">กำลังเปิดห้อง…</p>
+    <p class="status">{t('app.roomOpening')}</p>
   {:else if showcasing}
     <ShowcaseView {room} />
   {:else if challenge}
@@ -524,7 +538,7 @@
         <FlowView {session} />
       {/if}
       {#if placingPhoto}
-        <div class="placement-layer" data-testid="photo-placement" data-item={GRANDPA_PHOTO_SLUG} aria-label={albumPhotoItem ? itemCopy(albumPhotoItem).title : t('photo.title')}>
+        <div class="placement-layer" data-testid="photo-placement" data-item={GRANDPA_PHOTO_SLUG} aria-label={albumPhotoItem ? itemCopy(albumPhotoItem, getLocale()).title : t('photo.title')}>
           <ComicPanel
             image="photo-placement.jpg"
             lines={[]}
@@ -543,9 +557,9 @@
     </div>
 
     <Hud
-      title={session.screen === 'player-room' ? room.title : session.title}
-      hintLabel={room.hud.hintLabel}
-      settingsLabel={room.hud.settingsLabel}
+      title={session.screen === 'player-room' ? localizedField(room, 'title', getLocale()) : session.title}
+      hintLabel={localizedField(room.hud, 'hintLabel', getLocale())}
+      settingsLabel={localizedField(room.hud, 'settingsLabel', getLocale())}
       showHint={!placingPhoto && !['event-select', 'cutscene', 'ending-comic', 'difficulty', 'practice', 'level-map', 'crossword', 'jigsaw', 'slide'].includes(session.screen)}
       onHint={onHint}
       onSettings={() => { void openSettings(); }}
@@ -554,7 +568,7 @@
       <p class="flow-sub">{session.subtitle}</p>
     {/if}
 
-    <button type="button" class="back" aria-label={room.hud.backLabel} onclick={onBack}>
+    <button type="button" class="back" aria-label={localizedField(room.hud, 'backLabel', getLocale())} onclick={onBack}>
       <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
         <path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
@@ -654,8 +668,10 @@
       <SettingsPanel
         textSize={save.player.textSize}
         soundEnabled={save.player.soundEnabled}
+        locale={save.player.locale ?? getLocale()}
         onTextSize={setTextSize}
         onSound={setSound}
+        onLocale={setPlayerLocale}
         onClose={() => (overlay = null)}
         onJoinRoom={() => (overlay = 'join-room')}
         onReplayPrologue={() => { overlay = null; prologueKey += 1; showPrologue = true; }}
@@ -688,14 +704,14 @@
       />
     {:else if overlay === 'photo' && decorHotspot && session.screen === 'player-room'}
       <PhotoPanel
-        title={decorHotspot.title}
+        title={localizedField(decorHotspot, 'title', getLocale())}
         photoState={save.player.room.grandpaPhoto}
         onState={setGrandpaPhoto}
         onClose={() => (overlay = null)}
       />
     {:else if overlay === 'decor' && decorHotspot}
       <Sheet
-        title={decorHotspot.title}
+        title={localizedField(decorHotspot, 'title', getLocale())}
         body={decorBody()}
         actionLabel={decorActionLabel()}
         onAction={placeReward}
@@ -704,7 +720,7 @@
     {/if}
 
     {#if showTutor && session.screen === 'player-room' && !overlay && !showPrologue}
-      <Onboarding steps={room.onboarding} index={tutorIndex} onNext={finishTutor} />
+      <Onboarding steps={room.onboarding.map((step) => localizedPair(step, getLocale()))} index={tutorIndex} onNext={finishTutor} />
     {/if}
 
     {#if showPrologue && session.screen === 'player-room'}
