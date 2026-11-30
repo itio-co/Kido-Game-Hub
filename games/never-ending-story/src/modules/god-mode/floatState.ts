@@ -107,6 +107,18 @@ export function leftoverMenuClick(openedByThisGesture: boolean, itemSawPointerDo
   return openedByThisGesture === true && itemSawPointerDown !== true;
 }
 
+/**
+ * Cancel the browser default for a GOD-bubble gesture so a downward drag
+ * cannot pull-to-refresh, scroll the page, or start a back/forward swipe.
+ * Call this from non-passive `touchstart` / `touchmove` as well as pointer
+ * events: Android Chrome still starts its own refresh if `touchmove` is left
+ * cancelable.
+ */
+export function guardFloatGesture(event: { preventDefault(): void; stopPropagation(): void; cancelable?: boolean }): void {
+  event.stopPropagation();
+  if (event.cancelable !== false) event.preventDefault();
+}
+
 /** Gap between the bubble and the menu when the menu sits on a preferred side. */
 export const GOD_MENU_GAP_PX = 6;
 

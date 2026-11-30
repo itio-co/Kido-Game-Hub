@@ -8,7 +8,7 @@
   import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
   import type { Role } from '../../lib/roles';
-  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
+  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
 
   let {
@@ -46,6 +46,7 @@
   let suppressItemClick = false;
 
   let menuEl = $state<HTMLDivElement>();
+  let bubbleEl = $state<HTMLButtonElement>();
   let menuBox = $state<{ left: number; top: number; maxHeight?: number } | null>(null);
 
   function readSafeAreaInsets(from: HTMLElement): { top: number; right: number; bottom: number; left: number } {
@@ -159,6 +160,7 @@
   }
 
   function onDown(event: PointerEvent): void {
+    guardFloatGesture(event);
     dragging = true;
     moved = false;
     startX = event.clientX;
@@ -170,10 +172,12 @@
 
   function onMove(event: PointerEvent): void {
     if (!dragging) return;
+    guardFloatGesture(event);
     point(event);
   }
 
-  function onUp(): void {
+  function onUp(event?: PointerEvent): void {
+    if (event) guardFloatGesture(event);
     if (!dragging) return;
     dragging = false;
     onPrefs({ on: true, x, y });
@@ -186,6 +190,26 @@
   function onMenuPointerDown(): void {
     suppressItemClick = false;
   }
+
+  // Android Chrome starts pull-to-refresh on a (passive) touchmove even when
+  // the bubble has touch-action: none and pointer capture. These listeners
+  // must be non-passive so preventDefault can cancel that gesture, and a
+  // horizontal drag must not start a back/forward swipe.
+  $effect(() => {
+    const el = bubbleEl;
+    if (!el) return;
+    const onTouch = (event: TouchEvent) => {
+      if (event.touches.length > 1) return;
+      guardFloatGesture(event);
+    };
+    el.addEventListener('touchstart', onTouch, { passive: false });
+    el.addEventListener('touchmove', onTouch, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', onTouch);
+      el.removeEventListener('touchmove', onTouch);
+    };
+  });
+
 
   function choose(action: () => void): (event: MouseEvent) => void {
     return (event: MouseEvent) => {
@@ -254,7 +278,7 @@
   }
 </script>
 
-<div class="god-float" class:capturing data-wish-skip bind:this={root} style="left:{x * 100}%;top:{y * 100}%">
+<div class="god-float" class:capturing data-wish-skip data-no-pull bind:this={root} style="left:{x * 100}%;top:{y * 100}%">
   {#if menu}
     <div
       class="menu"
@@ -275,6 +299,8 @@
     type="button"
     class="bubble"
     data-testid="god-float"
+    data-no-pull
+    bind:this={bubbleEl}
     aria-label={t('god.float.icon')}
     aria-expanded={menu}
     onpointerdown={onDown}
@@ -344,6 +370,7 @@
     letter-spacing: 0.04em;
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
     touch-action: none;
+    overscroll-behavior: none;
     cursor: grab;
   }
   .menu {

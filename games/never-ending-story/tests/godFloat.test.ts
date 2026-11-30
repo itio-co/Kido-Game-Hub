@@ -1,4 +1,4 @@
-import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
+import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, guardFloatGesture, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
 import { inspectDocument, inspectText, redact } from '../src/modules/god-mode/inspect.ts';
 
 declare const process: { exitCode?: number };
@@ -201,6 +201,25 @@ test('a menu taller than the allowed band is clamped and reports maxHeight', () 
   ok(placed.y === allowedTop, String(placed.y));
   ok(placed.y + placed.maxHeight <= allowedBottom + 1e-9, 'clamped height');
   ok(placed.fits === false, 'natural size does not fit');
+});
+
+
+test('a bubble gesture cancels the browser default so it cannot pull-to-refresh or swipe back', () => {
+  const calls: string[] = [];
+  const event = {
+    cancelable: true,
+    preventDefault() { calls.push('prevent'); },
+    stopPropagation() { calls.push('stop'); },
+  };
+  guardFloatGesture(event);
+  ok(calls[0] === 'stop' && calls[1] === 'prevent', calls.join(','));
+  const locked = {
+    cancelable: false,
+    preventDefault() { calls.push('prevent-locked'); },
+    stopPropagation() { calls.push('stop-locked'); },
+  };
+  guardFloatGesture(locked);
+  ok(calls.includes('stop-locked') && !calls.includes('prevent-locked'), 'uncancelable events are not forced');
 });
 
 test('a leftover click from the same tap does not activate a menu item', () => {

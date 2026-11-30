@@ -36,3 +36,12 @@ const bag = read('src/modules/item-box/ItemBox.svelte');
 assert.match(bag, /overscroll-behavior-y:\s*contain/, 'bag/item-box list still scrolls locally');
 
 console.log('ok overscroll: pull-to-refresh outside gameplay only; god admin off; inner lists contain');
+
+const godFloat = read('src/modules/god-mode/GodFloat.svelte');
+assert.match(godFloat, /class="bubble"[\s\S]*touch-action:\s*none/, 'GOD bubble disables browser pan');
+assert.match(godFloat, /data-no-pull/, 'GOD bubble is excluded from the built-in pull-to-refresh');
+assert.match(godFloat, /passive:\s*false/, 'touch listeners are non-passive so preventDefault can run');
+assert.match(godFloat, /guardFloatGesture/, 'bubble drag cancels the browser default');
+assert.match(godFloat, /setPointerCapture/, 'bubble drag captures the pointer');
+
+console.log('ok overscroll: GOD bubble drag does not leak to pull-to-refresh');
