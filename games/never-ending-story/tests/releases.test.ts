@@ -40,9 +40,9 @@ test('catalog entries have the required fields and official URLs', () => {
   }
 });
 
-test('listReleases is newest-first and includes 0.7.7 first', () => {
+test('listReleases is newest-first and includes 0.7.7', () => {
   const list = listReleases();
-  ok(list[0]?.version === '0.7.7', `newest is ${list[0]?.version}`);
+  ok(list.some((r) => r.version === '0.7.7'), `0.7.7 missing; newest is ${list[0]?.version}`);
   for (let i = 1; i < list.length; i++) {
     const prev = list[i - 1].version.split('.').map(Number);
     const cur = list[i].version.split('.').map(Number);

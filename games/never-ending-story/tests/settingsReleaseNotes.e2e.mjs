@@ -19,9 +19,11 @@ const version = JSON.parse(
 ).version;
 // Newest catalog entry (the ship step upserts the new version via nes-release-notes.py --update-releases).
 const cmp = (a, b) => b.split('.').map(Number).reduce((d, n, i) => d || n - Number(a.split('.')[i]), 0);
-const newest = JSON.parse(
+const newestEntry = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/data/releases.json'), 'utf8'),
-).releases.map((r) => r.version).sort(cmp)[0];
+).releases.sort((a, b) => cmp(a.version, b.version))[0];
+const newest = newestEntry.version;
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const playerSave = JSON.stringify({
   version: 1,
@@ -105,7 +107,7 @@ await panel.waitFor({ state: 'visible' });
 assert.equal(await panel.locator('h2').innerText(), 'บันทึกการปล่อย');
 const first = page.locator('[data-testid="release-notes-item"]').first();
 assert.equal(await first.getAttribute('data-version'), newest);
-assert.match(await first.innerText(), /ให้แอปที่ติดตั้งแล้วหมุนจอตามเครื่องได้/);
+assert.match(await first.innerText(), new RegExp(esc(newestEntry.title.th)));
 const hrefs = await page.locator('[data-testid="release-notes-github"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
 assert.ok(hrefs.length > 0 && hrefs.every((h) => h && h.startsWith('https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v')));
 assert.equal(hrefs[0], `https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v${newest}`);
@@ -122,7 +124,7 @@ assert.equal((await page.locator('[data-testid="settings-version"]').innerText()
 await page.locator('[data-testid="settings-version"]').click();
 await page.waitForSelector('[data-testid="release-notes-panel"]');
 assert.equal(await page.locator('[data-testid="release-notes-panel"] h2').innerText(), 'Release notes');
-assert.match(await first.innerText(), /Let the installed PWA rotate with the phone/);
+assert.match(await first.innerText(), new RegExp(esc(newestEntry.title.en)));
 await page.screenshot({ path: join(SHOTS, 'panel-en.png'), type: 'png' });
 await page.locator('[data-testid="release-notes-close"]').click();
 await page.waitForSelector('[data-testid="settings-version"]');
