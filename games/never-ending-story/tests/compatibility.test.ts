@@ -10,6 +10,9 @@ import {
   resolveProfile,
   tryLockOrientation,
   tryUnlockOrientation,
+  displayModeOf,
+  shouldApplyOrientationLock,
+  createOrientationLockSession,
   type CompatEnv,
   type CompatibilityProfile,
 } from '../src/modules/minigame-core/compatibility.ts';
@@ -133,6 +136,11 @@ await test('defineMinigame registers the profile for the host to look up', () =>
   ok(Object.keys(profileFor('no-such-game')).length === 0, 'missing is empty');
 });
 
+await test('scene portrait profile keeps the overlay but does not request a lock', () => {
+  ok(resolveProfile(SCENE_PORTRAIT_PROFILE).orientation === 'portrait', 'portrait need');
+  ok(resolveProfile(SCENE_PORTRAIT_PROFILE).orientationLock === false, 'no portrait lock');
+});
+
 await test('tryLockOrientation swallows missing API and rejections', async () => {
   ok((await tryLockOrientation('landscape', null)) === false, 'no api');
   ok((await tryLockOrientation('landscape', {})) === false, 'no lock fn');
@@ -143,6 +151,74 @@ await test('tryLockOrientation swallows missing API and rejections', async () =>
   tryUnlockOrientation({ unlock: () => { called = 'unlocked'; } });
   ok(called === 'unlocked', 'unlock');
   tryUnlockOrientation({ unlock: () => { throw new Error('no'); } }); // must not throw
+});
+
+await test('displayModeOf reads standalone, fullscreen, and browser', () => {
+  ok(displayModeOf({ standalone: true }) === 'standalone', 'ios standalone');
+  ok(displayModeOf({ matchMedia: (q) => ({ matches: q === '(display-mode: fullscreen)' }) }) === 'fullscreen', 'fullscreen');
+  ok(displayModeOf({ matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' }) }) === 'standalone', 'standalone mq');
+  ok(displayModeOf({ matchMedia: (q) => ({ matches: q === '(display-mode: minimal-ui)' }) }) === 'standalone', 'minimal-ui');
+  ok(displayModeOf({ matchMedia: () => ({ matches: false }) }) === 'browser', 'browser');
+});
+
+await test('shouldApplyOrientationLock skips portrait in standalone and fullscreen only', () => {
+  ok(shouldApplyOrientationLock('any', 'standalone') === false, 'any');
+  ok(shouldApplyOrientationLock('portrait', 'standalone') === false, 'no portrait lock in standalone');
+  ok(shouldApplyOrientationLock('portrait', 'fullscreen') === false, 'no portrait lock in fullscreen');
+  ok(shouldApplyOrientationLock('portrait', 'browser') === true, 'portrait lock allowed in a tab (API usually rejects)');
+  ok(shouldApplyOrientationLock('landscape', 'standalone') === true, 'piano may lock landscape in the PWA');
+  ok(shouldApplyOrientationLock('landscape', 'browser') === true, 'landscape in tab');
+});
+
+await test('orientation lock session skips portrait in standalone and unlocks on release', async () => {
+  const calls: string[] = [];
+  const api = {
+    lock: async (type: string) => { calls.push(`lock:${type}`); },
+    unlock: () => { calls.push('unlock'); },
+  };
+  const portrait = createOrientationLockSession(api);
+  ok((await portrait.tryLock('portrait', 'standalone')) === false, 'standalone portrait skipped');
+  ok((await portrait.tryLock('portrait', 'fullscreen')) === false, 'fullscreen portrait skipped');
+  ok(calls.length === 0, `no lock() for portrait in PWA, got ${calls.join(',')}`);
+  portrait.release();
+  ok(calls.length === 0, 'release without a held lock does not unlock');
+
+  const browserPortrait = createOrientationLockSession(api);
+  ok((await browserPortrait.tryLock('portrait', 'browser')) === true, 'tab portrait may lock');
+  ok(calls.join(',') === 'lock:portrait', 'portrait lock in tab');
+  browserPortrait.release();
+  ok(calls.join(',') === 'lock:portrait,unlock', 'unlock on leave');
+});
+
+await test('landscape lock is released when leaving, including a late lock after unmount', async () => {
+  const calls: string[] = [];
+  const immediate = {
+    lock: async (type: string) => { calls.push(`lock:${type}`); },
+    unlock: () => { calls.push('unlock'); },
+  };
+  const session = createOrientationLockSession(immediate);
+  ok((await session.tryLock('landscape', 'standalone')) === true, 'piano landscape lock');
+  ok(session.held, 'held after lock');
+  session.release();
+  ok(calls.join(',') === 'lock:landscape,unlock', 'unlock when leaving a landscape screen');
+  ok(!session.held, 'not held after release');
+
+  let releaseLock: (() => void) | undefined;
+  const deferred = {
+    lock: (type: string) => new Promise<void>((resolve) => {
+      calls.push(`lock:${type}`);
+      releaseLock = resolve;
+    }),
+    unlock: () => { calls.push('unlock'); },
+  };
+  const late = createOrientationLockSession(deferred);
+  const pending = late.tryLock('landscape', 'standalone');
+  late.release();
+  ok(typeof releaseLock === 'function', 'lock started');
+  releaseLock?.();
+  ok((await pending) === false, 'late lock after leave is not kept');
+  ok(calls.filter((c) => c === 'unlock').length === 2, `late lock is unlocked, got ${calls.join(',')}`);
+  ok(!late.held, 'late session not held');
 });
 
 if (failed) {

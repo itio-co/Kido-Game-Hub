@@ -52,6 +52,9 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/sw.js')) return;
   if (url.pathname.includes('/api/')) return; // live API, never cached
   const file = url.pathname.split('/').pop() || '';
+  // Web app manifest: never intercept. Chrome's WebAPK updater fetches this URL
+  // and must see live trigger fields (including orientation), not a stale cache.
+  if (file === 'manifest.webmanifest' || file.endsWith('.webmanifest')) return;
   // Admin page + module registry: always network, never cached.
   if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) return;
   // LINE login return carries a one-time ?code=: network only, never stored in the cache.
@@ -108,7 +111,11 @@ async function fromCacheOrNetwork(request) {
 }
 
 export async function generatePrecache(outDir) {
-  const files = (await walk(outDir)).filter((file) => path.basename(file) !== 'sw.js' && path.basename(file) !== 'god.html' && path.basename(file) !== 'modules.json').sort();
+  const files = (await walk(outDir)).filter((file) => {
+    const base = path.basename(file);
+    // Exclude the web manifest so Chrome's WebAPK update is never served from the SW cache.
+    return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
+  }).sort();
   const hash = createHash('sha256');
   const urls = [];
   for (const file of files) {

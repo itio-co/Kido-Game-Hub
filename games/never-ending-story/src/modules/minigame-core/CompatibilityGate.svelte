@@ -13,8 +13,8 @@
     orientationOf,
     primaryIssue,
     resolveProfile,
-    tryLockOrientation,
-    tryUnlockOrientation,
+    createOrientationLockSession,
+    currentDisplayMode,
     type CompatEnv,
     type CompatibilityIssue,
     type CompatibilityProfile,
@@ -34,7 +34,7 @@
   } = $props();
 
   let scrim = $state<HTMLDivElement | undefined>(undefined);
-  let locked = false;
+  const orientationLock = createOrientationLockSession();
   /** Once set, an orientation mismatch stays dismissed until the required orientation is met or this session ends. */
   let bypassOrientation = $state(false);
   const resolved = $derived(resolveProfile(profile));
@@ -66,7 +66,7 @@
   async function tryLock(): Promise<void> {
     if (!resolved.orientationLock || resolved.orientation === 'any') return;
     if (!orientationAppliesTo(currentTags().device_type)) return;
-    locked = (await tryLockOrientation(resolved.orientation)) || locked;
+    await orientationLock.tryLock(resolved.orientation, currentDisplayMode());
   }
 
   function continueAnyway(event?: Event): void {
@@ -95,7 +95,7 @@
   });
 
   onDestroy(() => {
-    if (locked) tryUnlockOrientation();
+    orientationLock.release();
     apply(null);
   });
 

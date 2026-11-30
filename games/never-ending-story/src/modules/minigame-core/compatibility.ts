@@ -18,6 +18,8 @@ export type CompatibilityProfile = {
    * Defaults to true when `orientation` is `landscape` or `portrait`.
    * Enforced on mobile phones only (not tablet or desktop). The lock only works
    * in a PWA / fullscreen document; iOS does not support it and falls back to the overlay.
+   * Portrait lock is never applied in standalone/fullscreen even when this is true
+   * (`shouldApplyOrientationLock`), because a successful lock sticks and blocks rotation.
    */
   orientationLock?: boolean;
   /** If set, only these device classes may play. Uses the same classes as score tags (`web` = desktop/browser). */
@@ -53,10 +55,14 @@ export type CompatibilityIssue =
   | { kind: 'device'; need: DeviceType[]; actual: DeviceType }
   | { kind: 'input'; need: InputNeed[]; missing: InputNeed[] };
 
-/** Portrait-first story scenes (hub, events, practice menu, leaderboard). Enforced on mobile only. */
+/** Portrait-first story scenes (hub, events, practice menu, leaderboard). Enforced on mobile only.
+ *  `orientationLock` is off: in an installed PWA `lock('portrait')` succeeds on Android and
+ *  then the OS will not rotate, so the player can never reach landscape or the Continue gate.
+ *  The overlay still asks the player to rotate, with Continue as an escape.
+ */
 export const SCENE_PORTRAIT_PROFILE: CompatibilityProfile = {
   orientation: 'portrait',
-  orientationLock: true,
+  orientationLock: false,
 };
 
 /** Orientation gates and locks apply to phones, not tablets or desktop. */
@@ -120,10 +126,88 @@ export function isCompatible(profile: CompatibilityProfile | null | undefined, e
   return primaryIssue(profile, env) === null;
 }
 
+export type DisplayMode = 'standalone' | 'fullscreen' | 'browser';
+
+export type DisplayModeEnv = {
+  /** iOS Safari `navigator.standalone`. */
+  standalone?: boolean;
+  matchMedia?: ((query: string) => { matches: boolean } | null | undefined) | null;
+};
+
+export function displayModeOf(env: DisplayModeEnv): DisplayMode {
+  if (env.standalone === true) return 'standalone';
+  const mq = (query: string): boolean => {
+    try {
+      return env.matchMedia?.(query)?.matches === true;
+    } catch {
+      return false;
+    }
+  };
+  if (mq('(display-mode: fullscreen)')) return 'fullscreen';
+  if (mq('(display-mode: standalone)') || mq('(display-mode: minimal-ui)')) return 'standalone';
+  return 'browser';
+}
+
+export function currentDisplayMode(): DisplayMode {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'browser';
+  const nav = navigator as Navigator & { standalone?: boolean };
+  return displayModeOf({
+    standalone: nav.standalone === true,
+    matchMedia: (query) => window.matchMedia?.(query),
+  });
+}
+
+/**
+ * Whether to call `screen.orientation.lock`.
+ * Portrait lock is skipped in standalone/fullscreen/minimal-ui: on Android it succeeds
+ * and then sticks, so the installed PWA can no longer rotate (browser tabs reject the lock).
+ * Landscape lock (piano) is still allowed and must be released on leave.
+ */
+export function shouldApplyOrientationLock(orientation: OrientationNeed, displayMode: DisplayMode): boolean {
+  if (orientation === 'any') return false;
+  if (orientation === 'portrait' && displayMode !== 'browser') return false;
+  return true;
+}
+
 export type OrientationLockApi = {
   lock?: (type: string) => Promise<void>;
   unlock?: () => void;
 };
+
+export type OrientationLockSession = {
+  tryLock: (orientation: Exclude<OrientationNeed, 'any'>, displayMode: DisplayMode) => Promise<boolean>;
+  release: () => void;
+  readonly held: boolean;
+};
+
+/** Track a best-effort orientation lock and always release it, including a lock that resolves after leave. */
+export function createOrientationLockSession(api?: OrientationLockApi | null): OrientationLockSession {
+  let held = false;
+  let closed = false;
+  return {
+    async tryLock(orientation, displayMode) {
+      if (closed) return false;
+      if (!shouldApplyOrientationLock(orientation, displayMode)) return false;
+      const ok = await tryLockOrientation(orientation, api);
+      if (closed) {
+        if (ok) tryUnlockOrientation(api);
+        return false;
+      }
+      if (ok) held = true;
+      return ok;
+    },
+    release() {
+      closed = true;
+      if (held) {
+        tryUnlockOrientation(api);
+        held = false;
+      }
+    },
+    get held() {
+      return held;
+    },
+  };
+}
 
 export function screenOrientation(): OrientationLockApi | null {
   const orient = (window.screen as Screen & { orientation?: OrientationLockApi }).orientation;
