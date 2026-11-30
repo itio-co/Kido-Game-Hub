@@ -177,6 +177,7 @@ async function orientationCalls(page) {
   assert.equal(await overlay.getAttribute('data-need'), 'portrait');
   const calls = await orientationCalls(page);
   assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, `no portrait lock in standalone, got ${JSON.stringify(calls)}`);
+  assert.ok(calls.some((c) => c.op === 'lock' && c.type === 'any'), `hub locks any so a stale WebAPK portrait default cannot pin the window, got ${JSON.stringify(calls)}`);
   await shot(page, '8-standalone-hub-no-portrait-lock.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
@@ -195,16 +196,12 @@ async function orientationCalls(page) {
   await page.waitForSelector('[data-testid="piano"]', { state: 'detached', timeout: 8000 });
   await page.waitForTimeout(400);
   calls = await orientationCalls(page);
-  assert.ok(calls.some((c) => c.op === 'unlock'), `unlock called when leaving piano, got ${JSON.stringify(calls)}`);
-  const lastLock = [...calls].reverse().find((c) => c.op === 'lock');
-  const lastUnlockIdx = calls.map((c) => c.op).lastIndexOf('unlock');
   const lastLandscapeIdx = calls.findIndex((c) => c.op === 'lock' && c.type === 'landscape');
-  assert.ok(lastUnlockIdx > lastLandscapeIdx, 'unlock happens after the landscape lock');
-  // Back on the hub in landscape: overlay may show, but still no portrait lock.
+  const lastAnyAfter = calls.findIndex((c, i) => i > lastLandscapeIdx && c.op === 'lock' && c.type === 'any');
+  assert.ok(lastAnyAfter > lastLandscapeIdx, `leaving piano locks any (not unlock, which would restore a stale portrait WebAPK), got ${JSON.stringify(calls)}`);
   assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, 'hub after piano still does not lock portrait');
   await shot(page, '8c-standalone-piano-exit-unlock.png');
   assert.deepEqual(errors, [], 'no page errors');
-  void lastLock;
   await ctx.close();
 }
 

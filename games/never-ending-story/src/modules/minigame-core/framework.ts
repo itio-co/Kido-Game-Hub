@@ -29,6 +29,7 @@ export {
   currentDisplayMode,
   shouldApplyOrientationLock,
   createOrientationLockSession,
+  restoreFreeOrientation,
   tryLockOrientation,
   tryUnlockOrientation,
   type DisplayMode,

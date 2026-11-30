@@ -176,30 +176,62 @@ export type OrientationLockApi = {
 
 export type OrientationLockSession = {
   tryLock: (orientation: Exclude<OrientationNeed, 'any'>, displayMode: DisplayMode) => Promise<boolean>;
+  /** In an installed PWA, lock `any` so a stale WebAPK `portrait` default does not pin the window. */
+  ensureFree: (displayMode: DisplayMode) => Promise<boolean>;
   release: () => void;
   readonly held: boolean;
 };
+
+/**
+ * Return the window to free rotation.
+ * `unlock()` restores the manifest default, so a stale Android WebAPK that still has
+ * `orientation: "portrait"` would pin the PWA again. In standalone/fullscreen we lock
+ * `any` instead; in a browser tab we unlock (lock usually already failed there).
+ */
+export async function restoreFreeOrientation(
+  displayMode: DisplayMode,
+  api?: OrientationLockApi | null,
+): Promise<boolean> {
+  if (displayMode !== 'browser') return tryLockOrientation('any', api);
+  tryUnlockOrientation(api);
+  return false;
+}
 
 /** Track a best-effort orientation lock and always release it, including a lock that resolves after leave. */
 export function createOrientationLockSession(api?: OrientationLockApi | null): OrientationLockSession {
   let held = false;
   let closed = false;
+  let mode: DisplayMode = 'browser';
   return {
     async tryLock(orientation, displayMode) {
       if (closed) return false;
+      mode = displayMode;
       if (!shouldApplyOrientationLock(orientation, displayMode)) return false;
       const ok = await tryLockOrientation(orientation, api);
       if (closed) {
-        if (ok) tryUnlockOrientation(api);
+        if (ok) void restoreFreeOrientation(mode, api);
         return false;
       }
       if (ok) held = true;
       return ok;
     },
+    async ensureFree(displayMode) {
+      if (closed) return false;
+      mode = displayMode;
+      if (displayMode === 'browser') return false;
+      const ok = await tryLockOrientation('any', api);
+      if (closed) {
+        if (ok) void restoreFreeOrientation(mode, api);
+        return false;
+      }
+      return ok;
+    },
     release() {
       closed = true;
+      // Only restore when we held a constrained lock. A scene gate that only called
+      // ensureFree must not race a following landscape lock by issuing another lock('any').
       if (held) {
-        tryUnlockOrientation(api);
+        void restoreFreeOrientation(mode, api);
         held = false;
       }
     },
@@ -216,7 +248,7 @@ export function screenOrientation(): OrientationLockApi | null {
 
 /** Best-effort lock. Returns true only when the API accepted the call. iOS and insecure contexts reject. */
 export async function tryLockOrientation(
-  orientation: Exclude<OrientationNeed, 'any'>,
+  orientation: OrientationNeed,
   api?: OrientationLockApi | null,
 ): Promise<boolean> {
   const lock = api ?? (typeof window === 'undefined' ? null : screenOrientation());

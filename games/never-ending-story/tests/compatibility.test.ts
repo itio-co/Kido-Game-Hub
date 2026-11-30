@@ -13,6 +13,7 @@ import {
   displayModeOf,
   shouldApplyOrientationLock,
   createOrientationLockSession,
+  restoreFreeOrientation,
   type CompatEnv,
   type CompatibilityProfile,
 } from '../src/modules/minigame-core/compatibility.ts';
@@ -170,7 +171,19 @@ await test('shouldApplyOrientationLock skips portrait in standalone and fullscre
   ok(shouldApplyOrientationLock('landscape', 'browser') === true, 'landscape in tab');
 });
 
-await test('orientation lock session skips portrait in standalone and unlocks on release', async () => {
+await test('restoreFreeOrientation locks any in a PWA and unlocks in a tab', async () => {
+  const calls: string[] = [];
+  const api = {
+    lock: async (type: string) => { calls.push(`lock:${type}`); },
+    unlock: () => { calls.push('unlock'); },
+  };
+  ok((await restoreFreeOrientation('standalone', api)) === true, 'standalone');
+  ok((await restoreFreeOrientation('fullscreen', api)) === true, 'fullscreen');
+  ok((await restoreFreeOrientation('browser', api)) === false, 'tab does not lock any');
+  ok(calls.join(',') === 'lock:any,lock:any,unlock', `got ${calls.join(',')}`);
+});
+
+await test('orientation lock session skips portrait in standalone and unlocks on release in a tab', async () => {
   const calls: string[] = [];
   const api = {
     lock: async (type: string) => { calls.push(`lock:${type}`); },
@@ -180,14 +193,15 @@ await test('orientation lock session skips portrait in standalone and unlocks on
   ok((await portrait.tryLock('portrait', 'standalone')) === false, 'standalone portrait skipped');
   ok((await portrait.tryLock('portrait', 'fullscreen')) === false, 'fullscreen portrait skipped');
   ok(calls.length === 0, `no lock() for portrait in PWA, got ${calls.join(',')}`);
+  ok((await portrait.ensureFree('standalone')) === true, 'hub locks any to override a stale WebAPK');
+  ok(calls.join(',') === 'lock:any', 'ensureFree');
   portrait.release();
-  ok(calls.length === 0, 'release without a held lock does not unlock');
+  ok(calls.join(',') === 'lock:any', 'release after ensureFree only does not relock (avoids racing piano)');
 
   const browserPortrait = createOrientationLockSession(api);
   ok((await browserPortrait.tryLock('portrait', 'browser')) === true, 'tab portrait may lock');
-  ok(calls.join(',') === 'lock:portrait', 'portrait lock in tab');
   browserPortrait.release();
-  ok(calls.join(',') === 'lock:portrait,unlock', 'unlock on leave');
+  ok(calls.join(',') === 'lock:any,lock:portrait,unlock', 'unlock on leave in a tab');
 });
 
 await test('landscape lock is released when leaving, including a late lock after unmount', async () => {
@@ -200,8 +214,14 @@ await test('landscape lock is released when leaving, including a late lock after
   ok((await session.tryLock('landscape', 'standalone')) === true, 'piano landscape lock');
   ok(session.held, 'held after lock');
   session.release();
-  ok(calls.join(',') === 'lock:landscape,unlock', 'unlock when leaving a landscape screen');
+  await Promise.resolve();
+  ok(calls.join(',') === 'lock:landscape,lock:any', 'leaving piano in a PWA locks any, not unlock (unlock restores a stale portrait manifest)');
   ok(!session.held, 'not held after release');
+
+  const tab = createOrientationLockSession(immediate);
+  ok((await tab.tryLock('landscape', 'browser')) === true, 'tab landscape');
+  tab.release();
+  ok(calls.at(-1) === 'unlock', 'tab release unlocks');
 
   let releaseLock: (() => void) | undefined;
   const deferred = {
@@ -217,7 +237,8 @@ await test('landscape lock is released when leaving, including a late lock after
   ok(typeof releaseLock === 'function', 'lock started');
   releaseLock?.();
   ok((await pending) === false, 'late lock after leave is not kept');
-  ok(calls.filter((c) => c === 'unlock').length === 2, `late lock is unlocked, got ${calls.join(',')}`);
+  await Promise.resolve();
+  ok(calls.at(-1) === 'lock:any', `late lock is released back to any, got ${calls.join(',')}`);
   ok(!late.held, 'late session not held');
 });
 

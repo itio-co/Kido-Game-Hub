@@ -64,9 +64,14 @@
   }
 
   async function tryLock(): Promise<void> {
-    if (!resolved.orientationLock || resolved.orientation === 'any') return;
     if (!orientationAppliesTo(currentTags().device_type)) return;
-    await orientationLock.tryLock(resolved.orientation, currentDisplayMode());
+    const mode = currentDisplayMode();
+    if (resolved.orientationLock && resolved.orientation !== 'any') {
+      const applied = await orientationLock.tryLock(resolved.orientation, mode);
+      if (!applied) await orientationLock.ensureFree(mode);
+      return;
+    }
+    await orientationLock.ensureFree(mode);
   }
 
   function continueAnyway(event?: Event): void {
