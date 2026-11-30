@@ -2,7 +2,7 @@
   "id": "share",
   "name": "Share & referrals",
   "kind": "feature",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Session share links, OG preview, exact-Challenge replay, referral tree, and a share-session Top 10 board.",
   "entry": "src/modules/share/index.ts",
   "publicEntries": [
@@ -12,7 +12,7 @@
   ],
   "dependsOn": {
     "core": ">=0.7.1",
-    "minigame-core": "^1.5.0"
+    "minigame-core": "^1.7.3"
   },
   "gdd": "src/modules/share/GDD.md"
 }

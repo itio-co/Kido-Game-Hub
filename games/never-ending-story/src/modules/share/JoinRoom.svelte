@@ -80,6 +80,9 @@
   }
   .card {
     width: min(100%, 360px);
+    max-height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
     background: #06212f;
     color: #eaf6ff;
     border: 2px solid #0d4a66;
@@ -119,4 +122,11 @@
   .go { border: 0; background: #39e0ff; color: #06212f; }
   .go:disabled { opacity: 0.5; }
   .ghost { border: 2px solid #0d4a66; background: transparent; color: #eaf6ff; }
+  /* When the visible viewport is shorter than the card (keyboard + landscape), drop
+     secondary copy and tighten padding so the code boxes and actions still fit. */
+  .card:global([data-keyboard-lifted="scroll"]) { padding: 10px 12px 12px; }
+  .card:global([data-keyboard-lifted="scroll"]) .hint,
+  .card:global([data-keyboard-lifted="scroll"]) .fine { display: none; }
+  .card:global([data-keyboard-lifted="scroll"]) .boxes { margin: 0 0 8px; }
+  .card:global([data-keyboard-lifted="scroll"]) button { margin-top: 4px; min-height: 40px; }
 </style>

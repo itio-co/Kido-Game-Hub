@@ -1,4 +1,7 @@
 /** Public entry of the share module. */
+import { installDialogKeyboard } from '../minigame-core/dialogKeyboard';
+if (typeof window !== 'undefined') installDialogKeyboard();
+
 export { registerShareAdapter, getShareAdapter, parseShareSetting, displayShareName, seedFromContent, playHashFor, ANON_NAME, type ShareSettingV1, type ShareAdapter, type ShareStats } from './contract';
 export { CODE_RE, ROOM_RE, ROOM_ALPHABET, newShareCode, newRoomCode, normalizeShareCode, normalizeRoomCode, normalizeAnyCode } from './codes';
 export { isCrawlerUa } from './crawlers';

@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | core |
-| เวอร์ชัน | app (ตาม `package.json`, ตอนนี้ 0.7.7) |
+| เวอร์ชัน | app (ตาม `package.json`, ตอนนี้ 0.7.8) |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/design/never-ending-story-game-spec-v0.4-th.md` |
 
@@ -155,6 +155,12 @@ Prologue, Hub, FlowView, Settings, Leaderboard. god admin อยู่ในโ�
 - ซิงก์บนคลาวด์ขยาย (`STATE_KEYS` = `SYNC_KEYS`): เพิ่ม `nesg.minigame-best.v1` และค่าตั้งค่า `nesg.typist.v1`, `nesg.typing.v1`, `nesg.piano.v1` เพื่อให้เข้าบนเครื่องใหม่แล้วได้ครบ รอบท้าเพื่อนที่เล่นค้างยังอยู่ในเครื่อง
 - API ใหม่: `GET /api/auth/config`, `POST /api/auth/line/session` `{code}` (Bearer ไม่บังคับ), `GET|DELETE /api/players/me/line`, `POST /api/players/me/line/merge` `{ticket}`
 
+### 9.6 เวอร์ชันและบันทึกการปล่อยในหน้าตั้งค่า
+- แถวล่างสุดของหน้าตั้งค่าแสดงเลขเวอร์ชันแอป (`v` ตาม `package.json`) ตามด้วยจุดกลางและปุ่ม **ดูบันทึกการปล่อย** (`settings.releaseNotes`) แถวนี้อยู่ใต้ปุ่มปิด จึงเห็นได้โดยไม่ต้องเลื่อน และไม่เกี่ยวกับป้ายเวอร์ชันมุมจอที่ใช้ปลดล็อก God Mode
+- แตะแถวแล้วเปิดแผงในเกม (`ReleaseNotesPanel`) แสดงรายการรุ่นจากใหม่ไปเก่า: เลขรุ่น วันที่ (โซนเวลาไทย) ชื่อเรื่อง และคำอธิบายสั้น ตามภาษาของผู้เล่น ถ้าไม่มีข้อความภาษาไทยจะใช้ภาษาอังกฤษ
+- แต่ละรายการมีลิงก์ไปหน้า GitHub Release `https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-vX.Y.Z`
+- ข้อมูลมาจาก `src/data/releases.json` ซึ่งถูกรวมตอน build เกมไม่เรียก GitHub และไม่เรียก `/api/` เพื่อดึงบันทึก จึงใช้ได้ตอนออฟไลน์และใน PWA วิธีเพิ่มรายการรุ่นใหม่และข้อห้ามแต่งเนื้อหาอยู่ที่ `src/data/README.md` ตอนออกโปรดักชันให้รัน `nes-release-notes.py --update-releases` แล้วตรวจด้วย `--validate-releases`
+
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีคอลัมน์ `ruleset`), `players` มีคอลัมน์ `role`, `role_updated_at`, `role_updated_by` (0.6.40; `worker/migrations/004_roles.sql`), `god_wishes` (0.6.40: ข้อความ ภาพหน้าจอ และสถานะอ่านของ Wish; `worker/migrations/005_wishes.sql`), `player_streak` (0.6.39: `record_json` สตรีค ถ่าน วันล่าสุด ชนะทั้งหมด และประวัติ 14 วัน), `god_login`, แท็กคะแนน (0.7.0; `worker/migrations/007_score_tags.sql`): คอลัมน์ `runs.device_type` / `platform` / `display_mode` / `user_agent` / `autocomplete_used` / `assisted_inputs` (NULL ได้) และตาราง `win_reports` (ชัยชนะของเกมที่ไม่จัดอันดับ: เกม ระดับ คะแนน แท็กชุดเดียวกัน), LINE login (0.6.48; `worker/migrations/006_line_login.sql`): `player_line_links`, `player_tokens`, `player_line_pending`, `player_merge_backups`, `player_merges`, คอลัมน์ `players.merged_into` / `merged_at` · Worker env (ไม่ใช่ secret) `NES_AUTH_PUBLIC_URL`, `NES_AUTH_ISSUER`, `NES_AUTH_CLIENT_ID`, `NES_LINE_LOGIN_CHANNEL_ID` มีค่าเริ่มต้นในโค้ด · localStorage เซฟหลัก, `nesg.auth.state` / `nesg.auth.pending` / `nesg.auth.notice` (state ของ LINE login, ticket รวมเซฟ, ข้อความผลลัพธ์), `nesg.playerId.v1` (รหัสผู้เล่นและชื่อเล่น), `nesg.streak.v1` (token สตรีคที่เข้ารหัสและบอร์ดล่าสุด), `nesg.streakPending.v1` (ชัยชนะที่ยังส่งไม่ได้ของวันนี้), `nesg.streakCelebrate.v1` (วันที่แสดงหน้าฉลองสตรีคแล้วบนเครื่องนี้) · Worker secret `STREAK_TOKEN_KEY` ใช้เข้ารหัส token (AES-GCM) ถ้าไม่ได้ตั้ง สตรีคยังนับได้แต่ไม่มี token
 
@@ -169,6 +175,7 @@ D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีค
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 0.7.8 | 0.7.8 | หน้าตั้งค่าแสดงเลขเวอร์ชันล่างสุด แตะเปิดบันทึกการปล่อยในเกม (`src/data/releases.json` รวมตอน build) · ไดอะล็อกใส่รหัสเข้าห้องแข่งขันและช่องตั้งชื่อเลื่อนหนีคีย์บอร์ด · ภาพ OG แชร์แบบเชียร์กับย่า 1200×630 · เมนูปุ่มลอย GOD อยู่ในจอเสมอ และลากฟองไม่ไปดึงรีเฟรช · `god-mode` 1.3.1, `share` 1.2.0, `minigame-core` 1.7.3 |
 | 0.7.7 | 0.7.7 | แอปที่ติดตั้งแล้ว (PWA) หมุนจอตามเครื่องได้: ไม่ล็อกแนวตั้งในโหมด standalone/fullscreen และเรียก `lock('any')` ทับแมนิเฟสต์ WebAPK เก่าที่เป็น `portrait` · เปียโนยังล็อกแนวนอน ตอนออกกลับเป็น `any` แทน `unlock()` · service worker ไม่ดักและไม่ precache `manifest.webmanifest` · `minigame-core` 1.7.2 |
 | 0.7.6 | 0.7.6 | เซฟเก่าที่ยังไม่มี `player.locale` คงเป็นภาษาไทย ไม่เดาจากภาษาของเครื่อง · ผู้เล่นใหม่ที่ยังไม่มีเซฟเลยจึงเดาภาษาจากเครื่อง แล้วบันทึกทันทีพร้อม `localeSource: auto` · เลือกภาษาในหน้าตั้งค่าบันทึกเป็น `localeSource: user` · ไม่ย้ายค่า `locale: en` ที่ 0.7.5 เขียนไว้โดยไม่มี source เพราะแยกไม่ออกจากผู้ที่กดเลือก English เอง |
 | 0.7.5 | 0.7.5 | ผู้เล่นเลือกภาษา ไทย / English ได้ในหน้าตั้งค่า (แถวใต้หัวข้อ ปุ่มปิดติดด้านล่างไม่ถูกบัง) ค่าเริ่มตามภาษาของเครื่อง แล้วบันทึกในเซฟและซิงก์ผ่าน `player_state` · `t()` เปลี่ยนภาษาทันทีโดยไม่รีโหลด · ข้อความของผู้เล่นอยู่ใน `src/locales` และ `src/modules/<id>/locales` · ระดับความยากของคดีเก็บเป็น `easy` / `medium` / `hard` (ยังอ่านค่าเก่าภาษาไทยได้) · แอดมิน GOD เลือกภาษาแยกที่ `nesg.god.locale` และมีคำอังกฤษครบ · เนื้อเรื่องมีฟิลด์ `*En` ครบ 257 ช่อง · ข้อความปุ่มเล่นต่อ/ออกของโอเวอร์เลย์ทิศจออยู่ใน locale ของ `minigame-core` |
