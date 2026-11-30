@@ -253,8 +253,8 @@
     padding: 10px 12px;
     border-radius: 12px;
     border: 2px solid var(--cyan);
-    background: #0b1622;
-    color: #fff;
+    background: var(--paper, #0b1622);
+    color: var(--ink, #fff);
   }
   .name small { display: block; margin: 6px 0 8px; opacity: 0.8; }
   .name small.bad { color: #ff9a9a; opacity: 1; }
@@ -267,9 +267,9 @@
     width: 100%;
     min-height: 44px;
     border-radius: 999px;
-    border: 2px solid #39e0ff;
+    border: 2px solid var(--line, #39e0ff);
     background: transparent;
-    color: #39e0ff;
+    color: var(--ink, #39e0ff);
     font: inherit;
     font-weight: 800;
   }

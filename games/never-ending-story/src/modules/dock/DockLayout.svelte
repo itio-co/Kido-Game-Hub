@@ -128,14 +128,20 @@
   }
   .dock-tab {
     flex: 1;
+    min-width: 0;
     min-height: 44px;
     border: 0;
     border-radius: 0;
     background: transparent;
     color: var(--paper, #f3e6cf);
     font: inherit;
+    font-size: 0.82em;
     font-weight: 800;
-    padding: 8px 6px;
+    line-height: 1.2;
+    padding: 6px 4px;
+    white-space: normal;
+    overflow: visible;
+    text-wrap: balance;
   }
   .dock-tab.on {
     background: var(--paper, var(--hud));

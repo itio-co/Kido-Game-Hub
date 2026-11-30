@@ -160,8 +160,8 @@
     aspect-ratio: 1;
     min-height: 72px;
     border-radius: 16px;
-    border: 3px dashed rgba(57, 224, 255, 0.45);
-    background: rgba(6, 24, 40, 0.18);
+    border: 3px dashed color-mix(in srgb, var(--line, #39e0ff) 55%, transparent);
+    background: color-mix(in srgb, var(--paper, #06212f) 40%, transparent);
     box-sizing: border-box;
   }
   .empty-slot::after {

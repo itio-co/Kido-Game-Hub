@@ -34,32 +34,56 @@
     if (session.bag.includes(CASE_KEY_ID)) return t('box.useKey');
     return t('box.needCase');
   }
+
+  function onSpot(spot: FlowSpot): void {
+    if (!session.mapUnlocked) return;
+    session.tapSpot(spot);
+  }
 </script>
 
-<div class="map-panel" data-testid="dock-map">
-  {#if !session.mapUnlocked}
-    <p class="locked">{t('hud.houseMapLocked')}</p>
-  {:else if mapScene}
+<div class="map-panel" class:is-locked={!session.mapUnlocked} data-testid="dock-map">
+  {#if mapScene}
     <ImageScene
       scene={mapScene}
       image={mapImage}
-      spots={mapSpots}
-      selected={session.selected}
-      hintId={session.hintSpot}
+      spots={session.mapUnlocked ? mapSpots : []}
+      selected={session.mapUnlocked ? session.selected : null}
+      hintId={session.mapUnlocked ? session.hintSpot : null}
       evidence={session.evidence}
       {labelFor}
-      onSpot={(spot) => session.tapSpot(spot)}
+      {onSpot}
       onMiss={() => session.clearSpot()}
       floor={session.mapFloor}
       onFloor={(floor) => session.setMapFloor(floor)}
     />
+    {#if !session.mapUnlocked}
+      <p class="lock-banner" data-testid="dock-map-locked">{t('hud.houseMapLocked')}</p>
+    {/if}
   {:else}
-    <p>{t('dock.map.empty')}</p>
+    <p class="empty">{t('dock.map.empty')}</p>
   {/if}
 </div>
 
 <style>
-  .map-panel { min-height: 0; }
-  .map-panel :global(.scene) { width: 100%; height: auto; }
-  .locked { margin: 12px 8px; line-height: 1.45; }
+  .map-panel { position: relative; height: 100%; min-height: 0; }
+  .map-panel :global(.photo) { position: absolute; inset: 0; }
+  .map-panel :global(.floors) { top: 8px; transform: translateX(-50%) scale(0.92); transform-origin: top center; }
+  .map-panel.is-locked :global(.photo) { filter: saturate(0.65) brightness(0.92); }
+  .lock-banner {
+    position: absolute;
+    z-index: 4;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius, 12px);
+    background: var(--pill, var(--sheet));
+    color: var(--pill-ink, var(--ink));
+    border: 2px solid var(--line, var(--cyan));
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .empty { margin: 12px 8px; line-height: 1.45; }
 </style>

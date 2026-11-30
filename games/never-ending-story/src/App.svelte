@@ -855,10 +855,10 @@
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;
-    border: 2px solid #39e0ff;
+    border: 2px solid var(--line, #39e0ff);
     border-radius: 999px;
-    background: #06212f;
-    color: #39e0ff;
+    background: var(--hud, #06212f);
+    color: var(--ink, #39e0ff);
     font: inherit;
     font-weight: 800;
   }
@@ -935,8 +935,9 @@
     margin: 0;
     padding: 6px 12px;
     border-radius: 12px;
-    background: rgba(6, 24, 40, 0.9);
-    border: 1px solid var(--cyan);
+    background: var(--pill, rgba(6, 24, 40, 0.9));
+    color: var(--pill-ink, var(--ink));
+    border: 1px solid var(--line, var(--cyan));
     font-size: var(--fs-sm);
     line-height: 1.35;
     text-align: center;
