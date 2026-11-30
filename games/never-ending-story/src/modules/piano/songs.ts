@@ -3,7 +3,7 @@
  * so one hand reaches them and no octave shift is needed.
  * A note is [scale degree 0..7 on the C major scale, length in beats].
  */
-export type SongId = 'twinkle' | 'mary' | 'ode' | 'jingle';
+export type SongId = 'twinkle' | 'mary' | 'ode' | 'jingle' | 'canon';
 export type SongNote = readonly [degree: number, beats: number];
 export type Song = { id: SongId; notes: readonly SongNote[] };
 
@@ -44,6 +44,18 @@ export const SONGS: readonly Song[] = [
       [2, 1], [4, 1], [0, 1.5], [1, 0.5], [2, 4],
       [3, 1], [3, 1], [3, 1.5], [3, 0.5], [3, 1], [2, 1], [2, 1], [2, 0.5], [2, 0.5],
       [2, 1], [1, 1], [1, 1], [2, 1], [1, 2], [4, 2],
+    ],
+  },
+  // Pachelbel's Canon in D, public domain. Own one-octave C-major arrangement
+  // (white keys only) of the famous violin subject and ground bass.
+  {
+    id: 'canon',
+    notes: [
+      [2, 1], [1, 1], [0, 1], [6, 1], [5, 1], [4, 1], [5, 1], [6, 1],
+      [7, 1], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [3, 1], [4, 1],
+      [2, 1], [1, 1], [0, 1], [6, 1], [5, 1], [4, 1], [5, 1], [6, 1],
+      [7, 1], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [3, 1], [4, 1],
+      [0, 2], [4, 2], [5, 2], [2, 2], [3, 2], [0, 2], [3, 2], [4, 2], [0, 4],
     ],
   },
 ];

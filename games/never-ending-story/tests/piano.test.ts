@@ -90,7 +90,8 @@ test('keyboard map: two rows, one octave each, I is the top C', () => {
 });
 
 test('songs stay inside one octave and have no overlapping notes (one hand, no chords)', () => {
-  ok(SONGS.length === 4, 'four songs');
+  ok(SONGS.length === 5, 'five songs');
+    ok(SONGS.some((song) => song.id === 'canon'), 'includes Canon in D');
   for (const song of SONGS) {
     ok(song.notes.length >= 20, `${song.id} is a real tune`);
     for (const [degree, beats] of song.notes) ok(Number.isInteger(degree) && degree >= 0 && degree <= 7 && beats > 0, `${song.id} note range`);
