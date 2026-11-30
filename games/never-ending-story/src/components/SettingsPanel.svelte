@@ -258,7 +258,7 @@
   }
   .name small { display: block; margin: 6px 0 8px; opacity: 0.8; }
   .name small.bad { color: var(--danger); opacity: 1; }
-  .name small.ok { color: var(--brand-line-ok); opacity: 1; }
+  .name small.ok { color: var(--success); opacity: 1; }
   .name .save { background: var(--cyan); color: var(--accent-ink); font-weight: 800; }
   .name .save:disabled { opacity: 0.5; }
   .share-priv { margin: 0 0 14px; }
