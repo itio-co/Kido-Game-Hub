@@ -130,6 +130,7 @@
     }
   }
 
+  const onWindowBlur = () => releaseAll();
   function releaseAll(musical = false): void {
     for (const id of [...held.keys()]) noteUp(id, musical);
     audio.releaseAll();
@@ -362,7 +363,7 @@
     if (host?.relaunch) startSong();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', releaseAll);
+    window.addEventListener('blur', onWindowBlur);
     document.addEventListener('visibilitychange', onHide);
     measureBoard();
     requestAnimationFrame(measureBoard);
@@ -405,7 +406,7 @@
     window.clearTimeout(doneTimer);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', releaseAll);
+    window.removeEventListener('blur', onWindowBlur);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('resize', measureBoard);
     window.removeEventListener('orientationchange', measureBoard);

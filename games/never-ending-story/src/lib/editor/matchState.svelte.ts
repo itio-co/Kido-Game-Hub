@@ -129,7 +129,7 @@ async function computeEdges(src: string): Promise<{ map: EdgeMap; url: string; w
 /** 'drag' = difference view only while a guide/point is dragged, 'always' = left on, 'off' = normal overlay. */
 export type DiffMode = 'drag' | 'always' | 'off';
 
-export const AXIS_COLORS = palette.editor.axis as const;
+export const AXIS_COLORS = palette.editor.axis;
 export const AXIS_NAMES = ['X', 'Y', 'Z'] as const;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
