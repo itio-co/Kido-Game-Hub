@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { version } from '../../package.json';
   import { t, getLocale, setLocale, type Locale } from '../lib/i18n';
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
+  import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
 
@@ -53,6 +55,7 @@
   let touched = $state(false);
   let savedFlash = $state(false);
   let hideName = $state(readHideName());
+  let notesOpen = $state(false);
   const err = $derived(nicknameError(draft));
 
   function startEdit(): void {
@@ -84,7 +87,7 @@
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation">
+<div class="scrim" onclick={() => { if (notesOpen) notesOpen = false; else onClose(); }} role="presentation">
   <dialog class="sheet settings-sheet" aria-label={t('settings.title')} open onclick={(event) => event.stopPropagation()}>
     <header class="head">
       <h2>{t('settings.title')}</h2>
@@ -190,7 +193,17 @@
     </div>
     <div class="sheet-foot">
     <button type="button" class="close" onclick={onClose}>{t('settings.close')}</button>
+    <button
+      type="button"
+      class="version-notes"
+      data-testid="settings-version"
+      aria-label={'v' + version + ' · ' + t('settings.releaseNotes')}
+      onclick={() => (notesOpen = true)}
+    >v{version} · {t('settings.releaseNotes')}</button>
     </div>
+    {#if notesOpen}
+      <ReleaseNotesPanel locale={currentLocale} onClose={() => (notesOpen = false)} />
+    {/if}
   </dialog>
 </div>
 
@@ -248,4 +261,19 @@
   .lang-row .row { margin: 0; flex: 1; }
   /* Footer layout lives in app.css (.sheet.settings-sheet) so global .sheet .close
      (position: sticky) cannot win on specificity/order and paint over the last controls. */
+  .version-notes {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: #b7d7e8;
+    font: inherit;
+    font-size: 0.9em;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    padding: 8px 4px 0;
+  }
 </style>

@@ -1,0 +1,537 @@
+{
+  "releases": [
+    {
+      "version": "0.7.7",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Let the installed PWA rotate with the phone",
+        "th": "ให้แอปที่ติดตั้งแล้วหมุนจอตามเครื่องได้"
+      },
+      "body": {
+        "en": "The installed Android PWA could not rotate, even though a regular Chrome tab could. Story screens locked portrait in standalone and never unlocked, and a WebAPK installed before 0.7.4 could keep a stale portrait default. This release no longer locks portrait in the installed app, requests any orientation so a stale WebAPK cannot pin the screen, and returns to any when leaving piano. The service worker no longer caches the web manifest. If it still cannot rotate, force a WebAPK update or reinstall from https://games.itio.space/never/.",
+        "th": "แอปที่ติดตั้งแล้วบน Android หมุนจอไม่ได้ ทั้งที่เปิดในแท็บ Chrome หมุนได้ เพราะฉากเรื่องล็อกแนวตั้งในโหมดแอปแล้วไม่ปลด และ WebAPK ที่ติดตั้งก่อน 0.7.4 อาจยังจำค่าแนวตั้งไว้ รุ่นนี้เลิกล็อกแนวตั้งในแอปที่ติดตั้ง แล้วสั่งให้หมุนได้ทุกทิศเพื่อทับค่าเก่า เปียโนยังล็อกแนวนอน แต่ตอนออกจะกลับเป็นหมุนได้ทุกทิศ และไม่ให้ service worker เก็บไฟล์แมนิเฟสต์ไว้ ถ้ายังหมุนไม่ได้ ให้อัปเดต WebAPK หรือลบแล้วติดตั้งใหม่จาก https://games.itio.space/never/"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.7"
+    },
+    {
+      "version": "0.7.6",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Locale hotfix: existing saves stay in Thai; only new players auto-detect language",
+        "th": "แก้ภาษา: เซฟเก่าคงเป็นภาษาไทย ตรวจภาษาตามเครื่องเฉพาะผู้เล่นใหม่"
+      },
+      "body": {
+        "en": "Saves with no stored locale now load in Thai (localeSource legacy). New players get the browser language (auto). Choosing a language in Settings is remembered (user). Players already saved as English by v0.7.5 can switch back in Settings. Live-check e2e now pins the Thai locale.",
+        "th": "เซฟที่ยังไม่เคยเลือกภาษาจะเปิดเป็นภาษาไทย ผู้เล่นใหม่ได้ภาษาตามเบราว์เซอร์ และภาษาที่เลือกในหน้าตั้งค่าจะถูกจำไว้ ผู้เล่นที่ v0.7.5 บันทึกเป็นภาษาอังกฤษไปแล้วเปลี่ยนกลับได้ในหน้าตั้งค่า เทสต์ live ล็อกภาษาไทยแล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.6"
+    },
+    {
+      "version": "0.7.5",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Player and God i18n (Thai / English), including orientation-gate copy",
+        "th": "ผู้เล่นและแอดมินเลือกภาษาไทย / English ได้ รวมข้อความหน้าหมุนจอ"
+      },
+      "body": {
+        "en": "Known issue: an existing save with no stored locale on an English-language browser switched to English and saved it. Fixed in v0.7.6.",
+        "th": "ปัญหาที่พบ: เซฟเก่าที่ยังไม่เคยเลือกภาษา ถ้าเปิดบนเบราว์เซอร์ภาษาอังกฤษจะถูกสลับเป็นภาษาอังกฤษและบันทึกไว้ แก้แล้วใน v0.7.6"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.5"
+    },
+    {
+      "version": "0.7.4",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Orientation gate: continue/exit buttons and portrait screens on phones",
+        "th": "หน้าหมุนจอมีปุ่มเล่นต่อและออก และหน้าหลักแนวตั้งบนมือถือ"
+      },
+      "body": {
+        "en": "The rotate-screen overlay now offers a primary 'continue in this orientation' button and a secondary Exit, so installed PWAs that can't rotate are no longer stuck. Hub, event flow, practice and leaderboard ask phones held in landscape to rotate back to portrait; piano stays landscape. Mobile only. PWA manifest orientation is now 'any'.",
+        "th": "หน้าหมุนจอมีปุ่มหลัก เล่นต่อแนวตั้ง/แนวนอน และปุ่ม ออก ทำให้ PWA ที่หมุนจอไม่ได้ไม่ติดค้าง หน้า hub, event, ฝึก และอันดับ จะขอให้หมุนกลับเป็นแนวตั้งเมื่อถือมือถือแนวนอน เปียโนยังเป็นแนวนอน มีผลเฉพาะมือถือ manifest ของ PWA เปลี่ยน orientation เป็น any"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.4"
+    },
+    {
+      "version": "0.7.3",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Landscape compatibility profile and Thai แข่งขัน wording",
+        "th": "โปรไฟล์ความเข้ากันได้จอแนวนอน และคำว่าแข่งขัน"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.3"
+    },
+    {
+      "version": "0.7.2",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Workers Static Assets and the hub join-chip fix",
+        "th": "ย้ายไฟล์ของเกมไป Workers Static Assets และแก้ปุ่มเข้าห้อง"
+      },
+      "body": {
+        "en": "Game files (HTML, JS, images, models, fonts) are served by Cloudflare Workers Static Assets instead of Workers KV: no Worker run and no KV read per file, no daily read quota, and deploys no longer write KV (only changed files upload). The Worker still handles `/never/`, the two HTML shells, `/god`, `/callback`, share and Challenge Room pages (`/s/*`, `/r/*`, their `og.png`), `/api/*` and `modules.json`.",
+        "th": "ไฟล์ของเกม (HTML, JS, รูป, โมเดล, ฟอนต์) ส่งจาก Cloudflare Workers Static Assets แทน Workers KV ไม่ต้องปลุก Worker และไม่อ่าน KV ทุกไฟล์ ไม่มีโควตาการอ่านต่อวัน และการ deploy ไม่เขียน KV อีก (อัปโหลดเฉพาะไฟล์ที่เปลี่ยน) Worker ยังดูแล `/never/` หน้า HTML ทั้งสอง `/god` `/callback` หน้าแชร์และห้อง Challenge (`/s/*` `/r/*` และภาพ `og.png`) `/api/*` และ `modules.json`"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.2"
+    },
+    {
+      "version": "0.7.1",
+      "date": "2026-11-29",
+      "title": {
+        "en": "share module, Challenge Room, referral tree, and session Challenge leaderboard",
+        "th": "โมดูลแชร์ ห้อง Challenge สายแนะนำ และกระดานคะแนน Challenge ของเซสชัน"
+      },
+      "body": {
+        "en": "Adds share@1.0.0 as a Challenge Room: a 6-character room code (no 0/O/1/I/L), a short /never/r/<code> link, an in-app QR, and a join-by-code sheet from the hub and Settings. Internal 10-character share codes and /never/s/<code> links still work (migration 008 + 009). After a game, friends land on the same Challenge, and the 1v1 compare is a Top 10 of the sharer and friends in that share tree; the current player is highlighted and pinned below the table if they are outside the top 10. Player-facing copy uses Challenge / Challenge Room, not setting. Share stays hidden in story mode. Room settings sheets are opaque, like the centered win dialogs.",
+        "th": "เพิ่มโมดูล share@1.0.0 เป็นห้อง Challenge: รหัสห้อง 6 ตัว (ไม่มี 0 O 1 I L) ลิงก์สั้น /never/r/<รหัส> QR ในแผ่นแชร์ และหน้าพิมพ์รหัสเข้าห้องจากห้องผู้เล่นกับตั้งค่า รหัสภายใน 10 ตัวและลิงก์เดิม /never/s/<รหัส> ยังใช้ได้ (migration 008 และ 009) หลังจบเกม เพื่อนเล่น Challenge เดียวกัน หน้าเทียบผลเป็นกระดาน Top 10 ของผู้แชร์กับเพื่อนในสายนั้น ไฮไลต์แถวของเรา และปักอันดับไว้ท้ายตารางถ้าไม่ติด 10 อันดับ ข้อความที่ผู้เล่นเห็นใช้คำว่า Challenge และ Challenge Room ไม่ใช้ setting โหมดเรื่องราวไม่มีปุ่มแชร์ แผงตั้งค่าทึบแสงเหมือนไดอะล็อกผลชนะ"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.1"
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-11-29",
+      "title": {
+        "en": "v0.7.0: LINE settings, win flow, pull-to-refresh, score tags, typing fixes",
+        "th": "v0.7.0: หน้าตั้งค่า LINE, ลำดับหลังชนะ, ดึงลงเพื่อรีเฟรช, แท็กคะแนน, ปรับเกมพิมพ์"
+      },
+      "body": {
+        "en": "Minor bump to 0.7.0: the game now has LINE login (since 0.6.48). Settings: collapsible LINE section; unlink and notes inside the card.",
+        "th": "ขึ้นเลขรุ่นย่อยเป็น 0.7.0 เพราะเกมมีระบบล็อกอิน LINE แล้ว (ตั้งแต่ 0.6.48) หน้าตั้งค่า: ส่วน LINE พับได้ ปุ่มยกเลิกการเชื่อมและหมายเหตุอยู่ในการ์ด"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.7.0"
+    },
+    {
+      "version": "0.6.48",
+      "date": "2026-11-29",
+      "title": {
+        "en": "LINE login, versioned assets, room fits every screen",
+        "th": "ล็อกอิน LINE, แก้ cache รูป, ห้องไม่ถูกตัดทุกขนาดจอ"
+      },
+      "body": {
+        "en": "This release ships LINE login (NEG-40) and the room/cache fixes (NEG-41).",
+        "th": "รอบนี้มีทั้งล็อกอิน LINE (NEG-40) และการแก้ห้องกับ cache (NEG-41)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.48"
+    },
+    {
+      "version": "0.6.47",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Typist stock photos for quotes without portraits; My Room low table practice corner and drawer Items Storage",
+        "th": "เกมคำคมใช้รูปประจำหมวดเมื่อไม่มีรูปบุคคล ห้องของฉันมีโต๊ะญี่ปุ่นมุมฝึกเล่นและที่เก็บของที่ลิ้นชัก"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.47"
+    },
+    {
+      "version": "0.6.46",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Typist split into its own quote game, random quotes, shuffle, theme-configurable panel",
+        "th": "แยกคำคมโปรแกรมมิ่งเป็นเกมใหม่ สุ่มคำคม ปุ่มสุ่ม และตั้งค่ากล่องข้อความใน theme"
+      },
+      "body": {
+        "en": "Programming quotes are now their own minigame (typist@1.0.0). The typist card sits on the practice hub, and it has been removed from the typing lesson menu. Opening the game starts a random quote from every category at once, shows the category in the header, and keeps a shuffle button next to refresh. After a finished quote, \"สุ่มบทใหม่\" on the end modal starts another random quote at the same difficulty.",
+        "th": "แยกคำคมโปรแกรมมิ่งออกมาเป็นเกมของตัวเองแล้ว (typist@1.0.0) มีการ์ดในหน้ามุมฝึกเล่น และการ์ดนี้ถูกเอาออกจากเมนูพิมพ์ดีด พอเข้าเกมจะสุ่มคำคมจากทุกหมวดให้ทันที แสดงชื่อหมวดด้านบน และมีปุ่มสุ่มอยู่ข้างปุ่มรีเฟรช หน้าจบเกมมีปุ่ม \"สุ่มบทใหม่\" เพื่อสุ่มคำคมใหม่ในระดับความยากเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.46"
+    },
+    {
+      "version": "0.6.45",
+      "date": "2026-11-29",
+      "title": {
+        "en": "typist quote layout on narrow phones and player rename from Settings",
+        "th": "แก้เลย์เอาต์เกมพิมพ์บนมือถือแนวตั้ง และให้เปลี่ยนชื่อผู้เล่นได้จากหน้าตั้งค่า"
+      },
+      "body": {
+        "en": "This release ships the 0.6.44 typist layout and the 0.6.45 display-name change together (core 0.6.45, typing 1.0.2).",
+        "th": "รุ่นนี้รวมงาน 0.6.44 (เลย์เอาต์เกมพิมพ์) และ 0.6.45 (เปลี่ยนชื่อที่แสดง) ปล่อยด้วยกัน (core 0.6.45, typing 1.0.2)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.45"
+    },
+    {
+      "version": "0.6.43",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Fix typist portrait paths",
+        "th": "แก้รูปผู้เขียน quote ไม่แสดง"
+      },
+      "body": {
+        "en": "This release fixes typist author portraits on the quote card so they load when the game is served under /never/. Catalog stills are resolved through the app base path (typing 1.0.1). Quote text, typing, and credits were already working.",
+        "th": "รุ่นนี้แก้รูปผู้เขียนบนการ์ดคำคมของเกมพิมพ์ดีดให้แสดงได้เมื่อเกมอยู่ใต้เส้นทาง /never/ โดยใช้ฐานของแอปในการสร้างพาธรูป (โมดูล typing 1.0.1) ข้อความคำคม การพิมพ์ และเครดิตใช้ได้ตามเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.43"
+    },
+    {
+      "version": "0.6.42",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Typing minigame with Typist quotes; piano tablet + auto octaves",
+        "th": "เกมพิมพ์ดีดพร้อม quote จาก Typist และเปียโนบน tablet"
+      },
+      "body": {
+        "en": "This release adds the typing minigame (module typing 1.0.0) with a Typist quotes sub-game, and updates piano to 1.1.0 so the keyboard shows as many octaves as the screen width allows (tablet landscape).",
+        "th": "รุ่นนี้เพิ่มมินิเกมพิมพ์ดีด (โมดูล typing 1.0.0) พร้อมเกมย่อย Typist แบบการ์ดคำคม และอัปเดตเปียโนเป็น 1.1.0 ให้จำนวนช่วงเสียงปรับตามความกว้างจอ (แท็บเล็ตแนวนอน)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.42"
+    },
+    {
+      "version": "0.6.41",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Piano minigame (landscape, one-hand touch, two-hand keyboard)",
+        "th": "มินิเกมเปียโน (จอแนวนอน เล่นมือเดียว คีย์บอร์ดสองมือ)"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.41"
+    },
+    {
+      "version": "0.6.40",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Roles, God Wish list, streak celebration, win dialog, jigsaw challenge board",
+        "th": "บทบาทผู้เล่น, Wish และรายการคำขอ, ฉลอง Streak, ไดอะล็อกชนะ, จิ๊กซอว์โหมดท้า, แก้ปุ่ม God"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.40"
+    },
+    {
+      "version": "0.6.39",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Daily streak board in the player's room",
+        "th": "บอร์ดสตรีคเล่นต่อเนื่องในห้องของฉัน"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.39"
+    },
+    {
+      "version": "0.6.38",
+      "date": "2026-11-28",
+      "title": {
+        "en": "Skip loading dialog, shared win result dialog, jigsaw rotation and board bounds, per-difficulty bests, Uncle Mek clue gate, Rin's single-sided note, sticker inventory and homecoming summary, time-travel slot fix, case board layout, admin player sort and paging, and remove pull-to-refresh",
+        "th": "ไดอะล็อกโหลดตอนข้ามเรื่องเปิด, ไดอะล็อกชนะเกม, จิ๊กซอว์หมุนและขอบกระดาน, สถิติแยกตามระดับความยาก, เบาะแสลุงเมฆหลังชนะครอสเวิร์ด, โน้ตน้ารินหน้าเดียว, สติกเกอร์เข้ากระเป๋าและสรุปของตอนกลับบ้าน, แก้การย้อนเวลา, จัดกระดานสรุปคดี, เรียงและแบ่งหน้ารายชื่อผู้เล่นในแอดมิน และปิดการดึงจอลงเพื่อรีเฟรช"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.38"
+    },
+    {
+      "version": "0.6.37",
+      "date": "2026-11-27",
+      "title": {
+        "en": "Item-icon bag, grandpa photo shelf scene, and difficulty-based jigsaw",
+        "th": "กระเป๋าไอคอนไอเทม ฉากวางรูปคุณปู่ และจิ๊กซอว์ตามระดับความยาก"
+      },
+      "body": {
+        "en": "The bag now shows reusable item-kind icons (the picture-frame kind has a mock photo and stand); tapping a unique item opens Item Detail with the real photo and description. After the case is solved, a cutscene plays of placing grandpa's photo, and only then does it appear on the shelf. The jigsaw uses shaped pieces you can drag freely, with tunable difficulty profiles: easy 3×3 and no rotation, medium 3×4 with 90° steps, hard 4×4 with free rotation. The case HUD subtitle follows the active profile (piece count and rotation mode). item 1.0.0, item-box 1.0.0, cutscene 1.0.3, jigsaw 1.1.0, event-core 1.2.11, event-01 1.0.11.",
+        "th": "กระเป๋าแสดงไอคอนตามชนิดไอเทมที่ใช้ซ้ำได้ (ชนิดกรอบรูปมีรูปจำลองและขาตั้ง) แตะไอเทมเฉพาะชิ้นแล้วเปิดหน้ารายละเอียดพร้อมรูปจริงและคำอธิบาย เมื่อไขคดีเสร็จกลับบ้าน จะมีฉากวางรูปคุณปู่ แล้วรูปถึงจะปรากฏบนชั้นวาง จิ๊กซอว์ใช้ชิ้นรูปจิ๊กซอว์เลื่อนได้อิสระ และปรับระดับความยากจากโปรไฟล์ที่จูนได้: ง่าย 3×3 ไม่ต้องหมุน, ปานกลาง 3×4 หมุนทีละ 90°, ยาก 4×4 หมุนอิสระ ข้อความใต้ชื่อด่านตามโปรไฟล์ (จำนวนชิ้นและแบบการหมุน) item 1.0.0, item-box 1.0.0, cutscene 1.0.3, jigsaw 1.1.0, event-core 1.2.11, event-01 1.0.11"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.37"
+    },
+    {
+      "version": "0.6.36",
+      "date": "2026-11-26",
+      "title": {
+        "en": "align HUD icons with the back button and block locked map taps",
+        "th": "ปุ่มไอคอนมุมล่างขวาอยู่ระดับเดียวกับปุ่มย้อนกลับ และปุ่มแผนผังที่ล็อกอยู่แตะแล้วไม่เปิดแผนที่"
+      },
+      "body": {
+        "en": "Bottom-right HUD icons (map, bag, casebook) share the back button baseline, and the evidence message sits 16px above the row so it is no longer covered. A locked house-map button shows the existing lock toast and does not open the map, even on a replay after a previous case clear; an unlocked tap still opens the map. event-core 1.2.10.",
+        "th": "ปุ่มไอคอนมุมล่างขวา (แผนผัง กระเป๋า สมุดคดี) อยู่ระดับเดียวกับปุ่มย้อนกลับ ข้อความหลักฐานอยู่เหนือแถบปุ่ม 16px จึงไม่ทับปุ่ม ปุ่มแผนผังที่ยังล็อกอยู่แตะแล้วขึ้นข้อความว่าต้องต่อแผนผังให้เสร็จก่อน และไม่เปิดแผนผัง แม้จะเคยจบคดีมาแล้ว ถ้าปลดล็อกแล้วแตะแล้วเปิดแผนผังตามปกติ (event-core 1.2.10)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.36"
+    },
+    {
+      "version": "0.6.35",
+      "date": "2026-11-24",
+      "title": {
+        "en": "hug opening, two-floor low-poly house maps, leave confirm, HUD icons, E02 via rewind",
+        "th": "ฉากเปิดหนูกอดย่า แผนผังบ้านสองชั้นแบบ 3D โลว์โพลี ยืนยันก่อนออกจากเหตุการณ์ ไอคอน HUD และ E02 ผ่านการย้อนเวลา"
+      },
+      "body": {
+        "en": "Opening page 2 bottom panel: the child hugs Grandma (cutscene 1.0.2, character 1.0.2). House relayout on the owner-approved L footprint: floor-1 and new floor-2 maps rendered as low-poly clay 3D, three-run stairs with two landings, guest WC under the stairs, balcony, en-suite above Grandma's, study above the kitchen; floor toggle, locked Grandma and Uncle Mek rooms, new map tap spots and deduction zones. Confirm before leaving an active event; E02 reachable through the 14:00 rewind; case-01 evidence tweaks (event-01 1.0.10, event-core 1.2.9). HUD bag/notebook/house-plan icon buttons with lock badge, hidden during minigames. Kitchen images flipped to the house camera convention.",
+        "th": "ฉากเปิดหน้า 2 ช่องล่าง หนูกอดย่า (cutscene 1.0.2, character 1.0.2) จัดผังบ้านใหม่ตามผังทรงตัว L ที่อนุมัติ แผนผังชั้น 1 และชั้น 2 เป็นภาพ 3D โลว์โพลีสไตล์ดินปั้น บันไดสามช่วงมีชานพักสองจุด ห้องน้ำแขกใต้บันได ระเบียง ห้องทำงานเหนือครัว ปุ่มสลับชั้น ห้องย่าและห้องลุงเมฆล็อก จุดแตะและโซนสรุปคดีใหม่ ยืนยันก่อนออกจากเหตุการณ์ E02 ผ่านการย้อนเวลา 14:00 (event-01 1.0.10, event-core 1.2.9) ปุ่ม HUD เป็นไอคอน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.35"
+    },
+    {
+      "version": "0.6.34",
+      "date": "2026-11-22",
+      "title": {
+        "en": "Cutscene caption band, full replay reset, bubble padding + face masks, two-storey house art and map",
+        "th": "แถบคำบรรยายไม่บังภาพ เล่นซ้ำรีเซ็ตทั้งหมด กรอบคำพูดมีช่องว่างและหลบใบหน้า บ้านย่าสองชั้นและแผนที่ใหม่"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.34"
+    },
+    {
+      "version": "0.6.33",
+      "date": "2026-11-21",
+      "title": {
+        "en": "Cutscene caption moved to the top; mom now answers grandma on the phone",
+        "th": "คำบรรยายฉากอยู่ด้านบนแล้ว และแม่ตอบคุณย่าในสาย"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.33"
+    },
+    {
+      "version": "0.6.32",
+      "date": "2026-11-21",
+      "title": {
+        "en": "Cutscene bottom bar no longer overlaps; swipe to turn pages",
+        "th": "ฉากเปิดเรื่องไม่มีข้อความทับกันแล้ว ปัดจอเพื่อเปลี่ยนหน้า"
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.32"
+    },
+    {
+      "version": "0.6.31",
+      "date": "2026-11-21",
+      "title": {
+        "en": "putting Grandpa's photo away",
+        "th": "เก็บรูปปู่ลงจากชั้นได้"
+      },
+      "body": {
+        "en": "After placing Grandpa's photo on the keepsake shelf, tap the shelf again to open the photo panel. The \"Arrange the shelf\" menu (collapsed at first) lets you put the photo away or put it back on the shelf. Putting it away never loses the photo or any case progress. The framed photo on the shelf also has clean edges now, with no wall-coloured halo.",
+        "th": "วางรูปปู่บนชั้นของที่ระลึกแล้ว แตะชั้นอีกครั้งจะเปิดหน้ารายละเอียดรูป ในเมนู \"จัดรูปบนชั้น\" (ย่อไว้ก่อน) กด \"เก็บรูปลง\" หรือ \"วางรูปกลับบนชั้น\" ได้ เก็บแล้วรูปไม่หาย ความคืบหน้าคดีก็ไม่เปลี่ยน กรอบรูปบนชั้นก็ขอบเรียบ ไม่มีขอบสีผนังแล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.31"
+    },
+    {
+      "version": "0.6.30",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the clean calendar edges",
+        "th": "ขอบปฏิทินเรียบสวย"
+      },
+      "body": {
+        "en": "The wooden home, night sky and garden calendars now have clean, straight, smooth edges, with no wall-coloured halo around the rope and nail and no jagged page bottom. The rope and nail are crisp, the shadow fades softly, and the corner shadow on the wooden home calendar is fixed. Size and position are unchanged from v0.6.29.",
+        "th": "ปฏิทินบ้านไม้ ท้องฟ้ายามค่ำ และสวนใบไม้ มีขอบตรงและเนียน ไม่มีขอบสีผนังรอบเชือกและตะปู ขอบล่างกระดาษไม่หยักแล้ว เชือกและตะปูคมชัด เงาจางนุ่ม และแก้เงามุมล่างของปฏิทินบ้านไม้แล้ว ขนาดและตำแหน่งเท่าเดิมตาม v0.6.29"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.30"
+    },
+    {
+      "version": "0.6.29",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the same-size calendar designs",
+        "th": "ปฏิทินทุกแบบขนาดเท่ากัน"
+      },
+      "body": {
+        "en": "All calendar designs (wooden home, night sky, garden) are now the same size and position as the original calendar in the room, and hang from the same nail. Swapping designs no longer changes the calendar's size. The garden calendar's rope is continuous, and the wooden-home page has a clean corner.",
+        "th": "ปฏิทินบ้านไม้ ท้องฟ้ายามค่ำ และสวนใบไม้ มีขนาดและตำแหน่งเท่าปฏิทินเดิมในห้อง แขวนจากตะปูเดียวกัน สลับแบบแล้วขนาดไม่เปลี่ยน เชือกปฏิทินสวนใบไม้ต่อเนื่อง และมุมกระดาษปฏิทินบ้านไม้เรียบร้อย"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.29"
+    },
+    {
+      "version": "0.6.28",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the calendar panel layout fix",
+        "th": "แก้หน้ารายละเอียดปฏิทินที่ปุ่มปิดบังปุ่มเก็บปฏิทินลง"
+      },
+      "body": {
+        "en": "With the change-calendar menu open, the close button no longer covers the take-down button. Only the panel content scrolls, the close button sits below it, and opening the menu scrolls the choices into view. Checked on 390×844 and small 360×640 screens.",
+        "th": "ตอนกางเมนูเปลี่ยนปฏิทิน ปุ่มปิดไม่บังปุ่มเก็บปฏิทินลงจากผนังแล้ว เนื้อหาเลื่อนในกรอบเหนือปุ่มปิด และกางเมนูแล้วจะเลื่อนให้เห็นตัวเลือกครบ ตรวจทั้งจอ 390×844 และจอเล็ก 360×640"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.28"
+    },
+    {
+      "version": "0.6.27",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the collapsed change-calendar menu",
+        "th": "เมนูเปลี่ยนปฏิทินย่อไว้ก่อน"
+      },
+      "body": {
+        "en": "The calendar detail panel now opens with the \"change calendar\" section folded into one button that shows the current design. Tap it to see the designs and the take-down / hang-back button, and tap again to fold them away. The calendar page stays front and center.",
+        "th": "หน้ารายละเอียดปฏิทินเปิดมาจะเห็นแค่ปุ่ม \"เปลี่ยนปฏิทิน\" พร้อมชื่อแบบที่แขวนอยู่ แตะเพื่อกางรายการแบบและปุ่มเก็บลง/แขวนกลับ แตะอีกครั้งเพื่อย่อ หน้าปฏิทินยังเป็นเนื้อหาหลัก"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.27"
+    },
+    {
+      "version": "0.6.26",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the wall calendar take-down / hang-back / swap",
+        "th": "ปฏิทินบนผนังห้องของฉันเก็บลง แขวนกลับ และเปลี่ยนแบบได้"
+      },
+      "body": {
+        "en": "The calendar detail panel in ห้องของฉัน now has a \"change calendar\" menu with the original kid-room calendar, Wooden home, Night sky (unlocks after case 01), and a new Garden design. It also has a button to take the calendar down or hang it back in the same spot. Each design changes the calendar on the wall and the panel colors together. A taken-down calendar no longer leaves a dark shadow on the wall, and the Garden calendar no longer has a white glow around it.",
+        "th": "หน้ารายละเอียดปฏิทินมีเมนู \"เปลี่ยนปฏิทิน\" ให้เลือกปฏิทินเดิม (ห้องเด็ก), บ้านไม้, ท้องฟ้ายามค่ำ (ปลดล็อกเมื่อจบคดี 01) และแบบใหม่สวนใบไม้ พร้อมปุ่มเก็บปฏิทินลงจากผนังและแขวนกลับที่เดิม เลือกแบบไหน ปฏิทินบนผนังและสีหน้ารายละเอียดเปลี่ยนตามกัน เก็บปฏิทินลงแล้วไม่เหลือเงาดำบนผนัง และปฏิทินสวนใบไม้ไม่มีขอบขาวรอบตัวแล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.26"
+    },
+    {
+      "version": "0.6.25",
+      "date": "2026-11-21",
+      "title": {
+        "en": "the keepsake-shelf Grandpa photo overlay",
+        "th": "วางรูปปู่ตอนหนุ่มบนชั้นของที่ระลึกในห้องของฉันแล้วกรอบรูปจะปรากฏบนฉากให้เข้ากับแสงเงา"
+      },
+      "body": {
+        "en": "Placing รูปปู่ตอนหนุ่ม on the keepsake wall shelf in ห้องของฉัน shows a lighting-matched framed photo on the existing backdrop. The photo can be placed only on that shelf. Saves that already placed it in another slot are moved to the keepsake shelf on load. Player-facing Thai now says ปู่; older saves that still store 📷 รูปตา are still recognized.",
+        "th": "รูปนี้วางได้เฉพาะชั้นของที่ระลึก เซฟที่เคยวางไว้ที่อื่นจะถูกย้ายมาที่ชั้นนี้ และข้อความในเกมใช้คำว่าปู่ โดยเซฟเก่าที่ยังเป็นรูปตายังใช้ได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.25"
+    },
+    {
+      "version": "0.6.24",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the album photo in the bag",
+        "th": "เปิดกล่องรูปดาวแล้วได้รูปตาตอนหนุ่มในกระเป๋า ย่าขอดู และให้ดูแล้วเข้าบทชนะ"
+      },
+      "body": {
+        "en": "Opening the star box spends the key and puts รูปตาตอนหนุ่ม in the bag. Grandma asks to see it. Giving it to her removes it from the bag and opens the win line. Saves that already opened the box with an empty bag receive the photo on load.",
+        "th": "เซฟที่กล่องเปิดแล้วแต่กระเป๋าว่างจะได้รูปตอนเปิดเกม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.24"
+    },
+    {
+      "version": "0.6.23",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the God Inspect share link",
+        "th": "แผงตรวจข้อมูลของ God Mode ใช้ปุ่มแชร์ลิงก์แทนคัดลอก JSON"
+      },
+      "body": {
+        "en": "Share link replaces Copy JSON. The link is `https://games.itio.space/never/god/snapshot/<id>?t=<expires>.<signature>`. It opens a redacted JSON view and a Download.json button without a God session. Choose 1 hour, 24 hours (default), or 7 days. An expired or revoked link shows a clear message. God admin can list and revoke links.",
+        "th": "ลิงก์เป็น `https://games.itio.space/never/god/snapshot/<id>?t=<expires>.<signature>` เปิดดู JSON ที่กรองความลับแล้วและดาวน์โหลดไฟล์ได้โดยไม่ต้องล็อกอิน เลือกอายุได้ 1 ชั่วโมง 24 ชั่วโมง (ค่าเริ่มต้น) หรือ 7 วัน หมดอายุหรือถูกยกเลิกแล้วจะมีข้อความชัดเจน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.23"
+    },
+    {
+      "version": "0.6.22",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the case-save repair",
+        "th": "เซฟที่กล่องรูปดาวเปิดแล้วยังถือกุญแจถูกทำให้ตรงกัน บทย่าตามขั้นคดี และปุ่มแผนผังบ้านยังผูกกับหลักฐานจิ๊กซอว์ E04"
+      },
+      "body": {
+        "en": "An opened star box no longer keeps กุญแจกล่องรูปดาว in the bag or a lock hotspot on the key in the lid. Grandma's line follows the case stage. The house-map button stays tied to jigsaw evidence E04. God Inspect reports `stateCheck`.",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.22"
+    },
+    {
+      "version": "0.6.21",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the God Mode bubble drag fix",
+        "th": "ลากฟอง God Mode ตามเมาส์และนิ้วแบบ 1:1 จุดที่จับอยู่ใต้ตัวชี้"
+      },
+      "body": {
+        "en": "Dragging the God Mode bubble now tracks the mouse and finger 1:1. The point you grab stays under the pointer.",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.21"
+    },
+    {
+      "version": "0.6.20",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the version-badge God Mode unlock",
+        "th": ""
+      },
+      "body": {
+        "en": "Tap the version badge 8 times within 3 seconds to open God Mode. If the device is not signed in, an in-game login appears. The password is not stored.",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.20"
+    },
+    {
+      "version": "0.6.19",
+      "date": "2026-11-20",
+      "title": {
+        "en": "the Event 01 notebook change",
+        "th": ""
+      },
+      "body": {
+        "en": "Evidence total is 4. E05 is no longer a notebook clue. Solving the case awards กุญแจกล่องรูปดาว into the bag.",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.19"
+    },
+    {
+      "version": "0.6.18",
+      "date": "2026-11-12",
+      "title": {
+        "en": "the God Mode split",
+        "th": ""
+      },
+      "body": {
+        "en": "New God Mode module (`god-mode` 1.0.0): in-game GOD toggle in Settings for signed-in admins, a draggable floating bubble, and an Admin + Inspect menu. Inspect shows the current page as JSON with secret redaction. The God admin module is the admin page and API only (`god` 2.0.0).",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.18"
+    },
+    {
+      "version": "0.6.16",
+      "date": "2026-11-12",
+      "title": {
+        "en": "the house-map fix",
+        "th": ""
+      },
+      "body": {
+        "en": "The แผนผังบ้าน (house map) button was still visible in the living room (17:00, ตามหาอัลบั้มครอบครัว, evidence 2/5). It stays hidden until the floor-plan jigsaw is won.",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.16"
+    },
+    {
+      "version": "0.6.15",
+      "date": "2026-11-12",
+      "title": {
+        "en": "the แผนผังบ้าน (house map) button stays hidden until the floor-plan jigsaw is won, then unlocks permanently with a toast; persisted in save.",
+        "th": ""
+      },
+      "body": {
+        "en": "",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.15"
+    },
+    {
+      "version": "0.6.14",
+      "date": "2026-11-12",
+      "title": {
+        "en": "Never Ending Story v0.6.14",
+        "th": ""
+      },
+      "body": {
+        "en": "Isolated dev space: Worker nes-game-dev, APP_BASE=/dev/never, separate KV and D1. Asset Browser (#/assets) and 3D/Scene editors (#/editor).",
+        "th": ""
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.6.14"
+    }
+  ]
+}
