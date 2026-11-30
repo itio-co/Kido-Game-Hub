@@ -76,7 +76,11 @@
   let finishing = false;
   let resizeObs: ResizeObserver | null = null;
 
-  const songTime = (): number => (phase === 'paused' ? pauseStart : performance.now()) - startAt - pausedTotal;
+  /** When `?pianoE2e=1`, screenshots and tests drive this clock instead of the wall clock. */
+  const pianoE2e = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pianoE2e');
+  let e2eNow: number | null = null;
+  const clock = (): number => (e2eNow != null ? e2eNow : performance.now());
+  const songTime = (): number => (phase === 'paused' ? pauseStart : clock()) - startAt - pausedTotal;
 
   function flash(kind: string, text: string): void {
     window.clearTimeout(msgTimer);
@@ -195,7 +199,12 @@
     score = 0;
     combo = 0;
     msg = '';
-    startAt = performance.now();
+    if (pianoE2e) {
+      e2eNow = 1_000_000;
+      startAt = e2eNow;
+    } else {
+      startAt = performance.now();
+    }
     pausedTotal = 0;
     pauseStart = 0;
   }
@@ -230,10 +239,10 @@
     if (screen !== 'song') return;
     if (phase === 'play') {
       phase = 'paused';
-      pauseStart = performance.now();
+      pauseStart = clock();
       releaseAll();
     } else if (phase === 'paused') {
-      pausedTotal += performance.now() - pauseStart;
+      pausedTotal += clock() - pauseStart;
       phase = 'play';
       nextMetro = nextMetroBeat(songTime(), timing.beatMs);
     }
@@ -364,6 +373,30 @@
       resizeObs.observe(hostEl);
     }
     raf = requestAnimationFrame(frame);
+    if (pianoE2e) {
+      (window as unknown as { __pianoE2e?: unknown }).__pianoE2e = {
+        setTime: (ms: number) => {
+          e2eNow = startAt + pausedTotal + ms;
+          tick = (tick + 1) % 1_000_000;
+        },
+        time: () => songTime(),
+        press: (midi: number) => noteDown(`e2e:${midi}`, midi),
+        release: (midi: number) => noteUp(`e2e:${midi}`),
+        snapshot: () =>
+          run
+            ? {
+                combo: run.combo,
+                score: Math.round(run.score),
+                perfect: run.perfect,
+                good: run.good,
+                miss: run.miss,
+                status: [...run.status],
+                releaseStatus: [...run.releaseStatus],
+                notes: run.chart.notes.map((n) => ({ id: n.id, at: n.at, midi: n.midi, releaseAt: n.releaseAt, hold: n.hold, beats: n.beats })),
+              }
+            : null,
+      };
+    }
   });
 
   onDestroy(() => {
@@ -379,6 +412,7 @@
     resizeObs?.disconnect();
     resizeObs = null;
     audio.dispose();
+    if (pianoE2e) delete (window as unknown as { __pianoE2e?: unknown }).__pianoE2e;
   });
 
   const keyByMidi = $derived(new Map(layout.keys.map((k) => [k.midi, k] as const)));
