@@ -15,7 +15,7 @@ Production only: Worker `nes-game` at https://games.itio.space/never/. Never poi
 | `nes-handoff.sh <version>` | Run `make verify`, check that only changed modules were version-bumped and that commits are `itio-kido`, then write a handoff tarball + `manifest.json`. |
 | `nes-deploy.sh` | Prod-only `nes-game` deploy from a merged sha: tree-hash, reuse `dist` when the stamp matches, record the live Worker version as the rollback target, write Cloudflare MCP scripts, print the new version id and time in UTC+7. `--rollback <version>` writes the rollback script. `--dry-run` does not update the Worker. |
 | `nes-live-check.sh` | 390×844 screenshot plus the existing calendar and photo e2e specs. All of them abort `/api/`, so no server players are created. Prints a pass/fail summary and screenshot paths. |
-| `nes-release-notes.py <version>` | Write Thai + English release notes (build number, module list, changed-module tags) and the exact tag list to create. |
+| `nes-release-notes.py <version>` | Write Thai + English release notes (build number, module list, changed-module tags) and the exact tag list to create. `--update-releases` upserts `src/data/releases.json` once, before the patch; do not pass it again at ship time. |
 | `overlay-pink-qa.py <png...>` | Composite overlays on `#8B1E4F` and the room backdrop, write a contact sheet, and report halo / edge metrics (pixels brighter than the wall, alpha steps). |
 | `nes-usage-log.py <version> <pct> <limit>` | Append one line to `usage-log.csv` (gitignored; override with `--log` or `NES_USAGE_LOG`) with the date, release, weekly-limit percentage points used by that ship, and the weekly limit used so far after it. |
 
@@ -87,7 +87,7 @@ Check the pink contact sheet before shipping any new overlay.
 
 ## Security
 
-Scripts never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, or `GH_NEW_TOKEN`. They do not read those variables, do not call wrangler login, and do not embed API tokens in the generated Cloudflare scripts (MCP `execute` uses the connected session). Generated `put-worker.js` keeps existing secret bindings by type (`keep_bindings: ["secret_text", "secret_key"]`) and never resends secret values.
+Scripts never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, `GH_NEW_TOKEN`, `GITLAB_TOKEN`, `NES_WISH_GRANT_TOKEN`, or system-account tokens (`nessa_…`). They do not read those variables, do not call wrangler login, and do not embed API tokens in the generated Cloudflare scripts (MCP `execute` uses the connected session). Generated `put-worker.js` keeps existing secret bindings by type (`keep_bindings: ["secret_text", "secret_key"]`) and never resends secret values.
 
 On a failed live check, roll back to the recorded Worker version. Delete only the exact test player IDs that this ship created, if any.
 

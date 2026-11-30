@@ -32,7 +32,7 @@ TOOLS=<kgh-checkout>/games/never-ending-story/.agents/tools
 - Commits authored as `itio-kido <itio-kido@users.noreply.github.com>`.
 - Every PR mention in user-facing text must be a clickable `https://github.com/itio-co/Kido-Game-Hub/pull/<N>` link.
 - Self-merge only after `make verify` (or `nes-handoff.sh`) has passed. No githack previews.
-- Never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, or `GH_NEW_TOKEN`. Do not log in to wrangler or read API tokens.
+- Never print or log `GOD_ADMIN_PASSWORD`, `STREAK_TOKEN_KEY`, player tokens, `MESHY_API_KEY`, `TRIPO_API_KEY`, `GH_NEW_TOKEN`, `GITLAB_TOKEN`, `NES_WISH_GRANT_TOKEN`, or system-account tokens (`nessa_…`). Do not log in to wrangler or read API tokens.
 - Test cleanup deletes only the exact player IDs the test created. The stock live checks abort `/api/` and should create none.
 - New overlays must be checked on dark pink `#8B1E4F` with `overlay-pink-qa.py` before they ship.
 - God Mode (`god-mode`) is a different module from God admin (`god`).
@@ -46,7 +46,7 @@ Run from any cwd; pass `--repo` if the checkout is not obvious.
 1. `nes-handoff.sh <version>`: `make verify`, version-bump check (only changed modules), author check, handoff tarball + `manifest.json` (branch, head sha, tree hash, changed modules, versions). `--dry-run` stops after the checks and manifest.
 2. `nes-deploy.sh --sha <merge> --static-assets`: tree hash, reuse `dist` when `cache/build-meta.json` matches, stage Workers Static Assets, write Cloudflare MCP scripts under `work/deploy-*/cf/`. `--dry-run` writes the plan and does not update the Worker. `--rollback <version>` writes the rollback script. After a read-only `get-version` or a deploy, `--ingest-version` / `--ingest-result` record and print the Worker version id and the time in UTC+7 (Bangkok). Omitting `--static-assets` writes the older KV upload scripts; that is not the current production path (from 0.7.2).
 3. `nes-live-check.sh`: 390x844 screenshot plus `calendarPanelLayout` and `photoPanelLayout` e2e. All abort `/api/`. Use `--expect-version <v>`. Needs a checkout with `node_modules`.
-4. `nes-release-notes.py <version>`: Thai + English notes (build number, full module list, placeholders for PR / merge / Worker ids / times) and the exact tag list: `nes-vX.Y.Z` plus `nes-<module>@<ver>` only for changed non-core modules.
+4. `nes-release-notes.py <version>`: Thai + English notes (build number, full module list, placeholders for PR / merge / Worker ids / times) and the exact tag list: `nes-vX.Y.Z` plus `nes-<module>@<ver>` only for changed non-core modules. Before the production patch, run it once with `--update-releases` so `src/data/releases.json` gets this version (commit that with the release). Do **not** pass `--update-releases` again at GitHub Release time. `--validate-releases` checks the catalog without writing notes.
 5. `overlay-pink-qa.py <png...>`: contact sheets on `#8B1E4F` and the room backdrop, plus halo / edge metrics.
 6. `nes-usage-log.py <version> <pct> <limit>`: appends `date,release,usage_pct,limit_pct` to `usage-log.csv` (gitignored; override with `--log` or `NES_USAGE_LOG`).
 
@@ -55,6 +55,7 @@ Run from any cwd; pass `--repo` if the checkout is not obvious.
 0. **Usage baseline.** Follow the `nes-usage-log` skill: note the CheckSubscriptionUsage weekly % before any work.
 1. **Batch.** If several open requests touch the same module, implement them together and bump that module once. Do not start a second ship cycle for a follow-up that could have ridden along.
 2. **Implement and verify locally.** Keep the work on a feature branch (`cursor/<slug>`). Run overlay QA if assets changed.
+2b. **List kido stories and write the in-game catalog (before the user says "release").** Show the user every kido story in this version (slug + one-line what it delivered). Then run `nes-release-notes.py X.Y.Z --update-releases` and commit `src/data/releases.json`. Wait for the user to say "release" before deploying.
 3. **Handoff** (no push from a box that cannot `git push`):
 
    ```bash
@@ -89,7 +90,7 @@ Run from any cwd; pass `--repo` if the checkout is not obvious.
    ```
 
    On failure, `$TOOLS/nes-deploy.sh --rollback <recorded-version>` and MCP-execute the written rollback script. Do not leave production broken.
-7. **GitHub Release.** Fill PR number, merge sha, Worker version, rollback id, and deploy time into the notes (or pass them to `nes-release-notes.py`). The cloud agent creates the tags listed in the notes (`nes-vX.Y.Z` plus `nes-<module>@<ver>` for changed non-core modules) and publishes the GitHub Release (Thai + English, build number, module list). Mark it latest.
+7. **GitHub Release.** Fill PR number, merge sha, Worker version, rollback id, and deploy time into the notes (or pass them to `nes-release-notes.py` **without** `--update-releases`; the catalog was already updated in step 2b). The cloud agent creates the tags listed in the notes (`nes-vX.Y.Z` plus `nes-<module>@<ver>` for changed non-core modules) and publishes the GitHub Release (Thai + English, build number, module list). Mark it latest.
 8. **Kido release.** After the GitHub Release exists, follow `tools/KIDO_RELEASE.md` for the kido(s) whose work actually shipped in this version: changelog, close, receipt, push the brain branch. Do not run `/kido deploy`.
 9. **Usage log.** Follow the `nes-usage-log` skill to append the release's line and tell the user.
 
