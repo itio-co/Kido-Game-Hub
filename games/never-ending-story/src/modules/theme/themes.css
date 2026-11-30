@@ -71,6 +71,8 @@
   --piano-note: linear-gradient(#ffd34d, #ff9f4d);
   --piano-note-hit: #ffe14a;
   --piano-hitline: #39e0ff;
+  --piano-metro: #39e0ff;
+  --piano-metro-ink: #06212f;
   --typing-todo: #9fb2d6;
   --typing-bad: #e0405a;
   --typing-caret-flash: color-mix(in srgb, var(--accent) 35%, transparent);
@@ -149,6 +151,8 @@
   --bookmark-paper-disabled: #e8d4b0;
   --piano-note-hit: #ffcd3a;
   --piano-hitline: #c46a2b;
+  --piano-metro: #c46a2b;
+  --piano-metro-ink: #fff8ea;
 }
 
 .phone[data-theme="house"] {
@@ -195,6 +199,8 @@
   --bookmark-paper-disabled: #efe0c0;
   --piano-note-hit: #ffcd3a;
   --piano-hitline: #c45c2c;
+  --piano-metro: #c45c2c;
+  --piano-metro-ink: #fff8ea;
 }
 
 .phone[data-theme="case"] {
@@ -245,6 +251,8 @@
   --bookmark-paper-disabled: #161b26;
   --piano-note-hit: #f3d36a;
   --piano-hitline: #c9a46a;
+  --piano-metro: #c9a46a;
+  --piano-metro-ink: #161b26;
 }
 
 .phone[data-text="sm"] { --fs: calc(var(--fs) - 2px); --fs-sm: calc(var(--fs-sm) - 1px); }

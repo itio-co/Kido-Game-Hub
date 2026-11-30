@@ -13,6 +13,7 @@
   import manifest from './module.json';
   import { PIANO_DIFFICULTIES, pianoRuleset, type PianoDifficulty } from './ruleset';
   import { SONGS, songById, type SongId } from './songs';
+  import { METRO_LOOKAHEAD_MS, metroAccent, nextMetroBeat } from './metro';
   import { readPrefs, writePrefs } from './prefs';
   import type { PianoPrefs } from './store.ts';
 
@@ -70,6 +71,7 @@
   let pausedTotal = 0;
   let pauseStart = 0;
   let raf = 0;
+  let nextMetro = 0;
   let doneTimer = 0;
   let finishing = false;
   let resizeObs: ResizeObserver | null = null;
@@ -152,6 +154,24 @@
     writePrefs(prefs);
   }
 
+  function toggleMetronome(): void {
+    prefs = { ...prefs, metronome: !prefs.metronome };
+    writePrefs(prefs);
+    if (prefs.metronome && screen === 'song' && phase === 'play') nextMetro = nextMetroBeat(songTime(), timing.beatMs);
+  }
+
+  const metroOn = $derived(prefs.metronome && prefs.difficulty === 'easy' && !prefs.muted);
+
+  function scheduleMetro(t: number): void {
+    if (!metroOn || screen !== 'song' || phase !== 'play') return;
+    const beatMs = timing.beatMs;
+    while (nextMetro * beatMs <= t + METRO_LOOKAHEAD_MS) {
+      const delaySec = (nextMetro * beatMs - t) / 1000;
+      audio.click(metroAccent(nextMetro, rules.leadInBeats), delaySec);
+      nextMetro += 1;
+    }
+  }
+
   function pickSong(id: SongId): void {
     prefs = { ...prefs, song: id };
     writePrefs(prefs);
@@ -215,6 +235,7 @@
     } else if (phase === 'paused') {
       pausedTotal += performance.now() - pauseStart;
       phase = 'play';
+      nextMetro = nextMetroBeat(songTime(), timing.beatMs);
     }
   }
 
@@ -279,6 +300,7 @@
     raf = requestAnimationFrame(frame);
     if (screen !== 'song' || !run || phase !== 'play') return;
     const t = songTime();
+    scheduleMetro(t);
     if (sweep(run, t, timing) > 0) {
       flash('miss', c('miss'));
       combo = run.combo;
@@ -477,6 +499,9 @@
             <button type="button" role="radio" aria-checked={prefs.difficulty === d} class="diff" class:on={prefs.difficulty === d} data-diff={d} onclick={() => pickDifficulty(d)}>{c(`diff.${d}`)}</button>
           {/each}
         </div>
+        {#if prefs.difficulty === 'easy'}
+          <button type="button" class="metro" class:on={prefs.metronome} role="switch" aria-checked={prefs.metronome} data-testid="piano-metronome" onclick={toggleMetronome}>{c(prefs.metronome ? 'metro.on' : 'metro.off')}</button>
+        {/if}
         <div class="plays">
           <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
           <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
@@ -588,6 +613,20 @@
   .diff.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   .primary { height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 17px; }
   .ghost { height: 42px; border-radius: 12px; border: 2px solid var(--border); background: transparent; color: var(--text); font-weight: 700; font-size: 15px; }
+  .metro {
+    height: 40px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .metro.on {
+    border-color: var(--piano-metro);
+    background: var(--piano-metro);
+    color: var(--piano-metro-ink);
+  }
   .how-box { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
   .how-box summary { cursor: pointer; font-weight: 700; color: var(--text); }
   .how { margin: 6px 0 0; font-size: 12px; line-height: 1.35; color: var(--text-muted); }
@@ -598,13 +637,15 @@
       grid-template-areas:
         "how how"
         "title title"
-        "level plays";
+        "level plays"
+        "metro metro";
       gap: 6px 10px;
       align-items: end;
     }
     .how-box { grid-area: how; }
     .controls h2 { grid-area: title; }
     .diffs { grid-area: level; }
+    .metro { grid-area: metro; }
     .plays { grid-area: plays; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .primary, .ghost { height: 40px; font-size: 15px; }
     .diff { height: 36px; }

@@ -4,6 +4,7 @@ import { labelForMidi, midiForCode, isPianoCode, LOWER_CODES, UPPER_CODES } from
 import { buildKeys, clampOctave, clampSpan, isBlack, midiFreq, MIN_WHITE_PX, noteName, octaveStart, songStartOctave, spanForWidth, whitesForSpan } from '../src/modules/piano/notes.ts';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset } from '../src/modules/piano/ruleset.ts';
 import { degreeSemitones, SONGS } from '../src/modules/piano/songs.ts';
+import { metroAccent, nextMetroBeat } from '../src/modules/piano/metro.ts';
 import { parsePrefs } from '../src/modules/piano/store.ts';
 
 declare const process: { exitCode?: number };
@@ -183,10 +184,11 @@ test('chords: two keys down together both sound (two notes at the same time are 
 });
 
 test('prefs parse safely and clamp', () => {
-  ok(parsePrefs(null).octave === 4 && parsePrefs('nope').song === 'twinkle', 'defaults');
-  const p = parsePrefs(JSON.stringify({ octave: 99, muted: true, difficulty: 'hard', song: 'mary' }));
-  ok(p.octave === 5 && p.muted && p.difficulty === 'hard' && p.song === 'mary', 'valid values');
+  ok(parsePrefs(null).octave === 4 && parsePrefs('nope').song === 'twinkle' && parsePrefs(null).metronome === true, 'defaults include metronome on');
+  const p = parsePrefs(JSON.stringify({ octave: 99, muted: true, metronome: false, difficulty: 'hard', song: 'mary' }));
+  ok(p.octave === 5 && p.muted && p.metronome === false && p.difficulty === 'hard' && p.song === 'mary', 'valid values');
   ok(parsePrefs(JSON.stringify({ difficulty: 'x', song: 'y' })).difficulty === 'easy', 'bad values fall back');
+  ok(parsePrefs(JSON.stringify({ metronome: false })).metronome === false, 'metronome can be turned off');
 });
 
 
@@ -249,6 +251,15 @@ test('a missed hold press also misses the release', () => {
   });
   ok(sweep(run, 1000 + timing.goodMs + 1, timing) === 2 && run.miss === 2, 'press and release missed together');
   ok(isFinished(run) && run.releaseStatus[0] === 'miss', 'finished');
+});
+
+
+test('metronome accents beat 1 of the bar after the lead-in', () => {
+  const lead = 3;
+  ok(!metroAccent(0, lead) && !metroAccent(1, lead) && !metroAccent(2, lead), 'lead-in has no downbeat');
+  ok(metroAccent(3, lead) && !metroAccent(4, lead) && !metroAccent(5, lead) && !metroAccent(6, lead), 'first song beat is the downbeat');
+  ok(metroAccent(7, lead) && metroAccent(11, lead), 'every fourth song beat is accented');
+  ok(nextMetroBeat(0, 750) === 0 && nextMetroBeat(750, 750) === 1 && nextMetroBeat(751, 750) === 2, 'next beat stays in the future');
 });
 
 console.log(`piano: ${passed} passed, ${failed} failed`);
