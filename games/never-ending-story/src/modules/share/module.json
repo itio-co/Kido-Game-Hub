@@ -2,7 +2,7 @@
   "id": "share",
   "name": "Share & referrals",
   "kind": "feature",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Session share links, OG preview, exact-Challenge replay, referral tree, and a share-session Top 10 board.",
   "entry": "src/modules/share/index.ts",
   "publicEntries": [

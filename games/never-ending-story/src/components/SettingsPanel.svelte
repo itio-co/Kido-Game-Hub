@@ -287,7 +287,8 @@
     min-height: 44px;
     border: 0;
     background: transparent;
-    color: #b7d7e8;
+    color: var(--ink, #b7d7e8);
+    opacity: 0.8;
     font: inherit;
     font-size: 0.9em;
     font-weight: 700;
