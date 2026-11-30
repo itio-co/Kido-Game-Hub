@@ -1,7 +1,8 @@
-/** Dynamic share-card PNG (1200×630) with a centered crop-safe layout, plus an SVG fallback. */
+/** Dynamic share-card PNG (1200×630) with a crop-safe, art-led dare layout, plus an SVG fallback. */
 import { displayShareName, localeOfSetting, type ShareSettingV1, type ShareStats } from './contract';
 import { addTable, emptyTables, lookup, type Locale } from '../../lib/i18nCore';
-import { blendPixel, drawText, fitText, loadAtlas, textWidth } from './ogFont';
+import { drawTextOutlined, fitText, loadAtlas, textWidth } from './ogFont';
+import { OG_BG_COLORS, OG_BG_H, OG_BG_W, OG_BG_Z } from './ogBg';
 import thShare from './locales/th.json';
 import enShare from './locales/en.json';
 
@@ -22,6 +23,13 @@ export const OG_SAFE_PAD = 28;
 export const OG_CONTENT_W = OG_SAFE_W - OG_SAFE_PAD * 2;
 export const OG_CX = OG_WIDTH / 2;
 
+const CREAM = '#FFF6E8';
+const GOLD = '#FFD056';
+const DARE_GOLD = '#FFE08A';
+const PEACH = '#FFE4B8';
+const INK = '#2A140C';
+const FALLBACK_BG = '#3A2216';
+
 export type OgInput = {
   name: string;
   hideName?: boolean;
@@ -29,18 +37,31 @@ export type OgInput = {
   setting: ShareSettingV1;
 };
 
+function isHiddenName(input: OgInput): boolean {
+  return !!input.hideName || !String(input.name ?? '').trim();
+}
+
+function playerName(input: OgInput, locale: Locale): string {
+  return displayShareName(input.name, input.hideName, locale);
+}
+
+function didItLine(input: OgInput, locale: Locale): string {
+  if (isHiddenName(input)) return ogT(locale, 'share.og.didItAnon');
+  return ogT(locale, 'share.og.didIt', { name: playerName(input, locale) });
+}
+
 export function ogTitle(input: OgInput): string {
   const locale = localeOfSetting(input.setting);
-  return ogT(locale, 'share.og.invite', { name: displayShareName(input.name, input.hideName, locale) });
+  const score = input.stats.score.toLocaleString('en-US');
+  if (isHiddenName(input)) return ogT(locale, 'share.og.inviteAnon', { score });
+  return ogT(locale, 'share.og.invite', { name: playerName(input, locale), score });
 }
 
 export function ogDescription(input: OgInput): string {
   const locale = localeOfSetting(input.setting);
-  const score = input.stats.score.toLocaleString('en-US');
   const game = gameLabel(locale, input.setting);
-  const bits = [ogT(locale, 'share.og.score', { score }), game, diffLabel(locale, input.setting.level)];
-  if (input.stats.wpm != null) bits.push(`${Math.round(input.stats.wpm)} WPM`);
-  return ogT(locale, 'share.og.footer', { bits: bits.join(' · ') });
+  const diff = diffLabel(locale, input.setting.level);
+  return ogT(locale, 'share.og.footer', { game, diff });
 }
 
 export function gameLabel(locale: Locale, setting: ShareSettingV1): string {
@@ -59,126 +80,66 @@ export function diffLabel(locale: Locale, level: string): string {
   return t === key ? level : t;
 }
 
-/** Tiny 5×7 glyphs for 0-9 A-Z and a few punctuation marks (bit rows, MSB left, 5 bits). */
-const FONT: Record<string, number[]> = {
-  ' ': [0, 0, 0, 0, 0, 0, 0],
-  '0': [14, 17, 19, 21, 25, 17, 14],
-  '1': [4, 12, 4, 4, 4, 4, 14],
-  '2': [14, 17, 1, 2, 4, 8, 31],
-  '3': [14, 17, 1, 6, 1, 17, 14],
-  '4': [2, 6, 10, 18, 31, 2, 2],
-  '5': [31, 16, 30, 1, 1, 17, 14],
-  '6': [14, 17, 16, 30, 17, 17, 14],
-  '7': [31, 1, 2, 4, 8, 8, 8],
-  '8': [14, 17, 17, 14, 17, 17, 14],
-  '9': [14, 17, 17, 15, 1, 17, 14],
-  A: [14, 17, 17, 31, 17, 17, 17],
-  B: [30, 17, 17, 30, 17, 17, 30],
-  C: [14, 17, 16, 16, 16, 17, 14],
-  D: [30, 17, 17, 17, 17, 17, 30],
-  E: [31, 16, 16, 30, 16, 16, 31],
-  F: [31, 16, 16, 30, 16, 16, 16],
-  G: [14, 17, 16, 19, 17, 17, 14],
-  H: [17, 17, 17, 31, 17, 17, 17],
-  I: [14, 4, 4, 4, 4, 4, 14],
-  J: [1, 1, 1, 1, 17, 17, 14],
-  K: [17, 18, 20, 24, 20, 18, 17],
-  L: [16, 16, 16, 16, 16, 16, 31],
-  M: [17, 27, 21, 21, 17, 17, 17],
-  N: [17, 25, 21, 19, 17, 17, 17],
-  O: [14, 17, 17, 17, 17, 17, 14],
-  P: [30, 17, 17, 30, 16, 16, 16],
-  Q: [14, 17, 17, 17, 21, 18, 13],
-  R: [30, 17, 17, 30, 20, 18, 17],
-  S: [14, 17, 16, 14, 1, 17, 14],
-  T: [31, 4, 4, 4, 4, 4, 4],
-  U: [17, 17, 17, 17, 17, 17, 14],
-  V: [17, 17, 17, 17, 17, 10, 4],
-  W: [17, 17, 17, 21, 21, 21, 10],
-  X: [17, 17, 10, 4, 10, 17, 17],
-  Y: [17, 17, 10, 4, 4, 4, 4],
-  Z: [31, 1, 2, 4, 8, 16, 31],
-  ':': [0, 4, 4, 0, 4, 4, 0],
-  '.': [0, 0, 0, 0, 0, 4, 4],
-  ',': [0, 0, 0, 0, 4, 4, 8],
-  '-': [0, 0, 0, 14, 0, 0, 0],
-  '+': [0, 4, 4, 31, 4, 4, 0],
-  '!': [4, 4, 4, 4, 4, 0, 4],
-  "'": [4, 4, 8, 0, 0, 0, 0],
-  '*': [0, 10, 4, 31, 4, 10, 0],
-  '/': [1, 1, 2, 4, 8, 16, 16],
-};
 
-function hexToRgb(h: string): [number, number, number] {
-  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+let bgRgba: Uint8Array | null = null;
+
+async function loadBackground(): Promise<Uint8Array> {
+  if (bgRgba) return bgRgba;
+  const bin = Uint8Array.from(atob(OG_BG_Z), (c) => c.charCodeAt(0));
+  const stream = new Blob([bin as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
+  const raw = new Uint8Array(await new Response(stream).arrayBuffer());
+  const colors = raw[0]! | (raw[1]! << 8);
+  const palOff = 2;
+  const idxOff = palOff + colors * 3;
+  const count = OG_BG_W * OG_BG_H;
+  const out = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const p = palOff + (raw[idxOff + i] ?? 0) * 3;
+    const o = i * 4;
+    out[o] = raw[p] ?? 0;
+    out[o + 1] = raw[p + 1] ?? 0;
+    out[o + 2] = raw[p + 2] ?? 0;
+    out[o + 3] = 255;
+  }
+  // Keep the declared color count in the file so a stale encode is obvious in tests.
+  if (colors !== OG_BG_COLORS || raw.length !== idxOff + count) {
+    throw new Error('og background payload does not match ogBg.ts constants');
+  }
+  bgRgba = out;
+  return out;
 }
 
-function fillRect(px: Uint8Array, x: number, y: number, rw: number, rh: number, color: string, W = OG_WIDTH, H = OG_HEIGHT): void {
-  const [r, g, b] = hexToRgb(color);
-  const x0 = Math.max(0, Math.floor(x));
-  const y0 = Math.max(0, Math.floor(y));
-  const x1 = Math.min(W, Math.floor(x + rw));
-  const y1 = Math.min(H, Math.floor(y + rh));
-  for (let yy = y0; yy < y1; yy++) {
-    let i = (yy * W + x0) * 4;
-    for (let xx = x0; xx < x1; xx++, i += 4) {
-      px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
+function blitBackground(px: Uint8Array, bg: Uint8Array): void {
+  if (OG_BG_W === OG_WIDTH && OG_BG_H === OG_HEIGHT) {
+    px.set(bg);
+    return;
+  }
+  // Nearest-neighbor fallback if a future encode changes resolution.
+  for (let y = 0; y < OG_HEIGHT; y++) {
+    const sy = Math.min(OG_BG_H - 1, Math.floor((y + 0.5) * OG_BG_H / OG_HEIGHT));
+    for (let x = 0; x < OG_WIDTH; x++) {
+      const sx = Math.min(OG_BG_W - 1, Math.floor((x + 0.5) * OG_BG_W / OG_WIDTH));
+      const s = (sy * OG_BG_W + sx) * 4;
+      const d = (y * OG_WIDTH + x) * 4;
+      px[d] = bg[s]!; px[d + 1] = bg[s + 1]!; px[d + 2] = bg[s + 2]!; px[d + 3] = 255;
     }
   }
 }
 
-function fillRoundRect(px: Uint8Array, x: number, y: number, rw: number, rh: number, rad: number, color: string): void {
-  const [r, g, b] = hexToRgb(color);
+function fillRect(px: Uint8Array, x: number, y: number, rw: number, rh: number, color: string): void {
+  const r = parseInt(color.slice(1, 3), 16);
+  const g = parseInt(color.slice(3, 5), 16);
+  const b = parseInt(color.slice(5, 7), 16);
   const x0 = Math.max(0, Math.floor(x));
   const y0 = Math.max(0, Math.floor(y));
   const x1 = Math.min(OG_WIDTH, Math.floor(x + rw));
   const y1 = Math.min(OG_HEIGHT, Math.floor(y + rh));
-  const cx0 = x + rad;
-  const cy0 = y + rad;
-  const cx1 = x + rw - rad;
-  const cy1 = y + rh - rad;
-  const r2 = rad * rad;
   for (let yy = y0; yy < y1; yy++) {
-    for (let xx = x0; xx < x1; xx++) {
-      let inside = true;
-      if (xx < cx0 && yy < cy0) inside = (xx - cx0) ** 2 + (yy - cy0) ** 2 <= r2;
-      else if (xx > cx1 && yy < cy0) inside = (xx - cx1) ** 2 + (yy - cy0) ** 2 <= r2;
-      else if (xx < cx0 && yy > cy1) inside = (xx - cx0) ** 2 + (yy - cy1) ** 2 <= r2;
-      else if (xx > cx1 && yy > cy1) inside = (xx - cx1) ** 2 + (yy - cy1) ** 2 <= r2;
-      if (!inside) continue;
-      const i = (yy * OG_WIDTH + xx) * 4;
+    let i = (yy * OG_WIDTH + x0) * 4;
+    for (let xx = x0; xx < x1; xx++, i += 4) {
       px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
     }
   }
-}
-
-function strokeRoundRect(px: Uint8Array, x: number, y: number, rw: number, rh: number, rad: number, color: string, t = 6): void {
-  fillRoundRect(px, x, y, rw, rh, rad, color);
-  fillRoundRect(px, x + t, y + t, rw - t * 2, rh - t * 2, Math.max(0, rad - t), '#0a2c3e');
-}
-
-function pixelTextWidth(text: string, scale: number): number {
-  return text.length * 6 * scale;
-}
-
-function blitPixelText(px: Uint8Array, text: string, x: number, y: number, scale: number, color: string): number {
-  let cx = x;
-  for (const ch of text.toUpperCase()) {
-    const g = FONT[ch] ?? FONT[' '];
-    for (let row = 0; row < 7; row++) {
-      const bits = g![row]!;
-      for (let col = 0; col < 5; col++) {
-        if (bits & (1 << (4 - col))) fillRect(px, cx + col * scale, y + row * scale, scale, scale, color);
-      }
-    }
-    cx += 6 * scale;
-  }
-  return cx - x;
-}
-
-function blitPixelTextCentered(px: Uint8Array, text: string, cx: number, y: number, scale: number, color: string): number {
-  const w = pixelTextWidth(text, scale);
-  return blitPixelText(px, text, Math.round(cx - w / 2), y, scale, color);
 }
 
 function crc32(buf: Uint8Array): number {
@@ -206,11 +167,8 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 async function deflate(raw: Uint8Array): Promise<Uint8Array> {
-  const cs = new CompressionStream('deflate');
-  const w = cs.writable.getWriter();
-  await w.write(raw as unknown as BufferSource);
-  await w.close();
-  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  const stream = new Blob([raw as unknown as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 async function encodePng(px: Uint8Array, w = OG_WIDTH, h = OG_HEIGHT): Promise<Uint8Array> {
@@ -234,113 +192,35 @@ async function encodePng(px: Uint8Array, w = OG_WIDTH, h = OG_HEIGHT): Promise<U
   return out;
 }
 
-function drawBackground(px: Uint8Array): void {
-  fillRect(px, 0, 0, OG_WIDTH, OG_HEIGHT, '#06212f');
-  // Soft vertical vignette + faint scanlines on the wings.
-  for (let y = 0; y < OG_HEIGHT; y++) {
-    const v = y / (OG_HEIGHT - 1);
-    const a = Math.round(40 * (1 - Math.sin(v * Math.PI)));
-    for (let x = 0; x < OG_WIDTH; x++) {
-      const wing = x < OG_SAFE_X || x >= OG_SAFE_X + OG_SAFE_W;
-      const edge = Math.min(x, OG_WIDTH - 1 - x) / 220;
-      const wa = wing ? Math.round(28 * (1 - Math.min(1, edge))) : 0;
-      if (a > 0) blendPixel(px, OG_WIDTH, OG_HEIGHT, x, y, 2, 10, 16, a);
-      if (wa > 0) blendPixel(px, OG_WIDTH, OG_HEIGHT, x, y, 8, 36, 52, wa);
-      if (wing && y % 4 === 0) blendPixel(px, OG_WIDTH, OG_HEIGHT, x, y, 57, 224, 255, 10);
-    }
-  }
-  // Decorative cyan corner ticks on the wide 1.91:1 frame.
-  const tick = 56;
-  const tw = 6;
-  for (const [x, y, dx, dy] of [
-    [28, 28, 1, 1],
-    [OG_WIDTH - 28, 28, -1, 1],
-    [28, OG_HEIGHT - 28, 1, -1],
-    [OG_WIDTH - 28, OG_HEIGHT - 28, -1, -1],
-  ] as const) {
-    fillRect(px, dx < 0 ? x - tick : x, y - (tw - 1) / 2, tick, tw, '#39e0ff');
-    fillRect(px, x - (tw - 1) / 2, dy < 0 ? y - tick : y, tw, tick, '#39e0ff');
-  }
-  // Center card (1:1-friendly frame; text stays in the narrower 4:5 column).
-  const cardX = (OG_WIDTH - 630) / 2;
-  const cardY = 16;
-  strokeRoundRect(px, cardX, cardY, 630, OG_HEIGHT - 32, 28, '#39e0ff', 6);
-}
-
-function drawNesMark(px: Uint8Array, cx: number, y: number): void {
-  const scale = 4;
-  const label = 'NES';
-  const w = pixelTextWidth(label, scale) + 20;
-  const h = 7 * scale + 16;
-  fillRoundRect(px, cx - w / 2, y, w, h, 10, '#0d3a4e');
-  // inner cyan border
-  const t = 3;
-  fillRoundRect(px, cx - w / 2, y, w, t, 0, '#39e0ff');
-  fillRoundRect(px, cx - w / 2, y + h - t, w, t, 0, '#39e0ff');
-  fillRect(px, cx - w / 2, y, t, h, '#39e0ff');
-  fillRect(px, cx + w / 2 - t, y, t, h, '#39e0ff');
-  blitPixelTextCentered(px, label, cx, y + 8, scale, '#39e0ff');
-}
-
-function extrasLine(stats: ShareStats): string {
-  const parts: string[] = [];
-  const sec = Math.max(0, Math.round(stats.timeMs / 1000));
-  if (sec > 0) parts.push(`${sec}s`);
-  if (stats.wpm != null) parts.push(`${Math.round(stats.wpm)} WPM`);
-  if (stats.accuracy != null) parts.push(`${Math.round(stats.accuracy)}%`);
-  return parts.join('  ·  ');
+function line(px: Uint8Array, atlas: Uint8Array, text: string, y: number, size: number, color: string, maxW: number, radius: number): void {
+  const fit = fitText(text, maxW, size, Math.max(18, Math.round(size * 0.6)));
+  drawTextOutlined(px, OG_WIDTH, OG_HEIGHT, atlas, fit.text, OG_CX, y, fit.size, color, 'center', INK, radius);
 }
 
 export async function renderOgBitmap(input: OgInput): Promise<{ width: number; height: number; pixels: Uint8Array }> {
   const atlas = await loadAtlas();
   const px = new Uint8Array(OG_WIDTH * OG_HEIGHT * 4);
-  fillRect(px, 0, 0, OG_WIDTH, OG_HEIGHT, '#06212f');
-  drawBackground(px);
-
-  const locale = localeOfSetting(input.setting);
-  const cx = OG_CX;
-  const maxW = OG_CONTENT_W;
-
-  drawNesMark(px, cx, 36);
-
-  const brand = ogT(locale, 'share.og.brand');
-  const brandSub = ogT(locale, 'share.og.brandSub');
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, brand, cx, 116, 28, '#eaf6ff', 'center');
-  if (brandSub && brandSub !== 'share.og.brandSub') {
-    drawText(px, OG_WIDTH, OG_HEIGHT, atlas, brandSub, cx, 148, 18, '#9ad8ea', 'center');
+  try {
+    blitBackground(px, await loadBackground());
+  } catch {
+    fillRect(px, 0, 0, OG_WIDTH, OG_HEIGHT, FALLBACK_BG);
   }
 
-  const mode = ogT(locale, 'share.og.mode');
-  const modeW = Math.min(maxW, textWidth(mode, 22) + 36);
-  fillRoundRect(px, cx - modeW / 2, 166, modeW, 36, 18, '#12485c');
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, mode, cx, 192, 22, '#39e0ff', 'center');
+  const locale = localeOfSetting(input.setting);
+  const maxW = OG_CONTENT_W;
+
+  line(px, atlas, didItLine(input, locale), 430, 48, CREAM, maxW, 3);
+
+  const score = input.stats.score.toLocaleString('en-US');
+  let scoreSize = 148;
+  while (textWidth(score, scoreSize) > maxW && scoreSize > 64) scoreSize -= 4;
+  drawTextOutlined(px, OG_WIDTH, OG_HEIGHT, atlas, score, OG_CX, 528, scoreSize, GOLD, 'center', INK, 4);
+
+  line(px, atlas, ogT(locale, 'share.og.dare'), 586, 58, DARE_GOLD, maxW, 3);
 
   const game = gameLabel(locale, input.setting);
   const diff = diffLabel(locale, input.setting.level);
-  const mid = `${game}  ·  ${diff}`;
-  const midFit = fitText(mid, maxW, 26, 18);
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, midFit.text, cx, 234, midFit.size, '#9ad8ea', 'center');
-
-  const score = input.stats.score.toLocaleString('en-US');
-  let scoreScale = 16;
-  while (pixelTextWidth(score, scoreScale) > maxW && scoreScale > 8) scoreScale -= 1;
-  const scoreTop = 258;
-  blitPixelTextCentered(px, score, cx, scoreTop, scoreScale, '#ffcf4a');
-
-  const points = ogT(locale, 'share.og.points');
-  const pointsY = scoreTop + 7 * scoreScale + 36;
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, points, cx, pointsY, 22, '#eaf6ff', 'center');
-
-  const extras = extrasLine(input.stats);
-  if (extras) drawText(px, OG_WIDTH, OG_HEIGHT, atlas, extras, cx, pointsY + 36, 18, '#9ad8ea', 'center');
-
-  const rawName = displayShareName(input.name, input.hideName, locale);
-  const nameFit = fitText(rawName, maxW, 26, 16);
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, nameFit.text, cx, 520, nameFit.size, '#eaf6ff', 'center');
-
-  const cta = ogT(locale, 'share.og.cta');
-  const ctaFit = fitText(cta, maxW, 22, 16);
-  drawText(px, OG_WIDTH, OG_HEIGHT, atlas, ctaFit.text, cx, 568, ctaFit.size, '#39e0ff', 'center');
+  line(px, atlas, `${game}  ·  ${diff}`, 622, 34, PEACH, maxW, 2);
 
   return { width: OG_WIDTH, height: OG_HEIGHT, pixels: px };
 }
@@ -352,11 +232,11 @@ export async function renderOgPng(input: OgInput): Promise<Uint8Array> {
 
 export function renderOgSvg(input: OgInput): string {
   const locale = localeOfSetting(input.setting);
-  const name = displayShareName(input.name, input.hideName, locale);
   const score = input.stats.score.toLocaleString('en-US');
   const game = gameLabel(locale, input.setting);
   const diff = diffLabel(locale, input.setting.level);
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const extras = extrasLine(input.stats);
-  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#06212f"/><rect x="285" y="16" width="630" height="598" rx="28" fill="#0a2c3e" stroke="#39e0ff" stroke-width="6"/><text x="600" y="80" text-anchor="middle" fill="#39e0ff" font-size="28" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">NES</text><text x="600" y="120" text-anchor="middle" fill="#eaf6ff" font-size="28" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(ogT(locale, 'share.og.brand'))}</text><text x="600" y="200" text-anchor="middle" fill="#39e0ff" font-size="24" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(ogT(locale, 'share.og.mode'))}</text><text x="600" y="240" text-anchor="middle" fill="#9ad8ea" font-size="26" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(game)} · ${esc(diff)}</text><text x="600" y="400" text-anchor="middle" fill="#ffcf4a" font-size="120" font-family="Itim, 'Noto Sans', sans-serif" font-weight="700">${esc(score)}</text><text x="600" y="450" text-anchor="middle" fill="#eaf6ff" font-size="24" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(ogT(locale, 'share.og.points'))}${extras ? ' · ' + esc(extras) : ''}</text><text x="600" y="520" text-anchor="middle" fill="#eaf6ff" font-size="26" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(name)}</text><text x="600" y="570" text-anchor="middle" fill="#39e0ff" font-size="24" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(ogT(locale, 'share.og.cta'))}</text></svg>`;
+  const did = esc(didItLine(input, locale));
+  const dare = esc(ogT(locale, 'share.og.dare'));
+  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#3A2216"/><text x="600" y="430" text-anchor="middle" fill="#FFF6E8" stroke="#2A140C" stroke-width="4" font-size="48" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${did}</text><text x="600" y="528" text-anchor="middle" fill="#FFD056" stroke="#2A140C" stroke-width="6" font-size="148" font-family="Itim, 'Noto Sans', sans-serif">${esc(score)}</text><text x="600" y="586" text-anchor="middle" fill="#FFE08A" stroke="#2A140C" stroke-width="4" font-size="58" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${dare}</text><text x="600" y="622" text-anchor="middle" fill="#FFE4B8" stroke="#2A140C" stroke-width="3" font-size="34" font-family="Itim, 'Noto Sans Thai', 'Noto Sans', sans-serif">${esc(game)}  ·  ${esc(diff)}</text></svg>`;
 }

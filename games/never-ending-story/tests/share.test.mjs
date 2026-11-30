@@ -95,8 +95,10 @@ const sample = {
 };
 assert.equal(og.gameLabel('th', sample.setting), 'ผัดกับย่า');
 assert.equal(og.diffLabel('th', 'easy'), 'ง่าย');
-assert.match(og.ogTitle(sample), /หลัน/);
-assert.match(og.ogDescription(sample), /73/);
+assert.match(og.ogTitle(sample), /หลันทำได้ 73 คะแนน แน่จริงมาเอาชนะ/);
+assert.match(og.ogDescription(sample), /ผัดกับย่า/);
+assert.match(og.ogDescription(sample), /ง่าย/);
+assert.match(og.ogTitle({ ...sample, hideName: true }), /ผู้เล่นทำได้ 73/);
 
 const bmp = await og.renderOgBitmap(sample);
 assert.equal(bmp.width, 1200);
@@ -108,7 +110,8 @@ function colorAt(x, y) {
   return [bmp.pixels[i], bmp.pixels[i + 1], bmp.pixels[i + 2]];
 }
 function isYellow(c) {
-  return c[0] > 200 && c[1] > 160 && c[1] < 230 && c[2] < 120;
+  // Score gold #FFD056 — tight enough to ignore warm highlights in the room art.
+  return c[0] > 230 && c[1] > 190 && c[1] < 225 && c[2] > 40 && c[2] < 110;
 }
 let yx0 = 1200, yx1 = 0, yy0 = 630, yy1 = 0, yellows = 0;
 for (let y = 0; y < 630; y++) {
@@ -124,8 +127,9 @@ for (let y = 0; y < 630; y++) {
 assert.ok(yellows > 200, `score pixels ${yellows}`);
 assert.ok(yx0 >= og.OG_SAFE_X, `score left ${yx0} outside safe ${og.OG_SAFE_X}`);
 assert.ok(yx1 < og.OG_SAFE_X + og.OG_SAFE_W, `score right ${yx1} outside safe`);
-// Score should be clearly centered, not hugging the left edge.
+// Score should be clearly centered, not hugging the left edge, and sit in the lower type band (not on the face).
 assert.ok(yx0 > 400 && yx1 < 800, `score x ${yx0}-${yx1}`);
+assert.ok(yy0 > 400 && yy1 < 600, `score y ${yy0}-${yy1}`);
 
 const hidden = await og.renderOgBitmap({ ...sample, hideName: true });
 let differ = 0;
@@ -145,7 +149,8 @@ const ogSvg = og.renderOgSvg(sample);
 assert.match(ogSvg, /width="1200"/);
 assert.match(ogSvg, /height="630"/);
 assert.match(ogSvg, /text-anchor="middle"/);
-assert.match(ogSvg, /หลัน/);
-assert.match(ogSvg, /แข่งขัน/);
+assert.match(ogSvg, /หลันทำได้/);
+assert.match(ogSvg, /แน่จริงมาเอาชนะ/);
+assert.match(ogSvg, /ผัดกับย่า/);
 
 console.log('share.test.mjs ok');

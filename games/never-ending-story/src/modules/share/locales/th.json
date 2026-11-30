@@ -37,8 +37,8 @@
   "share.og.brand": "เรื่องไม่จบ",
   "share.og.brandSub": "Never Ending Story",
   "share.og.cta": "ร่วมแข่งขันนี้",
-  "share.og.footer": "{bits} · เปิดแล้วกดร่วมแข่งขันเดียวกันได้",
-  "share.og.invite": "{name} ชวนมาแข่งขันนี้",
+  "share.og.footer": "{game} · {diff} · เปิดแล้วมาเอาชนะในเรื่องไม่จบ",
+  "share.og.invite": "{name}ทำได้ {score} คะแนน แน่จริงมาเอาชนะ",
   "share.og.mode": "แข่งขัน",
   "share.og.points": "คะแนน",
   "share.og.score": "{score} คะแนน",
@@ -61,5 +61,9 @@
   "share.sheet.title": "แชร์ผลนี้",
   "share.system.body": "ฉันได้ {score} คะแนนใน {game}! {where}",
   "share.system.plain": "มาแข่งขันนี้กัน",
-  "share.system.room": "มาเข้าห้องแข่งขัน {code} กัน"
+  "share.system.room": "มาเข้าห้องแข่งขัน {code} กัน",
+  "share.og.didIt": "{name}ทำได้",
+  "share.og.didItAnon": "ผู้เล่นทำได้",
+  "share.og.dare": "แน่จริงมาเอาชนะ",
+  "share.og.inviteAnon": "ผู้เล่นทำได้ {score} คะแนน แน่จริงมาเอาชนะ"
 }

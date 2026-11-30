@@ -37,8 +37,8 @@
   "share.og.brand": "Never Ending Story",
   "share.og.brandSub": "Story Game",
   "share.og.cta": "Play this Challenge",
-  "share.og.footer": "{bits} · Open it and play the same Challenge",
-  "share.og.invite": "{name} invited you to this Challenge",
+  "share.og.footer": "{game} · {diff} · Open it and try to beat that in Never Ending Story",
+  "share.og.invite": "{name} scored {score} — bet you can't beat it",
   "share.og.mode": "Challenge",
   "share.og.points": "pts",
   "share.og.score": "{score} pts",
@@ -61,5 +61,9 @@
   "share.sheet.title": "Share your result",
   "share.system.body": "I scored {score} in {game}! {where}",
   "share.system.plain": "Come take on this Challenge",
-  "share.system.room": "Come join Challenge Room {code}"
+  "share.system.room": "Come join Challenge Room {code}",
+  "share.og.didIt": "{name} scored",
+  "share.og.didItAnon": "A player scored",
+  "share.og.dare": "Bet you can't beat it",
+  "share.og.inviteAnon": "A player scored {score} — bet you can't beat it"
 }

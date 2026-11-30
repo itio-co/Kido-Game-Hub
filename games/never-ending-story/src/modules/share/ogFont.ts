@@ -145,7 +145,7 @@ let atlasAlpha: Uint8Array | null = null;
 export async function loadAtlas(): Promise<Uint8Array> {
   if (atlasAlpha) return atlasAlpha;
   const bin = Uint8Array.from(atob(ATLAS_Z), (c) => c.charCodeAt(0));
-  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));
+  const stream = new Blob([bin as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
   atlasAlpha = new Uint8Array(await new Response(stream).arrayBuffer());
   return atlasAlpha;
 }
@@ -218,4 +218,31 @@ export function drawText(
     }
   }
   return width;
+}
+
+/** Centered/left/right text with a dark halo so it stays readable on a photo. */
+export function drawTextOutlined(
+  px: Uint8Array,
+  W: number,
+  H: number,
+  atlas: Uint8Array,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  align: 'left' | 'center' | 'right' = 'left',
+  outline = '#2A140C',
+  radius = 3,
+): number {
+  if (radius > 0) {
+    const step = Math.PI / 8;
+    for (let a = 0; a < 16; a++) {
+      const dx = Math.round(Math.cos(a * step) * radius);
+      const dy = Math.round(Math.sin(a * step) * radius);
+      if (dx === 0 && dy === 0) continue;
+      drawText(px, W, H, atlas, text, x + dx, y + dy, size, outline, align);
+    }
+  }
+  return drawText(px, W, H, atlas, text, x, y, size, color, align);
 }
