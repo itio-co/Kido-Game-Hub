@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.1",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Theme coverage, piano songs and hold notes, crossword practice without a skip, wish Accept/Reject, and god accounts can open admin",
+        "th": "ธีมครบ เปียโนมีเพลงกับโน้ตยาว ครอสเวิร์ดโหมดฝึกไม่มีปุ่มผ่านด่าน คำขอมี Accept/Reject และบัญชี god เข้าหน้าแอดมินได้"
+      },
+      "body": {
+        "en": "Remaining screens now follow the chosen room and event theme (God, wish, and share cards stay classic cyan). Piano has a song list, Canon in D, a raised hit line, long notes judged on both press and release (both count toward combo), and a metronome toggle in Easy. Crossword practice no longer has a skip-level button — a level finishes only when you solve it. In God admin you can Accept or Reject a wish, the sender can see its status, and a scoped system account can be created for the grant-a-wish bot. A signed-in god or super god can open /never/god without the admin password; role changes are audited, and if no super god exists yet a god can promote themselves once. Ship skills now list kido stories before a release and keep tokens out of logs. The repo is also ready for Cloudflare Builds on the release/nes branch later (production wrangler config, old hashed chunks merged in, and dual-read of Secrets Store bindings).",
+        "th": "หน้าจอที่เหลือใช้ธีมห้องและธีมอีเวนต์แล้ว (หน้า God คำขอ และภาพแชร์ยังเป็นสีฟ้าแบบเดิม). เปียโนมีรายการเพลง เพลง Canon in D เส้นจังหวะที่ยกขึ้น โน้ตยาวถูกตัดสินทั้งตอนกดและตอนปล่อย และทั้งคู่ถูกนับในคอมโบ และมีสวิตช์เมโทรนอมในโหมดง่าย. ครอสเวิร์ดโหมดฝึกไม่มีปุ่มผ่านด่านแล้ว ด่านจบเมื่อไขถูกเท่านั้น. ในหน้า God มีปุ่ม Accept/Reject สำหรับคำขอ คนส่งเห็นสถานะของคำขอตัวเอง และสร้างบัญชีระบบแบบจำกัดสิทธิ์ให้บอท grant-a-wish ได้. บัญชีที่เป็น god หรือ super god เข้าหน้า /never/god ด้วยบัญชีตัวเองได้โดยไม่ต้องใส่รหัส การเปลี่ยนสิทธิ์ถูกบันทึกไว้ และถ้ายังไม่มี super god เลย god เลื่อนตัวเองขึ้นได้ครั้งเดียว. ขั้นตอนการ ship แสดงรายการ kido story ก่อนปล่อย และไม่พิมพ์โทเคนออกมา. คลังโค้ดพร้อมให้ Cloudflare build จากสาขา release/nes ในรอบถัดไป (ไฟล์ wrangler ฝั่งโปรดักชัน รวมชิ้นส่วนเก่า และอ่านความลับจาก Secrets Store ได้เป็นทางสำรอง)."
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.1"
+    },
+    {
       "version": "0.8.0",
       "date": "2026-11-30",
       "title": {
