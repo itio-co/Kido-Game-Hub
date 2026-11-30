@@ -84,7 +84,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: PHONE_LAND });
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
-  assert.equal(await rootAttr(page, 'data-version'), '1.1.2');
+  assert.equal(await rootAttr(page, 'data-version'), '1.2.1');
   const box = await q(page, 'piano').boundingBox();
   assert.ok(box.width >= 843 && box.height >= 389, `fills the landscape screen ${JSON.stringify(box)}`);
   assert.ok(box.width > box.height, 'landscape');

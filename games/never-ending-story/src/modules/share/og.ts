@@ -12,7 +12,7 @@ export type OgInput = {
 };
 
 export function ogTitle(input: OgInput): string {
-  return `${displayShareName(input.name, input.hideName)} ท้าให้แข่ง Challenge นี้`;
+  return `${displayShareName(input.name, input.hideName)} ชวนมาแข่งขันนี้`;
 }
 
 export function ogDescription(input: OgInput): string {
@@ -20,7 +20,7 @@ export function ogDescription(input: OgInput): string {
   const game = input.setting.module;
   const bits = [`${score} คะแนน`, game, input.setting.level];
   if (input.stats.wpm != null) bits.push(`${Math.round(input.stats.wpm)} WPM`);
-  return `${bits.join(' · ')} · เปิดแล้วกดเล่น Challenge เดียวกันได้`;
+  return `${bits.join(' · ')} · เปิดแล้วกดร่วมแข่งขันเดียวกันได้`;
 }
 
 /** Tiny 5×7 glyphs for 0-9 A-Z and a few punctuation marks (bit rows, MSB left, 5 bits). */

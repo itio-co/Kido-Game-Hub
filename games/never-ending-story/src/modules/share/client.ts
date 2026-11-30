@@ -85,8 +85,8 @@ export function shareUrlFor(roomCode: string): string {
 }
 
 function shareText(score: number, game: string, roomCode?: string): string {
-  const room = roomCode ? ` ห้อง Challenge ${roomCode}` : ' Challenge นี้';
-  return `ฉันได้ ${score.toLocaleString('en-US')} คะแนนใน ${game}! มาเข้า${room}กัน`;
+  const where = roomCode ? `มาเข้าห้องแข่งขัน ${roomCode} กัน` : 'มาแข่งขันนี้กัน';
+  return `ฉันได้ ${score.toLocaleString('en-US')} คะแนนใน ${game}! ${where}`;
 }
 
 export async function createShare(sessionId: string, setting: ShareSettingV1, stats?: ShareStats): Promise<CreatedShare | { ok: false; error: string }> {
