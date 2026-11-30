@@ -836,5 +836,8 @@
   "minigame.compat.viewport": "Make the window larger to play this game",
   "minigame.compat.device": "This game is not supported on this device",
   "minigame.compat.inputTouch": "This game needs a touch screen",
-  "minigame.compat.inputKeyboard": "This game needs a keyboard"
+  "minigame.compat.inputKeyboard": "This game needs a keyboard",
+  "minigame.compat.continuePortrait": "Continue in portrait",
+  "minigame.compat.continueLandscape": "Continue in landscape",
+  "minigame.compat.exit": "Exit"
 }

@@ -1,0 +1,132 @@
+// Orientation gates in a real browser: landscape minigame continue/exit are in piano.e2e.mjs.
+// This file covers portrait story scenes on a landscape phone, and that desktop is not blocked.
+// Not in `npm test` (needs a browser and a static server):
+//   BASE=http://127.0.0.1:4175/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-tools/work/neg-47-rotate-cancel/qa \
+//     node tests/compatibility.e2e.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE ?? 'http://127.0.0.1:4175/';
+const SHOTS = process.env.SHOTS ?? '/workspace/nes-tools/work/neg-47-rotate-cancel/qa';
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36';
+const PHONE_LAND = { width: 844, height: 390 };
+const PHONE_PORT = { width: 390, height: 844 };
+
+function playerSave(nav = { screen: 'player-room', history: ['player-room'], context: 'hub' }) {
+  return JSON.stringify({
+    version: 1,
+    player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original' } },
+    knowledge: { evidence: [], solvedCaseIds: [], exploreHints: 0 },
+    caseState: { facts: {} },
+    flow: {
+      evidence: [], solved: false, deduced: false, reward: false, poster: false, caseDone: false, cleared: false, mapUnlocked: false,
+      difficulty: 'ง่าย', played: [], seen: [], levels: { cross: [], jig: [], slide: [] }, bag: [],
+      nav: { slot: 'now', page: 0, talkSlug: null, schema: 2, practice: false, ...nav },
+    },
+  });
+}
+const playerId = JSON.stringify({ playerId: 'e2e-compat', nickname: 'Tester' });
+
+mkdirSync(SHOTS, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
+
+async function open({ viewport, mobile = true, save = playerSave(), hash = '' } = {}) {
+  const ctx = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 2,
+    hasTouch: mobile,
+    isMobile: mobile,
+    userAgent: mobile ? PHONE_UA : undefined,
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('**/api/**', (route) => route.abort());
+  await page.addInitScript(([body, id]) => {
+    localStorage.setItem('nesg.player.v1', body);
+    localStorage.setItem('nesg.playerId.v1', id);
+    sessionStorage.setItem('seeded', '1');
+  }, [save, playerId]);
+  const url = new URL(BASE);
+  if (hash) url.hash = hash;
+  await page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.phone', { timeout: 15000 });
+  return { ctx, page, errors };
+}
+
+const shot = (page, name) => page.screenshot({ path: join(SHOTS, name), type: 'png' });
+const q = (page, id) => page.locator(`[data-testid="${id}"]`);
+
+// ---------------------------------------------------------------- landscape phone on the hub: rotate-to-portrait overlay
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await overlay.getAttribute('data-issue'), 'orientation');
+  assert.equal(await overlay.getAttribute('data-need'), 'portrait');
+  const text = await overlay.innerText();
+  assert.ok(text.includes('กรุณาหมุนจอ'), 'Thai rotate title');
+  assert.ok(text.includes('หมุนโทรศัพท์เป็นแนวตั้ง'), 'rotate to portrait copy');
+  assert.ok((await q(page, 'minigame-compat-continue').innerText()).includes('เล่นต่อแนวนอน'), 'continue in landscape');
+  assert.equal(await q(page, 'minigame-compat-exit').count(), 0, 'hub has no exit (already home)');
+  await shot(page, '7-hub-landscape-compat-overlay.png');
+  await page.setViewportSize(PHONE_PORT);
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  await shot(page, '7b-hub-after-rotate-portrait.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- continue in landscape on the hub; stays dismissed
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'minigame-compat-continue').click();
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await shot(page, '7c-hub-landscape-continue.png');
+  await page.setViewportSize({ width: 860, height: 400 });
+  await page.waitForTimeout(250);
+  assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'stays dismissed after landscape resize');
+  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- practice in landscape: exit uses back (returns to hub, overlay remains)
+{
+  const { ctx, page, errors } = await open({
+    viewport: PHONE_LAND,
+    save: playerSave({ screen: 'practice', history: ['player-room'], context: 'practice', practice: true }),
+  });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.ok((await q(page, 'minigame-compat-continue').innerText()).includes('เล่นต่อแนวนอน'));
+  await q(page, 'minigame-compat-exit').waitFor({ state: 'visible', timeout: 5000 });
+  await shot(page, '7d-practice-landscape-overlay.png');
+  await q(page, 'minigame-compat-exit').click();
+  await q(page, 'minigame-compat-exit').waitFor({ state: 'hidden', timeout: 8000 });
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await q(page, 'minigame-compat-exit').count(), 0, 'hub after back has no exit');
+  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  await shot(page, '7e-practice-exit-to-hub-overlay.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- desktop short window is not blocked
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND, mobile: false });
+  await page.waitForTimeout(600);
+  assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'desktop is not orientation-gated');
+  await page.locator('button.back').waitFor({ state: 'visible', timeout: 8000 });
+  await shot(page, '7f-desktop-landscape-no-overlay.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+await browser.close();
+console.log(`compatibility e2e: passed (shots in ${SHOTS})`);

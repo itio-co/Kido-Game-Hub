@@ -24,7 +24,7 @@
   import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { MinigameHost } from './modules/minigame-core';
+  import { CompatibilityGate, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -113,6 +113,7 @@
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
   const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || !!challenge || showingBoard);
+  const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
   function toPractice(): void {
     window.location.hash = '';
@@ -288,6 +289,7 @@
         caseDone: session.caseDone,
       }),
   );
+  const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? onBack : undefined);
 
   function finishPlacement(): void {
     placeGrandpaPhoto();
@@ -470,39 +472,41 @@
     <ShowcaseView {room} />
   {:else if challenge}
     {#key route}
-      <MinigameHost game={`challenge-${challenge.game}`} label={gameLabel(challenge.game)}>
+      <MinigameHost game={`challenge-${challenge.game}`} label={gameLabel(challenge.game)} onExit={toPractice}>
         {#snippet children()}
           <ChallengeView params={challenge} onExit={toPractice} onBoard={() => (window.location.hash = '#/leaderboard')} />
         {/snippet}
       </MinigameHost>
     {/key}
   {:else if showingBoard}
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} />
     <LeaderboardView onExit={toPractice} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
   {:else if playingStirfry}
-    <MinigameHost game="stirfry" label={gameLabel('stirfry')}>
+    <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
       {#snippet children()}
         <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
   {:else if playingPiano}
-    <MinigameHost game="piano" label={gameLabel('piano')}>
+    <MinigameHost game="piano" label={gameLabel('piano')} onExit={toPractice}>
       {#snippet children()}
         <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
   {:else if playingTypist}
-    <MinigameHost game="typist" label={gameLabel('typist')}>
+    <MinigameHost game="typist" label={gameLabel('typist')} onExit={toPractice}>
       {#snippet children()}
         <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
   {:else if playingTyping}
-    <MinigameHost game="typing" label={gameLabel('typing')}>
+    <MinigameHost game="typing" label={gameLabel('typing')} onExit={toPractice}>
       {#snippet children()}
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
   {:else}
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
     <div class="stage" class:is-fading={session.fading}>
       <div class="room-layer" class:hidden={session.screen !== 'player-room'}>
         <RoomView

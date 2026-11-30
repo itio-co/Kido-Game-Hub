@@ -16,7 +16,8 @@ export type CompatibilityProfile = {
   /**
    * Try `screen.orientation.lock` when the orientation is constrained.
    * Defaults to true when `orientation` is `landscape` or `portrait`.
-   * The lock only works in a PWA / fullscreen document; iOS does not support it.
+   * Enforced on mobile phones only (not tablet or desktop). The lock only works
+   * in a PWA / fullscreen document; iOS does not support it and falls back to the overlay.
    */
   orientationLock?: boolean;
   /** If set, only these device classes may play. Uses the same classes as score tags (`web` = desktop/browser). */
@@ -52,6 +53,26 @@ export type CompatibilityIssue =
   | { kind: 'device'; need: DeviceType[]; actual: DeviceType }
   | { kind: 'input'; need: InputNeed[]; missing: InputNeed[] };
 
+/** Portrait-first story scenes (hub, events, practice menu, leaderboard). Enforced on mobile only. */
+export const SCENE_PORTRAIT_PROFILE: CompatibilityProfile = {
+  orientation: 'portrait',
+  orientationLock: true,
+};
+
+/** Orientation gates and locks apply to phones, not tablets or desktop. */
+export function orientationAppliesTo(device: DeviceType): boolean {
+  return device === 'mobile';
+}
+
+/** Drop an orientation issue when the player chose to continue in the current orientation this session. */
+export function issueAfterBypass(
+  issue: CompatibilityIssue | null,
+  bypassOrientation: boolean,
+): CompatibilityIssue | null {
+  if (issue?.kind === 'orientation' && bypassOrientation) return null;
+  return issue;
+}
+
 export function resolveProfile(profile?: CompatibilityProfile | null): ResolvedProfile {
   const orientation = profile?.orientation ?? 'any';
   return {
@@ -71,7 +92,7 @@ export function orientationOf(width: number, height: number): ScreenOrientationK
 export function compatibilityIssues(profile: CompatibilityProfile | null | undefined, env: CompatEnv): CompatibilityIssue[] {
   const p = resolveProfile(profile);
   const issues: CompatibilityIssue[] = [];
-  if (p.orientation !== 'any' && env.orientation !== p.orientation) {
+  if (p.orientation !== 'any' && env.orientation !== p.orientation && orientationAppliesTo(env.device)) {
     issues.push({ kind: 'orientation', need: p.orientation, actual: env.orientation });
   }
   const minW = p.minViewport?.width;

@@ -17,8 +17,11 @@ export { RULESET_SRC as RULESET_SEGMENT, minigameRoute, seededPath, withChalleng
 export { gameCopy } from './copy';
 export { defineMinigame, playModeFromContext, minigameDef, profileFor, type MinigameDef, type MinigameKind, type PlayMode } from './define';
 export {
+  SCENE_PORTRAIT_PROFILE,
   compatibilityIssues,
   isCompatible,
+  issueAfterBypass,
+  orientationAppliesTo,
   orientationOf,
   primaryIssue,
   resolveProfile,

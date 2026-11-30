@@ -2,8 +2,8 @@
   "id": "minigame-core",
   "name": "Minigame framework",
   "kind": "minigame-core",
-  "version": "1.6.0",
-  "description": "Shared minigame framework: run lifecycle, practice/story/challenge mode, ruleset key, share-link paths, run token, result submission, the ruleset HUD shells, the reusable win/result dialog with time or score bests plus replay, close and share, the daily-streak win report, the minigame host (each play is a self-contained session; play again tears it down, shows the streak screen if the win counted, then a splash/loading screen, then mounts a fresh session), and a generic compatibility profile each game can declare (orientation, optional device class, viewport and input) which the host enforces with an overlay, a pause signal, and a best-effort orientation lock.",
+  "version": "1.7.0",
+  "description": "Shared minigame framework: run lifecycle, practice/story/challenge mode, ruleset key, share-link paths, run token, result submission, the ruleset HUD shells, the reusable win/result dialog with time or score bests plus replay, close and share, the daily-streak win report, the minigame host (each play is a self-contained session; play again tears it down, shows the streak screen if the win counted, then a splash/loading screen, then mounts a fresh session), and a generic compatibility profile each game can declare (orientation, optional device class, viewport and input) which the host enforces with an overlay, a pause signal, and a best-effort orientation lock. Orientation is enforced on mobile phones only; the overlay offers continue-in-this-orientation (for this session) and exit.",
   "entry": "src/modules/minigame-core/index.ts",
   "publicEntries": [
     "src/modules/minigame-core/index.ts",
