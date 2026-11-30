@@ -1,0 +1,6 @@
+cache/
+work/
+usage-log.csv
+node_modules/
+__pycache__/
+*.pyc
