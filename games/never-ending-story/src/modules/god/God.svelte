@@ -356,10 +356,16 @@
         <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
       </div>
       {#if notConfigured}<p class="warn">{t('god.login.notConfigured')}</p>{/if}
+      {#if hasPlayerSession()}
+        <button type="button" class="account" data-testid="god-login-account" disabled={accountBusy || busy} onclick={loginWithAccount}>{accountBusy ? t('god.loading') : t('god.login.account')}</button>
+        <p class="or">{t('god.login.orPassword')}</p>
+      {:else}
+        <p class="hint">{t('god.login.accountHint')}</p>
+      {/if}
       <label>{t('god.login.password')}
-        <input type="password" autocomplete="current-password" bind:value={password} required />
+        <input type="password" autocomplete="current-password" bind:value={password} />
       </label>
-      <button type="submit" disabled={busy || !password}>{busy ? t('god.loading') : t('god.login.submit')}</button>
+      <button type="submit" disabled={busy || accountBusy || !password}>{busy ? t('god.loading') : t('god.login.submit')}</button>
       {#if loginError}<p class="gerr" role="alert">{loginError}</p>{/if}
     </form>
   </main>
