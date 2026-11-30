@@ -23,8 +23,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes';
-  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts';
+  const SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -137,7 +137,8 @@
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
       else if (section === 'shares') data = { ok: true };
-      else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}`);
+      else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
+      else if (section === 'accounts') data = await god<Row>('service-accounts');
     } catch (e) { loadError = errText(e); }
   }
 
@@ -199,11 +200,46 @@
   }
 
   let wishUnread = $state(false);
+  let wishStatus = $state('');
+  const WISH_STATUSES = ['new', 'accepted', 'rejected', 'in_progress', 'released'] as const;
   async function markWishRead(id: string) {
     try {
       await god('wishes/mark-read', { method: 'POST', body: JSON.stringify({ ids: [id] }) });
       await load();
     } catch (e) { flash(errText(e)); }
+  }
+  async function decideWish(id: string, action: 'accept' | 'reject') {
+    try {
+      await god(`wishes/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: '{}' });
+      await load();
+    } catch (e) { flash(errText(e)); }
+  }
+  let saName = $state('grant-a-wish-bot');
+  let saToken = $state('');
+  async function createAccount() {
+    try {
+      const out = await god<Row>('service-accounts', { method: 'POST', body: JSON.stringify({ name: saName.trim() }) });
+      saToken = String(out.token ?? '');
+      flash(t('god.accounts.created'));
+      await load();
+    } catch (e) { flash(errText(e)); }
+  }
+  async function rotateAccount(id: string) {
+    try {
+      const out = await god<Row>(`service-accounts/${encodeURIComponent(id)}/rotate`, { method: 'POST', body: '{}' });
+      saToken = String(out.token ?? '');
+      await load();
+    } catch (e) { flash(errText(e)); }
+  }
+  async function revokeAccount(id: string) {
+    if (!confirm(t('god.accounts.revoke'))) return;
+    try {
+      await god(`service-accounts/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' });
+      await load();
+    } catch (e) { flash(errText(e)); }
+  }
+  async function copyToken() {
+    try { await navigator.clipboard.writeText(saToken); flash(t('god.accounts.copied')); } catch { flash(errText(new Error('copy'))); }
   }
 
   async function revokeSnapshot(id: string) {
@@ -474,25 +510,76 @@
         <GodShares />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
-        <label class="wish-filter" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-testid="god-wishes-unread" checked={wishUnread} onchange={(e) => { wishUnread = e.currentTarget.checked; void load(); }} /> {t('god.wishes.unreadOnly')}</label>
+        <div class="wish-filter" data-testid="god-wishes-filters">
+          <button type="button" class="chip" class:on={!wishStatus} data-testid="wish-filter-all" onclick={() => { wishStatus = ''; void load(); }}>{t('god.wishes.filterAll')}</button>
+          {#each WISH_STATUSES as st (st)}
+            <button type="button" class="chip" class:on={wishStatus === st} data-testid={`wish-filter-${st}`} onclick={() => { wishStatus = st; void load(); }}>{t(`god.wishes.status.${st}`)}</button>
+          {/each}
+          <label class="wish-unread"><input type="checkbox" data-testid="god-wishes-unread" checked={wishUnread} onchange={(e) => { wishUnread = e.currentTarget.checked; void load(); }} /> {t('god.wishes.unreadOnly')}</label>
+        </div>
         <table data-testid="god-wishes">
           <tbody>
             {#each data.wishes ?? [] as w (w.id)}
-              <tr>
+              <tr data-testid="god-wish-row" data-status={w.status ?? 'new'}>
                 <td>
+                  <span class="tag wstat" data-testid="wish-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
                   <span class="tag">{w.readAt ? t('god.wishes.read') : t('god.wishes.unread')}</span>
                   {fmtDate(w.createdMs)} · <code>{short(w.id)}</code>
                   {#if w.role}<span class="tag">{t(`god.role.${w.role}`)}</span>{/if}
                   {#if w.playerId}<code>{short(w.playerId)}</code>{/if}<br />
                   <span style="white-space:pre-wrap">{w.text}</span><br />
-                  <small>{w.title || w.screen || '–'} · v{w.appVersion || '–'}</small><br />
+                  <small>{w.title || w.screen || '–'} · v{w.appVersion || '–'}</small>
+                  {#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}
+                  {#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}<br />
                   {#if w.screenshotUrl}<a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}
                   {#if w.inspectUrl} <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}
                 </td>
-                <td>{#if !w.readAt}<button type="button" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}</td>
+                <td class="wish-actions">
+                  {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}
+                    {#if w.status !== 'accepted'}<button type="button" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>{/if}
+                    {#if w.status !== 'rejected'}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
+                  {/if}
+                  {#if !w.readAt}<button type="button" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
+                </td>
               </tr>
             {:else}
               <tr><td colspan="2">{t('god.wishes.empty')}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else if section === 'accounts' && data}
+        <h2>{t('god.accounts.title')}</h2>
+        <p class="note">{t('god.accounts.blurb')}</p>
+        {#if saToken}
+          <div class="token-once" data-testid="sa-token-once">
+            <p>{t('god.accounts.tokenOnce')}</p>
+            <code data-testid="sa-token">{saToken}</code>
+            <button type="button" data-testid="sa-copy" onclick={() => copyToken()}>{t('god.accounts.copy')}</button>
+          </div>
+        {/if}
+        <form class="sa-create" data-testid="sa-create" onsubmit={(e) => { e.preventDefault(); void createAccount(); }}>
+          <label>{t('god.accounts.name')} <input data-testid="sa-name" bind:value={saName} /></label>
+          <button type="submit" data-testid="sa-create-btn">{t('god.accounts.create')}</button>
+        </form>
+        <table data-testid="god-accounts">
+          <tbody>
+            {#each data.accounts ?? [] as a (a.id)}
+              <tr data-testid="sa-row" data-revoked={a.revokedAt ? '1' : '0'}>
+                <td>
+                  <b>{a.name}</b> · <code>{short(a.id)}</code>
+                  {#if a.revokedAt}<span class="tag">{t('god.accounts.revoked')}</span>{/if}<br />
+                  <small>{t('god.accounts.scopes')}: {(a.scopes ?? []).join(', ') || '–'}</small><br />
+                  <small>{t('god.accounts.lastUsed')}: {a.lastUsedAt ? fmtDate(a.lastUsedAt) : '–'}</small>
+                </td>
+                <td>
+                  {#if !a.revokedAt}
+                    <button type="button" data-testid="sa-rotate" onclick={() => rotateAccount(a.id)}>{t('god.accounts.rotate')}</button>
+                    <button type="button" class="danger" data-testid="sa-revoke" onclick={() => revokeAccount(a.id)}>{t('god.accounts.revoke')}</button>
+                  {/if}
+                </td>
+              </tr>
+            {:else}
+              <tr><td colspan="2">{t('god.accounts.empty')}</td></tr>
             {/each}
           </tbody>
         </table>
@@ -621,4 +708,14 @@
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: var(--surface); white-space: nowrap; }
   .tag.warn { background: var(--surface); }
   .tags.none { opacity: 0.5; font-size: 11px; }
+  .wish-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .wish-unread { display: flex; gap: 6px; align-items: center; }
+  .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--cyan); background: var(--surface); color: var(--foam); font-weight: 700; }
+  .chip.on { background: var(--chip); }
+  .tag.wstat { background: var(--chip); }
+  .wish-actions { display: flex; flex-direction: column; gap: 6px; white-space: nowrap; }
+  .token-once { border: 2px solid var(--cyan); background: var(--hud); border-radius: 12px; padding: 12px; margin: 0 0 16px; display: grid; gap: 8px; }
+  .token-once code { word-break: break-all; color: var(--cyan); }
+  .sa-create { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 0 0 16px; }
+
 </style>

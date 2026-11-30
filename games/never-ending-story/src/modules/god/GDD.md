@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.6.1 |
+| เวอร์ชัน | 2.7.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -60,7 +60,7 @@
 - `#/games` และ `#/games/<moduleId>`: ภาพรวม, กระดาน, GDD, ตารางกติกา (runs / players)
 - `#/events` กรวยคดี
 - `#/modules` จัดกลุ่มตาม kind รวม `admin` และ `pack`
-- `#/wishes` คำขอที่ส่งมาจากโหมด GOD ในเกม ใหม่สุดก่อน กรอง «เฉพาะที่ยังไม่อ่าน» ได้ เปิดภาพหน้าจอและลิงก์ตรวจข้อมูล และกดทำเครื่องหมายว่าอ่านแล้ว (เฉพาะ super god)
+- `#/wishes` คำขอที่ส่งมาจากโหมด GOD ในเกม ใหม่สุดก่อน กรองตามสถานะได้ มีปุ่มรับ/ปฏิเสธ (god ขึ้นไป เปลี่ยนได้จนกว่าสถานะจะเป็นกำลังทำ) เปิดภาพและลิงก์ตรวจข้อมูล และกดทำเครื่องหมายว่าอ่านแล้ว (เฉพาะ super god) บัญชีระบบอยู่ที่ `#/accounts` (เฉพาะ super god: สร้าง/หมุน/เพิกถอน โทเคนแสดงครั้งเดียว)
 
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 `server.ts` ตอบใต้ `/never/api/god` (เซสชันรหัสผ่าน หรือ Bearer ของผู้เล่นตามบทบาท):
@@ -78,9 +78,13 @@
 | DELETE | `/runs/:sessionId` | ลบรอบ |
 | GET | `/events` `/modules` | กรวยคดี / registry |
 | POST | `/wishes` (และทางเข้าใช้ในเกม `POST /api/wishes`) | เก็บคำขอ + ภาพหน้าจอ + state ที่กรองความลับแล้ว ต้องมีบทบาท god ขึ้นไป (`requireRole(..., 'god')`) ถ้าส่งด้วย Bearer จะเก็บ playerId และบทบาทด้วย |
-| GET | `/wishes?since=&unread=1&limit=&order=&page=` | รายการคำขอ (เมทาดาทาเท่านั้น) `since` เป็น ISO หรือ `YYYY-MM-DD` ตามเวลากรุงเทพฯ รวมค่าที่เท่ากัน เรียงเก่าไปใหม่ ค่าเริ่มต้น `page=1` ตอบ `page`, `pageSize`, `total` ต้องมีบทบาท god ขึ้นไป |
-| GET | `/wishes/:id` `/wishes/:id/screenshot` | รายละเอียด + state / ไฟล์ภาพ ต้องมีบทบาท god ขึ้นไป |
-| POST | `/wishes/mark-read` | `{ids:[…]}` ทำเครื่องหมายว่าอ่านแล้ว (สูงสุด 100) เฉพาะ super god |
+| GET | `/wishes?since=&unread=1&status=&unlinked=1&limit=&order=&page=` | รายการคำขอ (เมทาดาทาเท่านั้น) กรองสถานะได้ บัญชีระบบเห็นเฉพาะ accepted/in_progress/released และไม่เห็นข้อมูลผู้เล่น/state |
+| GET | `/wishes/:id` `/wishes/:id/screenshot` | รายละเอียด + state / ไฟล์ภาพ บัญชีระบบได้เมทาดาทาแคบ ไม่มี state |
+| POST | `/wishes/:id/accept` `/wishes/:id/reject` | รับหรือปฏิเสธ (god ขึ้นไป) เปลี่ยนไปมาระหว่างรับกับปฏิเสธได้จนกว่าจะเป็น in_progress |
+| POST | `/wishes/:id/progress` `{storyId}` | accepted → in_progress เฉพาะ super god หรือบัญชีระบบที่มี scope `wishes:set_progress` |
+| POST | `/wishes/:id/released` `{version}` | in_progress → released (เวอร์ชัน X.Y.Z) เฉพาะ super god หรือ scope `wishes:set_released` |
+| POST | `/wishes/mark-read` | `{ids:[…]}` ทำเครื่องหมายว่าอ่านแล้ว (สูงสุด 100) เฉพาะ super god ไม่ใช่บัญชีระบบ |
+| GET/POST | `/service-accounts` และ `.../:id/rotate` `/revoke` | บัญชีระบบ (เฉพาะ super god) โทเคน `nessa_…` แสดงครั้งเดียว เก็บแค่แฮช SHA-256 |
 
 รายละเอียดการเก็บ ขีดจำกัด และสคริปต์ดึงคำขอ อยู่ใน `docs/god-wish-th.md`
 
@@ -93,6 +97,8 @@ core >=0.6.39 (`i18n`, catalog กติกา, `src/lib/roles.ts`) Worker (`wor
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.7.0 | 0.8.1 | สถานะคำขอ ใหม่→รับ/ปฏิเสธ (เปลี่ยนได้จนกว่าจะเริ่มทำ) →กำลังทำ (story) →ปล่อยแล้ว (เวอร์ชัน) ปุ่มรับ/ปฏิเสธในหน้า god บัญชีระบบ (service_accounts) สำหรับบอท โทเคนแฮช SHA-256 แสดงครั้งเดียว ขอบเขตแคบ ไม่แก้ kido-auth |
+
 | 2.6.0 | 0.7.5 | สลับภาษา ไทย / English แยกจากผู้เล่น บันทึกที่ `nesg.god.locale` แปลคำอังกฤษของแอดมินให้เป็นประโยคจริงแทนชื่อคีย์ ย้ายตารางข้อความไปที่ `locales/{th,en}.json` |
 | 2.5.1 | 0.7.2 | หน้า Modules (`GET /modules`) อ่าน `modules.json` จาก Workers Static Assets (`<base>/modules.json` ผ่าน binding `ASSETS`) ก่อน ถ้าไม่มีจึงอ่านจาก KV แบบเดิม URL สาธารณะ `/never/modules.json` ยังตอบ 404 เหมือนเดิม หน้าตาและการล็อกอินไม่เปลี่ยน |
 | 2.5.0 | 0.7.1 | แท็บสายแชร์ แสดงต้นไม้แนะนำเป็นรายการย่อหน้า ความลึก เข้าชม เล่น ผู้เล่นใหม่ เคารพการซ่อนชื่อ |

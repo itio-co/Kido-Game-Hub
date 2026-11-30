@@ -99,9 +99,42 @@ CREATE TABLE IF NOT EXISTS god_wishes (
   shot_mime    TEXT,
   shot_b64     TEXT,
   shot_bytes   INTEGER NOT NULL DEFAULT 0,
-  read_at      INTEGER
+  read_at      INTEGER,
+  status           TEXT NOT NULL DEFAULT 'new',
+  story_id         TEXT,
+  released_version TEXT,
+  decided_at       INTEGER,
+  decided_by       TEXT,
+  progress_at      INTEGER,
+  released_at      INTEGER
 );
 CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
+CREATE INDEX IF NOT EXISTS god_wishes_status ON god_wishes (status, created_at);
+
+
+CREATE TABLE IF NOT EXISTS god_wish_events (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  wish_id  TEXT NOT NULL,
+  action   TEXT NOT NULL,
+  actor    TEXT NOT NULL,
+  detail   TEXT,
+  at       INTEGER NOT NULL
+);
+
+-- Bot / system accounts. Only the SHA-256 hex of the bearer token is stored; the token is shown once on create/rotate.
+CREATE TABLE IF NOT EXISTS service_accounts (
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL,
+  role         TEXT NOT NULL DEFAULT 'system',
+  scopes_json  TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_by   TEXT NOT NULL,
+  created_at   INTEGER NOT NULL,
+  rotated_at   INTEGER,
+  last_used_at INTEGER,
+  revoked_at   INTEGER
+);
+
 -- NEG-40 LINE login (same as migrations/006_line_login.sql without the ALTERs).
 CREATE TABLE IF NOT EXISTS player_tokens (
   token_hash  TEXT PRIMARY KEY,

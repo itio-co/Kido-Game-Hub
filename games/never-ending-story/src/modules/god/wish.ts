@@ -41,8 +41,42 @@ export const WISH_TABLE_SQL = `CREATE TABLE IF NOT EXISTS god_wishes (
   shot_mime    TEXT,
   shot_b64     TEXT,
   shot_bytes   INTEGER NOT NULL DEFAULT 0,
-  read_at      INTEGER
+  read_at      INTEGER,
+  status           TEXT NOT NULL DEFAULT 'new',
+  story_id         TEXT,
+  released_version TEXT,
+  decided_at       INTEGER,
+  decided_by       TEXT,
+  progress_at      INTEGER,
+  released_at      INTEGER
 )`;
+/** Columns added in 0.8.1 (migrations/010_wish_status.sql). Older D1s get them on first use. */
+export const WISH_STATUS_COLUMNS: [string, string][] = [
+  ['status', "TEXT NOT NULL DEFAULT 'new'"], ['story_id', 'TEXT'], ['released_version', 'TEXT'],
+  ['decided_at', 'INTEGER'], ['decided_by', 'TEXT'], ['progress_at', 'INTEGER'], ['released_at', 'INTEGER'],
+];
+export const WISH_EVENTS_SQL = `CREATE TABLE IF NOT EXISTS god_wish_events (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  wish_id  TEXT NOT NULL,
+  action   TEXT NOT NULL,
+  actor    TEXT NOT NULL,
+  detail   TEXT,
+  at       INTEGER NOT NULL
+)`;
+export const WISH_STATUSES = ['new', 'accepted', 'rejected', 'in_progress', 'released'] as const;
+export type WishStatus = (typeof WISH_STATUSES)[number];
+export type WishAction = 'accept' | 'reject' | 'progress' | 'released';
+const STORY_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{2,95}$/;
+const VERSION_RE = /^\d+\.\d+\.\d+$/;
+
+/** Allowed moves. Accepted and rejected may swap until work starts (in_progress); after that nothing goes back. */
+export function nextStatus(from: string, action: WishAction): WishStatus | null {
+  if (action === 'accept') return from === 'new' || from === 'rejected' ? 'accepted' : null;
+  if (action === 'reject') return from === 'new' || from === 'accepted' ? 'rejected' : null;
+  if (action === 'progress') return from === 'accepted' ? 'in_progress' : null;
+  if (action === 'released') return from === 'in_progress' ? 'released' : null;
+  return null;
+}
 export const WISH_INDEX_SQL = 'CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at)';
 
 /** Structural D1 shape so this file typechecks without Workers types. */
@@ -57,11 +91,17 @@ export interface WishDb {
 }
 
 let ensured: WishDb | null = null;
-/** Databases created before this release get the table on first use (same SQL as schema.sql and migrations/004_wishes.sql). */
+/** Databases created before this release get the table on first use (same SQL as schema.sql and migrations/005_wishes.sql). */
 export async function ensureWishTable(db: WishDb): Promise<void> {
   if (ensured === db) return;
   await db.prepare(WISH_TABLE_SQL).run();
   await db.prepare(WISH_INDEX_SQL).run();
+  const { results } = await db.prepare('PRAGMA table_info(god_wishes)').all<{ name: string }>();
+  const have = new Set(results.map((r) => r.name));
+  for (const [name, type] of WISH_STATUS_COLUMNS) {
+    if (!have.has(name)) await db.prepare(`ALTER TABLE god_wishes ADD COLUMN ${name} ${type}`).run();
+  }
+  await db.prepare(WISH_EVENTS_SQL).run();
   ensured = db;
 }
 
@@ -164,7 +204,7 @@ export function parseWish(input: unknown, userAgent: string, now: number): WishI
 }
 
 type Row = Record<string, unknown>;
-const LIST_COLUMNS = 'id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at';
+const LIST_COLUMNS = 'id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at';
 
 /** Public JSON of one stored wish (never the image bytes). `base` is `<origin><app base>/api/god`. */
 export function wishView(row: Row, base: string): Row {
@@ -192,7 +232,66 @@ export function wishView(row: Row, base: string): Row {
     screenshotMime: hasShot ? row.shot_mime : null,
     stateUrl: `${base}/wishes/${id}`,
     readAt: typeof row.read_at === 'number' ? new Date(row.read_at).toISOString() : null,
+    ...statusView(row),
   };
+}
+
+const iso = (v: unknown) => (typeof v === 'number' ? new Date(v).toISOString() : null);
+function statusView(row: Row): Row {
+  return {
+    status: (WISH_STATUSES as readonly unknown[]).includes(row.status) ? row.status : 'new',
+    storyId: row.story_id || null,
+    releasedVersion: row.released_version || null,
+    decidedAt: iso(row.decided_at),
+    decidedBy: row.decided_by || null,
+    progressAt: iso(row.progress_at),
+    releasedAt: iso(row.released_at),
+  };
+}
+
+/** The narrow view a service account sees: wish text and status only, no player, device, state or inspect link. */
+export function serviceWishView(row: Row, base: string): Row {
+  const id = String(row.id);
+  return {
+    id, createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, title: row.title || null, screen: row.screen || null,
+    appVersion: row.app_version || null,
+    screenshotUrl: Number(row.shot_bytes ?? 0) > 0 ? `${base}/wishes/${id}/screenshot` : null,
+    ...statusView(row),
+  };
+}
+
+export const SERVICE_STATUSES: WishStatus[] = ['accepted', 'in_progress', 'released'];
+
+/**
+ * Move a wish. `actor` is recorded (role name, 'password', or 'service:<name>'), never a secret.
+ * progress needs `storyId`; released needs `version` (X.Y.Z).
+ */
+export async function setWishStatus(db: WishDb, id: string, action: WishAction, input: unknown, actor: string, now: number, base: string): Promise<WishResult> {
+  if (!ID_RE.test(id)) return bad(400, 'bad-id');
+  await ensureWishTable(db);
+  const row = await db.prepare('SELECT status FROM god_wishes WHERE id=?').bind(id).first<{ status: string | null }>();
+  if (!row) return bad(404, 'not-found');
+  const from = row.status ?? 'new';
+  const to = nextStatus(from, action);
+  if (!to) return bad(409, 'bad-transition', { from, action });
+  const b = (input && typeof input === 'object' ? input : {}) as { storyId?: unknown; version?: unknown };
+  let detail: string | null = null;
+  if (action === 'progress') {
+    const story = typeof b.storyId === 'string' ? b.storyId.trim() : '';
+    if (!STORY_RE.test(story)) return bad(400, 'bad-story-id');
+    detail = story;
+    await db.prepare("UPDATE god_wishes SET status='in_progress', story_id=?, progress_at=? WHERE id=? AND status=?").bind(story, now, id, from).run();
+  } else if (action === 'released') {
+    const version = typeof b.version === 'string' ? b.version.trim() : '';
+    if (!VERSION_RE.test(version)) return bad(400, 'bad-version');
+    detail = version;
+    await db.prepare("UPDATE god_wishes SET status='released', released_version=?, released_at=? WHERE id=? AND status=?").bind(version, now, id, from).run();
+  } else {
+    await db.prepare('UPDATE god_wishes SET status=?, decided_at=?, decided_by=? WHERE id=? AND status=?').bind(to, now, actor, id, from).run();
+  }
+  await db.prepare('INSERT INTO god_wish_events (wish_id, action, actor, detail, at) VALUES (?,?,?,?,?)').bind(id, action, actor, detail, now).run();
+  const fresh = await db.prepare(`SELECT ${LIST_COLUMNS} FROM god_wishes WHERE id=?`).bind(id).first<Row>();
+  return { status: 200, body: { ok: true, from, wish: wishView(fresh ?? {}, base) } };
 }
 
 export type CreateOpts = {
@@ -228,7 +327,7 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
 }
 
 /** `since` is inclusive (created_at >= since). Oldest first so a puller works in order; `order=desc` is for the in-game list and the admin page. `page` is 1-based (default 1). */
-export async function listWishes(db: WishDb, query: URLSearchParams, base: string): Promise<WishResult> {
+export async function listWishes(db: WishDb, query: URLSearchParams, base: string, service = false): Promise<WishResult> {
   const since = parseSince(query.get('since'));
   if (since == null) return bad(400, 'bad-since');
   const unread = ['1', 'true', 'yes'].includes((query.get('unread') ?? '').toLowerCase());
@@ -236,28 +335,46 @@ export async function listWishes(db: WishDb, query: URLSearchParams, base: strin
   const page = Math.max(1, Math.floor(Number(query.get('page')) || 1) || 1);
   const dir = query.get('order') === 'desc' ? 'DESC' : 'ASC';
   const offset = (page - 1) * limit;
+  const statusRaw = (query.get('status') ?? '').trim();
+  const statuses = statusRaw ? statusRaw.split(',').map((x) => x.trim()) : service ? SERVICE_STATUSES : [];
+  if (!statuses.every((x) => (WISH_STATUSES as readonly string[]).includes(x))) return bad(400, 'bad-status');
+  if (service && !statuses.every((x) => (SERVICE_STATUSES as string[]).includes(x))) return bad(403, 'forbidden-status');
+  const unlinked = ['1', 'true', 'yes'].includes((query.get('unlinked') ?? '').toLowerCase());
+  const where = [
+    'created_at>=?',
+    unread && !service ? 'read_at IS NULL' : '',
+    statuses.length ? `COALESCE(status,'new') IN (${statuses.map(() => '?').join(',')})` : '',
+    unlinked ? 'story_id IS NULL' : '',
+  ].filter(Boolean).join(' AND ');
+  const args = [since, ...statuses];
   await ensureWishTable(db);
   const { results } = await db.prepare(
-    `SELECT ${LIST_COLUMNS} FROM god_wishes WHERE created_at>=? ${unread ? 'AND read_at IS NULL' : ''} ORDER BY created_at ${dir}, id ${dir} LIMIT ? OFFSET ?`,
-  ).bind(since, limit, offset).all<Row>();
-  const total = await db.prepare(`SELECT count(*) AS n FROM god_wishes WHERE created_at>=? ${unread ? 'AND read_at IS NULL' : ''}`).bind(since).first<{ n: number }>();
-  return { status: 200, body: { ok: true, since: since ? new Date(since).toISOString() : null, unread, count: results.length, total: total?.n ?? results.length, page, pageSize: limit, wishes: results.map((r) => wishView(r, base)) } };
+    `SELECT ${LIST_COLUMNS} FROM god_wishes WHERE ${where} ORDER BY created_at ${dir}, id ${dir} LIMIT ? OFFSET ?`,
+  ).bind(...args, limit, offset).all<Row>();
+  const total = await db.prepare(`SELECT count(*) AS n FROM god_wishes WHERE ${where}`).bind(...args).first<{ n: number }>();
+  const shape = service ? serviceWishView : wishView;
+  return { status: 200, body: { ok: true, since: since ? new Date(since).toISOString() : null, unread, statuses, unlinked, count: results.length, total: total?.n ?? results.length, page, pageSize: limit, wishes: results.map((r) => shape(r, base)) } };
 }
 
-export async function readWish(db: WishDb, id: string, base: string): Promise<WishResult> {
+export async function readWish(db: WishDb, id: string, base: string, service = false): Promise<WishResult> {
   if (!ID_RE.test(id)) return bad(400, 'bad-id');
   await ensureWishTable(db);
   const row = await db.prepare(`SELECT ${LIST_COLUMNS}, state_json FROM god_wishes WHERE id=?`).bind(id).first<Row>();
   if (!row) return bad(404, 'not-found');
+  if (service) {
+    if (!(SERVICE_STATUSES as unknown[]).includes(row.status)) return bad(404, 'not-found');
+    return { status: 200, body: { ok: true, wish: serviceWishView(row, base) } };
+  }
   let state: unknown = null;
   try { state = row.state_json ? JSON.parse(String(row.state_json)) : null; } catch { state = null; }
   return { status: 200, body: { ok: true, wish: wishView(row, base), state } };
 }
 
-export async function readWishShot(db: WishDb, id: string): Promise<{ mime: string; bytes: Uint8Array } | null> {
+export async function readWishShot(db: WishDb, id: string, service = false): Promise<{ mime: string; bytes: Uint8Array } | null> {
   if (!ID_RE.test(id)) return null;
   await ensureWishTable(db);
-  const row = await db.prepare('SELECT shot_mime, shot_b64 FROM god_wishes WHERE id=?').bind(id).first<{ shot_mime: string | null; shot_b64: string | null }>();
+  const row = await db.prepare('SELECT shot_mime, shot_b64, status FROM god_wishes WHERE id=?').bind(id).first<{ shot_mime: string | null; shot_b64: string | null; status: string | null }>();
+  if (service && !(SERVICE_STATUSES as unknown[]).includes(row?.status)) return null;
   if (!row?.shot_b64 || !row.shot_mime) return null;
   const bin = atob(row.shot_b64);
   const bytes = new Uint8Array(bin.length);

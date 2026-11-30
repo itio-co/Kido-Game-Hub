@@ -39,7 +39,7 @@
 
 ## 4. การเก็บและขีดจำกัด
 
-D1 ตาราง `god_wishes` (`worker/schema.sql`, `worker/migrations/004_wishes.sql`) Worker รัน `CREATE TABLE IF NOT EXISTS` เองตอนใช้ครั้งแรก
+D1 ตาราง `god_wishes` (`worker/schema.sql`, `worker/migrations/005_wishes.sql`) Worker รัน `CREATE TABLE IF NOT EXISTS` เองตอนใช้ครั้งแรก
 
 | เรื่อง | ค่า |
 |---|---|
@@ -69,6 +69,6 @@ nes-wishes.py --since 2026-11-28 --list        # แค่ดูรายกา�
 
 ## 6. สิ่งที่ต้องมีตอน deploy
 
-- D1: ไม่ต้องรันมิเกรชันก็ได้ (Worker สร้างตารางเอง) หรือรัน `004_wishes.sql` ครั้งเดียว
+- D1: ไม่ต้องรันมิเกรชันก็ได้ (Worker สร้างตารางเอง) หรือรัน `005_wishes.sql` ครั้งเดียว
 - Secret/binding ใหม่: ไม่มี
 - ใช้ได้จริงเมื่อ `GOD_ADMIN_PASSWORD` ตั้งอยู่แล้ว (เป็นเงื่อนไขของโหมด GOD อยู่แล้ว)

@@ -3,7 +3,8 @@ import { atLeast, checkRoleChange, normalizeRole, playerRoleByTokenHash, withRol
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { playerPageParams } from './playerQuery';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
-import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot } from './wish';
+import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
+import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
 import { shareGodApi } from '../share/server';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -100,6 +101,8 @@ async function principalOf(req: Request, env: GodEnv): Promise<Principal | null>
   if (secret && (await sessionOk(req, secret, env))) return { role: 'super_god', via: 'password', playerId: null };
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
   if (!m) return null;
+  // System-account tokens are never players; they are handled by serviceApi before this gate.
+  if (isServiceToken(m[1])) return null;
   const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])));
   return found ? { role: found.role, via: 'token', playerId: found.playerId } : null;
 }
@@ -384,7 +387,71 @@ async function readWishes(req: Request, env: GodEnv, path: string): Promise<Resp
   return fail(404, 'no-such-endpoint');
 }
 
+const actorOf = (who: Principal) => (who.via === 'password' ? 'password' : `${who.role}:${who.playerId ?? ''}`);
+const base = (req: Request, env: GodEnv) => `${new URL(req.url).origin}${normalizeAppBase(env.APP_BASE)}/api/god`;
+
+/**
+ * Bearer `nessa_…` (NES system account). Only the scoped wish routes exist here; anything else is 403.
+ * Unknown or revoked token is 401. Every status change is audited as `service:<name>`.
+ */
+async function serviceApi(req: Request, env: GodEnv, path: string, token: string): Promise<Response> {
+  const acct = await serviceByToken(env.DB, token);
+  if (!acct) return fail(401, 'unauthorized');
+  const need = (scope: ServiceScope) => acct.scopes.includes(scope);
+  const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
+  const b = base(req, env);
+  if (req.method === 'GET' && path === '/me') return json({ ok: true, role: 'system', via: 'service', name: acct.name, scopes: acct.scopes });
+  if (req.method === 'GET' && path === '/wishes') {
+    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    return send(await listWishes(env.DB, new URL(req.url).searchParams, b, true));
+  }
+  const shot = /^\/wishes\/([^/]+)\/screenshot$/.exec(path);
+  if (shot && req.method === 'GET') {
+    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    const found = await readWishShot(env.DB, decodeURIComponent(shot[1]), true);
+    if (!found) return fail(404, 'not-found');
+    return new Response(found.bytes.buffer as ArrayBuffer, { headers: { 'content-type': found.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+  }
+  const one = /^\/wishes\/([^/]+)$/.exec(path);
+  if (one && req.method === 'GET') {
+    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    return send(await readWish(env.DB, decodeURIComponent(one[1]), b, true));
+  }
+  const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
+  if (move && req.method === 'POST') {
+    if (!need(move[2] === 'progress' ? 'wishes:set_progress' : 'wishes:set_released')) return fail(403, 'forbidden');
+    let input: unknown = null;
+    try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
+    return send(await setWishStatus(env.DB, decodeURIComponent(move[1]), move[2] as WishAction, input, `service:${acct.name}`, Date.now(), b));
+  }
+  return fail(403, 'forbidden');
+}
+
+async function godWishMove(req: Request, env: GodEnv, id: string, action: WishAction, who: Principal): Promise<Response> {
+  let input: unknown = {};
+  if (action === 'progress' || action === 'released') {
+    try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
+  }
+  const r = await setWishStatus(env.DB, id, action, input, actorOf(who), Date.now(), base(req, env));
+  return json(r.body, r.status);
+}
+
+async function serviceAccountsApi(req: Request, env: GodEnv, path: string, who: Principal): Promise<Response | null> {
+  const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
+  if (path === '/service-accounts' && req.method === 'GET') return json({ ok: true, accounts: await listServiceAccounts(env.DB) });
+  if (path === '/service-accounts' && req.method === 'POST') {
+    let input: unknown = null;
+    try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
+    return send(await createServiceAccount(env.DB, input, actorOf(who)));
+  }
+  const m = /^\/service-accounts\/(sa_[A-Za-z0-9_-]{6,40})\/(rotate|revoke)$/.exec(path);
+  if (m && req.method === 'POST') return send(m[2] === 'rotate' ? await rotateServiceAccount(env.DB, m[1]) : await revokeServiceAccount(env.DB, m[1]));
+  return null;
+}
+
 export async function godApi(req: Request, env: GodEnv, path: string): Promise<Response> {
+  const bearerToken = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1];
+  if (bearerToken && isServiceToken(bearerToken)) return serviceApi(req, env, path, bearerToken);
   if (path === '/login' && req.method === 'POST') return login(req, env);
   if (path === '/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, env) });
   const secret = env.GOD_ADMIN_PASSWORD;
@@ -410,7 +477,13 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   }
   if (path === '/wishes' && req.method === 'POST') return postWish(req, env, secret, who);
   if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') return readWishes(req, env, path);
+  const decide = /^\/wishes\/([^/]+)\/(accept|reject)$/.exec(path);
+  if (decide && req.method === 'POST') return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who);
   if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+  const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
+  if (move && req.method === 'POST') return godWishMove(req, env, decodeURIComponent(move[1]), move[2] as WishAction, who);
+  const sa = await serviceAccountsApi(req, env, path, who);
+  if (sa) return sa;
   if (path === '/shares' || path.startsWith('/shares/')) {
     const out = await shareGodApi(req, env, path);
     if (out) return out;
