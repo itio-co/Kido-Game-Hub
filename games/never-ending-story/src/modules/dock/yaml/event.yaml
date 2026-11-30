@@ -1,0 +1,22 @@
+# Default event dock — variant B (approved).
+screen: event
+breakpoint:
+  minWidth: 900
+  minAspect: 1.2
+panels:
+  - id: map
+    side: left
+    order: 0
+    pinned: true
+  - id: helper
+    side: left
+    order: 1
+    pinned: true
+  - id: notebook
+    side: right
+    order: 0
+    pinned: true
+  - id: bag
+    side: right
+    order: 1
+    pinned: true

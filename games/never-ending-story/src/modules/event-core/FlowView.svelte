@@ -19,6 +19,7 @@
   import { portraitFile } from '../character';
   import { artworkFile } from '../cutscene';
   import { ItemBox } from '../item-box';
+  import { dockRuntime } from '../dock';
   import LeaveEventHost from './LeaveEventHost.svelte';
   import ComicPanel from './ComicPanel.svelte';
   import ImageScene from './ImageScene.svelte';
@@ -331,7 +332,7 @@
     </div>
   {/if}
 
-  {#if session.overlay === 'bag'}
+  {#if session.overlay === 'bag' && !dockRuntime.wide}
     <ItemBox
       title={t('bag.title')}
       ownedIds={session.bag}

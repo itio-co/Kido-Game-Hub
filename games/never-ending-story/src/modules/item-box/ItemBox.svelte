@@ -12,6 +12,7 @@
     slots = 6,
     testid = 'item-box',
     onClose,
+    embedded = false,
   }: {
     title: string;
     ownedIds: readonly string[];
@@ -20,7 +21,8 @@
     closeLabel: string;
     slots?: number;
     testid?: string;
-    onClose: () => void;
+    onClose?: () => void;
+    embedded?: boolean;
   } = $props();
 
   let selectedId = $state<string | null>(null);
@@ -48,8 +50,10 @@
   }
 </script>
 
-<div class="time-sheet" data-testid={testid}>
+<div class="time-sheet" class:embedded data-testid={testid}>
+  {#if !embedded}
   <button type="button" class="calx" data-testid="item-box-close" aria-label={closeLabel} onclick={onClose}>✕</button>
+  {/if}
   <div class="calc">
     <div class="calh"><span>{title}</span></div>
     {#if selected}
@@ -82,6 +86,14 @@
 </div>
 
 <style>
+  .time-sheet.embedded {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    background: transparent;
+    padding: 0;
+    overflow: visible;
+  }
   .time-sheet {
     position: absolute;
     inset: 0;

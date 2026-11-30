@@ -120,6 +120,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let toastLow = $state(false);
   /** House map floor on screen. */
   let mapFloor = $state<1 | 2>(1);
+  let lastHint = $state<string | null>(null);
+  let runEventId = $state<string | null>(null);
   let talk = $state<Talk | null>(null);
   let note = $state<NoteInspect | null>(null);
   let pendingNotices = $state<string[]>([]);
@@ -319,6 +321,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
           practice = false;
         }
         practiceRun = context === 'practice';
+        if (context === 'event') runEventId = primaryEventId(flow);
         // Stranded puzzle with no practice flag → hub (never fake event).
         if (
           (navScreen === 'crossword' || navScreen === 'jigsaw' || navScreen === 'slide')
@@ -885,6 +888,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     );
   }
 
+  function hintToast(text: string): void {
+    lastHint = text;
+    showToast(text);
+  }
+
   function exploreHint(): void {
     const goal = unmetGoal();
     if (!goal || !flow) return;
@@ -895,7 +903,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     hintTier = Math.min(hintTier + 1, 2);
     if (hintTier === 1) {
-      showToast(t('event.hintGoRoom', { room: locField(goal, 'room') }));
+      hintToast(t('event.hintGoRoom', { room: locField(goal, 'room') }));
       return;
     }
     const here = scene?.spots.find((item) => {
@@ -910,10 +918,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       hintTimer = window.setTimeout(() => {
         hintSpot = null;
       }, 2500);
-      showToast(t('event.hintTap', { title: locField(here, 'title') }));
+      hintToast(t('event.hintTap', { title: locField(here, 'title') }));
       return;
     }
-    showToast(t('event.hintGoTap', { room: locField(goal, 'room'), object: locField(goal, 'object') }));
+    hintToast(t('event.hintGoTap', { room: locField(goal, 'room'), object: locField(goal, 'object') }));
   }
 
   function setContext(next: NavContext): void {
@@ -1166,6 +1174,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     get selected() { return selected; },
     get hintSpot() { return hintSpot; },
     get toastText() { return toastText; },
+    get lastHint() { return lastHint; },
+    get runEventId() { return runEventId; },
     get toastLow() { return toastLow; },
     get mapFloor() { return mapFloor; },
     setMapFloor,
@@ -1315,6 +1325,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       }
       resetEventRun();
       context = 'event';
+      runEventId = eventId;
       practice = false;
       practiceRun = false;
       void go('cutscene');

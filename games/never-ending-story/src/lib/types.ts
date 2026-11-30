@@ -1,3 +1,5 @@
+import type { ThemeId } from './themeIds';
+import type { DockPrefs } from '../modules/dock/types';
 import type { RoomDecorState } from './calendarDecor';
 import type { EntityKind } from './catalog';
 
@@ -247,6 +249,10 @@ export type PlayerProfile = {
   decor: Record<string, string | null>;
   /** What hangs on the player-room wall (calendar design, or taken down). */
   room: RoomDecorState;
+  /** Player's room theme preference. Default console. Event-declared themes can override while an event is active. */
+  uiTheme?: ThemeId;
+  /** Side-panel layout preset and placements. */
+  dock?: DockPrefs;
 };
 
 /** What this player has learned. Not the case's objective facts. */

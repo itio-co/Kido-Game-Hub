@@ -1,0 +1,147 @@
+/* Swappable design tokens. Applied via .phone[data-theme="…"]. Default is console. */
+
+.phone {
+  --radius: 16px;
+  --radius-pill: 999px;
+  --frame: 4px;
+  --dock-w: min(240px, 20vw);
+  --title-font: "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: var(--cyan);
+  --paper: var(--hud);
+  --sheet: var(--hud);
+  --accent: var(--cyan);
+  --accent-ink: #06212f;
+  --wood: #6b3f22;
+  --theme-choice-h: 44px;
+}
+
+.phone[data-theme="console"] {
+  color-scheme: light;
+  --cyan: #6b3f22;
+  --ink: #2a1c12;
+  --hud: rgba(233, 215, 184, 0.96);
+  --fs: 19px;
+  --fs-sm: 16px;
+  --hud-btn-size: 68px;
+  --frame: 10px;
+  --radius: 20px;
+  --dock-w: min(260px, 22vw);
+  --title-font: Itim, "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #5a3318;
+  --paper: #f3e6cf;
+  --sheet: #efe0c4;
+  --accent: #c46a2b;
+  --accent-ink: #2a1c12;
+  --wood: #6b3f22;
+}
+
+.phone[data-theme="house"] {
+  color-scheme: light;
+  --cyan: #8a4a28;
+  --ink: #3a2416;
+  --hud: rgba(247, 236, 214, 0.96);
+  --fs: 18px;
+  --fs-sm: 15px;
+  --hud-btn-size: 60px;
+  --frame: 5px;
+  --radius: 18px;
+  --dock-w: min(240px, 20vw);
+  --title-font: Itim, "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #a0562e;
+  --paper: #fbf3e4;
+  --sheet: #f7ebd4;
+  --accent: #c45c2c;
+  --accent-ink: #3a2416;
+  --wood: #8a4a28;
+}
+
+.phone[data-theme="case"] {
+  color-scheme: dark;
+  --cyan: #c9a46a;
+  --ink: #f3e6c8;
+  --hud: rgba(18, 22, 32, 0.94);
+  --fs: 16px;
+  --fs-sm: 13px;
+  --hud-btn-size: 56px;
+  --frame: 3px;
+  --radius: 8px;
+  --dock-w: min(240px, 20vw);
+  --title-font: "Noto Sans Thai", "Noto Sans", sans-serif;
+  --line: #c9a46a;
+  --paper: #1c2230;
+  --sheet: #161b26;
+  --accent: #c43b3b;
+  --accent-ink: #f8efe0;
+  --wood: #2a2418;
+}
+
+.phone[data-text="sm"] { --fs: calc(var(--fs) - 2px); --fs-sm: calc(var(--fs-sm) - 1px); }
+.phone[data-text="lg"] { --fs: calc(var(--fs) + 3px); --fs-sm: calc(var(--fs-sm) + 2px); }
+
+.phone[data-theme] {
+  color: var(--ink);
+}
+
+.phone[data-theme] .hud .place {
+  font-family: var(--title-font);
+}
+
+.phone[data-theme="console"] .back,
+.phone[data-theme="console"] .hud-icon,
+.phone[data-theme="house"] .back,
+.phone[data-theme="house"] .hud-icon {
+  background: var(--hud);
+  color: var(--ink);
+  border-width: var(--frame);
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+
+.phone[data-theme="case"] .back,
+.phone[data-theme="case"] .hud-icon {
+  background: var(--hud);
+  color: var(--ink);
+  border-width: var(--frame);
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+
+.phone[data-theme] .sheet,
+.phone[data-theme] .settings-sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.phone[data-theme] .name input {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.phone[data-theme="console"] .name .save,
+.phone[data-theme="house"] .name .save,
+.phone[data-theme="console"] .choice.on,
+.phone[data-theme="house"] .choice.on,
+.phone[data-theme="console"] .toggle.on,
+.phone[data-theme="house"] .toggle.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.phone[data-theme] .join-room,
+.phone[data-theme] .join-chip,
+.phone[data-theme] .streak-chip,
+.phone[data-theme] .theme-chip {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--hud);
+}
+
+.phone[data-theme="console"] .hud .icon,
+.phone[data-theme="house"] .hud .icon,
+.phone[data-theme="case"] .hud .icon {
+  border-color: var(--line);
+  background: var(--hud);
+  color: var(--ink);
+}

@@ -8,7 +8,11 @@
   import CalendarPanel from './components/CalendarPanel.svelte';
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
-  import { ComicPanel, FlowView, createFlow, loadFlow } from './modules/event-core';
+  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
+  import { DockLayout, applyPreset, dockRuntime, isDockWide, normalizeDockPrefs, type DockPresetId } from './modules/dock';
+  import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
+  import { parseTheme, type ThemeId } from './lib/themeIds';
+  import { ItemBox } from './modules/item-box';
   import Hud from './components/Hud.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
@@ -64,7 +68,7 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme'>(null);
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -155,6 +159,41 @@
   function commit(): void {
     writeSave($state.snapshot(save));
   }
+
+  let viewportW = $state(typeof window === 'undefined' ? 480 : window.innerWidth);
+  let viewportH = $state(typeof window === 'undefined' ? 800 : window.innerHeight);
+  const eventSurface = $derived(isEventSurface({
+    context: session.context,
+    playMode: session.playMode,
+    showCaseUi: session.showCaseUi,
+  }));
+  const eventTheme = $derived(declaredEventTheme(session.flow, session.runEventId));
+  const activeTheme = $derived(resolveTheme({
+    surface: eventSurface ? 'event' : 'hub',
+    playerTheme: save.player.uiTheme,
+    eventTheme,
+  }));
+  const dockPrefs = $derived(normalizeDockPrefs(save.player.dock));
+  const eventDockable = $derived(session.showCaseUi);
+  const dockWide = $derived(eventDockable && isDockWide(viewportW, viewportH));
+
+  function setUiTheme(id: ThemeId): void {
+    save.player.uiTheme = parseTheme(id);
+    commit();
+  }
+
+  function setDockPreset(preset: DockPresetId): void {
+    save.player.dock = applyPreset(preset, save.player.dock);
+    commit();
+  }
+
+  $effect(() => {
+    dockRuntime.wide = dockWide;
+    if (dockWide && session.overlay === 'bag') {
+      dockRuntime.rightTab = 'bag';
+      session.closeOverlay();
+    }
+  });
 
   function showToast(message: string): void {
     toast = message;
@@ -421,6 +460,9 @@
     const onHash = () => {
       route = window.location.hash;
     };
+    const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
+    onResize();
+    window.addEventListener('resize', onResize);
     window.addEventListener('hashchange', onHash);
     const onStreak = (event: Event) => {
       streak = readStreak();
@@ -446,6 +488,7 @@
       });
     return () => {
       ac.abort();
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
       window.clearTimeout(toastTimer);
@@ -454,7 +497,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -522,8 +565,30 @@
     </MinigameHost>
   {:else}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
+    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked}>
+      {#snippet panel(id)}
+        {#if id === 'notebook'}
+          <NotebookPanel {session} />
+        {:else if id === 'helper'}
+          <HelperPanel {session} />
+        {:else if id === 'map'}
+          <MapPanel {session} />
+        {:else if id === 'bag'}
+          <ItemBox
+            title={t('bag.title')}
+            ownedIds={session.bag}
+            freshId={session.bagFreshId}
+            emptyText={t('bag.empty')}
+            closeLabel={t('bag.close')}
+            testid="dock-bag"
+            embedded
+          />
+        {/if}
+      {/snippet}
+      {#snippet stage()}
     <div class="stage" class:is-fading={session.fading}>
       <div class="room-layer" class:hidden={session.screen !== 'player-room'}>
+        {#if room}
         <RoomView
           {room}
           {selectedId}
@@ -534,6 +599,7 @@
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />
+        {/if}
       </div>
       {#if session.ready && (session.screen !== 'player-room' || session.overlay === 'trip-summary' || session.overlay === 'storage' || session.overlay === 'bag')}
         <FlowView {session} />
@@ -556,6 +622,8 @@
         </div>
       {/if}
     </div>
+      {/snippet}
+    </DockLayout>
 
     <Hud
       title={session.screen === 'player-room' ? localizedField(room, 'title', getLocale()) : session.title}
@@ -575,7 +643,7 @@
       </svg>
     </button>
 
-    {#if showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true })}
+    {#if !dockWide && (showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true }))}
       <div class="bottom-actions">
         {#if showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true })}
           <button
@@ -642,6 +710,14 @@
     {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
       <button
         type="button"
+        class="theme-chip"
+        data-testid="room-theme-btn"
+        aria-label={t('theme.room.chip')}
+        title={t('theme.picker.title')}
+        onclick={() => (overlay = 'theme')}
+      >{t('theme.room.chip')}</button>
+      <button
+        type="button"
         class="join-chip"
         data-testid="join-room-btn"
         aria-label={t('share.room.chip')}
@@ -679,6 +755,20 @@
         showGod={godButtonVisible(godReady)}
         godOn={floatPrefs.on}
         onGodToggle={toggleGod}
+        uiTheme={parseTheme(save.player.uiTheme)}
+        eventLocked={eventSurface && !!eventTheme}
+        eventTheme={eventTheme ?? null}
+        dockPrefs={dockPrefs}
+        onTheme={setUiTheme}
+        onDockPreset={setDockPreset}
+      />
+    {:else if overlay === 'theme' && session.screen === 'player-room'}
+      <ThemeSheet
+        value={parseTheme(save.player.uiTheme)}
+        eventLocked={eventSurface && !!eventTheme}
+        eventTheme={eventTheme ?? null}
+        onPick={setUiTheme}
+        onClose={() => (overlay = null)}
       />
     {:else if overlay === 'join-room'}
       <JoinRoom
@@ -743,6 +833,20 @@
 </div>
 
 <style>
+  .theme-chip {
+    position: absolute;
+    left: 12px;
+    bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + 14px + var(--safe-bottom) + 52px);
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 2px solid var(--line, #39e0ff);
+    border-radius: 999px;
+    background: var(--hud, #06212f);
+    color: var(--ink, #39e0ff);
+    font: inherit;
+    font-weight: 800;
+  }
   .join-chip {
     position: absolute;
     left: 12px;

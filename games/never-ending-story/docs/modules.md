@@ -5,6 +5,8 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | id | kind | owns |
 |---|---|---|
 | `core` | core | app shell, hub room, save, i18n, cloudSync, prologue, `worker/`. Its version **is the app version** in `package.json`. |
+| `theme` | shell | swappable design tokens (default `console`); event packs may declare a theme; the player's room picker is saved on the player |
+| `dock` | shell | side-panel layout framework (expand vs collapse, player presets, YAML); independent of event-core and minigame-core |
 | `minigame-core` | minigame-core | shared minigame framework: lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
 | `crossword`, `jigsaw`, `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |

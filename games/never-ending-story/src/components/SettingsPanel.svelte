@@ -7,6 +7,10 @@
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
+  import type { ThemeId } from '../lib/themeIds';
+  import type { DockPrefs, DockPresetId } from '../modules/dock/types';
+  import { ThemePicker } from '../modules/theme';
+  import { DockSettings } from '../modules/dock';
 
   let {
     textSize,
@@ -21,6 +25,12 @@
     showGod = false,
     godOn = false,
     onGodToggle,
+    uiTheme,
+    eventLocked = false,
+    eventTheme = null,
+    dockPrefs,
+    onTheme,
+    onDockPreset,
   }: {
     textSize: TextSize;
     soundEnabled: boolean;
@@ -35,6 +45,12 @@
     showGod?: boolean;
     godOn?: boolean;
     onGodToggle?: () => void;
+    uiTheme: ThemeId;
+    eventLocked?: boolean;
+    eventTheme?: ThemeId | null;
+    dockPrefs: DockPrefs;
+    onTheme: (id: ThemeId) => void;
+    onDockPreset: (preset: DockPresetId) => void;
   } = $props();
 
   const sizes = $derived<{ id: TextSize; label: string }[]>([
@@ -103,6 +119,9 @@
       {/if}
     </header>
     <div class="sheet-body">
+    <ThemePicker value={uiTheme} {eventLocked} {eventTheme} onPick={onTheme} />
+    <DockSettings prefs={dockPrefs} onPreset={onDockPreset} />
+
     <section class="lang" data-testid="settings-language">
       <div class="lang-row">
         <p>{t('settings.language')}</p>

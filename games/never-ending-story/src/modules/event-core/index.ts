@@ -19,3 +19,7 @@ export {
 } from './progress';
 export { endingIdFor, primaryEventId } from './story';
 export type { CaseFlow, FlowEvent, FlowScene, ScreenId } from './types';
+
+export { default as NotebookPanel } from './NotebookPanel.svelte';
+export { default as HelperPanel } from './HelperPanel.svelte';
+export { default as MapPanel } from './MapPanel.svelte';
