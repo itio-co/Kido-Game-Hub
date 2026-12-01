@@ -2,7 +2,7 @@
   "id": "god-mode",
   "name": "God Mode",
   "kind": "feature",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "In-game GOD float: the bubble shows when GET /me actions include god_pet:use, unless the player turned it off. Settings toggle, draggable bubble that stays above every dialog (z-index 200), Admin, Inspect and a single Make a wish menu that stays inside the viewport, and a redacted JSON view of the current page. Make a wish captures the screen, opens a near-fullscreen Wish Request (multi-image, pins, details) and lists the player's wishes in two groups.",
   "entry": "src/modules/god-mode/index.ts",
   "publicEntries": [
