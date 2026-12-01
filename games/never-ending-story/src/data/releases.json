@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.3",
+      "date": "2026-12-01",
+      "title": {
+        "en": "GOD float stays above every dialog",
+        "th": "ปุ่มลอย GOD อยู่เหนือทุกหน้าต่าง"
+      },
+      "body": {
+        "en": "The GOD float stays visible while Settings or any other in-game dialog is open, and stacks above sheets, overlays, toasts and game screens (z-index 200). Its menu opens on the same layer. If the bubble would cover a dialog header, it shifts just outside that header without changing the saved position. The Settings GOD toggle is unchanged. Dialogs underneath stay usable.",
+        "th": "ไอคอนลอย GOD ยังแสดงตอนเปิดตั้งค่าหรือหน้าต่างอื่นในเกม และอยู่เหนือแผง โอเวอร์เลย์ ข้อความสั้น และหน้าเกม (z-index 200) เมนูของไอคอนลอยอยู่ชั้นเดียวกัน ถ้าทับหัวแผงจะเลื่อนออกโดยไม่เปลี่ยนตำแหน่งที่บันทึก ปุ่มสลับ GOD ในตั้งค่ายังอยู่ แผงด้านล่างยังกดได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
+    },
+    {
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {
