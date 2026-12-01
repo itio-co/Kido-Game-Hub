@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.3",
+      "date": "2026-12-01",
+      "title": {
+        "en": "Easier God Modules page",
+        "th": "หน้าโมดูลในแอดมิน GOD ใช้ง่ายขึ้น"
+      },
+      "body": {
+        "en": "The God admin Modules page is a searchable card list in five groups with status chips (new in this version, dependencies OK, last changed), so phones no longer scroll sideways. A module page shows the current version, a version history, what it needs and what uses it, technical details folded away, and a clear confirm sheet before removing a run from a board. Wide screens show the list and the module side by side.",
+        "th": "หน้าโมดูลในแอดมิน GOD เป็นรายการการ์ดที่ค้นหาได้ แบ่ง 5 กลุ่ม มีชิปสถานะ (ใหม่ในเวอร์ชันนี้, dependency ครบ, แก้ล่าสุด) บนมือถือไม่ต้องเลื่อนข้างแล้ว หน้าโมดูลแสดงเวอร์ชันที่ใช้อยู่ ประวัติเวอร์ชัน โมดูลที่ต้องการและที่ใช้โมดูลนี้ ข้อมูลทางเทคนิคพับไว้ และมีหน้ายืนยันที่ชัดเจนก่อนลบรอบออกจากกระดาน จอกว้างแสดงรายการและรายละเอียดคู่กัน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
+    },
+    {
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {

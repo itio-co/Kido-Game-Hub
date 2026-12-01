@@ -103,10 +103,38 @@ function lastCommit(files) {
   } catch { return null; }
 }
 
+/** Version changes of one JSON file's "version" field, newest first: [{ sha, ts, date, subject, version }]. */
+function versionLog(file) {
+  try {
+    const out = execFileSync('git', ['log', '-p', '--unified=0', '--format=@@C%x09%H%x09%ct%x09%cI%x09%s', '--', path.relative(ROOT, file)], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+    const rows = [];
+    let cur = null;
+    for (const line of out.split('\n')) {
+      if (line.startsWith('@@C\t')) { const [, sha, ts, date, subject] = line.split('\t'); cur = { sha, ts: Number(ts), date, subject }; continue; }
+      const m = /^\+\s*"version":\s*"([^"]+)"/.exec(line);
+      if (m && cur && !rows.some((r) => r.sha === cur.sha)) rows.push({ ...cur, version: m[1] });
+    }
+    return rows;
+  } catch { return []; }
+}
+
+/** Last HISTORY_MAX version bumps of a module, each with the app (core) version that was current at that commit. */
+const HISTORY_MAX = 10;
+function moduleHistory(m, appLog) {
+  const log = m.version === 'app' ? appLog : versionLog(path.join(m.dir, 'module.json'));
+  return log.slice(0, HISTORY_MAX).map((r) => ({
+    version: r.version,
+    app: appLog.find((a) => a.ts <= r.ts)?.version ?? null,
+    date: r.date, sha: r.sha.slice(0, 7), subject: r.subject,
+  }));
+}
+
 export function buildRegistry() {
   const appVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   const mods = readManifests().map((m) => ({ ...m, version: m.version === 'app' ? appVersion : m.version }));
   const versions = Object.fromEntries(mods.map((m) => [m.id, m.version]));
+  const appLog = versionLog(path.join(ROOT, 'package.json'));
+  const raw = Object.fromEntries(readManifests().map((m) => [m.id, m]));
   const modules = mods.map((m) => {
     const files = filesOf(m).sort();
     const hash = createHash('sha256');
@@ -126,6 +154,7 @@ export function buildRegistry() {
       gdd: m.gdd ?? null,
       gddMarkdown: m.gdd && fs.existsSync(path.join(ROOT, m.gdd)) ? fs.readFileSync(path.join(ROOT, m.gdd), 'utf8') : null,
       files: files.length, size, hash: hash.digest('hex').slice(0, 12), lastCommit: lastCommit(files),
+      history: moduleHistory(raw[m.id], appLog),
     };
   });
   return { appVersion, generatedAt: new Date().toISOString(), modules };
