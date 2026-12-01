@@ -496,5 +496,7 @@
   "god.wish.yourEmpty": "No open wishes yet",
   "god.wish.comeTrueEmpty": "No fulfilled wishes yet",
   "god.wish.makeAWish": "Make a Wish",
-  "god.wish.tapToPin": "Tap the photo to add another pin"
+  "god.wish.tapToPin": "Tap the photo to add another pin",
+  "god.wish.pinPlaceholder": "Comment on pin {n}",
+  "god.wish.confirmPin": "Confirm pin"
 }

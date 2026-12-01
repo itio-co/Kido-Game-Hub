@@ -114,7 +114,7 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
 }
 
-// 1. Menu item, capture, thumbnail, send, confirmation.
+// 1. Menu item, blank Post-It first, then + capture, send, confirmation.
 {
   const { ctx, page, seen } = await open();
   await page.locator('[data-testid="god-float"]').click();
@@ -129,8 +129,17 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="god-float"]').count(), 1);
+  assert.equal((await page.locator('[data-testid="wish-title"]').innerText()).trim(), 'Make a wish');
+  assert.equal(await page.locator('[data-testid="wish-thumb"]').count(), 0, 'the first page has no capture yet');
+  assert.equal(await page.locator('[data-testid="wish-note"]').count(), 1);
+  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), true, 'empty text cannot be sent');
+  await page.locator('[data-testid="wish-text"]').fill('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
+  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), false);
+  await page.locator('[data-testid="wish-add-image"]').click();
+  await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="god-float-capture"]').click();
   const thumb = page.locator('[data-testid="wish-thumb"]');
-  await thumb.waitFor({ timeout: 5000 });
+  await thumb.waitFor({ timeout: 10000 });
   const src = await thumb.getAttribute('src');
   assert.match(src, /^data:image\/jpeg;base64,/);
   const bytes = Math.floor((src.length * 3) / 4);
@@ -139,9 +148,6 @@ async function openSheet(page) {
     mkdirSync(SHOTS, { recursive: true });
     writeFileSync(join(SHOTS, 'wish-captured.jpg'), Buffer.from(src.split(',')[1], 'base64'));
   }
-  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), true, 'empty text cannot be sent');
-  await page.locator('[data-testid="wish-text"]').fill('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
-  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), false);
   await shot(page, 'wish-2-sheet.png');
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
@@ -205,11 +211,12 @@ async function openSheet(page) {
   await ctx.close();
 }
 
-// 4. A browser that cannot take the screenshot still opens the sheet and sends the data.
+// 4. The first page has no capture; a wish can be sent with only the Post-It text.
 {
   const { ctx, page, seen } = await open({ breakCapture: true });
   await openSheet(page);
-  await page.locator('[data-testid="wish-noshot"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="wish-thumb"]').count(), 0);
+  assert.equal(await page.locator('[data-testid="wish-noshot"]').count(), 0);
   await page.locator('[data-testid="wish-text"]').fill('no image');
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });

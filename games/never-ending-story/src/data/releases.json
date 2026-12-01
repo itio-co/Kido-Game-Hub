@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.4",
+      "date": "2026-12-02",
+      "title": {
+        "en": "Wish Request starts with a Post-It, and pin comments use the bottom box",
+        "th": "หน้า Wish Request เริ่มที่กระดาษ Post It และคอมเมนต์หมุดพิมพ์ในช่องด้านล่าง"
+      },
+      "body": {
+        "en": "Make a Wish now opens a Wish Request titled “Make a wish” with a Post-It for the overall note and no screenshot yet. The + button hides the page so you can capture the game screen (and add more later) without losing the draft. Tap a photo to drop a pin, type the comment in the bottom box, and press send to confirm it — then the Post-It comes back. There is no comment bubble beside the pin. Tap a pin to edit its old comment, or press × to remove it. Press send when no pin is selected to submit the wish.",
+        "th": "กด Make a Wish แล้วเปิดหน้า Wish Request หัวข้อ «Make a wish» มีกระดาษ Post It สำหรับรายละเอียดรวม และยังไม่มีภาพหน้าจอ กดปุ่ม + จะซ่อนหน้าเพื่อแคปจอในเกม (และเพิ่มภาพต่อได้) โดยร่างเดิมไม่หาย แตะภาพเพื่อปักหมุด แล้วพิมพ์คอมเมนต์ในช่องด้านล่าง กดส่งเพื่อยืนยันหมุด จากนั้นกลับไปที่ Post It ไม่มีฟองคอมเมนต์ข้างหมุด กดหมุดเพื่อแก้คอมเมนต์เดิม หรือกด × เพื่อลบ เมื่อไม่มีหมุดที่กำลังแก้ กดส่งเพื่อส่งคำขอทั้งชุด"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.4"
+    },
+    {
       "version": "0.8.3",
       "date": "2026-12-01",
       "title": {
