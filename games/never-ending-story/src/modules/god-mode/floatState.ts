@@ -7,6 +7,48 @@ export const GOD_FLOAT_KEY = 'nesg.god.float.v1';
 const MIN = 0.04;
 const MAX = 0.92;
 
+/** Pixel size of the GOD bubble (matches `.god-float` in GodFloat.svelte). */
+export const GOD_FLOAT_SIZE_PX = 64;
+
+/**
+ * Stacking order for the GOD bubble and its menu.
+ * Higher than ShareSheet / JoinRoom (80), loading (50), win / streak dialogs, and sheets.
+ */
+export const GOD_FLOAT_Z_INDEX = 200;
+
+export type FractionBox = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * If the bubble overlaps a dialog or sheet box (fractions of the phone),
+ * shift it just outside that box. Saved preferences are not changed.
+ */
+export function avoidOverlappingBox(
+  pos: { x: number; y: number },
+  box: FractionBox | null,
+  stage: { width: number; height: number },
+  sizePx = GOD_FLOAT_SIZE_PX,
+): { x: number; y: number } {
+  if (!box || stage.width <= 0 || stage.height <= 0) return { x: pos.x, y: pos.y };
+  const hx = sizePx / 2 / stage.width;
+  const hy = sizePx / 2 / stage.height;
+  const gapX = 8 / stage.width;
+  const gapY = 8 / stage.height;
+  const overlaps =
+    pos.x - hx < box.right &&
+    pos.x + hx > box.left &&
+    pos.y - hy < box.bottom &&
+    pos.y + hy > box.top;
+  if (!overlaps) return { x: pos.x, y: pos.y };
+  const below = box.bottom + hy + gapY;
+  if (below <= MAX) return { x: pos.x, y: axis(below, pos.y) };
+  const above = box.top - hy - gapY;
+  if (above >= MIN) return { x: pos.x, y: axis(above, pos.y) };
+  const left = box.left - hx - gapX;
+  if (left >= MIN) return { x: axis(left, pos.x), y: pos.y };
+  return { x: axis(box.right + hx + gapX, pos.x), y: pos.y };
+}
+
+
 /** A shorter pointer travel stays a tap, so the menu still opens. */
 export const FLOAT_TAP_SLOP_PX = 6;
 

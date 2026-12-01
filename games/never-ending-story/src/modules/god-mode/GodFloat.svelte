@@ -8,7 +8,7 @@
   import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
   import type { Role } from '../../lib/roles';
-  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
+  import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
 
   let {
@@ -37,6 +37,38 @@
   let root = $state<HTMLDivElement>();
   let x = $state(0.78);
   let y = $state(0.62);
+  /** On-screen position: may be nudged off a dialog header; not written back to prefs. */
+  let viewX = $state(0.78);
+  let viewY = $state(0.62);
+
+  function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
+    const stage = root?.offsetParent as HTMLElement | null;
+    if (!stage) return null;
+    const header = stage.querySelector('.sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    if (!header) return null;
+    const s = stage.getBoundingClientRect();
+    const h = header.getBoundingClientRect();
+    if (s.width <= 0 || s.height <= 0) return null;
+    return {
+      left: (h.left - s.left) / s.width,
+      top: (h.top - s.top) / s.height,
+      right: (h.right - s.left) / s.width,
+      bottom: (h.bottom - s.top) / s.height,
+    };
+  }
+
+  function syncView(): void {
+    const stage = root?.offsetParent as HTMLElement | null;
+    const rect = stage?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      viewX = x;
+      viewY = y;
+      return;
+    }
+    const next = avoidOverlappingBox({ x, y }, headerBox(), { width: rect.width, height: rect.height });
+    viewX = next.x;
+    viewY = next.y;
+  }
   let moved = false;
   let startX = 0;
   let startY = 0;
@@ -276,9 +308,25 @@
       shareError = 'copy';
     }
   }
+
+  $effect(() => {
+    x;
+    y;
+    root;
+    const frame = requestAnimationFrame(() => syncView());
+    const stage = root?.offsetParent ?? root?.parentElement;
+    if (!stage) return () => cancelAnimationFrame(frame);
+    const observer = new MutationObserver(() => syncView());
+    observer.observe(stage, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
+
 </script>
 
-<div class="god-float" class:capturing data-wish-skip data-no-pull bind:this={root} style="left:{x * 100}%;top:{y * 100}%">
+<div class="god-float" class:capturing data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
   {#if menu}
     <div
       class="menu"
@@ -352,7 +400,7 @@
 <style>
   .god-float {
     position: absolute;
-    z-index: 12;
+    z-index: 200;
     transform: translate(-50%, -50%);
     /* Size to the bubble so opening the menu does not shift the icon under the finger. */
     width: 64px;

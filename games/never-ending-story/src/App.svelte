@@ -848,7 +848,7 @@
       <p class="toast" class:toast-low={session.context !== 'event' || session.toastLow} role="status">{session.toastText || toast}</p>
     {/if}
   {/if}
-  {#if godFloatVisible(godReady, floatPrefs.on) && !editing && !browsing && overlay !== 'settings'}
+  {#if godFloatVisible(godReady, floatPrefs.on) && !editing && !browsing}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} />
   {/if}
   {#if session.loading}
