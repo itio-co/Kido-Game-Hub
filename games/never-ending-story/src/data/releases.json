@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.3",
+      "date": "2026-12-01",
+      "title": {
+        "en": "User Management is its own admin module",
+        "th": "แยกส่วนจัดการผู้ใช้ออกเป็นโมดูลแอดมินของตัวเอง"
+      },
+      "body": {
+        "en": "Players, LINE accounts, role changes, system accounts, and the role audit now live in the new user-admin 1.0.0 module. God admin URLs are unchanged. Demoting the last SUPER GOD is blocked so the game cannot lock itself out of role management. (0.8.3 also has other stories still in progress.)",
+        "th": "หน้ารายชื่อผู้เล่น บัญชี LINE การเปลี่ยนบทบาท บัญชีระบบ และบันทึกบทบาท ย้ายไปโมดูลใหม่ user-admin 1.0.0 แล้ว URL ของหน้าแอดมินยังใช้ได้เหมือนเดิม และกันไม่ให้ลด SUPER GOD คนสุดท้าย ซึ่งจะทำให้ไม่มีคนจัดการบทบาทได้ (0.8.3 ยังมีงานอื่นที่กำลังทำอยู่)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
+    },
+    {
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {

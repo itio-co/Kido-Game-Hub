@@ -63,7 +63,7 @@ await test('a player token cannot change its own role', () => {
 
 await test('a super god token or password session may grant and remove super_god', () => {
   eq(checkRoleChange({ actor: superToken, target: target('god'), next: 'super_god' }), { ok: true, next: 'super_god', changed: true }, 'token grants');
-  eq(checkRoleChange({ actor: superToken, target: target('super_god'), next: 'god', confirmSuperGod: true }), { ok: true, next: 'god', changed: true }, 'token removes');
+  eq(checkRoleChange({ actor: superToken, target: target('super_god'), next: 'god', confirmSuperGod: true, superGodCount: 2 }), { ok: true, next: 'god', changed: true }, 'token removes');
   eq(checkRoleChange({ actor: password, target: target('god'), next: 'super_god' }), { ok: true, next: 'super_god', changed: true }, 'password grants');
 });
 
@@ -91,8 +91,15 @@ await test('a super god token can promote and demote ordinary players', () => {
 
 await test('demoting a super god needs explicit confirmation', () => {
   eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god' }), { ok: false, error: 'confirm-required' }, 'no flag');
-  eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god', confirmSuperGod: true }).ok, true, 'flag');
+  eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god', confirmSuperGod: true, superGodCount: 2 }).ok, true, 'flag');
 });
+
+await test('the last super god cannot be demoted', () => {
+  eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god', confirmSuperGod: true, superGodCount: 1 }), { ok: false, error: 'last-super-god' }, 'only one');
+  eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god', confirmSuperGod: true }), { ok: false, error: 'last-super-god' }, 'count omitted fails closed');
+  eq(checkRoleChange({ actor: password, target: target('super_god'), next: 'god', confirmSuperGod: true, superGodCount: 2 }).ok, true, 'two remain');
+});
+
 
 await test('unknown roles are rejected and unclaimed players cannot be promoted', () => {
   eq(checkRoleChange({ actor: password, target: target('player'), next: 'root' }), { ok: false, error: 'bad-role' }, 'root');

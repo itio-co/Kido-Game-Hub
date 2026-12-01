@@ -356,5 +356,6 @@
   "god.player.filter.unlinked": "Not linked",
   "god.dash.unreadWishes": "Unread wishes",
   "god.player.roleOnDetail": "Open a player to change their role",
-  "god.lang.enShort": "EN"
+  "god.lang.enShort": "EN",
+  "god.role.err.last-super-god": "Cannot demote the last SUPER GOD, or nobody would be able to manage roles."
 }

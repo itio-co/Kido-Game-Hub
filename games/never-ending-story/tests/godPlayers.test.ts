@@ -1,5 +1,5 @@
-import { playerFilterSql, playerPageParams } from '../src/modules/god/playerQuery.ts';
-import { relAge } from '../src/modules/god/relTime.ts';
+import { playerFilterSql, playerPageParams } from '../src/modules/user-admin/playerQuery.ts';
+import { relAge } from '../src/lib/relTime.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;

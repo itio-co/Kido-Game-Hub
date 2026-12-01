@@ -1,0 +1,17 @@
+{
+  "id": "user-admin",
+  "name": "User Management",
+  "kind": "admin",
+  "version": "1.0.0",
+  "description": "God admin User Management: players, LINE links, role changes, system accounts, and the role audit. Pages and APIs live here; the God shell at /never/god keeps the same hash routes.",
+  "entry": "src/modules/user-admin/index.ts",
+  "publicEntries": [
+    "src/modules/user-admin/index.ts",
+    "src/modules/user-admin/server.ts",
+    "src/modules/user-admin/version.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.6.39"
+  },
+  "gdd": "src/modules/user-admin/GDD.md"
+}

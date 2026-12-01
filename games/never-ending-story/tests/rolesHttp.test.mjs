@@ -43,6 +43,12 @@ function makeDb({ legacy = false } = {}) {
           const p = players.get(args[0]);
           return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null } : null;
         }
+        if (s.includes("FROM players WHERE role='super_god'") && /count\(\*\)/.test(s)) {
+          needCols();
+          let n = 0;
+          for (const p of players.values()) if ((p.role ?? 'player') === 'super_god') n += 1;
+          return { n };
+        }
         if (s.startsWith('SELECT count(*) AS n FROM players p')) { needCols(); return { n: players.size }; }
         if (/^SELECT count\(\*\) (AS )?n FROM players\b/.test(s)) return { n: players.size };
         if (/^SELECT count\(\*\) (AS )?n FROM runs\b/.test(s)) return { n: 0 };
@@ -269,6 +275,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal(noConfirm.status, 409);
   assert.equal((await noConfirm.json()).error, 'confirm-required');
   assert.equal(await meRole(env, tokB), 'super_god');
+  assert.equal((await roleCall(env, admin, C, { role: 'super_god' })).status, 200, 'keep a second super god so B is not the last');
   assert.equal((await roleCall(env, admin, B, { role: 'god', confirmSuperGod: true })).status, 200, 'password session demotes with confirmation');
   assert.equal(await meRole(env, tokB), 'god');
   assert.equal((await call(env, '/god/players', { headers: bearer(tokB) })).status, 200, 'demoted to god still reaches admin API');
@@ -349,6 +356,9 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.ok(audit.some((row) => row.reason === 'seed' && row.player_id === id && row.actor_id === 'seed'));
   assert.ok(String(meta.get('seed_super_god_1eebd11c') || '').startsWith('appointed:'), 'seed meta recorded');
   const admin = { cookie: await adminCookie(env) };
+  const spare = 'role-seed-spare-00000001';
+  await register(env, spare);
+  assert.equal((await roleCall(env, admin, spare, { role: 'super_god' })).status, 200, 'keep a second super god so the seed player is not the last');
   assert.equal((await roleCall(env, admin, id, { role: 'god', confirmSuperGod: true })).status, 200);
   assert.equal(await meRole(env, tok), 'god');
   await call(env, '/god/me', { headers: bearer(tok) });
@@ -377,6 +387,21 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   await call(env, '/god/me', { headers: bearer(tok) });
   assert.equal(await meRole(env, tok), 'player', 'a later prefix match is not appointed after skip-missing');
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing');
+}
+
+// --- Last remaining super_god cannot be demoted (lockout guard).
+{
+  const { db } = makeDb();
+  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const tok = await register(env, 'p-last-super-00000001');
+  const admin = { cookie: await adminCookie(env) };
+  const id = 'p-last-super-00000001';
+  assert.equal((await roleCall(env, admin, id, { role: 'super_god' })).status, 200);
+  assert.equal(await meRole(env, tok), 'super_god');
+  const denied = await roleCall(env, admin, id, { role: 'god', confirmSuperGod: true });
+  assert.equal(denied.status, 409, 'last super god is protected');
+  assert.equal((await denied.json()).error, 'last-super-god');
+  assert.equal(await meRole(env, tok), 'super_god', 'role unchanged');
 }
 
 console.log('roles HTTP: default role, GET /players/me, promote/demote, escalation, bootstrap, seed and heal passed');

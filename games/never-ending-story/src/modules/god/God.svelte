@@ -6,8 +6,8 @@
   import { atLeast, type Role } from '../../lib/roles';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
-  import { relAge } from './relTime';
-  import { PLAYER_FILTERS, type PlayerFilter } from './playerQuery';
+  import { relAge } from '../../lib/relTime';
+  import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
   import '../../app.css';
   import { version } from '../../../package.json';
@@ -56,7 +56,6 @@
   let nowMs = $state(Date.now());
   /** Unread Wish count for the nav badge; null when unknown. */
   let unreadWishes = $state<number | null>(null);
-  let playerFilter = $state<PlayerFilter>('all');
   type NavGroup = { id: string; items: Section[] };
   const NAV_GROUPS: NavGroup[] = [
     { id: 'overview', items: ['dashboard'] },
@@ -70,19 +69,12 @@
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
   const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖' };
   let data = $state<Row | null>(null);
-  let detail = $state<Row | null>(null);
   let loadError = $state('');
-  let query = $state('');
-  let playerPage = $state(1);
   let boardGame = $state('cross');
   let boardDiff = $state('easy');
   let board = $state<Row[] | null>(null);
   let toast = $state('');
-  let renameTo = $state('');
-  let confirmText = $state('');
-  type RoleName = 'player' | 'god' | 'super_god';
   /** Pending role change shown in the confirmation sheet. */
-  let roleAsk = $state<{ id: string; nick: string; from: RoleName; to: RoleName } | null>(null);
   let roleBusy = $state(false);
   const KIND_ORDER = ['core', 'character', 'cutscene', 'minigame-core', 'engine', 'pack', 'feature', 'minigame', 'event-core', 'event', 'admin'];
   /** Old registries stored kind "edition". Group them with packs. */
@@ -124,6 +116,7 @@
     const a = relAge(typeof ms === 'string' ? Date.parse(ms) : ms, nowMs);
     return a ? t(`god.rel.${a.unit}`, { n: a.n }) : null;
   }
+  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
   const kinds = $derived.by((): string[] => {
     const present = [...new Set(modules.map((m) => String(m.kind)))];
     return [...KIND_ORDER.filter((k) => present.includes(k)), ...present.filter((k) => !KIND_ORDER.includes(k)).sort()];
@@ -233,25 +226,20 @@
 
   async function load() {
     if (!authed) return;
-    loadError = ''; data = null; detail = null; nowMs = Date.now();
+    loadError = ''; data = null; nowMs = Date.now();
     try {
       if (section === 'dashboard') {
         data = await god<Row>('dashboard');
         if (typeof data.unreadWishes === 'number') unreadWishes = data.unreadWishes;
       }
-      else if (section === 'players') {
-        if (playerId) { detail = await god<Row>(`players/${encodeURIComponent(playerId)}`); renameTo = String(detail.player?.nickname ?? ''); confirmText = ''; }
-        else data = await god<Row>(`players?q=${encodeURIComponent(query)}&page=${playerPage}${playerFilter === 'all' ? '' : `&filter=${playerFilter}`}`);
-      } else if (subId) { data = null; }
+      else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles') { /* UserAdminPanel loads these */ }
+      else if (subId) { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
-      else if (section === 'line') data = await god<Row>('line');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
       else if (section === 'shares') data = { ok: true };
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
-      else if (section === 'accounts') data = await god<Row>('service-accounts');
-      else if (section === 'roles') data = await god<Row>('roles/audit?limit=100');
     } catch (e) { loadError = errText(e); }
   }
 
@@ -266,46 +254,6 @@
   async function loadBoard() {
     board = null;
     try { board = ((await god(`games/${boardGame}/board?difficulty=${boardDiff}`)) as Row).rows; } catch (e) { loadError = errText(e); }
-  }
-
-  async function rename() {
-    if (!detail) return;
-    try {
-      await god(`players/${encodeURIComponent(detail.player.playerId)}`, { method: 'PATCH', body: JSON.stringify({ nickname: renameTo }) });
-      flash(t('god.player.renamed')); await load();
-    } catch (e) { flash(errText(e)); }
-  }
-
-  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
-  /** Moves an admin can make from a role. SUPER GOD is only ever granted here, behind the admin password. */
-  const roleMoves = (r: unknown): { to: RoleName; label: string }[] =>
-    r === 'super_god' ? [{ to: 'god', label: t('god.role.demoteGod') }]
-    : r === 'god' ? [{ to: 'player', label: t('god.role.demotePlayer') }, { to: 'super_god', label: t('god.role.makeSuper') }]
-    : [{ to: 'god', label: t('god.role.promoteGod') }];
-  const askRole = (p: Row, to: RoleName) => { roleAsk = { id: String(p.playerId), nick: String(p.nickname || t('god.noName')), from: (p.role ?? 'player') as RoleName, to }; };
-  async function applyRole() {
-    const ask = roleAsk;
-    if (!ask || roleBusy) return;
-    roleBusy = true;
-    try {
-      await god(`players/${encodeURIComponent(ask.id)}/role`, { method: 'POST', body: JSON.stringify({ role: ask.to, confirmSuperGod: ask.from === 'super_god' }) });
-      roleAsk = null; flash(t('god.role.changed')); await load();
-    } catch (e) {
-      roleAsk = null;
-      flash(e instanceof ApiError && e.status !== 401 && t(`god.role.err.${e.code}`) !== `god.role.err.${e.code}` ? t(`god.role.err.${e.code}`) : errText(e));
-    } finally { roleBusy = false; }
-  }
-  const roleNote = (a: { from: RoleName; to: RoleName }) =>
-    a.from === 'super_god' ? t('god.role.noteFromSuper') : a.to === 'super_god' ? t('god.role.noteToSuper') : a.to === 'god' ? t('god.role.noteToGod') : t('god.role.noteToPlayer');
-
-  async function removePlayer() {
-    if (!detail) return;
-    const id = String(detail.player.playerId);
-    if (confirmText.trim() !== short(id)) return;
-    try {
-      await god(`players/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      flash(t('god.player.deleted')); location.hash = '#/players';
-    } catch (e) { flash(errText(e)); }
   }
 
   async function removeRun(row: Row) {
@@ -337,34 +285,6 @@
       void refreshUnread();
     } catch (e) { flash(errText(e)); }
   }
-  let saName = $state('grant-a-wish-bot');
-  let saToken = $state('');
-  async function createAccount() {
-    try {
-      const out = await god<Row>('service-accounts', { method: 'POST', body: JSON.stringify({ name: saName.trim() }) });
-      saToken = String(out.token ?? '');
-      flash(t('god.accounts.created'));
-      await load();
-    } catch (e) { flash(errText(e)); }
-  }
-  async function rotateAccount(id: string) {
-    try {
-      const out = await god<Row>(`service-accounts/${encodeURIComponent(id)}/rotate`, { method: 'POST', body: '{}' });
-      saToken = String(out.token ?? '');
-      await load();
-    } catch (e) { flash(errText(e)); }
-  }
-  async function revokeAccount(id: string) {
-    if (!confirm(t('god.accounts.revoke'))) return;
-    try {
-      await god(`service-accounts/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' });
-      await load();
-    } catch (e) { flash(errText(e)); }
-  }
-  async function copyToken() {
-    try { await navigator.clipboard.writeText(saToken); flash(t('god.accounts.copied')); } catch { flash(errText(new Error('copy'))); }
-  }
-
   async function revokeSnapshot(id: string) {
     try {
       await god(`snapshots/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -511,112 +431,8 @@
           </section>
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
-      {:else if section === 'players' && !playerId}
-        <form class="search" onsubmit={(e) => { e.preventDefault(); playerPage = 1; void load(); }}>
-          <input type="search" placeholder={t('god.player.search')} bind:value={query} />
-          <button type="submit">{t('god.player.searchBtn')}</button>
-        </form>
-        <div class="chips" role="group" aria-label={t('god.player.search')} data-testid="player-filters">
-          {#each PLAYER_FILTERS as f (f)}
-            <button type="button" class="chip" class:on={playerFilter === f} aria-pressed={playerFilter === f} data-testid="player-filter-{f}" onclick={() => { playerFilter = f; playerPage = 1; void load(); }}>{t(`god.player.filter.${f}`)}</button>
-          {/each}
-        </div>
-        {#if data}
-          {#if wide}
-            <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
-              <tbody>{#each data.players as p (p.playerId)}
-                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canManageRoles && p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canManageRoles}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
-              {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
-          {:else}
-            {#if canManageRoles}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
-            <ul class="pcards" data-testid="player-cards">
-              {#each data.players as p (p.playerId)}
-                <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
-                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code></div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
-                  <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div></div>
-                  {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
-                </a></li>
-              {:else}<li class="empty">{t('god.empty')}</li>{/each}
-            </ul>
-          {/if}
-          {@const total = Number(data.total ?? 0)}
-          {@const pageSize = Number(data.pageSize ?? 20)}
-          {@const pages = Math.max(1, Math.ceil(total / pageSize))}
-          <div class="pager" data-testid="player-pager" role="navigation">
-            <button type="button" class="page-btn" data-testid="player-prev" disabled={playerPage <= 1} onclick={() => { playerPage = Math.max(1, playerPage - 1); void load(); }}>{t('god.player.prev')}</button>
-            <span data-testid="player-page-info">{t('god.player.page', { page: playerPage, pages, total })}</span>
-            <button type="button" class="page-btn" data-testid="player-next" disabled={playerPage >= pages} onclick={() => { playerPage = Math.min(pages, playerPage + 1); void load(); }}>{t('god.player.next')}</button>
-          </div>
-        {/if}
-      {:else if section === 'players' && detail}
-        <a href="#/players" class="gback">← {t('god.player.back')}</a>
-        <h2>{detail.player.nickname || t('god.noName')} <code>{detail.player.playerId}</code></h2>
-        <div class="cards">
-          <div class="card"><small>{t('god.col.created')}</small><strong class="sm">{fmtDate(detail.player.created_at)}</strong></div>
-          <div class="card"><small>{t('god.col.lastSeen')}</small><strong class="sm">{@render when(detail.player.last_seen)}</strong></div>
-          <div class="card"><small>{t('god.col.runs')}</small><strong>{detail.runs.length}</strong></div>
-          <div class="card"><small>{t('god.player.registered')}</small><strong class="sm">{detail.player.registered ? t('god.yes') : t('god.no')}</strong></div>
-          <div class="card"><small>{t('god.col.role')}</small><strong class="sm"><span class="role {detail.player.role}" data-testid="role-badge" data-role={detail.player.role}>{roleName(detail.player.role)}</span></strong></div>
-        </div>
-        <section class="roles" data-testid="role-panel">
-          <h2>{t('god.role.manage')}</h2>
-          <p class="note">{t('god.role.help')}</p>
-          {#if detail.player.role_updated_at}<p class="note">{t('god.role.updated', { at: fmtDate(detail.player.role_updated_at) })} · {t('god.role.updatedBy', { by: detail.player.role_updated_by === 'password' ? t('god.role.byPassword') : short(detail.player.role_updated_by) })}</p>{/if}
-          {#if canManageRoles}
-          <div class="role-row">
-            {#each roleMoves(detail.player.role) as mv (mv.to)}
-              <button type="button" data-testid="role-action-{mv.to}" disabled={!detail.player.registered} onclick={() => askRole(detail!.player, mv.to)}>{mv.label}</button>
-            {/each}
-          </div>
-          {/if}
-        </section>
-        {#if detail.line}
-          <section class="line" data-testid="god-player-line">
-            <h2>{t('god.line.title')}</h2>
-            {#if detail.line.mergedInto}
-              <p class="tomb" data-testid="god-player-tombstone">{t('god.line.tombstoneOf')} <a href="#/players/{encodeURIComponent(detail.line.mergedInto)}"><code>{short(detail.line.mergedInto)}</code></a> · {fmtDate(detail.line.mergedAt)}</p>
-            {/if}
-            {#if detail.line.link}
-              <p>{t('god.line.bound')} · {fmtDate(detail.line.link.bound_at)} · {t('god.line.lastLogin')} {fmtDate(detail.line.link.last_login_at)}</p>
-              <p class="note">{t('god.line.subject')} <code>{detail.line.link.line_subject}</code> · {t('god.line.devices')} {detail.line.extraDevices}</p>
-            {:else if !detail.line.mergedInto}<p class="note">{t('god.line.notBound')}</p>{/if}
-            {#if detail.line.sources.length}
-              <p>{t('god.line.sources')}: {#each detail.line.sources as src, i (src.playerId)}{i ? ', ' : ''}<a href="#/players/{encodeURIComponent(src.playerId)}">{src.nickname || short(src.playerId)}</a>{/each}</p>
-            {/if}
-            {#if detail.line.merges.length}
-              <table class="wide"><thead><tr><th>{t('god.col.when')}</th><th>{t('god.line.kind')}</th><th>{t('god.line.from')}</th><th>{t('god.line.into')}</th><th>{t('god.line.streak')}</th><th>{t('god.line.backup')}</th></tr></thead>
-                <tbody>{#each detail.line.merges as m (m.id)}<tr><td>{fmtDate(m.started_at)}</td><td>{t(`god.line.kind.${m.kind}`)}</td><td><code>{short(m.source_id)}</code></td><td><code>{short(m.primary_id)}</code></td><td>{m.summary?.before?.primary?.streak ?? 0}/{m.summary?.before?.source?.streak ?? 0} → <b>{m.summary?.after?.streak ?? '-'}</b> ({t('god.line.best')} {m.summary?.after?.best ?? '-'})</td><td><code>{m.backup_id}</code></td></tr>{/each}</tbody></table>
-            {/if}
-          </section>
-        {/if}
-        <div class="two">
-          <section><h2>{t('god.player.state')}</h2>
-            {#if detail.state}<p class="note">rev {detail.state.rev} · {detail.state.bytes} B · {fmtDate(detail.state.updated_at)}</p>
-              {#if detail.state.summary}<dl>{#each Object.entries(detail.state.summary) as [k, v] (k)}<dt>{k}</dt><dd>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>{/each}</dl>{/if}
-            {:else}<p>{t('god.empty')}</p>{/if}
-            <h2>{t('god.player.home')}</h2>
-            {#if detail.home}<p class="note">rev {detail.home.rev} · {detail.home.bytes} B · {fmtDate(detail.home.updated_at)}</p><pre>{JSON.stringify(detail.home.data, null, 1).slice(0, 1200)}</pre>{:else}<p>{t('god.empty')}</p>{/if}
-          </section>
-          <section><h2>{t('god.player.events')}</h2>
-            {#each detail.events as e (e.eventId)}<p><b>{e.eventId}</b> · {t(`god.status.${e.status}`)} · {t('god.player.evidence')} {Array.isArray(e.progress?.evidence) ? e.progress.evidence.length : 0}/4 · {fmtDate(e.updated_at)}</p>{:else}<p>{t('god.empty')}</p>{/each}
-            <h2>{t('god.player.runs')}</h2>
-            <table><tbody>{#each detail.runs as r (r.sessionId)}<tr><td>{gameName(r.game)} · {diffName(r.difficulty)}</td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : ''}</td><td>{@render scoreTags(r)}</td><td>{fmtDate(r.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
-            <h2>{t('god.player.wins')}</h2>
-            <table data-testid="god-player-wins"><tbody>{#each detail.wins ?? [] as w (w.id)}<tr><td>{gameName(w.game)}{w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}</td><td>{w.score ?? '–'}</td><td>{@render scoreTags(w)}</td><td>{fmtDate(w.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
-          </section>
-        </div>
-        <section class="admin">
-          <h2>{t('god.player.manage')}</h2>
-          <form class="search" onsubmit={(e) => { e.preventDefault(); void rename(); }}>
-            <input bind:value={renameTo} maxlength="24" aria-label={t('god.player.rename')} />
-            <button type="submit" disabled={!renameTo.trim()}>{t('god.player.rename')}</button>
-          </form>
-          <p class="danger-note">{t('god.player.deleteHelp', { code: short(detail.player.playerId) })}</p>
-          <form class="search" onsubmit={(e) => { e.preventDefault(); void removePlayer(); }}>
-            <input bind:value={confirmText} placeholder={short(detail.player.playerId)} aria-label={t('god.player.delete')} />
-            <button type="submit" class="danger" disabled={confirmText.trim() !== short(detail.player.playerId)}>{t('god.player.delete')}</button>
-          </form>
-        </section>
+      {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles'}
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
@@ -635,19 +451,6 @@
             <tbody>{#each board as r, i (r.sessionId)}<tr><td>{i + 1}</td><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : '–'}</td><td>{fmtDate(r.ts)}</td><td><button type="button" class="danger sm" onclick={() => removeRun(r)}>{t('god.games.remove')}</button></td></tr>
             {:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
         {/if}
-      {:else if section === 'line' && data?.links}
-        <section data-testid="god-line-links"><h2>{t('god.line.links')} ({data.links.length})</h2>
-          <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.line.subject')}</th><th>{t('god.line.boundAt')}</th><th>{t('god.line.lastLogin')}</th><th>{t('god.line.devices')}</th><th>{t('god.line.tombstones')}</th></tr></thead>
-            <tbody>{#each data.links as l (l.playerId + l.line_subject)}<tr><td><a href="#/players/{encodeURIComponent(l.playerId)}">{l.nickname || t('god.noName')}</a></td><td><code>{short(l.playerId)}</code></td><td><code>{l.line_subject}</code></td><td>{fmtDate(l.bound_at)}</td><td>{fmtDate(l.last_login_at)}</td><td>{l.devices}</td><td>{l.tombstones}</td></tr>{:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
-        </section>
-        <section data-testid="god-line-tombstones"><h2>{t('god.line.tombstoneList')} ({data.tombstones.length})</h2>
-          <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.line.into')}</th><th>{t('god.col.when')}</th></tr></thead>
-            <tbody>{#each data.tombstones as x (x.playerId)}<tr><td><a href="#/players/{encodeURIComponent(x.playerId)}">{x.nickname || t('god.noName')}</a></td><td><code>{short(x.playerId)}</code></td><td><a href="#/players/{encodeURIComponent(x.merged_into)}">{x.primary_nickname || short(x.merged_into)}</a></td><td>{fmtDate(x.merged_at)}</td></tr>{:else}<tr><td colspan="4">{t('god.empty')}</td></tr>{/each}</tbody></table>
-        </section>
-        <section data-testid="god-line-merges"><h2>{t('god.line.mergeLog')} ({data.merges.length})</h2>
-          <table class="wide"><thead><tr><th>{t('god.col.when')}</th><th>{t('god.line.kind')}</th><th>{t('god.line.from')}</th><th>{t('god.line.into')}</th><th>{t('god.line.streak')}</th><th>{t('god.line.items')}</th><th>{t('god.line.backup')}</th></tr></thead>
-            <tbody>{#each data.merges as m (m.id)}<tr><td>{fmtDate(m.started_at)}</td><td>{t(`god.line.kind.${m.kind}`)}</td><td><a href="#/players/{encodeURIComponent(m.source_id)}">{m.summary?.before?.source?.nickname || short(m.source_id)}</a></td><td><a href="#/players/{encodeURIComponent(m.primary_id)}">{m.summary?.before?.primary?.nickname || short(m.primary_id)}</a></td><td>{m.summary?.before?.primary?.streak ?? 0}/{m.summary?.before?.source?.streak ?? 0} → <b>{m.summary?.after?.streak ?? '-'}</b> ({t('god.line.best')} {m.summary?.after?.best ?? '-'})</td><td>{m.summary?.after?.items ?? '-'}</td><td><code>{m.backup_id}</code>{#if !m.finished_at} ⚠{/if}</td></tr>{:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
-        </section>
       {:else if section === 'events' && data}
         {#each data.events as e (e.eventId)}
           <section class="event">
@@ -739,62 +542,6 @@
             <li class="empty">{t('god.wishes.empty')}</li>
           {/each}
         </ul>
-      {:else if section === 'accounts' && data}
-        <h2>{t('god.accounts.title')}</h2>
-        <p class="note">{t('god.accounts.blurb')}</p>
-        {#if saToken}
-          <div class="token-once" data-testid="sa-token-once">
-            <p>{t('god.accounts.tokenOnce')}</p>
-            <code data-testid="sa-token">{saToken}</code>
-            <button type="button" data-testid="sa-copy" onclick={() => copyToken()}>{t('god.accounts.copy')}</button>
-          </div>
-        {/if}
-        <form class="sa-create" data-testid="sa-create" onsubmit={(e) => { e.preventDefault(); void createAccount(); }}>
-          <label>{t('god.accounts.name')} <input data-testid="sa-name" bind:value={saName} /></label>
-          <button type="submit" data-testid="sa-create-btn">{t('god.accounts.create')}</button>
-        </form>
-        <table data-testid="god-accounts">
-          <tbody>
-            {#each data.accounts ?? [] as a (a.id)}
-              <tr data-testid="sa-row" data-revoked={a.revokedAt ? '1' : '0'}>
-                <td>
-                  <b>{a.name}</b> · <code>{short(a.id)}</code>
-                  {#if a.revokedAt}<span class="tag">{t('god.accounts.revoked')}</span>{/if}<br />
-                  <small>{t('god.accounts.scopes')}: {(a.scopes ?? []).join(', ') || '–'}</small><br />
-                  <small>{t('god.accounts.lastUsed')}: {#if a.lastUsedAt}{@render when(a.lastUsedAt)}{:else}–{/if}</small>
-                </td>
-                <td>
-                  {#if !a.revokedAt}
-                    <button type="button" data-testid="sa-rotate" onclick={() => rotateAccount(a.id)}>{t('god.accounts.rotate')}</button>
-                    <button type="button" class="danger" data-testid="sa-revoke" onclick={() => revokeAccount(a.id)}>{t('god.accounts.revoke')}</button>
-                  {/if}
-                </td>
-              </tr>
-            {:else}
-              <tr><td colspan="2">{t('god.accounts.empty')}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      {:else if section === 'roles' && data}
-        <h2>{t('god.nav.roles')}</h2>
-        <p class="note">{t('god.role.auditHelp')}</p>
-        <table data-testid="role-audit">
-          <thead><tr><th>{t('god.role.auditAt')}</th><th>{t('god.role.auditPlayer')}</th><th>{t('god.role.auditFrom')}</th><th>{t('god.role.auditTo')}</th><th>{t('god.role.auditBy')}</th><th>{t('god.role.auditReason')}</th></tr></thead>
-          <tbody>
-            {#each data.grants ?? [] as g (g.id)}
-              <tr>
-                <td>{@render when(g.at)}</td>
-                <td><a href="#/players/{encodeURIComponent(g.player_id)}"><code>{short(g.player_id)}</code></a></td>
-                <td>{roleName(g.from_role)}</td>
-                <td>{roleName(g.to_role)}</td>
-                <td>{g.actor_id === 'password' ? t('god.role.byPassword') : g.actor_id === 'seed' ? t('god.role.bySeed') : short(g.actor_id)}</td>
-                <td>{t(`god.role.reason.${g.reason}`) === `god.role.reason.${g.reason}` ? g.reason : t(`god.role.reason.${g.reason}`)}</td>
-              </tr>
-            {:else}
-              <tr><td colspan="6">{t('god.empty')}</td></tr>
-            {/each}
-          </tbody>
-        </table>
       {:else if !loadError}
         <p class="center">{t('god.loading')}</p>
       {/if}
@@ -814,19 +561,6 @@
           {@render navList()}
         </div>
       {/if}
-    {/if}
-    {#if roleAsk}
-      <div class="role-scrim" role="presentation" onclick={() => (roleAsk = null)}>
-        <div class="role-sheet" role="alertdialog" aria-modal="true" aria-label={t('god.role.confirmTitle')} data-testid="role-confirm" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') roleAsk = null; }}>
-          <h2>{t('god.role.confirmTitle')}</h2>
-          <p data-testid="role-confirm-body">{t('god.role.confirmBody', { nick: roleAsk.nick, from: roleName(roleAsk.from), to: roleName(roleAsk.to) })}</p>
-          <p class="note">{roleNote(roleAsk)}</p>
-          <div class="role-row">
-            <button type="button" class="danger" data-testid="role-confirm-yes" disabled={roleBusy} onclick={applyRole}>{t('god.role.confirm')}</button>
-            <button type="button" data-testid="role-confirm-no" onclick={() => (roleAsk = null)}>{t('god.role.cancel')}</button>
-          </div>
-        </div>
-      </div>
     {/if}
     {#if toast}<p class="toast-god" role="status">{toast}</p>{/if}
   </div>
