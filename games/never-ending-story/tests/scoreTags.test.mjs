@@ -169,7 +169,11 @@ async function win(env, token, body, ua) {
   const login = await call(env, '/god/login', { method: 'POST', headers: JSON_H, body: JSON.stringify({ password: PASSWORD }) });
   assert.equal(login.status, 200);
   const admin = { cookie: login.headers.get('set-cookie').split(';')[0] };
+  // 0.8.2 nav badge: unread Wish count.
+  sqlite.exec(`INSERT INTO god_wishes (id, created_at, created_iso, day_bkk, text, read_at) VALUES
+    ('w-unread-1', 1, 'x', 'x', 'a', NULL), ('w-unread-2', 2, 'x', 'x', 'b', NULL), ('w-read-1', 3, 'x', 'x', 'c', 5)`);
   const ov = await (await call(env, '/god/dashboard', { headers: admin })).json();
+  assert.equal(ov.unreadWishes, 2, 'dashboard counts unread wishes');
   assert.equal(ov.recentWins[0].game, 'piano');
   assert.equal(ov.recentRuns.find((r) => r.sessionId === s1).platform, 'ios');
   const det = await (await call(env, `/god/players/${PID}`, { headers: admin })).json();
@@ -193,6 +197,7 @@ if (pre) {
   const ovRes = await call(env, '/god/dashboard', { headers: admin });
   assert.equal(ovRes.status, 200);
   const ov = await ovRes.json();
+  assert.equal(ov.unreadWishes, 0, 'older schema: no unread wishes');
   assert.deepEqual(ov.recentWins, []);
   assert.equal(ov.recentRuns[0].sessionId, s);
   const det = await (await call(env, `/god/players/${PID}`, { headers: admin })).json();

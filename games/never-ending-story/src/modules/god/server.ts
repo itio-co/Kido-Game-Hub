@@ -1,7 +1,7 @@
 import { normalizeAppBase } from '../../lib/deployment';
 import { atLeast, checkRoleChange, normalizeRole, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
-import { playerPageParams } from './playerQuery';
+import { playerFilterSql, playerPageParams } from './playerQuery';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
@@ -234,7 +234,18 @@ async function dashboard(env: GodEnv): Promise<Response> {
        w.device_type, w.platform, w.display_mode, w.user_agent, w.autocomplete_used, w.assisted_inputs
      FROM win_reports w LEFT JOIN players p ON p.playerId=w.playerId ORDER BY w.created_at DESC, w.id DESC LIMIT 10`).all());
   const recentPlayers = (await env.DB.prepare('SELECT playerId, nickname, created_at, last_seen FROM players ORDER BY created_at DESC LIMIT 10').all()).results;
-  return json({ ok: true, now, counts: { players, runs, active24, active7, new7 }, byGame, recentRuns, recentWins, recentPlayers });
+  // 0.8.2: unread Wish count for the admin nav badge. null before the wish table exists.
+  const unreadWishes = await optionalCount('SELECT count(*) n FROM god_wishes WHERE read_at IS NULL');
+  return json({ ok: true, now, counts: { players, runs, active24, active7, new7 }, unreadWishes, byGame, recentRuns, recentWins, recentPlayers });
+
+  async function optionalCount(sql: string): Promise<number | null> {
+    try {
+      return Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
+    } catch (e) {
+      if (!/no such table/i.test(String((e as Error)?.message ?? e))) throw e;
+      return null;
+    }
+  }
 }
 
 /** 0.7.0 score tags (migration 007). Older databases have no tag columns: read the rows without them. */
@@ -258,9 +269,9 @@ async function optionalRows(q: () => Promise<{ results: unknown[] }>): Promise<u
 }
 
 async function playerList(env: GodEnv, url: URL): Promise<Response> {
-  const { q, page, pageSize } = playerPageParams(url);
+  const { q, page, pageSize, filter } = playerPageParams(url);
   const like = `%${q.replace(/[%_]/g, '')}%`;
-  const where = `(?='' OR p.nickname LIKE ? OR p.playerId LIKE ?)`;
+  const where = `(?='' OR p.nickname LIKE ? OR p.playerId LIKE ?)${playerFilterSql(filter)}`;
   const totalRow = await env.DB.prepare(`SELECT count(*) AS n FROM players p WHERE ${where}`).bind(q, like, like).first<{ n: number }>();
   const total = Number(totalRow?.n ?? 0);
   const offset = (page - 1) * pageSize;
@@ -273,7 +284,7 @@ async function playerList(env: GodEnv, url: URL): Promise<Response> {
        EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome
      FROM players p WHERE ${where} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`,
   ).bind(q, like, like, pageSize, offset).all());
-  return json({ ok: true, players: results.map((p) => ({ ...p, role: normalizeRole(p.role) })), total, page, pageSize });
+  return json({ ok: true, players: results.map((p) => ({ ...p, role: normalizeRole(p.role) })), total, page, pageSize, filter });
 }
 
 const ROLE_STATUS: Record<RoleChangeError, number> = {
