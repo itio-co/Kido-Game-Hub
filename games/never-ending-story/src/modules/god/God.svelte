@@ -6,6 +6,7 @@
   import { type Role } from '../../lib/roles';
   import { readStayOut, sessionRead, sessionRemove, sessionWrite, writeStayOut } from '../../lib/godStayOut';
   import GodModule from './GodModule.svelte';
+  import { GROUP_ICON, MOD_GROUPS, depsBad, filterModules, groupOf, newIn } from './modulesView';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
   import { UserAdminPanel } from '../user-admin';
@@ -78,13 +79,13 @@
   let toast = $state('');
   /** Pending role change shown in the confirmation sheet. */
   let roleBusy = $state(false);
-  const KIND_ORDER = ['core', 'character', 'cutscene', 'minigame-core', 'engine', 'pack', 'feature', 'minigame', 'event-core', 'event', 'admin'];
   /** Old registries stored kind "edition". Group them with packs. */
   const normalizeKind = (k: string) => (k === 'edition' ? 'pack' : k);
   const packOf = (m: Row) => (m.pack ?? m.edition ?? null) as { mechanism?: string } | null;
   const GAME_MODULE: Record<string, string> = { cross: 'crossword', jig: 'jigsaw', slide: 'slide', stirfry: 'stirfry' };
-  let kindFilter = $state('all');
-  let collapsed = $state<Record<string, boolean>>({});
+  let modQuery = $state('');
+  /** 'all' | 'new' | 'bad' | a display group (modulesView.MOD_GROUPS). */
+  let modFilter = $state('all');
   const kindName = (k: string) => {
     const key = normalizeKind(k);
     return t(`god.mod.kind.${key}`) === `god.mod.kind.${key}` ? key : t(`god.mod.kind.${key}`);
@@ -134,10 +135,6 @@
     return a ? t(`god.rel.${a.unit}`, { n: a.n }) : null;
   }
   const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
-  const kinds = $derived.by((): string[] => {
-    const present = [...new Set(modules.map((m) => String(m.kind)))];
-    return [...KIND_ORDER.filter((k) => present.includes(k)), ...present.filter((k) => !KIND_ORDER.includes(k)).sort()];
-  });
 
   // Win reports (0.7.0) also name unranked games (typing, typist, piano...): fall back to the game's own title.
   const gameName = (g: string) => {
@@ -253,7 +250,7 @@
         if (typeof data.unreadWishes === 'number') unreadWishes = data.unreadWishes;
       }
       else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies') { /* UserAdminPanel loads these */ }
-      else if (subId) { data = null; }
+      else if (subId && section !== 'modules') { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
@@ -455,7 +452,7 @@
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies'}
         <UserAdminPanel {section} {playerId} {wide} {canManageRoles} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
-      {:else if subId}
+      {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
         <table class="wide"><thead><tr><th>{t('god.col.game')}</th>{#each DIFFS as d (d)}<th>{diffName(d)}<br /><small>{t('god.games.cell')}</small></th>{/each}</tr></thead>
@@ -490,31 +487,43 @@
         {:else}<p>{t('god.empty')}</p>{/each}
         <p class="note">{t('god.events.note')}</p>
       {:else if section === 'modules' && data}
-        <p class="note">{t('god.mod.app', { v: data.appVersion, at: fmtDate(Date.parse(data.generatedAt)) })}</p>
-        <div class="chips" role="group" aria-label={t('god.mod.kind')}>
-          <button type="button" class="chip" class:on={kindFilter === 'all'} aria-pressed={kindFilter === 'all'} onclick={() => (kindFilter = 'all')}>{t('god.mod.all')} <small>{modules.length}</small></button>
-          {#each kinds as k (k)}
-            <button type="button" class="chip" class:on={kindFilter === k} aria-pressed={kindFilter === k} onclick={() => (kindFilter = k)}>{kindName(k)} <small>{modules.filter((m) => m.kind === k).length}</small></button>
-          {/each}
+        {@const shown = filterModules(modules, modQuery, modFilter, String(data.appVersion), kindName)}
+        {@const bad = modules.filter(depsBad).length}
+        <div class="mods" class:has-detail={!!subId}>
+          <div class="mlist">
+            <p class="msum"><span>{t('god.mod.summary', { n: modules.length, v: data.appVersion, at: fmtDate(Date.parse(data.generatedAt)) })}</span>
+              <span class="health" class:bad={bad > 0} data-testid="mod-health">{bad ? t('god.mod.healthBad', { n: bad }) : t('god.mod.healthOk')}</span></p>
+            <input class="msearch" type="search" bind:value={modQuery} placeholder={t('god.mod.search')} aria-label={t('god.mod.search')} data-testid="mod-search" />
+            <div class="chips" role="group" aria-label={t('god.mod.kind')}>
+              {#each ['all', 'new', 'bad', ...MOD_GROUPS] as f (f)}
+                <button type="button" class="chip" class:on={modFilter === f} aria-pressed={modFilter === f} data-testid="mod-filter-{f}" onclick={() => (modFilter = f)}>{t(`god.mod.f.${f}`, { v: data.appVersion })} <small>{filterModules(modules, '', f, String(data.appVersion)).length}</small></button>
+              {/each}
+            </div>
+            {#each MOD_GROUPS as g (g)}
+              {@const ms = shown.filter((m) => groupOf(m.kind) === g).sort((a, b) => String(a.name).localeCompare(String(b.name)))}
+              {#if ms.length}
+                <h3 class="grp">{t(`god.mod.f.${g}`)} <small>{ms.length}</small></h3>
+                <ul class="mcards">
+                  {#each ms as m (m.id)}
+                    <li><a class="mcard" class:sel={m.id === subId} href="#/modules/{m.id}" data-testid="mod-card-{m.id}">
+                      <span class="mic" aria-hidden="true">{GROUP_ICON[g]}</span>
+                      <span class="mt"><b>{m.name}</b><code>{m.id} · {kindName(m.kind)}</code></span>
+                      <span class="ver">v{m.version}</span>
+                      <span class="mtags">
+                        {#if newIn(m, String(data.appVersion))}<span class="mtag new">{t('god.mod.f.new', { v: data.appVersion })}</span>{/if}
+                        {#if depsBad(m)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
+                        {#if m.lastCommit}<span class="mtag">{t('god.mod.changed', { when: rel(m.lastCommit.date) ?? fmtDate(Date.parse(m.lastCommit.date)) })}</span>{/if}
+                      </span>
+                    </a></li>
+                  {/each}
+                </ul>
+              {/if}
+            {/each}
+            {#if !shown.length}<p class="note">{t('god.mod.none')}</p>{/if}
+            <p class="note">{t('god.mod.rollbackNote')}</p>
+          </div>
+          {#if subId}<div class="mdetail">{#key subId}<GodModule id={subId} back="modules" onError={(e) => (loadError = errText(e))} />{/key}</div>{/if}
         </div>
-        {#each kinds.filter((k) => kindFilter === 'all' || kindFilter === k) as k (k)}
-          {@const mods = modules.filter((m) => m.kind === k).sort((x, y) => String(x.name).localeCompare(String(y.name)))}
-          <section class="kgroup">
-            <button type="button" class="khead" aria-expanded={!collapsed[k]} onclick={() => (collapsed = { ...collapsed, [k]: !collapsed[k] })}>
-              <span class="caret">{collapsed[k] ? '▸' : '▾'}</span> <b>{kindName(k)}</b> <span class="tag kind">{mods.length}</span>
-            </button>
-            {#if !collapsed[k]}
-              <table class="wide"><thead><tr><th>{t('god.mod.name')}</th><th>{t('god.mod.version')}</th><th>{t('god.mod.deps')}</th><th>{t('god.mod.size')}</th><th>{t('god.mod.hash')}</th><th>{t('god.mod.commit')}</th></tr></thead>
-                <tbody>{#each mods as m (m.id)}
-                  <tr><td><a href="#/modules/{m.id}"><b>{m.name}</b></a><br /><code>{m.id}</code>{#if m.pack}<br /><small>↳ {m.pack.mechanism}</small>{/if}</td><td><b>{m.version}</b></td>
-                    <td>{#each m.dependsOn as d (d.id)}<div class:bad={!d.ok}>{d.ok ? '✓' : '✗'} {d.id} {d.range} <small>({d.version ?? '–'})</small></div>{:else}–{/each}</td>
-                    <td>{(m.size / 1024).toFixed(1)} KB<br /><small>{m.files} {t('god.mod.files')}</small></td><td><code>{m.hash}</code></td>
-                    <td>{#if m.lastCommit}<code>{m.lastCommit.sha.slice(0, 7)}</code> <small>{fmtDate(Date.parse(m.lastCommit.date))}</small><br /><small>{m.lastCommit.subject}</small>{:else}–{/if}</td></tr>
-                {/each}</tbody></table>
-            {/if}
-          </section>
-        {/each}
-        <p class="note">{t('god.mod.note')}</p>
       {:else if section === 'snapshots' && data}
         <h2>{t('god.snap.list')}</h2>
         <table>
@@ -629,9 +638,6 @@
   .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; }
   .chip.on { background: var(--cyan); color: var(--text); }
   .chip small { opacity: 0.75; margin-left: 4px; }
-  .kgroup { margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 4px 12px 8px; background: var(--surface); }
-  .khead { width: 100%; text-align: left; background: transparent; border: 0; padding: 10px 0; display: flex; gap: 8px; align-items: center; font-size: 1.05em; }
-  .caret { width: 1em; color: var(--cyan); }
   .tag { margin-left: 6px; font-size: 0.75em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--accent); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }
   dt { opacity: 0.7; }
@@ -769,5 +775,32 @@
     .two { grid-template-columns: 1fr; }
     .bar { grid-template-columns: 120px 1fr 32px; }
     table.wide { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; }
+  }
+  /* Modules page (god 2.10.0): card list, 5 groups, two panes from 1100px. */
+  .msum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; font-size: 0.9em; color: var(--text-muted); }
+  .health { font-size: 0.85em; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--success); border: 1px solid var(--success); }
+  .health.bad { color: var(--danger); border-color: var(--danger); }
+  .msearch { width: 100%; margin-bottom: 8px; }
+  .grp { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 0.9em; color: var(--text-muted); }
+  .grp small { font-weight: 400; }
+  .mcards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .mcards > li { margin: 0; }
+  .mcard { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--foam); text-decoration: none; }
+  .mcard.sel { border-color: var(--cyan); box-shadow: inset 3px 0 0 var(--cyan); }
+  .mic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--chip); color: var(--cyan); font-size: 18px; grid-row: span 2; }
+  .mt { min-width: 0; display: grid; }
+  .mt b, .mt code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mt code { color: var(--text-muted); font-size: 0.8em; }
+  .ver { font-weight: 700; color: var(--cyan); white-space: nowrap; }
+  .mtags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .mtag { font-size: 0.72em; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); white-space: nowrap; }
+  .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
+  .mtag.ok { color: var(--success); }
+  .mtag.bad { color: var(--danger); }
+  .mods.has-detail .mlist { display: none; }
+  @media (min-width: 1100px) {
+    .mods.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+    .mods.has-detail .mlist { display: block; }
+    .mdetail { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow: auto; padding-right: 4px; }
   }
 </style>
