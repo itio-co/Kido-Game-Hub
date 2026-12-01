@@ -52,7 +52,14 @@ async function open({ reply, breakCapture = false, mine = null, session = true }
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (url.pathname.endsWith('/api/god/me')) return session ? json(200, { ok: true, role: 'super_god', via: 'password', actions: ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create'] }) : json(401, { ok: false, error: 'unauthorized' });
+    if (url.pathname.endsWith('/api/god/me')) {
+      const actions = ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create'];
+      if (session) return json(200, { ok: true, role: 'super_god', via: 'password', actions });
+      if (mine === 'god' || mine === 'super_god') {
+        return json(200, { ok: true, role: mine, via: 'player', playerId: 'e2e-wish-god-0001', actions });
+      }
+      return json(401, { ok: false, error: 'unauthorized' });
+    }
     if (url.pathname.endsWith('/api/players/me')) return json(200, { ok: true, playerId: 'e2e-wish-god-0001', role: mine ?? 'player' });
     if (url.pathname.endsWith('/screenshot') && url.pathname.includes('/api/god/wishes/') && route.request().method() === 'GET') {
       seen.wishAuth.push(route.request().headers().authorization ?? null);
@@ -154,7 +161,8 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-done"]').click();
   assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0);
   await page.locator('[data-testid="wish-list"]').waitFor();
-  assert.deepEqual(seen.wishAuth, [`Bearer ${FAKE_BEARER}`], 'the wish is posted with this device token as well as the session cookie');
+  assert.ok(seen.wishAuth.length >= 1, 'wish list, screenshots and the post all send an Authorization header');
+  assert.ok(seen.wishAuth.every((h) => h === `Bearer ${FAKE_BEARER}`), 'the wish is posted with this device token as well as the session cookie');
   await ctx.close();
 }
 
