@@ -9,7 +9,7 @@
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
   import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
-  import { DockLayout, applyPreset, dockRuntime, isDockWide, normalizeDockPrefs, type DockPresetId } from './modules/dock';
+  import { DockLayout, applyPreset, dockLeftOffset, dockRightOffset, dockRuntime, hasPinnedSide, layoutPortraitDock, normalizeDockPrefs, pinnedSideCount, type DockPresetId } from './modules/dock';
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
@@ -197,7 +197,10 @@
   }));
   const dockPrefs = $derived(normalizeDockPrefs(save.player.dock));
   const eventDockable = $derived(session.showCaseUi);
-  const dockWide = $derived(eventDockable && isDockWide(viewportW, viewportH));
+  const dockChrome = $derived(layoutPortraitDock(viewportW, viewportH, { sideCount: pinnedSideCount(dockPrefs) }));
+  const dockWide = $derived(eventDockable && dockChrome.mode !== 'hidden');
+  const dockOffset = $derived(dockLeftOffset(dockChrome, hasPinnedSide(dockPrefs, 'left')));
+  const dockRight = $derived(dockRightOffset(dockChrome, hasPinnedSide(dockPrefs, 'right')));
 
   function setUiTheme(id: ThemeId): void {
     save.player.uiTheme = parseTheme(id);
@@ -540,7 +543,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -614,7 +617,7 @@
     </MinigameHost>
   {:else}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
-    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked}>
+    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked} chrome={dockChrome}>
       {#snippet panel(id)}
         {#if id === 'notebook'}
           <NotebookPanel {session} />
@@ -996,4 +999,5 @@
     pointer-events: none;
     box-sizing: border-box;
   }
+
 </style>

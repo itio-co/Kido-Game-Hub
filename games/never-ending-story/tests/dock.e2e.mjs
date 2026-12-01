@@ -111,6 +111,18 @@ async function main() {
       await ctx.close();
       results.push('desktop: expanded');
     }
+    // Narrow desktop: leftover width is below 2× min panel, so panels collapse into tabs.
+    {
+      const { ctx, page } = await openSeeded(browser, { width: 1000, height: 800, screen: 'living-room' });
+      await page.waitForSelector('[data-testid="dock-shell"]', { timeout: 15000 });
+      assert.equal(await page.locator('[data-testid="dock-shell"]').getAttribute('data-mode'), 'tabs');
+      assert.equal(await page.locator('[data-testid="dock-left"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="dock-right"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="dock-tabs"]').count(), 1);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/e2e-tabs.png` });
+      await ctx.close();
+      results.push('narrow desktop: tabs');
+    }
     // Hub theme picker (player room): saved preference applies.
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });

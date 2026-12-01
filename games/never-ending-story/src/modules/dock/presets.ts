@@ -1,4 +1,4 @@
-import type { DockPanelId, DockPlacement, DockPrefs, DockPresetId } from './types.ts';
+import type { DockPanelId, DockPlacement, DockPrefs, DockPresetId, DockSide } from './types.ts';
 
 /** Variant B: map+helper left, notebook+bag right, all pinned. */
 export const STANDARD_PANELS: Record<DockPanelId, DockPlacement> = {
@@ -67,4 +67,19 @@ export function normalizeDockPrefs(raw: unknown): DockPrefs {
     };
   }
   return { preset: 'custom', panels: { ...STANDARD_PANELS, ...panels } };
+}
+
+
+export function hasPinnedSide(prefs: DockPrefs, side: DockSide): boolean {
+  const layout = panelsForPreset(prefs.preset, prefs.panels);
+  return Object.values(layout).some((placement) => placement.pinned && placement.side === side);
+}
+
+export function pinnedSideCount(prefs: DockPrefs): number {
+  const layout = panelsForPreset(prefs.preset, prefs.panels);
+  const sides = new Set<DockSide>();
+  for (const placement of Object.values(layout)) {
+    if (placement.pinned) sides.add(placement.side);
+  }
+  return sides.size;
 }
