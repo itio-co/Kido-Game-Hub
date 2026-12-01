@@ -264,3 +264,36 @@ CREATE TABLE IF NOT EXISTS god_role_audit (
   reason     TEXT NOT NULL  -- promote | demote | bootstrap | seed
 );
 CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC);
+
+-- 0.8.3 (migration 013): PBAC policies. 012 is reserved for books. Seed is applied by the Worker (ensurePolicyTables).
+CREATE TABLE IF NOT EXISTS rbac_roles (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  builtin    INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rbac_policies (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  effect      TEXT NOT NULL,
+  subjects    TEXT NOT NULL,
+  actions     TEXT NOT NULL,
+  conditions  TEXT NOT NULL DEFAULT 'null',
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  updated_by  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rbac_policy_audit (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  at          INTEGER NOT NULL,
+  policy_id   TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  actor_id    TEXT NOT NULL,
+  via         TEXT NOT NULL,
+  before_json TEXT,
+  after_json  TEXT
+);
+CREATE INDEX IF NOT EXISTS rbac_policy_audit_at ON rbac_policy_audit (at DESC, id DESC);

@@ -19,15 +19,16 @@ export function normalizeRole(value: unknown): Role {
   return isRole(value) ? value : 'player';
 }
 
-/** True when `have` is at least `need`. */
-export function atLeast(have: Role, need: Role): boolean {
+/** True when `have` is a built-in role at least `need`. Custom roles do not outrank player. */
+export function atLeast(have: string, need: Role): boolean {
+  if (!isRole(have)) return false;
   return RANK[have] >= RANK[need];
 }
 
 /** Who is acting: a God admin password session (no player) or a player's bearer token. */
-export type Principal = { role: Role; via: 'password' | 'token'; playerId: string | null };
+export type Principal = { role: string; via: 'password' | 'token'; playerId: string | null };
 
-export type RoleChangeError = 'bad-role' | 'not-allowed' | 'password-required' | 'self-change' | 'not-registered' | 'confirm-required';
+export type RoleChangeError = 'bad-role' | 'not-allowed' | 'password-required' | 'self-change' | 'not-registered' | 'confirm-required' | 'last-super-god';
 
 export type RoleChangeInput = {
   actor: Principal;
@@ -37,6 +38,8 @@ export type RoleChangeInput = {
   confirmSuperGod?: boolean;
   /** True when at least one D1 row already has role super_god. Defaults to true (bootstrap closed). */
   superGodExists?: boolean;
+  /** How many players currently have role super_god. Required to block demoting the last one. */
+  superGodCount?: number;
 };
 
 /**
@@ -47,6 +50,7 @@ export type RoleChangeInput = {
  * - A super god (password session or player token) may grant or revoke god and super_god.
  * - A player token cannot change its own role, except the bootstrap path.
  * - Only a registered player can hold a role: an unclaimed playerId is public on the leaderboard and anyone could claim it.
+ * - The last remaining super_god cannot be demoted (`last-super-god`).
  */
 export function checkRoleChange(input: RoleChangeInput): { ok: true; next: Role; changed: boolean; bootstrap?: boolean } | { ok: false; error: RoleChangeError } {
   const { actor, target } = input;
@@ -70,6 +74,7 @@ export function checkRoleChange(input: RoleChangeInput): { ok: true; next: Role;
   if (next === target.role) return { ok: true, next, changed: false };
   if (next !== 'player' && !target.registered) return { ok: false, error: 'not-registered' };
   if (target.role === 'super_god' && input.confirmSuperGod !== true) return { ok: false, error: 'confirm-required' };
+  if (target.role === 'super_god' && next !== 'super_god' && (input.superGodCount ?? 0) <= 1) return { ok: false, error: 'last-super-god' };
   return { ok: true, next, changed: true };
 }
 

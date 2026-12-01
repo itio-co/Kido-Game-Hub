@@ -9,7 +9,7 @@
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
   import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
-  import { DockLayout, applyPreset, dockRuntime, isDockWide, normalizeDockPrefs, type DockPresetId } from './modules/dock';
+  import { DockLayout, applyPreset, dockLeftOffset, dockRightOffset, dockRuntime, hasPinnedSide, layoutPortraitDock, normalizeDockPrefs, pinnedSideCount, type DockPresetId } from './modules/dock';
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
@@ -50,9 +50,15 @@
     GodLogin,
     godButtonVisible,
     godFloatVisible,
-    godAccessRole,
+    hasGodPet,
     loadFloatPrefs,
+    probeGodAccess,
+    readStayOut,
     saveFloatPrefs,
+    sessionRead,
+    sessionRemove,
+    sessionWrite,
+    writeStayOut,
     type FloatPrefs,
     type InspectPage,
   } from './modules/god-mode';
@@ -100,9 +106,11 @@
     landingCode = null;
     if (goHome) history.pushState(null, '', `${appBase()}/`);
   }
-  /** This device's God access, asked of the server: super_god (admin session), god / super_god player, or null. */
+  /** This device's God access, asked of the server: role + actions from GET /me, or null. */
   let godRole = $state<Role | null>(null);
-  const godReady = $derived(godRole !== null);
+  let godActions = $state<string[]>([]);
+  const godReady = $derived(hasGodPet(godActions));
+  let stayOut = $state(readStayOut(sessionRead));
   let showGodLogin = $state(false);
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
@@ -189,7 +197,10 @@
   }));
   const dockPrefs = $derived(normalizeDockPrefs(save.player.dock));
   const eventDockable = $derived(session.showCaseUi);
-  const dockWide = $derived(eventDockable && isDockWide(viewportW, viewportH));
+  const dockChrome = $derived(layoutPortraitDock(viewportW, viewportH, { sideCount: pinnedSideCount(dockPrefs) }));
+  const dockWide = $derived(eventDockable && dockChrome.mode !== 'hidden');
+  const dockOffset = $derived(dockLeftOffset(dockChrome, hasPinnedSide(dockPrefs, 'left')));
+  const dockRight = $derived(dockRightOffset(dockChrome, hasPinnedSide(dockPrefs, 'right')));
 
   function setUiTheme(id: ThemeId): void {
     save.player.uiTheme = parseTheme(id);
@@ -405,18 +416,37 @@
     saveFloatPrefs((key, value) => appStorage.setItem(key, value), next);
   }
 
-  function toggleGod(): void {
-    setFloat({ ...floatPrefs, on: !floatPrefs.on });
+  function setStayOut(on: boolean): void {
+    writeStayOut(sessionWrite, sessionRemove, on);
+    stayOut = on;
   }
 
-  function showGodBubble(role: Role): void {
-    godRole = role;
+  function toggleGod(): void {
+    const on = !floatPrefs.on;
+    if (on) setStayOut(false);
+    setFloat({ ...floatPrefs, on });
+  }
+
+  function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
+    godRole = access?.role ?? null;
+    godActions = access?.actions ?? [];
+  }
+
+  function showGodBubble(access: { role: Role; actions: string[] }): void {
+    applyGodAccess(access);
+    setStayOut(false);
     setFloat({ ...floatPrefs, on: true });
   }
 
+  async function refreshGodAccess(): Promise<void> {
+    const probe = await probeGodAccess();
+    if (probe.kind === 'denied') applyGodAccess(null);
+    else if (probe.kind === 'ok') applyGodAccess(probe.access);
+  }
+
   async function onVersionUnlock(): Promise<void> {
-    const role = await godAccessRole();
-    if (role) showGodBubble(role);
+    await refreshGodAccess();
+    if (hasGodPet(godActions)) showGodBubble({ role: godRole ?? 'player', actions: godActions });
     else showGodLogin = true;
   }
 
@@ -425,7 +455,7 @@
       overlay = null;
       return;
     }
-    godRole = await godAccessRole();
+    await refreshGodAccess();
     overlay = 'settings';
   }
 
@@ -462,9 +492,9 @@
 
   onMount(() => {
     const ac = new AbortController();
-    void godAccessRole().then((role) => {
-      if (!ac.signal.aborted) godRole = role;
-    });
+    void refreshGodAccess();
+    const onFocus = () => { if (!ac.signal.aborted) void refreshGodAccess(); };
+    window.addEventListener('focus', onFocus);
     loadPlayerRoom()
       .then((loaded) => {
         if (!ac.signal.aborted) room = loaded;
@@ -503,6 +533,7 @@
       });
     return () => {
       ac.abort();
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
@@ -512,7 +543,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -531,7 +562,7 @@
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
   {#if showGodLogin}
-    <GodLogin onSuccess={() => { showGodLogin = false; showGodBubble('super_god'); }} onClose={() => (showGodLogin = false)} />
+    <GodLogin onSuccess={() => { showGodLogin = false; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (showGodLogin = false)} />
   {/if}
   {#if browsing}
     <AssetBrowser />
@@ -586,7 +617,7 @@
     </MinigameHost>
   {:else}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
-    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked}>
+    <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked} chrome={dockChrome}>
       {#snippet panel(id)}
         {#if id === 'notebook'}
           <NotebookPanel {session} />
@@ -848,8 +879,8 @@
       <p class="toast" class:toast-low={session.context !== 'event' || session.toastLow} role="status">{session.toastText || toast}</p>
     {/if}
   {/if}
-  {#if godFloatVisible(godReady, floatPrefs.on) && !editing && !browsing && overlay !== 'settings'}
-    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} />
+  {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
+    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />
   {/if}
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
@@ -968,4 +999,5 @@
     pointer-events: none;
     box-sizing: border-box;
   }
+
 </style>

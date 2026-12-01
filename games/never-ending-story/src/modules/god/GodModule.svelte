@@ -7,9 +7,11 @@
   import { currentRuleset, moduleRules, supportedRulesets } from '../../lib/rulesetCatalog';
   import { fmtDate, fmtTime, god, short, ApiError } from './api';
   import { renderMarkdown } from './markdown';
+  import { GROUP_ICON, depsBad, groupOf, usedBy } from './modulesView';
 
   type Row = Record<string, any>;
-  let { id, onError }: { id: string; onError: (e: unknown) => void } = $props();
+  /** `back` picks the back link: the Modules list or the Games page (both open this sub-page). */
+  let { id, onError, back = 'games' }: { id: string; onError: (e: unknown) => void; back?: 'games' | 'modules' } = $props();
 
   /** Module id -> server "game" key (challenge games use short keys; packs use their leaderboardId). */
   const GAME_KEY: Record<string, string> = { crossword: 'cross', jigsaw: 'jig', slide: 'slide' };
@@ -18,7 +20,10 @@
   let reg = $state<Row | null>(null);
   let stats = $state<Row[]>([]);
   let byRuleset = $state<Row[]>([]);
-  let tab = $state<'overview' | 'board' | 'gdd' | 'gallery'>('overview');
+  let tab = $state<'overview' | 'versions' | 'board' | 'gdd' | 'gallery'>('overview');
+  /** Run waiting for the delete confirm sheet, with its rank on the board. */
+  let ask = $state<{ r: Row; rank: number } | null>(null);
+  let deleting = $state(false);
   let copied = $state('');
   let diff = $state('easy');
   let rulesetFilter = $state('all');
@@ -36,6 +41,8 @@
   const diffs = $derived(gameKey && !GAME_KEY[id] ? ['easy', 'normal', 'hard'] : DIFFS);
   const modName = (mid: string) => reg?.modules?.find((m: Row) => m.id === mid)?.name ?? mid;
   const diffName = (d: string) => (d === 'normal' ? t('god.games.normal') : t(`challenge.diff.${d}`));
+  const users = $derived<string[]>(reg?.modules ? usedBy(reg.modules, id) : []);
+  const hist = $derived<Row[]>(Array.isArray(mod?.history) ? mod.history : []);
   const galleryKind = $derived(mod?.kind === 'character' || mod?.kind === 'cutscene');
   async function copyText(text: string): Promise<void> {
     try {
@@ -69,74 +76,97 @@
     if (rulesetFilter && rulesetFilter !== 'all') q.set('ruleset', rulesetFilter);
     try { rows = ((await god<Row>(`games/${gameKey}/board?${q}`)) as Row).rows; } catch (e) { onError(e); }
   }
-  async function removeRun(r: Row) {
-    if (!confirm(t('god.games.confirmRemove', { nick: r.nickname || '?', score: r.score }))) return;
-    try { await god(`runs/${encodeURIComponent(r.sessionId)}`, { method: 'DELETE' }); await loadBoard(); } catch (e) { if (!(e instanceof ApiError)) throw e; onError(e); }
+  async function confirmRemove() {
+    if (!ask || deleting) return;
+    deleting = true;
+    try { await god(`runs/${encodeURIComponent(ask.r.sessionId)}`, { method: 'DELETE' }); ask = null; await loadBoard(); } catch (e) { if (!(e instanceof ApiError)) throw e; onError(e); } finally { deleting = false; }
   }
   $effect(() => { void id; void load(); });
   const recent = $derived(rows ? [...rows].sort((a, b) => b.ts - a.ts).slice(0, 10) : []);
 </script>
 
+{#snippet timeline(list: Row[])}
+  <ol class="tl">{#each list as h, i (h.sha + h.version)}<li class:cur={i === 0 && h.version === mod?.version}><b>v{h.version}</b>{#if i === 0 && h.version === mod?.version} <span class="mtag new">{t('god.mod.inUse')}</span>{/if}<small>{h.app ? t('god.mod.shippedIn', { v: h.app }) : ''} · {fmtDate(Date.parse(h.date))}</small><span>{h.subject}</span></li>{/each}</ol>
+{/snippet}
+
 {#if missing}
   <p>{t('god.empty')}</p>
 {:else if mod}
-  <a href="#/games" class="gback">← {t('god.nav.games')}</a>
-  <h2 class="title">{mod.name} <code>{mod.id}</code> <span class="tag kind">{kindName(mod.kind)}</span> <b>v{mod.version}</b></h2>
-  <p class="note">{mod.description}</p>
-  <div class="tabs" role="tablist">
-    {#each ['overview', 'board', 'gallery', 'gdd'] as k (k)}
+  <a href={back === 'modules' ? '#/modules' : '#/games'} class="gback" data-testid="mod-back">‹ {back === 'modules' ? t('god.mod.backAll') : t('god.nav.games')}</a>
+  <section class="hero">
+    <div class="hh"><span class="mic" aria-hidden="true">{GROUP_ICON[groupOf(mod.kind)]}</span>
+      <div class="ht"><h2 class="title">{mod.name}</h2><code>{mod.id} · {kindName(mod.kind)}</code></div></div>
+    <p class="desc">{mod.description}</p>
+    <div class="vbox">
+      <div><small>{t('god.mod.current')}</small><b data-testid="mod-current">v{mod.version}</b><span>{t('god.mod.inApp', { v: reg?.appVersion ?? '' })}</span></div>
+      <div><small>{t('god.mod.updated')}</small><b class="sm">{hist[0] ? fmtDate(Date.parse(hist[0].date)) : '–'}</b><span>{hist[0]?.app ? t('god.mod.shippedIn', { v: hist[0].app }) : ''}</span></div>
+    </div>
+    <div class="mtags">
+      {#if depsBad(mod)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
+      {#if users.length}<span class="mtag">{t('god.mod.usedByN', { n: users.length })}</span>{/if}
+    </div>
+    <div class="acts"><button type="button" class="chip" onclick={() => copyText(mod.id)}>{copied === mod.id ? t('god.art.copied') : t('god.mod.copyId')}</button></div>
+  </section>
+  <div class="tabs seg" role="tablist">
+    {#each ['overview', 'versions', 'board', 'gallery', 'gdd'] as k (k)}
       {#if (k !== 'board' || gameKey) && (k !== 'gallery' || galleryKind)}
-        <button type="button" role="tab" class="chip" class:on={tab === k} aria-selected={tab === k} onclick={() => (tab = k as typeof tab)}>{t(`god.page.${k}`)}</button>
+        <button type="button" role="tab" class:on={tab === k} aria-selected={tab === k} data-testid="mod-tab-{k}" onclick={() => (tab = k as typeof tab)}>{k === 'versions' ? t('god.mod.versions') : t(`god.page.${k}`)}</button>
       {/if}
     {/each}
   </div>
 
   {#if tab === 'overview'}
-    <div class="cards">
-      <div class="card"><small>{t('god.mod.version')}</small><strong class="sm">v{mod.version}</strong></div>
-      <div class="card"><small>{t('god.mod.size')}</small><strong class="sm">{(mod.size / 1024).toFixed(1)} KB · {mod.files} {t('god.mod.files')}</strong></div>
-      <div class="card"><small>{t('god.mod.hash')}</small><strong class="sm"><code>{mod.hash}</code></strong></div>
-      <div class="card"><small>{t('god.mod.commit')}</small><strong class="sm">{mod.lastCommit ? `${mod.lastCommit.sha.slice(0, 7)} · ${fmtDate(Date.parse(mod.lastCommit.date))}` : '–'}</strong></div>
-    </div>
-    {#if pack}
-      <h3>{t('god.page.mechanism')}</h3>
-      <p><a href="#/games/{pack.mechanism}">{modName(pack.mechanism)}</a> <code>{pack.mechanism}</code></p>
-      <h3>{t('god.page.config')}</h3>
-      <dl>{#each Object.entries(pack) as [k, v] (k)}<dt>{k}</dt><dd>{Array.isArray(v) ? v.join(', ') : String(v)}</dd>{/each}</dl>
+    <h3>{t('god.mod.needs')} <small>{mod.dependsOn.length}</small></h3>
+    <ul class="deps">{#each mod.dependsOn as d (d.id)}<li class:bad={!d.ok}><span class="ok">{d.ok ? '✓' : '✗'}</span><a href="#/{back}/{d.id}">{modName(d.id)} <code>{d.id}</code></a><small>{t('god.mod.wants', { range: d.range, v: d.version ?? '–' })}</small></li>{:else}<li class="note">{t('god.mod.noDeps')}</li>{/each}</ul>
+    <h3>{t('god.mod.usedBy')} <small>{users.length}</small></h3>
+    <p class="users">{#each users as u (u)}<a class="mtag" href="#/{back}/{u}">{modName(u)}</a>{:else}<span class="note">–</span>{/each}</p>
+    {#if hist.length}
+      <h3>{t('god.mod.latest')} <button type="button" class="linkish" onclick={() => (tab = 'versions')}>{t('god.mod.allVersions', { n: hist.length })}</button></h3>
+      {@render timeline(hist.slice(0, 3))}
     {/if}
-    {#if packList.length}
-      <h3>{t('god.page.packs')}</h3>
-      <ul>{#each packList as e (e)}<li><a href="#/games/{e}">{modName(e)}</a> <code>{e}</code></li>{/each}</ul>
+    {#if gameKey}
+      <h3>{t('god.page.stats')}</h3>
+      <table><thead><tr><th>{t('god.col.diff')}</th><th>{t('god.col.runs')}</th><th>{t('god.page.players')}</th><th>{t('god.col.best')}</th></tr></thead>
+        <tbody>{#each diffs as d (d)}{@const s = stats.find((x) => x.game === gameKey && x.difficulty === d)}<tr><td>{diffName(d)}</td><td>{s?.runs ?? 0}</td><td>{s?.players ?? 0}</td><td>{s?.best ?? '–'}</td></tr>{/each}</tbody></table>
     {/if}
-    {#if ownRules}
-      <h3>{t('god.page.rulesets')}</h3>
-      <p class="note">{t('god.page.rulesetNote')}</p>
-      <ul>{#each ownRules.versions as v (v)}<li><code>{id}@{v}</code>{#if v === ownRules.current} · {t('god.page.current')}{/if}{#if v === ownRules.legacy} · {t('god.page.legacy')}{/if}</li>{/each}</ul>
-    {/if}
-    <h3>{t('god.mod.deps')}</h3>
-    <ul>{#each mod.dependsOn as d (d.id)}<li class:bad={!d.ok}>{d.ok ? '✓' : '✗'} <a href="#/games/{d.id}">{d.id}</a> {d.range} <small>({d.version ?? '–'})</small></li>{:else}<li>–</li>{/each}</ul>
+    <details class="tech"><summary>{t('god.mod.tech')}</summary>
+      <dl>
+        <dt>{t('god.mod.hash')}</dt><dd><code>{mod.hash}</code></dd>
+        <dt>{t('god.mod.size')}</dt><dd>{(mod.size / 1024).toFixed(1)} KB · {mod.files} {t('god.mod.files')}</dd>
+        <dt>{t('god.mod.commit')}</dt><dd>{#if mod.lastCommit}<code>{mod.lastCommit.sha.slice(0, 7)}</code> · {fmtDate(Date.parse(mod.lastCommit.date))}<br />{mod.lastCommit.subject}{:else}–{/if}</dd>
+        {#if pack}<dt>{t('god.page.mechanism')}</dt><dd><a href="#/{back}/{pack.mechanism}">{modName(pack.mechanism)}</a></dd>
+          {#each Object.entries(pack) as [k, v] (k)}{#if k !== 'mechanism'}<dt>{k}</dt><dd>{Array.isArray(v) ? v.join(', ') : String(v)}</dd>{/if}{/each}{/if}
+        {#if packList.length}<dt>{t('god.page.packs')}</dt><dd>{#each packList as e (e)}<a href="#/{back}/{e}">{modName(e)}</a> {/each}</dd>{/if}
+      </dl>
+    </details>
+  {:else if tab === 'versions'}
+    <h3>{t('god.mod.history')} <small>{t('god.mod.historyNote')}</small></h3>
+    {#if hist.length}{@render timeline(hist)}{:else}<p class="note">{t('god.empty')}</p>{/if}
     {#if gameKey}
       <h3>{t('god.page.rulesetRuns')}</h3>
-      <p class="note">{t('god.page.rulesetNote')} {#if currentKey}<code>{currentKey}</code>{/if}</p>
-      <table><thead><tr><th>{t('god.col.ruleset')}</th><th>{t('god.col.runs')}</th><th>{t('god.page.players')}</th></tr></thead>
-        <tbody>{#each supported as key (key)}<tr><td><code>{key}</code></td><td>{runsFor(key)}</td><td>{playersFor(key)}</td></tr>{:else}<tr><td colspan="3">{t('god.empty')}</td></tr>{/each}</tbody></table>
-      <h3>{t('god.page.stats')}</h3>
-      <table><thead><tr><th>{t('god.col.diff')}</th><th>{t('god.col.runs')}</th><th>{t('god.page.players')}</th><th>{t('god.col.best')}</th><th>{t('god.page.fastest')}</th></tr></thead>
-        <tbody>{#each diffs as d (d)}{@const s = stats.find((x) => x.game === gameKey && x.difficulty === d)}<tr><td>{diffName(d)}</td><td>{s?.runs ?? 0}</td><td>{s?.players ?? 0}</td><td>{s?.best ?? '–'}</td><td>{s ? fmtTime(s.fastest) : '–'}</td></tr>{/each}</tbody></table>
-      <h3>{t('god.page.recent')}</h3>
-      <table><tbody>{#each recent as r (r.sessionId)}<tr><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{fmtDate(r.ts)}</td><td><small>{r.version}</small></td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
+      <ul class="deps">{#each supported.filter((k) => k === currentKey || runsFor(k) > 0) as key (key)}<li><span class="ok">{key === currentKey ? '●' : '○'}</span><code>{key}</code><small>{t('god.mod.runsPlayers', { r: runsFor(key), p: playersFor(key) })}</small></li>{/each}</ul>
+      <p class="note">{t('god.mod.unusedRulesets', { n: supported.filter((k) => k !== currentKey && runsFor(k) === 0).length })}</p>
+    {:else if ownRules}
+      <h3>{t('god.page.rulesets')}</h3>
+      <ul>{#each ownRules.versions as v (v)}<li><code>{id}@{v}</code>{#if v === ownRules.current} · {t('god.page.current')}{/if}{#if v === ownRules.legacy} · {t('god.page.legacy')}{/if}</li>{/each}</ul>
     {/if}
   {:else if tab === 'board' && gameKey}
-    {#if diffs.length > 1}
-      <div class="tabs">{#each diffs as d (d)}<button type="button" class="chip" class:on={diff === d} onclick={() => { diff = d; void loadBoard(); }}>{diffName(d)}</button>{/each}</div>
-    {/if}
-    {#if supported.length}
-      <div class="tabs">{#each ['all', ...supported] as key (key)}<button type="button" class="chip" class:on={rulesetFilter === key} onclick={() => { rulesetFilter = key; void loadBoard(); }}>{key === 'all' ? t('god.board.allRulesets') : key}</button>{/each}</div>
-    {/if}
+    <div class="tabs">
+      {#if diffs.length > 1}{#each diffs as d (d)}<button type="button" class="chip" class:on={diff === d} onclick={() => { diff = d; void loadBoard(); }}>{diffName(d)}</button>{/each}{/if}
+      {#if supported.length}
+        <select bind:value={rulesetFilter} onchange={loadBoard} aria-label={t('god.col.ruleset')} data-testid="mod-ruleset">
+          <option value="all">{t('god.board.allRulesets')}</option>
+          {#each supported as key (key)}<option value={key}>{key === currentKey ? `${t('god.page.current')} · ${key}` : key}</option>{/each}
+        </select>
+      {/if}
+    </div>
     {#if rows}
-      <table class="wide"><thead><tr><th>#</th><th>{t('god.col.nick')}</th><th>{t('god.col.score')}</th><th>{t('god.col.time')}</th><th>{t('god.col.verified')}</th><th>{t('god.col.when')}</th><th></th></tr></thead>
-        <tbody>{#each rows as r, i (r.sessionId)}<tr><td>{i + 1}</td><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : '–'}</td><td>{fmtDate(r.ts)}</td><td><button type="button" class="danger sm" onclick={() => removeRun(r)}>{t('god.games.remove')}</button></td></tr>
-        {:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
+      <ol class="runs">{#each rows as r, i (r.sessionId)}
+        <li class="run" class:target={ask?.r.sessionId === r.sessionId}><span class="rk">{i + 1}</span>
+          <span class="rt"><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a><small>{fmtTime(r.timeMs)} · {fmtDate(r.ts)} · {r.verified ? t('god.mod.verified') : t('god.mod.unverified')}</small></span>
+          <b class="sc">{r.score}</b>
+          <button type="button" class="kebab" aria-label={t('god.mod.runActions')} data-testid="run-menu" onclick={() => (ask = { r, rank: i + 1 })}>⋯</button></li>
+      {:else}<li class="note">{t('god.empty')}</li>{/each}</ol>
     {:else}<p>{t('god.loading')}</p>{/if}
   {:else if tab === 'gallery' && mod.kind === 'character'}
     <div class="cast">
@@ -184,6 +214,17 @@
       <article class="gdd">{@html renderMarkdown(mod.gddMarkdown)}</article>
     {:else}<p>{t('god.empty')}</p>{/if}
   {/if}
+  {#if ask}
+    <div class="scrim" role="presentation" onclick={() => (ask = null)}></div>
+    <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="run-del-title" data-testid="run-delete-sheet">
+      <h3 id="run-del-title">{t('god.mod.delTitle')}</h3>
+      <div class="what"><b>{ask.r.nickname || short(ask.r.playerId)} · {ask.r.score} · {t('god.mod.rank', { n: ask.rank })}</b>
+        <small>{mod.name} · {diffName(diff)} · {fmtTime(ask.r.timeMs)} · {fmtDate(ask.r.ts)}{ask.r.ruleset ? ` · ${ask.r.ruleset}` : ''} · {ask.r.verified ? t('god.mod.verified') : t('god.mod.unverified')}</small></div>
+      <ul><li>{t('god.mod.delPermanent')}</li><li>{t('god.mod.delRanks')}</li></ul>
+      <div class="row2"><button type="button" onclick={() => (ask = null)}>{t('god.mod.cancel')}</button>
+        <button type="button" class="danger" disabled={deleting} data-testid="run-delete-confirm" onclick={confirmRemove}>{t('god.games.remove')}</button></div>
+    </div>
+  {/if}
 {:else}
   <p>{t('god.loading')}</p>
 {/if}
@@ -195,10 +236,6 @@
   .chip.on { background: var(--cyan); color: var(--text); }
   .gback { display: inline-block; margin-bottom: 6px; color: var(--cyan); }
   .bad { color: var(--danger); }
-  .tag.kind { font-size: 0.75em; padding: 1px 8px; border-radius: 6px; background: var(--chip); color: var(--cyan); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px; }
-  .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
-  .card strong { color: var(--cyan); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }
   dt { opacity: 0.7; }
   dd { margin: 0; word-break: break-word; }
@@ -220,4 +257,62 @@
   .castcard pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 8px; border-radius: 8px; font-size: 0.82em; }
   .castcard h3, .castcard h4 { margin: 10px 0 4px; }
   @media (max-width: 760px) { table { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; } .gdd { padding: 4px 10px 12px; } }
+  .gback { min-height: 40px; display: inline-flex; align-items: center; font-weight: 700; text-decoration: none; }
+  .hero { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+  .hh { display: flex; gap: 12px; align-items: center; }
+  .ht { min-width: 0; display: grid; }
+  .ht .title { margin: 0; }
+  .ht code { color: var(--text-muted); }
+  .mic { width: 48px; height: 48px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--chip); color: var(--cyan); font-size: 22px; }
+  .desc { margin: 0; font-size: 0.9em; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vbox { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vbox > div { display: grid; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+  .vbox small, .vbox span { font-size: 0.8em; color: var(--text-muted); }
+  .vbox b { font-size: 1.3em; color: var(--cyan); }
+  .vbox b.sm { font-size: 1em; }
+  .mtags, .users { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+  .mtag { font-size: 0.75em; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); white-space: nowrap; text-decoration: none; }
+  .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
+  .mtag.ok { color: var(--success); }
+  .mtag.bad { color: var(--danger); }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tabs.seg { display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .tabs.seg button { flex: 1; border: 0; background: transparent; color: var(--text-muted); padding: 8px 4px; border-radius: 9px; font-weight: 700; }
+  .tabs.seg button.on { background: var(--cyan); color: var(--accent-ink); }
+  h3 { display: flex; align-items: center; gap: 8px; }
+  h3 small { font-weight: 400; color: var(--text-muted); font-size: 0.8em; margin-left: auto; }
+  .linkish { margin-left: auto; border: 0; background: transparent; color: var(--cyan); font-size: 0.8em; padding: 0; }
+  .deps, .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .deps > li, .runs > li, .tl > li { margin: 0; }
+  .deps > li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .deps .ok { color: var(--success); font-weight: 700; }
+  .deps .bad .ok { color: var(--danger); }
+  .deps small { color: var(--text-muted); text-align: right; }
+  .deps code { overflow-wrap: anywhere; }
+  .tl { list-style: none; margin: 0; padding: 0 0 0 6px; }
+  .tl > li { position: relative; display: grid; padding: 0 0 12px 20px; border-left: 2px solid var(--border); }
+  .tl > li:last-child { border-left-color: transparent; }
+  .tl > li::before { content: ''; position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-2); border: 2px solid var(--text-muted); }
+  .tl > li.cur::before { background: var(--cyan); border-color: var(--cyan); }
+  .tl small { color: var(--text-muted); }
+  details.tech { margin-top: 14px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+  details.tech summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+  .run { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .run.target { border-color: var(--danger); }
+  .rk { font-weight: 700; color: var(--text-muted); }
+  .rt { min-width: 0; display: grid; }
+  .rt small { color: var(--text-muted); }
+  .sc { font-size: 1.1em; }
+  .kebab { width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--foam); font-size: 18px; }
+  .scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: grid; gap: 12px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border-top: 2px solid var(--danger); background: var(--surface); }
+  .sheet h3 { margin: 0; color: var(--danger); }
+  .sheet .what { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+  .sheet .what small { color: var(--text-muted); }
+  .sheet ul { margin: 0; padding-left: 18px; color: var(--text-muted); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row2 button { min-height: 44px; border-radius: 12px; border: 1px solid var(--cyan); background: transparent; color: var(--foam); font-weight: 700; }
+  .row2 button.danger { background: var(--danger); border-color: var(--danger); color: var(--accent-ink); padding: 4px 8px; }
+  select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--cyan); background: var(--surface); color: var(--foam); max-width: 100%; }
+  @media (min-width: 900px) { .sheet { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: 440px; border-radius: 18px; border: 2px solid var(--danger); } }
 </style>

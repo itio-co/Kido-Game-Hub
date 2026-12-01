@@ -1,4 +1,4 @@
-import { god } from '../god/api';
+import { god, preferPasswordSession } from '../god/api';
 import { settleLogin, type GodLoginResult } from './loginResult';
 
 export type { GodLoginFailure, GodLoginResult } from './loginResult';
@@ -9,5 +9,7 @@ export { classifyGodLoginError } from './loginResult';
  * The server sets the existing HttpOnly session cookie.
  */
 export async function loginGod(password: string): Promise<GodLoginResult> {
-  return settleLogin(() => god('login', { method: 'POST', body: JSON.stringify({ password }) }).then(() => undefined));
+  const result = await settleLogin(() => god('login', { method: 'POST', body: JSON.stringify({ password }) }).then(() => undefined));
+  if (result.ok) preferPasswordSession(true);
+  return result;
 }

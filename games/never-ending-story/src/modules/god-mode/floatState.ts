@@ -7,11 +7,53 @@ export const GOD_FLOAT_KEY = 'nesg.god.float.v1';
 const MIN = 0.04;
 const MAX = 0.92;
 
+/** Pixel size of the GOD bubble (matches `.god-float` in GodFloat.svelte). */
+export const GOD_FLOAT_SIZE_PX = 64;
+
+/**
+ * Stacking order for the GOD bubble and its menu.
+ * Higher than ShareSheet / JoinRoom (80), loading (50), win / streak dialogs, and sheets.
+ */
+export const GOD_FLOAT_Z_INDEX = 200;
+
+export type FractionBox = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * If the bubble overlaps a dialog or sheet box (fractions of the phone),
+ * shift it just outside that box. Saved preferences are not changed.
+ */
+export function avoidOverlappingBox(
+  pos: { x: number; y: number },
+  box: FractionBox | null,
+  stage: { width: number; height: number },
+  sizePx = GOD_FLOAT_SIZE_PX,
+): { x: number; y: number } {
+  if (!box || stage.width <= 0 || stage.height <= 0) return { x: pos.x, y: pos.y };
+  const hx = sizePx / 2 / stage.width;
+  const hy = sizePx / 2 / stage.height;
+  const gapX = 8 / stage.width;
+  const gapY = 8 / stage.height;
+  const overlaps =
+    pos.x - hx < box.right &&
+    pos.x + hx > box.left &&
+    pos.y - hy < box.bottom &&
+    pos.y + hy > box.top;
+  if (!overlaps) return { x: pos.x, y: pos.y };
+  const below = box.bottom + hy + gapY;
+  if (below <= MAX) return { x: pos.x, y: axis(below, pos.y) };
+  const above = box.top - hy - gapY;
+  if (above >= MIN) return { x: pos.x, y: axis(above, pos.y) };
+  const left = box.left - hx - gapX;
+  if (left >= MIN) return { x: axis(left, pos.x), y: pos.y };
+  return { x: axis(box.right + hx + gapX, pos.x), y: pos.y };
+}
+
+
 /** A shorter pointer travel stays a tap, so the menu still opens. */
 export const FLOAT_TAP_SLOP_PX = 6;
 
 export function defaultFloatPrefs(): FloatPrefs {
-  return { on: false, x: 0.78, y: 0.62 };
+  return { on: true, x: 0.78, y: 0.62 };
 }
 
 function axis(value: unknown, fallback: number): number {
@@ -39,24 +81,45 @@ export function saveFloatPrefs(write: (key: string, value: string) => void, pref
   write(GOD_FLOAT_KEY, JSON.stringify(next));
 }
 
-/** The «Admin» entry opens /never/god. A god or super_god player can enter with their account; the password is only a fallback. */
-export function godAdminLinkVisible(role: string | null): boolean {
-  return role === 'god' || role === 'super_god';
+export function hasAction(actions: readonly string[] | null | undefined, action: string): boolean {
+  return !!actions?.includes(action);
 }
 
-/** Wish is for a god or super_god player, and for the admin password session (which acts as super_god). */
-export function godWishVisible(role: string | null): boolean {
-  return role === 'god' || role === 'super_god';
+/** The «Admin» entry opens /never/god when the caller has `admin:access`. */
+export function godAdminLinkVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'admin:access');
 }
 
-/** Settings shows the GOD control only while this device has God access: an admin session, or a god / super_god player. */
-export function godButtonVisible(hasSession: boolean): boolean {
-  return hasSession === true;
+/** Wish list uses `wishes:read`; the create entry uses `wishes:create`. */
+export function godWishListVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'wishes:read');
+}
+export function godWishVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'wishes:create');
 }
 
-/** The pet bubble is on only when God access is valid and the player turned it on. */
-export function godFloatVisible(hasSession: boolean, on: boolean): boolean {
-  return hasSession === true && on === true;
+/** Inspect the current scene when the caller has `inspect:use`. */
+export function godInspectVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'inspect:use');
+}
+
+/** Settings shows the GOD control when the caller has `god_pet:use`. */
+export function hasGodPet(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'god_pet:use');
+}
+
+/** Settings shows the GOD control only while this device has `god_pet:use`. */
+export function godButtonVisible(hasPet: boolean): boolean {
+  return hasPet === true;
+}
+
+/**
+ * The pet bubble shows when the caller has `god_pet:use`, the local toggle is on
+ * (default on; `nesg.god.float.v1` `on: false` is an explicit off), and this tab
+ * has not stayed out after a logout.
+ */
+export function godFloatVisible(hasPet: boolean, on: boolean, stayOut = false): boolean {
+  return hasPet === true && on === true && stayOut !== true;
 }
 
 /** True once the pointer has left the tap slop. */

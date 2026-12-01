@@ -1,6 +1,7 @@
 import { version } from '../../package.json';
 import { GOD_VERSION } from '../modules/god/version';
 import { GOD_MODE_VERSION } from '../modules/god-mode/version';
+import { USER_ADMIN_VERSION } from '../modules/user-admin/version';
 import { currentRuleset, GAME_MODULES } from './rulesetCatalog';
 import { RHYTHM_VERSION } from '../modules/rhythm/ruleset';
 import { STIRFRY_VERSION } from '../modules/stirfry/ruleset';
@@ -22,6 +23,7 @@ export function buildInfo(): { app: string; build: string; modules: Record<strin
       core: version,
       god: GOD_VERSION,
       'god-mode': GOD_MODE_VERSION,
+      'user-admin': USER_ADMIN_VERSION,
       rhythm: RHYTHM_VERSION,
       stirfry: STIRFRY_VERSION,
       challenge: CHALLENGE_VERSION,

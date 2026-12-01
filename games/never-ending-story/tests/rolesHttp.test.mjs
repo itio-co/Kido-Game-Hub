@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { rolldown } from 'rolldown';
+import { makePolicyState, withPolicySql } from './fixtures/policyDb.mjs';
 
 const bundle = await rolldown({ input: 'worker/index.ts' });
 const { output } = await bundle.generate({ format: 'esm' });
@@ -21,7 +22,8 @@ function makeDb({ legacy = false } = {}) {
   const state = { columns: !legacy, alters: 0 };
   const needCols = () => { if (!state.columns) throw new Error('D1_ERROR: no such column: role'); };
   const roleOf = (p) => (state.columns ? p.role ?? 'player' : undefined);
-  function stmt(sql) {
+  const policy = makePolicyState();
+  function rawStmt(sql) {
     const s = sql.replace(/\s+/g, ' ').trim();
     let args = [];
     return {
@@ -42,6 +44,12 @@ function makeDb({ legacy = false } = {}) {
           needCols();
           const p = players.get(args[0]);
           return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null } : null;
+        }
+        if (s.includes("FROM players WHERE role='super_god'") && /count\(\*\)/.test(s)) {
+          needCols();
+          let n = 0;
+          for (const p of players.values()) if ((p.role ?? 'player') === 'super_god') n += 1;
+          return { n };
         }
         if (s.startsWith('SELECT count(*) AS n FROM players p')) { needCols(); return { n: players.size }; }
         if (/^SELECT count\(\*\) (AS )?n FROM players\b/.test(s)) return { n: players.size };
@@ -125,7 +133,8 @@ function makeDb({ legacy = false } = {}) {
       },
     };
   }
-  return { players, audit, meta, state, db: { prepare: stmt, async batch() { return []; } }, roleOf };
+  const stmt = withPolicySql(policy, rawStmt);
+  return { players, audit, meta, state, policy, db: { prepare: stmt, async batch() { return []; } }, roleOf };
 }
 
 const kv = new Map();
@@ -170,10 +179,16 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.deepEqual(Object.keys(me).sort(), ['ok', 'playerId', 'role'], 'me exposes id and role only');
   assert.equal(JSON.stringify(me).includes(tokA), false, 'no token in the reply');
 
-  // A plain player cannot reach any god endpoint, nor escalate.
+  // A plain player may call GET /me (to read actions) but cannot reach other god endpoints, nor escalate.
   assert.equal((await call(env, '/god/me')).status, 401, 'anonymous god/me');
   assert.equal((await call(env, '/god/players')).status, 401, 'anonymous list');
-  for (const [method, path] of [['GET', '/god/me'], ['GET', '/god/players'], ['GET', '/god/dashboard'], ['GET', '/god/modules'], ['GET', '/god/snapshots'], ['GET', '/god/events']]) {
+  const pMe = await call(env, '/god/me', { headers: bearer(tokA) });
+  assert.equal(pMe.status, 200, 'player may call /me');
+  const pMeBody = await pMe.json();
+  assert.equal(pMeBody.role, 'player');
+  assert.equal(pMeBody.actions.includes('admin:access'), false, 'player has no admin:access');
+  assert.equal(JSON.stringify(pMeBody).includes(tokA), false, 'no token in /me');
+  for (const [method, path] of [['GET', '/god/players'], ['GET', '/god/dashboard'], ['GET', '/god/modules'], ['GET', '/god/snapshots'], ['GET', '/god/events']]) {
     const res = await call(env, path, { method, headers: bearer(tokA) });
     assert.equal(res.status, 403, `${method} ${path} as player`);
     assert.equal((await res.json()).error, 'forbidden');
@@ -239,7 +254,10 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const demoted = await roleCall(env, admin, A, { role: 'player' });
   assert.equal((await demoted.json()).role, 'player');
   assert.equal(await meRole(env, tokA), 'player');
-  assert.equal((await call(env, '/god/me', { headers: bearer(tokA) })).status, 403, 'demoted player loses God access at once');
+  const demotedMe = await (await call(env, '/god/me', { headers: bearer(tokA) })).json();
+  assert.equal(demotedMe.role, 'player', 'demoted player still reaches /me');
+  assert.equal(demotedMe.actions.includes('admin:access') || demotedMe.actions.includes('god_pet:use'), false, 'demoted player loses God actions at once');
+  assert.equal((await call(env, '/god/dashboard', { headers: bearer(tokA) })).status, 403, 'demoted player cannot open admin APIs');
 
   // Unclaimed players cannot hold a role (their id is public on the leaderboard).
   players.set('role-test-unclaimed1', { nickname: 'u', token_hash: null });
@@ -269,6 +287,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal(noConfirm.status, 409);
   assert.equal((await noConfirm.json()).error, 'confirm-required');
   assert.equal(await meRole(env, tokB), 'super_god');
+  assert.equal((await roleCall(env, admin, C, { role: 'super_god' })).status, 200, 'keep a second super god so B is not the last');
   assert.equal((await roleCall(env, admin, B, { role: 'god', confirmSuperGod: true })).status, 200, 'password session demotes with confirmation');
   assert.equal(await meRole(env, tokB), 'god');
   assert.equal((await call(env, '/god/players', { headers: bearer(tokB) })).status, 200, 'demoted to god still reaches admin API');
@@ -349,6 +368,9 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.ok(audit.some((row) => row.reason === 'seed' && row.player_id === id && row.actor_id === 'seed'));
   assert.ok(String(meta.get('seed_super_god_1eebd11c') || '').startsWith('appointed:'), 'seed meta recorded');
   const admin = { cookie: await adminCookie(env) };
+  const spare = 'role-seed-spare-00000001';
+  await register(env, spare);
+  assert.equal((await roleCall(env, admin, spare, { role: 'super_god' })).status, 200, 'keep a second super god so the seed player is not the last');
   assert.equal((await roleCall(env, admin, id, { role: 'god', confirmSuperGod: true })).status, 200);
   assert.equal(await meRole(env, tok), 'god');
   await call(env, '/god/me', { headers: bearer(tok) });
@@ -377,6 +399,21 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   await call(env, '/god/me', { headers: bearer(tok) });
   assert.equal(await meRole(env, tok), 'player', 'a later prefix match is not appointed after skip-missing');
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing');
+}
+
+// --- Last remaining super_god cannot be demoted (lockout guard).
+{
+  const { db } = makeDb();
+  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const tok = await register(env, 'p-last-super-00000001');
+  const admin = { cookie: await adminCookie(env) };
+  const id = 'p-last-super-00000001';
+  assert.equal((await roleCall(env, admin, id, { role: 'super_god' })).status, 200);
+  assert.equal(await meRole(env, tok), 'super_god');
+  const denied = await roleCall(env, admin, id, { role: 'god', confirmSuperGod: true });
+  assert.equal(denied.status, 409, 'last super god is protected');
+  assert.equal((await denied.json()).error, 'last-super-god');
+  assert.equal(await meRole(env, tok), 'super_god', 'role unchanged');
 }
 
 console.log('roles HTTP: default role, GET /players/me, promote/demote, escalation, bootstrap, seed and heal passed');

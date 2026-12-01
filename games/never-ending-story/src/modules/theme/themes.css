@@ -12,6 +12,10 @@
   --chip-ink: #eaf6ff;
   --border: #39e0ff;
   --scrim: rgba(0, 0, 0, 0.55);
+
+  --on-image: #fff6e8;
+  --on-image-muted: #d8cbb4;
+  --on-image-scrim: rgba(0, 0, 0, 0.78);
   --foam: #ffffff;
   --shade: #000000;
   --cyan: var(--accent);
@@ -56,6 +60,10 @@
   --chip-ink: var(--btn-ink);
   --border: var(--line);
   --scrim: rgba(0, 0, 0, 0.55);
+
+  --on-image: #fff6e8;
+  --on-image-muted: #d8cbb4;
+  --on-image-scrim: rgba(0, 0, 0, 0.78);
 
   /* Gameplay art (unique to one minigame). Shared chrome uses the semantic tokens above. */
   --piano-key-white: linear-gradient(#fdfdfd, #e6e0f0);
@@ -143,6 +151,10 @@
   --border: #5a3318;
   --scrim: rgba(42, 28, 18, 0.48);
 
+  --on-image: #fff6e8;
+  --on-image-muted: #d8cbb4;
+  --on-image-scrim: rgba(0, 0, 0, 0.78);
+
   --typist-quote-paper: #f3e6cf;
   --typist-quote-ink: #2a1c12;
   --typist-quote-muted: #6a4e38;
@@ -191,6 +203,10 @@
   --border: #a0562e;
   --scrim: rgba(58, 36, 22, 0.48);
 
+  --on-image: #fff6e8;
+  --on-image-muted: #d8cbb4;
+  --on-image-scrim: rgba(0, 0, 0, 0.78);
+
   --typist-quote-paper: #fbf3e4;
   --typist-quote-ink: #3a2416;
   --typist-quote-muted: #6a4a32;
@@ -238,6 +254,10 @@
   --chip-ink: #f3e6c8;
   --border: #c9a46a;
   --scrim: rgba(0, 0, 0, 0.55);
+
+  --on-image: #fff6e8;
+  --on-image-muted: #d8cbb4;
+  --on-image-scrim: rgba(0, 0, 0, 0.78);
 
   --typist-quote-paper: #1c2230;
   --typist-quote-ink: #f3e6c8;

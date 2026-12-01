@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.3",
+      "date": "2026-12-01",
+      "title": {
+        "en": "Make a wish, policy-based GOD access, a clearer Modules page, and a better desktop layout",
+        "th": "Make a wish, สิทธิ์ GOD ตามนโยบาย, หน้าโมดูลที่ใช้ง่ายขึ้น และเลย์เอาต์เดสก์ท็อปที่ดีขึ้น"
+      },
+      "body": {
+        "en": "The GOD float appears automatically when your account has GOD Pet (unless you turned it off), stays visible above Settings and other dialogs, and shifts aside if it would cover a dialog header. Its menu now has a single Make a wish item. That opens your wish list — a Make a Wish button, then “Your Whish” (not yet fulfilled) and “the wish come true!!” (released). The button captures the current screen and opens a separate Wish Request page: larger photos, pin comments beside each pin, Add image / Capture to append shots without losing the draft, overall details, then Submit request. In landscape the request is two columns, there is no Next button, and nothing is sent automatically. User Management (players, LINE accounts, roles, system accounts, and the role audit) now lives in the user-admin module, with a policy editor so access is decided by allow or deny rules instead of hard-coded role names. A signed-in account with admin access still opens /never/god without the admin password; demoting the last SUPER GOD is blocked. The God Modules page is a searchable card list in five groups, with version history and a clear confirm sheet before removing a run. On a wide screen, portrait game scenes stay full height and side panels flow in the remaining space, or become tabs if that space is too narrow. Event-select type labels stay readable on cover photos.",
+        "th": "ไอคอนลอย GOD โชว์เองเมื่อบัญชีมีสิทธิ์ GOD Pet (เว้นแต่ปิดไว้) ยังแสดงตอนเปิดตั้งค่าหรือหน้าต่างอื่น และเลื่อนออกถ้าจะทับหัวแผง เมนูรวมเป็นรายการเดียวชื่อ Make a wish กดแล้วเปิดหน้ารายการคำขอ บรรทัดแรกเป็นปุ่ม Make a Wish จากนั้นกลุ่ม Your Whish (ยังไม่สำเร็จ) และ the wish come true!! (สำเร็จแล้ว) กดปุ่มแล้วแคปจอปัจจุบัน แล้วเปิดหน้า Wish Request แยกต่างหาก ภาพใหญ่ขึ้น คอมเมนต์อยู่ข้างหมุด เพิ่มภาพด้วย Capture โดยร่างเดิมไม่หาย กรอกรายละเอียดรวมแล้วกดส่งคำขอ จอแนวนอนจัดสองคอลัมน์ ไม่มีปุ่ม Next และไม่ส่งอัตโนมัติ ส่วนจัดการผู้ใช้ (รายชื่อผู้เล่น บัญชี LINE บทบาท บัญชีระบบ และบันทึกบทบาท) ย้ายไปโมดูล user-admin แล้ว และมีหน้าแก้ไขนโยบายให้กำหนดสิทธิ์แบบอนุญาตหรือห้ามแทนการตรึงชื่อบทบาทในโค้ด บัญชีที่ล็อกอินและมีสิทธิ์เข้าแอดมินยังเปิด /never/god ได้โดยไม่ต้องใส่รหัส และกันไม่ให้ลด SUPER GOD คนสุดท้าย หน้าโมดูลในแอดมินเป็นรายการการ์ดที่ค้นหาได้ แบ่ง 5 กลุ่ม มีประวัติเวอร์ชันและหน้ายืนยันก่อนลบรอบออกจากกระดาน บนจอกว้างฉากแนวตั้งแสดงเต็มความสูง แผงด้านข้างไหลในพื้นที่ที่เหลือ หรือเป็นแท็บถ้าพื้นที่ไม่พอ และป้ายประเภทในการ์ดเลือกอีเวนต์อ่านได้ชัดบนรูปปก"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
+    },
+    {
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {

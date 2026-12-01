@@ -35,7 +35,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^.*\/api\/god\//, '');
     if (path === 'players') filters.push(url.searchParams.get('filter') ?? 'all');
-    if (path === 'me') return json(route, { ok: true, role: 'super_god', via: 'password' });
+    if (path === 'me') return json(route, { ok: true, role: 'super_god', via: 'password', actions: ['god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename', 'users:delete', 'users:set_role', 'audit:read', 'accounts:manage', 'rbac:manage', 'wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released', 'games:read', 'events:read', 'modules:read', 'runs:delete', 'snapshots:read', 'snapshots:write', 'shares:read'] });
     if (path === 'players') return json(route, { ok: true, players, total: players.length, page: 1, pageSize: 20 });
     let m = /^players\/([^/]+)\/role$/.exec(path);
     if (m && route.request().method() === 'POST') {
@@ -139,7 +139,15 @@ async function openGame({ mine = null, session = false }) {
     const req = route.request();
     if (url.pathname.endsWith('/api/god/me')) {
       seen.godMe++;
-      return session ? json(route, { ok: true, role: 'super_god', via: 'password' }) : json(route, { ok: false, error: 'unauthorized' }, 401);
+      if (session) {
+        return json(route, { ok: true, role: 'super_god', via: 'password', actions: ['god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename', 'users:delete', 'users:set_role', 'audit:read', 'accounts:manage', 'rbac:manage', 'wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released', 'games:read', 'events:read', 'modules:read', 'runs:delete', 'snapshots:read', 'snapshots:write', 'shares:read'] });
+      }
+      if (mine === 'god' || mine === 'super_god') {
+        const actions = mine === 'super_god' ? ['god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename', 'users:delete', 'users:set_role', 'audit:read', 'accounts:manage', 'rbac:manage', 'wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released', 'games:read', 'events:read', 'modules:read', 'runs:delete', 'snapshots:read', 'snapshots:write', 'shares:read'] : ['god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename', 'users:delete', 'wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'games:read', 'events:read', 'modules:read', 'runs:delete', 'snapshots:read', 'snapshots:write', 'shares:read'];
+        return json(route, { ok: true, role: mine, via: 'token', playerId: 'e2e-player-aaaa0001', actions });
+      }
+      if (mine) return json(route, { ok: true, role: 'player', via: 'token', playerId: 'e2e-player-aaaa0001', actions: [] });
+      return json(route, { ok: false, error: 'unauthorized' }, 401);
     }
     if (url.pathname.endsWith('/api/players/me')) {
       seen.playersMe++;
@@ -170,7 +178,7 @@ const FAB = '[data-testid="god-float"]';
 // A plain player never sees it, even with the float preference switched on in their own storage.
 {
   const { ctx, page, seen } = await openGame({ mine: 'player' });
-  assert.ok(seen.playersMe >= 1, 'the server was asked for the role');
+  assert.ok(seen.godMe >= 1, 'the server was asked for /me');
   assert.equal(await page.locator(FAB).count(), 0, 'no GOD float for role player');
   await shot(page, 'fab-player-hidden.png');
   await ctx.close();
@@ -190,7 +198,6 @@ const FAB = '[data-testid="god-float"]';
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1, 'Inspect is offered');
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a god player');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a god player');
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'a god player is offered the Admin page');
   await shot(page, 'fab-god-player.png');
   await page.locator('[data-testid="god-float-inspect"]').click();
@@ -207,7 +214,6 @@ const FAB = '[data-testid="god-float"]';
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1);
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1);
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a super god');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a super god');
   await ctx.close();
 }
 // The existing password unlock keeps working: an accepted admin session acts as super god even for a plain player.
@@ -217,7 +223,6 @@ const FAB = '[data-testid="god-float"]';
   await page.locator(FAB).click();
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'admin session is super god');
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered on an admin session');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered on an admin session');
   await shot(page, 'fab-admin-session.png');
   await ctx.close();
 }

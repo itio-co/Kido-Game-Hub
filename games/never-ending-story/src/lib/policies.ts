@@ -1,0 +1,281 @@
+/**
+ * Policy-based access: a static action catalog, allow/deny policies, and a small in-code evaluator.
+ * `can(principal, action, resource, policies)` is the only feature gate. Super god (and a password
+ * admin session, which acts as super_god) always allows and cannot be denied. `rbac:manage` is not
+ * grantable. No eval, no expression language, no nested condition trees.
+ */
+
+import type { Principal } from './roles';
+
+export const POLICY_ACTIONS = [
+  'god_pet:use',
+  'admin:access',
+  'inspect:use',
+  'dashboard:read',
+  'users:read',
+  'users:rename',
+  'users:delete',
+  'users:set_role',
+  'audit:read',
+  'accounts:manage',
+  'rbac:manage',
+  'wishes:create',
+  'wishes:read',
+  'wishes:moderate',
+  'wishes:mark_read',
+  'wishes:set_progress',
+  'wishes:set_released',
+  'games:read',
+  'events:read',
+  'modules:read',
+  'runs:delete',
+  'snapshots:read',
+  'snapshots:write',
+  'shares:read',
+] as const;
+
+export type PolicyAction = (typeof POLICY_ACTIONS)[number];
+
+export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
+  { id: 'pet', actions: ['god_pet:use'] },
+  { id: 'admin', actions: ['admin:access', 'inspect:use', 'dashboard:read'] },
+  { id: 'users', actions: ['users:read', 'users:rename', 'users:delete', 'users:set_role'] },
+  { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
+  { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
+  { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
+  { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
+];
+
+/** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). */
+export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
+  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage'].includes(a),
+);
+
+export const UNGRANTABLE_ACTIONS: PolicyAction[] = ['rbac:manage'];
+
+const ACTION_SET = new Set<string>(POLICY_ACTIONS);
+
+export function isPolicyAction(value: unknown): value is PolicyAction {
+  return typeof value === 'string' && ACTION_SET.has(value);
+}
+
+export type PolicyEffect = 'allow' | 'deny';
+export type PolicySubject = { type: 'role' | 'user'; id: string };
+export type PolicyAttr = 'principal.id' | 'principal.role' | 'resource.owner' | 'resource.room' | 'time.hour';
+export type PolicyOp = 'eq' | 'neq' | 'in' | 'not_in' | 'gte' | 'lte';
+export type PolicyValue = string | number | Array<string | number>;
+export type PolicyClause = { attr: PolicyAttr; op: PolicyOp; value: PolicyValue };
+export type PolicyCondition = { all: PolicyClause[] } | { any: PolicyClause[] };
+
+export type Policy = {
+  id: string;
+  name: string;
+  effect: PolicyEffect;
+  subjects: PolicySubject[];
+  actions: PolicyAction[];
+  conditions: PolicyCondition | null;
+  enabled: boolean;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+};
+
+export type PolicyResource = { owner?: string | null; room?: string | null } | null;
+
+const ATTRS: readonly PolicyAttr[] = ['principal.id', 'principal.role', 'resource.owner', 'resource.room', 'time.hour'];
+const OPS: readonly PolicyOp[] = ['eq', 'neq', 'in', 'not_in', 'gte', 'lte'];
+const ATTR_SET = new Set<string>(ATTRS);
+const OP_SET = new Set<string>(OPS);
+
+export function isSuperGodPrincipal(principal: Principal): boolean {
+  return principal.role === 'super_god' || principal.via === 'password';
+}
+
+export function subjectMatches(subjects: PolicySubject[], principal: Principal): boolean {
+  for (const s of subjects) {
+    if (s.type === 'role' && s.id === principal.role) return true;
+    if (s.type === 'user' && principal.playerId && s.id === principal.playerId) return true;
+  }
+  return false;
+}
+
+function isScalar(v: unknown): v is string | number {
+  return typeof v === 'string' || typeof v === 'number';
+}
+
+function resolveValue(value: PolicyValue, principal: Principal): PolicyValue {
+  if (value === 'principal.id') return principal.playerId ?? '';
+  if (value === 'principal.role') return principal.role;
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === 'principal.id' ? (principal.playerId ?? '') : item === 'principal.role' ? principal.role : item));
+  }
+  return value;
+}
+
+function attrValue(attr: PolicyAttr, principal: Principal, resource: PolicyResource, nowMs: number): string | number | undefined {
+  if (attr === 'principal.id') return principal.playerId ?? undefined;
+  if (attr === 'principal.role') return principal.role;
+  if (attr === 'resource.owner') return resource?.owner ?? undefined;
+  if (attr === 'resource.room') return resource?.room ?? undefined;
+  if (attr === 'time.hour') return new Date(nowMs).getUTCHours();
+  return undefined;
+}
+
+function compare(op: PolicyOp, left: string | number, right: PolicyValue): boolean {
+  if (op === 'in' || op === 'not_in') {
+    if (!Array.isArray(right)) return false;
+    const hit = right.some((item) => item === left || String(item) === String(left));
+    return op === 'in' ? hit : !hit;
+  }
+  if (Array.isArray(right)) return false;
+  if (op === 'eq') return left === right || String(left) === String(right);
+  if (op === 'neq') return left !== right && String(left) !== String(right);
+  const a = Number(left);
+  const b = Number(right);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  if (op === 'gte') return a >= b;
+  if (op === 'lte') return a <= b;
+  return false;
+}
+
+/** True when the condition matches. Unknown attr/op, bad values, or a missing resource attr → false (policy not matched). */
+export function conditionsMatch(
+  conditions: PolicyCondition | null,
+  principal: Principal,
+  resource: PolicyResource,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!conditions) return true;
+  const parsed = validateCondition(conditions);
+  if (!parsed.ok) {
+    console.debug('[policies] condition skipped', parsed.error);
+    return false;
+  }
+  if (!parsed.condition) return true;
+  const clauses = 'all' in parsed.condition ? parsed.condition.all : parsed.condition.any;
+  const requireAll = 'all' in parsed.condition;
+  const results = clauses.map((clause) => {
+    const left = attrValue(clause.attr, principal, resource, nowMs);
+    if (left === undefined) return false;
+    return compare(clause.op, left, resolveValue(clause.value, principal));
+  });
+  return requireAll ? results.every(Boolean) : results.some(Boolean);
+}
+
+function isClause(value: unknown): value is PolicyClause {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  if (!ATTR_SET.has(String(c.attr)) || !OP_SET.has(String(c.op))) return false;
+  const v = c.value;
+  if (isScalar(v)) return true;
+  return Array.isArray(v) && v.length > 0 && v.every(isScalar);
+}
+
+export function validateCondition(raw: unknown): { ok: true; condition: PolicyCondition | null } | { ok: false; error: string } {
+  if (raw == null) return { ok: true, condition: null };
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { return { ok: false, error: 'bad-json' }; }
+    if (raw == null) return { ok: true, condition: null };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'bad-condition' };
+  const keys = Object.keys(raw as object);
+  if (keys.length === 1 && keys[0] === 'all' && Array.isArray((raw as { all: unknown }).all)) {
+    const all = (raw as { all: unknown[] }).all;
+    if (all.length < 1 || all.length > 16 || !all.every(isClause)) return { ok: false, error: 'bad-clause' };
+    return { ok: true, condition: { all: all as PolicyClause[] } };
+  }
+  if (keys.length === 1 && keys[0] === 'any' && Array.isArray((raw as { any: unknown }).any)) {
+    const any = (raw as { any: unknown[] }).any;
+    if (any.length < 1 || any.length > 16 || !any.every(isClause)) return { ok: false, error: 'bad-clause' };
+    return { ok: true, condition: { any: any as PolicyClause[] } };
+  }
+  return { ok: false, error: 'bad-condition' };
+}
+
+export function parseSubjects(raw: unknown): PolicySubject[] | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return null; }
+  }
+  if (!Array.isArray(value) || value.length < 1 || value.length > 64) return null;
+  const out: PolicySubject[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const type = (item as { type?: unknown }).type;
+    const id = (item as { id?: unknown }).id;
+    if ((type !== 'role' && type !== 'user') || typeof id !== 'string') return null;
+    const trimmed = id.trim();
+    if (!trimmed || trimmed.length > 64) return null;
+    out.push({ type, id: trimmed });
+  }
+  return out;
+}
+
+export function parseActions(raw: unknown): PolicyAction[] | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return null; }
+  }
+  if (!Array.isArray(value) || value.length < 1 || value.length > POLICY_ACTIONS.length) return null;
+  const out: PolicyAction[] = [];
+  for (const item of value) {
+    if (!isPolicyAction(item) || UNGRANTABLE_ACTIONS.includes(item)) return null;
+    if (!out.includes(item)) out.push(item);
+  }
+  return out.length ? out : null;
+}
+
+export function evaluate(
+  policies: readonly Policy[],
+  principal: Principal,
+  action: string,
+  resource: PolicyResource = null,
+  nowMs: number = Date.now(),
+): boolean {
+  if (isSuperGodPrincipal(principal)) return true;
+  if (action === 'rbac:manage') return false;
+  let allow = false;
+  for (const p of policies) {
+    if (!p.enabled) continue;
+    if (!p.actions.includes(action as PolicyAction) && !p.actions.includes(action as never)) continue;
+    if (!subjectMatches(p.subjects, principal)) continue;
+    if (!conditionsMatch(p.conditions, principal, resource, nowMs)) continue;
+    if (p.effect === 'deny') return false;
+    if (p.effect === 'allow') allow = true;
+  }
+  return allow;
+}
+
+/** Feature gate. Pass the loaded policy list; the store layer adds D1 + cache. */
+export function can(
+  principal: Principal,
+  action: string,
+  resource: PolicyResource,
+  policies: readonly Policy[],
+  nowMs: number = Date.now(),
+): boolean {
+  return evaluate(policies, principal, action, resource, nowMs);
+}
+
+export function actionsFor(
+  principal: Principal,
+  policies: readonly Policy[],
+  nowMs: number = Date.now(),
+): PolicyAction[] {
+  return POLICY_ACTIONS.filter((action) => can(principal, action, null, policies, nowMs));
+}
+
+/** Effective allow/deny for a role from enabled policies whose subjects include that role (resource=null). Super god is all-allow. */
+export function effectiveMatrix(policies: readonly Policy[], roles: readonly string[], nowMs: number = Date.now()): Record<string, Record<string, 'allow' | 'deny' | 'none'>> {
+  const out: Record<string, Record<string, 'allow' | 'deny' | 'none'>> = {};
+  for (const role of roles) {
+    const row: Record<string, 'allow' | 'deny' | 'none'> = {};
+    const principal = { role, via: 'token' as const, playerId: null };
+    for (const action of POLICY_ACTIONS) {
+      if (role === 'super_god') { row[action] = 'allow'; continue; }
+      row[action] = can(principal, action, null, policies, nowMs) ? 'allow' : 'none';
+    }
+    out[role] = row;
+  }
+  return out;
+}

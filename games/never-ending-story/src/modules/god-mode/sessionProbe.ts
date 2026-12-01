@@ -1,6 +1,8 @@
-import { godAccessRole } from './access';
+import { godAccess } from './access';
+import { hasGodPet } from './floatState';
 
-/** True when this device may use God mode: an accepted God admin session, or a god / super_god player. */
+/** True when this device may use God mode: GET /me actions include `god_pet:use`. */
 export async function godSessionActive(): Promise<boolean> {
-  return (await godAccessRole()) !== null;
+  const access = await godAccess();
+  return hasGodPet(access?.actions);
 }

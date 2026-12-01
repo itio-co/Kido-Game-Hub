@@ -1,20 +1,39 @@
-import { fetchMyRole } from '../../lib/cloudSync';
-import { atLeast, normalizeRole, type Role } from '../../lib/roles';
-import { god } from '../god/api';
+import { ApiError, god } from '../god/api';
+import { isAccessDenied, parseGodAccess, type GodAccess } from './accessParse';
+import type { Role } from '../../lib/roles';
+
+export type { GodAccess } from './accessParse';
+export { isAccessDenied, parseGodAccess };
+
+export type GodAccessProbe =
+  | { kind: 'ok'; access: GodAccess }
+  | { kind: 'denied'; status: number }
+  | { kind: 'error' };
 
 /**
- * What this device may do in God mode, asked of the server every time (never remembered from the client):
- * - an accepted God admin session cookie acts as `super_god` (the password unlock path);
- * - otherwise this player's own role from `GET /api/players/me`, which counts only when it is `god` or `super_god`.
- * A plain player, a missing token, or an offline device gives null and no GOD button.
+ * What this device may do in God mode, asked of the server every time (never remembered from the client).
+ * GET /api/god/me is open to any authenticated principal and returns role + actions (no token fields).
+ * The bubble is shown only when actions include `god_pet:use` — never by role name.
+ * 401/403 hide the bubble; other errors leave the previous state to the caller.
  */
-export async function godAccessRole(): Promise<Role | null> {
+export async function probeGodAccess(): Promise<GodAccessProbe> {
   try {
-    const me = await god<{ role?: unknown }>('me');
-    return normalizeRole(me.role ?? 'super_god');
-  } catch {
-    // no admin session: fall through to the player's own role
+    const me = await god<{ role?: unknown; actions?: unknown }>('me');
+    return { kind: 'ok', access: parseGodAccess(me) };
+  } catch (err) {
+    if (err instanceof ApiError && isAccessDenied(err.status)) return { kind: 'denied', status: err.status };
+    return { kind: 'error' };
   }
-  const role = await fetchMyRole();
-  return role && atLeast(role, 'god') ? role : null;
+}
+
+/** Role + actions from a successful /me, or null when the probe is denied or failed. */
+export async function godAccess(): Promise<GodAccess | null> {
+  const probe = await probeGodAccess();
+  return probe.kind === 'ok' ? probe.access : null;
+}
+
+/** Role-only wrapper around `godAccess` for existing call sites. */
+export async function godAccessRole(): Promise<Role | null> {
+  const access = await godAccess();
+  return access?.role ?? null;
 }

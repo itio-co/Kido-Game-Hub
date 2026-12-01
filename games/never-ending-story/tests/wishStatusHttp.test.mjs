@@ -77,7 +77,7 @@ const j = (headers = {}) => ({ 'content-type': 'application/json', ...headers })
 const bearer = (role) => ({ authorization: `Bearer ${TOKENS[role]}` });
 
 
-const sa = await load('src/modules/god/serviceAccount.ts');
+const sa = await load('src/modules/user-admin/serviceAccount.ts');
 const login = await worker.fetch(req('/api/god/login', { method: 'POST', headers: j(), body: JSON.stringify({ password: 'test-only-password' }) }), env);
 const cookie = login.headers.get('set-cookie').split(';')[0];
 const call = (path, { method = 'GET', headers = { cookie }, body } = {}) =>
