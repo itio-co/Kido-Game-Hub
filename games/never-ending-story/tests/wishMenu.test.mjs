@@ -24,8 +24,10 @@ assert.match(float, /listOpen = true/, 'cancel and submit return to the list');
 assert.match(sheet, /data-testid="wish-add-image"/);
 assert.match(sheet, /data-testid="wish-pin"/);
 assert.match(sheet, /data-testid="wish-pin-bubble"/);
-assert.match(sheet, /\.preview img[\s\S]*width: 100%/);
-assert.equal(/\.preview img[\s\S]*max-height: min\(360px/.test(sheet), false, 'the request image is not height-capped');
+assert.match(sheet, /class="composer"/);
+assert.match(sheet, /god\.wish\.tapToPin/);
+assert.match(sheet, /class="pin"/);
+assert.match(sheet, /\{i \+ 1\}/, 'pins are numbered');
 
 assert.match(sheet, /data-testid="wish-send"/);
 assert.match(sheet, /onclick=\{send\}/, 'submit is a button click');
@@ -52,5 +54,9 @@ assert.equal(en['god.wish.comeTrue'], 'the wish come true!!');
 assert.equal(th['god.wish.addImage'], 'เพิ่มภาพ');
 assert.equal(th['god.wish.send'], 'ส่งคำขอ');
 assert.equal(th['god.float.capture'], 'Capture');
+assert.equal(th['god.wish.tapToPin'], 'แตะที่ภาพเพื่อปักหมุดเพิ่ม');
+assert.equal(en['god.wish.tapToPin'], 'Tap the photo to add another pin');
+assert.equal(th['god.wish.placeholder'], 'บันทึกสำหรับทั้งภาพ');
+assert.equal(en['god.wish.placeholder'], 'Note for the whole photo');
 
 console.log('ok wishMenu source regression');

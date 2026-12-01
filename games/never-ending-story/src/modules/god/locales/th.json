@@ -273,7 +273,7 @@
   "god.wish.listRetry": "ลองอีกครั้ง",
   "god.wish.listTitle": "รายการคำขอ (Wish)",
   "god.wish.noShot": "ถ่ายภาพหน้าจอไม่ได้ ส่งเฉพาะข้อมูล",
-  "god.wish.placeholder": "พิมพ์สิ่งที่อยากได้ในหน้านี้",
+  "god.wish.placeholder": "บันทึกสำหรับทั้งภาพ",
   "god.wish.send": "ส่งคำขอ",
   "god.wish.sender": "ผู้ส่ง",
   "god.wish.senderAdmin": "แอดมิน",
@@ -366,5 +366,6 @@
   "god.wish.shotCount": "ภาพ {current}/{total}",
   "god.wish.yourEmpty": "ยังไม่มีคำขอที่ยังไม่สำเร็จ",
   "god.wish.comeTrueEmpty": "ยังไม่มีคำขอที่สำเร็จแล้ว",
-  "god.wish.makeAWish": "Make a Wish"
+  "god.wish.makeAWish": "Make a Wish",
+  "god.wish.tapToPin": "แตะที่ภาพเพื่อปักหมุดเพิ่ม"
 }

@@ -273,7 +273,7 @@
   "god.wish.listRetry": "Try again",
   "god.wish.listTitle": "Wish list",
   "god.wish.noShot": "Could not take a screenshot. Data only",
-  "god.wish.placeholder": "Type what you want on this page",
+  "god.wish.placeholder": "Note for the whole photo",
   "god.wish.send": "Submit request",
   "god.wish.sender": "From",
   "god.wish.senderAdmin": "Admin",
@@ -366,5 +366,6 @@
   "god.wish.shotCount": "Image {current} of {total}",
   "god.wish.yourEmpty": "No open wishes yet",
   "god.wish.comeTrueEmpty": "No fulfilled wishes yet",
-  "god.wish.makeAWish": "Make a Wish"
+  "god.wish.makeAWish": "Make a Wish",
+  "god.wish.tapToPin": "Tap the photo to add another pin"
 }
