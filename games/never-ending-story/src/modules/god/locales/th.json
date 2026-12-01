@@ -365,5 +365,6 @@
   "god.wish.removePin": "ลบหมุด",
   "god.wish.shotCount": "ภาพ {current}/{total}",
   "god.wish.yourEmpty": "ยังไม่มีคำขอที่ยังไม่สำเร็จ",
-  "god.wish.comeTrueEmpty": "ยังไม่มีคำขอที่สำเร็จแล้ว"
+  "god.wish.comeTrueEmpty": "ยังไม่มีคำขอที่สำเร็จแล้ว",
+  "god.wish.makeAWish": "Make a Wish"
 }

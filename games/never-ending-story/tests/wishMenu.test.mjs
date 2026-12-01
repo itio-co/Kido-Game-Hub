@@ -1,4 +1,4 @@
-// Source regression: one Make a wish menu item, capture-only mode, no Next, no auto-submit.
+// Source regression: one Make a wish menu item opens the list; request is a separate page; no Next, no auto-submit.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,22 +16,32 @@ assert.match(float, /data-testid="god-float-wish"/);
 assert.match(float, /data-testid="god-float-capture"/);
 assert.match(float, /captureMode/);
 assert.match(float, /appendShot/);
-assert.equal(/onclick=\{choose\(openWish\)\}[\s\S]*onclick=\{choose\(openWish\)\}/.test(float), false, 'only one Make a wish button');
+assert.match(float, /onclick=\{choose\(openList\)\}/, 'the menu opens the wish list');
+assert.match(float, /onMakeWish=\{openWish\}/, 'the list button starts a new request');
+assert.match(float, /onClose=\{closeWish\}/);
+assert.match(float, /listOpen = true/, 'cancel and submit return to the list');
 
 assert.match(sheet, /data-testid="wish-add-image"/);
 assert.match(sheet, /data-testid="wish-pin"/);
+assert.match(sheet, /data-testid="wish-pin-bubble"/);
 assert.match(sheet, /data-testid="wish-send"/);
 assert.match(sheet, /onclick=\{send\}/, 'submit is a button click');
 assert.equal(sheet.includes('data-testid="wish-next"'), false, 'no Next button');
 assert.equal(/\bonsubmit=/.test(sheet), false, 'the form does not auto-submit');
-assert.match(sheet, /WishList embedded/);
-assert.match(sheet, /data-testid="wish-groups"/);
+assert.equal(sheet.includes('WishList'), false, 'the request page does not include the wish list');
+assert.equal(sheet.includes('wish-groups'), false, 'the request page does not include the wish groups');
+assert.match(sheet, /data-testid="wish-pin-remove"/);
+assert.match(sheet, />×</, 'pin delete is a compact × in the bubble');
 
 assert.match(list, /wish-group-yours/);
 assert.match(list, /wish-group-come-true/);
 assert.match(list, /partitionWishes/);
+assert.match(list, /data-testid="wish-list-make"/);
+assert.match(list, /god\.wish\.makeAWish/);
 assert.equal(th['god.float.wish'], 'Make a wish');
 assert.equal(en['god.float.wish'], 'Make a wish');
+assert.equal(th['god.wish.makeAWish'], 'Make a Wish');
+assert.equal(en['god.wish.makeAWish'], 'Make a Wish');
 assert.equal(th['god.wish.yourWish'], 'Your Whish');
 assert.equal(en['god.wish.yourWish'], 'Your Whish');
 assert.equal(th['god.wish.comeTrue'], 'the wish come true!!');

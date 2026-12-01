@@ -63,4 +63,7 @@ assert.equal(d.isWishFulfilled('released'), true);
 assert.equal(d.isWishFulfilled('accepted'), false);
 assert.equal(d.partitionWishes(rows, 'nobody').yours.length, 0);
 
+assert.deepEqual(d.pinDock(0.2, 0.8), { side: 'right', align: 'above' });
+assert.deepEqual(d.pinDock(0.9, 0.1), { side: 'left', align: 'below' });
+
 console.log('ok wishDraft helpers');

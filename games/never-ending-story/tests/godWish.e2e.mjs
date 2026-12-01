@@ -94,10 +94,16 @@ async function open({ reply, breakCapture = false, mine = null, session = true }
   return { ctx, page, seen };
 }
 
-async function openSheet(page) {
+async function openList(page) {
   await page.locator('[data-testid="god-float"]').click();
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   await page.locator('[data-testid="god-float-wish"]').click();
+  await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
+}
+
+async function openSheet(page) {
+  await openList(page);
+  await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
 }
 
@@ -111,6 +117,9 @@ async function openSheet(page) {
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();
+  await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
+  assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
+  await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="god-float"]').count(), 1);
   const thumb = page.locator('[data-testid="wish-thumb"]');
@@ -144,6 +153,7 @@ async function openSheet(page) {
   await shot(page, 'wish-3-sent.png');
   await page.locator('[data-testid="wish-done"]').click();
   assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0);
+  await page.locator('[data-testid="wish-list"]').waitFor();
   assert.deepEqual(seen.wishAuth, [`Bearer ${FAKE_BEARER}`], 'the wish is posted with this device token as well as the session cookie');
   await ctx.close();
 }
@@ -168,6 +178,7 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-text"]').fill('draft');
   await page.locator('[data-testid="wish-cancel"]').click();
   assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0);
+  await page.locator('[data-testid="wish-list"]').waitFor();
   assert.equal(seen.wishes.length, 0);
   await ctx.close();
 }
@@ -200,11 +211,10 @@ async function openSheet(page) {
 }
 
 
-// 5. In-game wish list sits on Wish Request, grouped as Your Whish / the wish come true!!
+// 5. Wish list is its own page, grouped as Your Whish / the wish come true!!, first row Make a Wish.
 {
   const { ctx, page, seen } = await open({ session: false, mine: 'god' });
-  await openSheet(page);
-  await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 10000 });
+  await openList(page);
   assert.equal(await page.locator('[data-testid="wish-group-yours-title"]').innerText(), 'Your Whish');
   assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'the wish come true!!');
   const yours = page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card"]');
@@ -233,8 +243,9 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-list-back"]').click();
   await page.locator('[data-testid="wish-list"]').waitFor();
   assert.equal(await page.locator('[data-testid="wish-detail"]').count(), 0);
-  await page.locator('[data-testid="wish-cancel"]').click();
-  assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0);
+  assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
+  await page.locator('[data-testid="wish-list-close"]').click();
+  assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0);
   await ctx.close();
 }
 

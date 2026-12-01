@@ -8,23 +8,20 @@
     fetchWishPage,
     fetchWishShotUrl,
     stampText,
-    WISH_PAGE_SIZE,
     type WishPage,
     type WishRow,
   } from './wish';
   import { partitionWishes } from './wishDraft';
 
-  let { onClose, embedded = false }: { onClose?: () => void; embedded?: boolean } = $props();
+  let { onClose, onMakeWish }: { onClose?: () => void; onMakeWish?: () => void } = $props();
 
   let loading = $state(true);
   let failure = $state(false);
-  let pack = $state<WishPage>({ wishes: [], total: 0, page: 1, pageSize: WISH_PAGE_SIZE });
-  let current = $state(1);
+  let pack = $state<WishPage>({ wishes: [], total: 0, page: 1, pageSize: 200 });
   let open = $state<WishRow | null>(null);
   let zoom = $state<string | null>(null);
   let thumbs = $state<Record<string, string>>({});
 
-  const pages = $derived(Math.max(1, Math.ceil(pack.total / pack.pageSize)));
   const groups = $derived(partitionWishes(pack.wishes, readPlayerId().playerId));
   const headers = () => playerAuthHeaders();
 
@@ -49,22 +46,15 @@
     failure = false;
     open = null;
     zoom = null;
-    const result = await fetchWishPage(page, fetch, headers(), location.origin, undefined, embedded ? 200 : WISH_PAGE_SIZE);
+    const result = await fetchWishPage(page, fetch, headers(), location.origin, undefined, 200);
     loading = false;
     if (!result.ok) {
       failure = true;
-      pack = { wishes: [], total: 0, page, pageSize: WISH_PAGE_SIZE };
+      pack = { wishes: [], total: 0, page, pageSize: 200 };
       return;
     }
     pack = result.page;
-    current = result.page.page;
     await loadShots(result.page.wishes);
-  }
-
-  function go(page: number): void {
-    const next = Math.min(pages, Math.max(1, page));
-    if (next === current && !failure) return;
-    void load(next);
   }
 
   function roleLabel(role: string | null): string {
@@ -81,26 +71,24 @@
   onDestroy(() => revokeAll(thumbs));
 </script>
 
-<section class="list" class:embedded data-testid="wish-list" aria-label={t('god.wish.listTitle')}>
-  {#if !embedded || open}
+<div class="wish-scrim" data-wish-skip role="presentation">
+<section class="list" data-testid="wish-list" aria-label={t('god.wish.listTitle')}>
   <header>
     {#if open}
       <button type="button" class="to-list" data-testid="wish-list-back" onclick={() => (open = null)}>{t('god.wish.backToList')}</button>
     {/if}
-    {#if !embedded}
-      <h2>{open ? t('god.wish.detailTitle') : t('god.wish.listTitle')}</h2>
-      {#if onClose}<button type="button" data-testid="wish-list-close" onclick={onClose}>{t('god.float.close')}</button>{/if}
-    {:else}
-      <h2>{t('god.wish.detailTitle')}</h2>
-    {/if}
+    <h2>{open ? t('god.wish.detailTitle') : t('god.wish.listTitle')}</h2>
+    {#if onClose && !open}<button type="button" data-testid="wish-list-close" onclick={onClose}>{t('god.float.close')}</button>{/if}
   </header>
+  {#if onMakeWish && !open}
+    <button type="button" class="primary make" data-testid="wish-list-make" onclick={onMakeWish}>{t('god.wish.makeAWish')}</button>
   {/if}
 
   {#if loading}
     <p class="meta" data-testid="wish-list-loading">{t('god.wish.listLoading')}</p>
   {:else if failure}
     <p class="err" role="alert" data-testid="wish-list-error">{t('god.wish.listError')}</p>
-    <div class="row"><button type="button" class="primary" onclick={() => load(current)}>{t('god.wish.listRetry')}</button></div>
+    <div class="row"><button type="button" class="primary" onclick={() => load(1)}>{t('god.wish.listRetry')}</button></div>
   {:else if open}
     {@const w = open}
     <article class="detail" data-testid="wish-detail" data-id={w.id}>
@@ -126,10 +114,6 @@
       {#if w.inspectUrl}<p class="meta"><a href={w.inspectUrl} data-testid="wish-detail-link" target="_blank" rel="noopener">{t('god.wish.inspectLink')}</a></p>{/if}
     </article>
   {:else}
-    {@const empty = groups.yours.length === 0 && groups.comeTrue.length === 0}
-    {#if empty}
-      <p class="meta" data-testid="wish-list-empty">{t('god.wish.listEmpty')}</p>
-    {/if}
     <section class="group" data-testid="wish-group-yours">
       <h3 data-testid="wish-group-yours-title">{t('god.wish.yourWish')}</h3>
       {#if groups.yours.length === 0}
@@ -196,13 +180,6 @@
         </ul>
       {/if}
     </section>
-    {#if !embedded}
-    <div class="pager" data-testid="wish-pager" role="navigation">
-      <button type="button" data-testid="wish-prev" disabled={current <= 1} onclick={() => go(current - 1)}>{t('god.player.prev')}</button>
-      <span data-testid="wish-page-info">{t('god.wish.listPage', { page: current, pages, total: pack.total })}</span>
-      <button type="button" data-testid="wish-next" disabled={current >= pages} onclick={() => go(current + 1)}>{t('god.player.next')}</button>
-    </div>
-    {/if}
   {/if}
 
   {#if zoom}
@@ -212,34 +189,31 @@
     </div>
   {/if}
 </section>
+</div>
 
 <style>
-  .list {
+  .wish-scrim {
     position: absolute;
-    z-index: 24;
-    left: 10px;
-    right: 10px;
-    top: 64px;
-    bottom: 16px;
-    overflow: hidden;
-    padding: 12px;
-    border-radius: 16px;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    justify-content: center;
+    background: var(--surface);
+  }
+  .list {
+    position: relative;
+    width: min(100%, 480px);
+    height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--surface);
     color: var(--text);
-    border: 1px solid var(--cyan, var(--border));
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
-  .list.embedded {
-    position: static;
-    z-index: auto;
-    inset: auto;
-    overflow: visible;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-  }
+  .make { width: 100%; flex: none; }
   .group { display: flex; flex-direction: column; gap: 8px; }
   .group h3 { margin: 8px 0 0; font-size: 0.95rem; color: var(--cyan, var(--text)); }
   header {
@@ -306,8 +280,6 @@
   .preview { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
   .role { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; background: var(--surface); color: var(--accent); }
   .role[data-role="super_god"] { background: var(--surface); color: var(--text); }
-  .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
-  .pager span { font-size: 12px; flex: 1; text-align: center; }
   .detail { display: flex; flex-direction: column; gap: 10px; overflow: auto; flex: 1; min-height: 0; }
   .shot.big { padding: 0; background: transparent; border: 0; align-self: flex-start; }
   .shot.big img { width: 120px; }

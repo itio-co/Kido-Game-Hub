@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { t } from '../../lib/i18n';
   import { installDialogKeyboard } from '../minigame-core/dialogKeyboard';
   import type { InspectPage } from './inspect';
   import { sendWish, wishPayload, wishProblem, WISH_MAX_TEXT, type WishFailure, type WishSent } from './wish';
-  import WishList from './WishList.svelte';
   import {
     addPin,
     composeWishText,
     containedBox,
     currentShot,
+    pinDock,
     pinFromPoint,
     primaryScreenshot,
     removePin,
@@ -42,6 +42,8 @@
   let failure = $state<WishFailure | null>(null);
   let sent = $state<WishSent | null>(null);
   let imgEl = $state<HTMLImageElement>();
+  let commentEl = $state<HTMLTextAreaElement>();
+  let focusedPin = $state('');
   let ptr = $state<{ x: number; y: number; id: number } | null>(null);
   let dragged = $state(false);
 
@@ -50,6 +52,14 @@
   const problem = $derived(wishProblem(body));
 
   onMount(() => installDialogKeyboard());
+
+  $effect(() => {
+    const id = draft.selectedPinId;
+    if (!id) { focusedPin = ''; return; }
+    if (id === focusedPin) return;
+    focusedPin = id;
+    void tick().then(() => commentEl?.focus());
+  });
 
   function onPtrDown(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -75,7 +85,7 @@
     }
     if (dragged) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('[data-pin]')) return;
+    if (target?.closest('[data-pin], [data-pin-ui]')) return;
     if (!imgEl || !shot) return;
     const frame = imgEl.getBoundingClientRect();
     const box = containedBox(frame, { width: imgEl.naturalWidth, height: imgEl.naturalHeight });
@@ -130,6 +140,7 @@
               <div class="stage">
                 <img bind:this={imgEl} src={shot.src} alt={t('god.wish.shotAlt')} data-testid="wish-thumb" />
                 {#each shot.pins as pin (pin.id)}
+                  {@const dock = pinDock(pin.x, pin.y)}
                   <button
                     type="button"
                     class="pin"
@@ -140,6 +151,41 @@
                     aria-label={pin.comment || t('god.wish.pinComment')}
                     onclick={(event) => { event.stopPropagation(); onDraft({ ...draft, selectedPinId: pin.id }); }}
                   ></button>
+                  {#if draft.selectedPinId === pin.id}
+                    <div
+                      class="pin-bubble"
+                      role="group"
+                      data-pin-ui
+                      data-side={dock.side}
+                      data-align={dock.align}
+                      data-testid="wish-pin-bubble"
+                      style="--pin-x:{pin.x * 100}%;--pin-y:{pin.y * 100}%"
+                      onpointerdown={(event) => event.stopPropagation()}
+                    >
+                      <textarea
+                        bind:this={commentEl}
+                        data-testid="wish-pin-comment"
+                        rows="2"
+                        placeholder={t('god.wish.pinComment')}
+                        maxlength={WISH_MAX_TEXT}
+                        value={pin.comment}
+                        disabled={sending}
+                        oninput={(event) => onDraft(setPinComment(draft, pin.id, (event.currentTarget as HTMLTextAreaElement).value))}
+                      ></textarea>
+                      <button type="button" class="pin-x" data-testid="wish-pin-remove" disabled={sending} aria-label={t('god.wish.removePin')} onclick={() => onDraft(removePin(draft, pin.id))}>×</button>
+                    </div>
+                  {:else if pin.comment.trim()}
+                    <button
+                      type="button"
+                      class="pin-label"
+                      data-pin-ui
+                      data-side={dock.side}
+                      data-align={dock.align}
+                      data-testid="wish-pin-label"
+                      style="--pin-x:{pin.x * 100}%;--pin-y:{pin.y * 100}%"
+                      onclick={(event) => { event.stopPropagation(); onDraft({ ...draft, selectedPinId: pin.id }); }}
+                    >{pin.comment}</button>
+                  {/if}
                 {/each}
               </div>
             {:else}
@@ -154,21 +200,7 @@
               {/each}
             </div>
           {/if}
-          {#if draft.selectedPinId}
-            {@const pin = shot?.pins.find((p) => p.id === draft.selectedPinId)}
-            {#if pin}
-              <textarea
-                data-testid="wish-pin-comment"
-                placeholder={t('god.wish.pinComment')}
-                maxlength={WISH_MAX_TEXT}
-                value={pin.comment}
-                disabled={sending}
-                oninput={(event) => onDraft(setPinComment(draft, pin.id, (event.currentTarget as HTMLTextAreaElement).value))}
-              ></textarea>
-              <button type="button" data-testid="wish-pin-remove" disabled={sending} onclick={() => onDraft(removePin(draft, pin.id))}>{t('god.wish.removePin')}</button>
-            {/if}
-          {/if}
-          <button type="button" data-testid="wish-add-image" disabled={sending} onclick={onAddImage}>{t('god.wish.addImage')}</button>
+          <button type="button" class="add" data-testid="wish-add-image" disabled={sending} onclick={onAddImage}>{t('god.wish.addImage')}</button>
         </div>
         <div class="fields">
           <p class="meta">{t('god.wish.attached', { page: page.page.title || page.page.screen })}</p>
@@ -186,9 +218,6 @@
             <button type="button" class="primary" data-testid="wish-send" disabled={sending || !!problem} onclick={send}>{sending ? t('god.wish.sending') : t('god.wish.send')}</button>
           </div>
         </div>
-      </div>
-      <div class="groups" data-testid="wish-groups">
-        <WishList embedded />
       </div>
     {/if}
   </div>
@@ -210,38 +239,38 @@
     max-height: 100%;
     overflow: auto;
     box-sizing: border-box;
-    padding: 16px 14px calc(14px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--surface);
     color: var(--text);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }
   .title { margin: 0; font-size: 1.05rem; flex: 0 0 auto; }
   .body {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
     flex: 0 0 auto;
     min-height: 0;
   }
-  .preview { flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .preview { flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
   .carousel { touch-action: pan-y; }
   .stage { position: relative; display: inline-block; max-width: 100%; }
   .preview img, .noshot {
     display: block;
     width: auto;
-    max-width: min(100%, 220px);
-    max-height: 96px;
+    max-width: 100%;
+    max-height: min(360px, 52vh);
     height: auto;
     object-fit: contain;
-    object-position: left center;
+    object-position: center;
     border-radius: 8px;
     border: 1px solid color-mix(in srgb, var(--foam) 30%, transparent);
     background: var(--surface);
   }
   .noshot {
-    width: 160px;
+    width: 100%;
     aspect-ratio: 16 / 9;
     display: grid;
     place-items: center;
@@ -263,20 +292,92 @@
     box-shadow: 0 0 0 1px var(--cyan, var(--border));
   }
   .pin.selected { width: 22px; height: 22px; }
+  .pin-bubble, .pin-label {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+  }
+  .pin-bubble[data-side="right"], .pin-label[data-side="right"] {
+    left: var(--pin-x);
+    margin-left: 8px;
+    right: 8px;
+    max-width: 148px;
+  }
+  .pin-bubble[data-side="left"], .pin-label[data-side="left"] {
+    left: 8px;
+    right: calc(100% - var(--pin-x));
+    margin-right: 8px;
+    max-width: 148px;
+  }
+  .pin-bubble[data-align="above"], .pin-label[data-align="above"] {
+    top: auto;
+    bottom: calc(100% - var(--pin-y));
+    margin-bottom: 8px;
+  }
+  .pin-bubble[data-align="below"], .pin-label[data-align="below"] {
+    top: var(--pin-y);
+    margin-top: 8px;
+  }
+  .pin-bubble {
+    display: flex;
+    gap: 4px;
+    align-items: flex-start;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--cyan, var(--border));
+  }
+  .pin-bubble textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    width: 100%;
+    min-width: 96px;
+    margin: 0;
+    padding: 6px;
+    font-size: 12px;
+    resize: none;
+  }
+  .pin-x {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .pin-label {
+    max-width: 140px;
+    padding: 2px 6px;
+    min-height: 0;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--cyan, var(--border));
+    border-radius: 6px;
+  }
+  .add { align-self: start; }
   .dots { display: flex; gap: 6px; justify-content: center; }
   .dot { width: 8px; height: 8px; min-height: 0; padding: 0; border-radius: 50%; background: var(--text); opacity: 0.3; border: 0; }
   .dot.on { opacity: 1; }
   .fields {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
     flex: 1 1 auto;
     min-height: 0;
   }
   .meta { margin: 0; font-size: 12px; line-height: 1.5; opacity: 0.85; word-break: break-all; flex: 0 0 auto; }
   textarea {
     flex: 1 1 auto;
-    min-height: 72px;
+    min-height: 56px;
     box-sizing: border-box;
     width: 100%;
     padding: 10px;
@@ -302,7 +403,6 @@
   .err { margin: 0; color: var(--accent); font-size: 13px; flex: 0 0 auto; }
   .done { margin: 0; color: var(--text); }
   a { color: var(--cyan, var(--text)); }
-  .groups { flex: 0 0 auto; min-width: 0; }
 
   @media (orientation: landscape) {
     .wish {
@@ -339,14 +439,13 @@
       width: auto;
       height: auto;
       max-width: 100%;
-      max-height: min(200px, 50dvh);
+      max-height: min(320px, 70dvh);
       object-fit: contain;
       object-position: center;
     }
     .noshot { width: 100%; max-width: 100%; aspect-ratio: auto; }
-    .stage { max-width: 100%; max-height: min(200px, 50dvh); }
+    .stage { max-width: 100%; max-height: min(320px, 70dvh); }
     .fields { grid-area: fields; min-height: 0; }
-    .groups { width: 100%; flex: 0 0 auto; }
     textarea { min-height: 56px; }
 
     .wish:global([data-keyboard-lifted]) .body {
@@ -356,7 +455,6 @@
       min-height: 0;
     }
     .wish:global([data-keyboard-lifted]) .preview { display: none; }
-    .wish:global([data-keyboard-lifted]) .groups { display: none; }
     .wish:global([data-keyboard-lifted]) .fields { flex: 1 1 auto; }
     .wish:global([data-keyboard-lifted]) textarea { min-height: 48px; }
     .wish:global([data-keyboard-lifted="scroll"]) .meta { display: none; }

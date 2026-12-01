@@ -116,6 +116,13 @@ export function wishMedia(draft: WishDraft): { shotCount: number; pins: { shot: 
   };
 }
 
+export type PinDock = { side: 'left' | 'right'; align: 'above' | 'below' };
+
+/** Place a pin bubble inside the image: flip left or below when the pin is near an edge. */
+export function pinDock(x: number, y: number): PinDock {
+  return { side: x > 0.55 ? 'left' : 'right', align: y < 0.28 ? 'below' : 'above' };
+}
+
 export function isWishFulfilled(status: string): boolean {
   return status === 'released';
 }

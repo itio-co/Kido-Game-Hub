@@ -6,6 +6,7 @@
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { captureElement } from './capture';
   import WishSheet from './WishSheet.svelte';
+  import WishList from './WishList.svelte';
   import type { Role } from '../../lib/roles';
   import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
@@ -34,6 +35,7 @@
   let capturing = $state(false);
   let draft = $state<WishDraft | null>(null);
   let captureMode = $state(false);
+  let listOpen = $state(false);
   let root = $state<HTMLDivElement>();
   let x = $state(0.78);
   let y = $state(0.62);
@@ -281,13 +283,22 @@
     use(shot);
   }
 
-  /** Hide the float menu, capture the current game screen, and open Wish Request. */
+  /** Open the wish list page. The Make a Wish row starts a new request. */
+  function openList(): void {
+    menu = false;
+    inspect = false;
+    listOpen = true;
+  }
+
+  /** Hide the list, capture the current game screen, and open Wish Request. */
   async function openWish(): Promise<void> {
     menu = false;
     inspect = false;
+    listOpen = false;
+    draft = null;
+    captureMode = false;
     await takeShot((shot) => {
       draft = appendShot(emptyDraft(), shot);
-      captureMode = false;
     });
   }
 
@@ -303,6 +314,13 @@
   }
 
   function closeWish(): void {
+    draft = null;
+    captureMode = false;
+    listOpen = true;
+  }
+
+  function closeList(): void {
+    listOpen = false;
     draft = null;
     captureMode = false;
   }
@@ -346,7 +364,7 @@
 
 </script>
 
-<div class="god-float" class:capturing class:requesting={!!draft && !captureMode} class:capture-mode={captureMode} data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
+<div class="god-float" class:capturing class:requesting={(!!draft || listOpen) && !captureMode} class:capture-mode={captureMode} data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
   {#if captureMode}
     <button
       type="button"
@@ -372,7 +390,7 @@
     >
       {#if godAdminLinkVisible(role)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       <button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>
-      {#if godWishVisible(role)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openWish)}>{t('god.float.wish')}</button>{/if}
+      {#if godWishVisible(role)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
     </div>
   {/if}
   {#if !captureMode}
@@ -392,6 +410,10 @@
   >{t('god.float.toggle')}</button>
   {/if}
 </div>
+
+{#if listOpen && !draft && !captureMode && !capturing}
+  <WishList onClose={closeList} onMakeWish={openWish} />
+{/if}
 
 {#if draft && !captureMode && !capturing}
   <WishSheet {page} {draft} onDraft={(next) => (draft = next)} onAddImage={addWishImage} onClose={closeWish} />

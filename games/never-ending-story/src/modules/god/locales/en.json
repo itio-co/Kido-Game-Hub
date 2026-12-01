@@ -365,5 +365,6 @@
   "god.wish.removePin": "Remove pin",
   "god.wish.shotCount": "Image {current} of {total}",
   "god.wish.yourEmpty": "No open wishes yet",
-  "god.wish.comeTrueEmpty": "No fulfilled wishes yet"
+  "god.wish.comeTrueEmpty": "No fulfilled wishes yet",
+  "god.wish.makeAWish": "Make a Wish"
 }
