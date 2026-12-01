@@ -125,7 +125,7 @@
           {#if open}
             <span class="badge">{event.eventId === storyId && session.cleared ? t('event.solvedReplay') : t('event.new')}</span>
           {:else}
-            <span class="lock">{t('event.lock')}</span>
+            <span class="lock"><span class="lock-icon" aria-hidden="true">🔒</span>{t('event.lock')}</span>
           {/if}
           <span class="evt">
             <b>{open ? locField(event, 'title') : '???'}</b>
@@ -439,14 +439,15 @@
   .evlist, .pgrid, .note-list, .pick, .lvwrap { position: absolute; inset: 0; overflow: auto; overscroll-behavior-y: contain; padding: 78px 12px 96px; }
   .evlist { background: linear-gradient(170deg, var(--surface), var(--surface)); display: flex; flex-direction: column; gap: 12px; }
   .evh, .pick p, .note-list p { text-align: center; margin: 0; }
-  .evcard { position: relative; border: 0; border-radius: 16px; overflow: hidden; min-height: 150px; background: var(--surface-2); text-align: left; padding: 0; color: var(--text); }
+  .evcard { position: relative; border: 0; border-radius: 16px; overflow: hidden; min-height: 150px; background: var(--surface-2); text-align: left; padding: 0; color: var(--on-image); }
   .evcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .evcard.off img { filter: grayscale(1) brightness(0.12); }
-  .evt { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; background: linear-gradient(transparent, var(--scrim)); }
+  .evcard.off img { filter: grayscale(1) brightness(0.18); }
+  .evt { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 12px 12px; background: linear-gradient(to top, var(--on-image-scrim) 0%, color-mix(in srgb, var(--on-image-scrim) 70%, transparent) 55%, transparent 100%); color: var(--on-image); text-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 80%, transparent); }
   .evt b { display: block; font-size: calc(var(--fs) + 2px); }
-  .evt small { font-size: var(--fs-sm); }
+  .evt small { font-size: var(--fs-sm); color: var(--on-image-muted); }
   .badge, .lock { position: absolute; z-index: 1; top: 8px; left: 8px; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 2px 8px; font-weight: 800; font-size: var(--fs-sm); }
-  .lock { top: 36%; left: 50%; transform: translate(-50%, -50%); background: transparent; color: var(--text); font-size: calc(var(--fs) + 8px); }
+  .lock { top: 36%; left: 50%; transform: translate(-50%, -50%); background: transparent; color: var(--on-image-muted); font-size: var(--fs); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; text-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 80%, transparent); }
+  .lock-icon { font-size: calc(var(--fs) + 10px); line-height: 1; }
   .skip { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
   .pick { background: linear-gradient(160deg, var(--surface), var(--surface-2)); color: var(--text); }
   .pick h1 { margin: 12px 0 8px; text-align: center; font-size: calc(var(--fs) + 6px); }
