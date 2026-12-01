@@ -24,6 +24,9 @@ assert.match(float, /listOpen = true/, 'cancel and submit return to the list');
 assert.match(sheet, /data-testid="wish-add-image"/);
 assert.match(sheet, /data-testid="wish-pin"/);
 assert.match(sheet, /data-testid="wish-pin-bubble"/);
+assert.match(sheet, /\.preview img[\s\S]*width: 100%/);
+assert.equal(/\.preview img[\s\S]*max-height: min\(360px/.test(sheet), false, 'the request image is not height-capped');
+
 assert.match(sheet, /data-testid="wish-send"/);
 assert.match(sheet, /onclick=\{send\}/, 'submit is a button click');
 assert.equal(sheet.includes('data-testid="wish-next"'), false, 'no Next button');

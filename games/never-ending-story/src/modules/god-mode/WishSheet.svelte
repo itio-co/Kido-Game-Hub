@@ -254,14 +254,12 @@
     flex: 0 0 auto;
     min-height: 0;
   }
-  .preview { flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-  .carousel { touch-action: pan-y; }
-  .stage { position: relative; display: inline-block; max-width: 100%; }
+  .preview { flex: 0 0 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .carousel { touch-action: pan-y; width: 100%; }
+  .stage { position: relative; display: block; width: 100%; }
   .preview img, .noshot {
     display: block;
-    width: auto;
-    max-width: 100%;
-    max-height: min(360px, 52vh);
+    width: 100%;
     height: auto;
     object-fit: contain;
     object-position: center;
@@ -429,22 +427,21 @@
       grid-area: preview;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: stretch;
       justify-content: flex-start;
       height: auto;
       min-height: 0;
+      min-width: 0;
     }
-    .carousel { width: 100%; display: flex; align-items: center; justify-content: center; }
+    .carousel { width: 100%; display: block; }
     .preview img, .noshot {
-      width: auto;
+      width: 100%;
       height: auto;
-      max-width: 100%;
-      max-height: min(320px, 70dvh);
       object-fit: contain;
       object-position: center;
     }
-    .noshot { width: 100%; max-width: 100%; aspect-ratio: auto; }
-    .stage { max-width: 100%; max-height: min(320px, 70dvh); }
+    .noshot { width: 100%; aspect-ratio: auto; }
+    .stage { width: 100%; max-height: none; }
     .fields { grid-area: fields; min-height: 0; }
     textarea { min-height: 56px; }
 
