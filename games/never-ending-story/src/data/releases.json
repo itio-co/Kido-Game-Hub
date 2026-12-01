@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.3",
+      "date": "2026-12-01",
+      "title": {
+        "en": "Make-a-Wish uses a side-by-side layout in landscape",
+        "th": "หน้าขอสิ่งที่อยากได้จัดซ้ายขวาเมื่อจอแนวนอน"
+      },
+      "body": {
+        "en": "The Make-a-Wish sheet stays a stacked portrait form on a tall screen. In landscape it uses the full width as two columns: a larger natural-aspect screenshot on the left, and the title, hint, text box, Cancel and Send on the right, with Send kept on screen. When the keyboard opens, the preview hides so the text box and buttons stay visible. Cancel and Send use the theme text token on the theme surface so the labels stay readable. This 0.8.3 notes entry may need combining with other 0.8.3 branches at release time.",
+        "th": "แผ่น «ขอสิ่งที่อยากได้» ยังเรียงจากบนลงล่างบนจอแนวตั้ง บนจอแนวนอนใช้เต็มความกว้างแบบสองคอลัมน์: ภาพหน้าจอสัดส่วนจริงขนาดใหญ่ทางซ้าย ชื่อ คำอธิบาย ช่องพิมพ์ และปุ่มยกเลิก/ส่งทางขวา โดยปุ่มส่งยังอยู่ในจอ พอคีย์บอร์ดขึ้นจะซ่อนภาพย่อไว้ เพื่อให้ช่องพิมพ์กับปุ่มยังเห็น ปุ่มยกเลิกและส่งใช้สีข้อความของธีมบนพื้นผิวของธีม ตัวหนังสืออ่านชัด รายการโน้ต 0.8.3 นี้อาจต้องรวมกับสาขา 0.8.3 อื่นตอนปล่อย"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
+    },
+    {
       "version": "0.8.2",
       "date": "2026-12-01",
       "title": {
