@@ -1,0 +1,130 @@
+/** Draft state for the Make-a-Wish request page: shots, pins and details. */
+import type { WishRow } from './wish';
+
+export const WISH_SWIPE_SLOP_PX = 24;
+
+export type WishPin = { id: string; x: number; y: number; comment: string };
+export type WishShot = { id: string; src: string; pins: WishPin[] };
+export type WishDraft = { shots: WishShot[]; index: number; text: string; selectedPinId: string | null };
+
+export type ContentBox = { left: number; top: number; width: number; height: number };
+
+function nid(prefix: string): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function emptyDraft(): WishDraft {
+  return { shots: [], index: 0, text: '', selectedPinId: null };
+}
+
+export function appendShot(draft: WishDraft, src: string | null): WishDraft {
+  if (!src) return { ...draft, selectedPinId: null };
+  const shot: WishShot = { id: nid('shot'), src, pins: [] };
+  const shots = [...draft.shots, shot];
+  return { ...draft, shots, index: shots.length - 1, selectedPinId: null };
+}
+
+export function selectShot(draft: WishDraft, index: number): WishDraft {
+  if (draft.shots.length === 0) return { ...draft, index: 0, selectedPinId: null };
+  const next = Math.min(draft.shots.length - 1, Math.max(0, index));
+  return { ...draft, index: next, selectedPinId: null };
+}
+
+export function swipeShot(draft: WishDraft, deltaX: number, slop = WISH_SWIPE_SLOP_PX): WishDraft {
+  if (Math.abs(deltaX) < slop) return draft;
+  return selectShot(draft, draft.index + (deltaX < 0 ? 1 : -1));
+}
+
+export function currentShot(draft: WishDraft): WishShot | null {
+  return draft.shots[draft.index] ?? null;
+}
+
+/** Rendered image content box inside an object-fit:contain element. */
+export function containedBox(
+  frame: { left: number; top: number; width: number; height: number },
+  natural: { width: number; height: number },
+): ContentBox {
+  if (frame.width <= 0 || frame.height <= 0 || natural.width <= 0 || natural.height <= 0) return { ...frame };
+  const scale = Math.min(frame.width / natural.width, frame.height / natural.height);
+  const width = natural.width * scale;
+  const height = natural.height * scale;
+  return {
+    left: frame.left + (frame.width - width) / 2,
+    top: frame.top + (frame.height - height) / 2,
+    width,
+    height,
+  };
+}
+
+/** Pin coordinates 0..1 relative to the contained image, or null when the point misses it. */
+export function pinFromPoint(box: ContentBox, clientX: number, clientY: number): { x: number; y: number } | null {
+  if (box.width <= 0 || box.height <= 0) return null;
+  const x = (clientX - box.left) / box.width;
+  const y = (clientY - box.top) / box.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+  return { x, y };
+}
+
+export function addPin(draft: WishDraft, x: number, y: number): WishDraft {
+  const shot = currentShot(draft);
+  if (!shot) return draft;
+  const pin: WishPin = { id: nid('pin'), x, y, comment: '' };
+  const shots = draft.shots.map((s, i) => (i === draft.index ? { ...s, pins: [...s.pins, pin] } : s));
+  return { ...draft, shots, selectedPinId: pin.id };
+}
+
+export function setPinComment(draft: WishDraft, pinId: string, comment: string): WishDraft {
+  const shots = draft.shots.map((s) => ({
+    ...s,
+    pins: s.pins.map((p) => (p.id === pinId ? { ...p, comment } : p)),
+  }));
+  return { ...draft, shots };
+}
+
+export function removePin(draft: WishDraft, pinId: string): WishDraft {
+  const shots = draft.shots.map((s) => ({ ...s, pins: s.pins.filter((p) => p.id !== pinId) }));
+  return { ...draft, shots, selectedPinId: draft.selectedPinId === pinId ? null : draft.selectedPinId };
+}
+
+export function setDraftText(draft: WishDraft, text: string): WishDraft {
+  return { ...draft, text };
+}
+
+export function composeWishText(text: string, shots: WishShot[]): string {
+  const parts: string[] = [];
+  const body = text.trim();
+  if (body) parts.push(body);
+  shots.forEach((shot, i) => {
+    shot.pins.forEach((pin, j) => {
+      const comment = pin.comment.trim();
+      if (comment) parts.push(`[${i + 1}.${j + 1}] ${comment}`);
+    });
+  });
+  return parts.join('\n\n');
+}
+
+export function primaryScreenshot(draft: WishDraft): string | null {
+  return draft.shots[0]?.src ?? null;
+}
+
+export function wishMedia(draft: WishDraft): { shotCount: number; pins: { shot: number; x: number; y: number; comment: string }[] } {
+  return {
+    shotCount: draft.shots.length,
+    pins: draft.shots.flatMap((s, shot) =>
+      s.pins.map((p) => ({ shot, x: p.x, y: p.y, comment: p.comment })),
+    ),
+  };
+}
+
+export function isWishFulfilled(status: string): boolean {
+  return status === 'released';
+}
+
+/** The player's own wishes, split into open vs fulfilled groups. */
+export function partitionWishes(wishes: WishRow[], playerId: string | null): { yours: WishRow[]; comeTrue: WishRow[] } {
+  const mine = playerId ? wishes.filter((w) => w.playerId === playerId) : wishes;
+  return {
+    yours: mine.filter((w) => !isWishFulfilled(w.status)),
+    comeTrue: mine.filter((w) => isWishFulfilled(w.status)),
+  };
+}

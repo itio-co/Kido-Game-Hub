@@ -3,6 +3,7 @@
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { t } from '../../lib/i18n';
   import { short } from '../god/api';
+  import { readPlayerId } from '../../lib/playerId';
   import {
     fetchWishPage,
     fetchWishShotUrl,
@@ -11,8 +12,9 @@
     type WishPage,
     type WishRow,
   } from './wish';
+  import { partitionWishes } from './wishDraft';
 
-  let { onClose }: { onClose: () => void } = $props();
+  let { onClose, embedded = false }: { onClose?: () => void; embedded?: boolean } = $props();
 
   let loading = $state(true);
   let failure = $state(false);
@@ -23,6 +25,7 @@
   let thumbs = $state<Record<string, string>>({});
 
   const pages = $derived(Math.max(1, Math.ceil(pack.total / pack.pageSize)));
+  const groups = $derived(partitionWishes(pack.wishes, readPlayerId().playerId));
   const headers = () => playerAuthHeaders();
 
   function revokeAll(map: Record<string, string>): void {
@@ -46,7 +49,7 @@
     failure = false;
     open = null;
     zoom = null;
-    const result = await fetchWishPage(page, fetch, headers(), location.origin);
+    const result = await fetchWishPage(page, fetch, headers(), location.origin, undefined, embedded ? 200 : WISH_PAGE_SIZE);
     loading = false;
     if (!result.ok) {
       failure = true;
@@ -78,14 +81,20 @@
   onDestroy(() => revokeAll(thumbs));
 </script>
 
-<section class="list" data-testid="wish-list" aria-label={t('god.wish.listTitle')}>
+<section class="list" class:embedded data-testid="wish-list" aria-label={t('god.wish.listTitle')}>
+  {#if !embedded || open}
   <header>
     {#if open}
       <button type="button" class="to-list" data-testid="wish-list-back" onclick={() => (open = null)}>{t('god.wish.backToList')}</button>
     {/if}
-    <h2>{open ? t('god.wish.detailTitle') : t('god.wish.listTitle')}</h2>
-    <button type="button" data-testid="wish-list-close" onclick={onClose}>{t('god.float.close')}</button>
+    {#if !embedded}
+      <h2>{open ? t('god.wish.detailTitle') : t('god.wish.listTitle')}</h2>
+      {#if onClose}<button type="button" data-testid="wish-list-close" onclick={onClose}>{t('god.float.close')}</button>{/if}
+    {:else}
+      <h2>{t('god.wish.detailTitle')}</h2>
+    {/if}
   </header>
+  {/if}
 
   {#if loading}
     <p class="meta" data-testid="wish-list-loading">{t('god.wish.listLoading')}</p>
@@ -116,40 +125,84 @@
       {#if w.releasedVersion}<p class="meta" data-testid="wish-detail-version">{t('god.wishes.version', { v: w.releasedVersion })}</p>{/if}
       {#if w.inspectUrl}<p class="meta"><a href={w.inspectUrl} data-testid="wish-detail-link" target="_blank" rel="noopener">{t('god.wish.inspectLink')}</a></p>{/if}
     </article>
-  {:else if pack.wishes.length === 0}
-    <p class="meta" data-testid="wish-list-empty">{t('god.wish.listEmpty')}</p>
   {:else}
-    <ul class="rows">
-      {#each pack.wishes as w (w.id)}
-        <li class="card" data-testid="wish-card" data-id={w.id}>
-          {#if thumbs[w.id]}
-            <button type="button" class="thumb-btn" data-testid="wish-card-thumb" aria-label={t('god.wish.enlarge')} onclick={() => (zoom = thumbs[w.id])}>
-              <img class="thumb" src={thumbs[w.id]} alt="" />
-            </button>
-          {:else}
-            <div class="thumb empty" data-testid="wish-card-noshot"></div>
-          {/if}
-          <button type="button" class="info" data-testid="wish-card-open" onclick={() => (open = w)}>
-            <div class="meta-row">
-              <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
-              <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
-              <span class="badge" class:fresh={!w.readAt}>{w.readAt ? t('god.wishes.read') : t('god.wishes.unread')}</span>
-            </div>
-            <p class="preview">{w.text}</p>
-            {#if w.releasedVersion}<p class="from" data-testid="wish-card-version">{t('god.wishes.version', { v: w.releasedVersion })}</p>{/if}
-            <p class="from"><code>{sender(w)}</code>
-              {#if w.playerId && roleLabel(w.role)}<span class="role" data-role={w.role}>{roleLabel(w.role)}</span>{/if}
-            </p>
-          </button>
-          {#if w.inspectUrl}<a class="ilink" href={w.inspectUrl} data-testid="wish-card-link" target="_blank" rel="noopener">{t('god.wish.inspectLink')}</a>{/if}
-        </li>
-      {/each}
-    </ul>
+    {@const empty = groups.yours.length === 0 && groups.comeTrue.length === 0}
+    {#if empty}
+      <p class="meta" data-testid="wish-list-empty">{t('god.wish.listEmpty')}</p>
+    {/if}
+    <section class="group" data-testid="wish-group-yours">
+      <h3 data-testid="wish-group-yours-title">{t('god.wish.yourWish')}</h3>
+      {#if groups.yours.length === 0}
+        <p class="meta" data-testid="wish-group-yours-empty">{t('god.wish.yourEmpty')}</p>
+      {:else}
+        <ul class="rows">
+          {#each groups.yours as w (w.id)}
+            <li class="card" data-testid="wish-card" data-id={w.id}>
+              {#if thumbs[w.id]}
+                <button type="button" class="thumb-btn" data-testid="wish-card-thumb" aria-label={t('god.wish.enlarge')} onclick={() => (zoom = thumbs[w.id])}>
+                  <img class="thumb" src={thumbs[w.id]} alt="" />
+                </button>
+              {:else}
+                <div class="thumb empty" data-testid="wish-card-noshot"></div>
+              {/if}
+              <button type="button" class="info" data-testid="wish-card-open" onclick={() => (open = w)}>
+                <div class="meta-row">
+                  <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
+                  <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
+                  <span class="badge" class:fresh={!w.readAt}>{w.readAt ? t('god.wishes.read') : t('god.wishes.unread')}</span>
+                </div>
+                <p class="preview">{w.text}</p>
+                {#if w.releasedVersion}<p class="from" data-testid="wish-card-version">{t('god.wishes.version', { v: w.releasedVersion })}</p>{/if}
+                <p class="from"><code>{sender(w)}</code>
+                  {#if w.playerId && roleLabel(w.role)}<span class="role" data-role={w.role}>{roleLabel(w.role)}</span>{/if}
+                </p>
+              </button>
+              {#if w.inspectUrl}<a class="ilink" href={w.inspectUrl} data-testid="wish-card-link" target="_blank" rel="noopener">{t('god.wish.inspectLink')}</a>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+    <section class="group" data-testid="wish-group-come-true">
+      <h3 data-testid="wish-group-come-true-title">{t('god.wish.comeTrue')}</h3>
+      {#if groups.comeTrue.length === 0}
+        <p class="meta" data-testid="wish-group-come-true-empty">{t('god.wish.comeTrueEmpty')}</p>
+      {:else}
+        <ul class="rows">
+          {#each groups.comeTrue as w (w.id)}
+            <li class="card" data-testid="wish-card" data-id={w.id}>
+              {#if thumbs[w.id]}
+                <button type="button" class="thumb-btn" data-testid="wish-card-thumb" aria-label={t('god.wish.enlarge')} onclick={() => (zoom = thumbs[w.id])}>
+                  <img class="thumb" src={thumbs[w.id]} alt="" />
+                </button>
+              {:else}
+                <div class="thumb empty" data-testid="wish-card-noshot"></div>
+              {/if}
+              <button type="button" class="info" data-testid="wish-card-open" onclick={() => (open = w)}>
+                <div class="meta-row">
+                  <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
+                  <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
+                  <span class="badge" class:fresh={!w.readAt}>{w.readAt ? t('god.wishes.read') : t('god.wishes.unread')}</span>
+                </div>
+                <p class="preview">{w.text}</p>
+                {#if w.releasedVersion}<p class="from" data-testid="wish-card-version">{t('god.wishes.version', { v: w.releasedVersion })}</p>{/if}
+                <p class="from"><code>{sender(w)}</code>
+                  {#if w.playerId && roleLabel(w.role)}<span class="role" data-role={w.role}>{roleLabel(w.role)}</span>{/if}
+                </p>
+              </button>
+              {#if w.inspectUrl}<a class="ilink" href={w.inspectUrl} data-testid="wish-card-link" target="_blank" rel="noopener">{t('god.wish.inspectLink')}</a>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+    {#if !embedded}
     <div class="pager" data-testid="wish-pager" role="navigation">
       <button type="button" data-testid="wish-prev" disabled={current <= 1} onclick={() => go(current - 1)}>{t('god.player.prev')}</button>
       <span data-testid="wish-page-info">{t('god.wish.listPage', { page: current, pages, total: pack.total })}</span>
       <button type="button" data-testid="wish-next" disabled={current >= pages} onclick={() => go(current + 1)}>{t('god.player.next')}</button>
     </div>
+    {/if}
   {/if}
 
   {#if zoom}
@@ -178,6 +231,17 @@
     flex-direction: column;
     gap: 10px;
   }
+  .list.embedded {
+    position: static;
+    z-index: auto;
+    inset: auto;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group h3 { margin: 8px 0 0; font-size: 0.95rem; color: var(--cyan, var(--text)); }
   header {
     display: flex;
     gap: 8px;

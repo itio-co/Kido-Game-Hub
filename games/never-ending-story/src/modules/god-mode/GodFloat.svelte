@@ -5,11 +5,11 @@
   import { tick } from 'svelte';
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { captureElement } from './capture';
-  import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
   import type { Role } from '../../lib/roles';
   import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
+  import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
 
   let {
     page,
@@ -32,8 +32,8 @@
   let sharing = $state(false);
   let dragging = $state(false);
   let capturing = $state(false);
-  let wish = $state<{ shot: string | null } | null>(null);
-  let wishList = $state(false);
+  let draft = $state<WishDraft | null>(null);
+  let captureMode = $state(false);
   let root = $state<HTMLDivElement>();
   let x = $state(0.78);
   let y = $state(0.62);
@@ -208,12 +208,12 @@
     point(event);
   }
 
-  function onUp(event?: PointerEvent): void {
+  function onUp(event?: PointerEvent, toggleMenu = true): void {
     if (event) guardFloatGesture(event);
     if (!dragging) return;
     dragging = false;
     onPrefs({ on: true, x, y });
-    if (!moved) {
+    if (!moved && toggleMenu) {
       menu = !menu;
       suppressItemClick = menu;
     }
@@ -270,21 +270,41 @@
     shareError = '';
   }
 
-  /** Hide the float, photograph the phone, then open the wish sheet. A failed capture still opens it without an image. */
-  function openWishList(): void {
-    menu = false;
-    wishList = true;
-  }
-
-  async function openWish(): Promise<void> {
-    menu = false;
+  /** Hide the float, photograph the stage, then run `use`. A failed capture still continues with a null shot. */
+  async function takeShot(use: (shot: string | null) => void): Promise<void> {
     capturing = true;
     await tick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const stage = root?.offsetParent as HTMLElement | null;
     const shot = stage ? await captureElement(stage) : null;
     capturing = false;
-    wish = { shot };
+    use(shot);
+  }
+
+  /** Hide the float menu, capture the current game screen, and open Wish Request. */
+  async function openWish(): Promise<void> {
+    menu = false;
+    inspect = false;
+    await takeShot((shot) => {
+      draft = appendShot(emptyDraft(), shot);
+      captureMode = false;
+    });
+  }
+
+  function addWishImage(): void {
+    captureMode = true;
+  }
+
+  async function captureWishImage(): Promise<void> {
+    await takeShot((shot) => {
+      draft = appendShot(draft ?? emptyDraft(), shot);
+      captureMode = false;
+    });
+  }
+
+  function closeWish(): void {
+    draft = null;
+    captureMode = false;
   }
 
   async function shareLink(): Promise<void> {
@@ -326,8 +346,21 @@
 
 </script>
 
-<div class="god-float" class:capturing data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
-  {#if menu}
+<div class="god-float" class:capturing class:requesting={!!draft && !captureMode} class:capture-mode={captureMode} data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
+  {#if captureMode}
+    <button
+      type="button"
+      class="bubble capture"
+      data-testid="god-float-capture"
+      data-no-pull
+      aria-label={t('god.float.capture')}
+      onpointerdown={onDown}
+      onpointermove={onMove}
+      onpointerup={(event) => { onUp(event, false); if (!moved) void captureWishImage(); }}
+      onpointercancel={onUp}
+      oncontextmenu={onBubbleContextMenu}
+    >{t('god.float.capture')}</button>
+  {:else if menu}
     <div
       class="menu"
       class:ready={!!menuBox}
@@ -339,10 +372,10 @@
     >
       {#if godAdminLinkVisible(role)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       <button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>
-      {#if godWishVisible(role)}<button type="button" data-testid="god-float-wishes" onpointerdown={onMenuPointerDown} onclick={choose(openWishList)}>{t('god.float.wishList')}</button>{/if}
       {#if godWishVisible(role)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openWish)}>{t('god.float.wish')}</button>{/if}
     </div>
   {/if}
+  {#if !captureMode}
   <button
     type="button"
     class="bubble"
@@ -357,14 +390,11 @@
     onpointercancel={onUp}
     oncontextmenu={onBubbleContextMenu}
   >{t('god.float.toggle')}</button>
+  {/if}
 </div>
 
-{#if wish}
-  <WishSheet {page} shot={wish.shot} onClose={() => (wish = null)} />
-{/if}
-
-{#if wishList}
-  <WishList onClose={() => (wishList = false)} />
+{#if draft && !captureMode && !capturing}
+  <WishSheet {page} {draft} onDraft={(next) => (draft = next)} onAddImage={addWishImage} onClose={closeWish} />
 {/if}
 
 
@@ -406,7 +436,7 @@
     width: 64px;
     height: 64px;
   }
-  .god-float.capturing { visibility: hidden; }
+  .god-float.capturing, .god-float.requesting { visibility: hidden; pointer-events: none; }
   .bubble {
     width: 64px;
     height: 64px;
@@ -420,6 +450,14 @@
     touch-action: none;
     overscroll-behavior: none;
     cursor: grab;
+  }
+  .bubble.capture {
+    width: auto;
+    min-width: 64px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
   }
   .menu {
     position: absolute;

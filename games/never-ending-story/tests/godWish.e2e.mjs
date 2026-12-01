@@ -14,13 +14,13 @@ const LIST = [
   {
     id: 'WishNew000000000001', createdAt: '2026-11-28T01:23:00.000Z', createdMs: Date.parse('2026-11-28T01:23:00.000Z'),
     dayBangkok: '2026-11-28', text: 'อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้', title: 'ห้องของฉัน', screen: 'player-room', appVersion: '0.6.39',
-    playerId: 'e2e-wish-god-0001', role: 'god', inspectUrl: 'https://games.itio.space/never/god/snapshot/' + 'b'.repeat(43) + '?t=1.sig',
+    playerId: 'e2e-wish-god-0001', role: 'god', status: 'new', inspectUrl: 'https://games.itio.space/never/god/snapshot/' + 'b'.repeat(43) + '?t=1.sig',
     screenshotUrl: 'http://127.0.0.1/api/god/wishes/WishNew000000000001/screenshot', readAt: null,
   },
   {
     id: 'WishOld000000000002', createdAt: '2026-11-27T08:00:00.000Z', createdMs: Date.parse('2026-11-27T08:00:00.000Z'),
     dayBangkok: '2026-11-27', text: 'คำขอที่อ่านแล้ว', title: 'ห้องของฉัน', screen: 'player-room', appVersion: '0.6.39',
-    playerId: null, role: 'super_god', inspectUrl: null, screenshotUrl: null, readAt: '2026-11-27T09:00:00.000Z',
+    playerId: 'e2e-wish-god-0001', role: 'god', status: 'released', inspectUrl: null, screenshotUrl: null, readAt: '2026-11-27T09:00:00.000Z',
   },
 ];
 
@@ -83,6 +83,7 @@ async function open({ reply, breakCapture = false, mine = null, session = true }
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('nesg.player.v1', s);
     localStorage.setItem('nesg.playerToken.v1', token);
+    localStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: 'e2e-wish-god-0001', nickname: null }));
     localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.78, y: 0.62 }));
     sessionStorage.setItem('seeded', '1');
     if (broken) HTMLCanvasElement.prototype.toDataURL = () => { throw new Error('tainted'); };
@@ -106,7 +107,7 @@ async function openSheet(page) {
   await page.locator('[data-testid="god-float"]').click();
   const menu = page.locator('[data-testid="god-float-menu"]');
   await menu.waitFor();
-  assert.equal(await menu.locator('button').count(), 4, 'Admin, Inspect, Wish list, Wish');
+  assert.equal(await menu.locator('button').count(), 3, 'Admin, Inspect, Make a wish');
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();
@@ -152,8 +153,8 @@ async function openSheet(page) {
   const { ctx, page } = await open({ session: false, mine: 'god' });
   await page.locator('[data-testid="god-float"]').click();
   await page.locator('[data-testid="god-float-menu"]').waitFor();
-  assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a god player');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a god player');
+  assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Make a wish is offered to a god player');
+  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 0, 'the wish list is not a separate menu item');
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1);
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'a god player is offered the Admin page');
   await shot(page, 'wish-1b-god-player-menu.png');
@@ -199,20 +200,22 @@ async function openSheet(page) {
 }
 
 
-// 5. In-game Wish list: newest first, sender, badges, thumbnail, inspect link, detail, paging.
+// 5. In-game wish list sits on Wish Request, grouped as Your Whish / the wish come true!!
 {
   const { ctx, page, seen } = await open({ session: false, mine: 'god' });
-  await page.locator('[data-testid="god-float"]').click();
-  await page.locator('[data-testid="god-float-menu"]').waitFor();
-  await page.locator('[data-testid="god-float-wishes"]').click();
+  await openSheet(page);
   await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 10000 });
-  const cards = page.locator('[data-testid="wish-card"]');
-  await cards.first().waitFor();
-  assert.equal(await cards.count(), 2);
-  assert.ok((await cards.nth(0).innerText()).includes('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้'));
-  assert.ok((await cards.nth(0).innerText()).includes('e2e-wish'));
-  assert.ok((await cards.nth(1).innerText()).includes('คำขอที่อ่านแล้ว'));
-  assert.equal(await page.locator('[data-testid="wish-card-thumb"]').count(), 1, 'only the first wish has a screenshot');
+  assert.equal(await page.locator('[data-testid="wish-group-yours-title"]').innerText(), 'Your Whish');
+  assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'the wish come true!!');
+  const yours = page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card"]');
+  const done = page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card"]');
+  await yours.first().waitFor();
+  assert.equal(await yours.count(), 1);
+  assert.equal(await done.count(), 1);
+  assert.ok((await yours.first().innerText()).includes('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้'));
+  assert.ok((await yours.first().innerText()).includes('e2e-wish'));
+  assert.ok((await done.first().innerText()).includes('คำขอที่อ่านแล้ว'));
+  assert.equal(await page.locator('[data-testid="wish-card-thumb"]').count(), 1, 'only the open wish has a screenshot');
   assert.match(await page.locator('[data-testid="wish-card-link"]').getAttribute('href'), /\/god\/snapshot\//);
   assert.ok(seen.listPages.includes('1'));
   assert.ok(seen.wishAuth.includes(`Bearer ${FAKE_BEARER}`), 'the list is fetched with this device token');
@@ -230,13 +233,8 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-list-back"]').click();
   await page.locator('[data-testid="wish-list"]').waitFor();
   assert.equal(await page.locator('[data-testid="wish-detail"]').count(), 0);
-  assert.ok((await page.locator('[data-testid="wish-page-info"]').innerText()).length > 0);
-  await page.locator('[data-testid="wish-next"]').click();
-  await page.waitForTimeout(400);
-  assert.ok(seen.listPages.includes('2'), 'next page requests page=2');
-  assert.ok((await cards.first().innerText()).includes('หน้าถัดไป'));
-  await page.locator('[data-testid="wish-list-close"]').click();
-  assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0);
+  await page.locator('[data-testid="wish-cancel"]').click();
+  assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0);
   await ctx.close();
 }
 

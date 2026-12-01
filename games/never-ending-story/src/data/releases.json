@@ -4,12 +4,12 @@
       "version": "0.8.3",
       "date": "2026-12-01",
       "title": {
-        "en": "Make-a-Wish landscape layout, and the GOD float stays above every dialog",
-        "th": "หน้าขอสิ่งที่อยากได้จัดซ้ายขวาเมื่อจอแนวนอน และปุ่มลอย GOD อยู่เหนือทุกหน้าต่าง"
+        "en": "Make a wish: one GOD menu, pins, and fulfilled wishes",
+        "th": "Make a wish: เมนู GOD เดียว ปักหมุด และคำขอที่สำเร็จแล้ว"
       },
       "body": {
-        "en": "The Make-a-Wish sheet stays a stacked portrait form on a tall screen. In landscape it uses the full width as two columns: a larger natural-aspect screenshot on the left, and the title, hint, text box, Cancel and Send on the right, with Send kept on screen. When the keyboard opens, the preview hides so the text box and buttons stay visible. Cancel and Send use the theme text token on the theme surface so the labels stay readable. The GOD float stays visible while Settings or any other in-game dialog is open, and stacks above sheets, overlays, toasts and game screens (z-index 200). Its menu opens on the same layer. If the bubble would cover a dialog header, it shifts just outside that header without changing the saved position. This 0.8.3 notes entry may need combining with other 0.8.3 branches at release time.",
-        "th": "แผ่น «ขอสิ่งที่อยากได้» ยังเรียงจากบนลงล่างบนจอแนวตั้ง บนจอแนวนอนใช้เต็มความกว้างแบบสองคอลัมน์ และปุ่มยกเลิก/ส่งใช้สีข้อความของธีมให้อ่านชัด ไอคอนลอย GOD ยังแสดงตอนเปิดตั้งค่าหรือหน้าต่างอื่น และอยู่เหนือแผง โอเวอร์เลย์ ข้อความสั้น และหน้าเกม (z-index 200) ถ้าทับหัวแผงจะเลื่อนออกโดยไม่เปลี่ยนตำแหน่งที่บันทึก รายการโน้ต 0.8.3 นี้อาจต้องรวมกับสาขา 0.8.3 อื่นตอนปล่อย"
+        "en": "The GOD float merges Wish list and Wish into one Make a wish item on every page. Tapping it hides the menu, captures the current screen, and opens a near-fullscreen Wish Request. Add image hides the page and leaves only a Capture button on GOD Pet so you can move around and append shots; existing images, pins, comments and details stay in the draft. Swipe to pick an image, tap to drop a pin with its own comment, then scroll down for overall details and Submit request. There is no Next button and nothing is sent automatically. The list is grouped as “Your Whish” (not yet fulfilled) and “the wish come true!!” (released). Landscape still uses a side-by-side request layout, and the float stays above other dialogs. This 0.8.3 notes entry may need combining with other 0.8.3 branches at release time.",
+        "th": "เมนูลอย GOD รวมรายการคำขอและขอสิ่งที่อยากได้เป็นเมนูเดียวชื่อ Make a wish ในทุกหน้า กดแล้วซ่อนเมนูเพื่อแคปจอปัจจุบัน แล้วเปิดหน้า Wish Request เกือบเต็มจอ กดเพิ่มภาพจะซ่อนหน้าเหลือแค่ปุ่ม Capture ที่ GOD Pet ให้ไปหน้าอื่นในเกมแล้วแคปต่อได้ ภาพ หมุด คอมเมนต์ และรายละเอียดในร่างไม่หาย ปัดซ้ายขวาเลือกภาพ แตะปักหมุดพร้อมคอมเมนต์ เลื่อนลงกรอกรายละเอียดรวมแล้วกดส่งคำขอ ไม่มีปุ่ม Next และไม่ส่งอัตโนมัติ รายการแบ่งเป็น Your Whish (ยังไม่สำเร็จ) และ the wish come true!! (สำเร็จแล้ว) จอแนวนอนยังจัดซ้ายขวา และไอคอนลอยยังอยู่เหนือหน้าต่างอื่น รายการโน้ต 0.8.3 นี้อาจต้องรวมกับสาขา 0.8.3 อื่นตอนปล่อย"
       },
       "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.3"
     },

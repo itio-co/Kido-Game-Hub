@@ -190,7 +190,6 @@ const FAB = '[data-testid="god-float"]';
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1, 'Inspect is offered');
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a god player');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a god player');
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'a god player is offered the Admin page');
   await shot(page, 'fab-god-player.png');
   await page.locator('[data-testid="god-float-inspect"]').click();
@@ -207,7 +206,6 @@ const FAB = '[data-testid="god-float"]';
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1);
   assert.equal(await page.locator('[data-testid="god-float-inspect"]').count(), 1);
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered to a super god');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered to a super god');
   await ctx.close();
 }
 // The existing password unlock keeps working: an accepted admin session acts as super god even for a plain player.
@@ -217,7 +215,6 @@ const FAB = '[data-testid="god-float"]';
   await page.locator(FAB).click();
   assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 1, 'admin session is super god');
   assert.equal(await page.locator('[data-testid="god-float-wish"]').count(), 1, 'Wish is offered on an admin session');
-  assert.equal(await page.locator('[data-testid="god-float-wishes"]').count(), 1, 'Wish list is offered on an admin session');
   await shot(page, 'fab-admin-session.png');
   await ctx.close();
 }
