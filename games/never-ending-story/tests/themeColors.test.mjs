@@ -105,5 +105,20 @@ assert.doesNotMatch(
   'God float menu buttons must not hard-code white',
 );
 
+const flowView = readFileSync(join(src, 'modules/event-core/FlowView.svelte'), 'utf8');
+const flowStyle = [...flowView.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+assert.match(flowStyle, /\.evt[^{]*\{[^}]*color:\s*var\(--on-image\)/, 'Event card title uses var(--on-image)');
+assert.match(flowStyle, /\.evt[^{]*\{[^}]*var\(--on-image-scrim\)/, 'Event card has a bottom on-image scrim');
+assert.match(flowStyle, /\.evt small[^{]*\{[^}]*color:\s*var\(--on-image-muted\)/, 'Event card subtitle uses var(--on-image-muted)');
+assert.match(flowStyle, /\.lock[^{]*\{[^}]*color:\s*var\(--on-image-muted\)/, 'Locked event card uses var(--on-image-muted)');
+assert.doesNotMatch(flowStyle, /\.evt[^{]*\{[^}]*color:\s*var\(--text\)/, 'Event card title must not use var(--text) over the photo');
+assert.doesNotMatch(flowStyle, /\.lock[^{]*\{[^}]*color:\s*var\(--text\)/, 'Locked event card must not use var(--text) over the photo');
+
+const themesCss = readFileSync(join(src, 'modules/theme/themes.css'), 'utf8');
+for (const token of ['--on-image:', '--on-image-muted:', '--on-image-scrim:']) {
+  const n = [...themesCss.matchAll(new RegExp(token.replaceAll('-', '\\-'), 'g'))].length;
+  assert.equal(n, 5, `${token} must be set on :root, .phone, console, house, and case (got ${n})`);
+}
+
 console.log('themeColors: ok (no color literals outside src/modules/theme/)');
 }
