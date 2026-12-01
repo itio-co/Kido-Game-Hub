@@ -42,8 +42,8 @@ const POSITIONS = [
 const ROLES = ['god', 'super_god'];
 
 const BUTTONS = {
-  god: ['god-float-inspect', 'god-float-wishes', 'god-float-wish'],
-  super_god: ['god-float-admin', 'god-float-inspect', 'god-float-wishes', 'god-float-wish'],
+  god: ['god-float-inspect', 'god-float-wish'],
+  super_god: ['god-float-admin', 'god-float-inspect', 'god-float-wish'],
 };
 
 function almostInside(box, vw, vh, label) {

@@ -133,10 +133,12 @@ export async function fetchWishPage(
   extraHeaders: Record<string, string> = {},
   origin = (typeof location !== 'undefined' ? location.origin : ''),
   base = (typeof document !== 'undefined' ? appBase() : '/never'),
+  pageSize = WISH_PAGE_SIZE,
 ): Promise<{ ok: true; page: WishPage } | { ok: false; failure: WishFailure }> {
   const n = Math.max(1, Math.floor(page) || 1);
+  const size = Math.max(1, Math.floor(pageSize) || WISH_PAGE_SIZE);
   const root = base.endsWith('/') ? base : `${base}/`;
-  const url = new URL(`api/god/wishes?order=desc&limit=${WISH_PAGE_SIZE}&page=${n}`, `${origin}${root}`).href;
+  const url = new URL(`api/god/wishes?order=desc&limit=${size}&page=${n}`, `${origin}${root}`).href;
   let res: Response;
   try {
     res = await fetcher(url, { credentials: 'same-origin', headers: extraHeaders });

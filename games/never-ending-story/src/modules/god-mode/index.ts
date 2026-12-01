@@ -8,6 +8,9 @@ export { nextVersionTap, unlockShowsBubble, type TapClock } from './taps';
 export { GOD_MODE_VERSION } from './version';
 export {
   GOD_FLOAT_KEY,
+  GOD_FLOAT_SIZE_PX,
+  GOD_FLOAT_Z_INDEX,
+  avoidOverlappingBox,
   defaultFloatPrefs,
   godAdminLinkVisible,
   godInspectVisible,

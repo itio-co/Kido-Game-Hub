@@ -5,11 +5,12 @@
   import { tick } from 'svelte';
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { captureElement } from './capture';
-  import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
+  import WishList from './WishList.svelte';
   import type { Role } from '../../lib/roles';
-  import { floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
+  import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
+  import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
 
   let {
     page,
@@ -35,11 +36,44 @@
   let sharing = $state(false);
   let dragging = $state(false);
   let capturing = $state(false);
-  let wish = $state<{ shot: string | null } | null>(null);
-  let wishList = $state(false);
+  let draft = $state<WishDraft | null>(null);
+  let captureMode = $state(false);
+  let listOpen = $state(false);
   let root = $state<HTMLDivElement>();
   let x = $state(0.78);
   let y = $state(0.62);
+  /** On-screen position: may be nudged off a dialog header; not written back to prefs. */
+  let viewX = $state(0.78);
+  let viewY = $state(0.62);
+
+  function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
+    const stage = root?.offsetParent as HTMLElement | null;
+    if (!stage) return null;
+    const header = stage.querySelector('.sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    if (!header) return null;
+    const s = stage.getBoundingClientRect();
+    const h = header.getBoundingClientRect();
+    if (s.width <= 0 || s.height <= 0) return null;
+    return {
+      left: (h.left - s.left) / s.width,
+      top: (h.top - s.top) / s.height,
+      right: (h.right - s.left) / s.width,
+      bottom: (h.bottom - s.top) / s.height,
+    };
+  }
+
+  function syncView(): void {
+    const stage = root?.offsetParent as HTMLElement | null;
+    const rect = stage?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      viewX = x;
+      viewY = y;
+      return;
+    }
+    const next = avoidOverlappingBox({ x, y }, headerBox(), { width: rect.width, height: rect.height });
+    viewX = next.x;
+    viewY = next.y;
+  }
   let moved = false;
   let startX = 0;
   let startY = 0;
@@ -179,12 +213,12 @@
     point(event);
   }
 
-  function onUp(event?: PointerEvent): void {
+  function onUp(event?: PointerEvent, toggleMenu = true): void {
     if (event) guardFloatGesture(event);
     if (!dragging) return;
     dragging = false;
     onPrefs({ on: true, x, y });
-    if (!moved) {
+    if (!moved && toggleMenu) {
       menu = !menu;
       suppressItemClick = menu;
     }
@@ -241,21 +275,57 @@
     shareError = '';
   }
 
-  /** Hide the float, photograph the phone, then open the wish sheet. A failed capture still opens it without an image. */
-  function openWishList(): void {
-    menu = false;
-    wishList = true;
-  }
-
-  async function openWish(): Promise<void> {
-    menu = false;
+  /** Hide the float, photograph the stage, then run `use`. A failed capture still continues with a null shot. */
+  async function takeShot(use: (shot: string | null) => void): Promise<void> {
     capturing = true;
     await tick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const stage = root?.offsetParent as HTMLElement | null;
     const shot = stage ? await captureElement(stage) : null;
     capturing = false;
-    wish = { shot };
+    use(shot);
+  }
+
+  /** Open the wish list page. The Make a Wish row starts a new request. */
+  function openList(): void {
+    menu = false;
+    inspect = false;
+    listOpen = true;
+  }
+
+  /** Hide the list, capture the current game screen, and open Wish Request. */
+  async function openWish(): Promise<void> {
+    menu = false;
+    inspect = false;
+    listOpen = false;
+    draft = null;
+    captureMode = false;
+    await takeShot((shot) => {
+      draft = appendShot(emptyDraft(), shot);
+    });
+  }
+
+  function addWishImage(): void {
+    captureMode = true;
+  }
+
+  async function captureWishImage(): Promise<void> {
+    await takeShot((shot) => {
+      draft = appendShot(draft ?? emptyDraft(), shot);
+      captureMode = false;
+    });
+  }
+
+  function closeWish(): void {
+    draft = null;
+    captureMode = false;
+    listOpen = true;
+  }
+
+  function closeList(): void {
+    listOpen = false;
+    draft = null;
+    captureMode = false;
   }
 
   async function shareLink(): Promise<void> {
@@ -279,10 +349,39 @@
       shareError = 'copy';
     }
   }
+
+  $effect(() => {
+    x;
+    y;
+    root;
+    const frame = requestAnimationFrame(() => syncView());
+    const stage = root?.offsetParent ?? root?.parentElement;
+    if (!stage) return () => cancelAnimationFrame(frame);
+    const observer = new MutationObserver(() => syncView());
+    observer.observe(stage, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
+
 </script>
 
-<div class="god-float" class:capturing data-wish-skip data-no-pull bind:this={root} style="left:{x * 100}%;top:{y * 100}%">
-  {#if menu}
+<div class="god-float" class:capturing class:requesting={(!!draft || listOpen) && !captureMode} class:capture-mode={captureMode} data-wish-skip data-no-pull bind:this={root} style="left:{viewX * 100}%;top:{viewY * 100}%;z-index:{GOD_FLOAT_Z_INDEX}">
+  {#if captureMode}
+    <button
+      type="button"
+      class="bubble capture"
+      data-testid="god-float-capture"
+      data-no-pull
+      aria-label={t('god.float.capture')}
+      onpointerdown={onDown}
+      onpointermove={onMove}
+      onpointerup={(event) => { onUp(event, false); if (!moved) void captureWishImage(); }}
+      onpointercancel={onUp}
+      oncontextmenu={onBubbleContextMenu}
+    >{t('god.float.capture')}</button>
+  {:else if menu}
     <div
       class="menu"
       class:ready={!!menuBox}
@@ -294,10 +393,10 @@
     >
       {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
-      {#if godWishListVisible(actions)}<button type="button" data-testid="god-float-wishes" onpointerdown={onMenuPointerDown} onclick={choose(openWishList)}>{t('god.float.wishList')}</button>{/if}
-      {#if godWishVisible(actions)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openWish)}>{t('god.float.wish')}</button>{/if}
+      {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
     </div>
   {/if}
+  {#if !captureMode}
   <button
     type="button"
     class="bubble"
@@ -312,14 +411,15 @@
     onpointercancel={onUp}
     oncontextmenu={onBubbleContextMenu}
   >{t('god.float.toggle')}</button>
+  {/if}
 </div>
 
-{#if wish}
-  <WishSheet {page} shot={wish.shot} onClose={() => (wish = null)} />
+{#if listOpen && !draft && !captureMode && !capturing}
+  <WishList onClose={closeList} onMakeWish={openWish} />
 {/if}
 
-{#if wishList}
-  <WishList onClose={() => (wishList = false)} />
+{#if draft && !captureMode && !capturing}
+  <WishSheet {page} {draft} onDraft={(next) => (draft = next)} onAddImage={addWishImage} onClose={closeWish} />
 {/if}
 
 
@@ -355,13 +455,13 @@
 <style>
   .god-float {
     position: absolute;
-    z-index: 12;
+    z-index: 200;
     transform: translate(-50%, -50%);
     /* Size to the bubble so opening the menu does not shift the icon under the finger. */
     width: 64px;
     height: 64px;
   }
-  .god-float.capturing { visibility: hidden; }
+  .god-float.capturing, .god-float.requesting { visibility: hidden; pointer-events: none; }
   .bubble {
     width: 64px;
     height: 64px;
@@ -375,6 +475,14 @@
     touch-action: none;
     overscroll-behavior: none;
     cursor: grab;
+  }
+  .bubble.capture {
+    width: auto;
+    min-width: 64px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
   }
   .menu {
     position: absolute;
