@@ -341,6 +341,18 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .icon svg { display: block; }
 .hud .spacer { width: 40px; flex: none; }
 
+/* When the dock is open, pin HUD and captions to the contained portrait stage. */
+.phone:has([data-testid="dock-shell"]) .hud {
+  left: calc(var(--dock-w, 0px) + 10px);
+  right: calc(var(--dock-right, 0px) + 10px);
+}
+.phone:has([data-testid="dock-shell"]) .flow-sub,
+.phone:has([data-testid="dock-shell"]) .toast {
+  left: calc(var(--dock-w, 0px) + (100% - var(--dock-w, 0px) - var(--dock-right, 0px)) / 2);
+  transform: translateX(-50%);
+  max-width: min(var(--dock-stage, 78%), 460px);
+}
+
 .back, .case, .hud-icon {
   position: absolute;
   z-index: 7;
