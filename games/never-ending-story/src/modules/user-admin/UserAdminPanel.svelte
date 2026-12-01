@@ -3,10 +3,11 @@
   import { ApiError, fmtDate, fmtTime, god, short } from '../god/api';
   import { PLAYER_FILTERS, type PlayerFilter } from './playerQuery';
   import { relAge } from '../../lib/relTime';
+  import PoliciesPage from './PoliciesPage.svelte';
 
   type Row = Record<string, any>;
   type RoleName = 'player' | 'god' | 'super_god';
-  type Section = 'players' | 'line' | 'accounts' | 'roles';
+  type Section = 'players' | 'line' | 'accounts' | 'roles' | 'policies';
 
   let {
     section,
@@ -66,6 +67,7 @@
       } else if (section === 'line') data = await god<Row>('line');
       else if (section === 'accounts') data = await god<Row>('service-accounts');
       else if (section === 'roles') data = await god<Row>('roles/audit?limit=100');
+      else if (section === 'policies') { /* PoliciesPage loads this */ }
     } catch (e) { loadError = errText(e); }
   }
 
@@ -342,6 +344,8 @@
             {/each}
           </tbody>
         </table>
+{:else if section === 'policies'}
+  <PoliciesPage {wide} {onFlash} {onAuthError} />
 {:else if !loadError}
         <p class="center">{t('god.loading')}</p>
 {/if}

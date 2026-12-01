@@ -1,5 +1,19 @@
 import { atLeast, checkRoleChange, normalizeRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
+import { ACTION_GROUPS, POLICY_ACTIONS, effectiveMatrix } from '../../lib/policies';
+import {
+  canFor,
+  createPolicy,
+  createPolicyRole,
+  deletePolicy,
+  listPolicies,
+  listPolicyAudit,
+  listPolicyRoles,
+  publicPolicy,
+  setPolicyEnabled,
+  updatePolicy,
+  type PolicyInput,
+} from '../../lib/policyStore';
 import { playerFilterSql, playerPageParams } from './playerQuery';
 import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
 export { isServiceToken, serviceByToken, type ServiceScope };
@@ -180,12 +194,86 @@ async function serviceAccountsApi(req: Request, env: UserAdminEnv, path: string,
   return null;
 }
 
+
+async function unlessCan(env: UserAdminEnv, who: Principal, action: string): Promise<Response | null> {
+  return (await canFor(env.DB, who, action)) ? null : fail(403, 'forbidden');
+}
+
+const POLICY_ID_RE = /^pol_[A-Za-z0-9_-]{2,40}$/;
+
+async function policiesApi(req: Request, env: UserAdminEnv, path: string, who: Principal): Promise<Response | null> {
+  if (!(path === '/policies' || path.startsWith('/policies/') || path === '/policy-roles')) return null;
+  const blocked = await unlessCan(env, who, 'rbac:manage');
+  if (blocked) return blocked;
+  const actorId = actorOf(who);
+  if (path === '/policies' && req.method === 'GET') {
+    const policies = await listPolicies(env.DB);
+    const roles = await listPolicyRoles(env.DB);
+    return json({
+      ok: true,
+      policies: policies.map(publicPolicy),
+      catalog: POLICY_ACTIONS,
+      groups: ACTION_GROUPS,
+      roles,
+      matrix: effectiveMatrix(policies, roles.map((r) => r.id)),
+    });
+  }
+  if (path === '/policies' && req.method === 'POST') {
+    let input: PolicyInput = {};
+    try { input = (await req.json()) as PolicyInput; } catch { return fail(400, 'bad-json'); }
+    const out = await createPolicy(env.DB, input, actorId, who.via);
+    if (!out.ok) return fail(400, out.error);
+    return json({ ok: true, policy: publicPolicy(out.policy) }, 201);
+  }
+  if (path === '/policy-roles' && req.method === 'POST') {
+    let input: { id?: unknown; name?: unknown } = {};
+    try { input = (await req.json()) as { id?: unknown; name?: unknown }; } catch { return fail(400, 'bad-json'); }
+    const out = await createPolicyRole(env.DB, input);
+    if (!out.ok) return fail(out.status ?? 400, out.error);
+    return json({ ok: true, role: out.role }, 201);
+  }
+  if (path === '/policies/audit' && req.method === 'GET') {
+    const url = new URL(req.url);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
+    const page = Math.max(1, Number(url.searchParams.get('page') ?? 1) || 1);
+    const { rows, total } = await listPolicyAudit(env.DB, limit, (page - 1) * limit);
+    return json({ ok: true, audit: rows, total, page, pageSize: limit });
+  }
+  const one = /^\/policies\/(pol_[A-Za-z0-9_-]{2,40})$/.exec(path);
+  const verb = /^\/policies\/(pol_[A-Za-z0-9_-]{2,40})\/(disable|enable)$/.exec(path);
+  if (verb && req.method === 'POST') {
+    if (!POLICY_ID_RE.test(verb[1])) return fail(400, 'bad-id');
+    const out = await setPolicyEnabled(env.DB, verb[1], verb[2] === 'enable', actorId, who.via);
+    if (!out.ok) return fail(out.status ?? 400, out.error);
+    return json({ ok: true, policy: publicPolicy(out.policy) });
+  }
+  if (one && req.method === 'PUT') {
+    if (!POLICY_ID_RE.test(one[1])) return fail(400, 'bad-id');
+    let input: PolicyInput = {};
+    try { input = (await req.json()) as PolicyInput; } catch { return fail(400, 'bad-json'); }
+    const out = await updatePolicy(env.DB, one[1], input, actorId, who.via);
+    if (!out.ok) return fail(out.status ?? 400, out.error);
+    return json({ ok: true, policy: publicPolicy(out.policy) });
+  }
+  if (one && req.method === 'DELETE') {
+    if (!POLICY_ID_RE.test(one[1])) return fail(400, 'bad-id');
+    const out = await deletePolicy(env.DB, one[1], actorId, who.via);
+    if (!out.ok) return fail(out.status ?? 400, out.error);
+    return json({ ok: true });
+  }
+  return path.startsWith('/policies') || path === '/policy-roles' ? fail(404, 'no-such-endpoint') : null;
+}
+
 /** Returns a Response for User Management routes, or null so the God shell can try the next handler. */
 export async function userAdminApi(req: Request, env: UserAdminEnv, path: string, who: Principal): Promise<Response | null> {
+  const policies = await policiesApi(req, env, path, who);
+  if (policies) return policies;
   let rolePath = /^\/players\/([^/]+)\/role$/.exec(path);
   if (rolePath && req.method === 'POST') {
     const id = decodeURIComponent(rolePath[1]);
     if (!ID_RE.test(id)) return fail(400, 'bad-id');
+    const blocked = await unlessCan(env, who, 'users:set_role');
+    if (blocked) return blocked;
     return setRole(req, env, who, id);
   }
   if (path === '/bootstrap-super' && req.method === 'POST') {
@@ -193,22 +281,38 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
     return setRole(req, env, who, who.playerId, { role: 'super_god' });
   }
   if (path === '/roles/audit' && req.method === 'GET') {
-    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    const blocked = await unlessCan(env, who, 'audit:read');
+    if (blocked) return blocked;
     return listRoleAudit(env, new URL(req.url));
   }
   if (path === '/service-accounts' || path.startsWith('/service-accounts/')) {
-    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    const blocked = await unlessCan(env, who, 'accounts:manage');
+    if (blocked) return blocked;
     const sa = await serviceAccountsApi(req, env, path, who);
     if (sa) return sa;
   }
-  if (path === '/players' && req.method === 'GET') return playerList(env, new URL(req.url));
-  if (path === '/line' && req.method === 'GET') return json({ ok: true, ...(await godLineOverview({ DB: env.DB as unknown as LineDb })) });
+  if (path === '/players' && req.method === 'GET') {
+    const blocked = await unlessCan(env, who, 'users:read');
+    if (blocked) return blocked;
+    return playerList(env, new URL(req.url));
+  }
+  if (path === '/line' && req.method === 'GET') {
+    const blocked = await unlessCan(env, who, 'users:read');
+    if (blocked) return blocked;
+    return json({ ok: true, ...(await godLineOverview({ DB: env.DB as unknown as LineDb })) });
+  }
   const m = /^\/players\/([^/]+)$/.exec(path);
   if (m) {
     const id = decodeURIComponent(m[1]);
     if (!ID_RE.test(id)) return fail(400, 'bad-id');
-    if (req.method === 'GET') return playerDetail(env, id);
+    if (req.method === 'GET') {
+      const blocked = await unlessCan(env, who, 'users:read');
+      if (blocked) return blocked;
+      return playerDetail(env, id);
+    }
     if (req.method === 'PATCH') {
+      const blocked = await unlessCan(env, who, 'users:rename');
+      if (blocked) return blocked;
       let nick = '';
       try { nick = String(((await req.json()) as { nickname?: unknown }).nickname ?? ''); } catch { /* empty */ }
       nick = nick.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24);
@@ -218,6 +322,8 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
       return json({ ok: true, nickname: nick });
     }
     if (req.method === 'DELETE') {
+      const blocked = await unlessCan(env, who, 'users:delete');
+      if (blocked) return blocked;
       const res = await env.DB.batch(['runs', 'player_state', 'player_events', 'player_home', 'players'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE playerId=?`).bind(id)));
       return json({ ok: true, deleted: res.map((r) => r.meta.changes) });
     }

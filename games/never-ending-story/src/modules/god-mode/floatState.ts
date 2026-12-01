@@ -39,14 +39,26 @@ export function saveFloatPrefs(write: (key: string, value: string) => void, pref
   write(GOD_FLOAT_KEY, JSON.stringify(next));
 }
 
-/** The «Admin» entry opens /never/god. A god or super_god player can enter with their account; the password is only a fallback. */
-export function godAdminLinkVisible(role: string | null): boolean {
-  return role === 'god' || role === 'super_god';
+export function hasAction(actions: readonly string[] | null | undefined, action: string): boolean {
+  return !!actions?.includes(action);
 }
 
-/** Wish is for a god or super_god player, and for the admin password session (which acts as super_god). */
-export function godWishVisible(role: string | null): boolean {
-  return role === 'god' || role === 'super_god';
+/** The «Admin» entry opens /never/god when the caller has `admin:access`. */
+export function godAdminLinkVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'admin:access');
+}
+
+/** Wish list uses `wishes:read`; the create entry uses `wishes:create`. */
+export function godWishListVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'wishes:read');
+}
+export function godWishVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'wishes:create');
+}
+
+/** Inspect the current scene when the caller has `inspect:use`. */
+export function godInspectVisible(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'inspect:use');
 }
 
 /** Settings shows the GOD control only while this device has God access: an admin session, or a god / super_god player. */

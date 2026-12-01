@@ -1,0 +1,372 @@
+/**
+ * D1 load/save for rbac_policies, idempotent table+seed heal, audit, and a ~15s in-memory cache.
+ * Migration 013 creates the tables; 012 is reserved for books. Safe if the Worker deploys before the SQL.
+ */
+
+import type { Principal } from './roles';
+import {
+  GOD_SEED_ACTIONS,
+  POLICY_ACTIONS,
+  actionsFor as actionsFromPolicies,
+  can as canWithPolicies,
+  parseActions,
+  parseSubjects,
+  validateCondition,
+  type Policy,
+  type PolicyAction,
+  type PolicyCondition,
+  type PolicyEffect,
+  type PolicyResource,
+  type PolicySubject,
+} from './policies';
+
+interface Stmt {
+  bind(...args: unknown[]): Stmt;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<{ meta: { changes?: number } }>;
+}
+export interface PolicyDb {
+  prepare(query: string): Stmt;
+}
+
+export const SEED_POLICIES_META = 'seed_policies_v1';
+export const POLICY_CACHE_MS = 15_000;
+
+export const POLICY_TABLES_SQL = [
+  `CREATE TABLE IF NOT EXISTS rbac_roles (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  builtin    INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS rbac_policies (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  effect      TEXT NOT NULL,
+  subjects    TEXT NOT NULL,
+  actions     TEXT NOT NULL,
+  conditions  TEXT NOT NULL DEFAULT 'null',
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  updated_by  TEXT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS rbac_policy_audit (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  at          INTEGER NOT NULL,
+  policy_id   TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  actor_id    TEXT NOT NULL,
+  via         TEXT NOT NULL,
+  before_json TEXT,
+  after_json  TEXT
+)`,
+  'CREATE INDEX IF NOT EXISTS rbac_policy_audit_at ON rbac_policy_audit (at DESC, id DESC)',
+];
+
+const BUILTIN_ROLES: { id: string; name: string }[] = [
+  { id: 'player', name: 'Player' },
+  { id: 'god', name: 'God' },
+  { id: 'super_god', name: 'Super God' },
+];
+
+export type PolicyRole = { id: string; name: string; builtin: boolean };
+
+type Cache = { at: number; policies: Policy[]; roles: PolicyRole[] };
+// Keyed by the D1 binding so tests that share one isolate across many stand-in DBs stay isolated.
+const caches = new WeakMap<object, Cache>();
+
+export function invalidatePolicyCache(db?: PolicyDb): void {
+  if (db) caches.delete(db as object);
+  else {
+    // ponytail: no global clear without a db; tests pass the db they used.
+  }
+}
+
+function cacheOf(db: PolicyDb): Cache | undefined {
+  return caches.get(db as object);
+}
+function setCache(db: PolicyDb, next: Cache): void {
+  caches.set(db as object, next);
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export async function ensurePolicyTables(db: PolicyDb, nowMs: number = Date.now()): Promise<void> {
+  for (const sql of POLICY_TABLES_SQL) await db.prepare(sql).run();
+  for (const role of BUILTIN_ROLES) {
+    await db.prepare('INSERT OR IGNORE INTO rbac_roles (id, name, builtin, created_at) VALUES (?,?,?,?)')
+      .bind(role.id, role.name, 1, 0).run();
+  }
+  const meta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_META).first<{ value: string }>();
+  if (meta?.value === '1') return;
+  await seedDefaultPolicies(db, nowMs);
+  try {
+    await db.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
+      .bind(SEED_POLICIES_META, '1', nowMs).run();
+  } catch (e) {
+    // Fresh DBs always have god_meta (ensureTables in godApi). If not, skip the flag; next call will no-op after unique policy ids exist.
+    if (!/no such table/i.test(message(e))) throw e;
+  }
+  invalidatePolicyCache(db);
+}
+
+async function seedDefaultPolicies(db: PolicyDb, nowMs: number): Promise<void> {
+  const existing = await db.prepare('SELECT id FROM rbac_policies WHERE id=?').bind('pol_seed_god_pet').first();
+  if (existing) return;
+  const pet: Policy = {
+    id: 'pol_seed_god_pet',
+    name: 'GOD Pet',
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'god' }, { type: 'role', id: 'super_god' }],
+    actions: ['god_pet:use'],
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  };
+  const admin: Policy = {
+    id: 'pol_seed_god_admin',
+    name: 'God admin',
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'god' }],
+    actions: GOD_SEED_ACTIONS,
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  };
+  for (const p of [pet, admin]) {
+    await db.prepare('INSERT OR IGNORE INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
+    await writePolicyAudit(db, { at: nowMs, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
+  }
+}
+
+function rowToPolicy(row: Record<string, unknown>): Policy | null {
+  const subjects = parseSubjects(row.subjects);
+  const actions = (() => {
+    let raw = row.actions;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch { return null; }
+    }
+    if (!Array.isArray(raw)) return null;
+    const out: PolicyAction[] = [];
+    for (const item of raw) {
+      if (typeof item === 'string' && (POLICY_ACTIONS as readonly string[]).includes(item) && !out.includes(item as PolicyAction)) out.push(item as PolicyAction);
+    }
+    return out.length ? out : null;
+  })();
+  const cond = validateCondition(row.conditions);
+  if (!subjects || !actions || !cond.ok) return null;
+  if (row.effect !== 'allow' && row.effect !== 'deny') return null;
+  if (typeof row.id !== 'string' || typeof row.name !== 'string') return null;
+  return {
+    id: row.id,
+    name: row.name,
+    effect: row.effect,
+    subjects,
+    actions,
+    conditions: cond.condition,
+    enabled: Number(row.enabled) === 1,
+    created_at: Number(row.created_at) || 0,
+    updated_at: Number(row.updated_at) || 0,
+    updated_by: String(row.updated_by ?? ''),
+  };
+}
+
+async function readAllPolicies(db: PolicyDb): Promise<Policy[]> {
+  const { results } = await db.prepare('SELECT id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by FROM rbac_policies').all();
+  return (results ?? []).map((r) => rowToPolicy(r)).filter((p): p is Policy => !!p);
+}
+
+async function readAllRoles(db: PolicyDb): Promise<PolicyRole[]> {
+  const { results } = await db.prepare('SELECT id, name, builtin FROM rbac_roles ORDER BY builtin DESC, id').all<{ id: string; name: string; builtin: number }>();
+  const rows = results ?? [];
+  if (!rows.length) return BUILTIN_ROLES.map((r) => ({ ...r, builtin: true }));
+  return rows.map((r) => ({ id: r.id, name: r.name, builtin: Number(r.builtin) === 1 }));
+}
+
+async function loadCache(db: PolicyDb, nowMs: number): Promise<Cache> {
+  const hit = cacheOf(db);
+  if (hit && nowMs - hit.at < POLICY_CACHE_MS) return hit;
+  const [policies, roles] = await Promise.all([readAllPolicies(db), readAllRoles(db)]);
+  const next = { at: nowMs, policies, roles };
+  setCache(db, next);
+  return next;
+}
+
+export async function listPolicies(db: PolicyDb, nowMs: number = Date.now()): Promise<Policy[]> {
+  return (await loadCache(db, nowMs)).policies;
+}
+
+export async function listPolicyRoles(db: PolicyDb, nowMs: number = Date.now()): Promise<PolicyRole[]> {
+  return (await loadCache(db, nowMs)).roles;
+}
+
+export async function canFor(db: PolicyDb, principal: Principal, action: string, resource: PolicyResource = null, nowMs: number = Date.now()): Promise<boolean> {
+  const { policies } = await loadCache(db, nowMs);
+  return canWithPolicies(principal, action, resource, policies, nowMs);
+}
+
+export async function actionsFor(db: PolicyDb, principal: Principal, nowMs: number = Date.now()): Promise<PolicyAction[]> {
+  const { policies } = await loadCache(db, nowMs);
+  return actionsFromPolicies(principal, policies, nowMs);
+}
+
+export type PolicyAuditAction = 'create' | 'update' | 'disable' | 'enable' | 'delete' | 'seed';
+
+export async function writePolicyAudit(db: PolicyDb, row: {
+  at: number;
+  policyId: string;
+  action: PolicyAuditAction;
+  actorId: string;
+  via: string;
+  before: Policy | null;
+  after: Policy | null;
+}): Promise<void> {
+  await db.prepare('INSERT INTO rbac_policy_audit (at, policy_id, action, actor_id, via, before_json, after_json) VALUES (?,?,?,?,?,?,?)')
+    .bind(row.at, row.policyId, row.action, row.actorId, row.via, row.before ? JSON.stringify(publicPolicy(row.before)) : null, row.after ? JSON.stringify(publicPolicy(row.after)) : null).run();
+}
+
+/** Public policy JSON: never includes tokens or secrets (policies do not store them). */
+export function publicPolicy(p: Policy): Record<string, unknown> {
+  return {
+    id: p.id,
+    name: p.name,
+    effect: p.effect,
+    subjects: p.subjects,
+    actions: p.actions,
+    conditions: p.conditions,
+    enabled: p.enabled,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+    updated_by: p.updated_by,
+  };
+}
+
+export type PolicyInput = {
+  name?: unknown;
+  effect?: unknown;
+  subjects?: unknown;
+  actions?: unknown;
+  conditions?: unknown;
+  enabled?: unknown;
+};
+
+export function validatePolicyInput(input: PolicyInput): { ok: true; name: string; effect: PolicyEffect; subjects: PolicySubject[]; actions: PolicyAction[]; conditions: PolicyCondition | null; enabled: boolean } | { ok: false; error: string } {
+  const name = typeof input.name === 'string' ? input.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) : '';
+  if (!name) return { ok: false, error: 'bad-name' };
+  if (input.effect !== 'allow' && input.effect !== 'deny') return { ok: false, error: 'bad-effect' };
+  const subjects = parseSubjects(input.subjects);
+  if (!subjects) return { ok: false, error: 'bad-subjects' };
+  const actions = parseActions(input.actions);
+  if (!actions) return { ok: false, error: 'bad-actions' };
+  const cond = validateCondition(input.conditions);
+  if (!cond.ok) return { ok: false, error: cond.error };
+  const enabled = input.enabled === false || input.enabled === 0 || input.enabled === '0' ? false : true;
+  return { ok: true, name, effect: input.effect, subjects, actions, conditions: cond.condition, enabled };
+}
+
+function newPolicyId(): string {
+  const bytes = new Uint8Array(9);
+  crypto.getRandomValues(bytes);
+  return 'pol_' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function createPolicy(db: PolicyDb, input: PolicyInput, actorId: string, via: string, nowMs: number = Date.now()): Promise<{ ok: true; policy: Policy } | { ok: false; error: string }> {
+  const parsed = validatePolicyInput(input);
+  if (!parsed.ok) return parsed;
+  const policy: Policy = {
+    id: newPolicyId(),
+    name: parsed.name,
+    effect: parsed.effect,
+    subjects: parsed.subjects,
+    actions: parsed.actions,
+    conditions: parsed.conditions,
+    enabled: parsed.enabled,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: actorId,
+  };
+  await db.prepare('INSERT INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(policy.id, policy.name, policy.effect, JSON.stringify(policy.subjects), JSON.stringify(policy.actions), JSON.stringify(policy.conditions), policy.enabled ? 1 : 0, policy.created_at, policy.updated_at, policy.updated_by).run();
+  await writePolicyAudit(db, { at: nowMs, policyId: policy.id, action: 'create', actorId, via, before: null, after: policy });
+  invalidatePolicyCache(db);
+  return { ok: true, policy };
+}
+
+export async function updatePolicy(db: PolicyDb, id: string, input: PolicyInput, actorId: string, via: string, nowMs: number = Date.now()): Promise<{ ok: true; policy: Policy } | { ok: false; error: string; status?: number }> {
+  const current = await getPolicy(db, id);
+  if (!current) return { ok: false, error: 'not-found', status: 404 };
+  const parsed = validatePolicyInput({
+    name: input.name ?? current.name,
+    effect: input.effect ?? current.effect,
+    subjects: input.subjects ?? current.subjects,
+    actions: input.actions ?? current.actions,
+    conditions: input.conditions === undefined ? current.conditions : input.conditions,
+    enabled: input.enabled === undefined ? current.enabled : input.enabled,
+  });
+  if (!parsed.ok) return parsed;
+  const policy: Policy = {
+    ...current,
+    name: parsed.name,
+    effect: parsed.effect,
+    subjects: parsed.subjects,
+    actions: parsed.actions,
+    conditions: parsed.conditions,
+    enabled: parsed.enabled,
+    updated_at: nowMs,
+    updated_by: actorId,
+  };
+  await db.prepare('UPDATE rbac_policies SET name=?, effect=?, subjects=?, actions=?, conditions=?, enabled=?, updated_at=?, updated_by=? WHERE id=?')
+    .bind(policy.name, policy.effect, JSON.stringify(policy.subjects), JSON.stringify(policy.actions), JSON.stringify(policy.conditions), policy.enabled ? 1 : 0, policy.updated_at, policy.updated_by, id).run();
+  const action = current.enabled !== policy.enabled ? (policy.enabled ? 'enable' : 'disable') : 'update';
+  await writePolicyAudit(db, { at: nowMs, policyId: id, action, actorId, via, before: current, after: policy });
+  invalidatePolicyCache(db);
+  return { ok: true, policy };
+}
+
+export async function setPolicyEnabled(db: PolicyDb, id: string, enabled: boolean, actorId: string, via: string, nowMs: number = Date.now()): Promise<{ ok: true; policy: Policy } | { ok: false; error: string; status?: number }> {
+  const current = await getPolicy(db, id);
+  if (!current) return { ok: false, error: 'not-found', status: 404 };
+  if (current.enabled === enabled) return { ok: true, policy: current };
+  return updatePolicy(db, id, { ...current, enabled }, actorId, via, nowMs);
+}
+
+export async function deletePolicy(db: PolicyDb, id: string, actorId: string, via: string, nowMs: number = Date.now()): Promise<{ ok: true } | { ok: false; error: string; status?: number }> {
+  const current = await getPolicy(db, id);
+  if (!current) return { ok: false, error: 'not-found', status: 404 };
+  await db.prepare('DELETE FROM rbac_policies WHERE id=?').bind(id).run();
+  await writePolicyAudit(db, { at: nowMs, policyId: id, action: 'delete', actorId, via, before: current, after: null });
+  invalidatePolicyCache(db);
+  return { ok: true };
+}
+
+export async function getPolicy(db: PolicyDb, id: string): Promise<Policy | null> {
+  const row = await db.prepare('SELECT id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by FROM rbac_policies WHERE id=?').bind(id).first();
+  return row ? rowToPolicy(row) : null;
+}
+
+const ROLE_ID_RE = /^[a-z][a-z0-9_]{1,31}$/;
+
+export async function createPolicyRole(db: PolicyDb, input: { id?: unknown; name?: unknown }, nowMs: number = Date.now()): Promise<{ ok: true; role: PolicyRole } | { ok: false; error: string; status?: number }> {
+  const id = typeof input.id === 'string' ? input.id.trim() : '';
+  const name = typeof input.name === 'string' ? input.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) : '';
+  if (!ROLE_ID_RE.test(id)) return { ok: false, error: 'bad-role-id' };
+  if (!name) return { ok: false, error: 'bad-name' };
+  const exists = await db.prepare('SELECT id FROM rbac_roles WHERE id=?').bind(id).first();
+  if (exists) return { ok: false, error: 'role-exists', status: 409 };
+  await db.prepare('INSERT INTO rbac_roles (id, name, builtin, created_at) VALUES (?,?,?,?)').bind(id, name, 0, nowMs).run();
+  invalidatePolicyCache(db);
+  return { ok: true, role: { id, name, builtin: false } };
+}
+
+export async function listPolicyAudit(db: PolicyDb, limit = 50, offset = 0): Promise<{ rows: unknown[]; total: number }> {
+  const total = Number((await db.prepare('SELECT count(*) AS n FROM rbac_policy_audit').first<{ n: number }>())?.n ?? 0);
+  const { results } = await db.prepare('SELECT id, at, policy_id, action, actor_id, via, before_json, after_json FROM rbac_policy_audit ORDER BY at DESC, id DESC LIMIT ? OFFSET ?').bind(limit, offset).all();
+  return { rows: results ?? [], total };
+}

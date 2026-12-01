@@ -8,7 +8,7 @@
   import WishList from './WishList.svelte';
   import WishSheet from './WishSheet.svelte';
   import type { Role } from '../../lib/roles';
-  import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
+  import { floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
 
   let {
@@ -16,12 +16,15 @@
     prefs,
     onPrefs,
     role = 'super_god',
+    actions = null as string[] | null,
   }: {
     page: InspectPage;
     prefs: FloatPrefs;
     onPrefs: (next: FloatPrefs) => void;
-    /** Server-confirmed role. A god player gets Inspect and Wish; Admin is only for a super god / admin session. */
+    /** Server-confirmed role. Kept for labels; menu items gate on `actions`. */
     role?: Role | null;
+    /** Actions from GET /api/god/me. Menu entries hide when a listed action is missing. */
+    actions?: string[] | null;
   } = $props();
 
   let menu = $state(false);
@@ -289,10 +292,10 @@
         ? `left:${menuBox.left}px;top:${menuBox.top}px;${menuBox.maxHeight != null ? `max-height:${menuBox.maxHeight}px;overflow-y:auto;` : ''}`
         : ''}
     >
-      {#if godAdminLinkVisible(role)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
-      <button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>
-      {#if godWishVisible(role)}<button type="button" data-testid="god-float-wishes" onpointerdown={onMenuPointerDown} onclick={choose(openWishList)}>{t('god.float.wishList')}</button>{/if}
-      {#if godWishVisible(role)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openWish)}>{t('god.float.wish')}</button>{/if}
+      {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
+      {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
+      {#if godWishListVisible(actions)}<button type="button" data-testid="god-float-wishes" onpointerdown={onMenuPointerDown} onclick={choose(openWishList)}>{t('god.float.wishList')}</button>{/if}
+      {#if godWishVisible(actions)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openWish)}>{t('god.float.wish')}</button>{/if}
     </div>
   {/if}
   <button

@@ -50,7 +50,7 @@
     GodLogin,
     godButtonVisible,
     godFloatVisible,
-    godAccessRole,
+    godAccess,
     loadFloatPrefs,
     saveFloatPrefs,
     type FloatPrefs,
@@ -102,6 +102,7 @@
   }
   /** This device's God access, asked of the server: super_god (admin session), god / super_god player, or null. */
   let godRole = $state<Role | null>(null);
+  let godActions = $state<string[]>([]);
   const godReady = $derived(godRole !== null);
   let showGodLogin = $state(false);
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
@@ -409,14 +410,19 @@
     setFloat({ ...floatPrefs, on: !floatPrefs.on });
   }
 
-  function showGodBubble(role: Role): void {
-    godRole = role;
+  function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
+    godRole = access?.role ?? null;
+    godActions = access?.actions ?? [];
+  }
+
+  function showGodBubble(access: { role: Role; actions: string[] }): void {
+    applyGodAccess(access);
     setFloat({ ...floatPrefs, on: true });
   }
 
   async function onVersionUnlock(): Promise<void> {
-    const role = await godAccessRole();
-    if (role) showGodBubble(role);
+    const access = await godAccess();
+    if (access) showGodBubble(access);
     else showGodLogin = true;
   }
 
@@ -425,7 +431,7 @@
       overlay = null;
       return;
     }
-    godRole = await godAccessRole();
+    applyGodAccess(await godAccess());
     overlay = 'settings';
   }
 
@@ -462,8 +468,8 @@
 
   onMount(() => {
     const ac = new AbortController();
-    void godAccessRole().then((role) => {
-      if (!ac.signal.aborted) godRole = role;
+    void godAccess().then((access) => {
+      if (!ac.signal.aborted) applyGodAccess(access);
     });
     loadPlayerRoom()
       .then((loaded) => {
@@ -531,7 +537,7 @@
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
   {#if showGodLogin}
-    <GodLogin onSuccess={() => { showGodLogin = false; showGodBubble('super_god'); }} onClose={() => (showGodLogin = false)} />
+    <GodLogin onSuccess={() => { showGodLogin = false; void godAccess().then((access) => showGodBubble(access ?? { role: 'super_god', actions: [] })); }} onClose={() => (showGodLogin = false)} />
   {/if}
   {#if browsing}
     <AssetBrowser />
@@ -849,7 +855,7 @@
     {/if}
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on) && !editing && !browsing && overlay !== 'settings'}
-    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} />
+    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />
   {/if}
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />

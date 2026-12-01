@@ -2,8 +2,8 @@
   "id": "god",
   "name": "God admin",
   "kind": "admin",
-  "version": "2.11.0",
-  "description": "Admin console at /never/god and /never/api/god. Password session, Wish inbox, games, events, share referral tree, and the module registry. User Management (players, LINE, roles, system accounts) lives in the user-admin module.",
+  "version": "2.12.0",
+  "description": "Admin console at /never/god and /never/api/god. Password session, Wish inbox, games, events, share referral tree, and the module registry. Access is gated by can(principal, action). User Management and the policy editor live in the user-admin module.",
   "entry": "src/modules/god/index.ts",
   "publicEntries": [
     "src/modules/god/index.ts",
@@ -16,7 +16,7 @@
     "character": "^1.0.0",
     "cutscene": "^1.0.0",
     "share": "^1.0.0",
-    "user-admin": "^1.0.0"
+    "user-admin": "^1.1.0"
   },
   "gdd": "src/modules/god/GDD.md"
 }

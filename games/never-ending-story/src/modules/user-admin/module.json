@@ -2,8 +2,8 @@
   "id": "user-admin",
   "name": "User Management",
   "kind": "admin",
-  "version": "1.0.0",
-  "description": "God admin User Management: players, LINE links, role changes, system accounts, and the role audit. Pages and APIs live here; the God shell at /never/god keeps the same hash routes.",
+  "version": "1.1.0",
+  "description": "God admin User Management: players, LINE links, role changes, system accounts, the role audit, and the PBAC policy editor.",
   "entry": "src/modules/user-admin/index.ts",
   "publicEntries": [
     "src/modules/user-admin/index.ts",

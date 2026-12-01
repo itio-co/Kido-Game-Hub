@@ -3,7 +3,7 @@
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
   import { appStorage } from '../../lib/deployment';
   import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, short } from './api';
-  import { atLeast, type Role } from '../../lib/roles';
+  import { type Role } from '../../lib/roles';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
@@ -26,8 +26,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts' | 'roles';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts', 'roles'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -38,7 +38,7 @@
   let accountBusy = $state(false);
   /** After a token-session logout, do not auto-enter again until the player asks. */
   let skipAutoEnter = $state(false);
-  type Session = { role: Role; via: 'password' | 'token'; playerId: string | null; bootstrapEligible: boolean };
+  type Session = { role: Role; via: 'password' | 'token'; playerId: string | null; bootstrapEligible: boolean; actions: string[] };
   let session = $state<Session | null>(null);
   // Path deep links (/never/god/games/stirfry) map onto the hash router.
   // A snapshot link stays on its path so it can open without a God session.
@@ -63,11 +63,11 @@
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies'] },
   ];
   /** Phone bottom tabs; every other section is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -89,8 +89,23 @@
   };
 
   const parts = $derived(route.replace(/^#\/?/, '').split('/'));
-  const canManageRoles = $derived(!!session && atLeast(session.role, 'super_god'));
-  const navSections = $derived<Section[]>(canManageRoles ? ALL_SECTIONS : ALL_SECTIONS.filter((sec) => sec !== 'roles' && sec !== 'accounts'));
+  const SECTION_ACTION: Record<Section, string> = {
+    dashboard: 'dashboard:read',
+    players: 'users:read',
+    line: 'users:read',
+    games: 'games:read',
+    events: 'events:read',
+    modules: 'modules:read',
+    snapshots: 'snapshots:read',
+    shares: 'shares:read',
+    wishes: 'wishes:read',
+    accounts: 'accounts:manage',
+    roles: 'audit:read',
+    policies: 'rbac:manage',
+  };
+  const can = (action: string) => !!session?.actions.includes(action);
+  const canManageRoles = $derived(can('users:set_role'));
+  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -142,18 +157,20 @@
 
   function readSession(data: Record<string, unknown>): Session {
     const role = data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
+    const actions = Array.isArray(data.actions) ? data.actions.filter((a): a is string => typeof a === 'string') : [];
     return {
       role,
       via: data.via === 'token' ? 'token' : 'password',
       playerId: typeof data.playerId === 'string' ? data.playerId : null,
       bootstrapEligible: data.bootstrapEligible === true,
+      actions,
     };
   }
 
   async function enterWithMe(): Promise<boolean> {
     const me = await god<Record<string, unknown>>('me');
     const next = readSession(me);
-    if (!atLeast(next.role, 'god')) return false;
+    if (!next.actions.includes('admin:access')) return false;
     session = next;
     authed = true;
     skipAutoEnter = false;
@@ -232,7 +249,7 @@
         data = await god<Row>('dashboard');
         if (typeof data.unreadWishes === 'number') unreadWishes = data.unreadWishes;
       }
-      else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles') { /* UserAdminPanel loads these */ }
+      else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies') { /* UserAdminPanel loads these */ }
       else if (subId) { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
@@ -431,7 +448,7 @@
           </section>
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
-      {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles'}
+      {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies'}
         <UserAdminPanel {section} {playerId} {wide} {canManageRoles} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}

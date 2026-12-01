@@ -287,7 +287,7 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
-  // God Mode wish: the in-game sheet posts here. godApi enforces requireRole(..., 'god').
+  // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
     const out = await lineApi(req, env, path);

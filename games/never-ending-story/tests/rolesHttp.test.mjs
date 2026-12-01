@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { rolldown } from 'rolldown';
+import { makePolicyState, withPolicySql } from './fixtures/policyDb.mjs';
 
 const bundle = await rolldown({ input: 'worker/index.ts' });
 const { output } = await bundle.generate({ format: 'esm' });
@@ -21,7 +22,8 @@ function makeDb({ legacy = false } = {}) {
   const state = { columns: !legacy, alters: 0 };
   const needCols = () => { if (!state.columns) throw new Error('D1_ERROR: no such column: role'); };
   const roleOf = (p) => (state.columns ? p.role ?? 'player' : undefined);
-  function stmt(sql) {
+  const policy = makePolicyState();
+  function rawStmt(sql) {
     const s = sql.replace(/\s+/g, ' ').trim();
     let args = [];
     return {
@@ -131,7 +133,8 @@ function makeDb({ legacy = false } = {}) {
       },
     };
   }
-  return { players, audit, meta, state, db: { prepare: stmt, async batch() { return []; } }, roleOf };
+  const stmt = withPolicySql(policy, rawStmt);
+  return { players, audit, meta, state, policy, db: { prepare: stmt, async batch() { return []; } }, roleOf };
 }
 
 const kv = new Map();

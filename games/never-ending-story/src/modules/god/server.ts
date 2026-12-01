@@ -1,5 +1,6 @@
 import { normalizeAppBase } from '../../lib/deployment';
 import { atLeast, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role } from '../../lib/roles';
+import { actionsFor, canFor, ensurePolicyTables } from '../../lib/policyStore';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
@@ -11,11 +12,10 @@ import { readWorkerSecret } from '../../lib/workerSecret';
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
  * Token hashes are never selected or returned.
  * Roles (player < god < super_god, see src/lib/roles.ts): owned by NES in D1, not by kido-auth. The password session acts as
- * super_god; a player's bearer token acts as the role stored in `players.role`. `requireRole` is the one gate for every god-only
- * endpoint, here and in the Worker. A logged-in god or super_god can open /never/god without the password. The password stays as fallback.
- * A god can use the admin except granting/revoking roles and managing system accounts. Renames and dangerous deletes stay god-allowed
- * (the question of restricting them to super_god was never answered).
- * User Management routes (players, LINE, role audit, system accounts) are delegated to the user-admin module.
+ * super_god; a player's bearer token acts as the role stored in `players.role`. Feature gates use `can(principal, action)`
+ * (policies in D1). Super god and the password session always allow. A logged-in principal with `admin:access` can open /never/god
+ * without the password. The password stays as fallback. System-account tokens (`nessa_…`) keep their fixed scopes.
+ * User Management routes (players, LINE, role audit, system accounts, policies) are delegated to the user-admin module.
  */
 /** Structural D1/KV shapes so this module typechecks with the app tsconfig (no Workers types). */
 interface GodStatement {
@@ -122,6 +122,13 @@ export async function requireRole(req: Request, env: GodEnv, min: Role = 'god'):
   const who = await principalOf(req, env);
   if (!who) return fail(401, 'unauthorized');
   return atLeast(who.role, min) ? who : fail(403, 'forbidden');
+}
+
+export async function requirePolicy(req: Request, env: GodEnv, action: string, resource?: { owner?: string | null; room?: string | null } | null): Promise<Principal | Response> {
+  const who = await principalOf(req, env);
+  if (!who) return fail(401, 'unauthorized');
+  await ensurePolicyTables(env.DB);
+  return (await canFor(env.DB, who, action, resource ?? null)) ? who : fail(403, 'forbidden');
 }
 
 async function ensureTables(env: GodEnv): Promise<void> {
@@ -300,7 +307,7 @@ function snapStore(kv: GodKv): SnapshotStore {
 }
 
 
-/** Store a Wish. The caller already passed `requireRole(..., 'god')`. */
+/** Store a Wish. The caller already passed `requirePolicy(..., 'wishes:create')`. */
 async function postWish(req: Request, env: GodEnv, secret: string, who: Principal): Promise<Response> {
   const origin = new URL(req.url).origin;
   const appBase = normalizeAppBase(env.APP_BASE);
@@ -415,16 +422,21 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     if (!result.ok) return fail(result.error === 'bad-token' ? 401 : 410, result.error);
     return json({ ok: true, title: result.title, expiresAt: result.expiresAt, document: result.document });
   }
-  // Every endpoint below needs at least `god`. Role grant/revoke, the role audit, system accounts, and wish progress/released stay super_god (or a scoped system account).
-  const who = await requireRole(req, env, 'god');
-  if (who instanceof Response) return who;
+  await ensurePolicyTables(env.DB);
+  const who = await principalOf(req, env);
+  if (!who) return fail(401, 'unauthorized');
+  const deny = async (action: string) => (await canFor(env.DB, who, action)) ? null : fail(403, 'forbidden');
   if (path === '/me' && req.method === 'GET') {
+    const blocked = await deny('admin:access');
+    if (blocked) return blocked;
     const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
-    return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible });
+    return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions: await actionsFor(env.DB, who) });
   }
   const owned = await userAdminApi(req, env, path, who);
   if (owned) return owned;
   if (path === '/snapshots' && req.method === 'POST') {
+    const blocked = await deny('snapshots:write');
+    if (blocked) return blocked;
     let body: { ttl?: unknown; document?: unknown } = {};
     try { body = await req.json() as { ttl?: unknown; document?: unknown }; } catch { return fail(400, 'bad-json'); }
     const made = await createSnapshot(snapStore(env.ASSETS_KV), secret, body.document, typeof body.ttl === 'string' ? body.ttl : '');
@@ -432,37 +444,80 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     const url = new URL(snapshotPath(normalizeAppBase(env.APP_BASE), made.id, made.token), req.url).href;
     return json({ ok: true, id: made.id, expiresAt: made.expiresAt, url });
   }
-  if (path === '/wishes' && req.method === 'POST') return postWish(req, env, secret, who);
-  if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') return readWishes(req, env, path);
+  if (path === '/wishes' && req.method === 'POST') {
+    const blocked = await deny('wishes:create');
+    if (blocked) return blocked;
+    return postWish(req, env, secret, who);
+  }
+  if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') {
+    const blocked = await deny('wishes:read');
+    if (blocked) return blocked;
+    return readWishes(req, env, path);
+  }
   const decide = /^\/wishes\/([^/]+)\/(accept|reject)$/.exec(path);
-  if (decide && req.method === 'POST') return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who);
+  if (decide && req.method === 'POST') {
+    const blocked = await deny('wishes:moderate');
+    if (blocked) return blocked;
+    return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who);
+  }
   const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
   if (move && req.method === 'POST') {
-    if (!atLeast(who.role, 'super_god')) return fail(403, 'forbidden');
+    const blocked = await deny(move[2] === 'progress' ? 'wishes:set_progress' : 'wishes:set_released');
+    if (blocked) return blocked;
     return godWishMove(req, env, decodeURIComponent(move[1]), move[2] as WishAction, who);
   }
   if (path === '/shares' || path.startsWith('/shares/')) {
+    const blocked = await deny('shares:read');
+    if (blocked) return blocked;
     const out = await shareGodApi(req, env, path);
     if (out) return out;
   }
-  if (path === '/wishes/mark-read' && req.method === 'POST') return readWishes(req, env, path);
-  if (path === '/dashboard' && req.method === 'GET') return dashboard(env);
-  if (path === '/games' && req.method === 'GET') return games(env);
+  if (path === '/wishes/mark-read' && req.method === 'POST') {
+    const blocked = await deny('wishes:mark_read');
+    if (blocked) return blocked;
+    return readWishes(req, env, path);
+  }
+  if (path === '/dashboard' && req.method === 'GET') {
+    const blocked = await deny('dashboard:read');
+    if (blocked) return blocked;
+    return dashboard(env);
+  }
+  if (path === '/games' && req.method === 'GET') {
+    const blocked = await deny('games:read');
+    if (blocked) return blocked;
+    return games(env);
+  }
   let m = /^\/games\/([a-z]+)\/board$/.exec(path);
-  if (m && req.method === 'GET') return board(env, m[1], new URL(req.url).searchParams.get('difficulty') ?? 'easy', new URL(req.url).searchParams.get('ruleset') ?? '');
+  if (m && req.method === 'GET') {
+    const blocked = await deny('games:read');
+    if (blocked) return blocked;
+    return board(env, m[1], new URL(req.url).searchParams.get('difficulty') ?? 'easy', new URL(req.url).searchParams.get('ruleset') ?? '');
+  }
   m = /^\/runs\/([^/]{8,80})$/.exec(path);
   if (m && req.method === 'DELETE') {
+    const blocked = await deny('runs:delete');
+    if (blocked) return blocked;
     const r = await env.DB.prepare('DELETE FROM runs WHERE sessionId=?').bind(decodeURIComponent(m[1])).run();
     return r.meta.changes ? json({ ok: true }) : fail(404, 'not-found');
   }
-  if (path === '/events' && req.method === 'GET') return events(env);
+  if (path === '/events' && req.method === 'GET') {
+    const blocked = await deny('events:read');
+    if (blocked) return blocked;
+    return events(env);
+  }
   if (path === '/snapshots' && req.method === 'GET') {
+    const blocked = await deny('snapshots:read');
+    if (blocked) return blocked;
     return json({ ok: true, snapshots: await listSnapshots(snapStore(env.ASSETS_KV)) });
   }
   if (snap && req.method === 'DELETE') {
+    const blocked = await deny('snapshots:write');
+    if (blocked) return blocked;
     return (await revokeSnapshot(snapStore(env.ASSETS_KV), snap[1])) ? json({ ok: true }) : fail(404, 'not-found');
   }
   if (path === '/modules' && req.method === 'GET') {
+    const blocked = await deny('modules:read');
+    if (blocked) return blocked;
     let reg: unknown = null;
     if (env.ASSETS) {
       const res = await env.ASSETS.fetch(new Request(new URL(`${normalizeAppBase(env.APP_BASE)}/modules.json`, req.url)));

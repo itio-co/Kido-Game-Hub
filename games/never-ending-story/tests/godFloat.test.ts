@@ -1,4 +1,4 @@
-import { floatDragged, godAdminLinkVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, guardFloatGesture, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
+import { floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, guardFloatGesture, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
 import { inspectDocument, inspectText, redact } from '../src/modules/god-mode/inspect.ts';
 
 declare const process: { exitCode?: number };
@@ -24,18 +24,20 @@ test('the GOD control is hidden without an admin session', () => {
   ok(godFloatVisible(true, true) === true, 'float shows only when both are on');
 });
 
-test('the Admin menu entry is for a god or super god', () => {
-  ok(godAdminLinkVisible('super_god') === true, 'super god');
-  ok(godAdminLinkVisible('god') === true, 'god player can open admin with their account');
-  ok(godAdminLinkVisible('player') === false, 'player');
+test('the Admin menu entry follows admin:access', () => {
+  ok(godAdminLinkVisible(['admin:access']) === true, 'allowed');
+  ok(godAdminLinkVisible(['god_pet:use']) === false, 'other action');
+  ok(godAdminLinkVisible([]) === false, 'empty');
   ok(godAdminLinkVisible(null) === false, 'nobody');
-
-test('Wish is offered to a god or super god, including the admin session', () => {
-  ok(godWishVisible('god') === true, 'god');
-  ok(godWishVisible('super_god') === true, 'super god / admin session');
-  ok(godWishVisible('player') === false, 'player');
-  ok(godWishVisible(null) === false, 'nobody');
 });
+
+test('Wish and inspect entries follow their actions', () => {
+  ok(godWishVisible(['wishes:create']) === true, 'create');
+  ok(godWishListVisible(['wishes:read']) === true, 'list');
+  ok(godInspectVisible(['inspect:use']) === true, 'inspect');
+  ok(godWishVisible(['wishes:read']) === false, 'read is not create');
+  ok(godWishVisible(null) === false, 'nobody');
+  ok(godInspectVisible([]) === false, 'empty inspect');
 });
 
 test('the float toggle and position persist locally', () => {

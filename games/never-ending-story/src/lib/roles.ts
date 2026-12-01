@@ -19,13 +19,14 @@ export function normalizeRole(value: unknown): Role {
   return isRole(value) ? value : 'player';
 }
 
-/** True when `have` is at least `need`. */
-export function atLeast(have: Role, need: Role): boolean {
+/** True when `have` is a built-in role at least `need`. Custom roles do not outrank player. */
+export function atLeast(have: string, need: Role): boolean {
+  if (!isRole(have)) return false;
   return RANK[have] >= RANK[need];
 }
 
 /** Who is acting: a God admin password session (no player) or a player's bearer token. */
-export type Principal = { role: Role; via: 'password' | 'token'; playerId: string | null };
+export type Principal = { role: string; via: 'password' | 'token'; playerId: string | null };
 
 export type RoleChangeError = 'bad-role' | 'not-allowed' | 'password-required' | 'self-change' | 'not-registered' | 'confirm-required' | 'last-super-god';
 
