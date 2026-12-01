@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
   import { appStorage } from '../../lib/deployment';
-  import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, short } from './api';
+  import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, preferPasswordSession, short } from './api';
   import { type Role } from '../../lib/roles';
+  import { readStayOut, sessionRead, sessionRemove, sessionWrite, writeStayOut } from '../../lib/godStayOut';
   import GodModule from './GodModule.svelte';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
@@ -36,8 +37,9 @@
   let loginError = $state('');
   let busy = $state(false);
   let accountBusy = $state(false);
-  /** After a token-session logout, do not auto-enter again until the player asks. */
-  let skipAutoEnter = $state(false);
+  /** After logout, do not auto-enter again in this tab until the player asks. */
+  function stayOut(): boolean { return readStayOut(sessionRead); }
+  function setStayOut(on: boolean): void { writeStayOut(sessionWrite, sessionRemove, on); }
   type Session = { role: Role; via: 'password' | 'token'; playerId: string | null; bootstrapEligible: boolean; actions: string[] };
   let session = $state<Session | null>(null);
   // Path deep links (/never/god/games/stirfry) map onto the hash router.
@@ -173,14 +175,14 @@
     if (!next.actions.includes('admin:access')) return false;
     session = next;
     authed = true;
-    skipAutoEnter = false;
+    setStayOut(false);
     void refreshUnread();
     return true;
   }
 
   async function checkSession() {
     try {
-      if (skipAutoEnter) { authed = false; return; }
+      if (stayOut()) { authed = false; return; }
       if (await enterWithMe()) return;
       authed = false;
     } catch (e) {
@@ -196,7 +198,8 @@
     try {
       await god('login', { method: 'POST', body: JSON.stringify({ password }) });
       password = '';
-      skipAutoEnter = false;
+      preferPasswordSession(true);
+      setStayOut(false);
       if (!(await enterWithMe())) authed = true;
       void load();
     } catch (e) {
@@ -210,7 +213,6 @@
   async function loginWithAccount() {
     accountBusy = true; loginError = '';
     try {
-      skipAutoEnter = false;
       if (!(await enterWithMe())) loginError = t('god.login.accountForbidden');
       else void load();
     } catch (e) {
@@ -223,7 +225,8 @@
 
   async function logout() {
     try { await god('logout', { method: 'POST' }); } catch { /* ignore */ }
-    if (session?.via === 'token') skipAutoEnter = true;
+    preferPasswordSession(false);
+    setStayOut(true);
     session = null;
     authed = false;
   }
@@ -388,14 +391,16 @@
       {#if notConfigured}<p class="warn">{t('god.login.notConfigured')}</p>{/if}
       {#if hasPlayerSession()}
         <button type="button" class="account" data-testid="god-login-account" disabled={accountBusy || busy} onclick={loginWithAccount}>{accountBusy ? t('god.loading') : t('god.login.account')}</button>
-        <p class="or">{t('god.login.orPassword')}</p>
       {:else}
         <p class="hint">{t('god.login.accountHint')}</p>
       {/if}
-      <label>{t('god.login.password')}
-        <input type="password" autocomplete="current-password" bind:value={password} />
-      </label>
-      <button type="submit" disabled={busy || accountBusy || !password}>{busy ? t('god.loading') : t('god.login.submit')}</button>
+      <details class="password-box" data-testid="god-login-password-box" open={!hasPlayerSession()}>
+        <summary data-testid="god-login-password-toggle">{t('god.login.usePassword')}</summary>
+        <label>{t('god.login.password')}
+          <input type="password" autocomplete="current-password" bind:value={password} />
+        </label>
+        <button type="submit" disabled={busy || accountBusy || !password}>{busy ? t('god.loading') : t('god.login.submit')}</button>
+      </details>
       {#if loginError}<p class="gerr" role="alert">{loginError}</p>{/if}
     </form>
   </main>
@@ -666,6 +671,8 @@
 
   .login .or, .login .hint { font-size: 0.9em; text-align: center; }
   .login .account { background: var(--chip); border-color: var(--success, var(--cyan)); color: var(--foam); }
+  .login .password-box { display: grid; gap: 12px; }
+  .login .password-box summary { cursor: pointer; color: var(--cyan); font-weight: 700; }
   .bootstrap { background: var(--hud); border: 1px solid var(--cyan); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }
 
   /* ---- 0.8.2 shell: phone first (top bar, bottom tabs, drawer), desktop sidebar from 900px ---- */

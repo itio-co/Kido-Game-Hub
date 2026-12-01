@@ -317,8 +317,8 @@
   "god.accounts.revoked": "Revoked",
   "god.accounts.created": "Created",
   "god.login.account": "Sign in with account",
-  "god.login.accountForbidden": "This account is not GOD or SUPER GOD",
-  "god.login.accountHint": "If you are signed into the game as GOD or SUPER GOD, you can open this page without the admin password.",
+  "god.login.accountForbidden": "This account does not have access to the admin page",
+  "god.login.accountHint": "If you are signed into the game with an account that can open the admin page, you can enter without the admin password.",
   "god.login.accountMissing": "No signed-in game account was found on this device",
   "god.login.orPassword": "Or sign in with the admin password",
   "god.nav.roles": "Role log",
@@ -438,5 +438,6 @@
   "god.action.runs:delete": "Delete a run",
   "god.action.snapshots:read": "View snapshots",
   "god.action.snapshots:write": "Create or revoke snapshots",
-  "god.action.shares:read": "View shares"
+  "god.action.shares:read": "View shares",
+  "god.login.usePassword": "Use the admin password"
 }

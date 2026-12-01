@@ -1,25 +1,35 @@
-import { fetchMyRole } from '../../lib/cloudSync';
-import { atLeast, normalizeRole, type Role } from '../../lib/roles';
-import { god } from '../god/api';
+import { ApiError, god } from '../god/api';
+import { isAccessDenied, parseGodAccess, type GodAccess } from './accessParse';
+import type { Role } from '../../lib/roles';
 
-export type GodAccess = { role: Role; actions: string[] };
+export type { GodAccess } from './accessParse';
+export { isAccessDenied, parseGodAccess };
+
+export type GodAccessProbe =
+  | { kind: 'ok'; access: GodAccess }
+  | { kind: 'denied'; status: number }
+  | { kind: 'error' };
 
 /**
- * What this device may do in God mode, asked of the server every time (never remembered from the client):
- * - an accepted God admin session cookie, or a bearer token that can call GET /api/god/me, returns role + actions;
- * - otherwise this player's own role from `GET /api/players/me` (no action list). Auto-show of the bubble stays
- *   with the caller (nes-083-god-sso); this module only reports what the server said.
+ * What this device may do in God mode, asked of the server every time (never remembered from the client).
+ * GET /api/god/me is open to any authenticated principal and returns role + actions (no token fields).
+ * The bubble is shown only when actions include `god_pet:use` — never by role name.
+ * 401/403 hide the bubble; other errors leave the previous state to the caller.
  */
-export async function godAccess(): Promise<GodAccess | null> {
+export async function probeGodAccess(): Promise<GodAccessProbe> {
   try {
     const me = await god<{ role?: unknown; actions?: unknown }>('me');
-    const role = normalizeRole(me.role ?? 'super_god');
-    const actions = Array.isArray(me.actions) ? me.actions.filter((a): a is string => typeof a === 'string') : [];
-    return { role, actions };
-  } catch {
-    const role = await fetchMyRole();
-    return role && atLeast(role, 'god') ? { role, actions: [] } : null;
+    return { kind: 'ok', access: parseGodAccess(me) };
+  } catch (err) {
+    if (err instanceof ApiError && isAccessDenied(err.status)) return { kind: 'denied', status: err.status };
+    return { kind: 'error' };
   }
+}
+
+/** Role + actions from a successful /me, or null when the probe is denied or failed. */
+export async function godAccess(): Promise<GodAccess | null> {
+  const probe = await probeGodAccess();
+  return probe.kind === 'ok' ? probe.access : null;
 }
 
 /** Role-only wrapper around `godAccess` for existing call sites. */

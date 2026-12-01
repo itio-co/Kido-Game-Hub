@@ -179,10 +179,16 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.deepEqual(Object.keys(me).sort(), ['ok', 'playerId', 'role'], 'me exposes id and role only');
   assert.equal(JSON.stringify(me).includes(tokA), false, 'no token in the reply');
 
-  // A plain player cannot reach any god endpoint, nor escalate.
+  // A plain player may call GET /me (to read actions) but cannot reach other god endpoints, nor escalate.
   assert.equal((await call(env, '/god/me')).status, 401, 'anonymous god/me');
   assert.equal((await call(env, '/god/players')).status, 401, 'anonymous list');
-  for (const [method, path] of [['GET', '/god/me'], ['GET', '/god/players'], ['GET', '/god/dashboard'], ['GET', '/god/modules'], ['GET', '/god/snapshots'], ['GET', '/god/events']]) {
+  const pMe = await call(env, '/god/me', { headers: bearer(tokA) });
+  assert.equal(pMe.status, 200, 'player may call /me');
+  const pMeBody = await pMe.json();
+  assert.equal(pMeBody.role, 'player');
+  assert.equal(pMeBody.actions.includes('admin:access'), false, 'player has no admin:access');
+  assert.equal(JSON.stringify(pMeBody).includes(tokA), false, 'no token in /me');
+  for (const [method, path] of [['GET', '/god/players'], ['GET', '/god/dashboard'], ['GET', '/god/modules'], ['GET', '/god/snapshots'], ['GET', '/god/events']]) {
     const res = await call(env, path, { method, headers: bearer(tokA) });
     assert.equal(res.status, 403, `${method} ${path} as player`);
     assert.equal((await res.json()).error, 'forbidden');
@@ -248,7 +254,10 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const demoted = await roleCall(env, admin, A, { role: 'player' });
   assert.equal((await demoted.json()).role, 'player');
   assert.equal(await meRole(env, tokA), 'player');
-  assert.equal((await call(env, '/god/me', { headers: bearer(tokA) })).status, 403, 'demoted player loses God access at once');
+  const demotedMe = await (await call(env, '/god/me', { headers: bearer(tokA) })).json();
+  assert.equal(demotedMe.role, 'player', 'demoted player still reaches /me');
+  assert.equal(demotedMe.actions.includes('admin:access') || demotedMe.actions.includes('god_pet:use'), false, 'demoted player loses God actions at once');
+  assert.equal((await call(env, '/god/dashboard', { headers: bearer(tokA) })).status, 403, 'demoted player cannot open admin APIs');
 
   // Unclaimed players cannot hold a role (their id is public on the leaderboard).
   players.set('role-test-unclaimed1', { nickname: 'u', token_hash: null });

@@ -317,8 +317,8 @@
   "god.accounts.revoked": "เพิกถอนแล้ว",
   "god.accounts.created": "สร้างแล้ว",
   "god.login.account": "เข้าด้วยบัญชี",
-  "god.login.accountForbidden": "บัญชีนี้ยังไม่มีบทบาท GOD หรือ SUPER GOD",
-  "god.login.accountHint": "ถ้าล็อกอินในเกมด้วยบัญชีที่เป็น GOD หรือ SUPER GOD จะเข้าหน้านี้ได้โดยไม่ต้องใส่รหัส",
+  "god.login.accountForbidden": "บัญชีนี้ยังไม่มีสิทธิ์เข้าหน้าแอดมิน",
+  "god.login.accountHint": "ถ้าล็อกอินในเกมด้วยบัญชีที่มีสิทธิ์เข้าหน้าแอดมิน จะเข้าได้โดยไม่ต้องใส่รหัส",
   "god.login.accountMissing": "ยังไม่พบบัญชีที่ล็อกอินในเกมบนเครื่องนี้",
   "god.login.orPassword": "หรือเข้าด้วยรหัสผ่านผู้ดูแล",
   "god.nav.roles": "บันทึกบทบาท",
@@ -438,5 +438,6 @@
   "god.action.runs:delete": "ลบรอบเล่น",
   "god.action.snapshots:read": "ดูสแนปชอต",
   "god.action.snapshots:write": "สร้างหรือเพิกถอนสแนปชอต",
-  "god.action.shares:read": "ดูการแชร์"
+  "god.action.shares:read": "ดูการแชร์",
+  "god.login.usePassword": "ใช้รหัสผ่านผู้ดูแล"
 }

@@ -50,9 +50,15 @@
     GodLogin,
     godButtonVisible,
     godFloatVisible,
-    godAccess,
+    hasGodPet,
     loadFloatPrefs,
+    probeGodAccess,
+    readStayOut,
     saveFloatPrefs,
+    sessionRead,
+    sessionRemove,
+    sessionWrite,
+    writeStayOut,
     type FloatPrefs,
     type InspectPage,
   } from './modules/god-mode';
@@ -100,10 +106,11 @@
     landingCode = null;
     if (goHome) history.pushState(null, '', `${appBase()}/`);
   }
-  /** This device's God access, asked of the server: super_god (admin session), god / super_god player, or null. */
+  /** This device's God access, asked of the server: role + actions from GET /me, or null. */
   let godRole = $state<Role | null>(null);
   let godActions = $state<string[]>([]);
-  const godReady = $derived(godRole !== null);
+  const godReady = $derived(hasGodPet(godActions));
+  let stayOut = $state(readStayOut(sessionRead));
   let showGodLogin = $state(false);
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
@@ -406,8 +413,15 @@
     saveFloatPrefs((key, value) => appStorage.setItem(key, value), next);
   }
 
+  function setStayOut(on: boolean): void {
+    writeStayOut(sessionWrite, sessionRemove, on);
+    stayOut = on;
+  }
+
   function toggleGod(): void {
-    setFloat({ ...floatPrefs, on: !floatPrefs.on });
+    const on = !floatPrefs.on;
+    if (on) setStayOut(false);
+    setFloat({ ...floatPrefs, on });
   }
 
   function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
@@ -417,12 +431,19 @@
 
   function showGodBubble(access: { role: Role; actions: string[] }): void {
     applyGodAccess(access);
+    setStayOut(false);
     setFloat({ ...floatPrefs, on: true });
   }
 
+  async function refreshGodAccess(): Promise<void> {
+    const probe = await probeGodAccess();
+    if (probe.kind === 'denied') applyGodAccess(null);
+    else if (probe.kind === 'ok') applyGodAccess(probe.access);
+  }
+
   async function onVersionUnlock(): Promise<void> {
-    const access = await godAccess();
-    if (access) showGodBubble(access);
+    await refreshGodAccess();
+    if (hasGodPet(godActions)) showGodBubble({ role: godRole ?? 'player', actions: godActions });
     else showGodLogin = true;
   }
 
@@ -431,7 +452,7 @@
       overlay = null;
       return;
     }
-    applyGodAccess(await godAccess());
+    await refreshGodAccess();
     overlay = 'settings';
   }
 
@@ -468,9 +489,9 @@
 
   onMount(() => {
     const ac = new AbortController();
-    void godAccess().then((access) => {
-      if (!ac.signal.aborted) applyGodAccess(access);
-    });
+    void refreshGodAccess();
+    const onFocus = () => { if (!ac.signal.aborted) void refreshGodAccess(); };
+    window.addEventListener('focus', onFocus);
     loadPlayerRoom()
       .then((loaded) => {
         if (!ac.signal.aborted) room = loaded;
@@ -509,6 +530,7 @@
       });
     return () => {
       ac.abort();
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
@@ -537,7 +559,7 @@
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
   {#if showGodLogin}
-    <GodLogin onSuccess={() => { showGodLogin = false; void godAccess().then((access) => showGodBubble(access ?? { role: 'super_god', actions: [] })); }} onClose={() => (showGodLogin = false)} />
+    <GodLogin onSuccess={() => { showGodLogin = false; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (showGodLogin = false)} />
   {/if}
   {#if browsing}
     <AssetBrowser />
@@ -854,7 +876,7 @@
       <p class="toast" class:toast-low={session.context !== 'event' || session.toastLow} role="status">{session.toastText || toast}</p>
     {/if}
   {/if}
-  {#if godFloatVisible(godReady, floatPrefs.on) && !editing && !browsing && overlay !== 'settings'}
+  {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing && overlay !== 'settings'}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />
   {/if}
   {#if session.loading}

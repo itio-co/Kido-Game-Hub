@@ -11,7 +11,7 @@ const MAX = 0.92;
 export const FLOAT_TAP_SLOP_PX = 6;
 
 export function defaultFloatPrefs(): FloatPrefs {
-  return { on: false, x: 0.78, y: 0.62 };
+  return { on: true, x: 0.78, y: 0.62 };
 }
 
 function axis(value: unknown, fallback: number): number {
@@ -61,14 +61,23 @@ export function godInspectVisible(actions: readonly string[] | null | undefined)
   return hasAction(actions, 'inspect:use');
 }
 
-/** Settings shows the GOD control only while this device has God access: an admin session, or a god / super_god player. */
-export function godButtonVisible(hasSession: boolean): boolean {
-  return hasSession === true;
+/** Settings shows the GOD control when the caller has `god_pet:use`. */
+export function hasGodPet(actions: readonly string[] | null | undefined): boolean {
+  return hasAction(actions, 'god_pet:use');
 }
 
-/** The pet bubble is on only when God access is valid and the player turned it on. */
-export function godFloatVisible(hasSession: boolean, on: boolean): boolean {
-  return hasSession === true && on === true;
+/** Settings shows the GOD control only while this device has `god_pet:use`. */
+export function godButtonVisible(hasPet: boolean): boolean {
+  return hasPet === true;
+}
+
+/**
+ * The pet bubble shows when the caller has `god_pet:use`, the local toggle is on
+ * (default on; `nesg.god.float.v1` `on: false` is an explicit off), and this tab
+ * has not stayed out after a logout.
+ */
+export function godFloatVisible(hasPet: boolean, on: boolean, stayOut = false): boolean {
+  return hasPet === true && on === true && stayOut !== true;
 }
 
 /** True once the pointer has left the tap slop. */

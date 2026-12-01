@@ -38,7 +38,7 @@ async function open(ua) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/api/god/me')) {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'super_god', via: 'password', actions: ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create'] }) });
     }
     return route.abort();
   });

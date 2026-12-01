@@ -11,10 +11,13 @@ import { readWorkerSecret } from '../../lib/workerSecret';
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
  * Token hashes are never selected or returned.
- * Roles (player < god < super_god, see src/lib/roles.ts): owned by NES in D1, not by kido-auth. The password session acts as
- * super_god; a player's bearer token acts as the role stored in `players.role`. Feature gates use `can(principal, action)`
- * (policies in D1). Super god and the password session always allow. A logged-in principal with `admin:access` can open /never/god
- * without the password. The password stays as fallback. System-account tokens (`nessa_…`) keep their fixed scopes.
+ * Roles (player < god < super_god, see src/lib/roles.ts): owned by NES in D1, not by kido-auth. Feature gates use
+ * `can(principal, action)` (policies in D1). Super god and the password session always allow.
+ * Principal order: a valid player bearer token wins over a live admin password cookie when both are present, so a leftover
+ * cookie cannot elevate a signed-in player. If the bearer is missing or invalid, the cookie still works as break-glass
+ * (the client omits the bearer after an explicit password login). GET /me is open to any authenticated principal and
+ * returns role + actions (never a token). Opening /never/god still requires `admin:access`.
+ * System-account tokens (`nessa_…`) keep their fixed scopes.
  * User Management routes (players, LINE, role audit, system accounts, policies) are delegated to the user-admin module.
  */
 /** Structural D1/KV shapes so this module typechecks with the app tsconfig (no Workers types). */
@@ -100,16 +103,17 @@ async function sessionOk(req: Request, secret: string, env: GodEnv): Promise<boo
 const cookie = (value: string, maxAge: number, env: GodEnv) =>
   `${cookieName(env)}=${value}; Path=${normalizeAppBase(env.APP_BASE)}; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
-/** Who is calling: the God admin password session (super_god, no player) or a player's bearer token (role from D1). Null = nobody. */
+/** Who is calling: a player's bearer token (role from D1) first, else the God admin password session (super_god, no player). Null = nobody. */
 async function principalOf(req: Request, env: GodEnv): Promise<Principal | null> {
+  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
+  // System-account tokens are never players; they are handled by serviceApi before this gate.
+  if (m && !isServiceToken(m[1])) {
+    const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])));
+    if (found) return { role: found.role, via: 'token', playerId: found.playerId };
+  }
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (secret && (await sessionOk(req, secret, env))) return { role: 'super_god', via: 'password', playerId: null };
-  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
-  if (!m) return null;
-  // System-account tokens are never players; they are handled by serviceApi before this gate.
-  if (isServiceToken(m[1])) return null;
-  const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])));
-  return found ? { role: found.role, via: 'token', playerId: found.playerId } : null;
+  return null;
 }
 
 /**
@@ -427,8 +431,6 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (!who) return fail(401, 'unauthorized');
   const deny = async (action: string) => (await canFor(env.DB, who, action)) ? null : fail(403, 'forbidden');
   if (path === '/me' && req.method === 'GET') {
-    const blocked = await deny('admin:access');
-    if (blocked) return blocked;
     const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
     return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions: await actionsFor(env.DB, who) });
   }

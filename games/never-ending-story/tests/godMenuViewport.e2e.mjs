@@ -84,11 +84,11 @@ for (const vp of VIEWPORTS) {
       try {
         await page.route('**/api/**', async (route) => {
           const url = new URL(route.request().url());
-          if (role === 'super_god' && url.pathname.endsWith('/api/god/me')) {
-            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
-          }
-          if (role === 'god' && url.pathname.endsWith('/api/god/me')) {
-            return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'unauthorized' }) });
+          if (url.pathname.endsWith('/api/god/me')) {
+            const actions = role === 'super_god'
+              ? ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create']
+              : ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create'];
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role, via: 'token', actions }) });
           }
           if (url.pathname.endsWith('/api/players/me')) {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role }) });
