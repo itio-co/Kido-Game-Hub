@@ -16,7 +16,7 @@ assert.equal(
 );
 assert.match(
   app,
-  /godFloatVisible\(godReady, floatPrefs\.on\) && !editing && !browsing/,
+  /godFloatVisible\(godReady, floatPrefs\.on(?:, stayOut)?\) && !editing && !browsing/,
   'the float still hides while the editor or browser is open',
 );
 assert.match(float, /GOD_FLOAT_Z_INDEX/, 'GodFloat uses the shared z-index token');
