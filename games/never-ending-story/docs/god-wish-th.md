@@ -1,6 +1,6 @@
 # God Mode Wish: คำขอจากในเกมถึงห้องแชตพัฒนา (เอกสารเทคนิค)
 
-โมดูล: `god-mode@1.8.0` (ฝั่งแอป) และ `god@2.13.2` (ฝั่ง API + หน้าแอดมิน) GDD อยู่ที่ `src/modules/god-mode/GDD.md` และ `src/modules/god/GDD.md`
+โมดูล: `god-mode@1.8.1` (ฝั่งแอป) และ `god@2.13.3` (ฝั่ง API + หน้าแอดมิน) GDD อยู่ที่ `src/modules/god-mode/GDD.md` และ `src/modules/god/GDD.md`
 
 ## 1. ภาพรวมของโฟลว์
 

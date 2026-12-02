@@ -19,7 +19,7 @@ function makeDb({ legacy = false } = {}) {
   const players = new Map();
   const audit = [];
   const meta = new Map();
-  const state = { columns: !legacy, alters: 0 };
+  const state = { columns: !legacy, alters: 0, prepares: 0 };
   const needCols = () => { if (!state.columns) throw new Error('D1_ERROR: no such column: role'); };
   const roleOf = (p) => (state.columns ? p.role ?? 'player' : undefined);
   const policy = makePolicyState();
@@ -134,7 +134,7 @@ function makeDb({ legacy = false } = {}) {
     };
   }
   const stmt = withPolicySql(policy, rawStmt);
-  return { players, audit, meta, state, policy, db: { prepare: stmt, async batch() { return []; } }, roleOf };
+  return { players, audit, meta, state, policy, db: { prepare(sql) { state.prepares += 1; return stmt(sql); }, async batch() { return []; } }, roleOf };
 }
 
 const kv = new Map();
@@ -414,6 +414,33 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal(denied.status, 409, 'last super god is protected');
   assert.equal((await denied.json()).error, 'last-super-god');
   assert.equal(await meRole(env, tok), 'super_god', 'role unchanged');
+}
+
+// --- A player bearer is enough for GET /god/me; the admin password secret is not required.
+{
+  const { db } = makeDb();
+  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db };
+  const tok = await register({ APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD }, 'role-me-token-only-01');
+  const res = await call(env, '/god/me', { headers: bearer(tok) });
+  assert.equal(res.status, 200, 'token /me does not need the admin password');
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.role, 'player');
+  assert.equal(JSON.stringify(body).includes(tok), false, 'token is not returned');
+}
+
+// --- Warm GET /god/me is a token lookup (and maybe a super-god exists check), not table-heal.
+{
+  const { db, state } = makeDb();
+  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const tok = await register(env, 'role-me-perf-player01');
+  const admin = { cookie: await adminCookie(env) };
+  assert.equal((await roleCall(env, admin, 'role-me-perf-player01', { role: 'god' })).status, 200);
+  await call(env, '/god/me', { headers: bearer(tok) });
+  state.prepares = 0;
+  const res = await call(env, '/god/me', { headers: bearer(tok) });
+  assert.equal(res.status, 200);
+  assert.ok(state.prepares <= 3, `warm /me issued ${state.prepares} D1 prepares, expected at most 3`);
 }
 
 console.log('roles HTTP: default role, GET /players/me, promote/demote, escalation, bootstrap, seed and heal passed');

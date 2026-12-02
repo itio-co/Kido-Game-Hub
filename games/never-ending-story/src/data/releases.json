@@ -4,12 +4,12 @@
       "version": "0.8.4",
       "date": "2026-12-02",
       "title": {
-        "en": "Wish Request starts with a Post-It, and pin comments use the bottom box",
-        "th": "หน้า Wish Request เริ่มที่กระดาษ Post It และคอมเมนต์หมุดพิมพ์ในช่องด้านล่าง"
+        "en": "Wish Request starts with a Post-It, and Settings and God Pet open immediately",
+        "th": "หน้า Wish Request เริ่มที่กระดาษ Post It และแผงตั้งค่ากับ God Pet เปิดทันที"
       },
       "body": {
-        "en": "Make a Wish now opens a Wish Request titled “Make a wish” with a Post-It for the overall note and no screenshot yet. The + button hides the page so you can capture the game screen (and add more later) without losing the draft. Tap a photo to drop a pin, type the comment in the bottom box, and press send to confirm it — then the Post-It comes back. There is no comment bubble beside the pin. Tap a pin to edit its old comment, or press × to remove it. Press send when no pin is selected to submit the wish.",
-        "th": "กด Make a Wish แล้วเปิดหน้า Wish Request หัวข้อ «Make a wish» มีกระดาษ Post It สำหรับรายละเอียดรวม และยังไม่มีภาพหน้าจอ กดปุ่ม + จะซ่อนหน้าเพื่อแคปจอในเกม (และเพิ่มภาพต่อได้) โดยร่างเดิมไม่หาย แตะภาพเพื่อปักหมุด แล้วพิมพ์คอมเมนต์ในช่องด้านล่าง กดส่งเพื่อยืนยันหมุด จากนั้นกลับไปที่ Post It ไม่มีฟองคอมเมนต์ข้างหมุด กดหมุดเพื่อแก้คอมเมนต์เดิม หรือกด × เพื่อลบ เมื่อไม่มีหมุดที่กำลังแก้ กดส่งเพื่อส่งคำขอทั้งชุด"
+        "en": "Make a Wish now opens a Wish Request titled “Make a wish” with a Post-It for the overall note and no screenshot yet. The + button hides the page so you can capture the game screen (and add more later) without losing the draft. Tap a photo to drop a pin, type the comment in the bottom box, and press send to confirm it — then the Post-It comes back. There is no comment bubble beside the pin. Tap a pin to edit its old comment, or press × to remove it. Press send when no pin is selected to submit the wish. On My Room, Settings and the God Pet menu open as soon as you tap them. The game paints from the last server-confirmed access (role and actions only, never a token) and refreshes GET /api/god/me in the background. A signed-in player token is enough for that check — it no longer waits on the admin password or recreates policy tables on every request. Menu items update when the server replies, and a 401 or 403 still hides God Pet.",
+        "th": "กด Make a Wish แล้วเปิดหน้า Wish Request หัวข้อ «Make a wish» มีกระดาษ Post It สำหรับรายละเอียดรวม และยังไม่มีภาพหน้าจอ กดปุ่ม + จะซ่อนหน้าเพื่อแคปจอในเกม (และเพิ่มภาพต่อได้) โดยร่างเดิมไม่หาย แตะภาพเพื่อปักหมุด แล้วพิมพ์คอมเมนต์ในช่องด้านล่าง กดส่งเพื่อยืนยันหมุด จากนั้นกลับไปที่ Post It ไม่มีฟองคอมเมนต์ข้างหมุด กดหมุดเพื่อแก้คอมเมนต์เดิม หรือกด × เพื่อลบ เมื่อไม่มีหมุดที่กำลังแก้ กดส่งเพื่อส่งคำขอทั้งชุด ในห้องของฉัน แผงตั้งค่าและเมนู God Pet เปิดทันทีเมื่อแตะ เกมใช้สิทธิ์ล่าสุดที่เซิร์ฟเวอร์ยืนยันแล้ว (เฉพาะบทบาทกับรายการสิทธิ์ ไม่เก็บ token) แล้วทวน GET /api/god/me เบื้องหลัง โทเคนผู้เล่นที่ล็อกอินพอสำหรับตรวจสิทธิ์ ไม่ต้องรอรหัสผ่านแอดมิน หรือสร้างตารางนโยบายใหม่ทุกคำขอ รายการเมนูอัปเดตเมื่อเซิร์ฟเวอร์ตอบกลับ และถ้าได้ 401 หรือ 403 ยังซ่อน God Pet เหมือนเดิม"
       },
       "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.4"
     },

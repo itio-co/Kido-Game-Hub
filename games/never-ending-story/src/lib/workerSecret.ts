@@ -16,13 +16,19 @@ export type WorkerSecretEnv = {
   STREAK_TOKEN_KEY_STORE?: SecretStoreBinding;
 };
 
+/** One Secrets Store read per isolate per binding; the value is never logged. */
+const storeMemo = new WeakMap<object, Promise<string | undefined>>();
+
 export async function readWorkerSecret(env: WorkerSecretEnv, name: WorkerSecretName): Promise<string | undefined> {
   const direct = env[name];
   if (typeof direct === 'string' && direct.length > 0) return direct;
   const store = env[`${name}_STORE`];
   if (store && typeof store.get === 'function') {
-    const value = await store.get();
-    if (typeof value === 'string' && value.length > 0) return value;
+    const hit = storeMemo.get(store);
+    if (hit) return hit;
+    const work = Promise.resolve(store.get()).then((value) => (typeof value === 'string' && value.length > 0 ? value : undefined));
+    storeMemo.set(store, work);
+    return work;
   }
   return undefined;
 }

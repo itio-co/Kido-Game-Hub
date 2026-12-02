@@ -76,6 +76,8 @@ export type PolicyRole = { id: string; name: string; builtin: boolean };
 type Cache = { at: number; policies: Policy[]; roles: PolicyRole[] };
 // Keyed by the D1 binding so tests that share one isolate across many stand-in DBs stay isolated.
 const caches = new WeakMap<object, Cache>();
+/** Successful ensurePolicyTables per D1 binding; dropped if the run throws so the next call can heal. */
+const ensured = new WeakMap<object, Promise<void>>();
 
 export function invalidatePolicyCache(db?: PolicyDb): void {
   if (db) caches.delete(db as object);
@@ -93,7 +95,7 @@ function setCache(db: PolicyDb, next: Cache): void {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export async function ensurePolicyTables(db: PolicyDb, nowMs: number = Date.now()): Promise<void> {
+async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void> {
   for (const sql of POLICY_TABLES_SQL) await db.prepare(sql).run();
   for (const role of BUILTIN_ROLES) {
     await db.prepare('INSERT OR IGNORE INTO rbac_roles (id, name, builtin, created_at) VALUES (?,?,?,?)')
@@ -110,6 +112,19 @@ export async function ensurePolicyTables(db: PolicyDb, nowMs: number = Date.now(
     if (!/no such table/i.test(message(e))) throw e;
   }
   invalidatePolicyCache(db);
+}
+
+/** Heal missing rbac_* tables at most once per isolate+D1 (CREATE IF NOT EXISTS is skipped afterwards). */
+export async function ensurePolicyTables(db: PolicyDb, nowMs: number = Date.now()): Promise<void> {
+  const key = db as object;
+  const hit = ensured.get(key);
+  if (hit) return hit;
+  const work = ensurePolicyTablesOnce(db, nowMs).catch((err: unknown) => {
+    ensured.delete(key);
+    throw err;
+  });
+  ensured.set(key, work);
+  return work;
 }
 
 async function seedDefaultPolicies(db: PolicyDb, nowMs: number): Promise<void> {
@@ -213,8 +228,15 @@ export async function canFor(db: PolicyDb, principal: Principal, action: string,
 }
 
 export async function actionsFor(db: PolicyDb, principal: Principal, nowMs: number = Date.now()): Promise<PolicyAction[]> {
-  const { policies } = await loadCache(db, nowMs);
-  return actionsFromPolicies(principal, policies, nowMs);
+  try {
+    const { policies } = await loadCache(db, nowMs);
+    return actionsFromPolicies(principal, policies, nowMs);
+  } catch (e) {
+    if (!/no such table/i.test(message(e))) throw e;
+    await ensurePolicyTables(db, nowMs);
+    const { policies } = await loadCache(db, nowMs);
+    return actionsFromPolicies(principal, policies, nowMs);
+  }
 }
 
 export type PolicyAuditAction = 'create' | 'update' | 'disable' | 'enable' | 'delete' | 'seed';
