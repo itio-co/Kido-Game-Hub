@@ -103,17 +103,29 @@ async function sessionOk(req: Request, secret: string, env: GodEnv): Promise<boo
 const cookie = (value: string, maxAge: number, env: GodEnv) =>
   `${cookieName(env)}=${value}; Path=${normalizeAppBase(env.APP_BASE)}; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
-/** Who is calling: a player's bearer token (role from D1) first, else the God admin password session (super_god, no player). Null = nobody. */
-async function principalOf(req: Request, env: GodEnv): Promise<Principal | null> {
+/** Player behind a Bearer token. The admin password secret is not needed: the token hash is the identity. */
+async function principalFromBearer(req: Request, env: GodEnv): Promise<Principal | null> {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
   // System-account tokens are never players; they are handled by serviceApi before this gate.
   if (m && !isServiceToken(m[1])) {
     const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])));
     if (found) return { role: found.role, via: 'token', playerId: found.playerId };
   }
+  return null;
+}
+
+/** Who is calling: a player's bearer token (role from D1) first, else the God admin password session (super_god, no player). Null = nobody. */
+async function principalOf(req: Request, env: GodEnv): Promise<Principal | null> {
+  const fromToken = await principalFromBearer(req, env);
+  if (fromToken) return fromToken;
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (secret && (await sessionOk(req, secret, env))) return { role: 'super_god', via: 'password', playerId: null };
   return null;
+}
+
+async function meResponse(env: GodEnv, who: Principal): Promise<Response> {
+  const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
+  return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions: await actionsFor(env.DB, who) });
 }
 
 /**
@@ -135,11 +147,24 @@ export async function requirePolicy(req: Request, env: GodEnv, action: string, r
   return (await canFor(env.DB, who, action, resource ?? null)) ? who : fail(403, 'forbidden');
 }
 
+const tablesReady = new WeakMap<object, Promise<void>>();
+const seedReady = new WeakMap<object, Promise<void>>();
+
 async function ensureTables(env: GodEnv): Promise<void> {
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_login (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)').run();
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_role_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, player_id TEXT NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, actor_id TEXT NOT NULL, via TEXT NOT NULL, reason TEXT NOT NULL)').run();
-  await env.DB.prepare('CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC)').run();
+  const key = env.DB as object;
+  const hit = tablesReady.get(key);
+  if (hit) return hit;
+  const work = (async () => {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_login (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_role_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, player_id TEXT NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, actor_id TEXT NOT NULL, via TEXT NOT NULL, reason TEXT NOT NULL)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC)').run();
+  })().catch((err: unknown) => {
+    tablesReady.delete(key);
+    throw err;
+  });
+  tablesReady.set(key, work);
+  return work;
 }
 
 async function writeRoleAudit(env: GodEnv, row: { at: number; playerId: string; from: Role; to: Role; actorId: string; via: string; reason: string }): Promise<void> {
@@ -152,7 +177,7 @@ async function writeRoleAudit(env: GodEnv, row: { at: number; playerId: string; 
  * Safe to call on every god API request: no-ops when already applied, skipped, or the player is not there yet.
  * If the prefix matches nobody or more than one player, the seed is skipped and is not retried.
  */
-async function ensureSeedSuperGod(env: GodEnv): Promise<void> {
+async function ensureSeedSuperGodOnce(env: GodEnv): Promise<void> {
   const meta = await env.DB.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_META_KEY).first<{ value: string }>();
   const value = meta?.value ?? '';
   if (value === 'skip-ambiguous' || value === 'skip-missing' || value.startsWith('already:') || value.startsWith('appointed:')) return;
@@ -168,6 +193,18 @@ async function ensureSeedSuperGod(env: GodEnv): Promise<void> {
   if (!res.meta.changes) return;
   await writeRoleAudit(env, { at: now, playerId: plan.playerId, from: plan.from, to: 'super_god', actorId: 'seed', via: 'seed', reason: 'seed' });
   await setMeta(`appointed:${plan.playerId}`);
+}
+
+async function ensureSeedSuperGod(env: GodEnv): Promise<void> {
+  const key = env.DB as object;
+  const hit = seedReady.get(key);
+  if (hit) return hit;
+  const work = ensureSeedSuperGodOnce(env).catch((err: unknown) => {
+    seedReady.delete(key);
+    throw err;
+  });
+  seedReady.set(key, work);
+  return work;
 }
 
 async function login(req: Request, env: GodEnv): Promise<Response> {
@@ -415,6 +452,17 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (bearerToken && isServiceToken(bearerToken)) return serviceApi(req, env, path, bearerToken);
   if (path === '/login' && req.method === 'POST') return login(req, env);
   if (path === '/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, env) });
+  // A player bearer already identifies the caller. Skip the admin password secret
+  // and skip repeating table-heal after the first request in this isolate.
+  if (path === '/me' && req.method === 'GET') {
+    const hasBearer = /^Bearer\s+\S+$/i.test(req.headers.get('authorization') ?? '');
+    if (hasBearer) {
+      await ensureTables(env);
+      await ensureSeedSuperGod(env);
+      const fromToken = await principalFromBearer(req, env);
+      if (fromToken) return meResponse(env, fromToken);
+    }
+  }
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (!secret) return fail(503, 'not-configured');
   await ensureTables(env);
@@ -430,10 +478,7 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   const who = await principalOf(req, env);
   if (!who) return fail(401, 'unauthorized');
   const deny = async (action: string) => (await canFor(env.DB, who, action)) ? null : fail(403, 'forbidden');
-  if (path === '/me' && req.method === 'GET') {
-    const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
-    return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions: await actionsFor(env.DB, who) });
-  }
+  if (path === '/me' && req.method === 'GET') return meResponse(env, who);
   const owned = await userAdminApi(req, env, path, who);
   if (owned) return owned;
   if (path === '/snapshots' && req.method === 'POST') {

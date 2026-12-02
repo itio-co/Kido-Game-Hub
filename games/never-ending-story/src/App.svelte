@@ -53,7 +53,9 @@
     hasGodPet,
     loadFloatPrefs,
     probeGodAccess,
+    readCachedGodAccess,
     readStayOut,
+    writeCachedGodAccess,
     saveFloatPrefs,
     sessionRead,
     sessionRemove,
@@ -106,9 +108,10 @@
     landingCode = null;
     if (goHome) history.pushState(null, '', `${appBase()}/`);
   }
-  /** This device's God access, asked of the server: role + actions from GET /me, or null. */
-  let godRole = $state<Role | null>(null);
-  let godActions = $state<string[]>([]);
+  /** Last known God access: cache first (non-secret), then GET /me in the background. */
+  const cachedAccess = readCachedGodAccess();
+  let godRole = $state<Role | null>(cachedAccess?.role ?? null);
+  let godActions = $state<string[]>(cachedAccess?.actions ?? []);
   const godReady = $derived(hasGodPet(godActions));
   let stayOut = $state(readStayOut(sessionRead));
   let showGodLogin = $state(false);
@@ -430,6 +433,7 @@
   function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
     godRole = access?.role ?? null;
     godActions = access?.actions ?? [];
+    writeCachedGodAccess(access);
   }
 
   function showGodBubble(access: { role: Role; actions: string[] }): void {
@@ -444,10 +448,15 @@
     else if (probe.kind === 'ok') applyGodAccess(probe.access);
   }
 
-  async function onVersionUnlock(): Promise<void> {
-    await refreshGodAccess();
+  function onVersionUnlock(): void {
     if (hasGodPet(godActions)) showGodBubble({ role: godRole ?? 'player', actions: godActions });
     else showGodLogin = true;
+    void refreshGodAccess().then(() => {
+      if (hasGodPet(godActions)) {
+        showGodLogin = false;
+        showGodBubble({ role: godRole ?? 'player', actions: godActions });
+      }
+    });
   }
 
   function openSettings(): void {

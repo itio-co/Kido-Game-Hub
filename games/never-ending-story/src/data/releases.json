@@ -4,12 +4,12 @@
       "version": "0.8.4",
       "date": "2026-12-02",
       "title": {
-        "en": "Settings opens immediately",
-        "th": "หน้าตั้งค่าเปิดทันที"
+        "en": "Settings and God Pet open immediately",
+        "th": "หน้าตั้งค่าและ God Pet เปิดทันที"
       },
       "body": {
-        "en": "On My Room, the Settings panel now opens as soon as you tap the icon. Checking God access no longer blocks the panel; that request finishes in the background, and the God toggle appears in place if you have it.",
-        "th": "ในห้องของฉัน แผงตั้งค่าเปิดทันทีเมื่อแตะไอคอน ไม่ต้องรอตรวจสิทธิ์ GOD คำขอครั้งนั้นทำงานเบื้องหลัง และปุ่ม GOD จะโชว์ในแผงเมื่อตรวจสอบเสร็จถ้าบัญชีมีสิทธิ์"
+        "en": "On My Room, Settings and the God Pet menu open as soon as you tap them. The game paints from the last server-confirmed access (role and actions only, never a token) and refreshes GET /api/god/me in the background. A signed-in player token is enough for that check — it no longer waits on the admin password or recreates policy tables on every request. Menu items update when the server replies, and a 401 or 403 still hides God Pet.",
+        "th": "ในห้องของฉัน แผงตั้งค่าและเมนู God Pet เปิดทันทีเมื่อแตะ เกมใช้สิทธิ์ล่าสุดที่เซิร์ฟเวอร์ยืนยันแล้ว (เฉพาะบทบาทกับรายการสิทธิ์ ไม่เก็บ token) แล้วทวน GET /api/god/me เบื้องหลัง โทเคนผู้เล่นที่ล็อกอินพอสำหรับตรวจสิทธิ์ ไม่ต้องรอรหัสผ่านแอดมิน หรือสร้างตารางนโยบายใหม่ทุกคำขอ รายการเมนูอัปเดตเมื่อเซิร์ฟเวอร์ตอบกลับ และถ้าได้ 401 หรือ 403 ยังซ่อน God Pet เหมือนเดิม"
       },
       "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.4"
     },
