@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.4",
+      "date": "2026-12-02",
+      "title": {
+        "en": "Settings opens immediately",
+        "th": "หน้าตั้งค่าเปิดทันที"
+      },
+      "body": {
+        "en": "On My Room, the Settings panel now opens as soon as you tap the icon. Checking God access no longer blocks the panel; that request finishes in the background, and the God toggle appears in place if you have it.",
+        "th": "ในห้องของฉัน แผงตั้งค่าเปิดทันทีเมื่อแตะไอคอน ไม่ต้องรอตรวจสิทธิ์ GOD คำขอครั้งนั้นทำงานเบื้องหลัง และปุ่ม GOD จะโชว์ในแผงเมื่อตรวจสอบเสร็จถ้าบัญชีมีสิทธิ์"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.4"
+    },
+    {
       "version": "0.8.3",
       "date": "2026-12-01",
       "title": {

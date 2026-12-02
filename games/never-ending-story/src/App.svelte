@@ -450,13 +450,15 @@
     else showGodLogin = true;
   }
 
-  async function openSettings(): Promise<void> {
+  function openSettings(): void {
     if (overlay === 'settings') {
       overlay = null;
       return;
     }
-    await refreshGodAccess();
+    // Open immediately. Waiting for GET /api/god/me used to hold the sheet
+    // closed for several seconds on a slow mobile connection.
     overlay = 'settings';
+    void refreshGodAccess();
   }
 
   const inspectPage = $derived.by((): InspectPage => ({
