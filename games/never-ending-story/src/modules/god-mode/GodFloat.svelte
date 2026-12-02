@@ -6,6 +6,7 @@
   import { playerAuthHeaders } from '../../lib/cloudSync';
   import { captureElement } from './capture';
   import WishSheet from './WishSheet.svelte';
+  import { offlineState } from '../../lib/offline.svelte';
   import WishList from './WishList.svelte';
   import type { Role } from '../../lib/roles';
   import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
@@ -388,9 +389,10 @@
         ? `left:${menuBox.left}px;top:${menuBox.top}px;${menuBox.maxHeight != null ? `max-height:${menuBox.maxHeight}px;overflow-y:auto;` : ''}`
         : ''}
     >
-      {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
+      {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
-      {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+      {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+      {#if offlineState.offline}<p class="menu-offline" data-testid="god-float-offline">{t('offline.needsServer')}</p>{/if}
     </div>
   {/if}
   {#if !captureMode}
@@ -499,6 +501,8 @@
     bottom: auto;
     transform: none;
   }
+  .menu-offline { margin: 4px 6px 2px; font-size: var(--fs-sm); opacity: 0.85; max-width: 220px; }
+  .menu button:disabled { opacity: 0.45; }
   .menu button, .inspect header button {
     min-height: 40px;
     border-radius: 10px;

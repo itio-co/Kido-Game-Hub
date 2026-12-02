@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import { readPlayerId } from '../../lib/playerId';
-  import { onlineTop, type OnlineRow } from '../../lib/cloudSync';
+  import { cachedTop, onlineTop, type OnlineRow } from '../../lib/cloudSync';
+  import { mergeBoard } from '../../lib/offlineStats';
+  import { offlineState } from '../../lib/offline.svelte';
   import { CHALLENGE_GAMES, DIFFICULTIES, fmtTime, leaderboard, type ChallengeGame, type Difficulty, type LeaderEntry } from './challenge';
   import { currentRuleset, supportedRulesets } from '../../lib/rulesetCatalog';
 
@@ -17,6 +19,8 @@
   let rows = $state<LeaderEntry[]>([]);
   let scope = $state<'online' | 'local'>('online');
   let online = $state<OnlineRow[] | null>(null);
+  /** The rows came from the saved copy because the server could not be reached. */
+  let saved = $state(false);
   let loading = $state(false);
   let rulesetPick = $state<string | null>(null);
   const myId = readPlayerId().playerId;
@@ -32,12 +36,19 @@
 
   $effect(() => {
     const g = game, d = diff, sd = sfDiff, rs = ruleset;
+    const dd = g === 'stirfry' ? sd : d;
     if (scope !== 'online') return;
+    // Re-run when the circuit breaker flips, so the board refreshes by itself after reconnecting.
+    void offlineState.offline;
     loading = true;
-    void onlineTop(g, g === 'stirfry' ? sd : d, 20, rs).then((list) => {
-      online = list;
+    void onlineTop(g, dd, 20, rs).then((list) => {
+      saved = list === null;
+      // Offline: show the last saved board; scores waiting to be sent are merged in either way.
+      const base = list ?? cachedTop(g, dd, rs);
+      const merged = mergeBoard(base ?? [], myId, g, dd, rs);
+      online = base || merged.length ? merged : null;
       loading = false;
-      if (list === null) scope = 'local'; // offline / preview host: fall back to this device's board
+      if (online === null) scope = 'local'; // never loaded and offline / preview host: fall back to this device's board
     });
   });
 
@@ -86,13 +97,14 @@
         <span class="rk">{i + 1}</span>
         <span class="nm">{r.nickname || '?'}{r.playerId === myId ? ` (${t('board.you')})` : ''}</span>
         <b>{r.score}</b>
-        <span class="tm">{fmtTime(r.timeMs / 1000)}</span>
+        <span class="tm">{fmtTime(r.timeMs / 1000)}{#if (r as { pending?: boolean }).pending}<small data-testid="board-pending"> · {t('board.pending')}</small>{/if}</span>
       </li>
     {:else}
       <li class="empty">{loading ? t('board.loading') : t('board.empty')}</li>
     {/each}
   </ol>
   <p class="local">{t('board.onlineNote')}</p>
+  {#if saved}<p class="local" data-testid="board-offline-note">{t('board.offlineNote')}</p>{/if}
   {:else}
   <ol class="list">
     {#each rows as r, i (i)}
@@ -107,6 +119,7 @@
     {/each}
   </ol>
   <p class="local">{t('board.localOnly')}</p>
+  {#if offlineState.offline}<p class="local" data-testid="board-offline-note">{t('board.offlineNote')}</p>{/if}
   {/if}
   <div class="foot">
     <button type="button" class="primary" onclick={() => onPlay(game)}>{t('challenge.start')}</button>

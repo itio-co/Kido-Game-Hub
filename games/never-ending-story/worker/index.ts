@@ -285,6 +285,12 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
 }
 
 async function api(req: Request, env: Env, path: string): Promise<Response> {
+  // Liveness probe for the client circuit breaker. No auth, no D1, never cached.
+  if (path === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
+    return new Response(req.method === 'HEAD' ? null : JSON.stringify({ ok: true }), {
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
