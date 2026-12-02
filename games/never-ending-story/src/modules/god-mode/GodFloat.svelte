@@ -293,16 +293,13 @@
     listOpen = true;
   }
 
-  /** Hide the list, capture the current game screen, and open Wish Request. */
-  async function openWish(): Promise<void> {
+  /** Open a blank Wish Request (Post-It only). Capture happens later via +. */
+  function openWish(): void {
     menu = false;
     inspect = false;
     listOpen = false;
-    draft = null;
     captureMode = false;
-    await takeShot((shot) => {
-      draft = appendShot(emptyDraft(), shot);
-    });
+    draft = emptyDraft();
   }
 
   function addWishImage(): void {
@@ -415,7 +412,7 @@
 </div>
 
 {#if listOpen && !draft && !captureMode && !capturing}
-  <WishList onClose={closeList} onMakeWish={openWish} />
+  <WishList onClose={closeList} onMakeWish={godWishVisible(actions) ? openWish : undefined} />
 {/if}
 
 {#if draft && !captureMode && !capturing}

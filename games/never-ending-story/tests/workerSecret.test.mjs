@@ -16,4 +16,9 @@ assert.equal(await readWorkerSecret({ GOD_ADMIN_PASSWORD_STORE: store('') }, 'GO
 assert.equal(await readWorkerSecret({ GOD_ADMIN_PASSWORD_STORE: store(null) }, 'GOD_ADMIN_PASSWORD'), undefined);
 assert.equal(await readWorkerSecret({ STREAK_TOKEN_KEY: 'k' }, 'STREAK_TOKEN_KEY'), 'k');
 assert.equal(await readWorkerSecret({ STREAK_TOKEN_KEY_STORE: store('sk') }, 'STREAK_TOKEN_KEY'), 'sk');
+let storeReads = 0;
+const counted = { get: async () => { storeReads += 1; return 'from-store'; } };
+assert.equal(await readWorkerSecret({ GOD_ADMIN_PASSWORD_STORE: counted }, 'GOD_ADMIN_PASSWORD'), 'from-store');
+assert.equal(await readWorkerSecret({ GOD_ADMIN_PASSWORD_STORE: counted }, 'GOD_ADMIN_PASSWORD'), 'from-store');
+assert.equal(storeReads, 1, 'Secrets Store is read once per isolate binding');
 console.log('workerSecret: ok (secret_text first, then Secrets Store binding)');

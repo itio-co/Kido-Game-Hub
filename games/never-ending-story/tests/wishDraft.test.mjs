@@ -66,4 +66,27 @@ assert.equal(d.partitionWishes(rows, 'nobody').yours.length, 0);
 assert.deepEqual(d.pinDock(0.2, 0.8), { side: 'right', align: 'above' });
 assert.deepEqual(d.pinDock(0.9, 0.1), { side: 'left', align: 'below' });
 
+
+let pinDraft = d.appendShot(d.emptyDraft(), 'data:image/jpeg;base64,CCC');
+pinDraft = d.addPin(pinDraft, 0.2, 0.3);
+const newId = pinDraft.selectedPinId;
+assert.equal(pinDraft.shots[0].pins[0].confirmed, false, 'a new pin is unconfirmed');
+assert.equal(d.pinNumber(pinDraft, newId), 1);
+pinDraft = d.settlePin(pinDraft);
+assert.equal(pinDraft.shots[0].pins.length, 0, 'an empty unconfirmed pin is dropped');
+pinDraft = d.addPin(pinDraft, 0.2, 0.3);
+pinDraft = d.setPinComment(pinDraft, pinDraft.selectedPinId, 'left side');
+pinDraft = d.confirmPin(pinDraft, pinDraft.selectedPinId, 'left side');
+assert.equal(pinDraft.shots[0].pins[0].confirmed, true);
+assert.equal(pinDraft.selectedPinId, null);
+const kept = pinDraft.shots[0].pins[0].id;
+pinDraft = d.selectPin(pinDraft, kept);
+assert.equal(pinDraft.selectedPinId, kept);
+assert.equal(d.selectedPin(pinDraft).comment, 'left side');
+pinDraft = d.addPin(pinDraft, 0.9, 0.9);
+assert.equal(pinDraft.shots[0].pins.length, 2, 'selecting a new pin keeps the confirmed one');
+pinDraft = d.settlePin(pinDraft);
+assert.equal(pinDraft.shots[0].pins.length, 1, 'the leftover empty pin is dropped');
+assert.equal(pinDraft.selectedPinId, null);
+
 console.log('ok wishDraft helpers');
