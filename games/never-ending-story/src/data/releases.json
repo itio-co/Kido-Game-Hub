@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.6",
+      "date": "2026-12-03",
+      "title": {
+        "en": "Wins are counted once if the reply is lost",
+        "th": "ชัยชนะนับครั้งเดียวแม้คำตอบจากเซิร์ฟเวอร์หาย"
+      },
+      "body": {
+        "en": "If you win a story or practice mini game and the server’s reply is lost, sending that win again no longer adds a second total win. The device keeps one id for each win and the server ignores a repeat. Older versions of the game that do not send an id still work as before. Ranked runs were already counted once per session.",
+        "th": "ถ้าชนะมินิเกมในคดีหรือฝึกเล่นแล้วคำตอบจากเซิร์ฟเวอร์หาย การส่งชัยชนะนั้นซ้ำจะไม่เพิ่มจำนวนชนะทั้งหมดอีก เครื่องเก็บรหัสของแต่ละชัยชนะไว้ และเซิร์ฟเวอร์ไม่นับรหัสซ้ำ เกมรุ่นเก่าที่ไม่ส่งรหัสยังใช้ได้เหมือนเดิม รอบจัดอันดับนับครั้งเดียวตามเซสชันอยู่แล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.6"
+    },
+    {
       "version": "0.8.5",
       "date": "2026-12-02",
       "title": {

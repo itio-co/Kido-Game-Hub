@@ -3,8 +3,9 @@
  * (IndexedDB, mirrored in memory so reads are synchronous), then delivered to the server. Entries stay
  * after delivery so this device keeps its own history; `synced` says whether the server has them.
  *
- * Delivery is idempotent per entry: a run is keyed by its sessionId (the server upserts on it), and an
- * entry is only marked synced after the server acknowledged it, so it is never sent twice by this client.
+ * Delivery is idempotent per entry: a run is keyed by its sessionId (the server upserts on it), a win
+ * sends that ledger id as clientId (the server stores it uniquely on win_reports), and an entry is only
+ * marked synced after the server acknowledged it, so a lost reply cannot double-count.
  * Views (`pendingRows`, `withPendingWins`) merge server numbers with entries still waiting, so numbers stay
  * current offline and never double count once delivered.
  */

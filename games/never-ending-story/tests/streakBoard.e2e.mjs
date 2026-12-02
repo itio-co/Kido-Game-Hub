@@ -204,6 +204,7 @@ const kinds = (page) => page.locator('[data-testid="streak-week"] li').evaluateA
   assert.equal(seen.wins.length, 1, 'one win report');
   assert.equal(seen.wins[0].game, 'jig');
   assert.equal(seen.wins[0].streakToken, FAKE_STREAK, 'stored token sent with the win');
+  assert.match(seen.wins[0].clientId, /^win-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'stable ledger id sent as clientId');
   assert.equal(await page.evaluate(() => localStorage.getItem('nesg.streakPending.v1')), null, 'pending cleared after send');
   await page.locator('[data-testid="minigame-win-continue"]').click();
   await page.locator('[data-testid="streak-celebrate-dialog"]').waitFor({ timeout: 8000 });
