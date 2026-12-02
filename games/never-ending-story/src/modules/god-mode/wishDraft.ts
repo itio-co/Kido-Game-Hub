@@ -3,7 +3,7 @@ import type { WishRow } from './wish';
 
 export const WISH_SWIPE_SLOP_PX = 24;
 
-export type WishPin = { id: string; x: number; y: number; comment: string };
+export type WishPin = { id: string; x: number; y: number; comment: string; confirmed: boolean };
 export type WishShot = { id: string; src: string; pins: WishPin[] };
 export type WishDraft = { shots: WishShot[]; index: number; text: string; selectedPinId: string | null };
 
@@ -18,16 +18,18 @@ export function emptyDraft(): WishDraft {
 }
 
 export function appendShot(draft: WishDraft, src: string | null): WishDraft {
-  if (!src) return { ...draft, selectedPinId: null };
+  const base = settlePin(draft);
+  if (!src) return { ...base, selectedPinId: null };
   const shot: WishShot = { id: nid('shot'), src, pins: [] };
-  const shots = [...draft.shots, shot];
-  return { ...draft, shots, index: shots.length - 1, selectedPinId: null };
+  const shots = [...base.shots, shot];
+  return { ...base, shots, index: shots.length - 1, selectedPinId: null };
 }
 
 export function selectShot(draft: WishDraft, index: number): WishDraft {
-  if (draft.shots.length === 0) return { ...draft, index: 0, selectedPinId: null };
-  const next = Math.min(draft.shots.length - 1, Math.max(0, index));
-  return { ...draft, index: next, selectedPinId: null };
+  const base = settlePin(draft);
+  if (base.shots.length === 0) return { ...base, index: 0, selectedPinId: null };
+  const next = Math.min(base.shots.length - 1, Math.max(0, index));
+  return { ...base, index: next, selectedPinId: null };
 }
 
 export function swipeShot(draft: WishDraft, deltaX: number, slop = WISH_SWIPE_SLOP_PX): WishDraft {
@@ -66,11 +68,12 @@ export function pinFromPoint(box: ContentBox, clientX: number, clientY: number):
 }
 
 export function addPin(draft: WishDraft, x: number, y: number): WishDraft {
-  const shot = currentShot(draft);
-  if (!shot) return draft;
-  const pin: WishPin = { id: nid('pin'), x, y, comment: '' };
-  const shots = draft.shots.map((s, i) => (i === draft.index ? { ...s, pins: [...s.pins, pin] } : s));
-  return { ...draft, shots, selectedPinId: pin.id };
+  const base = settlePin(draft);
+  const shot = currentShot(base);
+  if (!shot) return base;
+  const pin: WishPin = { id: nid('pin'), x, y, comment: '', confirmed: false };
+  const shots = base.shots.map((s, i) => (i === base.index ? { ...s, pins: [...s.pins, pin] } : s));
+  return { ...base, shots, selectedPinId: pin.id };
 }
 
 export function setPinComment(draft: WishDraft, pinId: string, comment: string): WishDraft {
@@ -84,6 +87,44 @@ export function setPinComment(draft: WishDraft, pinId: string, comment: string):
 export function removePin(draft: WishDraft, pinId: string): WishDraft {
   const shots = draft.shots.map((s) => ({ ...s, pins: s.pins.filter((p) => p.id !== pinId) }));
   return { ...draft, shots, selectedPinId: draft.selectedPinId === pinId ? null : draft.selectedPinId };
+}
+
+export function selectedPin(draft: WishDraft): WishPin | null {
+  for (const shot of draft.shots) {
+    const pin = shot.pins.find((p) => p.id === draft.selectedPinId);
+    if (pin) return pin;
+  }
+  return null;
+}
+
+export function pinNumber(draft: WishDraft, pinId: string): number {
+  const shot = currentShot(draft);
+  if (!shot) return 0;
+  const i = shot.pins.findIndex((p) => p.id === pinId);
+  return i < 0 ? 0 : i + 1;
+}
+
+/** Save the pin comment and clear the selection. */
+export function confirmPin(draft: WishDraft, pinId: string, comment: string): WishDraft {
+  const shots = draft.shots.map((s) => ({
+    ...s,
+    pins: s.pins.map((p) => (p.id === pinId ? { ...p, comment, confirmed: true } : p)),
+  }));
+  return { ...draft, shots, selectedPinId: null };
+}
+
+/** Drop an unconfirmed empty pin, or just deselect a pin that already has a saved comment. */
+export function settlePin(draft: WishDraft): WishDraft {
+  const pin = selectedPin(draft);
+  if (!pin) return draft;
+  if (!pin.confirmed && !pin.comment.trim()) return removePin(draft, pin.id);
+  if (!pin.confirmed) return confirmPin(draft, pin.id, pin.comment);
+  return { ...draft, selectedPinId: null };
+}
+
+export function selectPin(draft: WishDraft, pinId: string): WishDraft {
+  const next = settlePin(draft);
+  return { ...next, selectedPinId: pinId };
 }
 
 export function setDraftText(draft: WishDraft, text: string): WishDraft {
