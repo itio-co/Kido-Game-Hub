@@ -5,10 +5,12 @@ import { appStorage, appBase } from './deployment';
  * See docs/online-leaderboard.md.
  */
 import { readPlayerId } from './playerId';
-import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, shouldShowCelebrate, type CelebrateMark, type StreakView } from './streak';
+import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, emptyRecord, shouldShowCelebrate, viewOf, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
 import { currentTags, type ClientTags } from './scoreTags';
+import { isOffline, onConnectivity, reportCall } from './connectivity';
+import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 const RUNQ_KEY = 'nesg.runQueue.v1';
@@ -25,7 +27,9 @@ import { eventProgressBody } from '../modules/event-core/progress';
 
 type Meta = { stateRev: number; homeRev: number; localAt: number; dirty: boolean };
 /** Device tags are taken when the score is made, so a run sent later from the queue keeps them. */
-type QueuedRun = { token: string; mine: boolean; tags?: ClientTags };
+type QueuedRun = { token: string; mine: boolean; tags?: ClientTags; /** Ledger id (the run's sessionId) so delivery can mark the local stat as synced. */ sid?: string };
+/** What the ledger needs to show a queued run in this device's numbers before the server has it. */
+export type RunStat = { id: string; game: string; difficulty: string; ruleset?: string; score: number; timeMs: number };
 /** Optional score facts for a win report (0.7.0): shown in god admin, not used for the streak. */
 export type WinDetail = { difficulty?: string; score?: number; input?: { autocomplete_used: boolean; assisted_inputs: number } };
 function safeTags(extra?: WinDetail['input']): ClientTags | undefined {
@@ -56,20 +60,32 @@ const writeJson = (key: string, v: unknown) => appStorage.setItem(key, JSON.stri
 const meta = (): Meta => ({ stateRev: 0, homeRev: 0, localAt: 0, dirty: false, ...readJson<Partial<Meta>>(META_KEY, {}) });
 const setMeta = (patch: Partial<Meta>) => writeJson(META_KEY, { ...meta(), ...patch });
 
+/** API calls give up after this long: a hung request must count as a failure for the circuit breaker. */
+const CALL_TIMEOUT_MS = 10_000;
+
 async function call(path: string, init: RequestInit = {}, auth = true): Promise<Response | null> {
   if (!API) return null;
+  // Circuit open: do not wait on a dead network. The caller keeps its queue and the breaker's probe brings us back.
+  if (isOffline()) return null;
   const headers = new Headers(init.headers);
   if (init.body) headers.set('content-type', 'application/json');
   const token = appStorage.getItem(TOKEN_KEY);
   if (auth && token) headers.set('authorization', `Bearer ${token}`);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), CALL_TIMEOUT_MS);
   try {
-    const res = await fetch(API + path, { ...init, headers, credentials: 'omit' });
+    const res = await fetch(API + path, { ...init, headers, credentials: 'omit', signal: ctl.signal });
     // A static host (preview) answers with HTML or 404: treat as offline.
-    if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
+    if (!(res.headers.get('content-type') ?? '').includes('application/json')) { reportCall(false); return null; }
+    // 502-504 come from the edge when the Worker is unreachable; 500 means the server is up but unhappy.
+    reportCall(![502, 503, 504].includes(res.status));
     followPlayer(res.headers.get('x-nes-player-id'));
     return res;
   } catch {
+    reportCall(false);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -136,12 +152,23 @@ export async function ensureToken(): Promise<string | null> {
   return data.token ?? null;
 }
 
-/** Queue a run token. `mine` runs are sent with the bearer token (ranked); challenger runs are sent unverified. */
-export function submitRun(token: string, mine: boolean): void {
+/**
+ * Queue a run token. `mine` runs are sent with the bearer token (ranked); challenger runs are sent unverified.
+ * A `stat` also writes the run to the local ledger first, so this device's numbers include it while offline.
+ */
+export function submitRun(token: string, mine: boolean, stat?: RunStat): void {
   if (!token) return;
   const q = readJson<QueuedRun[]>(RUNQ_KEY, []);
-  if (!q.some((r) => r.token === token)) q.push({ token, mine, tags: safeTags() });
+  const tags = safeTags();
+  if (stat && mine) {
+    const me = readPlayerId();
+    recordStat({ id: stat.id, playerId: me.playerId, kind: 'run', game: stat.game, difficulty: stat.difficulty, ruleset: stat.ruleset, score: stat.score, timeMs: stat.timeMs, nickname: me.nickname ?? '', tags });
+  }
+  if (!q.some((r) => r.token === token)) q.push({ token, mine, tags, sid: stat && mine ? stat.id : undefined });
   writeJson(RUNQ_KEY, q.slice(-100));
+  if (stat && mine) {
+    try { window.dispatchEvent(new CustomEvent(STREAK_EVENT, { detail: { counted: false, view: readStreak()?.view } })); } catch { /* no window */ }
+  }
   void trackStreak(flushRuns());
 }
 
@@ -174,8 +201,10 @@ export async function flushRuns(): Promise<void> {
       const runBody = item.mine ? { token: item.token, streakToken: streakToken(), tags: item.tags } : { token: item.token, tags: item.tags };
       const res = await call('runs', { method: 'POST', body: JSON.stringify(runBody) }, item.mine);
       if (!res || res.status >= 500 || res.status === 429) break; // offline: keep for later
-      if (res.ok && item.mine) await keepStreakFrom(res);
       // 2xx done; 4xx is permanent (tampered, implausible, unauthorized) — drop it.
+      // Mark the local stat delivered BEFORE the server's streak view lands, so the merged board never counts it twice.
+      if (item.sid) markStat(item.sid, { synced: true });
+      if (res.ok && item.mine) await keepStreakFrom(res);
       writeJson(RUNQ_KEY, readJson<QueuedRun[]>(RUNQ_KEY, []).filter((r) => r.token !== item.token));
     }
   } finally {
@@ -183,19 +212,33 @@ export async function flushRuns(): Promise<void> {
   }
 }
 
-export type StreakCache = { token: string | null; view: StreakView; at: number };
+export type StreakCache = { token: string | null; view: StreakView; at: number; /** Wins in `view` that only exist on this device so far. */ pending?: number };
 type StreakReply = { view: StreakView; token: string | null; counted?: boolean; refilled?: boolean; batteryGranted?: boolean };
 
 export type StreakCelebrate = { view: StreakView; batteryGranted: boolean };
 
-/** Last streak the server sent, for showing the board offline. */
-export function readStreak(): StreakCache | null {
+/** Streak token + view as last stored from the server, without local pending wins. */
+function readStreakRaw(): StreakCache | null {
   const c = readJson<StreakCache | null>(STREAK_KEY, null);
   return c && c.view && typeof c.view.count === 'number' ? c : null;
 }
 
+/**
+ * The board to show: the last server view with wins still waiting for the server applied, so the chip and
+ * panel stay current offline. `pending` > 0 means part of it is local only. Delivered wins are not added twice.
+ */
+export function readStreak(): StreakCache | null {
+  const raw = readStreakRaw();
+  let pending = 0;
+  try { pending = pendingWinsToday(readPlayerId().playerId); } catch { /* no storage */ }
+  if (!pending) return raw;
+  const today = dayLabel(bangkokDay(Date.now()));
+  const base = raw ?? { token: null, view: viewOf(emptyRecord(), bangkokDay(Date.now())), at: 0 };
+  return { ...base, view: withPendingWins(base.view, pending, today), pending };
+}
+
 function streakToken(): string | null {
-  return readStreak()?.token ?? null;
+  return readStreakRaw()?.token ?? null;
 }
 
 function keepStreak(reply: StreakReply | undefined): StreakReply | null {
@@ -244,31 +287,68 @@ export async function refreshStreak(): Promise<StreakCache | null> {
  * ranked runs count through POST /runs instead. Offline wins retry later the same day only.
  */
 export async function reportStreakWin(game: string, detail?: WinDetail): Promise<void> {
-  writeJson(STREAK_PENDING_KEY, { day: dayLabel(bangkokDay(Date.now())), game, difficulty: detail?.difficulty, score: detail?.score, tags: safeTags(detail?.input) });
+  const me = readPlayerId();
+  const tags = safeTags(detail?.input);
+  const sid = `win-${crypto.randomUUID()}`;
+  recordStat({ id: sid, playerId: me.playerId, kind: 'win', game, difficulty: detail?.difficulty, score: detail?.score, tags });
+  // Mirror of the newest waiting win (older builds and tests read this key); the ledger is what gets delivered.
+  writeJson(STREAK_PENDING_KEY, { sid, day: dayLabel(bangkokDay(Date.now())), game, difficulty: detail?.difficulty, score: detail?.score, tags });
+  window.dispatchEvent(new CustomEvent(STREAK_EVENT, { detail: { counted: false, view: readStreak()?.view } }));
   await trackStreak(flushStreakWin());
 }
 
-async function flushStreakWin(): Promise<void> {
-  const pending = readJson<{ day: string; game: string; difficulty?: string; score?: number; tags?: ClientTags } | null>(STREAK_PENDING_KEY, null);
-  if (!pending) return;
-  if (pending.day !== dayLabel(bangkokDay(Date.now()))) {
+/** Wins are delivered one at a time, in order; calls queue up so two flushes never send the same win twice. */
+let winQueue: Promise<void> = Promise.resolve();
+function flushStreakWin(): Promise<void> {
+  winQueue = winQueue.then(deliverWins, deliverWins);
+  return winQueue;
+}
+
+async function deliverWins(): Promise<void> {
+  const me = readPlayerId();
+  // A waiting win written by an older build has no ledger entry yet: adopt it once.
+  const legacy = readJson<{ sid?: string; day: string; game: string; difficulty?: string; score?: number; tags?: ClientTags } | null>(STREAK_PENDING_KEY, null);
+  if (legacy && !legacy.sid) {
+    const e = recordStat({ id: `legacy-win-${legacy.day}-${legacy.game}`, playerId: me.playerId, kind: 'win', at: Date.parse(`${legacy.day}T05:00:00Z`) || Date.now(), game: legacy.game, difficulty: legacy.difficulty, score: legacy.score, tags: legacy.tags });
+    if (e.day !== legacy.day) markStat(e.id, { expired: true });
     appStorage.removeItem(STREAK_PENDING_KEY);
-    return;
   }
-  if (!(await ensureToken())) return;
-  const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: pending.game, difficulty: pending.difficulty, score: pending.score, tags: pending.tags, streakToken: streakToken() }) });
-  if (!res || res.status >= 500 || res.status === 429) return;
-  appStorage.removeItem(STREAK_PENDING_KEY);
-  if (res.ok) keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
+  const today = dayLabel(bangkokDay(Date.now()));
+  for (const e of pendingStats(me.playerId, 'win')) {
+    // The server counts the streak on the day it receives the win, so an older win must not be sent as today's.
+    if (e.day !== today) { markStat(e.id, { expired: true }); continue; }
+    if (!(await ensureToken())) return;
+    const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: e.game, difficulty: e.difficulty, score: e.score, tags: e.tags, streakToken: streakToken() }) });
+    if (!res || res.status >= 500 || res.status === 429) return;
+    markStat(e.id, { synced: true });
+    if (res.ok) keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
+  }
+  if (!pendingStats(me.playerId, 'win').length) appStorage.removeItem(STREAK_PENDING_KEY);
 }
 
 export type OnlineRow = { playerId: string; nickname: string; score: number; timeMs: number };
+
+/** Last server board per game/difficulty/ruleset, so a board still shows (marked as saved) when the server is unreachable. */
+const BOARD_CACHE_KEY = 'nesg.boardCache.v1';
+const boardKey = (game: string, difficulty: string, ruleset?: string) => `${game}|${difficulty}|${ruleset ?? ''}`;
+export function cachedTop(game: string, difficulty: string, ruleset?: string): OnlineRow[] | null {
+  return readJson<Record<string, { rows: OnlineRow[]; at: number }>>(BOARD_CACHE_KEY, {})[boardKey(game, difficulty, ruleset)]?.rows ?? null;
+}
+function cacheTop(game: string, difficulty: string, ruleset: string | undefined, rows: OnlineRow[]): void {
+  const all = readJson<Record<string, { rows: OnlineRow[]; at: number }>>(BOARD_CACHE_KEY, {});
+  all[boardKey(game, difficulty, ruleset)] = { rows: rows.slice(0, 20), at: Date.now() };
+  const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 16);
+  try { writeJson(BOARD_CACHE_KEY, Object.fromEntries(keep)); } catch { /* quota: the cache is optional */ }
+}
+
 export async function onlineTop(game: string, difficulty: string, limit = 20, ruleset?: string): Promise<OnlineRow[] | null> {
   const q = new URLSearchParams({ game, difficulty, limit: String(limit) });
   if (ruleset) q.set('ruleset', ruleset);
   const res = await call(`leaderboard?${q}`, {}, false);
   if (!res?.ok) return null;
-  return ((await res.json()) as { rows: OnlineRow[] }).rows;
+  const rows = ((await res.json()) as { rows: OnlineRow[] }).rows;
+  cacheTop(game, difficulty, ruleset, rows);
+  return rows;
 }
 
 export async function pushNickname(nickname: string): Promise<void> {
@@ -370,11 +450,14 @@ export function startBackgroundSync(): void {
   void flushRuns();
   void flushStreakWin();
   if (meta().dirty) void pushAll();
-  window.addEventListener('online', () => {
+  const resync = () => {
     void flushRuns();
     void flushStreakWin();
     void pushAll();
-  });
+  };
+  window.addEventListener('online', resync);
+  // The circuit breaker closed: the health probe passed, so deliver everything that queued while offline.
+  onConnectivity((state) => { if (state === 'online') resync(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void pushAll();
   });

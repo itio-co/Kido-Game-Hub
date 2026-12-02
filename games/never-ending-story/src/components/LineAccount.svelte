@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n';
   import { appStorage } from '../lib/deployment';
+  import { offlineState } from '../lib/offline.svelte';
   import { lineStatus, localHasProgress, startLineLogin, takeNotice, unlinkLine, type LineNotice, type LineStatus } from '../lib/lineAuth';
 
   // Collapsible "Connect" section. Default: collapsed once linked, open otherwise; a tap is remembered on this device.
@@ -78,7 +79,7 @@
         </div>
       {:else}
         <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
-        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>
+        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy || offlineState.offline} onclick={login}>
           <span class="line-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22">
               <rect width="24" height="24" rx="6" />
@@ -88,6 +89,7 @@
           {progress ? t('settings.line.connect') : t('settings.line.login')}
         </button>
       {/if}
+      {#if offlineState.offline}<small class="notice bad" data-testid="settings-line-offline">{t('offline.needsServer')}</small>{/if}
       {#if notice}<small class="notice" class:bad={notice === 'error' || notice === 'offline'} data-testid="settings-line-notice">{noticeText(notice)}</small>{/if}
     </div>
   {/if}

@@ -26,6 +26,8 @@ export function renderServiceWorker(cacheId, urls) {
 const CACHE = ${JSON.stringify(`nesg-${cacheId}`)};
 const PRECACHE = ${JSON.stringify(urls)};
 
+const OFFLINE_ADMIN_HTML = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><body style="font-family:sans-serif;padding:24px"><h1>ออฟไลน์</h1><p>หน้าแอดมินต้องออนไลน์ก่อนจึงจะใช้ได้ กลับไปเล่นเกมต่อได้ที่ <a href="./">หน้าเกม</a></p></body>';
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -56,7 +58,11 @@ self.addEventListener('fetch', (event) => {
   // and must see live trigger fields (including orientation), not a stale cache.
   if (file === 'manifest.webmanifest' || file.endsWith('.webmanifest')) return;
   // Admin page + module registry: always network, never cached.
-  if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) return;
+  if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) {
+    // Admin needs the server: say so instead of a bare browser error page when offline.
+    if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => new Response(OFFLINE_ADMIN_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+    return;
+  }
   // LINE login return carries a one-time ?code=: network only, never stored in the cache.
   if (file === 'callback') return;
   // Share landing and OG image: always network, never cached (referral + preview).
@@ -75,16 +81,23 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fromCacheOrNetwork(request));
 });
 
+// A stalled connection must not hold the page hostage when a cached copy exists.
+const NETWORK_FIRST_TIMEOUT_MS = 4000;
+
 async function networkFirst(request) {
+  const cachedCopy = () => caches.match(request, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'));
+  const known = await cachedCopy();
   try {
-    const response = await fetch(request, { cache: 'no-store' });
+    const init = { cache: 'no-store' };
+    if (known && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) init.signal = AbortSignal.timeout(NETWORK_FIRST_TIMEOUT_MS);
+    const response = await fetch(request, init);
     if (response && response.ok && response.type === 'basic') {
       const copy = response.clone();
       caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
     }
     return response;
   } catch {
-    const cached = (await caches.match(request, { ignoreSearch: true })) || (await caches.match('./index.html'));
+    const cached = known || (await cachedCopy());
     if (cached) return cached;
     return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
@@ -114,6 +127,8 @@ export async function generatePrecache(outDir) {
   const files = (await walk(outDir)).filter((file) => {
     const base = path.basename(file);
     // Exclude the web manifest so Chrome's WebAPK update is never served from the SW cache.
+    // The admin app (god.html and its entry chunk/css) is online-only and never served from the cache.
+    if (/^god-[A-Za-z0-9_-]+\.(js|css)$/.test(base)) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
   }).sort();
   const hash = createHash('sha256');

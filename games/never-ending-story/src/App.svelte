@@ -24,6 +24,8 @@
   import VersionBadge from './components/VersionBadge.svelte';
   import PullRefresh from './components/PullRefresh.svelte';
   import StreakPanel from './components/StreakPanel.svelte';
+  import OfflineBadge from './components/OfflineBadge.svelte';
+  import { offlineState } from './lib/offline.svelte';
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
@@ -79,7 +81,7 @@
   let linePending = $state(pendingMerge());
   let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme'>(null);
   let streak = $state<StreakCache | null>(readStreak());
-  /** Cached server view, or a local empty board until the server answers. Never computed from local wins. */
+  /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
   // The streak-complete screen is owned by lib/streakGate: held while a win dialog or a "play again" gate is open.
   let celebrate = $state<StreakCelebrate | null>(null);
@@ -555,6 +557,7 @@
 </script>
 
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+  <OfflineBadge />
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -847,7 +850,7 @@
       />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
-      <StreakPanel view={streakView} synced={!!streak} onClose={() => (overlay = null)} />
+      <StreakPanel view={streakView} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
         calendar={calendar}

@@ -9,7 +9,7 @@ export type { ChallengeRunPb };
 /** Same token the client has always queued. `mine` runs are ranked; challenger copies are not. */
 export async function submitFinishedRun(run: ChallengeRunPb, mine = true): Promise<string> {
   const token = await packRun(run).catch(() => '');
-  if (token) submitRun(token, mine);
+  if (token) submitRun(token, mine, { id: run.sessionId, game: run.game, difficulty: run.difficulty, ruleset: run.ruleset || undefined, score: run.score, timeMs: run.timeMs });
   return token;
 }
 

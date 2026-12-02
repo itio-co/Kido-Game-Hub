@@ -61,6 +61,9 @@ async function open({ view = null, bearer = true, nav, difficulty, onWin } = {})
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    // The 0.8.5 circuit breaker probes GET /api/health. Aborting it opens the breaker and
+    // would block the later streak/win POST; answer the probe so the mocked streak API still runs.
+    if (url.pathname.endsWith('/api/health')) return json({ ok: true });
     if (url.pathname.endsWith('/api/players/me/streak') && view) {
       seen.getTokens.push(route.request().headers()['x-streak-token'] ?? null);
       return json({ ok: true, streak: { view, token: FAKE_STREAK, check: 'ok', counted: false, refilled: false } });

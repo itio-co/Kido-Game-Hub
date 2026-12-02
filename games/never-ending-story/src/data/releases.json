@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.5",
+      "date": "2026-12-02",
+      "title": {
+        "en": "Play offline",
+        "th": "เล่นออฟไลน์ได้"
+      },
+      "body": {
+        "en": "The game now opens and plays without a connection once it has been opened online: every mini game's code and files are saved on the device. The game checks the server with a small health check; after three failures in a row it switches to offline mode, shows an Offline badge, and keeps trying again with growing pauses until the server answers. While offline, scores and wins are saved on this device first and sent when you are back online, one time each. The streak and the online scoreboard include what is still waiting to be sent, and the board shows the last copy saved on the device. LINE sign-in, God Pet admin and Make a wish need the server, so they are turned off with a message while offline.",
+        "th": "เกมเปิดและเล่นได้โดยไม่ต้องมีเน็ต หลังเปิดครั้งแรกตอนออนไลน์: โค้ดและไฟล์ของมินิเกมทุกตัวถูกเก็บไว้ในเครื่อง เกมเช็กเซิร์ฟเวอร์ด้วย health check เล็กๆ ถ้าไม่ผ่านติดกัน 3 ครั้งจะเข้าโหมดออฟไลน์ แสดงป้ายออฟไลน์ และลองใหม่เรื่อยๆ โดยเว้นช่วงนานขึ้นจนกว่าเซิร์ฟเวอร์จะตอบ ระหว่างออฟไลน์ คะแนนและชัยชนะจะเก็บในเครื่องก่อน แล้วส่งตอนกลับมาออนไลน์ ครั้งละหนึ่งรายการ สตรีคและกระดานคะแนนออนไลน์รวมของที่ยังรอส่งไว้ด้วย และกระดานแสดงสำเนาล่าสุดที่เก็บไว้ในเครื่อง ส่วนเข้าสู่ระบบ LINE แอดมิน God Pet และ Make a wish ต้องใช้เซิร์ฟเวอร์ จึงปิดพร้อมข้อความตอนออฟไลน์"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.5"
+    },
+    {
       "version": "0.8.4",
       "date": "2026-12-02",
       "title": {
