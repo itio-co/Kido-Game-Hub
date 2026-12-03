@@ -470,8 +470,8 @@
   .new { position: absolute; top: 6px; right: 6px; background: var(--danger); color: var(--text); font-style: normal; font-size: var(--fs-sm); border-radius: 8px; padding: 1px 6px; }
   .lvwrap { color: var(--text); }
   .lvboard { position: relative; }
-  .lvn { position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--border); background: var(--chip); color: var(--text); font-size: var(--fs); }
-  .lvn b { font-size: calc(var(--fs) + 2px); }
+  .lvn { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid var(--border); background: var(--chip); color: var(--text); font-size: var(--fs); display: flex; align-items: center; justify-content: center; }
+  .lvn b { font-size: calc(var(--fs) + 2px); line-height: 1.25; margin: 0; font-weight: 800; text-align: center; }
   .lvn span { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--fs-sm); }
   .lvn.done { background: var(--accent); }
   .lvn.open { background: var(--accent); }
