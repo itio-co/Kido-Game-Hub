@@ -5,6 +5,8 @@ export { godSessionActive } from './sessionProbe';
 export { godAccess, godAccessRole, isAccessDenied, parseGodAccess, probeGodAccess, type GodAccess, type GodAccessProbe } from './access';
 export { GOD_ACCESS_CACHE_KEY, readCachedGodAccess, writeCachedGodAccess, parseCachedGodAccess } from './accessCache';
 export { loginGod, classifyGodLoginError } from './login';
+export { preferPasswordSession } from '../god/api';
+export { planVersionUnlock, type UnlockPlan } from './unlock';
 export { nextVersionTap, unlockShowsBubble, type TapClock } from './taps';
 export { GOD_MODE_VERSION } from './version';
 export {

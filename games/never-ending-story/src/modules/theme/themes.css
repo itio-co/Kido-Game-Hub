@@ -483,7 +483,7 @@
 
 /* Shift the version badge off the left dock tabs when the dock is expanded. */
 .phone:has([data-testid="dock-shell"]) [data-testid="version-badge"] {
-  left: calc(var(--dock-w) + 10px);
+  left: calc(var(--dock-w) + 10px + 40px + 8px);
   color: var(--ink);
   background: color-mix(in srgb, var(--hud) 88%, transparent);
 }

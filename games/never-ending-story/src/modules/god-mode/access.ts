@@ -16,9 +16,9 @@ export type GodAccessProbe =
  * The bubble is shown only when actions include `god_pet:use` — never by role name.
  * 401/403 hide the bubble; other errors leave the previous state to the caller.
  */
-export async function probeGodAccess(): Promise<GodAccessProbe> {
+export async function probeGodAccess(opts?: { cookieOnly?: boolean }): Promise<GodAccessProbe> {
   try {
-    const me = await god<{ role?: unknown; actions?: unknown }>('me');
+    const me = await god<{ role?: unknown; actions?: unknown }>('me', opts?.cookieOnly ? { cookieOnly: true } : {});
     return { kind: 'ok', access: parseGodAccess(me) };
   } catch (err) {
     if (err instanceof ApiError && isAccessDenied(err.status)) return { kind: 'denied', status: err.status };

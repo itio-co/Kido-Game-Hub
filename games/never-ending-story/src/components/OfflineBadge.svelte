@@ -26,8 +26,8 @@
 {/if}
 
 <style>
-  /* Sit under the HUD on the right — never overlaps the version badge (left)
-     or the settings gear (inside the HUD above). */
+  /* Sit under the HUD on the right — never overlaps the version badge (in the
+     HUD band, right of the hint button) or the settings gear (inside the HUD above). */
   .offline-badge {
     position: absolute;
     z-index: 30;

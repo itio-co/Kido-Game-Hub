@@ -103,6 +103,37 @@ assert.equal(lock.text, 'ล็อก');
 assert.ok(lock.label, 'locked node has a label');
 const lockOff = offset(lock, 'locked node');
 
+
+function overlaps(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+const badgeBox = await page.locator('[data-testid="version-badge"]').boundingBox();
+const hudBox = await page.locator('header.hud').boundingBox();
+assert.ok(badgeBox && hudBox, 'version badge and HUD are on screen');
+assert.ok(badgeBox.y + 1 >= hudBox.y && badgeBox.y + badgeBox.height <= hudBox.y + hudBox.height + 1, 'badge sits inside the HUD band');
+const nodes = await page.locator('.lvn').all();
+assert.ok(nodes.length >= 2, 'level nodes are on the map');
+for (const node of nodes) {
+  const box = await node.boundingBox();
+  if (!box || box.width === 0) continue;
+  assert.ok(!overlaps(badgeBox, box), `version badge overlaps a level node at y=${box.y.toFixed(1)}`);
+}
+
+await page.evaluate(() => window.dispatchEvent(new Event('online')));
+await page.locator('[data-testid="offline-badge"]').waitFor({ timeout: 15000 });
+const offlineBox = await page.locator('[data-testid="offline-badge"]').boundingBox();
+assert.ok(offlineBox, 'offline icon is visible');
+assert.ok(!overlaps(badgeBox, offlineBox), 'version badge overlaps the offline icon');
+
+const badge = page.locator('[data-testid="version-badge"]');
+for (let i = 0; i < 8; i += 1) await badge.click({ timeout: 1000 });
+await page.locator('[data-testid="god-login-offline"]').waitFor({ timeout: 5000 });
+assert.equal(await page.locator('[data-testid="god-login-password"]').count(), 0, 'offline 8-tap does not open the password form');
+assert.ok((await page.locator('[data-testid="god-login-offline"]').innerText()).includes('ออนไลน์'), 'needs-online message');
+await page.locator('[data-testid="god-login"] .close').click();
+await page.locator('[data-testid="god-login"]').waitFor({ state: 'detached', timeout: 5000 });
+
 console.log(`levelMapNodes e2e ok: open dx=${openOff.dx.toFixed(2)} dy=${openOff.dy.toFixed(2)}; lock dx=${lockOff.dx.toFixed(2)} dy=${lockOff.dy.toFixed(2)}`);
 await browser.close();
 server.close();
