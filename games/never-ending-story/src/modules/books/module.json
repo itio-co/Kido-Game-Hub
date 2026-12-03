@@ -1,0 +1,18 @@
+{
+  "id": "books",
+  "name": "Books",
+  "kind": "minigame",
+  "version": "2.0.0",
+  "description": "Library (formerly Book Mark): the player's books with want / reading / finished, reading progress, and NES-native shelves (collections). Add a book by searching Google Books through the Worker (kid-filtered, cached, rate-limited; the API key stays on the server), or type it by hand. D1 is the source of truth (player_books, book_collections, append-only player_book_events); the save keeps a cache and an offline outbox. Opened from the room bookshelf; the wall shelf shows up to eight spines. Reads the old bookmark save once and uploads it.",
+  "entry": "src/modules/books/index.ts",
+  "publicEntries": [
+    "src/modules/books/index.ts",
+    "src/modules/books/store.ts",
+    "src/modules/books/server.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.8.6",
+    "minigame-core": "^1.7.3"
+  },
+  "gdd": "src/modules/books/GDD.md"
+}

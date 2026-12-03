@@ -1,3 +1,4 @@
+import type { BooksState, BookmarkState } from '../modules/books/store.ts';
 import type { ThemeId } from './themeIds';
 import type { DockPrefs } from '../modules/dock/types';
 import type { RoomDecorState } from './calendarDecor';
@@ -174,7 +175,7 @@ export type SceneObject =
 
 export type Buildable = SceneObject | ShelfRowEntity | BookEntity;
 
-export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage' | 'bookmark';
+export type HotspotAction = 'event-select' | 'practice' | 'calendar' | 'case-board' | 'storage' | 'books' | 'bookmark';
 
 export type HitBox = { position: Vec3; size: Vec3 };
 
@@ -253,19 +254,10 @@ export type PlayerProfile = {
   uiTheme?: ThemeId;
   /** Side-panel layout preset and placements. */
   dock?: DockPrefs;
-  /** Book Mark library (bookmark@1.0.0). Omitted in pre-0.8 saves. */
-  bookmark?: {
-    books: Array<{
-      id: string;
-      title: string;
-      author: string;
-      category: string;
-      status: 'want' | 'reading' | 'finished';
-      percent?: number;
-      page?: number;
-      totalPages?: number;
-    }>;
-  };
+  /** Library cache (books@2.0.0). The server (D1) is the source of truth; see src/modules/books/store.ts. */
+  books?: BooksState;
+  /** Old Book Mark list (bookmark@1.x). Read once into `books`, then kept unchanged so a rollback still finds it. */
+  bookmark?: BookmarkState;
 };
 
 /** What this player has learned. Not the case's objective facts. */

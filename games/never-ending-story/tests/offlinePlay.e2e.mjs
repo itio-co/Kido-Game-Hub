@@ -31,7 +31,7 @@ const chunks = manifest.filter((f) => /^assets\/.*\.js$/.test(f));
 assert.ok(chunks.length >= 2, `code chunks precached: ${chunks.join(', ')}`);
 const code = chunks.map((f) => readFileSync(join(DIST, f), 'utf8')).join('\n');
 // Mini game code is in the precached chunks (the build has no lazily loaded game chunks; a future one would show up in `chunks`).
-for (const marker of ['nesg.stirfry.v1', 'crossword', 'jigsaw', 'typist', 'piano', 'bookmark']) assert.ok(code.includes(marker), `${marker} code is in a precached chunk`);
+for (const marker of ['nesg.stirfry.v1', 'crossword', 'jigsaw', 'typist', 'piano', 'nesg.books-outbox.v1']) assert.ok(code.includes(marker), `${marker} code is in a precached chunk`);
 assert.ok(manifest.some((f) => f.startsWith('data/')), 'game data json precached');
 console.log(`precache ok: ${manifest.length} files, chunks ${chunks.join(', ')}`);
 
