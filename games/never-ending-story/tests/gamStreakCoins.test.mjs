@@ -46,16 +46,19 @@ const MIG_B = readFileSync('worker/migrations/015b_gam_runs_void.sql', 'utf8');
 
 // --- 1. Migrations on the schema as it was before 015 (main 0.8.6), applied twice. ---
 {
+  // Schema before 015: the parent of the commit that added 015a; without git history, strip it from schema.sql.
   let base = null;
   try {
-    base = execFileSync('git', ['show', 'HEAD:games/never-ending-story/worker/schema.sql'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    if (base.includes('gam_audit')) base = null; // HEAD already has 015: fall back to stripping below
+    const opts = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+    const added = execFileSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', '--', 'worker/migrations/015a_gam_evidence.sql'], opts).trim();
+    if (added) base = execFileSync('git', ['show', `${added}^:games/never-ending-story/worker/schema.sql`], opts);
   } catch { base = null; }
   if (!base) {
     const full = readFileSync('worker/schema.sql', 'utf8');
     base = full.slice(0, full.indexOf('-- 0.8.8 gamification evidence'))
-      .replace(/\n\s*voided_at\s+INTEGER,?/, '').replace(/,\n\s*voided_audit_id[^\n]*\n/, '\n');
+      .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.8 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
   }
+  assert.ok(!base.includes('voided_at'), 'pre-015 schema');
   const old = new DatabaseSync(':memory:');
   old.exec(base);
   assert.equal(old.prepare("SELECT count(*) n FROM sqlite_master WHERE name='gam_audit'").get().n, 0);
