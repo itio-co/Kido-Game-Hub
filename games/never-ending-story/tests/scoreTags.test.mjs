@@ -86,6 +86,7 @@ function preTagsSchema() {
 }
 const pre = preTagsSchema();
 const MIG = readFileSync('worker/migrations/007_score_tags.sql', 'utf8');
+const MIG14 = readFileSync('worker/migrations/014_win_client_id.sql', 'utf8');
 const cols = (db, t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 const TAG_COLS = ['device_type', 'platform', 'display_mode', 'user_agent', 'autocomplete_used', 'assisted_inputs'];
 
@@ -124,11 +125,12 @@ async function win(env, token, body, ua) {
     sqlite.exec(`INSERT INTO players (playerId, nickname, created_at, last_seen) VALUES ('old-player-1','old',1,1)`);
     sqlite.exec(MIG);
     assert.throws(() => sqlite.exec(MIG), /duplicate column/, 'a second run changes nothing');
+    sqlite.exec(MIG14);
   } else {
     sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
   }
   for (const c of TAG_COLS) assert.ok(cols(sqlite, 'runs').includes(c), `runs.${c}`);
-  for (const c of ['playerId', 'game', 'difficulty', 'score', ...TAG_COLS, 'created_at']) assert.ok(cols(sqlite, 'win_reports').includes(c), `win_reports.${c}`);
+  for (const c of ['playerId', 'game', 'difficulty', 'score', ...TAG_COLS, 'created_at', 'client_id']) assert.ok(cols(sqlite, 'win_reports').includes(c), `win_reports.${c}`);
   // schema.sql (fresh databases) matches the migrated one.
   const fresh = new DatabaseSync(':memory:');
   fresh.exec(readFileSync('worker/schema.sql', 'utf8'));

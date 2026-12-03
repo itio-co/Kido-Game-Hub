@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS player_merges (
 CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id);
 
 -- 0.7.0 (migration 007): wins outside ranked runs with their score and device/input tags.
+-- 0.8.6 (migration 014): client_id is nullable; unique when set, so a retried /streak/win counts once.
 CREATE TABLE IF NOT EXISTS win_reports (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
   playerId          TEXT NOT NULL,
@@ -194,10 +195,12 @@ CREATE TABLE IF NOT EXISTS win_reports (
   user_agent        TEXT,
   autocomplete_used INTEGER,
   assisted_inputs   INTEGER,
-  created_at        INTEGER NOT NULL
+  created_at        INTEGER NOT NULL,
+  client_id         TEXT
 );
 CREATE INDEX IF NOT EXISTS win_reports_player ON win_reports (playerId, created_at DESC);
 CREATE INDEX IF NOT EXISTS win_reports_recent ON win_reports (created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS win_reports_client_id ON win_reports (client_id) WHERE client_id IS NOT NULL;
 
 -- 0.7.1 (migration 008): share links, referral tree, session board.
 CREATE TABLE IF NOT EXISTS shares (

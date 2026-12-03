@@ -11,7 +11,7 @@ import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
-import { logWin, tagRun, tagsFrom } from './scoreTags';
+import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
@@ -224,6 +224,11 @@ async function revDoc(req: Request, env: Env, pid: string, table: 'player_state'
 }
 
 const WIN_GAME_RE = /^[a-z][a-z0-9-]{1,24}$/;
+const CLIENT_ID_RE = /^[A-Za-z0-9._-]{8,80}$/;
+function parseClientId(raw: unknown): string | null {
+  return typeof raw === 'string' && CLIENT_ID_RE.test(raw) ? raw : null;
+}
+
 
 /** Streak replies never break the request they ride on; the token check result is returned, never logged. */
 async function safeStreak(work: () => Promise<StreakReply>): Promise<StreakReply | null> {
@@ -248,8 +253,16 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
     // Wins outside ranked runs (story and practice puzzles). Ranked runs count through POST /runs.
     const b = await body(req);
     if (!WIN_GAME_RE.test(String(b.game ?? ''))) return err(400, 'bad game');
+    const clientId = parseClientId(b.clientId);
+    const logged = await logWin(env.DB, { playerId: pid, game: String(b.game), difficulty: b.difficulty, score: b.score, tags: tagsFrom(req, b.tags), now: Date.now(), clientId });
+    // Same client id already stored: the first request counted. Do not applyWin again.
+    if (logged === 'duplicate') {
+      const streak = await safeStreak(() => streakRead(env, pid, b.streakToken));
+      return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
+    }
     const streak = await safeStreak(() => streakWin(env, pid, b.streakToken));
-    await logWin(env.DB, { playerId: pid, game: String(b.game), difficulty: b.difficulty, score: b.score, tags: tagsFrom(req, b.tags), now: Date.now() });
+    // Reserved the id but the streak write failed: drop the row so a retry can still count.
+    if (!streak && logged === 'inserted' && clientId) await unlogWin(env.DB, clientId);
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
   }
   if (path === '/state') return revDoc(req, env, pid, 'player_state', 'state_json');

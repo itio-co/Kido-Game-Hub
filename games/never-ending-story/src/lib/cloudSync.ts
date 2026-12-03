@@ -318,7 +318,7 @@ async function deliverWins(): Promise<void> {
     // The server counts the streak on the day it receives the win, so an older win must not be sent as today's.
     if (e.day !== today) { markStat(e.id, { expired: true }); continue; }
     if (!(await ensureToken())) return;
-    const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: e.game, difficulty: e.difficulty, score: e.score, tags: e.tags, streakToken: streakToken() }) });
+    const res = await call('players/me/streak/win', { method: 'POST', body: JSON.stringify({ game: e.game, difficulty: e.difficulty, score: e.score, tags: e.tags, streakToken: streakToken(), clientId: e.id }) });
     if (!res || res.status >= 500 || res.status === 429) return;
     markStat(e.id, { synced: true });
     if (res.ok) keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
