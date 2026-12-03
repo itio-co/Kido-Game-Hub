@@ -13,6 +13,8 @@
     testid = 'item-box',
     onClose,
     embedded = false,
+    counts = {},
+    countLabel,
   }: {
     title: string;
     ownedIds: readonly string[];
@@ -23,6 +25,10 @@
     testid?: string;
     onClose?: () => void;
     embedded?: boolean;
+    /** 1.2.0: stack sizes by id (e.g. coins from the server wallet). An id with a count shows one slot with ×N. */
+    counts?: Readonly<Record<string, number>>;
+    /** Accessible name of a count badge, e.g. (n) => `${n} coins`. */
+    countLabel?: (n: number) => string;
   } = $props();
 
   let selectedId = $state<string | null>(null);
@@ -39,6 +45,7 @@
       iconUrl: icon ? imageUrl(icon) : '',
       imageUrl: file ? imageUrl(file) : '',
       fresh: freshId === id,
+      count: Object.prototype.hasOwnProperty.call(counts, id) ? Math.max(0, Math.floor(counts[id] ?? 0)) : null,
     };
   }));
 
@@ -58,7 +65,7 @@
     <div class="calh"><span>{title}</span></div>
     {#if selected}
       <ItemDetail
-        title={selected.title}
+        title={selected.count === null ? selected.title : `${selected.title} ×${selected.count}`}
         description={selected.description}
         imageUrl={selected.imageUrl}
         {closeLabel}
@@ -69,13 +76,26 @@
     {:else}
       <div class="grid" data-testid="item-box-grid">
         {#each views as item (item.id)}
-          <ItemIcon
-            title={item.title}
-            iconUrl={item.iconUrl}
-            fresh={item.fresh}
-            slug={item.id}
-            onclick={() => { selectedId = item.id; }}
-          />
+          {#if item.count === null}
+            <ItemIcon
+              title={item.title}
+              iconUrl={item.iconUrl}
+              fresh={item.fresh}
+              slug={item.id}
+              onclick={() => { selectedId = item.id; }}
+            />
+          {:else}
+            <div class="stack" data-testid="item-stack" data-item={item.id}>
+              <ItemIcon
+                title={item.title}
+                iconUrl={item.iconUrl}
+                fresh={item.fresh}
+                slug={item.id}
+                onclick={() => { selectedId = item.id; }}
+              />
+              <span class="count" data-testid="item-count" aria-label={countLabel ? countLabel(item.count) : String(item.count)}>×{item.count}</span>
+            </div>
+          {/if}
         {/each}
         {#each Array.from({ length: empties }, (_, index) => index) as index (index)}
           <div class="empty-slot" data-testid="item-slot-empty" aria-hidden="true"></div>
@@ -145,6 +165,30 @@
     grid-template-columns: repeat(3, minmax(72px, 1fr));
     gap: 12px;
     padding: 4px 2px 8px;
+  }
+  .stack {
+    position: relative;
+    min-width: 72px;
+  }
+  .stack > :global(*:first-child) {
+    width: 100%;
+  }
+  .count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 32px;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--coin, var(--accent));
+    color: var(--coin-ink, var(--accent-ink));
+    border: 2px solid var(--border);
+    font-weight: 800;
+    font-size: var(--fs-sm, 15px);
+    line-height: 1.3;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
   }
   .empty-slot {
     width: 100%;

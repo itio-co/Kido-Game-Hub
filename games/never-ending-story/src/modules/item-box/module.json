@@ -2,8 +2,8 @@
   "id": "item-box",
   "name": "Item box",
   "kind": "feature",
-  "version": "1.1.1",
-  "description": "Reusable inventory grid of item icon slots. Tap an icon to open the item detail view.",
+  "version": "1.2.0",
+  "description": "Reusable inventory grid of item icon slots. Tap an icon to open the item detail view. 1.2.0: optional stack counts (×N badge) for stackable items such as coins.",
   "entry": "src/modules/item-box/index.ts",
   "publicEntries": [
     "src/modules/item-box/index.ts"
