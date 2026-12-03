@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.13.3 |
+| เวอร์ชัน | 2.14.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -87,7 +87,7 @@
 | GET | `/events` `/modules` | กรวยคดี / registry |
 | POST | `/wishes` (และทางเข้าใช้ในเกม `POST /api/wishes`) | เก็บคำขอ + ภาพหน้าจอ + state ที่กรองความลับแล้ว ต้องมีบทบาท god ขึ้นไป (`requireRole(..., 'god')`) ถ้าส่งด้วย Bearer จะเก็บ playerId และบทบาทด้วย |
 | GET | `/wishes?since=&unread=1&status=&unlinked=1&limit=&order=&page=` | รายการคำขอ (เมทาดาทาเท่านั้น) กรองสถานะได้ บัญชีระบบเห็นเฉพาะ accepted/in_progress/released และไม่เห็นข้อมูลผู้เล่น/state |
-| GET | `/wishes/:id` `/wishes/:id/screenshot` | รายละเอียด + state / ไฟล์ภาพ บัญชีระบบได้เมทาดาทาแคบ ไม่มี state |
+| GET | `/wishes/:id` `/wishes/:id/screenshot` `/wishes/:id/images/:n` | รายละเอียด + state / ไฟล์ภาพ (`screenshot` = ภาพที่ 0, `images/:n` = ภาพที่ 1–5) บัญชีระบบได้เมทาดาทาแคบ ไม่มี state วิวของ wish มี `imageCount` กับ `images:[{index,url}]` และ `screenshotUrl` เดิมยังอยู่ |
 | POST | `/wishes/:id/accept` `/wishes/:id/reject` | รับหรือปฏิเสธ (god ขึ้นไป) เปลี่ยนไปมาระหว่างรับกับปฏิเสธได้จนกว่าจะเป็น in_progress |
 | POST | `/wishes/:id/progress` `{storyId}` | accepted → in_progress เฉพาะ super god หรือบัญชีระบบที่มี scope `wishes:set_progress` |
 | POST | `/wishes/:id/released` `{version}` | in_progress → released (เวอร์ชัน X.Y.Z) เฉพาะ super god หรือ scope `wishes:set_released` |
@@ -105,6 +105,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.0.0** Worker (`worker
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.14.0 | 0.8.8 | คำขอแนบภาพได้หลายภาพ (สูงสุด 6 ภาพ ภาพละไม่เกิน 400 KB รวมไม่เกิน 1.2 MB ถอดรหัสแล้ว) รับ `screenshots:[dataURL]` ที่ `POST /wishes` และยังรับ `screenshot` เดี่ยวของไคลเอนต์เก่า ภาพที่ 0 เก็บที่ `god_wishes.shot_*` เหมือนเดิม ภาพที่ 1–5 เก็บทีละแถวในตาราง `god_wish_images` ตรวจ magic bytes ทุกภาพ ถ้าบันทึกภาพไม่ครบจะลบคำขอทิ้ง เพิ่ม `GET /wishes/:id/images/:n` ข้อผิดพลาดใหม่ `too-many-images` `images-too-large` (413) `image-store-failed` (500) body สูงสุด 2 MB (เดิม 900 KB) migration `016_wish_images.sql` |
 | 2.13.3 | 0.8.4 | `GET /me` ไม่สร้างหรือ seed ตารางนโยบายใหม่ทุกคำขอ ตรวจโทเคนผู้เล่นก่อนแล้วอ่านจากตารางที่มีอยู่ |
 | 2.13.2 | 0.8.4 | ข้อความหน้า Wish Request (ยืนยันหมุด / คอมเมนต์หมุด N) |
 | 2.13.1 | 0.8.3 | รวมหน้าโมดูลแบบการ์ด (2.10.0) และข้อความ Make a wish (2.9.1) เข้ากับคอนโซลสิทธิ์ตามนโยบายและ SSO |

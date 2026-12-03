@@ -1,13 +1,13 @@
 # God Mode Wish: คำขอจากในเกมถึงห้องแชตพัฒนา (เอกสารเทคนิค)
 
-โมดูล: `god-mode@1.8.1` (ฝั่งแอป) และ `god@2.13.3` (ฝั่ง API + หน้าแอดมิน) GDD อยู่ที่ `src/modules/god-mode/GDD.md` และ `src/modules/god/GDD.md`
+โมดูล: `god-mode@1.9.0` (ฝั่งแอป) และ `god@2.14.0` (ฝั่ง API + หน้าแอดมิน) GDD อยู่ที่ `src/modules/god-mode/GDD.md` และ `src/modules/god/GDD.md`
 
 ## 1. ภาพรวมของโฟลว์
 
 1. คนที่เปิดโหมด GOD แล้วแตะไอคอนลอย เลือก Make a wish เพื่อเปิดหน้ารายการคำขอ บรรทัดแรกเป็นปุ่ม Make a Wish จากนั้นกลุ่ม Your Whish (คำขอของผู้ใช้ที่ยังไม่สำเร็จ) และ the wish come true!! (คำขอที่สำเร็จแล้ว)
 2. กด Make a Wish แล้วเปิดหน้า Wish Request แยกต่างหาก หัวข้อ «Make a wish» หน้าแรกยังไม่แคปจอ มีกระดาษ Post It สำหรับพิมพ์รายละเอียดรวม และปุ่ม + กด + จะซ่อนหน้าเหลือแค่ปุ่ม Capture ที่ไอคอนลอย (`capture.ts`) เพื่อถ่ายภาพกรอบโทรศัพท์แล้วแปะเข้าในร่าง ปักหมุดบนภาพที่เพิ่มแล้ว พิมพ์คอมเมนต์ในช่องด้านล่างแล้วกดส่งเพื่อยืนยันหมุด จากนั้นกลับไปที่ Post It ไม่มีฟองคอมเมนต์ข้างหมุด กดหมุดเพื่อแก้ของเดิม ยกเลิกหรือส่งคำขอแล้วกลับไปหน้ารายการ
 3. แผ่น `WishSheet.svelte` เป็นหน้าฟอร์มคำขอใหม่เท่านั้น ไม่มีรายการคำขอในหน้าเดียวกัน
-4. กดส่ง: `POST {APP_BASE}/api/wishes` ครั้งเดียว ส่ง `{text, screenshot, state, route, appVersion}`
+4. กดส่ง: `POST {APP_BASE}/api/wishes` ครั้งเดียว ส่ง `{text, screenshots, state, route, appVersion}` (`screenshots` = ภาพทั้งหมดที่แนบ สูงสุด 6 ภาพ ภาพแรกคือภาพหลัก ไคลเอนต์เก่าส่ง `screenshot` ภาพเดียวได้ยังรับอยู่)
 5. เซิร์ฟเวอร์ตรวจเซสชัน GOD กรองความลับซ้ำ จำกัดขนาด ประทับเวลา สร้างลิงก์ตรวจข้อมูลอายุ 7 วัน และเก็บลง D1
 6. ห้องแชตพัฒนาดึงคำขอที่ยังไม่อ่านด้วย `GET /api/god/wishes?since=…&unread=1` (หรือสคริปต์ `nes-wishes.py`) แล้วนำไปทำ
 
@@ -28,22 +28,24 @@
 | POST | `/api/wishes` (ชื่อย่อของ `/api/god/wishes`) | เก็บคำขอ ตอบ `{ok, wish}` ต้องมีบทบาท god ขึ้นไป |
 | GET | `/api/god/wishes?since=&unread=1&limit=&order=&page=` | เมทาดาทาอย่างเดียว ไม่มีภาพและ state ค่าเริ่มต้น `page=1` ตอบ `page`, `pageSize`, `total` ต้องมีบทบาท god ขึ้นไป |
 | GET | `/api/god/wishes/:id` | เมทาดาทา + `state` ที่กรองแล้ว ต้องมีบทบาท god ขึ้นไป |
-| GET | `/api/god/wishes/:id/screenshot` | ไฟล์ภาพ (`private, no-store`) ต้องมีบทบาท god ขึ้นไป |
+| GET | `/api/god/wishes/:id/screenshot` | ไฟล์ภาพที่ 0 (`private, no-store`) ต้องมีบทบาท god ขึ้นไป |
+| GET | `/api/god/wishes/:id/images/:n` | ไฟล์ภาพที่ n (1–5) ของคำขอที่แนบหลายภาพ สิทธิ์เหมือน `/screenshot` |
 | POST | `/api/god/wishes/mark-read` | `{ids:[…]}` สูงสุด 100 ตอบ `{marked}` เฉพาะ super god |
 
 - `since`: ISO เช่น `2026-11-28T09:00:00+07:00` หรือ `2026-11-28` (= 00:00 เวลากรุงเทพฯ) ค่าว่าง = ตั้งแต่ต้น เปรียบแบบ «มากกว่าหรือเท่ากับ»
 - `unread=1`: เฉพาะ `read_at` ว่าง `limit` เริ่มต้น 50 สูงสุด 200 `order=desc` ใหม่สุดก่อน (หน้าแอดมิน) ค่าเริ่มต้นเก่าสุดก่อน
-- ฟิลด์ของ wish: `id, createdAt (ISO UTC), createdMs, dayBangkok, text, route, screen, title, appVersion, modules, userAgent, inspectUrl, inspectExpiresAt, screenshotUrl, screenshotMime, stateUrl, readAt`
+- ฟิลด์ของ wish: `id, createdAt (ISO UTC), createdMs, dayBangkok, text, route, screen, title, appVersion, modules, userAgent, inspectUrl, inspectExpiresAt, screenshotUrl, screenshotMime, imageCount, images, stateUrl, readAt` (`images` = `[{index,url}]` ภาพที่ 0 ถึง 5 `screenshotUrl` = ภาพที่ 0 คงไว้ให้ผู้อ่านเก่า)
 
-ข้อผิดพลาด: `bad-json` `empty-text` `bad-screenshot` `bad-state` `bad-since` `bad-ids` (400) · `unauthorized` (401) · `not-found` (404) · `text-too-long` `screenshot-too-large` `state-too-large` `too-large` `too-many-ids` (413) · `rate-limited` (429)
+ข้อผิดพลาด: `bad-json` `empty-text` `bad-screenshot` `bad-state` `bad-since` `bad-ids` (400) · `unauthorized` (401) · `not-found` (404) · `text-too-long` `screenshot-too-large` `too-many-images` `images-too-large` `state-too-large` `too-large` `too-many-ids` (413) · `rate-limited` (429) · `image-store-failed` (500)
 
 ## 4. การเก็บและขีดจำกัด
 
-D1 ตาราง `god_wishes` (`worker/schema.sql`, `worker/migrations/005_wishes.sql`) Worker รัน `CREATE TABLE IF NOT EXISTS` เองตอนใช้ครั้งแรก
+D1 ตาราง `god_wishes` และ `god_wish_images` (`worker/schema.sql`, `worker/migrations/005_wishes.sql`, `016_wish_images.sql`) Worker รัน `CREATE TABLE IF NOT EXISTS` เองตอนใช้ครั้งแรก
 
 | เรื่อง | ค่า |
 |---|---|
-| ภาพ | JPEG/PNG/WebP เก็บเป็น base64 ในคอลัมน์ `shot_b64` ตรวจ magic bytes ถอดรหัสแล้วไม่เกิน 400 KB รายการ (list) ไม่ select คอลัมน์นี้ |
+| ภาพ | JPEG/PNG/WebP เก็บเป็น base64 ตรวจ magic bytes ทุกภาพ ภาพละไม่เกิน 400 KB (ไคลเอนต์บีบเหลือราว 150 KB) |
+| จำนวนภาพ | สูงสุด 6 ภาพต่อคำขอ รวมถอดรหัสแล้วไม่เกิน 1.2 MB ภาพที่ 0 อยู่ในคอลัมน์ `shot_b64` ของ `god_wishes` (คำขอเก่าที่มีภาพเดียวไม่ต้อง migrate) ภาพที่ 1–5 อยู่ตาราง `god_wish_images` แถวละภาพ (`worker/migrations/016_wish_images.sql`) รายการ (list) ไม่ select base64 เลย body ของ `POST` สูงสุด 2 MB |
 | ข้อความ | 1–2000 ตัวอักษร |
 | state | กรองความลับซ้ำ (ชื่อฟิลด์ token/password/secret/authorization/cookie/credential, JWT, `Bearer …`) ไม่เกิน 200 KB |
 | body | ไม่เกิน 900 KB |
@@ -65,10 +67,10 @@ nes-wishes.py --since 2026-11-28 --mark-read   # ดึงแล้วทำเ�
 nes-wishes.py --since 2026-11-28 --list        # แค่ดูรายการ
 ```
 
-แต่ละโฟลเดอร์มี `wish.md` (ข้อความ + เมทาดาทา), `wish.json` (เมทาดาทา + state) และ `screenshot.jpg`
+แต่ละโฟลเดอร์มี `wish.md` (ข้อความ + เมทาดาทา), `wish.json` (เมทาดาทา + state) และ `screenshot.jpg` (ถ้าแนบหลายภาพ ภาพที่เหลือเป็น `screenshot-2.jpg` …)
 
 ## 6. สิ่งที่ต้องมีตอน deploy
 
-- D1: ไม่ต้องรันมิเกรชันก็ได้ (Worker สร้างตารางเอง) หรือรัน `005_wishes.sql` ครั้งเดียว
+- D1: ไม่ต้องรันมิเกรชันก็ได้ (Worker สร้างตารางเอง) หรือรัน `005_wishes.sql` ครั้งเดียว (ตอนใช้หลายภาพ รัน `016_wish_images.sql` ก่อน deploy ด้วย)
 - Secret/binding ใหม่: ไม่มี
 - ใช้ได้จริงเมื่อ `GOD_ADMIN_PASSWORD` ตั้งอยู่แล้ว (เป็นเงื่อนไขของโหมด GOD อยู่แล้ว)

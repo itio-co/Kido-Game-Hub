@@ -1,5 +1,5 @@
 /** Draft state for the Make-a-Wish request page: shots, pins and details. */
-import type { WishRow } from './wish';
+import { WISH_MAX_IMAGES, type WishRow } from './wish';
 
 export const WISH_SWIPE_SLOP_PX = 24;
 
@@ -17,9 +17,14 @@ export function emptyDraft(): WishDraft {
   return { shots: [], index: 0, text: '', selectedPinId: null };
 }
 
+/** True while the wish can take another image (the Worker allows WISH_MAX_IMAGES). */
+export function canAddShot(draft: WishDraft): boolean {
+  return draft.shots.length < WISH_MAX_IMAGES;
+}
+
 export function appendShot(draft: WishDraft, src: string | null): WishDraft {
   const base = settlePin(draft);
-  if (!src) return { ...base, selectedPinId: null };
+  if (!src || base.shots.length >= WISH_MAX_IMAGES) return { ...base, selectedPinId: null };
   const shot: WishShot = { id: nid('shot'), src, pins: [] };
   const shots = [...base.shots, shot];
   return { ...base, shots, index: shots.length - 1, selectedPinId: null };
@@ -146,6 +151,11 @@ export function composeWishText(text: string, shots: WishShot[]): string {
 
 export function primaryScreenshot(draft: WishDraft): string | null {
   return draft.shots[0]?.src ?? null;
+}
+
+/** Every image, in order, as sent to the Worker. */
+export function allScreenshots(draft: WishDraft): string[] {
+  return draft.shots.map((s) => s.src);
 }
 
 export function wishMedia(draft: WishDraft): { shotCount: number; pins: { shot: number; x: number; y: number; comment: string }[] } {

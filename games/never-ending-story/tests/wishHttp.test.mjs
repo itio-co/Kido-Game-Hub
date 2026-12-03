@@ -167,7 +167,10 @@ assert.equal(first.state.save.note, 'keep');
 const stored = sqlite.prepare('SELECT state_json FROM god_wishes WHERE id=?').get(ids[0]).state_json;
 assert.ok(!stored.includes('SECRET-PLAYER-TOKEN') && !stored.includes('abc.def.ghi'), 'D1 row is redacted');
 const link = new URL(first.wish.inspectUrl);
+// The link lives 7 days from the back-dated stamp, so read it at that time, not at the real (later) clock.
+Date.now = () => Date.parse(stamps[0]) + 60_000;
 const snap = await (await worker.fetch(req(`/api/god/snapshots/${link.pathname.split('/').pop()}${link.search}`), env)).json();
+Date.now = realNow;
 assert.equal(snap.document.save.playerToken, '[redacted]');
 assert.ok(!JSON.stringify(first).includes('test-only-password'));
 

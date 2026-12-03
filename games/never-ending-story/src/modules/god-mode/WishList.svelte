@@ -21,12 +21,32 @@
   let open = $state<WishRow | null>(null);
   let zoom = $state<string | null>(null);
   let thumbs = $state<Record<string, string>>({});
+  /** Blob URLs of images 1.. of the open wish (image 0 is in `thumbs`). */
+  let extras = $state<string[]>([]);
 
   const groups = $derived(partitionWishes(pack.wishes, readPlayerId().playerId));
   const headers = () => playerAuthHeaders();
 
   function revokeAll(map: Record<string, string>): void {
     for (const url of Object.values(map)) URL.revokeObjectURL(url);
+  }
+
+  function closeDetail(): void {
+    for (const url of extras) URL.revokeObjectURL(url);
+    extras = [];
+    open = null;
+  }
+
+  async function openWish(w: WishRow): Promise<void> {
+    closeDetail();
+    open = w;
+    const rest = w.images.filter((i) => i.index > 0);
+    const urls = await Promise.all(rest.map((i) => fetchWishShotUrl(`${location.origin}${new URL(i.url, location.origin).pathname}`, fetch, headers())));
+    if (open?.id !== w.id) {
+      for (const url of urls) if (url) URL.revokeObjectURL(url);
+      return;
+    }
+    extras = urls.filter((u): u is string => !!u);
   }
 
   async function loadShots(rows: WishRow[]): Promise<void> {
@@ -44,7 +64,7 @@
   async function load(page: number): Promise<void> {
     loading = true;
     failure = false;
-    open = null;
+    closeDetail();
     zoom = null;
     const result = await fetchWishPage(page, fetch, headers(), location.origin, undefined, 200);
     loading = false;
@@ -68,14 +88,14 @@
   }
 
   onMount(() => { void load(1); });
-  onDestroy(() => revokeAll(thumbs));
+  onDestroy(() => { revokeAll(thumbs); for (const url of extras) URL.revokeObjectURL(url); });
 </script>
 
 <div class="wish-scrim" data-wish-skip role="presentation">
 <section class="list" data-testid="wish-list" aria-label={t('god.wish.listTitle')}>
   <header>
     {#if open}
-      <button type="button" class="to-list" data-testid="wish-list-back" onclick={() => (open = null)}>{t('god.wish.backToList')}</button>
+      <button type="button" class="to-list" data-testid="wish-list-back" onclick={closeDetail}>{t('god.wish.backToList')}</button>
     {/if}
     <h2>{open ? t('god.wish.detailTitle') : t('god.wish.listTitle')}</h2>
     {#if onClose && !open}<button type="button" data-testid="wish-list-close" onclick={onClose}>{t('god.float.close')}</button>{/if}
@@ -107,6 +127,15 @@
       {:else if w.screenshotUrl}
         <div class="noshot">{t('god.wish.noShot')}</div>
       {/if}
+      {#if extras.length > 0}
+        <div class="gallery" data-testid="wish-detail-gallery">
+          {#each extras as src, i (src)}
+            <button type="button" class="shot" data-testid="wish-detail-extra" onclick={() => (zoom = src)} aria-label={t('god.wish.imageOf', { current: i + 2, total: w.images.length })}>
+              <img src={src} alt={t('god.wish.imageOf', { current: i + 2, total: w.images.length })} />
+            </button>
+          {/each}
+        </div>
+      {/if}
       <p class="body" data-testid="wish-detail-text">{w.text}</p>
       {#if w.title || w.screen}<p class="meta">{w.title || w.screen}{w.appVersion ? ` · v${w.appVersion}` : ''}</p>{/if}
       {#if w.storyId}<p class="meta">{t('god.wishes.story', { id: w.storyId })}</p>{/if}
@@ -125,11 +154,12 @@
               {#if thumbs[w.id]}
                 <button type="button" class="thumb-btn" data-testid="wish-card-thumb" aria-label={t('god.wish.enlarge')} onclick={() => (zoom = thumbs[w.id])}>
                   <img class="thumb" src={thumbs[w.id]} alt="" />
+                  {#if w.images.length > 1}<span class="more" data-testid="wish-card-more">{t('god.wish.imageMore', { n: w.images.length - 1 })}</span>{/if}
                 </button>
               {:else}
                 <div class="thumb empty" data-testid="wish-card-noshot"></div>
               {/if}
-              <button type="button" class="info" data-testid="wish-card-open" onclick={() => (open = w)}>
+              <button type="button" class="info" data-testid="wish-card-open" onclick={() => openWish(w)}>
                 <div class="meta-row">
                   <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
                   <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
@@ -158,11 +188,12 @@
               {#if thumbs[w.id]}
                 <button type="button" class="thumb-btn" data-testid="wish-card-thumb" aria-label={t('god.wish.enlarge')} onclick={() => (zoom = thumbs[w.id])}>
                   <img class="thumb" src={thumbs[w.id]} alt="" />
+                  {#if w.images.length > 1}<span class="more" data-testid="wish-card-more">{t('god.wish.imageMore', { n: w.images.length - 1 })}</span>{/if}
                 </button>
               {:else}
                 <div class="thumb empty" data-testid="wish-card-noshot"></div>
               {/if}
-              <button type="button" class="info" data-testid="wish-card-open" onclick={() => (open = w)}>
+              <button type="button" class="info" data-testid="wish-card-open" onclick={() => openWish(w)}>
                 <div class="meta-row">
                   <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
                   <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
@@ -248,7 +279,11 @@
     background: var(--surface);
     border: 1px solid var(--text-muted);
   }
-  .thumb-btn { padding: 0; border: 0; background: transparent; min-height: 0; flex: none; }
+  .thumb-btn { position: relative; padding: 0; border: 0; background: transparent; min-height: 0; flex: none; }
+  .more { position: absolute; right: 2px; bottom: 2px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 11px; font-weight: 700; line-height: 18px; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gallery .shot { padding: 0; background: transparent; border: 0; min-height: 0; }
+  .gallery .shot img { width: 120px; }
   .info {
     flex: 1;
     min-width: 0;
