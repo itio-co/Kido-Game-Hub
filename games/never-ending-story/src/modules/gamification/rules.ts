@@ -1,0 +1,99 @@
+/**
+ * Pure gamification rules shared by the Worker (authoritative) and tests. No I/O here.
+ * 1.0.0: "Collect streak 7 days in a row" pays once per completed 7-day block of one streak run.
+ */
+import defsDoc from './achievements.json';
+import { GAM_VERSION } from './version';
+
+export type DayKind = 'win' | 'saved';
+
+export type StreakBlockDef = {
+  id: string;
+  badge: string;
+  kind: 'streak-block';
+  blockDays: number;
+  minWinDays: number;
+  repeatable: boolean;
+  badgeOnce: boolean;
+  reward: { currency: string; amount: number };
+};
+
+export type GamDefinitions = {
+  currencies: { id: string; itemSlug: string }[];
+  achievements: StreakBlockDef[];
+};
+
+const DEFS = defsDoc as Record<string, GamDefinitions>;
+
+/** Definitions for a module version (default: this build). Throws on an unknown version: awards must never guess rules. */
+export function definitionsFor(version: string = GAM_VERSION): GamDefinitions {
+  const d = DEFS[version];
+  if (!d) throw new Error(`no gamification definitions for ${version}`);
+  return d;
+}
+
+/** Canonical JSON text of one definitions version (stored in gam_definitions with its sha256). */
+export function definitionsText(version: string = GAM_VERSION): string {
+  return JSON.stringify(definitionsFor(version));
+}
+
+export function streakBlockDef(version: string = GAM_VERSION): StreakBlockDef {
+  const d = definitionsFor(version).achievements.find((a) => a.kind === 'streak-block');
+  if (!d) throw new Error('no streak-block achievement');
+  return d;
+}
+
+/** Minimal record shape (src/lib/streak.ts StreakRecord). `count` = win days of the live run; saved days bridge gaps. */
+export type RunRecord = { count: number; lastDay: number | null; days: { day: number; kind: DayKind }[] };
+
+/**
+ * Calendar days of the live streak run that the record still remembers (history keeps 14 days), oldest first:
+ * walk back from lastDay while every day is marked win or saved. `complete` = the whole run is in history
+ * (its win days equal `count`), so days[0] is the run's first day. Otherwise the run started earlier.
+ */
+export function runChain(rec: RunRecord): { days: { day: number; kind: DayKind }[]; complete: boolean } {
+  if (rec.lastDay === null || rec.count <= 0) return { days: [], complete: false };
+  const marks = new Map<number, DayKind>();
+  for (const d of rec.days) marks.set(d.day, d.kind);
+  const out: { day: number; kind: DayKind }[] = [];
+  let wins = 0;
+  for (let day = rec.lastDay; marks.has(day) && wins < rec.count; day--) {
+    const kind = marks.get(day)!;
+    out.unshift({ day, kind });
+    if (kind === 'win') wins++;
+  }
+  return { days: out, complete: wins >= rec.count && out[0]?.kind === 'win' };
+}
+
+export type BlockDay = { day: number; kind: DayKind };
+
+export type Block = { index: number; startDay: number; endDay: number; winDays: number };
+
+/**
+ * Blocks of the current run that are fully proven by `known` days. `position` = calendar days since the run start
+ * (start = 1). Block k covers calendar days 7k-6 .. 7k of the run.
+ * A block counts only when all of its days are present and at least `minWinDays` are real wins
+ * (battery-saved days count toward the 7). Older days without evidence leave their block unpaid.
+ */
+export function provenBlocks(runStart: number, position: number, known: ReadonlyMap<number, DayKind>, def: StreakBlockDef): Block[] {
+  const out: Block[] = [];
+  const n = def.blockDays;
+  for (let k = 1; k * n <= position; k++) {
+    const startDay = runStart + (k - 1) * n;
+    const endDay = startDay + n - 1;
+    let wins = 0;
+    let complete = true;
+    for (let day = startDay; day <= endDay; day++) {
+      const kind = known.get(day);
+      if (!kind) { complete = false; break; }
+      if (kind === 'win') wins++;
+    }
+    if (complete && wins >= def.minWinDays) out.push({ index: k, startDay, endDay, winDays: wins });
+  }
+  return out;
+}
+
+/** Period key of a block: '<run start YYYY-MM-DD>#<block number>'. Unique per player and achievement. */
+export function blockPeriodKey(runStartLabel: string, index: number): string {
+  return `${runStartLabel}#${index}`;
+}

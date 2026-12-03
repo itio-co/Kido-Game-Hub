@@ -81,6 +81,7 @@ const OWNER: Record<string, string> = {
   character: 'character',
   god: 'god',
   storage: 'item-box',
+  gam: 'gamification',
 };
 
 function ownerFromSource(source: string): string {

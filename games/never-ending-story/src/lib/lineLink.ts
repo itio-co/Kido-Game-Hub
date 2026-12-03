@@ -4,6 +4,7 @@
  * Never store, return or log kido/LINE tokens; NES device tokens are stored as SHA-256 hashes only.
  */
 import { bangkokDay, readRecord, tokenClaim } from './streak';
+import { mergeGamification, type GamDb } from '../modules/gamification/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
 
 /** Structural D1 shapes (the app tsconfig has no Workers types). */
@@ -287,6 +288,13 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   };
   stmts.push(db.prepare('UPDATE player_merges SET summary_json=?, finished_at=? WHERE id=?').bind(JSON.stringify(summary), now, mergeId));
   await db.batch(stmts);
+  // 0.8.8 gamification: evidence, awards and coins follow the player (origin_player_id keeps the earner). Separate
+  // batch after player_merges exists (the append-only triggers check it); a failure is logged, never blocks the merge.
+  try {
+    await mergeGamification(db as unknown as GamDb, primaryId, sourceId, mergeId, now);
+  } catch (e) {
+    console.warn('gamification merge skipped', e instanceof Error ? e.message : 'error');
+  }
   return { mergeId, noop: false };
 }
 

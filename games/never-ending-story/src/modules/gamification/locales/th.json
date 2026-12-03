@@ -1,0 +1,7 @@
+{
+  "gam.ach.streak-7-row.name": "เก็บ streak 7 วันติดกัน",
+  "gam.ach.streak-7-row.desc": "เล่นต่อ streak ให้ครบ 7 วันติดกัน เริ่มวันไหนก็ได้ ครบทุก 7 วันได้เหรียญ Streak",
+  "gam.toast.coins": "{name} สำเร็จ! ได้เหรียญ Streak +{n}",
+  "gam.bag.coinCount": "เหรียญ {n} เหรียญ",
+  "gam.bag.offline": "ยอดเหรียญล่าสุดที่เคยโหลดไว้"
+}

@@ -213,7 +213,11 @@ export async function flushRuns(): Promise<void> {
 }
 
 export type StreakCache = { token: string | null; view: StreakView; at: number; /** Wins in `view` that only exist on this device so far. */ pending?: number };
-type StreakReply = { view: StreakView; token: string | null; counted?: boolean; refilled?: boolean; batteryGranted?: boolean };
+type StreakReply = {
+  view: StreakView; token: string | null; counted?: boolean; refilled?: boolean; batteryGranted?: boolean;
+  /** 0.8.8: achievements this win completed (gamification module); passed on in the STREAK_EVENT detail. */
+  unlocks?: unknown[];
+};
 
 export type StreakCelebrate = { view: StreakView; batteryGranted: boolean };
 
@@ -248,7 +252,7 @@ function keepStreak(reply: StreakReply | undefined): StreakReply | null {
   const batteryGranted = !!(reply.batteryGranted ?? reply.refilled);
   try {
     window.dispatchEvent(new CustomEvent(STREAK_EVENT, {
-      detail: { counted: !!reply.counted, refilled: batteryGranted, batteryGranted, view: reply.view },
+      detail: { counted: !!reply.counted, refilled: batteryGranted, batteryGranted, view: reply.view, unlocks: Array.isArray(reply.unlocks) ? reply.unlocks : [] },
     }));
   } catch { /* no window in tests */ }
   return reply;

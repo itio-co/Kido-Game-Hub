@@ -4,6 +4,7 @@ import { actionsFor, canFor, ensurePolicyTables } from '../../lib/policyStore';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
+import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { isServiceToken, serviceByToken, type ServiceScope } from '../user-admin/server';
 import { shareGodApi } from '../share/server';
 import { readWorkerSecret } from '../../lib/workerSecret';
@@ -317,7 +318,7 @@ async function games(env: GodEnv): Promise<Response> {
 
 async function board(env: GodEnv, game: string, diff: string, ruleset: string): Promise<Response> {
   if (!GAME_DIFFS[game]?.includes(diff)) return fail(400, 'bad-game');
-  const filter = ruleset ? ' AND r.ruleset=?' : '';
+  const filter = (ruleset ? ' AND r.ruleset=?' : '') + (await liveRunFilter(env.DB as unknown as GamDb));
   const stmt = env.DB.prepare(
     `SELECT r.sessionId, r.playerId, COALESCE(NULLIF(p.nickname,''), r.nickname) nickname, r.score, r.timeMs, r.seed, r.verified, r.integrity_ok, r.version, r.ruleset, r.ts
      FROM runs r LEFT JOIN players p ON p.playerId=r.playerId WHERE r.game=? AND r.difficulty=?${filter} ORDER BY r.score DESC, r.timeMs ASC LIMIT 200`,
@@ -544,7 +545,15 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (m && req.method === 'DELETE') {
     const blocked = await deny('runs:delete');
     if (blocked) return blocked;
-    const r = await env.DB.prepare('DELETE FROM runs WHERE sessionId=?').bind(decodeURIComponent(m[1])).run();
+    const sessionId = decodeURIComponent(m[1]);
+    const gdb = env.DB as unknown as GamDb;
+    // 2.13.4: a run that is gamification evidence (a streak day) is voided, never deleted: boards hide it and every
+    // award it proved is reversed with compensating rows under one gam_audit row.
+    if (await runIsEvidence(gdb, sessionId)) {
+      const out = await voidRun(gdb, sessionId, who, 'God removed run', Date.now());
+      return json({ ok: true, voided: true, reversed: out.reversed });
+    }
+    const r = await env.DB.prepare('DELETE FROM runs WHERE sessionId=?').bind(sessionId).run();
     return r.meta.changes ? json({ ok: true }) : fail(404, 'not-found');
   }
   if (path === '/events' && req.method === 'GET') {

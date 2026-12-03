@@ -15,6 +15,7 @@ import {
   type PolicyInput,
 } from '../../lib/policyStore';
 import { playerFilterSql, playerPageParams } from './playerQuery';
+import { eraseStatements, type GamDb } from '../gamification/server';
 import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
 export { isServiceToken, serviceByToken, type ServiceScope };
 
@@ -324,8 +325,12 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
     if (req.method === 'DELETE') {
       const blocked = await unlessCan(env, who, 'users:delete');
       if (blocked) return blocked;
-      const res = await env.DB.batch(['runs', 'player_state', 'player_events', 'player_home', 'players'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE playerId=?`).bind(id)));
-      return json({ ok: true, deleted: res.map((r) => r.meta.changes) });
+      // 1.1.1: gamification evidence goes first under an 'erase-player' gam_audit row (the append-only triggers
+      // allow deletes only then; the audit row stays). Empty before migration 015a.
+      const gam = (await eraseStatements(env.DB as unknown as GamDb, id, who, Date.now())) as unknown as Stmt[];
+      const legacy = ['runs', 'player_state', 'player_events', 'player_home', 'players'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE playerId=?`).bind(id));
+      const res = await env.DB.batch([...gam, ...legacy]);
+      return json({ ok: true, deleted: res.slice(gam.length).map((r) => r.meta.changes) });
     }
   }
   return null;
