@@ -5,6 +5,7 @@
  */
 import { bangkokDay, readRecord, tokenClaim } from './streak';
 import { mergeGamification, type GamDb } from '../modules/gamification/server';
+import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
 
 /** Structural D1 shapes (the app tsconfig has no Workers types). */
@@ -282,6 +283,8 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   stmts.push(db.prepare('UPDATE players SET merged_into=? WHERE merged_into=?').bind(primaryId, sourceId));
   stmts.push(db.prepare('UPDATE players SET role=?, last_seen=? WHERE playerId=?').bind(role, now, primaryId));
   stmts.push(db.prepare('UPDATE player_line_links SET playerId=? WHERE playerId=? AND line_subject<>?').bind(primaryId, sourceId, subject));
+  // Books library rows (books 2.0.0) move to the primary; the same Google volume is folded into one row.
+  stmts.push(...((await booksMergeStatements(db as never, primaryId, sourceId, now)) as unknown as LineStatement[]));
   const summary = {
     before: { primary: summaryOf(p), source: summaryOf(s) },
     after: { streak: streakRec.count, best: streakRec.best, totalWins: streakRec.totalWins, items: itemCount(stateDoc), runsMoved: s.runs.length, role },

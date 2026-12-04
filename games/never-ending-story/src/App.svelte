@@ -38,7 +38,7 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
-  import { BookmarkGame, bookmarkCounts, emptyBookmark } from './modules/bookmark';
+  import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -94,7 +94,7 @@
   let celebrate = $state<StreakCelebrate | null>(null);
   $effect(() => subscribeCelebrate((c) => (celebrate = c)));
   /** Name shown on the splash/loading screen between two sessions of a minigame. */
-  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'bookmark'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
+  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
     void refreshStreak().then((next) => {
@@ -142,11 +142,12 @@
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
-  const playingBookmark = $derived(mini === 'rhythm' && route.startsWith('#/play/bookmark'));
+  const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBookmark || !!challenge || showingBoard);
-  const shelfCounts = $derived(bookmarkCounts(save.player.bookmark ?? emptyBookmark()));
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge || showingBoard);
+  const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
+  const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
   function toPractice(): void {
@@ -161,8 +162,8 @@
     void session.go('player-room');
   }
 
-  function persistBookmark(next: NonNullable<SaveV1['player']['bookmark']>): void {
-    save = { ...save, player: { ...save.player, bookmark: next } };
+  function persistBooks(next: BooksState): void {
+    save = { ...save, player: { ...save.player, books: next } };
     writeSave(save);
   }
 
@@ -264,7 +265,7 @@
       else if (hotspot.action === 'calendar') overlay = 'calendar';
       else if (hotspot.action === 'case-board') void session.go('notebook');
       else if (hotspot.action === 'storage') session.openStorage();
-      else if (hotspot.action === 'bookmark') window.location.hash = '#/play/bookmark';
+      else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
       return;
     }
     selectedId = id;
@@ -599,7 +600,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   <OfflineBadge />
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
@@ -666,10 +667,10 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
-  {:else if playingBookmark}
-    <MinigameHost game="bookmark" label={gameLabel('bookmark')} onExit={toRoom}>
+  {:else if playingBooks}
+    <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
       {#snippet children()}
-        <BookmarkGame library={save.player.bookmark ?? emptyBookmark()} onChange={persistBookmark} onExit={toRoom} />
+        <BooksGame {library} onChange={persistBooks} onExit={toRoom} />
       {/snippet}
     </MinigameHost>
   {:else}
@@ -707,7 +708,7 @@
           grandpaPhoto={save.player.room.grandpaPhoto}
           bookCount={shelfCounts.total}
           readingCount={shelfCounts.reading}
-          shelfBooks={save.player.bookmark?.books ?? []}
+          shelfBooks={library.books}
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />

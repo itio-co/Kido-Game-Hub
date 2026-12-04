@@ -12,7 +12,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
-| `bookmark` | minigame | Book Mark: a book list opened from the bookshelf in the player's room; categories, want/reading/finished, and reading progress (% and page); wall-shelf spines and a phone-keyboard-safe form; saved on the player save; depends on `minigame-core` |
+| `books` | minigame | Library (2.0.0, was `bookmark`): opened from the room bookshelf; add books by searching Google Books through the Worker (kid filter, 24 h cache, rate limits; key from `GOOGLE_BOOKS_API_KEY` or the Secrets Store binding `GOOGLE_BOOKS_API_KEY_STORE`) or by hand; want/reading/finished with progress; player-made shelves; D1 tables from `012_books.sql` with an append-only event log; offline op queue; migrates the old Book Mark list once and keeps it; LINE merge keeps both libraries; depends on `minigame-core` |
 | `stirfry` | pack | Stir-fry with Grandma; depends on `rhythm` and `minigame-core` |
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
 | `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |

@@ -4,8 +4,10 @@
  * bound player ("primary"). See docs/gdd/core.md §12.
  */
 import { readRecord, type StreakRecord } from './streak';
+import { mergeBooks, parseBooks } from '../modules/books/store.ts';
 
-export const MERGE_RULESET = 'line-merge/1';
+/** line-merge/2 (books 2.0.0): the library is a union (by id and Google volume), not the primary's list only. */
+export const MERGE_RULESET = 'line-merge/2';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -63,6 +65,8 @@ export function mergeSave(primary: unknown, source: unknown): Obj | null {
       prologueSeen: pp.prologueSeen === true || sp.prologueSeen === true,
       decor: primaryFirst(pp.decor, sp.decor),
       room: { ...obj(pp.room) },
+      // books 2.0.0: union of both libraries (the old code kept only the primary's Book Mark list).
+      books: mergeBooks(parseBooks(pp.books, pp.bookmark), parseBooks(sp.books, sp.bookmark)),
     },
     knowledge: {
       ...pk,

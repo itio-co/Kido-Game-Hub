@@ -28,7 +28,13 @@ assert.equal(wrangler.observability?.traces?.head_sampling_rate, 1);
 assert.equal(wrangler.observability?.issues?.enabled, true);
 assert.ok(!('issue_detection' in (wrangler.observability || {})), 'API/Wrangler field is issues, not issue_detection');
 assert.ok(!wrangler.d1_databases?.[0]?.migrations, 'do not auto-run D1 migrations');
-// Secret values must never appear; names may appear only in comments (already stripped).
+const booksStore = wrangler.secrets_store_secrets?.[0];
+assert.equal(booksStore?.binding, 'GOOGLE_BOOKS_API_KEY_STORE');
+assert.equal(booksStore?.store_id, '5e94d4ab1ff74803935ef2e185373da1');
+assert.equal(booksStore?.secret_name, 'NES_GOOGLE_BOOKS_API_KEY');
+assert.equal(wrangler.secrets_store_secrets.length, 1);
+// Secret values must never appear; names may appear only in comments (already stripped),
+// except the Books Secrets Store binding (name + store id, never the key value).
 for (const key of ['GOD_ADMIN_PASSWORD', 'STREAK_TOKEN_KEY', 'GOD_ADMIN_PASSWORD_STORE', 'STREAK_TOKEN_KEY_STORE']) {
   assert.ok(!dumped.includes(key), `wrangler.jsonc parsed config must not embed ${key}`);
 }
@@ -64,6 +70,10 @@ assert 'issue_detection' not in src
 assert '"issues": {"enabled": true}' in src
 assert '"invocation_logs": true' in src
 assert '"traces"' in src
+assert '"type": "secrets_store_secret"' in src
+assert '"name": "GOOGLE_BOOKS_API_KEY_STORE"' in src
+assert '"store_id": "5e94d4ab1ff74803935ef2e185373da1"' in src
+assert '"secret_name": "NES_GOOGLE_BOOKS_API_KEY"' in src
 print('ok')
 `;
 const run = spawnSync('python3', ['-c', py], { encoding: 'utf8', cwd: process.cwd() });

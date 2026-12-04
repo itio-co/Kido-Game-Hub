@@ -1104,7 +1104,7 @@
       "title": "ชั้นหนังสือ",
       "titleEn": "Bookshelf",
       "slug": "player-room/hotspot/bookmark",
-      "action": "bookmark",
+      "action": "books",
       "targetId": "581b099c-be90-4bd9-b754-a7dff282dbbc",
       "anchor": [
         0.48,

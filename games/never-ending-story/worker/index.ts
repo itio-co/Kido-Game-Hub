@@ -15,6 +15,7 @@ import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { booksApi } from '../src/modules/books/server';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -28,6 +29,9 @@ interface Env extends AuthEnv {
   /** Secret: seals the client streak token (AES-GCM). Without it the streak still counts, just with no token. */
   STREAK_TOKEN_KEY?: string;
   STREAK_TOKEN_KEY_STORE?: { get(): Promise<string | null | undefined> };
+  /** books 2.0.0 Google Books API key: secret_text, or Secrets Store binding GOOGLE_BOOKS_API_KEY_STORE. Never logged. */
+  GOOGLE_BOOKS_API_KEY?: string;
+  GOOGLE_BOOKS_API_KEY_STORE?: { get(): Promise<string | null | undefined> };
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -330,6 +334,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
+  // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
+  if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
     const out = await lineApi(req, env, path);
     if (out) return out;
