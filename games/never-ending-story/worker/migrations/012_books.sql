@@ -1,4 +1,4 @@
--- 0.8.8 Books library (module books 2.0.0). Idempotent (CREATE ... IF NOT EXISTS); the same text is in worker/schema.sql.
+-- 0.8.7 Books library (module books 2.0.0). Idempotent (CREATE ... IF NOT EXISTS); the same text is in worker/schema.sql.
 -- Evidence style (see the gamification design): real foreign keys, no CASCADE, player_id (current owner, changes only on a
 -- LINE merge) + origin_player_id (who created the row, never changes). player_book_events is append-only: only player_id
 -- may change (LINE merge); every other UPDATE and every DELETE aborts.

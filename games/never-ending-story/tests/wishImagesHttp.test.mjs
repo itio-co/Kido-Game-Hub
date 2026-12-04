@@ -1,4 +1,4 @@
-// Multi-image wishes (0.8.8): several images per wish stored server-side. Worker over node:sqlite standing in for D1.
+// Multi-image wishes (0.8.7): several images per wish stored server-side. Worker over node:sqlite standing in for D1.
 // Covers: upload of several images, count/size limits, bad images, all-or-nothing storage, old single-image wishes (and an old
 // database without god_wish_images), role gates and the narrow service-account view. Synthetic image bytes only; no real wish content.
 // Run by `npm test`. Uses a test-only password and tokens; never a real secret.
@@ -202,7 +202,7 @@ old.exec(readFileSync('worker/migrations/005_wishes.sql', 'utf8'));
 old.exec(readFileSync('worker/migrations/010_wish_status.sql', 'utf8'));
 const oldPng = imgOf(1500, 5);
 old.prepare(`INSERT INTO god_wishes (id, created_at, created_iso, day_bkk, text, shot_mime, shot_b64, shot_bytes) VALUES (?,?,?,?,?,?,?,?)`)
-  .run('old-wish-0000000001', 1, '2026-11-01T00:00:00.000Z', '2026-11-01', 'from before 0.8.8', 'image/png', oldPng.split(',')[1], 1500);
+  .run('old-wish-0000000001', 1, '2026-11-01T00:00:00.000Z', '2026-11-01', 'from before 0.8.7', 'image/png', oldPng.split(',')[1], 1500);
 assert.ok(!old.prepare("SELECT name FROM sqlite_master WHERE name='god_wish_images'").get(), 'the old DB has no images table yet');
 const oldEnv = { ...env, DB: dbOf(old) };
 const oldList = await ok(await call('/api/god/wishes', { e: oldEnv }));
@@ -242,7 +242,7 @@ assert.equal((await call(`/api/god/wishes/${six.wish.id}/images/1`, { headers: b
 // ---- client payload and send
 globalThis.location = { origin: 'https://games.itio.space' };
 globalThis.document = { querySelector: () => null };
-const page = { page: { screen: 'player-room', title: 't', route: '#/play' }, room: null, scene: null, hotspots: [], event: {}, save: {}, versions: { app: '0.8.8', modules: {} } };
+const page = { page: { screen: 'player-room', title: 't', route: '#/play' }, room: null, scene: null, hotspots: [], event: {}, save: {}, versions: { app: '0.8.7', modules: {} } };
 assert.deepEqual(client.wishPayload(page, 'a', shots.slice(0, 2)).screenshots, shots.slice(0, 2));
 assert.deepEqual(client.wishPayload(page, 'a', shots[0]).screenshots, [shots[0]], 'one string still works');
 assert.deepEqual(client.wishPayload(page, 'a', null).screenshots, []);

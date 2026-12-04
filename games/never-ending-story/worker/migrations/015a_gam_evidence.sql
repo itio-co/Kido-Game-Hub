@@ -1,4 +1,4 @@
--- 0.8.8 gamification evidence schema (approved design: /workspace docs SCHEMA.md, t687u-t689u + 3 Dec approval).
+-- 0.8.7 gamification evidence schema (approved design: /workspace docs SCHEMA.md, t687u-t689u + 3 Dec approval).
 -- Idempotent: every statement is IF NOT EXISTS, so a second run changes nothing. Run BEFORE deploying the Worker.
 -- D1 enforces foreign keys on every statement (= PRAGMA foreign_keys = ON). No ON DELETE CASCADE anywhere:
 -- evidence can only be removed by the audited erase-player path. The runs void columns are in 015b_gam_runs_void.sql.

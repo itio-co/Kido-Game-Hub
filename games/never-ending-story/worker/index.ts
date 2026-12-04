@@ -284,7 +284,7 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
   }
   if (path === '/wallet' && req.method === 'GET') {
-    // 0.8.8 gamification: coin balances (Streak Coins) + recent ledger rows. Empty before migration 015a.
+    // 0.8.7 gamification: coin balances (Streak Coins) + recent ledger rows. Empty before migration 015a.
     try {
       return json({ ok: true, wallet: await walletOf(env.DB as unknown as GamDb, pid) });
     } catch {

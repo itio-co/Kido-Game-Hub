@@ -16,7 +16,7 @@ export interface StreakEnv {
 
 export type StreakReply = {
   view: StreakView; token: string | null; check: TokenCheck; counted: boolean; refilled: boolean; batteryGranted: boolean;
-  /** 0.8.8 gamification: achievements this win completed (e.g. a 7-day block paying Streak Coins). */
+  /** 0.8.7 gamification: achievements this win completed (e.g. a 7-day block paying Streak Coins). */
   unlocks?: Unlock[];
 };
 

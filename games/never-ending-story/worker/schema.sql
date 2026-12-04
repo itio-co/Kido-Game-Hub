@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS runs (
   user_agent         TEXT,
   autocomplete_used  INTEGER,
   assisted_inputs    INTEGER,
-  -- 0.8.8 (migration 015b): evidence runs are voided, never deleted
+  -- 0.8.7 (migration 015b): evidence runs are voided, never deleted
   voided_at          INTEGER,
   voided_audit_id    INTEGER REFERENCES gam_audit(id)
 );
@@ -115,7 +115,7 @@ CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
 CREATE INDEX IF NOT EXISTS god_wishes_status ON god_wishes (status, created_at);
 
 
--- 0.8.8: images 1..5 of a wish (image 0 stays in god_wishes.shot_*). migrations/016_wish_images.sql
+-- 0.8.7: images 1..5 of a wish (image 0 stays in god_wishes.shot_*). migrations/016_wish_images.sql
 CREATE TABLE IF NOT EXISTS god_wish_images (
   wish_id    TEXT NOT NULL,
   idx        INTEGER NOT NULL,
@@ -315,7 +315,7 @@ CREATE TABLE IF NOT EXISTS rbac_policy_audit (
 );
 CREATE INDEX IF NOT EXISTS rbac_policy_audit_at ON rbac_policy_audit (at DESC, id DESC);
 
--- 0.8.8 gamification evidence (same as migrations/015a_gam_evidence.sql).
+-- 0.8.7 gamification evidence (same as migrations/015a_gam_evidence.sql).
 
 -- 1. Exact definition JSON that awarded anything (achievements, rules, coin amounts).
 CREATE TABLE IF NOT EXISTS gam_definitions (
@@ -630,7 +630,7 @@ BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS gam_audit_no_delete BEFORE DELETE ON gam_audit
 BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
 
--- 0.8.8 Books library (module books 2.0.0): same text as migrations/012_books.sql.
+-- 0.8.7 Books library (module books 2.0.0): same text as migrations/012_books.sql.
 -- Google Books volume metadata (a refreshable cache, one row per volume). No cover bytes, only the https thumbnail URL.
 CREATE TABLE IF NOT EXISTS books_catalog (
   volume_id       TEXT PRIMARY KEY,                    -- Google volumeId, e.g. t8DWEAAAQBAJ

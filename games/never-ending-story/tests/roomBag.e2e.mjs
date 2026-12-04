@@ -1,4 +1,4 @@
-// 0.8.8 gamification: the bag button in the player room (above the streak chip) opens the bag with the Streak Coin
+// 0.8.7 gamification: the bag button in the player room (above the streak chip) opens the bag with the Streak Coin
 // stack (×N from GET players/me/wallet) and kept items; an unlock in a streak reply shows a toast. API mocked.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-088-shots/gam node tests/roomBag.e2e.mjs

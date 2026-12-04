@@ -1,4 +1,4 @@
-// 0.8.8 gamification (module 1.0.0): "Collect streak 7 days in a row" pays Streak Coins with full evidence.
+// 0.8.7 gamification (module 1.0.0): "Collect streak 7 days in a row" pays Streak Coins with full evidence.
 // Covers: migration 015a/015b on main's schema (re-run), award after 7 days, idempotent retries, >=5 win days,
 // second block, wallet API, append-only triggers, God void (reversal), God erase, LINE merge. node:sqlite, `npm test`.
 import assert from 'node:assert/strict';
@@ -55,7 +55,7 @@ const MIG_B = readFileSync('worker/migrations/015b_gam_runs_void.sql', 'utf8');
   } catch { base = null; }
   if (!base) {
     const full = readFileSync('worker/schema.sql', 'utf8');
-    base = full.slice(0, full.indexOf('-- 0.8.8 gamification evidence'))
+    base = full.slice(0, full.indexOf('-- 0.8.7 gamification evidence'))
       .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.8 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
   }
   assert.ok(!base.includes('voided_at'), 'pre-015 schema');
@@ -273,7 +273,7 @@ assert.equal(n("SELECT count(*) n FROM gam_audit WHERE action='erase-player' AND
 // --- 9. Before migration 015a the game still works and nothing is awarded. ---
 const bare = new DatabaseSync(':memory:');
 const full = readFileSync('worker/schema.sql', 'utf8');
-bare.exec(full.slice(0, full.indexOf('-- 0.8.8 gamification evidence')).replace(/voided_audit_id\s+INTEGER REFERENCES gam_audit\(id\)/, 'voided_audit_id INTEGER'));
+bare.exec(full.slice(0, full.indexOf('-- 0.8.7 gamification evidence')).replace(/voided_audit_id\s+INTEGER REFERENCES gam_audit\(id\)/, 'voided_audit_id INTEGER'));
 const envBare = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(bare) };
 const callBare = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), envBare);
 const rb = await callBare('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: 'gam-test-bare-000001', nickname: 'bare' }) });

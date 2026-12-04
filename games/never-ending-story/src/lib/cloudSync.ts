@@ -215,7 +215,7 @@ export async function flushRuns(): Promise<void> {
 export type StreakCache = { token: string | null; view: StreakView; at: number; /** Wins in `view` that only exist on this device so far. */ pending?: number };
 type StreakReply = {
   view: StreakView; token: string | null; counted?: boolean; refilled?: boolean; batteryGranted?: boolean;
-  /** 0.8.8: achievements this win completed (gamification module); passed on in the STREAK_EVENT detail. */
+  /** 0.8.7: achievements this win completed (gamification module); passed on in the STREAK_EVENT detail. */
   unlocks?: unknown[];
 };
 

@@ -252,7 +252,7 @@
     width: 44px;
     height: 44px;
   }
-  /* 1.2.1: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
+  /* 1.2.0: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
