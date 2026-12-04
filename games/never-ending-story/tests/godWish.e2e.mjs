@@ -280,7 +280,7 @@ async function openSheet(page) {
 {
   const { ctx, page, seen } = await open();
   await openSheet(page);
-  await page.locator('[data-testid="wish-text"]').fill('หลายภาพ');
+  await page.locator('[data-testid="wish-text"]').fill('สิ่งที่อยากได้');
   const capture = async () => {
     await page.locator('[data-testid="wish-add-image"]').click();
     await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
