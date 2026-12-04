@@ -10,6 +10,8 @@ import json
 import mimetypes
 from pathlib import Path
 
+from observability import load_observability
+
 PROD_WORKER = "nes-game"
 PROD_KV_ID = "fd398000ddb740198d25474d340f9d13"
 PROD_D1_ID = "65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18"
@@ -173,8 +175,9 @@ def kv_batch_js(items: list[dict]) -> str:
 '''
 
 
-def put_worker_js(worker_source: str) -> str:
+def put_worker_js(worker_source: str, wrangler: Path | None = None, hint: Path | str | None = None) -> str:
     src = json.dumps(worker_source)
+    obs = json.dumps(load_observability(wrangler, hint))
     return f'''async () => {{
   const WORKER = "nes-game";
   if (WORKER !== "nes-game") throw new Error("refusing non-prod worker");
@@ -224,6 +227,7 @@ def put_worker_js(worker_source: str) -> str:
     compatibility_date: "2026-10-01",
     bindings,
     keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"],
+    observability: {obs},
   }};
   const fd = new FormData();
   fd.append("metadata", new Blob([JSON.stringify(metadata)], {{ type: "application/json" }}));
@@ -314,7 +318,7 @@ def prepare(dist: Path, worker_js: Path, out_dir: Path, prepare_uploads: bool = 
 
     source = Path(worker_js).read_text(encoding="utf-8")
     put_path = cf / "put-worker.js"
-    put_path.write_text(put_worker_js(source))
+    put_path.write_text(put_worker_js(source, hint=worker_js))
     plan["steps"].append({
         "id": "put-worker",
         "action": "upload",

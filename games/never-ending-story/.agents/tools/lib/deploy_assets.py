@@ -28,6 +28,8 @@ import os
 import sys
 from pathlib import Path
 
+from observability import load_observability
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_prepare import MIME, PROD_D1_ID, PROD_KV_ID, PROD_WORKER, refuse_worker, mime_for  # noqa: E402
 
@@ -83,8 +85,9 @@ UPLOAD_FN = '''  const upload = async (jwt, parts) => {
   };'''
 
 
-def put_worker_body(worker_source: str, headers_text: str, jwt_expr: str) -> str:
+def put_worker_body(worker_source: str, headers_text: str, jwt_expr: str, wrangler: Path | None = None, hint: Path | str | None = None) -> str:
     """JS statements that PUT the Worker with the assets binding + config. jwt_expr is a JS expression."""
+    obs = json.dumps(load_observability(wrangler, hint))
     return f'''  const PROD_KV = {json.dumps(PROD_KV_ID)};
   const PROD_D1 = {json.dumps(PROD_D1_ID)};
   const settings = await cloudflare.request({{ method: "GET", path: A + "/workers/scripts/" + WORKER + "/settings" }});
@@ -107,6 +110,7 @@ def put_worker_body(worker_source: str, headers_text: str, jwt_expr: str) -> str
     compatibility_date: "2026-10-01",
     bindings,
     keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"],
+    observability: {obs},
     assets: {{ jwt: {jwt_expr}, config: {json.dumps({**ASSET_CONFIG, "_headers": headers_text})} }},
   }};
   const fd = new FormData();
@@ -133,6 +137,8 @@ def prepare(stage: Path, out: Path, worker_js: Path, prev_manifest: Path | None)
     refuse_worker(PROD_WORKER)
     cf = out / "cf"
     cf.mkdir(parents=True, exist_ok=True)
+    obs = load_observability(hint=worker_js)
+    (out / "observability.json").write_text(json.dumps(obs, indent=2) + "\n")
     manifest, files = build_manifest(stage)
     headers_text = (stage / "_headers").read_text()
     (out / "assets-manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
@@ -334,7 +340,7 @@ def write_put(out: Path, completion_jwt: str) -> None:
     worker_js = Path((out / "worker-source.path").read_text())
     (out / "cf" / "put-worker-assets.js").write_text(f'''async () => {{
 {GUARD}
-{put_worker_body(worker_js.read_text(encoding="utf-8"), stage_headers or "", json.dumps(completion_jwt))}
+{put_worker_body(worker_js.read_text(encoding="utf-8"), stage_headers or "", json.dumps(completion_jwt), hint=worker_js)}
 }}
 ''')
 

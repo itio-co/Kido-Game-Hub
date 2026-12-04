@@ -55,10 +55,12 @@ migrations and it does not create or rotate secrets.
   once on `nes-game` as `secret_text`. Generate the value inside the execute
   script and never print, log, or return it. Do not rotate a secret that is
   already set unless you intend to invalidate client tokens.
-- Before `put-worker.js`, confirm its metadata uses
+- Before `put-worker.js` / `put-worker-assets.js`, confirm its metadata uses
   `keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"]` (this keeps every secret by
-  name, including `GOD_ADMIN_PASSWORD` and `STREAK_TOKEN_KEY`) and does not
-  set a dev `APP_BASE`.
+  name, including `GOD_ADMIN_PASSWORD` and `STREAK_TOKEN_KEY`), includes the
+  `observability` object from `wrangler.jsonc` (logs, traces, and `issues.enabled`;
+  the Workers API field is `issues`, not the dashboard's `issue_detection`),
+  and does not set a dev `APP_BASE`.
 - MCP `execute` scripts must be a bare `async () => { ... }` function: no
   leading `//` comments, and no trailing `};`.
 
