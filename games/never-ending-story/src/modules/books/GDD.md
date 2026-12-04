@@ -57,7 +57,7 @@
 - API (โทเคนผู้เล่น): `GET /api/books/search?q=&page=`, `GET /api/books/library`, `POST /api/books/ops` (`book.put` / `book.remove` / `shelf.put` / `shelf.remove` แต่ละ op มี `opId` ส่งซ้ำได้ ไม่ซ้ำผล)
 - เครื่องผู้เล่น: แคชห้องสมุดที่ `save.player.books` (`books`, `shelves`, `syncedAt`, `legacyQueued`) คิว op ที่ `nesg.books-outbox.v1` ใช้ออฟไลน์ได้ แก้ทันทีบนเครื่องแล้วส่งตอนออนไลน์
 - ย้ายจาก Book Mark: ถ้ายังไม่มี `player.books` เกมอ่าน `player.bookmark` สร้างห้องสมุด แล้วอัปโหลดครั้งเดียว (`legacy: true`) `player.bookmark` เก็บไว้เหมือนเดิม ถ้าย้อนรุ่นยังเห็นลิสต์เก่า
-- คีย์ API: Worker อ่าน `GOOGLE_BOOKS_API_KEY` (secret_text) ก่อน แล้วค่อย Secrets Store binding `GOOGLE_BOOKS_API_KEY_STORE` (ชื่อในสโตร์ `NES_GOOGLE_BOOKS_API_KEY`) ไม่มีคีย์ → ค้นหาตอบ 503 `search_unavailable` ยังเพิ่มเองได้
+- คีย์ API: Worker อ่าน `GOOGLE_BOOKS_API_KEY` (secret_text) ก่อน แล้วค่อย Secrets Store binding `GOOGLE_BOOKS_API_KEY_STORE` (ชื่อในสโตร์ `NES_GOOGLE_BOOKS_API_KEY`, ประกาศใน `wrangler.jsonc`) ไม่มีคีย์ → ค้นหาตอบ 503 `search_unavailable` ยังเพิ่มเองได้
 
 ## 11. Dependencies + เวอร์ชัน
 `core >= 0.8.6`, `minigame-core ^1.7.3` ใช้ `theme` ≥ 1.3.0 (โทเคน `--books-*`)
