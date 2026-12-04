@@ -160,57 +160,75 @@
     line-height: 1.45;
     text-align: center;
   }
+  /* 1.2.1: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
   .grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(72px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
     padding: 4px 2px 8px;
   }
   .stack {
     position: relative;
-    min-width: 72px;
+    min-width: 0;
   }
   .stack > :global(*:first-child) {
     width: 100%;
   }
+  .grid :global(.item-icon) {
+    min-width: 0;
+    padding: 4px 3px 3px;
+    border-radius: 8px;
+    border-width: 2px;
+    gap: 2px;
+  }
+  .grid :global(.item-icon .name) {
+    min-height: 2.2em;
+    font-size: calc(var(--fs-sm, 0.85rem) * 0.85);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid :global(.item-icon .fallback) {
+    font-size: 0.95rem;
+  }
   .count {
     position: absolute;
-    top: 2px;
-    right: 2px;
-    min-width: 32px;
-    padding: 2px 8px;
+    top: 0;
+    right: 0;
+    min-width: 18px;
+    padding: 0 4px;
     border-radius: var(--radius-pill, 999px);
     background: var(--coin, var(--accent));
     color: var(--coin-ink, var(--accent-ink));
     border: 2px solid var(--border);
     font-weight: 800;
-    font-size: var(--fs-sm, 15px);
-    line-height: 1.3;
+    font-size: calc(var(--fs-sm, 15px) * 0.75);
+    line-height: 1.35;
     text-align: center;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
   .empty-slot {
     width: 100%;
-    min-width: 72px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 8px 6px 6px;
+    padding: 4px 3px 3px;
     box-sizing: border-box;
   }
   .empty-slot::before {
     content: '';
     width: 100%;
     aspect-ratio: 1;
-    min-height: 72px;
-    border-radius: 16px;
-    border: 3px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
+    min-height: 0;
+    border-radius: 8px;
+    border: 2px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
     background: color-mix(in srgb, var(--paper, var(--surface)) 40%, transparent);
     box-sizing: border-box;
   }
   .empty-slot::after {
     content: '';
-    min-height: 2.5em;
-    margin-top: 4px;
+    min-height: 2.2em;
+    margin-top: 2px;
   }
 </style>

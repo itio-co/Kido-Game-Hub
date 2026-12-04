@@ -88,6 +88,10 @@ async function open({ coins = 0, storage = [] } = {}) {
   assert.equal(await page.locator('[data-testid="item-stack"]').count(), 1);
   assert.equal(await page.locator('[data-testid="item-stack"]').getAttribute('data-item'), 'streak-coin');
   assert.equal((await page.locator('[data-testid="item-count"]').innerText()).trim(), '×30');
+  const cols = await page.locator('[data-testid="item-box-grid"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
+  assert.ok(cols >= 5 && cols <= 6, `expected 5–6 bag columns at 473px, got ${cols}`);
+  const slot = await page.locator('[data-testid="item-stack"]').boundingBox();
+  assert.ok(slot && slot.width >= 44 && slot.width <= 80, `slot should be about half the old ~126px width, got ${slot && slot.width}`);
   await page.waitForTimeout(300);
   await shot(page, 'after-bag-open-coins.png');
   await page.locator('[data-testid="item-stack"] button').first().click();
