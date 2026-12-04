@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { setBagPopHandler } from './bagHistory';
   import { ItemDetail, ItemIcon, itemCopy, itemForBagId, itemIconFile, itemImageFile } from '../item';
   import { getLocale } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
@@ -13,19 +15,42 @@
     testid = 'item-box',
     onClose,
     embedded = false,
+    counts = {},
+    countLabel,
   }: {
     title: string;
     ownedIds: readonly string[];
     freshId?: string | null;
     emptyText: string;
     closeLabel: string;
+    /** Minimum cell count. The grid also always fills at least 3 rows of the current column count. */
     slots?: number;
     testid?: string;
     onClose?: () => void;
     embedded?: boolean;
+    /** 1.2.0: stack sizes by id (e.g. coins from the server wallet). An id with a count shows one slot with ×N. */
+    counts?: Readonly<Record<string, number>>;
+    /** Accessible name of a count badge, e.g. (n) => `${n} coins`. */
+    countLabel?: (n: number) => string;
   } = $props();
 
   let selectedId = $state<string | null>(null);
+  /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
+  let columns = $state(6);
+  let gridEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const el = gridEl;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const n = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
+      if (n > 0 && n !== columns) columns = n;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   const views = $derived(ownedIds.map((id) => {
     const item = itemForBagId(id);
@@ -39,15 +64,65 @@
       iconUrl: icon ? imageUrl(icon) : '',
       imageUrl: file ? imageUrl(file) : '',
       fresh: freshId === id,
+      count: Object.prototype.hasOwnProperty.call(counts, id) ? Math.max(0, Math.floor(counts[id] ?? 0)) : null,
     };
   }));
 
   const selected = $derived(views.find((item) => item.id === selectedId) ?? null);
-  const empties = $derived(Math.max(0, slots - ownedIds.length));
+  // At least 3 full rows of slots, then whole extra rows if the bag holds more. `slots` is a floor on the cell count.
+  const empties = $derived.by(() => {
+    const cols = Math.max(1, columns);
+    const floor = Math.max(slots, cols * 3);
+    const filled = Math.ceil(ownedIds.length / cols) * cols;
+    return Math.max(0, Math.max(floor, filled) - ownedIds.length);
+  });
+
+  /** True while a detail history entry is on the stack (Android back should close the detail only). */
+  let bagDetailPushed = false;
+
+  function openDetail(id: string): void {
+    if (selectedId === id) return;
+    selectedId = id;
+    if (bagDetailPushed) return;
+    try {
+      history.pushState({ nesBagDetail: id }, '', location.href);
+      bagDetailPushed = true;
+    } catch { /* no history */ }
+  }
 
   function closeDetail(): void {
+    if (bagDetailPushed) {
+      // history.back() fires popstate; the capture handler clears the flag and selectedId
+      // and swallows the event so the case leave-guard does not open.
+      history.back();
+      return;
+    }
     selectedId = null;
   }
+
+  onMount(() => {
+    const onPop = (event: PopStateEvent) => {
+      if (!bagDetailPushed) return;
+      bagDetailPushed = false;
+      selectedId = null;
+      event.stopImmediatePropagation();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !selectedId) return;
+      event.preventDefault();
+      closeDetail();
+    };
+    setBagPopHandler(onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (bagDetailPushed) {
+        try { history.back(); } catch { /* closing the bag; onPop still attached */ }
+      }
+      setBagPopHandler(null);
+    };
+  });
+
 </script>
 
 <div class="time-sheet" class:embedded data-testid={testid}>
@@ -58,24 +133,43 @@
     <div class="calh"><span>{title}</span></div>
     {#if selected}
       <ItemDetail
-        title={selected.title}
+        title={selected.count === null ? selected.title : `${selected.title} ×${selected.count}`}
         description={selected.description}
         imageUrl={selected.imageUrl}
         {closeLabel}
         onClose={closeDetail}
       />
-    {:else if ownedIds.length === 0}
-      <p class="empty">{emptyText}</p>
     {:else}
-      <div class="grid" data-testid="item-box-grid">
+      {#if ownedIds.length === 0}
+        <p class="empty">{emptyText}</p>
+      {/if}
+      <div class="grid" data-testid="item-box-grid" bind:this={gridEl}>
         {#each views as item (item.id)}
-          <ItemIcon
-            title={item.title}
-            iconUrl={item.iconUrl}
-            fresh={item.fresh}
-            slug={item.id}
-            onclick={() => { selectedId = item.id; }}
-          />
+          {#if item.count === null}
+            <ItemIcon
+              title={item.title}
+              iconUrl={item.iconUrl}
+              fresh={item.fresh}
+              slug={item.id}
+              onclick={() => openDetail(item.id)}
+            />
+          {:else}
+            <div
+              class="stack"
+              data-testid="item-stack"
+              data-item={item.id}
+              onclick={() => openDetail(item.id)}
+            >
+              <ItemIcon
+                title={item.title}
+                iconUrl={item.iconUrl}
+                fresh={item.fresh}
+                slug={item.id}
+                onclick={() => openDetail(item.id)}
+              />
+              <span class="count" data-testid="item-count" aria-label={countLabel ? countLabel(item.count) : String(item.count)}>×{item.count}</span>
+            </div>
+          {/if}
         {/each}
         {#each Array.from({ length: empties }, (_, index) => index) as index (index)}
           <div class="empty-slot" data-testid="item-slot-empty" aria-hidden="true"></div>
@@ -140,33 +234,94 @@
     line-height: 1.45;
     text-align: center;
   }
+  .calc :global(.item-detail) {
+    gap: 16px;
+    padding: 16px 8px 12px;
+  }
+  .calc :global(.item-detail img) {
+    width: min(100%, 280px);
+  }
+  .calc :global(.item-detail h2) {
+    font-size: calc(var(--fs) + 6px);
+  }
+  .calc :global(.item-detail p) {
+    font-size: var(--fs);
+    line-height: 1.5;
+  }
+  .calc :global(.item-detail .close) {
+    width: 44px;
+    height: 44px;
+  }
+  /* 1.2.0: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
   .grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(72px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
     padding: 4px 2px 8px;
+  }
+  .stack {
+    position: relative;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .stack > :global(*:first-child) {
+    width: 100%;
+  }
+  .grid :global(.item-icon) {
+    min-width: 0;
+    padding: 4px 3px 3px;
+    border-radius: 8px;
+    border-width: 2px;
+    gap: 2px;
+  }
+  .grid :global(.item-icon .name) {
+    min-height: 2.2em;
+    font-size: calc(var(--fs-sm, 0.85rem) * 0.85);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid :global(.item-icon .fallback) {
+    font-size: 0.95rem;
+  }
+  .count {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--coin, var(--accent));
+    color: var(--coin-ink, var(--accent-ink));
+    border: 2px solid var(--border);
+    font-weight: 800;
+    font-size: calc(var(--fs-sm, 15px) * 0.75);
+    line-height: 1.35;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
   }
   .empty-slot {
     width: 100%;
-    min-width: 72px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 8px 6px 6px;
+    padding: 4px 3px 3px;
     box-sizing: border-box;
   }
   .empty-slot::before {
     content: '';
     width: 100%;
     aspect-ratio: 1;
-    min-height: 72px;
-    border-radius: 16px;
-    border: 3px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
+    min-height: 0;
+    border-radius: 8px;
+    border: 2px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
     background: color-mix(in srgb, var(--paper, var(--surface)) 40%, transparent);
     box-sizing: border-box;
   }
   .empty-slot::after {
     content: '';
-    min-height: 2.5em;
-    margin-top: 4px;
+    min-height: 2.2em;
+    margin-top: 2px;
   }
 </style>

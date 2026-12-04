@@ -4,16 +4,17 @@
   import { t } from '../../lib/i18n';
   import { installDialogKeyboard, readVisibleFrame, VISIBLE_FRAME_EVENT, type FrameHost } from '../minigame-core/dialogKeyboard';
   import type { InspectPage } from './inspect';
-  import { sendWish, wishPayload, wishProblem, WISH_MAX_TEXT, type WishFailure, type WishSent } from './wish';
+  import { sendWish, wishPayload, wishProblem, WISH_MAX_IMAGES, WISH_MAX_TEXT, type WishFailure, type WishSent } from './wish';
   import {
     addPin,
+    allScreenshots,
+    canAddShot,
     composeWishText,
     confirmPin,
     containedBox,
     currentShot,
     pinFromPoint,
     pinNumber,
-    primaryScreenshot,
     removePin,
     selectPin,
     selectShot,
@@ -147,7 +148,7 @@
     if (sending || problem) return;
     sending = true;
     failure = null;
-    const payload = wishPayload(page, body, primaryScreenshot(draft));
+    const payload = wishPayload(page, body, allScreenshots(draft));
     payload.state = { ...payload.state, wishMedia: wishMedia(draft) };
     const result = await sendWish(payload, fetch, playerAuthHeaders());
     sending = false;
@@ -233,7 +234,7 @@
       {/if}
       {#if failure}<p class="err" role="alert" data-testid="wish-error">{t(`god.wish.err.${failure}`)}</p>{/if}
       <div class="composer">
-        <button type="button" class="round add" data-testid="wish-add-image" disabled={sending} onclick={onAddImage} aria-label={t('god.wish.addImage')}>+</button>
+        <button type="button" class="round add" data-testid="wish-add-image" disabled={sending || !canAddShot(draft)} onclick={onAddImage} aria-label={canAddShot(draft) ? t('god.wish.addImage') : t('god.wish.maxImages', { max: WISH_MAX_IMAGES })}>+</button>
         {#if activePin}
           <textarea
             bind:this={commentEl}

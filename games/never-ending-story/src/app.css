@@ -245,13 +245,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--foam) 38%, transparent), inset -1px 0 0 color-mix(in srgb, var(--scrim) 51%, transparent);
 }
 .room-art .shelf-books .spine-want {
-  background: var(--bookmark-spine-want);
+  background: var(--books-spine-want);
 }
 .room-art .shelf-books .spine-reading {
-  background: var(--bookmark-spine-reading);
+  background: var(--books-spine-reading);
 }
 .room-art .shelf-books .spine-finished {
-  background: var(--bookmark-spine-finished);
+  background: var(--books-spine-finished);
 }
 .room-art .shelf-more {
   position: absolute;
@@ -260,7 +260,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   padding: 1px 5px;
   border-radius: 6px;
   background: var(--border);
-  color: var(--bookmark-paper);
+  color: var(--books-paper);
   font-size: 11px;
   font-weight: 800;
   line-height: 1.35;

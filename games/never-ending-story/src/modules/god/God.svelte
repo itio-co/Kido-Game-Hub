@@ -560,7 +560,7 @@
                 {#if !w.readAt}<span class="tag">{t('god.wishes.unread')}</span>{/if}
               </div>
               <p class="text">{w.text}</p>
-              <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
+              <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if (w.images?.length ?? 0) > 1}{#each w.images as img (img.index)} · <a href={img.url} target="_blank" rel="noopener" data-testid="wish-image-link">{t('god.wishes.image', { n: img.index + 1 })}</a>{/each}{:else if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
               <div class="wish-actions">
                 {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}
                   {#if w.status !== 'accepted'}<button type="button" class="pri" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>{/if}

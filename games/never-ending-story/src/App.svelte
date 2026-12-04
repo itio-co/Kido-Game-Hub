@@ -13,6 +13,7 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
+  import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
   import Hud from './components/Hud.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
@@ -37,7 +38,7 @@
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
-  import { BookmarkGame, bookmarkCounts, emptyBookmark } from './modules/bookmark';
+  import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -54,6 +55,8 @@
     godFloatVisible,
     hasGodPet,
     loadFloatPrefs,
+    planVersionUnlock,
+    preferPasswordSession,
     probeGodAccess,
     readCachedGodAccess,
     readStayOut,
@@ -79,7 +82,11 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag'>(null);
+  /** Coins from the server wallet (gamification); cached copy until the server answers. */
+  let wallet = $state<Wallet>(readWallet());
+  const coinStacks = $derived(walletStacks(wallet));
+  const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -87,7 +94,7 @@
   let celebrate = $state<StreakCelebrate | null>(null);
   $effect(() => subscribeCelebrate((c) => (celebrate = c)));
   /** Name shown on the splash/loading screen between two sessions of a minigame. */
-  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'bookmark'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
+  const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
     void refreshStreak().then((next) => {
@@ -116,7 +123,7 @@
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
   const godReady = $derived(hasGodPet(godActions));
   let stayOut = $state(readStayOut(sessionRead));
-  let showGodLogin = $state(false);
+  let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
@@ -135,11 +142,12 @@
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
-  const playingBookmark = $derived(mini === 'rhythm' && route.startsWith('#/play/bookmark'));
+  const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBookmark || !!challenge || showingBoard);
-  const shelfCounts = $derived(bookmarkCounts(save.player.bookmark ?? emptyBookmark()));
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge || showingBoard);
+  const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
+  const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
   function toPractice(): void {
@@ -154,8 +162,8 @@
     void session.go('player-room');
   }
 
-  function persistBookmark(next: NonNullable<SaveV1['player']['bookmark']>): void {
-    save = { ...save, player: { ...save.player, bookmark: next } };
+  function persistBooks(next: BooksState): void {
+    save = { ...save, player: { ...save.player, books: next } };
     writeSave(save);
   }
 
@@ -257,7 +265,7 @@
       else if (hotspot.action === 'calendar') overlay = 'calendar';
       else if (hotspot.action === 'case-board') void session.go('notebook');
       else if (hotspot.action === 'storage') session.openStorage();
-      else if (hotspot.action === 'bookmark') window.location.hash = '#/play/bookmark';
+      else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
       return;
     }
     selectedId = id;
@@ -445,17 +453,41 @@
   }
 
   async function refreshGodAccess(): Promise<void> {
+    // When this device has no cached god_pet:use, try the admin cookie alone first
+    // so a still-valid nes_god session is not hidden by the player bearer.
+    if (!hasGodPet(godActions)) {
+      const cookie = await probeGodAccess({ cookieOnly: true });
+      if (cookie.kind === 'ok' && hasGodPet(cookie.access.actions)) {
+        preferPasswordSession(true);
+        applyGodAccess(cookie.access);
+        return;
+      }
+    }
     const probe = await probeGodAccess();
     if (probe.kind === 'denied') applyGodAccess(null);
     else if (probe.kind === 'ok') applyGodAccess(probe.access);
   }
 
-  function onVersionUnlock(): void {
-    if (hasGodPet(godActions)) showGodBubble({ role: godRole ?? 'player', actions: godActions });
-    else showGodLogin = true;
+  async function onVersionUnlock(): Promise<void> {
+    const plan = await planVersionUnlock({
+      offline: offlineState.offline,
+      actions: godActions,
+      role: godRole,
+      probeCookie: () => probeGodAccess({ cookieOnly: true }),
+    });
+    if (plan.kind === 'offline') {
+      godUnlockSheet = 'offline';
+      return;
+    }
+    if (plan.kind === 'bubble') {
+      if (plan.preferCookie) preferPasswordSession(true);
+      showGodBubble(plan.access);
+      return;
+    }
+    godUnlockSheet = 'login';
     void refreshGodAccess().then(() => {
       if (hasGodPet(godActions)) {
-        showGodLogin = false;
+        godUnlockSheet = 'none';
         showGodBubble({ role: godRole ?? 'player', actions: godActions });
       }
     });
@@ -527,8 +559,19 @@
       const detail = (event as CustomEvent<{ counted?: boolean; batteryGranted?: boolean; refilled?: boolean; view?: typeof streakView }>).detail;
       const offer = takeStreakCelebrate({ ...detail, view: detail?.view ?? streak?.view });
       if (offer) offerCelebrate(offer);
+      const unlocks = unlocksOf(detail);
+      if (unlocks.length) {
+        const n = unlocks.reduce((a, u) => a + u.coins.amount, 0);
+        showToast(t('gam.toast.coins', { name: t(`gam.ach.${unlocks[0]!.achievementId}.name`), n }));
+        void fetchWallet().then((w) => (wallet = w));
+      }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
+    const onWallet = () => { wallet = readWallet(); };
+    window.addEventListener(WALLET_EVENT, onWallet);
+    void fetchWallet().then((w) => {
+      if (!ac.signal.aborted) wallet = w;
+    });
     void refreshStreak().then((next) => {
       if (!ac.signal.aborted) streak = next;
     });
@@ -550,13 +593,14 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
+      window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
     };
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBookmark || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   <OfflineBadge />
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
@@ -575,8 +619,8 @@
     <!-- Back from LINE sign-in with a save on both sides: confirm the merge into the first player. -->
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
-  {#if showGodLogin}
-    <GodLogin onSuccess={() => { showGodLogin = false; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (showGodLogin = false)} />
+  {#if godUnlockSheet === 'login' || godUnlockSheet === 'offline'}
+    <GodLogin mode={godUnlockSheet} onSuccess={() => { godUnlockSheet = 'none'; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (godUnlockSheet = 'none')} />
   {/if}
   {#if browsing}
     <AssetBrowser />
@@ -623,10 +667,10 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
-  {:else if playingBookmark}
-    <MinigameHost game="bookmark" label={gameLabel('bookmark')} onExit={toRoom}>
+  {:else if playingBooks}
+    <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
       {#snippet children()}
-        <BookmarkGame library={save.player.bookmark ?? emptyBookmark()} onChange={persistBookmark} onExit={toRoom} />
+        <BooksGame {library} onChange={persistBooks} onExit={toRoom} />
       {/snippet}
     </MinigameHost>
   {:else}
@@ -664,7 +708,7 @@
           grandpaPhoto={save.player.room.grandpaPhoto}
           bookCount={shelfCounts.total}
           readingCount={shelfCounts.reading}
-          shelfBooks={save.player.bookmark?.books ?? []}
+          shelfBooks={library.books}
           onTap={choose}
           onMiss={() => (selectedId = null)}
         />
@@ -808,6 +852,23 @@
         </svg>
         <span class="n" data-testid="streak-btn-count">{streakView.count}</span>
       </button>
+      <button
+        type="button"
+        class="hud-icon room-bag"
+        data-testid="room-bag-btn"
+        aria-label={t('hud.bag')}
+        title={t('hud.bag')}
+        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+      >
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        {#if coinTotal > 0}
+          <span class="coin-dot" data-testid="room-bag-coins" aria-label={t('gam.bag.coinCount', { n: coinTotal })}>{coinTotal}</span>
+        {/if}
+      </button>
     {/if}
 
     {#if overlay === 'settings'}
@@ -847,6 +908,17 @@
           landingCode = code;
           history.pushState(null, '', shareUrlFor(code).replace(location.origin, '') || `${appBase()}/r/${code}`);
         }}
+      />
+    {:else if overlay === 'room-bag' && session.screen === 'player-room'}
+      <ItemBox
+        title={t('bag.title')}
+        ownedIds={[...coinStacks.ids, ...session.storage]}
+        counts={coinStacks.counts}
+        countLabel={(n) => t('gam.bag.coinCount', { n })}
+        emptyText={t('bag.empty')}
+        closeLabel={t('bag.close')}
+        testid="room-bag-panel"
+        onClose={() => (overlay = null)}
       />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
@@ -948,6 +1020,31 @@
     align-items: center;
     gap: 4px;
     font-family: "Itim", "Noto Sans Thai", sans-serif;
+  }
+  /* Room bag (gamification): bottom-right, directly above the streak chip. */
+  .hud-icon.room-bag {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 64px + 12px);
+  }
+  .room-bag .coin-dot {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 13px;
+    background: var(--coin);
+    color: var(--coin-ink);
+    border: 2px solid var(--line, var(--border));
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 22px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }

@@ -11,7 +11,12 @@ export const WISH_MAX_TEXT = 2000;
 /** Decoded screenshot cap. The client compresses to about 150 KB; this is the hard server limit. */
 export const WISH_MAX_SHOT_BYTES = 400_000;
 export const WISH_MAX_STATE_BYTES = 200_000;
-export const WISH_MAX_BODY_BYTES = 900_000;
+/** Up to this many images per wish. Image 0 stays in `god_wishes.shot_*` (older readers); the rest live in `god_wish_images` (migrations/016_wish_images.sql). */
+export const WISH_MAX_IMAGES = 6;
+/** All images of one wish together (decoded). The client compresses each to about 150 KB. */
+export const WISH_MAX_IMAGES_BYTES = 1_200_000;
+/** 6 images at the cap are 1.6 MB of base64, plus state (200 KB) and text. */
+export const WISH_MAX_BODY_BYTES = 2_000_000;
 /** At most this many wishes inside the window, so a stuck client cannot fill D1. */
 export const WISH_RATE_MAX = 10;
 export const WISH_RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -55,6 +60,16 @@ export const WISH_STATUS_COLUMNS: [string, string][] = [
   ['status', "TEXT NOT NULL DEFAULT 'new'"], ['story_id', 'TEXT'], ['released_version', 'TEXT'],
   ['decided_at', 'INTEGER'], ['decided_by', 'TEXT'], ['progress_at', 'INTEGER'], ['released_at', 'INTEGER'],
 ];
+/** One row per extra image (index 1..), each under the 2 MB D1 row limit. Same SQL as migrations/016_wish_images.sql. */
+export const WISH_IMAGES_SQL = `CREATE TABLE IF NOT EXISTS god_wish_images (
+  wish_id    TEXT NOT NULL,
+  idx        INTEGER NOT NULL,
+  mime       TEXT NOT NULL,
+  b64        TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (wish_id, idx)
+)`;
 export const WISH_EVENTS_SQL = `CREATE TABLE IF NOT EXISTS god_wish_events (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   wish_id  TEXT NOT NULL,
@@ -102,6 +117,7 @@ export async function ensureWishTable(db: WishDb): Promise<void> {
     if (!have.has(name)) await db.prepare(`ALTER TABLE god_wishes ADD COLUMN ${name} ${type}`).run();
   }
   await db.prepare(WISH_EVENTS_SQL).run();
+  await db.prepare(WISH_IMAGES_SQL).run();
   ensured = db;
 }
 
@@ -150,6 +166,29 @@ export function readShot(raw: unknown): { mime: string; b64: string; bytes: numb
   return { mime: m[1], b64, bytes };
 }
 
+export type WishImage = { mime: string; b64: string; bytes: number };
+
+/**
+ * Images of a payload: `screenshots` (array, new clients) or `screenshot` (one data URL, older clients).
+ * Each is checked by readShot; the count and the total size are capped.
+ */
+export function readShots(b: Record<string, unknown>): WishImage[] | WishResult {
+  const raw = b.screenshots != null ? b.screenshots : b.screenshot != null && b.screenshot !== '' ? [b.screenshot] : [];
+  if (!Array.isArray(raw)) return bad(400, 'bad-screenshot');
+  if (raw.length > WISH_MAX_IMAGES) return bad(413, 'too-many-images', { max: WISH_MAX_IMAGES });
+  const out: WishImage[] = [];
+  let total = 0;
+  for (const item of raw) {
+    const shot = readShot(item);
+    if (shot === 'bad' || shot === null) return bad(400, 'bad-screenshot');
+    if (shot === 'too-large') return bad(413, 'screenshot-too-large');
+    total += shot.bytes;
+    out.push(shot);
+  }
+  if (total > WISH_MAX_IMAGES_BYTES) return bad(413, 'images-too-large');
+  return out;
+}
+
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max) : '');
 
 export type WishInput = {
@@ -163,7 +202,8 @@ export type WishInput = {
   modulesJson: string;
   userAgent: string;
   stateJson: string | null;
-  shot: { mime: string; b64: string; bytes: number } | null;
+  /** Image 0 is the primary screenshot; the rest are stored in `god_wish_images`. */
+  shots: WishImage[];
   document: unknown;
 };
 
@@ -174,9 +214,8 @@ export function parseWish(input: unknown, userAgent: string, now: number): WishI
   const text = typeof b.text === 'string' ? b.text.replace(/\r\n/g, '\n').trim() : '';
   if (!text) return bad(400, 'empty-text');
   if (text.length > WISH_MAX_TEXT) return bad(413, 'text-too-long');
-  const shot = readShot(b.screenshot);
-  if (shot === 'bad') return bad(400, 'bad-screenshot');
-  if (shot === 'too-large') return bad(413, 'screenshot-too-large');
+  const shots = readShots(b);
+  if (!Array.isArray(shots)) return shots;
   let stateJson: string | null = null;
   let document: unknown = null;
   if (b.state != null) {
@@ -198,13 +237,21 @@ export function parseWish(input: unknown, userAgent: string, now: number): WishI
     modulesJson: JSON.stringify(modules).slice(0, 2000),
     userAgent: clip(userAgent, 300),
     stateJson,
-    shot: shot ?? null,
+    shots,
     document,
   };
 }
 
 type Row = Record<string, unknown>;
-const LIST_COLUMNS = 'id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at';
+const LIST_COLUMNS = 'id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at, (SELECT count(*) FROM god_wish_images g WHERE g.wish_id = god_wishes.id) AS extra_images';
+
+/** Image list of a wish: index 0 is the primary screenshot (`shot_*`), the rest come from `god_wish_images`. Never the bytes. */
+function imagesView(row: Row, base: string): { count: number; images: { index: number; url: string }[] } {
+  const count = (Number(row.shot_bytes ?? 0) > 0 ? 1 : 0) + Number(row.extra_images ?? 0);
+  const id = String(row.id);
+  const images = Array.from({ length: count }, (_, index) => ({ index, url: index === 0 ? `${base}/wishes/${id}/screenshot` : `${base}/wishes/${id}/images/${index}` }));
+  return { count, images };
+}
 
 /** Public JSON of one stored wish (never the image bytes). `base` is `<origin><app base>/api/god`. */
 export function wishView(row: Row, base: string): Row {
@@ -212,6 +259,7 @@ export function wishView(row: Row, base: string): Row {
   try { modules = JSON.parse(String(row.modules_json ?? '{}')); } catch { /* keep {} */ }
   const id = String(row.id);
   const hasShot = Number(row.shot_bytes ?? 0) > 0;
+  const media = imagesView(row, base);
   return {
     id,
     createdAt: row.created_iso,
@@ -230,6 +278,8 @@ export function wishView(row: Row, base: string): Row {
     inspectExpiresAt: typeof row.inspect_exp === 'number' ? new Date(row.inspect_exp).toISOString() : null,
     screenshotUrl: hasShot ? `${base}/wishes/${id}/screenshot` : null,
     screenshotMime: hasShot ? row.shot_mime : null,
+    imageCount: media.count,
+    images: media.images,
     stateUrl: `${base}/wishes/${id}`,
     readAt: typeof row.read_at === 'number' ? new Date(row.read_at).toISOString() : null,
     ...statusView(row),
@@ -252,10 +302,13 @@ function statusView(row: Row): Row {
 /** The narrow view a service account sees: wish text and status only, no player, device, state or inspect link. */
 export function serviceWishView(row: Row, base: string): Row {
   const id = String(row.id);
+  const media = imagesView(row, base);
   return {
     id, createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, title: row.title || null, screen: row.screen || null,
     appVersion: row.app_version || null,
     screenshotUrl: Number(row.shot_bytes ?? 0) > 0 ? `${base}/wishes/${id}/screenshot` : null,
+    imageCount: media.count,
+    images: media.images,
     ...statusView(row),
   };
 }
@@ -320,8 +373,19 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
   ).bind(
     input.id, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.route, input.screen, input.title,
     input.appVersion, input.modulesJson, input.userAgent, playerId, playerRole, link?.url ?? null, link?.expiresAt ?? null, input.stateJson,
-    input.shot?.mime ?? null, input.shot?.b64 ?? null, input.shot?.bytes ?? 0,
+    input.shots[0]?.mime ?? null, input.shots[0]?.b64 ?? null, input.shots[0]?.bytes ?? 0,
   ).run();
+  try {
+    for (let i = 1; i < input.shots.length; i++) {
+      const s = input.shots[i];
+      await opts.db.prepare('INSERT INTO god_wish_images (wish_id, idx, mime, b64, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(input.id, i, s.mime, s.b64, s.bytes, input.now).run();
+    }
+  } catch {
+    // Never keep a wish with only some of its images.
+    await opts.db.prepare('DELETE FROM god_wish_images WHERE wish_id=?').bind(input.id).run().catch(() => undefined);
+    await opts.db.prepare('DELETE FROM god_wishes WHERE id=?').bind(input.id).run().catch(() => undefined);
+    return bad(500, 'image-store-failed');
+  }
   const row = await opts.db.prepare(`SELECT ${LIST_COLUMNS} FROM god_wishes WHERE id=?`).bind(input.id).first<Row>();
   return { status: 200, body: { ok: true, wish: wishView(row ?? {}, opts.base) } };
 }
@@ -370,16 +434,26 @@ export async function readWish(db: WishDb, id: string, base: string, service = f
   return { status: 200, body: { ok: true, wish: wishView(row, base), state } };
 }
 
-export async function readWishShot(db: WishDb, id: string, service = false): Promise<{ mime: string; bytes: Uint8Array } | null> {
+/** Image `index` of a wish (0 = the primary screenshot). Null when the wish, the image or (for a service) the status does not allow it. */
+export async function readWishShot(db: WishDb, id: string, service = false, index = 0): Promise<{ mime: string; bytes: Uint8Array } | null> {
   if (!ID_RE.test(id)) return null;
+  if (!Number.isInteger(index) || index < 0 || index >= WISH_MAX_IMAGES) return null;
   await ensureWishTable(db);
   const row = await db.prepare('SELECT shot_mime, shot_b64, status FROM god_wishes WHERE id=?').bind(id).first<{ shot_mime: string | null; shot_b64: string | null; status: string | null }>();
-  if (service && !(SERVICE_STATUSES as unknown[]).includes(row?.status)) return null;
-  if (!row?.shot_b64 || !row.shot_mime) return null;
-  const bin = atob(row.shot_b64);
+  if (!row) return null;
+  if (service && !(SERVICE_STATUSES as unknown[]).includes(row.status)) return null;
+  let mime: string | null = row.shot_mime;
+  let b64: string | null = row.shot_b64;
+  if (index > 0) {
+    const extra = await db.prepare('SELECT mime, b64 FROM god_wish_images WHERE wish_id=? AND idx=?').bind(id, index).first<{ mime: string; b64: string }>();
+    mime = extra?.mime ?? null;
+    b64 = extra?.b64 ?? null;
+  }
+  if (!b64 || !mime) return null;
+  const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { mime: row.shot_mime, bytes };
+  return { mime, bytes };
 }
 
 export async function markWishesRead(db: WishDb, input: unknown, now: number): Promise<WishResult> {

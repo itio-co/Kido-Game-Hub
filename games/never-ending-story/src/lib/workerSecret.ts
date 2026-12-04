@@ -7,13 +7,16 @@
  */
 export type SecretStoreBinding = { get(): Promise<string | null | undefined> };
 
-export type WorkerSecretName = 'GOD_ADMIN_PASSWORD' | 'STREAK_TOKEN_KEY';
+export type WorkerSecretName = 'GOD_ADMIN_PASSWORD' | 'STREAK_TOKEN_KEY' | 'GOOGLE_BOOKS_API_KEY';
 
 export type WorkerSecretEnv = {
   GOD_ADMIN_PASSWORD?: string;
   GOD_ADMIN_PASSWORD_STORE?: SecretStoreBinding;
   STREAK_TOKEN_KEY?: string;
   STREAK_TOKEN_KEY_STORE?: SecretStoreBinding;
+  /** books 2.0.0: Google Books API key (search + volume lookups). Secrets Store secret name NES_GOOGLE_BOOKS_API_KEY. */
+  GOOGLE_BOOKS_API_KEY?: string;
+  GOOGLE_BOOKS_API_KEY_STORE?: SecretStoreBinding;
 };
 
 /** One Secrets Store read per isolate per binding; the value is never logged. */

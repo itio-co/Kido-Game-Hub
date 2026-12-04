@@ -1,0 +1,19 @@
+{
+  "id": "gamification",
+  "name": "Gamification",
+  "kind": "feature",
+  "version": "1.0.0",
+  "description": "Achievements, badges and coins. 1.0.0: evidence-backed 'Collect streak 7 days in a row' (rolling 7-day streak blocks) paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle.",
+  "entry": "src/modules/gamification/index.ts",
+  "publicEntries": [
+    "src/modules/gamification/index.ts",
+    "src/modules/gamification/rules.ts",
+    "src/modules/gamification/server.ts",
+    "src/modules/gamification/version.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.8.6",
+    "item": "^1.1.0"
+  },
+  "gdd": "src/modules/gamification/GDD.md"
+}

@@ -1,5 +1,7 @@
 import { classifyGodLoginError, settleLogin } from '../src/modules/god-mode/loginResult.ts';
 import { nextVersionTap, unlockShowsBubble, GOD_TAP_TARGET, GOD_TAP_WINDOW_MS } from '../src/modules/god-mode/taps.ts';
+import { planVersionUnlock } from '../src/modules/god-mode/unlock.ts';
+import type { CookieProbe } from '../src/modules/god-mode/unlock.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -54,6 +56,55 @@ await test('login uses the God API and does not keep the password', async () => 
   ok(!locked.ok && locked.code === 'locked' && locked.retryAfterSec === 120, JSON.stringify(locked));
   const missing = classifyGodLoginError({ code: 'not-configured', data: {} });
   ok(!missing.ok && missing.code === 'not-configured', JSON.stringify(missing));
+});
+
+
+await test('offline 8-tap stays on the needs-online plan and never probes', async () => {
+  let probed = 0;
+  const plan = await planVersionUnlock({
+    offline: true,
+    actions: [],
+    role: null,
+    probeCookie: async () => { probed += 1; return { kind: 'error' }; },
+  });
+  ok(plan.kind === 'offline', JSON.stringify(plan));
+  ok(probed === 0, 'no cookie probe while offline');
+});
+
+await test('a still-valid admin cookie skips the password form', async () => {
+  let probed = 0;
+  const cookie: CookieProbe = { kind: 'ok', access: { role: 'super_god', actions: ['god_pet:use', 'admin:access'] } };
+  const plan = await planVersionUnlock({
+    offline: false,
+    actions: [],
+    role: 'player',
+    probeCookie: async () => { probed += 1; return cookie; },
+  });
+  ok(plan.kind === 'bubble' && plan.preferCookie === true, JSON.stringify(plan));
+  ok(plan.kind === 'bubble' && plan.access.actions.includes('god_pet:use'), 'pet from cookie');
+  ok(probed === 1, 'probed once');
+});
+
+await test('cached god_pet shows the bubble without probing', async () => {
+  let probed = 0;
+  const plan = await planVersionUnlock({
+    offline: false,
+    actions: ['god_pet:use'],
+    role: 'god',
+    probeCookie: async () => { probed += 1; return { kind: 'error' }; },
+  });
+  ok(plan.kind === 'bubble' && plan.preferCookie === false, JSON.stringify(plan));
+  ok(probed === 0, 'no probe when cache already has pet');
+});
+
+await test('a missing cookie session still asks for login', async () => {
+  const plan = await planVersionUnlock({
+    offline: false,
+    actions: [],
+    role: 'player',
+    probeCookie: async () => ({ kind: 'denied', status: 401 }),
+  });
+  ok(plan.kind === 'login', JSON.stringify(plan));
 });
 
 if (failed) process.exitCode = 1;

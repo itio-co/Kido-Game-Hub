@@ -15,6 +15,8 @@ export type ItemKindRecord = {
   slug: string;
   /** Generic icon path under `public/img/`. */
   icon: string;
+  /** 1.1.0: items of this kind stack (one slot with a count, e.g. coins) instead of being unique pieces. */
+  stackable?: boolean;
 };
 
 /** Unique item instance. `kind` is the slug of a registered kind. */
@@ -60,6 +62,7 @@ export function validateKinds(rows: readonly ItemKindRecord[]): string[] {
     slugs.add(row.slug);
     if (row.kind !== ITEM_KIND_TYPE) errors.push(`${row.slug}: kind must be ${ITEM_KIND_TYPE}`);
     if (!row.icon) errors.push(`${row.slug}: icon is required`);
+    if (row.stackable !== undefined && typeof row.stackable !== 'boolean') errors.push(`${row.slug}: stackable must be a boolean`);
   }
   return errors;
 }
@@ -129,6 +132,11 @@ export function kindById(id: string): ItemKindRecord | undefined {
 
 export function kindForItem(item: Item): ItemKindRecord | undefined {
   return kindBySlug(item.kind);
+}
+
+/** 1.1.0: true when the item's kind stacks (the bag shows one slot with a count). */
+export function isStackable(item: Item): boolean {
+  return kindForItem(item)?.stackable === true;
 }
 
 /** Grid icon: always the kind's generic icon. */

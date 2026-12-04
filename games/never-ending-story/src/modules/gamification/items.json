@@ -1,0 +1,25 @@
+{
+  "kinds": [
+    {
+      "id": "6f1c2b7e-3d4a-4e8b-9c51-2a7f0d3e8b14",
+      "kind": "item-kind",
+      "title": "เหรียญ",
+      "titleEn": "Coin",
+      "slug": "coin",
+      "icon": "items/streak-coin.png",
+      "stackable": true
+    }
+  ],
+  "items": [
+    {
+      "id": "b84e5a2d-7c19-4f3e-a6d0-5e9b1c27f483",
+      "kind": "coin",
+      "title": "เหรียญ Streak",
+      "titleEn": "Streak Coin",
+      "slug": "streak-coin",
+      "image": "items/streak-coin.png",
+      "description": "ได้จากการเก็บ streak ครบ 7 วันติดกัน เก็บไว้แลกของรางวัลได้ในอนาคต",
+      "descriptionEn": "Earned by keeping your streak 7 days in a row. Save them for rewards later."
+    }
+  ]
+}

@@ -12,8 +12,10 @@ import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolve
 import { playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
+import { liveRunFilter, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { booksApi } from '../src/modules/books/server';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -27,6 +29,9 @@ interface Env extends AuthEnv {
   /** Secret: seals the client streak token (AES-GCM). Without it the streak still counts, just with no token. */
   STREAK_TOKEN_KEY?: string;
   STREAK_TOKEN_KEY_STORE?: { get(): Promise<string | null | undefined> };
+  /** books 2.0.0 Google Books API key: secret_text, or Secrets Store binding GOOGLE_BOOKS_API_KEY_STORE. Never logged. */
+  GOOGLE_BOOKS_API_KEY?: string;
+  GOOGLE_BOOKS_API_KEY_STORE?: { get(): Promise<string | null | undefined> };
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -244,6 +249,18 @@ async function meApi(req: Request, env: Env, path: string): Promise<Response> {
   return res;
 }
 
+/** Row id of the win just logged, so the streak day links to it (evidence). Null when unknown. */
+async function winReportIdFor(env: Env, pid: string, clientId: string | null): Promise<number | null> {
+  try {
+    const row = clientId
+      ? await env.DB.prepare('SELECT id FROM win_reports WHERE client_id=? AND playerId=?').bind(clientId, pid).first<{ id: number }>()
+      : await env.DB.prepare('SELECT id FROM win_reports WHERE playerId=? ORDER BY id DESC LIMIT 1').bind(pid).first<{ id: number }>();
+    return row?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
@@ -260,10 +277,19 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
       const streak = await safeStreak(() => streakRead(env, pid, b.streakToken));
       return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
     }
-    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken));
+    const winReportId = logged === 'inserted' ? await winReportIdFor(env, pid, clientId) : null;
+    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { winReportId }));
     // Reserved the id but the streak write failed: drop the row so a retry can still count.
     if (!streak && logged === 'inserted' && clientId) await unlogWin(env.DB, clientId);
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
+  }
+  if (path === '/wallet' && req.method === 'GET') {
+    // 0.8.7 gamification: coin balances (Streak Coins) + recent ledger rows. Empty before migration 015a.
+    try {
+      return json({ ok: true, wallet: await walletOf(env.DB as unknown as GamDb, pid) });
+    } catch {
+      return json({ ok: true, wallet: { balances: {}, recent: [] } });
+    }
   }
   if (path === '/state') return revDoc(req, env, pid, 'player_state', 'state_json');
   if (path === '/home') return revDoc(req, env, pid, 'player_home', 'room_json');
@@ -308,6 +334,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
+  // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
+  if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
     const out = await lineApi(req, env, path);
     if (out) return out;
@@ -353,7 +381,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       const p = await env.DB.prepare('SELECT playerId,nickname,created_at,last_seen, token_hash IS NOT NULL AS registered FROM players WHERE playerId=?').bind(id).first();
       if (!p) return err(404, 'not found');
       const { results } = await env.DB.prepare(
-        'SELECT game,difficulty,MAX(score) AS best,COUNT(*) AS runs FROM runs WHERE playerId=? AND verified=1 GROUP BY game,difficulty',
+        `SELECT game,difficulty,MAX(score) AS best,COUNT(*) AS runs FROM runs r WHERE playerId=? AND verified=1${await liveRunFilter(env.DB as unknown as GamDb)} GROUP BY game,difficulty`,
       ).bind(id).all();
       return json({ ok: true, player: p, bests: results });
     }
@@ -411,7 +439,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
-    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, run.playerId, b.streakToken)) : null;
+    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, run.playerId, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }
 
@@ -427,7 +455,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const { results } = await env.DB.prepare(
       `SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts
        FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.playerId ORDER BY r.score DESC, r.timeMs ASC) AS rn
-             FROM runs r WHERE r.game=? AND r.difficulty=? AND r.ruleset=? AND r.verified=1) x
+             FROM runs r WHERE r.game=? AND r.difficulty=? AND r.ruleset=? AND r.verified=1${await liveRunFilter(env.DB as unknown as GamDb)}) x
        LEFT JOIN players p ON p.playerId=x.playerId
        WHERE x.rn=1 ORDER BY x.score DESC, x.timeMs ASC LIMIT ?`,
     ).bind(game, diff, ruleset, limit).all();

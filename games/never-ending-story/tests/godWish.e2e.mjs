@@ -1,6 +1,7 @@
 // God Mode Wish: FAB menu item, screenshot + state capture, the sheet, send, and the failure paths.
 // The API is mocked; nothing reaches a server. Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-wish-shots node tests/godWish.e2e.mjs
+// Optional VIEW_W / VIEW_H / DSF set the phone size (default 390x844 at 2x).
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,18 +41,20 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
 
 async function shot(page, name) {
   if (!SHOTS) return;
+  await page.waitForTimeout(450); // let the slide-in settle
   mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: join(SHOTS, name), type: 'png', fullPage: false });
 }
 
-async function open({ reply, breakCapture = false, mine = null, session = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+async function open({ reply, breakCapture = false, mine = null, session = true, multi = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: Number(process.env.VIEW_W) || 390, height: Number(process.env.VIEW_H) || 844 }, deviceScaleFactor: Number(process.env.DSF) || 2, hasTouch: true });
   const page = await ctx.newPage();
-  const seen = { wishes: [], wishAuth: [], listPages: [] };
+  const seen = { wishes: [], wishAuth: [], listPages: [], imageFetches: [] };
   if (process.env.DEBUG_CONSOLE) page.on('console', (m) => console.log('console', m.type(), m.text().slice(0, 400)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname.endsWith('/api/health')) return json(200, { ok: true }); // the offline breaker (0.8.5) needs a healthy server
     if (url.pathname.endsWith('/api/god/me')) {
       const actions = ['god_pet:use', 'admin:access', 'inspect:use', 'wishes:read', 'wishes:create'];
       if (session) return json(200, { ok: true, role: 'super_god', via: 'password', actions });
@@ -61,6 +64,11 @@ async function open({ reply, breakCapture = false, mine = null, session = true }
       return json(401, { ok: false, error: 'unauthorized' });
     }
     if (url.pathname.endsWith('/api/players/me')) return json(200, { ok: true, playerId: 'e2e-wish-god-0001', role: mine ?? 'player' });
+    if (/\/api\/god\/wishes\/[^/]+\/images\/\d+$/.test(url.pathname) && route.request().method() === 'GET') {
+      seen.imageFetches.push(url.pathname);
+      seen.wishAuth.push(route.request().headers().authorization ?? null);
+      return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    }
     if (url.pathname.endsWith('/screenshot') && url.pathname.includes('/api/god/wishes/') && route.request().method() === 'GET') {
       seen.wishAuth.push(route.request().headers().authorization ?? null);
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
@@ -70,7 +78,10 @@ async function open({ reply, breakCapture = false, mine = null, session = true }
       seen.wishAuth.push(route.request().headers().authorization ?? null);
       const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
       const total = 21;
-      const rows = page === 1 ? LIST : [{ ...LIST[1], id: 'WishPage2-000000003', text: 'หน้าถัดไป', readAt: null, playerId: 'e2e-wish-god-0001', role: 'god' }];
+      const withImages = (w) => (multi && w.screenshotUrl
+        ? { ...w, imageCount: 3, images: [0, 1, 2].map((index) => ({ index, url: index === 0 ? w.screenshotUrl : `http://127.0.0.1/api/god/wishes/${w.id}/images/${index}` })) }
+        : w);
+      const rows = page === 1 ? LIST.map(withImages) : [{ ...LIST[1], id: 'WishPage2-000000003', text: 'หน้าถัดไป', readAt: null, playerId: 'e2e-wish-god-0001', role: 'god' }];
       return json(200, { ok: true, wishes: rows, total, page, pageSize: 20, count: rows.length, unread: false, since: null });
     }
     if (url.pathname.endsWith('/api/wishes') && route.request().method() === 'POST') {
@@ -154,8 +165,9 @@ async function openSheet(page) {
   assert.equal(seen.wishes.length, 1);
   const body = seen.wishes[0];
   assert.equal(body.text, 'อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
-  assert.match(body.screenshot, /^data:image\/jpeg;base64,/);
-  assert.equal(body.screenshot, src, 'the previewed image is the one sent');
+  assert.equal(body.screenshots.length, 1);
+  assert.match(body.screenshots[0], /^data:image\/jpeg;base64,/);
+  assert.equal(body.screenshots[0], src, 'the previewed image is the one sent');
   assert.equal(body.state.page.screen, 'player-room');
   assert.ok(body.state.versions?.app, 'state carries the app version');
   assert.equal(body.appVersion, body.state.versions.app);
@@ -220,7 +232,7 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-text"]').fill('no image');
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
-  assert.equal(seen.wishes[0].screenshot, null);
+  assert.deepEqual(seen.wishes[0].screenshots, []);
   assert.ok(seen.wishes[0].state?.page, 'state still sent');
   await ctx.close();
 }
@@ -261,6 +273,53 @@ async function openSheet(page) {
   assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
   await page.locator('[data-testid="wish-list-close"]').click();
   assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0);
+  await ctx.close();
+}
+
+// 6. Several images: every capture is sent in one request, + stops at six, the list shows +N and the detail a gallery.
+{
+  const { ctx, page, seen } = await open();
+  await openSheet(page);
+  await page.locator('[data-testid="wish-text"]').fill('สิ่งที่อยากได้');
+  const capture = async () => {
+    await page.locator('[data-testid="wish-add-image"]').click();
+    await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="god-float-capture"]').click();
+    await page.locator('[data-testid="wish-thumb"]').waitFor({ timeout: 10000 });
+  };
+  for (let i = 1; i <= 3; i++) await capture();
+  assert.equal(await page.locator('[data-testid="wish-dot"]').count(), 3, 'three images in the carousel');
+  await shot(page, 'wish-8-three-images.png');
+  for (let i = 4; i <= 6; i++) await capture();
+  assert.equal(await page.locator('[data-testid="wish-dot"]').count(), 6);
+  assert.equal(await page.locator('[data-testid="wish-add-image"]').isDisabled(), true, 'the + button is off at six images');
+  await shot(page, 'wish-9-six-images-full.png');
+  await page.locator('[data-testid="wish-send"]').click();
+  await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
+  assert.equal(seen.wishes.length, 1);
+  assert.equal(seen.wishes[0].screenshots.length, 6, 'all six images are sent in one request');
+  assert.ok(seen.wishes[0].screenshots.every((x) => /^data:image\/jpeg;base64,/.test(x)));
+  const total = seen.wishes[0].screenshots.reduce((n, x) => n + Math.floor((x.length * 3) / 4), 0);
+  assert.ok(total <= 1_200_000, `six images total ${total} bytes, under the server cap`);
+  await ctx.close();
+}
+{
+  const { ctx, page, seen } = await open({ session: false, mine: 'god', multi: true });
+  await openList(page);
+  await page.locator('[data-testid="wish-card-more"]').waitFor();
+  assert.equal((await page.locator('[data-testid="wish-card-more"]').innerText()).trim(), '+2', 'the card shows how many more images');
+  await shot(page, 'wish-10-list-more.png');
+  await page.locator('[data-testid="wish-card-open"]').first().click();
+  await page.locator('[data-testid="wish-detail-gallery"]').waitFor();
+  assert.equal(await page.locator('[data-testid="wish-detail-extra"]').count(), 2, 'images 2 and 3 are in the gallery');
+  assert.equal(seen.imageFetches.length, 2);
+  assert.ok(seen.wishAuth.every((h) => h === `Bearer ${FAKE_BEARER}`));
+  await shot(page, 'wish-11-detail-gallery.png');
+  await page.locator('[data-testid="wish-detail-extra"]').first().click();
+  await page.locator('[data-testid="wish-zoom"]').waitFor();
+  await page.locator('[data-testid="wish-zoom"]').click();
+  await page.locator('[data-testid="wish-list-back"]').click();
+  await page.locator('[data-testid="wish-list"]').waitFor();
   await ctx.close();
 }
 

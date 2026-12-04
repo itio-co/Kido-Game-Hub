@@ -70,7 +70,7 @@ const OWNER: Record<string, string> = {
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
-  bookmark: 'bookmark',
+  books: 'books',
   jigsaw: 'jigsaw',
   event: 'event-core',
   trip: 'event-core',
@@ -81,6 +81,7 @@ const OWNER: Record<string, string> = {
   character: 'character',
   god: 'god',
   storage: 'item-box',
+  gam: 'gamification',
 };
 
 function ownerFromSource(source: string): string {

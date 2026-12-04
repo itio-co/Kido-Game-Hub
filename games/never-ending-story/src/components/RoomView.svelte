@@ -7,7 +7,7 @@
   import { containBox } from '../lib/roomFit.ts';
   import { KEEPSAKE_SHELF_ID, PHOTO_OVERLAY, isGrandpaPhoto, photoOnShelf as onShelf, type GrandpaPhotoState } from '../lib/decor';
   import { calendarLayers, type CalendarState } from '../lib/calendarDecor';
-  import { SHELF_BAY, SHELF_LABEL, SHELF_SPINE_MAX, SHELF_SPINE_WIDTH, shelfSpines, type BookEntry } from '../modules/bookmark';
+  import { SHELF_BAY, SHELF_LABEL, SHELF_SPINE_MAX, SHELF_SPINE_WIDTH, shelfSpines, isBooksHotspot, type BookEntry } from '../modules/books';
 
   let {
     room,
@@ -42,8 +42,8 @@
   const photoOnShelf = $derived(onShelf(decor, grandpaPhoto));
   const spines = $derived(photoOnShelf ? [] : shelfSpines(shelfBooks));
   const shelfExtra = $derived(Math.max(0, bookCount - SHELF_SPINE_MAX));
-  const bookmarkSelected = $derived(room.hotspots.some((h) => h.action === 'bookmark' && h.id === selectedId));
-  const bookmarkLabel = $derived(localizedField(room.hotspots.find((h) => h.action === 'bookmark') ?? { title: '', titleEn: '' }, 'title', getLocale()));
+  const booksSelected = $derived(room.hotspots.some((h) => isBooksHotspot(h.action) && h.id === selectedId));
+  const booksLabel = $derived(localizedField(room.hotspots.find((h) => isBooksHotspot(h.action)) ?? { title: '', titleEn: '' }, 'title', getLocale()));
   const calendarLayer = $derived(calendarLayers(calendar));
   const decorSrc = (file: string) => imageUrl(`decor/${file}`);
 
@@ -93,7 +93,7 @@
     {#if spines.length}
       <div
         class="shelf-books"
-        data-testid="bookmark-shelf-spines"
+        data-testid="books-shelf-spines"
         style="left:{SHELF_BAY.left}%;top:{SHELF_BAY.top}%;width:{SHELF_BAY.width}%;height:{SHELF_BAY.height}%"
         aria-hidden="true"
       >
@@ -108,16 +108,16 @@
     {#if shelfExtra > 0 && !photoOnShelf}
       <span
         class="shelf-more"
-        data-testid="bookmark-shelf-badge"
+        data-testid="books-shelf-badge"
         style="left:{SHELF_BAY.left + SHELF_BAY.width}%;top:{SHELF_BAY.top + SHELF_BAY.height}%"
       >+{shelfExtra}</span>
     {/if}
-    {#if bookmarkSelected}
+    {#if booksSelected}
       <span
         class="shelf-label"
-        data-testid="bookmark-shelf-pill"
+        data-testid="books-shelf-pill"
         style="left:{SHELF_LABEL.left}%;top:{SHELF_LABEL.top}%"
-      >{bookmarkLabel}</span>
+      >{booksLabel}</span>
     {/if}
     {#if showMarkers}
       <button type="button" class="miss" aria-label={t('room.floor')} onclick={() => onMiss()}></button>
@@ -134,11 +134,11 @@
             class:hint={hintId === hotspot.id}
             class:below={at.y < 12}
             style="left:{at.x}%;top:{at.y}%"
-            data-testid={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' ? 'hotspot-bookmark' : undefined}
-            aria-label={hotspot.kind === 'hotspot' && hotspot.action === 'bookmark' && bookCount > 0
+            data-testid={hotspot.kind === 'hotspot' && isBooksHotspot(hotspot.action) ? 'hotspot-books' : undefined}
+            aria-label={hotspot.kind === 'hotspot' && isBooksHotspot(hotspot.action) && bookCount > 0
               ? (readingCount > 0
-                  ? t('bookmark.shelfAriaReading', { total: bookCount, reading: readingCount })
-                  : t('bookmark.shelfAria', { total: bookCount }))
+                  ? t('books.shelfAriaReading', { total: bookCount, reading: readingCount })
+                  : t('books.shelfAria', { total: bookCount }))
               : localizedField(hotspot, 'title', getLocale())}
             aria-pressed={selectedId === hotspot.id}
             onclick={(event) => {
@@ -147,7 +147,7 @@
             }}
           >
             <span class="mark">{#if hotspot.kind === 'decor-slot' && !filled}<span>+</span>{/if}</span>
-            {#if selectedId === hotspot.id && hotspot.action !== 'bookmark'}
+            {#if selectedId === hotspot.id && !isBooksHotspot(hotspot.action)}
               <span class="pill">{slotLabel(hotspot, filled)}</span>
             {/if}
           </button>

@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import mimetypes
 from pathlib import Path
+
+from observability import load_observability
 
 PROD_WORKER = "nes-game"
 PROD_KV_ID = "fd398000ddb740198d25474d340f9d13"
@@ -33,6 +36,37 @@ MIME = {
     ".woff2": "font/woff2",
     ".mp3": "audio/mpeg",
 }
+
+
+
+def _strip_jsonc(text: str) -> str:
+    text = re.sub(r"/\*[\s\S]*?\*/", "", text)
+    return re.sub(r"^\s*//.*$", "", text, flags=re.M)
+
+
+def load_secrets_store_bindings(wrangler: Path | None = None) -> list[dict]:
+    """Emit Secrets Store bindings from wrangler.jsonc (names and store id only; never secret values)."""
+    candidates: list[Path] = []
+    if wrangler:
+        candidates.append(Path(wrangler))
+    here = Path(__file__).resolve().parent
+    candidates.extend(p / "wrangler.jsonc" for p in [here, *here.parents])
+    path = next((c for c in candidates if c.is_file()), None)
+    if path is None:
+        return []
+    data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8")))
+    raw = data.get("secrets_store_secrets")
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name, store_id, secret_name = item.get("binding"), item.get("store_id"), item.get("secret_name")
+        if not all(isinstance(v, str) and v and "<" not in v for v in (name, store_id, secret_name)):
+            continue
+        out.append({"type": "secrets_store_secret", "name": name, "store_id": store_id, "secret_name": secret_name})
+    return out
 
 
 def refuse_worker(name: str) -> None:
@@ -173,17 +207,21 @@ def kv_batch_js(items: list[dict]) -> str:
 '''
 
 
-def put_worker_js(worker_source: str) -> str:
+def put_worker_js(worker_source: str, wrangler: Path | None = None, hint: Path | str | None = None) -> str:
     src = json.dumps(worker_source)
+    obs = json.dumps(load_observability(wrangler, hint))
+    store = json.dumps(load_secrets_store_bindings(wrangler))
     return f'''async () => {{
   const WORKER = "nes-game";
   if (WORKER !== "nes-game") throw new Error("refusing non-prod worker");
   const A = "/accounts/" + accountId;
   const PROD_KV = {json.dumps(PROD_KV_ID)};
   const PROD_D1 = {json.dumps(PROD_D1_ID)};
+  const storeBindings = {store};
   let bindings = [
     {{ type: "kv_namespace", name: "ASSETS_KV", namespace_id: PROD_KV }},
     {{ type: "d1", name: "DB", id: PROD_D1 }},
+    ...storeBindings,
   ];
   try {{
     const settings = await cloudflare.request({{
@@ -214,6 +252,9 @@ def put_worker_js(worker_source: str) -> str:
       const hasDb = kept.some((b) => b.name === "DB");
       if (!hasKv) kept.push({{ type: "kv_namespace", name: "ASSETS_KV", namespace_id: PROD_KV }});
       if (!hasDb) kept.push({{ type: "d1", name: "DB", id: PROD_D1 }});
+      for (const s of storeBindings) {{
+        if (!kept.some((b) => b.type === "secrets_store_secret" && b.name === s.name)) kept.push(s);
+      }}
       bindings = kept;
     }}
   }} catch (e) {{
@@ -224,6 +265,7 @@ def put_worker_js(worker_source: str) -> str:
     compatibility_date: "2026-10-01",
     bindings,
     keep_bindings: ["secret_text", "secret_key", "secrets_store_secret"],
+    observability: {obs},
   }};
   const fd = new FormData();
   fd.append("metadata", new Blob([JSON.stringify(metadata)], {{ type: "application/json" }}));
@@ -314,7 +356,7 @@ def prepare(dist: Path, worker_js: Path, out_dir: Path, prepare_uploads: bool = 
 
     source = Path(worker_js).read_text(encoding="utf-8")
     put_path = cf / "put-worker.js"
-    put_path.write_text(put_worker_js(source))
+    put_path.write_text(put_worker_js(source, hint=worker_js))
     plan["steps"].append({
         "id": "put-worker",
         "action": "upload",

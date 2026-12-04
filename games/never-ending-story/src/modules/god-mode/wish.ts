@@ -1,27 +1,32 @@
 /** Client side of the God Mode Wish: build the payload and post it. The server redacts and stamps the date. */
 import { appBase } from '../../lib/deployment';
+import { dataUrlBytes } from './capture';
 import { inspectDocument, redact, type InspectPage } from './inspect';
 
 export const WISH_MAX_TEXT = 2000;
+/** Same limits as the Worker (src/modules/god/wish.ts); tests/wishImagesHttp.test.mjs keeps them equal. */
+export const WISH_MAX_IMAGES = 6;
+export const WISH_MAX_IMAGES_BYTES = 1_200_000;
 
 export type WishPayload = {
   text: string;
-  screenshot: string | null;
+  /** Every image of the wish, the first one is the primary screenshot. Empty when none could be taken. */
+  screenshots: string[];
   state: Record<string, unknown>;
   route: string;
   appVersion: string;
 };
 
-export type WishSent = { id: string; createdAt: string; dayBangkok: string; inspectUrl: string | null; hasScreenshot: boolean };
+export type WishSent = { id: string; createdAt: string; dayBangkok: string; inspectUrl: string | null; hasScreenshot: boolean; imageCount: number };
 
-export type WishFailure = 'empty' | 'too-long' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'too-large' | 'network' | 'error';
+export type WishFailure = 'empty' | 'too-long' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'too-large' | 'too-many-images' | 'network' | 'error';
 
-export function wishPayload(page: InspectPage, text: string, screenshot: string | null): WishPayload {
+export function wishPayload(page: InspectPage, text: string, screenshots: string[] | string | null): WishPayload {
   const state = inspectDocument(page);
   const versions = (state.versions ?? {}) as { app?: unknown };
   return {
     text: text.trim(),
-    screenshot,
+    screenshots: Array.isArray(screenshots) ? screenshots.slice(0, WISH_MAX_IMAGES) : screenshots ? [screenshots] : [],
     // Redacted here and again on the server.
     state: redact(state) as Record<string, unknown>,
     route: page.page.route,
@@ -42,7 +47,7 @@ export function failureOf(status: number, code: string): WishFailure {
   if (status === 401) return 'unauthorized';
   if (status === 403) return 'forbidden';
   if (status === 429) return 'rate-limited';
-  if (status === 413) return 'too-large';
+  if (status === 413) return code === 'too-many-images' ? 'too-many-images' : 'too-large';
   if (code === 'empty-text') return 'empty';
   return 'error';
 }
@@ -50,6 +55,8 @@ export function failureOf(status: number, code: string): WishFailure {
 export async function sendWish(payload: WishPayload, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}): Promise<{ ok: true; wish: WishSent } | { ok: false; failure: WishFailure }> {
   const problem = wishProblem(payload.text);
   if (problem) return { ok: false, failure: problem };
+  if (payload.screenshots.length > WISH_MAX_IMAGES) return { ok: false, failure: 'too-many-images' };
+  if (payload.screenshots.reduce((n, src) => n + dataUrlBytes(src), 0) > WISH_MAX_IMAGES_BYTES) return { ok: false, failure: 'too-large' };
   let res: Response;
   try {
     const url = new URL('api/wishes', `${location.origin}${appBase()}/`).href;
@@ -69,6 +76,7 @@ export async function sendWish(payload: WishPayload, fetcher: typeof fetch = fet
       dayBangkok: String(w.dayBangkok),
       inspectUrl: typeof w.inspectUrl === 'string' ? w.inspectUrl : null,
       hasScreenshot: typeof w.screenshotUrl === 'string',
+      imageCount: typeof w.imageCount === 'number' ? w.imageCount : typeof w.screenshotUrl === 'string' ? 1 : 0,
     },
   };
 }
@@ -96,6 +104,8 @@ export type WishRow = {
   role: string | null;
   inspectUrl: string | null;
   screenshotUrl: string | null;
+  /** Every image in order (index 0 = screenshotUrl). Older Workers send none; then it is just the screenshot. */
+  images: { index: number; url: string }[];
   readAt: string | null;
   status: 'new' | 'accepted' | 'rejected' | 'in_progress' | 'released';
   storyId: string | null;
@@ -103,6 +113,15 @@ export type WishRow = {
 };
 
 export type WishPage = { wishes: WishRow[]; total: number; page: number; pageSize: number };
+
+function imagesOf(raw: Record<string, unknown>): { index: number; url: string }[] {
+  if (Array.isArray(raw.images)) {
+    return raw.images
+      .filter((i): i is { index: number; url: string } => !!i && typeof i === 'object' && typeof (i as { url?: unknown }).url === 'string')
+      .map((i, n) => ({ index: typeof i.index === 'number' ? i.index : n, url: i.url }));
+  }
+  return typeof raw.screenshotUrl === 'string' ? [{ index: 0, url: raw.screenshotUrl }] : [];
+}
 
 function asRow(raw: Record<string, unknown>): WishRow {
   return {
@@ -119,6 +138,7 @@ function asRow(raw: Record<string, unknown>): WishRow {
     role: typeof raw.role === 'string' ? raw.role : null,
     inspectUrl: typeof raw.inspectUrl === 'string' ? raw.inspectUrl : null,
     screenshotUrl: typeof raw.screenshotUrl === 'string' ? raw.screenshotUrl : null,
+    images: imagesOf(raw),
     readAt: typeof raw.readAt === 'string' ? raw.readAt : null,
     status: raw.status === 'accepted' || raw.status === 'rejected' || raw.status === 'in_progress' || raw.status === 'released' ? raw.status : 'new',
     storyId: typeof raw.storyId === 'string' ? raw.storyId : null,

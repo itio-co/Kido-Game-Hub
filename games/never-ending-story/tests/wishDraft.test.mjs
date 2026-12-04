@@ -34,6 +34,14 @@ assert.equal(draft.index, 0, 'a short swipe is ignored');
 draft = d.swipeShot(draft, -40);
 assert.equal(draft.index, 1);
 
+assert.deepEqual(d.allScreenshots(draft), ['data:image/jpeg;base64,AAA', 'data:image/jpeg;base64,BBB'], 'every shot is sent, in order');
+assert.equal(d.canAddShot(draft), true);
+let full = draft;
+for (let i = full.shots.length; i < 6; i++) full = d.appendShot(full, `data:image/jpeg;base64,S${i}`);
+assert.equal(full.shots.length, 6);
+assert.equal(d.canAddShot(full), false, 'the + button is off at six images');
+assert.equal(d.appendShot(full, 'data:image/jpeg;base64,ZZZ').shots.length, 6, 'a seventh shot is ignored');
+
 const text = d.composeWishText(draft.text, draft.shots);
 assert.equal(text, 'bigger button\n\n[1.1] here');
 assert.equal(d.composeWishText('  ', []), '');

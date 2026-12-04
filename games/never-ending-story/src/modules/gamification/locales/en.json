@@ -1,0 +1,7 @@
+{
+  "gam.ach.streak-7-row.name": "Collect streak 7 days in a row",
+  "gam.ach.streak-7-row.desc": "Keep your streak going 7 days in a row, starting any day. Every 7 days earns Streak Coins.",
+  "gam.toast.coins": "{name} done! +{n} Streak Coins",
+  "gam.bag.coinCount": "{n} coins",
+  "gam.bag.offline": "Last loaded coin balance"
+}

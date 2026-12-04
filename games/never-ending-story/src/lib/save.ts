@@ -7,7 +7,7 @@ import { DEFAULT_GRANDPA_PHOTO, normalizeDecor } from './decor';
 import { DEFAULT_CALENDAR, normalizeRoomDecor } from './calendarDecor';
 import { DEFAULT_THEME, parseTheme } from './themeIds';
 import { defaultDockPrefs, normalizeDockPrefs } from '../modules/dock/presets';
-import { emptyBookmark, parseBookmark } from '../modules/bookmark/store.ts';
+import { emptyBooks, parseBooks } from '../modules/books/store.ts';
 
 export const SAVE_KEY = 'nesg.player.v1';
 
@@ -26,7 +26,7 @@ export function defaultSave(): SaveV1 {
       room: { calendar: DEFAULT_CALENDAR, grandpaPhoto: DEFAULT_GRANDPA_PHOTO },
       uiTheme: DEFAULT_THEME,
       dock: defaultDockPrefs(),
-      bookmark: emptyBookmark(),
+      books: { ...emptyBooks(), legacyQueued: true },
     },
     knowledge: {
       evidence: [],
@@ -119,7 +119,8 @@ export function readSave(): SaveV1 {
         room,
         uiTheme: parseTheme(player.uiTheme),
         dock: normalizeDockPrefs(player.dock),
-        bookmark: parseBookmark(player.bookmark),
+        books: parseBooks(player.books, player.bookmark),
+        ...(isRecord(player.bookmark) ? { bookmark: player.bookmark as SaveV1['player']['bookmark'] } : {}),
       },
       knowledge: {
         evidence: Array.isArray(knowledge.evidence) ? knowledge.evidence.filter((id) => typeof id === 'string') : [],

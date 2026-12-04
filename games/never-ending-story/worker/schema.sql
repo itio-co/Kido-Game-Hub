@@ -35,7 +35,10 @@ CREATE TABLE IF NOT EXISTS runs (
   display_mode       TEXT,
   user_agent         TEXT,
   autocomplete_used  INTEGER,
-  assisted_inputs    INTEGER
+  assisted_inputs    INTEGER,
+  -- 0.8.7 (migration 015b): evidence runs are voided, never deleted
+  voided_at          INTEGER,
+  voided_audit_id    INTEGER REFERENCES gam_audit(id)
 );
 CREATE INDEX IF NOT EXISTS runs_board ON runs (game, difficulty, verified, score DESC, timeMs ASC);
 CREATE INDEX IF NOT EXISTS runs_ruleset_board ON runs (game, difficulty, ruleset, verified, score DESC, timeMs ASC);
@@ -111,6 +114,17 @@ CREATE TABLE IF NOT EXISTS god_wishes (
 CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
 CREATE INDEX IF NOT EXISTS god_wishes_status ON god_wishes (status, created_at);
 
+
+-- 0.8.7: images 1..5 of a wish (image 0 stays in god_wishes.shot_*). migrations/016_wish_images.sql
+CREATE TABLE IF NOT EXISTS god_wish_images (
+  wish_id    TEXT NOT NULL,
+  idx        INTEGER NOT NULL,
+  mime       TEXT NOT NULL,
+  b64        TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (wish_id, idx)
+);
 
 CREATE TABLE IF NOT EXISTS god_wish_events (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -300,3 +314,440 @@ CREATE TABLE IF NOT EXISTS rbac_policy_audit (
   after_json  TEXT
 );
 CREATE INDEX IF NOT EXISTS rbac_policy_audit_at ON rbac_policy_audit (at DESC, id DESC);
+
+-- 0.8.7 gamification evidence (same as migrations/015a_gam_evidence.sql).
+
+-- 1. Exact definition JSON that awarded anything (achievements, rules, coin amounts).
+CREATE TABLE IF NOT EXISTS gam_definitions (
+  def_version    TEXT PRIMARY KEY,               -- gamification module version, e.g. '1.0.0'
+  sha256         TEXT NOT NULL,                  -- hash of json_text
+  json_text      TEXT NOT NULL,
+  published_at   INTEGER NOT NULL
+);
+
+-- 2. Every God / system-account / maintenance action. target_player_id has NO FK so the audit survives an erase.
+CREATE TABLE IF NOT EXISTS gam_audit (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_player_id  TEXT,                         -- god/super_god player, NULL for password session or system
+  actor_via        TEXT NOT NULL CHECK (actor_via IN ('password','role','system-account','server')),
+  actor_label      TEXT NOT NULL,                -- e.g. 'super_god:<short id>' or 'nes-bot'; never a token
+  action           TEXT NOT NULL,                -- grant-badge | revoke-badge | adjust-coins | reverse-completion | void-run | erase-player | merge | backfill | reward-* 
+  target_player_id TEXT,
+  reason           TEXT NOT NULL CHECK (length(reason) BETWEEN 3 AND 500),
+  before_json      TEXT,                         -- state of affected rows before (ids + values)
+  after_json       TEXT,                         -- ids of rows this action inserted
+  merge_id         TEXT REFERENCES player_merges(id),   -- set when action='merge'
+  request_id       TEXT,                         -- cf-ray, joins to Worker logs
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gam_audit_target ON gam_audit (target_player_id, created_at);
+CREATE INDEX IF NOT EXISTS gam_audit_action ON gam_audit (action, created_at);
+
+-- 3. One immutable row per streak day.
+CREATE TABLE IF NOT EXISTS streak_days (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id          TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id   TEXT NOT NULL,
+  day_bkk            TEXT NOT NULL,              -- Bangkok YYYY-MM-DD
+  kind               TEXT NOT NULL CHECK (kind IN ('win','saved')),
+  run_start_day      TEXT NOT NULL,              -- first day of this streak run
+  position           INTEGER NOT NULL CHECK (position >= 1),   -- streak count on this day
+  run_session_id     TEXT REFERENCES runs(sessionId),          -- ranked win that counted the day
+  win_report_id      INTEGER REFERENCES win_reports(id),       -- or non-ranked win
+  settled_by_day_id  INTEGER REFERENCES streak_days(id),       -- saved day: the win day that settled it
+  battery_after      INTEGER,
+  source             TEXT NOT NULL DEFAULT 'live' CHECK (source IN ('live','backfill')),
+  created_at         INTEGER NOT NULL,
+  UNIQUE (origin_player_id, day_bkk),
+  CHECK ((kind = 'win'   AND (run_session_id IS NOT NULL) + (win_report_id IS NOT NULL) = 1 AND settled_by_day_id IS NULL)
+      OR (kind = 'saved' AND run_session_id IS NULL AND win_report_id IS NULL)
+      OR source = 'backfill')                  -- backfilled days may lack a source row; their gam_event keeps the snapshot
+);
+CREATE INDEX IF NOT EXISTS streak_days_player ON streak_days (player_id, day_bkk);
+CREATE INDEX IF NOT EXISTS streak_days_run    ON streak_days (origin_player_id, run_start_day, position);
+CREATE INDEX IF NOT EXISTS streak_days_by_run_session ON streak_days (run_session_id);
+CREATE INDEX IF NOT EXISTS streak_days_by_win ON streak_days (win_report_id);
+
+-- 4. Normalized evidence events. Exactly one typed source per row.
+CREATE TABLE IF NOT EXISTS gam_events (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id            TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id     TEXT NOT NULL,
+  type                 TEXT NOT NULL,            -- run.verified | win.reported | streak.day | event.completed | share.converted | challenge.won | god.action | backfill
+  idem_key             TEXT NOT NULL UNIQUE,     -- e.g. 'streak.day:<streak_days.id>', 'run.verified:<sessionId>'
+  run_session_id       TEXT    REFERENCES runs(sessionId),
+  win_report_id        INTEGER REFERENCES win_reports(id),
+  streak_day_id        INTEGER REFERENCES streak_days(id),
+  share_conversion_id  INTEGER REFERENCES share_conversions(id),
+  pe_player_id         TEXT,
+  pe_event_id          TEXT,
+  audit_id             INTEGER REFERENCES gam_audit(id),
+  payload_json         TEXT NOT NULL,            -- frozen snapshot of the source row(s) at event time (no tokens)
+  payload_sha256       TEXT NOT NULL,
+  def_version          TEXT NOT NULL REFERENCES gam_definitions(def_version),
+  app_version          TEXT NOT NULL,
+  actor                TEXT NOT NULL,            -- 'server' | 'god:<audit id>' | 'backfill'
+  created_at           INTEGER NOT NULL,
+  FOREIGN KEY (pe_player_id, pe_event_id) REFERENCES player_events(playerId, eventId),
+  CHECK ( (run_session_id IS NOT NULL) + (win_report_id IS NOT NULL) + (streak_day_id IS NOT NULL)
+        + (share_conversion_id IS NOT NULL) + (pe_event_id IS NOT NULL) + (audit_id IS NOT NULL) = 1
+        OR type = 'backfill')
+);
+CREATE INDEX IF NOT EXISTS gam_events_player  ON gam_events (player_id, created_at);
+CREATE INDEX IF NOT EXISTS gam_events_run     ON gam_events (run_session_id);
+CREATE INDEX IF NOT EXISTS gam_events_win     ON gam_events (win_report_id);
+CREATE INDEX IF NOT EXISTS gam_events_streak  ON gam_events (streak_day_id);
+CREATE INDEX IF NOT EXISTS gam_events_share   ON gam_events (share_conversion_id);
+CREATE INDEX IF NOT EXISTS gam_events_pe      ON gam_events (pe_player_id, pe_event_id);
+CREATE INDEX IF NOT EXISTS gam_events_audit   ON gam_events (audit_id);
+
+-- 5/6. Counter evidence + cache.
+CREATE TABLE IF NOT EXISTS counter_deltas (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id    TEXT NOT NULL REFERENCES players(playerId),
+  counter      TEXT NOT NULL,                    -- wins.total | wins.piano | streak.blocks | ...
+  delta        INTEGER NOT NULL,
+  value_after  INTEGER NOT NULL,
+  event_id     INTEGER NOT NULL REFERENCES gam_events(id),
+  created_at   INTEGER NOT NULL,
+  UNIQUE (event_id, counter)
+);
+CREATE INDEX IF NOT EXISTS counter_deltas_player ON counter_deltas (player_id, counter, id);
+CREATE TABLE IF NOT EXISTS player_counters (
+  player_id      TEXT NOT NULL REFERENCES players(playerId),
+  counter        TEXT NOT NULL,
+  value          INTEGER NOT NULL DEFAULT 0,
+  last_delta_id  INTEGER REFERENCES counter_deltas(id),
+  updated_at     INTEGER NOT NULL,
+  PRIMARY KEY (player_id, counter)
+);
+
+-- 7/8/9. Achievement completions, their proof, and reversals.
+CREATE TABLE IF NOT EXISTS player_achievements (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id         TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id  TEXT NOT NULL,
+  achievement_id    TEXT NOT NULL,               -- 'streak-7-row'
+  tier              INTEGER NOT NULL DEFAULT 1,
+  period_key        TEXT NOT NULL DEFAULT '',    -- '2026-12-01#1' for streak blocks; '' for once-only
+  period_start      TEXT,                        -- Bangkok day
+  period_end        TEXT,
+  def_version       TEXT NOT NULL REFERENCES gam_definitions(def_version),
+  trigger_event_id  INTEGER NOT NULL REFERENCES gam_events(id),   -- the event that completed it (7th day)
+  audit_id          INTEGER REFERENCES gam_audit(id),             -- set for God/backfill completions
+  completed_at      INTEGER NOT NULL,
+  UNIQUE (origin_player_id, achievement_id, tier, period_key)
+);
+CREATE INDEX IF NOT EXISTS player_achievements_player ON player_achievements (player_id, achievement_id, completed_at);
+CREATE INDEX IF NOT EXISTS player_achievements_trigger ON player_achievements (trigger_event_id);
+
+CREATE TABLE IF NOT EXISTS achievement_evidence (
+  completion_id  INTEGER NOT NULL REFERENCES player_achievements(id),
+  event_id       INTEGER NOT NULL REFERENCES gam_events(id),
+  ordinal        INTEGER NOT NULL,               -- 1..7 for the streak block
+  role           TEXT NOT NULL DEFAULT 'proof',  -- proof | trigger
+  PRIMARY KEY (completion_id, event_id),
+  UNIQUE (completion_id, ordinal)
+);
+CREATE INDEX IF NOT EXISTS achievement_evidence_event ON achievement_evidence (event_id);   -- reverse lookup: which awards used this event
+
+CREATE TABLE IF NOT EXISTS achievement_reversals (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  completion_id  INTEGER NOT NULL UNIQUE REFERENCES player_achievements(id),
+  audit_id       INTEGER NOT NULL REFERENCES gam_audit(id),
+  created_at     INTEGER NOT NULL
+);
+
+-- 10. Badges: append-only grant / revoke.
+CREATE TABLE IF NOT EXISTS player_badges (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id      TEXT NOT NULL REFERENCES players(playerId),
+  badge_id       TEXT NOT NULL,
+  action         TEXT NOT NULL CHECK (action IN ('grant','revoke')),
+  completion_id  INTEGER REFERENCES player_achievements(id),
+  audit_id       INTEGER REFERENCES gam_audit(id),
+  reverses_id    INTEGER UNIQUE REFERENCES player_badges(id),
+  created_at     INTEGER NOT NULL,
+  CHECK ((action = 'grant'  AND reverses_id IS NULL AND (completion_id IS NOT NULL OR audit_id IS NOT NULL))
+      OR (action = 'revoke' AND reverses_id IS NOT NULL AND audit_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS player_badges_once ON player_badges (completion_id) WHERE action = 'grant' AND completion_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS player_badges_player ON player_badges (player_id, badge_id);
+CREATE INDEX IF NOT EXISTS player_badges_audit  ON player_badges (audit_id);
+
+-- 13/14. Rewards (0.10.0) are declared before the ledger because the ledger references redemptions.
+CREATE TABLE IF NOT EXISTS rewards (
+  id                TEXT PRIMARY KEY,
+  kind              TEXT NOT NULL CHECK (kind IN ('item','decor','theme','sticker','physical')),
+  item_slug         TEXT,
+  currency          TEXT NOT NULL,               -- e.g. 'streak-coin'
+  cost              INTEGER NOT NULL CHECK (cost > 0),
+  stock             INTEGER,
+  per_player_limit  INTEGER,
+  active            INTEGER NOT NULL DEFAULT 0,
+  title_th          TEXT NOT NULL,
+  title_en          TEXT,
+  created_audit_id  INTEGER NOT NULL REFERENCES gam_audit(id),
+  created_at        INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reward_redemptions (
+  id          TEXT PRIMARY KEY,
+  player_id   TEXT NOT NULL REFERENCES players(playerId),
+  reward_id   TEXT NOT NULL REFERENCES rewards(id),
+  currency    TEXT NOT NULL,
+  cost        INTEGER NOT NULL,
+  reward_snapshot_json TEXT NOT NULL,            -- reward row as it was at redemption time
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reward_redemptions_player ON reward_redemptions (player_id, created_at);
+CREATE INDEX IF NOT EXISTS reward_redemptions_reward ON reward_redemptions (reward_id);
+CREATE TABLE IF NOT EXISTS redemption_status_log (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  redemption_id  TEXT NOT NULL REFERENCES reward_redemptions(id),
+  status         TEXT NOT NULL CHECK (status IN ('requested','granted','fulfilled','cancelled')),
+  audit_id       INTEGER REFERENCES gam_audit(id),
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS redemption_status_by_redemption ON redemption_status_log (redemption_id, id);
+
+-- 11/12. Coin ledger (append-only) and wallet cache.
+CREATE TABLE IF NOT EXISTS coin_ledger (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id         TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id  TEXT NOT NULL,
+  currency          TEXT NOT NULL,               -- item slug of the stackable coin: 'streak-coin'
+  delta             INTEGER NOT NULL CHECK (delta <> 0),
+  kind              TEXT NOT NULL CHECK (kind IN ('earn','spend','adjust','reverse')),
+  completion_id     INTEGER REFERENCES player_achievements(id),
+  event_id          INTEGER REFERENCES gam_events(id),           -- small per-win earnings without an achievement
+  redemption_id     TEXT    REFERENCES reward_redemptions(id),
+  audit_id          INTEGER REFERENCES gam_audit(id),
+  reverses_id       INTEGER UNIQUE REFERENCES coin_ledger(id),
+  balance_after     INTEGER NOT NULL CHECK (balance_after >= 0),
+  idem_key          TEXT NOT NULL UNIQUE,        -- 'earn:completion:<id>' | 'spend:redemption:<id>' | 'reverse:<ledger id>' | 'adjust:audit:<id>'
+  created_at        INTEGER NOT NULL,
+  CHECK ((kind = 'earn'    AND delta > 0 AND (completion_id IS NOT NULL) + (event_id IS NOT NULL) = 1)
+      OR (kind = 'spend'   AND delta < 0 AND redemption_id IS NOT NULL)
+      OR (kind = 'adjust'  AND audit_id IS NOT NULL)
+      OR (kind = 'reverse' AND reverses_id IS NOT NULL AND (audit_id IS NOT NULL OR redemption_id IS NOT NULL)))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS coin_ledger_earn_once ON coin_ledger (completion_id, currency) WHERE kind = 'earn' AND completion_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS coin_ledger_player     ON coin_ledger (player_id, currency, id);
+CREATE INDEX IF NOT EXISTS coin_ledger_completion ON coin_ledger (completion_id);
+CREATE INDEX IF NOT EXISTS coin_ledger_event      ON coin_ledger (event_id);
+CREATE INDEX IF NOT EXISTS coin_ledger_redemption ON coin_ledger (redemption_id);
+CREATE INDEX IF NOT EXISTS coin_ledger_audit      ON coin_ledger (audit_id);
+
+CREATE TABLE IF NOT EXISTS player_wallet (
+  player_id       TEXT NOT NULL REFERENCES players(playerId),
+  currency        TEXT NOT NULL,
+  balance         INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  last_ledger_id  INTEGER REFERENCES coin_ledger(id),
+  updated_at      INTEGER NOT NULL,
+  PRIMARY KEY (player_id, currency)
+);
+
+-- Append-only guards (SCHEMA.md §4). Evidence rows are never edited or removed.
+-- Allowed: a LINE merge moving player_id (player_merges must hold source->primary first),
+-- and a God erase (gam_audit must hold an 'erase-player' row for that player first).
+CREATE TRIGGER IF NOT EXISTS streak_days_frozen BEFORE UPDATE OF id, origin_player_id, day_bkk, kind, run_start_day, position, run_session_id, win_report_id, settled_by_day_id, battery_after, source, created_at ON streak_days
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS streak_days_merge_only BEFORE UPDATE OF player_id ON streak_days
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS streak_days_no_delete BEFORE DELETE ON streak_days
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_events_frozen BEFORE UPDATE OF id, origin_player_id, type, idem_key, run_session_id, win_report_id, streak_day_id, share_conversion_id, pe_player_id, pe_event_id, audit_id, payload_json, payload_sha256, def_version, app_version, actor, created_at ON gam_events
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_events_merge_only BEFORE UPDATE OF player_id ON gam_events
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_events_no_delete BEFORE DELETE ON gam_events
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS counter_deltas_frozen BEFORE UPDATE OF id, counter, delta, value_after, event_id, created_at ON counter_deltas
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS counter_deltas_merge_only BEFORE UPDATE OF player_id ON counter_deltas
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS counter_deltas_no_delete BEFORE DELETE ON counter_deltas
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_achievements_frozen BEFORE UPDATE OF id, origin_player_id, achievement_id, tier, period_key, period_start, period_end, def_version, trigger_event_id, audit_id, completed_at ON player_achievements
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_achievements_merge_only BEFORE UPDATE OF player_id ON player_achievements
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_achievements_no_delete BEFORE DELETE ON player_achievements
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_badges_frozen BEFORE UPDATE OF id, badge_id, action, completion_id, audit_id, reverses_id, created_at ON player_badges
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_badges_merge_only BEFORE UPDATE OF player_id ON player_badges
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_badges_no_delete BEFORE DELETE ON player_badges
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS coin_ledger_frozen BEFORE UPDATE OF id, origin_player_id, currency, delta, kind, completion_id, event_id, redemption_id, audit_id, reverses_id, balance_after, idem_key, created_at ON coin_ledger
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS coin_ledger_merge_only BEFORE UPDATE OF player_id ON coin_ledger
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS coin_ledger_no_delete BEFORE DELETE ON coin_ledger
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS reward_redemptions_frozen BEFORE UPDATE OF id, reward_id, currency, cost, reward_snapshot_json, created_at ON reward_redemptions
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS reward_redemptions_merge_only BEFORE UPDATE OF player_id ON reward_redemptions
+WHEN NOT EXISTS (SELECT 1 FROM player_merges m WHERE m.source_id = OLD.player_id AND m.primary_id = NEW.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS reward_redemptions_no_delete BEFORE DELETE ON reward_redemptions
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = OLD.player_id)
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS achievement_evidence_frozen BEFORE UPDATE ON achievement_evidence
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS achievement_evidence_no_delete BEFORE DELETE ON achievement_evidence
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = (SELECT player_id FROM player_achievements WHERE id = OLD.completion_id))
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS achievement_reversals_frozen BEFORE UPDATE ON achievement_reversals
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS achievement_reversals_no_delete BEFORE DELETE ON achievement_reversals
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = (SELECT player_id FROM player_achievements WHERE id = OLD.completion_id))
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS redemption_status_log_frozen BEFORE UPDATE ON redemption_status_log
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS redemption_status_log_no_delete BEFORE DELETE ON redemption_status_log
+WHEN NOT EXISTS (SELECT 1 FROM gam_audit a WHERE a.action = 'erase-player' AND a.target_player_id = (SELECT player_id FROM reward_redemptions WHERE id = OLD.redemption_id))
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_definitions_frozen BEFORE UPDATE ON gam_definitions
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_definitions_no_delete BEFORE DELETE ON gam_definitions
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_audit_frozen BEFORE UPDATE ON gam_audit
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS gam_audit_no_delete BEFORE DELETE ON gam_audit
+BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+
+-- 0.8.7 Books library (module books 2.0.0): same text as migrations/012_books.sql.
+-- Google Books volume metadata (a refreshable cache, one row per volume). No cover bytes, only the https thumbnail URL.
+CREATE TABLE IF NOT EXISTS books_catalog (
+  volume_id       TEXT PRIMARY KEY,                    -- Google volumeId, e.g. t8DWEAAAQBAJ
+  title           TEXT NOT NULL,
+  subtitle        TEXT,
+  authors_json    TEXT NOT NULL DEFAULT '[]',
+  published       TEXT,
+  language        TEXT,
+  page_count      INTEGER,
+  categories_json TEXT NOT NULL DEFAULT '[]',
+  isbn13          TEXT,
+  cover_url       TEXT,
+  maturity        TEXT NOT NULL,                       -- NOT_MATURE | MATURE (Google's own flag)
+  info_link       TEXT NOT NULL,                       -- https://books.google.com/books?id=<volume_id>
+  fetched_at      INTEGER NOT NULL,
+  fetch_call_id   INTEGER REFERENCES books_api_calls(id),
+  snapshot_sha256 TEXT NOT NULL
+);
+
+-- Every search request and every upstream Google call: rate limits, the daily quota budget, and evidence.
+-- The raw query is never stored (children's typing), only its SHA-256.
+CREATE TABLE IF NOT EXISTS books_api_calls (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id  TEXT REFERENCES players(playerId),
+  kind       TEXT NOT NULL CHECK (kind IN ('search', 'volume')),
+  upstream   INTEGER NOT NULL DEFAULT 0,               -- 1 = Google was called (counts against the project quota)
+  q_sha256   TEXT,
+  ip_prefix  TEXT,
+  status     INTEGER NOT NULL,
+  ms         INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS books_api_calls_player ON books_api_calls (player_id, created_at);
+CREATE INDEX IF NOT EXISTS books_api_calls_ip ON books_api_calls (ip_prefix, created_at);
+CREATE INDEX IF NOT EXISTS books_api_calls_upstream ON books_api_calls (upstream, created_at);
+
+-- Kid-safety blocklist (volumes hidden from search and refused on add). Written by God tools later.
+CREATE TABLE IF NOT EXISTS books_blocklist (
+  volume_id  TEXT PRIMARY KEY,
+  reason     TEXT NOT NULL,
+  by_actor   TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+-- The player's library. id is the client-made id (works offline; ops are idempotent upserts).
+CREATE TABLE IF NOT EXISTS player_books (
+  id               TEXT PRIMARY KEY,
+  player_id        TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id TEXT NOT NULL,
+  volume_id        TEXT REFERENCES books_catalog(volume_id),   -- NULL for a book typed by hand or from the old Book Mark
+  manual_title     TEXT,
+  manual_author    TEXT,
+  status           TEXT NOT NULL CHECK (status IN ('want', 'reading', 'finished')),
+  percent          INTEGER CHECK (percent IS NULL OR (percent BETWEEN 0 AND 100)),
+  page             INTEGER CHECK (page IS NULL OR page >= 1),
+  total_pages      INTEGER CHECK (total_pages IS NULL OR total_pages >= 1),
+  source           TEXT NOT NULL CHECK (source IN ('search', 'manual', 'legacy')),
+  added_at         INTEGER NOT NULL,
+  updated_at       INTEGER NOT NULL,
+  finished_at      INTEGER,
+  removed_at       INTEGER,                                    -- soft delete
+  merged_into      TEXT REFERENCES player_books(id),           -- LINE merge folded this row into another
+  CHECK (volume_id IS NOT NULL OR manual_title IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS player_books_player ON player_books (player_id, removed_at);
+CREATE UNIQUE INDEX IF NOT EXISTS player_books_one_volume ON player_books (player_id, volume_id)
+  WHERE volume_id IS NOT NULL AND removed_at IS NULL;
+
+-- NES-native shelves ("collections") the child makes, e.g. "การ์ตูน" or "ของขวัญวันเกิด".
+CREATE TABLE IF NOT EXISTS book_collections (
+  id               TEXT PRIMARY KEY,
+  player_id        TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id TEXT NOT NULL,
+  name             TEXT NOT NULL,
+  preset           TEXT,                                       -- old Book Mark category key (fiction, comics, ...)
+  created_at       INTEGER NOT NULL,
+  updated_at       INTEGER NOT NULL,
+  removed_at       INTEGER
+);
+CREATE INDEX IF NOT EXISTS book_collections_player ON book_collections (player_id, removed_at);
+
+-- Which book is on which shelf (current state; the history is in player_book_events).
+CREATE TABLE IF NOT EXISTS book_collection_items (
+  collection_id  TEXT NOT NULL REFERENCES book_collections(id),
+  player_book_id TEXT NOT NULL REFERENCES player_books(id),
+  added_at       INTEGER NOT NULL,
+  removed_at     INTEGER,
+  PRIMARY KEY (collection_id, player_book_id)
+);
+CREATE INDEX IF NOT EXISTS book_collection_items_book ON book_collection_items (player_book_id);
+
+-- Append-only reading log: the evidence later reading badges point at.
+CREATE TABLE IF NOT EXISTS player_book_events (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id        TEXT NOT NULL REFERENCES players(playerId),
+  origin_player_id TEXT NOT NULL,
+  player_book_id   TEXT REFERENCES player_books(id),
+  collection_id    TEXT REFERENCES book_collections(id),
+  kind             TEXT NOT NULL CHECK (kind IN ('added', 'status', 'progress', 'edited', 'removed', 'restored',
+                     'collection_created', 'collection_renamed', 'collection_removed', 'shelved', 'unshelved', 'merged')),
+  from_json        TEXT,
+  to_json          TEXT NOT NULL,
+  source           TEXT NOT NULL CHECK (source IN ('client', 'legacy', 'merge')),
+  client_op_id     TEXT,
+  created_at       INTEGER NOT NULL,
+  CHECK (player_book_id IS NOT NULL OR collection_id IS NOT NULL)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS player_book_events_op ON player_book_events (origin_player_id, client_op_id, kind, player_book_id, collection_id)
+  WHERE client_op_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS player_book_events_book ON player_book_events (player_book_id, id);
+CREATE INDEX IF NOT EXISTS player_book_events_player ON player_book_events (player_id, id);
+
+CREATE TRIGGER IF NOT EXISTS player_book_events_no_delete BEFORE DELETE ON player_book_events
+BEGIN SELECT RAISE(ABORT, 'player_book_events is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS player_book_events_no_update BEFORE UPDATE ON player_book_events
+WHEN NEW.id IS NOT OLD.id OR NEW.origin_player_id IS NOT OLD.origin_player_id OR NEW.player_book_id IS NOT OLD.player_book_id
+  OR NEW.collection_id IS NOT OLD.collection_id OR NEW.kind IS NOT OLD.kind OR NEW.from_json IS NOT OLD.from_json
+  OR NEW.to_json IS NOT OLD.to_json OR NEW.source IS NOT OLD.source OR NEW.client_op_id IS NOT OLD.client_op_id
+  OR NEW.created_at IS NOT OLD.created_at
+BEGIN SELECT RAISE(ABORT, 'player_book_events is append-only (only player_id may move on a LINE merge)'); END;

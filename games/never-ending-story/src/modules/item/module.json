@@ -2,8 +2,8 @@
   "id": "item",
   "name": "Items",
   "kind": "feature",
-  "version": "1.0.2",
-  "description": "Reusable item kinds and unique item instances, plus the icon and detail views used in an inventory.",
+  "version": "1.1.0",
+  "description": "Reusable item kinds and unique item instances (1.1.0: stackable kinds such as coins), plus the icon and detail views used in an inventory.",
   "entry": "src/modules/item/index.ts",
   "publicEntries": [
     "src/modules/item/index.ts"

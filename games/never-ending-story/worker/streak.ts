@@ -5,6 +5,8 @@
 import { applyWin, bangkokDay, readRecord, tokenClaim, viewOf, type StreakRecord, type StreakView } from '../src/lib/streak';
 import { checkStreak, sealStreak, type TokenCheck } from './streakToken';
 import { readWorkerSecret } from '../src/lib/workerSecret';
+import { recordStreakEvidence, type DaySource, type GamDb, type Unlock } from '../src/modules/gamification/server';
+import { version as APP_VERSION } from '../package.json';
 
 export interface StreakEnv {
   DB: D1Database;
@@ -12,7 +14,11 @@ export interface StreakEnv {
   STREAK_TOKEN_KEY_STORE?: { get(): Promise<string | null | undefined> };
 }
 
-export type StreakReply = { view: StreakView; token: string | null; check: TokenCheck; counted: boolean; refilled: boolean; batteryGranted: boolean };
+export type StreakReply = {
+  view: StreakView; token: string | null; check: TokenCheck; counted: boolean; refilled: boolean; batteryGranted: boolean;
+  /** 0.8.7 gamification: achievements this win completed (e.g. a 7-day block paying Streak Coins). */
+  unlocks?: Unlock[];
+};
 
 export const STREAK_TABLE_SQL = `CREATE TABLE IF NOT EXISTS player_streak (
   playerId     TEXT PRIMARY KEY,
@@ -59,7 +65,7 @@ export async function streakRead(env: StreakEnv, pid: string, clientToken: unkno
  * Record a win for `pid` at server time `now`. The client token is checked against the stored record
  * and only reported: the server record is always the one that counts. Optimistic rev, retried twice.
  */
-export async function streakWin(env: StreakEnv, pid: string, clientToken: unknown, now = Date.now()): Promise<StreakReply> {
+export async function streakWin(env: StreakEnv, pid: string, clientToken: unknown, now = Date.now(), source: DaySource = {}): Promise<StreakReply> {
   const today = bangkokDay(now);
   for (let attempt = 0; attempt < 3; attempt++) {
     const { rec, rev } = await load(env, pid);
@@ -75,7 +81,18 @@ export async function streakWin(env: StreakEnv, pid: string, clientToken: unknow
        WHERE player_streak.rev=?`,
     ).bind(pid, JSON.stringify(next), next.count, next.best, claim.date || null, now, rev).run();
     if ((res.meta?.changes ?? 0) === 0) continue;
-    return { view: viewOf(next, today), token: await seal(env, pid, next), check, counted: out.counted, refilled: out.batteryGranted, batteryGranted: out.batteryGranted };
+    const unlocks = out.counted ? await gamEvidence(env, pid, next, rec.lastDay, source, now) : [];
+    return { view: viewOf(next, today), token: await seal(env, pid, next), check, counted: out.counted, refilled: out.batteryGranted, batteryGranted: out.batteryGranted, unlocks };
   }
   throw new Error('streak busy');
+}
+
+/** Evidence + awards after a counted day. Never breaks the streak reply (e.g. before migration 015a). */
+async function gamEvidence(env: StreakEnv, pid: string, next: StreakRecord, prevLastDay: number | null, source: DaySource, now: number): Promise<Unlock[]> {
+  try {
+    return await recordStreakEvidence(env.DB as unknown as GamDb, pid, next, prevLastDay, source, APP_VERSION, now);
+  } catch (e) {
+    console.warn('gamification evidence skipped', e instanceof Error ? e.message : 'error');
+    return [];
+  }
 }
