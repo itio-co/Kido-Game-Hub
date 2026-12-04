@@ -1,0 +1,19 @@
+{
+  "1.0.0": {
+    "currencies": [
+      { "id": "streak-coin", "itemSlug": "streak-coin" }
+    ],
+    "achievements": [
+      {
+        "id": "streak-7-row",
+        "badge": "streak-7-row",
+        "kind": "streak-block",
+        "blockDays": 7,
+        "minWinDays": 5,
+        "repeatable": true,
+        "badgeOnce": true,
+        "reward": { "currency": "streak-coin", "amount": 10 }
+      }
+    ]
+  }
+}

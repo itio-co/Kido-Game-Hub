@@ -12,6 +12,7 @@
     "src/modules/god/version.ts"
   ],
   "dependsOn": {
+    "gamification": "^1.0.0",
     "core": ">=0.6.39",
     "character": "^1.0.0",
     "cutscene": "^1.0.0",

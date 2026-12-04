@@ -12,6 +12,7 @@ export {
   itemForBagId,
   itemIconFile,
   itemImageFile,
+  isStackable,
   kindById,
   kindBySlug,
   kindCopy,

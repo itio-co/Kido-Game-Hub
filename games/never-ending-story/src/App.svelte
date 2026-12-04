@@ -13,6 +13,7 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
+  import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
   import Hud from './components/Hud.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
@@ -81,7 +82,11 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag'>(null);
+  /** Coins from the server wallet (gamification); cached copy until the server answers. */
+  let wallet = $state<Wallet>(readWallet());
+  const coinStacks = $derived(walletStacks(wallet));
+  const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -553,8 +558,19 @@
       const detail = (event as CustomEvent<{ counted?: boolean; batteryGranted?: boolean; refilled?: boolean; view?: typeof streakView }>).detail;
       const offer = takeStreakCelebrate({ ...detail, view: detail?.view ?? streak?.view });
       if (offer) offerCelebrate(offer);
+      const unlocks = unlocksOf(detail);
+      if (unlocks.length) {
+        const n = unlocks.reduce((a, u) => a + u.coins.amount, 0);
+        showToast(t('gam.toast.coins', { name: t(`gam.ach.${unlocks[0]!.achievementId}.name`), n }));
+        void fetchWallet().then((w) => (wallet = w));
+      }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
+    const onWallet = () => { wallet = readWallet(); };
+    window.addEventListener(WALLET_EVENT, onWallet);
+    void fetchWallet().then((w) => {
+      if (!ac.signal.aborted) wallet = w;
+    });
     void refreshStreak().then((next) => {
       if (!ac.signal.aborted) streak = next;
     });
@@ -576,6 +592,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
+      window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
     };
@@ -834,6 +851,23 @@
         </svg>
         <span class="n" data-testid="streak-btn-count">{streakView.count}</span>
       </button>
+      <button
+        type="button"
+        class="hud-icon room-bag"
+        data-testid="room-bag-btn"
+        aria-label={t('hud.bag')}
+        title={t('hud.bag')}
+        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+      >
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        {#if coinTotal > 0}
+          <span class="coin-dot" data-testid="room-bag-coins" aria-label={t('gam.bag.coinCount', { n: coinTotal })}>{coinTotal}</span>
+        {/if}
+      </button>
     {/if}
 
     {#if overlay === 'settings'}
@@ -873,6 +907,17 @@
           landingCode = code;
           history.pushState(null, '', shareUrlFor(code).replace(location.origin, '') || `${appBase()}/r/${code}`);
         }}
+      />
+    {:else if overlay === 'room-bag' && session.screen === 'player-room'}
+      <ItemBox
+        title={t('bag.title')}
+        ownedIds={[...coinStacks.ids, ...session.storage]}
+        counts={coinStacks.counts}
+        countLabel={(n) => t('gam.bag.coinCount', { n })}
+        emptyText={t('bag.empty')}
+        closeLabel={t('bag.close')}
+        testid="room-bag-panel"
+        onClose={() => (overlay = null)}
       />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
@@ -974,6 +1019,31 @@
     align-items: center;
     gap: 4px;
     font-family: "Itim", "Noto Sans Thai", sans-serif;
+  }
+  /* Room bag (gamification): bottom-right, directly above the streak chip. */
+  .hud-icon.room-bag {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 64px + 12px);
+  }
+  .room-bag .coin-dot {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 13px;
+    background: var(--coin);
+    color: var(--coin-ink);
+    border: 2px solid var(--line, var(--border));
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 22px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }

@@ -87,6 +87,8 @@ function preTagsSchema() {
 const pre = preTagsSchema();
 const MIG = readFileSync('worker/migrations/007_score_tags.sql', 'utf8');
 const MIG14 = readFileSync('worker/migrations/014_win_client_id.sql', 'utf8');
+// 0.8.8: later migrations that touch runs (gamification void columns) so the migrated chain matches schema.sql.
+const MIG15 = ['015a_gam_evidence.sql', '015b_gam_runs_void.sql'].map((f) => readFileSync(`worker/migrations/${f}`, 'utf8'));
 const cols = (db, t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 const TAG_COLS = ['device_type', 'platform', 'display_mode', 'user_agent', 'autocomplete_used', 'assisted_inputs'];
 
@@ -126,6 +128,7 @@ async function win(env, token, body, ua) {
     sqlite.exec(MIG);
     assert.throws(() => sqlite.exec(MIG), /duplicate column/, 'a second run changes nothing');
     sqlite.exec(MIG14);
+    for (const m of MIG15) sqlite.exec(m);
   } else {
     sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
   }
