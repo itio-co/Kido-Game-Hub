@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { setBagPopHandler } from './bagHistory';
   import { ItemDetail, ItemIcon, itemCopy, itemForBagId, itemIconFile, itemImageFile } from '../item';
   import { getLocale } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
@@ -75,9 +77,52 @@
     return Math.max(0, Math.max(floor, filled) - ownedIds.length);
   });
 
+  /** True while a detail history entry is on the stack (Android back should close the detail only). */
+  let bagDetailPushed = false;
+
+  function openDetail(id: string): void {
+    if (selectedId === id) return;
+    selectedId = id;
+    if (bagDetailPushed) return;
+    try {
+      history.pushState({ nesBagDetail: id }, '', location.href);
+      bagDetailPushed = true;
+    } catch { /* no history */ }
+  }
+
   function closeDetail(): void {
+    if (bagDetailPushed) {
+      // history.back() fires popstate; the capture handler clears the flag and selectedId
+      // and swallows the event so the case leave-guard does not open.
+      history.back();
+      return;
+    }
     selectedId = null;
   }
+
+  onMount(() => {
+    const onPop = (event: PopStateEvent) => {
+      if (!bagDetailPushed) return;
+      bagDetailPushed = false;
+      selectedId = null;
+      event.stopImmediatePropagation();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !selectedId) return;
+      event.preventDefault();
+      closeDetail();
+    };
+    setBagPopHandler(onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (bagDetailPushed) {
+        try { history.back(); } catch { /* closing the bag; onPop still attached */ }
+      }
+      setBagPopHandler(null);
+    };
+  });
+
 </script>
 
 <div class="time-sheet" class:embedded data-testid={testid}>
@@ -106,16 +151,21 @@
               iconUrl={item.iconUrl}
               fresh={item.fresh}
               slug={item.id}
-              onclick={() => { selectedId = item.id; }}
+              onclick={() => openDetail(item.id)}
             />
           {:else}
-            <div class="stack" data-testid="item-stack" data-item={item.id}>
+            <div
+              class="stack"
+              data-testid="item-stack"
+              data-item={item.id}
+              onclick={() => openDetail(item.id)}
+            >
               <ItemIcon
                 title={item.title}
                 iconUrl={item.iconUrl}
                 fresh={item.fresh}
                 slug={item.id}
-                onclick={() => { selectedId = item.id; }}
+                onclick={() => openDetail(item.id)}
               />
               <span class="count" data-testid="item-count" aria-label={countLabel ? countLabel(item.count) : String(item.count)}>×{item.count}</span>
             </div>
@@ -184,6 +234,24 @@
     line-height: 1.45;
     text-align: center;
   }
+  .calc :global(.item-detail) {
+    gap: 16px;
+    padding: 16px 8px 12px;
+  }
+  .calc :global(.item-detail img) {
+    width: min(100%, 280px);
+  }
+  .calc :global(.item-detail h2) {
+    font-size: calc(var(--fs) + 6px);
+  }
+  .calc :global(.item-detail p) {
+    font-size: var(--fs);
+    line-height: 1.5;
+  }
+  .calc :global(.item-detail .close) {
+    width: 44px;
+    height: 44px;
+  }
   /* 1.2.1: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
   .grid {
     display: grid;
@@ -194,6 +262,7 @@
   .stack {
     position: relative;
     min-width: 0;
+    cursor: pointer;
   }
   .stack > :global(*:first-child) {
     width: 100%;

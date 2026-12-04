@@ -68,7 +68,7 @@ async function open({ coins = 0, storage = [] } = {}) {
 
 // 1. Room: bag button sits right above the streak chip, inside the screen; coin dot shows the wallet total.
 {
-  const { ctx, page, seen } = await open({ coins: 30 });
+  const { ctx, page, seen } = await open({ coins: 30, storage: ['album-photo'] });
   const bag = await page.locator('[data-testid="room-bag-btn"]').boundingBox();
   const chip = await page.locator('[data-testid="streak-btn"]').boundingBox();
   assert.ok(bag && chip);
@@ -92,15 +92,39 @@ async function open({ coins = 0, storage = [] } = {}) {
   assert.ok(cols >= 5 && cols <= 6, `expected 5–6 bag columns at 473px, got ${cols}`);
   const cells = await page.locator('[data-testid="item-box-grid"] > *').count();
   assert.equal(cells, cols * 3, `expected ${cols}×3 slots (3 rows), got ${cells} cells in ${cols} columns`);
-  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), cols * 3 - 1, 'empty placeholders fill the rest of the 3 rows');
+  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), cols * 3 - 2, 'empty placeholders fill the rest of the 3 rows (coin + kept item)');
   const slot = await page.locator('[data-testid="item-stack"]').boundingBox();
   assert.ok(slot && slot.width >= 44 && slot.width <= 80, `slot should be about half the old ~126px width, got ${slot && slot.width}`);
   await page.waitForTimeout(300);
   await shot(page, 'after-bag-open-coins.png');
-  await page.locator('[data-testid="item-stack"] button').first().click();
-  await page.waitForTimeout(300);
-  assert.ok((await panel.innerText()).includes('เหรียญ Streak ×30'), 'detail shows the stack size');
+  await page.locator('[data-testid="item-stack"]').click();
+  const detail = page.locator('[data-testid="item-detail"]');
+  await detail.waitFor({ timeout: 5000 });
+  const coinText = await detail.innerText();
+  assert.ok(coinText.includes('เหรียญ Streak ×30'), 'detail shows the name and stack size');
+  assert.ok(coinText.includes('ได้จากการเก็บ streak ครบ 7 วันติดกัน'), 'detail shows the description');
+  const coinSrc = await detail.locator('img').getAttribute('src');
+  assert.ok(coinSrc && coinSrc.includes('streak-coin'), `detail image should be the coin, got ${coinSrc}`);
   await shot(page, 'after-bag-coin-detail.png');
+  await page.locator('[data-testid="item-detail-close"]').click();
+  await detail.waitFor({ state: 'hidden', timeout: 5000 });
+  assert.ok(await panel.isVisible(), 'closing detail leaves the bag open');
+  assert.ok(await page.locator('[data-testid="item-box-grid"]').isVisible(), 'grid is back');
+
+  // Kept item in the same bag also opens its own detail.
+  await page.locator('[data-testid="item-slot-album-photo"]').click();
+  await detail.waitFor({ state: 'visible', timeout: 5000 });
+  assert.ok((await detail.innerText()).includes('รูปปู่ตอนหนุ่ม'), 'kept item detail');
+  await page.keyboard.press('Escape');
+  await detail.waitFor({ state: 'hidden', timeout: 5000 });
+
+  // Android back closes the detail, not the bag.
+  await page.locator('[data-testid="item-stack"]').click();
+  await detail.waitFor({ state: 'visible', timeout: 5000 });
+  await page.goBack();
+  await detail.waitFor({ state: 'hidden', timeout: 5000 });
+  assert.ok(await panel.isVisible(), 'Android back closes detail, not the bag');
+
   await page.locator('[data-testid="item-box-close"]').click();
   assert.equal(await panel.count(), 0);
 
