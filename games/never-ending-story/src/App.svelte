@@ -54,6 +54,8 @@
     godFloatVisible,
     hasGodPet,
     loadFloatPrefs,
+    planVersionUnlock,
+    preferPasswordSession,
     probeGodAccess,
     readCachedGodAccess,
     readStayOut,
@@ -116,7 +118,7 @@
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
   const godReady = $derived(hasGodPet(godActions));
   let stayOut = $state(readStayOut(sessionRead));
-  let showGodLogin = $state(false);
+  let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
@@ -445,17 +447,41 @@
   }
 
   async function refreshGodAccess(): Promise<void> {
+    // When this device has no cached god_pet:use, try the admin cookie alone first
+    // so a still-valid nes_god session is not hidden by the player bearer.
+    if (!hasGodPet(godActions)) {
+      const cookie = await probeGodAccess({ cookieOnly: true });
+      if (cookie.kind === 'ok' && hasGodPet(cookie.access.actions)) {
+        preferPasswordSession(true);
+        applyGodAccess(cookie.access);
+        return;
+      }
+    }
     const probe = await probeGodAccess();
     if (probe.kind === 'denied') applyGodAccess(null);
     else if (probe.kind === 'ok') applyGodAccess(probe.access);
   }
 
-  function onVersionUnlock(): void {
-    if (hasGodPet(godActions)) showGodBubble({ role: godRole ?? 'player', actions: godActions });
-    else showGodLogin = true;
+  async function onVersionUnlock(): Promise<void> {
+    const plan = await planVersionUnlock({
+      offline: offlineState.offline,
+      actions: godActions,
+      role: godRole,
+      probeCookie: () => probeGodAccess({ cookieOnly: true }),
+    });
+    if (plan.kind === 'offline') {
+      godUnlockSheet = 'offline';
+      return;
+    }
+    if (plan.kind === 'bubble') {
+      if (plan.preferCookie) preferPasswordSession(true);
+      showGodBubble(plan.access);
+      return;
+    }
+    godUnlockSheet = 'login';
     void refreshGodAccess().then(() => {
       if (hasGodPet(godActions)) {
-        showGodLogin = false;
+        godUnlockSheet = 'none';
         showGodBubble({ role: godRole ?? 'player', actions: godActions });
       }
     });
@@ -575,8 +601,8 @@
     <!-- Back from LINE sign-in with a save on both sides: confirm the merge into the first player. -->
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
-  {#if showGodLogin}
-    <GodLogin onSuccess={() => { showGodLogin = false; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (showGodLogin = false)} />
+  {#if godUnlockSheet === 'login' || godUnlockSheet === 'offline'}
+    <GodLogin mode={godUnlockSheet} onSuccess={() => { godUnlockSheet = 'none'; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (godUnlockSheet = 'none')} />
   {/if}
   {#if browsing}
     <AssetBrowser />

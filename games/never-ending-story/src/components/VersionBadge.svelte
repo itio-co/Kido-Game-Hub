@@ -24,16 +24,20 @@
 </button>
 
 <style>
-  /* Sit under the HUD on the left — never overlaps the settings gear (top-right). */
+  /* Sit in the HUD band, just to the right of the hint button (10px + 40px + 8px),
+     so it stays visible but does not cover level-map nodes or the offline icon. */
   .ver {
     position: absolute;
     z-index: 40;
-    top: calc(52px + env(safe-area-inset-top));
-    left: 8px;
+    top: calc(8px + env(safe-area-inset-top));
+    left: calc(10px + 40px + 8px);
     right: auto;
     bottom: auto;
+    height: 40px;
     margin: 0;
-    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
     font-weight: 700;
     line-height: 1.2;
     color: var(--typist-on-photo-glow);

@@ -54,6 +54,29 @@
       "/never/api/*",
       "/never/modules.json"
     ]
+  },
+  // Observability was enabled on Production in the dashboard (2026-12-04).
+  // Keep this in sync with Worker upload metadata in
+  // .agents/tools/lib/deploy_{prepare,assets}.py (via lib/observability.py)
+  // so nes-deploy.sh does not wipe it. The dashboard snippet used
+  // "issue_detection"; Wrangler and the Workers script-upload API use
+  // "issues" (https://developers.cloudflare.com/workers/observability/issues/).
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true
+    },
+    "issues": {
+      "enabled": true
+    }
   }
   // secrets_store_secrets: add only after the operator creates the store and
   // fills store_id. Example (do not invent a store id):

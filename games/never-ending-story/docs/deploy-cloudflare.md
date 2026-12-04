@@ -21,7 +21,7 @@ Static Assets upload without wrangler (0.7.2): `POST /workers/scripts/{name}/ass
    From 0.6.40 (player roles), `worker/migrations/004_roles.sql` adds `players.role`, `role_updated_at`, `role_updated_by`. It is optional because the Worker adds the columns itself on first role read; run it once if you want the schema in place before traffic (a second run fails with "duplicate column name", harmless). It promotes nobody: designate the first `god` / `super_god` players from `/never/god` with the admin password. No new secret.
    `worker/migrations/005_wishes.sql` adds `god_wishes` for the God Mode Wish inbox (the Worker also creates it on first use, so this step is optional). No new Cloudflare resource or secret: it reuses D1 `DB`, KV `ASSETS_KV` (inspect links) and `GOD_ADMIN_PASSWORD`.
 4. Secrets: `GOD_ADMIN_PASSWORD` and, from 0.6.39, `STREAK_TOKEN_KEY` (random 32 bytes, base64). Set them as Worker secrets only, never in source or metadata; generate the value inside the call that sets it so it is never printed. Deploys keep existing secret bindings.
-5. PUT the worker script (multipart: metadata `{main_module, compatibility_date, bindings:[kv ASSETS_KV, d1 DB]}` + `worker.js`).
+5. PUT the worker script (multipart: metadata `{main_module, compatibility_date, bindings:[kv ASSETS_KV, d1 DB, assets ASSETS], keep_bindings, observability}` + `worker.js`). `observability` must be copied from `wrangler.jsonc` (logs, traces, and `issues.enabled` — the Workers API field is `issues`, not the dashboard's `issue_detection`). Omitting it turns Observability off.
 
 A GitHub Action would need a `CLOUDFLARE_API_TOKEN` secret with Workers Scripts/KV/D1 edit on the account (not created).
 

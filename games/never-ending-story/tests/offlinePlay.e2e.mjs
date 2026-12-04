@@ -155,7 +155,9 @@ await tid('offline-badge').waitFor({ timeout: 10000 });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForSelector('[data-testid="hud-settings"]', { timeout: 30000 });
 await tid('offline-badge').waitFor({ timeout: 10000 });
-assert.ok((await tid('offline-badge').innerText()).includes('ออฟไลน์'), 'Thai offline text');
+const badge = tid('offline-badge');
+assert.ok(((await badge.getAttribute('aria-label')) ?? '').includes('ออฟไลน์'), 'Thai offline label');
+assert.equal((await badge.innerText()).trim(), '', 'icon only, no visible text');
 await page.screenshot({ path: join(SHOTS, '2-offline-room.png') });
 
 // server-only features: LINE login disabled with a message
