@@ -112,6 +112,17 @@ CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
 CREATE INDEX IF NOT EXISTS god_wishes_status ON god_wishes (status, created_at);
 
 
+-- 0.8.8: images 1..5 of a wish (image 0 stays in god_wishes.shot_*). migrations/016_wish_images.sql
+CREATE TABLE IF NOT EXISTS god_wish_images (
+  wish_id    TEXT NOT NULL,
+  idx        INTEGER NOT NULL,
+  mime       TEXT NOT NULL,
+  b64        TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (wish_id, idx)
+);
+
 CREATE TABLE IF NOT EXISTS god_wish_events (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   wish_id  TEXT NOT NULL,

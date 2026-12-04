@@ -17,8 +17,9 @@ const page = {
   save: { player: { textSize: 'md' }, playerToken: 'SECRET', cookie: 'c=1', password: 'pw' },
   versions: { app: '0.6.39', modules: { core: '0.6.39' } },
 };
-const payload = wish.wishPayload(page, '  อยากได้ปุ่มใหม่  ', 'data:image/jpeg;base64,/9j/');
+const payload = wish.wishPayload(page, '  อยากได้ปุ่มใหม่  ', ['data:image/jpeg;base64,/9j/']);
 assert.equal(payload.text, 'อยากได้ปุ่มใหม่', 'text is trimmed');
+assert.deepEqual(payload.screenshots, ['data:image/jpeg;base64,/9j/']);
 assert.equal(payload.route, '#/play');
 assert.equal(payload.appVersion, '0.6.39');
 assert.equal(payload.state.save.playerToken, '[redacted]');
@@ -53,7 +54,7 @@ assert.equal(seen.init.method, 'POST');
 assert.equal(seen.init.credentials, 'same-origin');
 assert.equal(seen.init.headers.authorization, 'Bearer test-only-player-token');
 assert.equal(JSON.parse(seen.init.body).text, 'อยากได้ปุ่มใหม่');
-assert.deepEqual(ok, { ok: true, wish: { id: 'abc', createdAt: '2026-11-28T01:00:00.000Z', dayBangkok: '2026-11-28', inspectUrl: 'https://x/y', hasScreenshot: true } });
+assert.deepEqual(ok, { ok: true, wish: { id: 'abc', createdAt: '2026-11-28T01:00:00.000Z', dayBangkok: '2026-11-28', inspectUrl: 'https://x/y', hasScreenshot: true, imageCount: 1 } });
 const limited = await wish.sendWish(payload, async () => new Response('{"ok":false,"error":"rate-limited"}', { status: 429 }));
 assert.deepEqual(limited, { ok: false, failure: 'rate-limited' });
 const forbidden = await wish.sendWish(payload, async () => new Response('{"ok":false,"error":"forbidden"}', { status: 403 }));

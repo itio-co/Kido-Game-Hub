@@ -498,5 +498,10 @@
   "god.wish.makeAWish": "Make a Wish",
   "god.wish.tapToPin": "แตะที่ภาพเพื่อปักหมุดเพิ่ม",
   "god.wish.pinPlaceholder": "คอมเมนต์หมุด {n}",
-  "god.wish.confirmPin": "ยืนยันหมุด"
+  "god.wish.confirmPin": "ยืนยันหมุด",
+  "god.wish.maxImages": "แนบภาพได้ไม่เกิน {max} ภาพ",
+  "god.wish.err.too-many-images": "แนบภาพได้ไม่เกิน 6 ภาพ",
+  "god.wish.imageMore": "+{n}",
+  "god.wish.imageOf": "ภาพ {current}/{total}",
+  "god.wishes.image": "ภาพ {n}"
 }

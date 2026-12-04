@@ -387,9 +387,9 @@ async function readWishes(req: Request, env: GodEnv, path: string): Promise<Resp
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
     return send(await markWishesRead(env.DB, input, Date.now()));
   }
-  const shot = /^\/wishes\/([^/]+)\/screenshot$/.exec(path);
+  const shot = /^\/wishes\/([^/]+)\/(?:screenshot|images\/(\d{1,2}))$/.exec(path);
   if (shot && req.method === 'GET') {
-    const found = await readWishShot(env.DB, decodeURIComponent(shot[1]));
+    const found = await readWishShot(env.DB, decodeURIComponent(shot[1]), false, shot[2] ? Number(shot[2]) : 0);
     if (!found) return fail(404, 'not-found');
     return new Response(found.bytes.buffer as ArrayBuffer, { headers: { 'content-type': found.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' } });
   }
@@ -416,10 +416,10 @@ async function serviceApi(req: Request, env: GodEnv, path: string, token: string
     if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
     return send(await listWishes(env.DB, new URL(req.url).searchParams, b, true));
   }
-  const shot = /^\/wishes\/([^/]+)\/screenshot$/.exec(path);
+  const shot = /^\/wishes\/([^/]+)\/(?:screenshot|images\/(\d{1,2}))$/.exec(path);
   if (shot && req.method === 'GET') {
     if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
-    const found = await readWishShot(env.DB, decodeURIComponent(shot[1]), true);
+    const found = await readWishShot(env.DB, decodeURIComponent(shot[1]), true, shot[2] ? Number(shot[2]) : 0);
     if (!found) return fail(404, 'not-found');
     return new Response(found.bytes.buffer as ArrayBuffer, { headers: { 'content-type': found.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
   }
