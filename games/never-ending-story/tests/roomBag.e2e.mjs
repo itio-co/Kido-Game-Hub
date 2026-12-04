@@ -90,6 +90,9 @@ async function open({ coins = 0, storage = [] } = {}) {
   assert.equal((await page.locator('[data-testid="item-count"]').innerText()).trim(), '×30');
   const cols = await page.locator('[data-testid="item-box-grid"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
   assert.ok(cols >= 5 && cols <= 6, `expected 5–6 bag columns at 473px, got ${cols}`);
+  const cells = await page.locator('[data-testid="item-box-grid"] > *').count();
+  assert.equal(cells, cols * 3, `expected ${cols}×3 slots (3 rows), got ${cells} cells in ${cols} columns`);
+  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), cols * 3 - 1, 'empty placeholders fill the rest of the 3 rows');
   const slot = await page.locator('[data-testid="item-stack"]').boundingBox();
   assert.ok(slot && slot.width >= 44 && slot.width <= 80, `slot should be about half the old ~126px width, got ${slot && slot.width}`);
   await page.waitForTimeout(300);
@@ -120,6 +123,8 @@ async function open({ coins = 0, storage = [] } = {}) {
   await page.locator('[data-testid="room-bag-btn"]').click();
   await page.locator('[data-testid="room-bag-panel"]').waitFor({ timeout: 5000 });
   assert.ok((await page.locator('[data-testid="room-bag-panel"]').innerText()).includes('กระเป๋าว่าง'));
+  const emptyCols = await page.locator('[data-testid="item-box-grid"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
+  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), emptyCols * 3, 'empty bag still shows 3 rows of placeholders');
   await ctx.close();
 }
 

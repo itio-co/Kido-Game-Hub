@@ -21,6 +21,7 @@
     freshId?: string | null;
     emptyText: string;
     closeLabel: string;
+    /** Minimum cell count. The grid also always fills at least 3 rows of the current column count. */
     slots?: number;
     testid?: string;
     onClose?: () => void;
@@ -32,6 +33,22 @@
   } = $props();
 
   let selectedId = $state<string | null>(null);
+  /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
+  let columns = $state(6);
+  let gridEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const el = gridEl;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const n = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
+      if (n > 0 && n !== columns) columns = n;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   const views = $derived(ownedIds.map((id) => {
     const item = itemForBagId(id);
@@ -50,7 +67,13 @@
   }));
 
   const selected = $derived(views.find((item) => item.id === selectedId) ?? null);
-  const empties = $derived(Math.max(0, slots - ownedIds.length));
+  // At least 3 full rows of slots, then whole extra rows if the bag holds more. `slots` is a floor on the cell count.
+  const empties = $derived.by(() => {
+    const cols = Math.max(1, columns);
+    const floor = Math.max(slots, cols * 3);
+    const filled = Math.ceil(ownedIds.length / cols) * cols;
+    return Math.max(0, Math.max(floor, filled) - ownedIds.length);
+  });
 
   function closeDetail(): void {
     selectedId = null;
@@ -71,10 +94,11 @@
         {closeLabel}
         onClose={closeDetail}
       />
-    {:else if ownedIds.length === 0}
-      <p class="empty">{emptyText}</p>
     {:else}
-      <div class="grid" data-testid="item-box-grid">
+      {#if ownedIds.length === 0}
+        <p class="empty">{emptyText}</p>
+      {/if}
+      <div class="grid" data-testid="item-box-grid" bind:this={gridEl}>
         {#each views as item (item.id)}
           {#if item.count === null}
             <ItemIcon
