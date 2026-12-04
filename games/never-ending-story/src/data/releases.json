@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.8.7",
+      "date": "2026-12-04",
+      "title": {
+        "en": "Streak Coins, a Books library, and wishes with more pictures",
+        "th": "เหรียญ Streak ห้องสมุดหนังสือ และคำขอแนบได้หลายภาพ"
+      },
+      "body": {
+        "en": "Collect a 7-day streak to earn Streak Coins; the new bag button in your room shows them, the bag has smaller slots with at least three rows, and tapping an item opens its details. The Book Mark shelf is now the Books library: search Google Books and add a book with its cover. A Make a wish request can carry up to six pictures. Offline status is now a small icon, level-map labels sit in the centre of each circle, and the version badge no longer covers the map.",
+        "th": "เก็บ streak ครบ 7 วันติดกันได้เหรียญ Streak ดูได้จากปุ่มกระเป๋าใหม่ในห้อง ช่องในกระเป๋าเล็กลง มีที่วางอย่างน้อย 3 แถว และแตะของเพื่อดูรายละเอียดได้ ชั้น Book Mark เปลี่ยนเป็นห้องสมุด ค้นหนังสือจาก Google Books แล้วเพิ่มพร้อมปกได้ คำขอ Make a wish แนบภาพได้สูงสุด 6 ภาพ ป้ายออฟไลน์เป็นไอคอนเล็ก ป้ายบนจุดด่านอยู่กลางวง และป้ายเวอร์ชันไม่ทับแผนที่แล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.7"
+    },
+    {
       "version": "0.8.6",
       "date": "2026-12-03",
       "title": {
