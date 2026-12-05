@@ -33,6 +33,8 @@ function makeDb({ present = true, failRun = 0, delay = 0, boom = '' } = {}) {
           ops.push(s); await wait();
           if (s.includes('sqlite_master')) return { results: present ? ['god_login', 'god_meta', 'god_role_audit'].map((name) => ({ name })) : [] };
           if (s.startsWith('SELECT playerId, role FROM players WHERE playerId LIKE ?')) return { results: [] };
+          if (s.startsWith('SELECT id, name, role, scopes_json FROM service_accounts')) return { results: [] };
+          if (s.startsWith('SELECT key, value FROM god_meta')) return { results: [] };
           throw new Error('unexpected all: ' + s);
         },
         async run() {

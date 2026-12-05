@@ -10,6 +10,7 @@
     effect: 'allow' | 'deny';
     roleIds: string[];
     userIds: string;
+    serviceIds: string;
     actions: string[];
     combinator: 'all' | 'any';
     clauses: { attr: string; op: string; value: string }[];
@@ -58,6 +59,7 @@
     const v = t(k);
     return v === k ? id : v;
   };
+  const subjectLabel = (s: Row) => s.type === 'role' ? String(s.id) : `${s.type}:${s.id}`;
 
   async function load() {
     loadError = '';
@@ -71,13 +73,14 @@
 
   function emptyDraft(): Draft {
     const roles = (data?.roles ?? []).filter((r: Row) => r.id === 'god').map((r: Row) => r.id);
-    return { id: null, name: '', effect: 'allow', roleIds: roles, userIds: '', actions: [], combinator: 'all', clauses: [], enabled: true };
+    return { id: null, name: '', effect: 'allow', roleIds: roles, userIds: '', serviceIds: '', actions: [], combinator: 'all', clauses: [], enabled: true };
   }
 
   function openNew() { draft = emptyDraft(); }
   function openEdit(p: Row) {
     const roleIds = (p.subjects ?? []).filter((s: Row) => s.type === 'role').map((s: Row) => s.id);
     const userIds = (p.subjects ?? []).filter((s: Row) => s.type === 'user').map((s: Row) => s.id).join(', ');
+    const serviceIds = (p.subjects ?? []).filter((s: Row) => s.type === 'service').map((s: Row) => s.id).join(', ');
     const cond = p.conditions;
     const combinator = cond && Array.isArray(cond.any) ? 'any' : 'all';
     const clauses = cond && Array.isArray(cond[combinator])
@@ -89,6 +92,7 @@
       effect: p.effect === 'deny' ? 'deny' : 'allow',
       roleIds,
       userIds,
+      serviceIds,
       actions: [...(p.actions ?? [])],
       combinator,
       clauses,
@@ -100,6 +104,7 @@
     const subjects = [
       ...d.roleIds.map((id) => ({ type: 'role', id })),
       ...d.userIds.split(/[, \n]+/).map((id) => id.trim()).filter(Boolean).map((id) => ({ type: 'user', id })),
+      ...d.serviceIds.split(/[, \n]+/).map((id) => id.trim()).filter(Boolean).map((id) => ({ type: 'service', id })),
     ];
     const clauses = d.clauses.map((c) => {
       const raw = c.value.trim();
@@ -208,7 +213,7 @@
             <tr>
               <td><button type="button" class="link" onclick={() => openEdit(p)}>{p.name}</button><div class="note">{#if rel(p.updated_at)}{rel(p.updated_at)}{:else}{fmtDate(p.updated_at)}{/if}</div></td>
               <td><span class="badge" class:deny={p.effect === 'deny'}>{t(`god.policies.${p.effect === 'deny' ? 'deny' : 'allow'}`)}</span></td>
-              <td class="wrap">{(p.subjects ?? []).map((s: Row) => s.type === 'role' ? s.id : s.id).join(', ')}</td>
+              <td class="wrap">{(p.subjects ?? []).map(subjectLabel).join(', ')}</td>
               <td class="wrap">{(p.actions ?? []).slice(0, 4).map(actionLabel).join(', ')}{#if (p.actions ?? []).length > 4}…{/if}</td>
               <td>{p.enabled ? t('god.yes') : '—'}</td>
               <td class="acts">
@@ -226,7 +231,7 @@
           <li>
             <div class="pcard">
               <div class="head"><div class="t"><strong>{p.name}</strong><span class="badge" class:deny={p.effect === 'deny'}>{t(`god.policies.${p.effect === 'deny' ? 'deny' : 'allow'}`)}</span></div></div>
-              <p class="note">{(p.subjects ?? []).map((s: Row) => s.id).join(', ')}</p>
+              <p class="note">{(p.subjects ?? []).map(subjectLabel).join(', ')}</p>
               <p class="note">{(p.actions ?? []).slice(0, 4).map(actionLabel).join(', ')}</p>
               <div class="acts">
                 <button type="button" class="sm" onclick={() => openEdit(p)}>{t('god.policies.edit')}</button>
@@ -283,6 +288,7 @@
         {/each}
       </fieldset>
       <label>{t('god.policies.users')}<input bind:value={draft.userIds} placeholder={t('god.policies.usersHint')} /></label>
+      <label>{t('god.policies.services')}<input bind:value={draft.serviceIds} placeholder={t('god.policies.servicesHint')} /></label>
       <fieldset>
         <legend>{t('god.policies.actions')}</legend>
         {#each data?.groups ?? [] as g (g.id)}

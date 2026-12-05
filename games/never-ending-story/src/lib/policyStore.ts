@@ -7,7 +7,9 @@ import type { Principal } from './roles';
 import {
   GOD_GDP_SEED_ACTIONS,
   GOD_SEED_ACTIONS,
+  NEVER_GDP_SEED_ACTIONS,
   POLICY_ACTIONS,
+  WISH_GRANT_SEED_ACTIONS,
   actionsFor as actionsFromPolicies,
   can as canWithPolicies,
   parseActions,
@@ -34,6 +36,8 @@ export interface PolicyDb {
 export const SEED_POLICIES_META = 'seed_policies_v1';
 /** 0.9.0: god gets gdp:read + gdp:comment on databases seeded before the gdp module existed (and on fresh ones). */
 export const SEED_POLICIES_GDP_META = 'seed_policies_gdp_v1';
+/** 0.9.1: service-account roles wish_grant / never_gdp and their seed policies. */
+export const SEED_POLICIES_SERVICE_META = 'seed_policies_service_v1';
 export const POLICY_CACHE_MS = 15_000;
 
 export const POLICY_TABLES_SQL = [
@@ -72,7 +76,13 @@ const BUILTIN_ROLES: { id: string; name: string }[] = [
   { id: 'player', name: 'Player' },
   { id: 'god', name: 'God' },
   { id: 'super_god', name: 'Super God' },
+  { id: 'wish_grant', name: 'Wish grant' },
+  { id: 'never_gdp', name: 'NEVER GDP' },
 ];
+
+/** Player-rank ids must not be assigned to a service account (and vice versa). */
+export const PLAYER_RANK_ROLES = ['player', 'god', 'super_god'] as const;
+export const SERVICE_SEED_ROLES = ['wish_grant', 'never_gdp'] as const;
 
 export type PolicyRole = { id: string; name: string; builtin: boolean };
 
@@ -102,12 +112,13 @@ function setCache(db: PolicyDb, next: Cache): void {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Seed flags are written last, so '1' on both means the tables exist and the defaults were seeded. One read instead of ~8 writes. */
+/** Seed flags are written last, so '1' on all of them means the tables exist and the defaults were seeded. */
 async function policyTablesSeeded(db: PolicyDb): Promise<boolean> {
   try {
-    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?)').bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META).all<{ key: string; value: string }>();
+    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?,?)')
+      .bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META, SEED_POLICIES_SERVICE_META).all<{ key: string; value: string }>();
     const done = new Set((results ?? []).filter((r) => r.value === '1').map((r) => r.key));
-    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META);
+    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META) && done.has(SEED_POLICIES_SERVICE_META);
   } catch {
     return false;
   }
@@ -139,6 +150,12 @@ async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void
     await seedGdpPolicy(db, nowMs);
     await setSeedFlag(db, SEED_POLICIES_GDP_META, nowMs);
   }
+  const svcMeta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_SERVICE_META).first<{ value: string }>();
+  if (svcMeta?.value !== '1') {
+    await seedServicePolicies(db, nowMs);
+    await migrateServiceAccountRoles(db, nowMs);
+    await setSeedFlag(db, SEED_POLICIES_SERVICE_META, nowMs);
+  }
   invalidatePolicyCache(db);
 }
 
@@ -161,6 +178,118 @@ async function seedGdpPolicy(db: PolicyDb, nowMs: number): Promise<void> {
   await db.prepare('INSERT OR IGNORE INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
   await writePolicyAudit(db, { at: nowMs, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
+}
+
+
+function sameActions(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x) => b.includes(x));
+}
+
+function parseScopeList(json: unknown): string[] {
+  try {
+    const raw = JSON.parse(String(json));
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+async function insertSeedPolicy(db: PolicyDb, p: Policy): Promise<void> {
+  const existing = await db.prepare('SELECT id FROM rbac_policies WHERE id=?').bind(p.id).first();
+  if (existing) return;
+  await db.prepare('INSERT OR IGNORE INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
+  await writePolicyAudit(db, { at: p.created_at, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
+}
+
+/** Seed wish_grant and never_gdp policies on fresh and existing databases. */
+async function seedServicePolicies(db: PolicyDb, nowMs: number): Promise<void> {
+  await insertSeedPolicy(db, {
+    id: 'pol_seed_wish_grant',
+    name: 'Wish grant bot (accepted wishes only)',
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'wish_grant' }],
+    actions: WISH_GRANT_SEED_ACTIONS,
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  });
+  await insertSeedPolicy(db, {
+    id: 'pol_seed_never_gdp',
+    name: 'NEVER GDP bot',
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'never_gdp' }],
+    actions: NEVER_GDP_SEED_ACTIONS,
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  });
+}
+
+/**
+ * Map pre-RBAC service_accounts.role='system' rows onto wish_grant / never_gdp, or a per-account
+ * policy that targets the service name when the stored scopes are a custom mix.
+ */
+async function migrateServiceAccountRoles(db: PolicyDb, nowMs: number): Promise<void> {
+  let rows: { id: string; name: string; role: string; scopes_json: string }[] = [];
+  try {
+    const res = await db.prepare('SELECT id, name, role, scopes_json FROM service_accounts').all<{ id: string; name: string; role: string; scopes_json: string }>();
+    rows = res.results ?? [];
+  } catch (e) {
+    if (/no such table/i.test(message(e))) return;
+    throw e;
+  }
+  for (const r of rows) {
+    if (r.role && r.role !== 'system') continue;
+    const scopes = parseScopeList(r.scopes_json);
+    if (sameActions(scopes, WISH_GRANT_SEED_ACTIONS)) {
+      await db.prepare('UPDATE service_accounts SET role=? WHERE id=?').bind('wish_grant', r.id).run();
+    } else if (sameActions(scopes, NEVER_GDP_SEED_ACTIONS)) {
+      await db.prepare('UPDATE service_accounts SET role=? WHERE id=?').bind('never_gdp', r.id).run();
+    } else if (scopes.length) {
+      const actions = parseActions(scopes);
+      if (actions) await ensureServiceActionsPolicy(db, r.id, r.name, actions, nowMs);
+    }
+  }
+}
+
+/** Allow-policy bound to one service account by name, used for custom scope mixes. */
+export async function ensureServiceActionsPolicy(
+  db: PolicyDb,
+  accountId: string,
+  serviceName: string,
+  actions: PolicyAction[],
+  nowMs: number = Date.now(),
+): Promise<void> {
+  const parsed = parseActions(actions);
+  if (!parsed) return;
+  const id = `pol_sa_${accountId}`.slice(0, 44);
+  const p: Policy = {
+    id,
+    name: `Service account ${serviceName}`,
+    effect: 'allow',
+    subjects: [{ type: 'service', id: serviceName }],
+    actions: parsed,
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  };
+  const existing = await db.prepare('SELECT id FROM rbac_policies WHERE id=?').bind(id).first();
+  if (existing) {
+    await db.prepare('UPDATE rbac_policies SET name=?, actions=?, subjects=?, updated_at=?, updated_by=? WHERE id=?')
+      .bind(p.name, JSON.stringify(p.actions), JSON.stringify(p.subjects), nowMs, 'seed', id).run();
+  } else {
+    await db.prepare('INSERT INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
+    await writePolicyAudit(db, { at: nowMs, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
+  }
+  invalidatePolicyCache(db);
 }
 
 /** Heal missing rbac_* tables at most once per isolate+D1 (skipped when the seed flag shows they are healthy). */

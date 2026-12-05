@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.1.2 |
+| เวอร์ชัน | 1.1.3 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `src/modules/god/GDD.md` |
 
@@ -27,7 +27,7 @@
 - บันทึกทุกการเปลี่ยนบทบาทใน `god_role_audit` และคอลัมน์ `role_updated_at` / `role_updated_by`
 - หน้า `#/accounts` และ `#/roles` รวมถึง API ที่เกี่ยวข้อง ใช้ได้เมื่อมี action ที่เกี่ยวข้อง (`audit:read`, `accounts:manage`, `users:set_role`)
 - บัญชีระบบไม่ใช่ผู้เล่น: ไม่มีแถวใน `players` โทเคน `nessa_…` แสดงครั้งเดียวตอนสร้างหรือหมุน เก็บแค่แฮช SHA-256
-- ขอบเขตที่ใช้ได้: `wishes:read_accepted` `wishes:set_progress` `wishes:set_released` และ `gdp:read` `gdp:comment` `gdp:write` ถ้าไม่ส่ง scopes ตอนสร้าง จะได้เฉพาะชุดคำขอพร (ไม่เปิด GDP ให้เอง)
+- บัญชีระบบเป็นหลัก RBAC: คอลัมน์ `role` ชี้บทบาทใน `rbac_roles` (ตั้งต้น `wish_grant` หรือ `never_gdp`) สิทธิ์เช็กด้วย `can()` จากนโยบาย ชนิด subject ใหม่คือ `service` (ระบุชื่อบัญชี) `scopes_json` เก็บไว้ดูอย่างเดียว ไม่ใช่ด่านสิทธิ์ ห้ามตั้งบทบาทผู้เล่น (`player` / `god` / `super_god`) ให้บัญชีระบบ ถ้าไม่ส่ง role และ scopes ตอนสร้าง จะได้ `wish_grant` (ไม่เปิด GDP ให้เอง) scope แบบผสมจะสร้างนโยบายเฉพาะบัญชีนั้น
 - ไม่เลือกและไม่ส่ง `token_hash` หรือโทเคนผู้เล่น
 - ลบผู้เล่นและเปลี่ยนชื่อ (PATCH/DELETE `/players/:id`) ใช้ได้ตั้งแต่ god (ยังไม่จำกัดเหลือ super_god)
 - คีย์ข้อความยังเป็น `god.*` อยู่ใน locales ของโมดูล god
@@ -36,7 +36,7 @@
 - นโยบายตั้งต้นทำซ้ำสิทธิ์ของ god ในโค้ด 0.8.2 รวมนโยบาย **GOD Pet** (`god_pet:use`) ให้ god และ super_god เงื่อนไขเวลาใช้ชั่วโมง UTC
 
 ## 5. Input / การควบคุม
-ช่องค้นหา ชิปกรอง ปุ่มแบ่งหน้า ปุ่มเลื่อน/ลดบทบาทพร้อมกล่องยืนยัน ฟอร์มเปลี่ยนชื่อ ฟอร์มลบที่ต้องพิมพ์รหัสย่อ ปุ่มสร้าง/หมุน/เพิกถอนบัญชีระบบ ใช้ได้บนจอ 390px (ตารางเดสก์ท็อปเลื่อนข้าง การ์ดบนมือถือ)
+ช่องค้นหา ชิปกรอง ปุ่มแบ่งหน้า ปุ่มเลื่อน/ลดบทบาทพร้อมกล่องยืนยัน ฟอร์มเปลี่ยนชื่อ ฟอร์มลบที่ต้องพิมพ์รหัสย่อ ปุ่มสร้าง/หมุน/เพิกถอนบัญชีระบบและตัวเลือกบทบาท ใช้ได้บนจอ 390px (ตารางเดสก์ท็อปเลื่อนข้าง การ์ดบนมือถือ)
 
 บนมือถือเปลี่ยนบทบาทได้เฉพาะในหน้ารายละเอียดผู้เล่น กันกดพลาด
 
@@ -55,9 +55,9 @@
 - `#/players` รายการเรียงตามวันที่สมัครล่าสุดก่อน หน้าละ 20 คน ค้นหาได้ กรอง ทั้งหมด / GOD / ผูก LINE / ยังไม่ผูก LINE เวลาแบบสัมพัทธ์ แตะเพื่อดูวันที่เต็ม
 - `#/players/<id>` รายละเอียด ผู้เล่น รอบ ผลชนะ อีเวนต์ สถานะ บ้าน บัญชี LINE เปลี่ยนชื่อ เปลี่ยนบทบาท ลบ (พิมพ์รหัสย่อยืนยัน)
 - `#/line` การผูกบัญชี LINE, tombstone, บันทึกการรวม ดูอย่างเดียว ไม่ส่ง subject เต็มในตารางรวม (หน้าผู้เล่นแสดงของคนนั้น)
-- `#/accounts` บัญชีระบบ สร้าง/หมุน/เพิกถอน โทเคนโชว์ครั้งเดียว
+- `#/accounts` บัญชีระบบ สร้าง/หมุน/เพิกถอน เลือกและเปลี่ยนบทบาท แสดงสิทธิ์ที่ได้จริงจากนโยบาย โทเคนโชว์ครั้งเดียว มีลิงก์ไปหน้า `#/policies`
 - `#/roles` บันทึกการเปลี่ยนบทบาท
-- `#/policies` รายการนโยบาย แก้ไข สร้าง เปิด/ปิด ลบ (ต้องยืนยัน) พร้อมตารางสิทธิ์ที่ได้จริงต่อบทบาท (แถว super god ล็อกว่าได้ทุกอย่าง)
+- `#/policies` รายการนโยบาย แก้ไข สร้าง เปิด/ปิด ลบ (ต้องยืนยัน) กำหนด subject เป็นบทบาท ผู้เล่น หรือบัญชีระบบ พร้อมตารางสิทธิ์ที่ได้จริงต่อบทบาท (แถว super god ล็อกว่าได้ทุกอย่าง)
 
 ลิงก์ลึก `/never/god/players/<id>` ถูกแปลงเป็นแฮชโดยเปลือก god เหมือนเดิม
 
@@ -74,14 +74,14 @@
 | POST | `/bootstrap-super` | god เลื่อนตัวเองเป็น super_god เมื่อยังไม่มี super_god |
 | GET | `/line` | ภาพรวม LINE (subject ปิดบางส่วน) |
 | GET | `/roles/audit` | บันทึกบทบาท (super_god) |
-| GET/POST | `/service-accounts` และ `.../:id/rotate` `/revoke` | บัญชีระบบ (`accounts:manage`) โทเคนแสดงครั้งเดียว |
+| GET/POST | `/service-accounts` และ `.../:id/rotate` `/revoke` `/role` | บัญชีระบบ (`accounts:manage`) โทเคนแสดงครั้งเดียว GET ส่งบทบาทที่ใช้ได้และ `actions[]` ของแต่ละบัญชี |
 | GET/POST | `/policies` | รายการ/สร้างนโยบาย (`rbac:manage`) |
 | PUT/DELETE | `/policies/:id` | แก้หรือลบนโยบาย |
 | POST | `/policies/:id/disable` `/enable` | ปิดหรือเปิดนโยบาย |
 | GET | `/policies/audit` | บันทึกการเปลี่ยนนโยบาย |
 | POST | `/policy-roles` | เพิ่มบทบาทกำหนดเอง |
 
-ตารางที่ใช้: `players`, `runs`, `player_state`, `player_events`, `player_home`, `player_line_*`, `player_merges`, `win_reports`, `god_role_audit`, `service_accounts`, และตารางใหม่ใน migration `013_policies.sql` (`rbac_roles`, `rbac_policies`, `rbac_policy_audit`; 012 ถูกสงวนไว้สำหรับแผนหนังสือ) Worker เรียก `ensurePolicyTables` ถ้ายังไม่มีตาราง
+ตารางที่ใช้: `players`, `runs`, `player_state`, `player_events`, `player_home`, `player_line_*`, `player_merges`, `win_reports`, `god_role_audit`, `service_accounts`, และตารางใน migration `013_policies.sql` (`rbac_roles`, `rbac_policies`, `rbac_policy_audit`; 012 ถูกสงวนไว้สำหรับแผนหนังสือ) บทบาท/นโยบายของบัญชีระบบอยู่ใน migration `018_service_rbac.sql` Worker เรียก `ensurePolicyTables` ถ้ายังไม่มีตารางหรือธง seed
 
 ## 11. Dependencies + เวอร์ชัน
 `core` >=0.6.39 (`i18n`, `src/lib/roles.ts`, `src/lib/policies.ts`, `src/lib/policyStore.ts`) โมดูล `god` เรียก `userAdminApi` จาก public entry `server.ts` และประกอบ `UserAdminPanel` / `PoliciesPage` ในหน้าแอดมิน
@@ -92,6 +92,7 @@
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.1.3 | 0.9.1 | บัญชีระบบเข้าระบบ RBAC: สร้าง/เปลี่ยนบทบาท (`wish_grant`, `never_gdp` หรือบทบาทกำหนดเอง) ตัวแก้นโยบายรับ subject ชนิด `service` หน้า `#/accounts` แสดงและแก้บทบาทได้ · นโยบายตั้งต้น `pol_seed_wish_grant` และ `pol_seed_never_gdp` · ย้ายบัญชีเดิมที่ role เป็น `system` ตาม `scopes_json` (migration `018_service_rbac.sql`) · ค่าเริ่มต้นตอนสร้างยังเป็น `wish_grant` |
 | 1.1.2 | 0.9.1 | เพิ่ม scope ของบัญชีระบบ `gdp:read` `gdp:comment` `gdp:write` ค่าเริ่มต้นตอนสร้างโดยไม่ระบุ scope ยังเป็นชุดคำขอพร |
 | 1.1.1 | 0.8.7 | ลบผู้เล่น: บันทึก `gam_audit` action `erase-player` ก่อน แล้วลบหลักฐาน gamification ของผู้เล่นนั้นตามลำดับลูกก่อนแม่ (ทริกเกอร์ append-only ยอมให้ลบเมื่อมีแถว audit นี้เท่านั้น) แถว audit เก็บไว้ถาวร ก่อน migration 015a ไม่มีอะไรเพิ่ม |
 

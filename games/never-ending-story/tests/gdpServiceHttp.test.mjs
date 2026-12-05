@@ -1,7 +1,6 @@
-// System-account (nessa_) GDP scopes through the real Worker over SQLite.
-// A never-gdp-style token with gdp:read+comment+write can use every /gdp* route.
-// Wish-only tokens and missing GDP write stay 403 on writes. Non-GDP God routes stay 403.
-// Run by `npm test`. Test-only password and tokens; never a real secret.
+// System-account (nessa_) GDP access through RBAC (role/policy) over the real Worker and SQLite.
+// A never-gdp role token can use every /gdp* route. Wish-grant tokens and comment-only policies
+// stay 403 on writes. Non-GDP God routes stay 403. Run by `npm test`. Test-only password and tokens.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -22,9 +21,20 @@ sqlite.exec(`CREATE TABLE players (
   created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
   role TEXT NOT NULL DEFAULT 'player', role_updated_at INTEGER, role_updated_by TEXT
 )`);
+sqlite.exec(`CREATE TABLE service_accounts (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'system',
+  scopes_json TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL, rotated_at INTEGER, last_used_at INTEGER, revoked_at INTEGER
+)`);
 const GOD = 'test-only-gdp-svc-god';
 sqlite.prepare('INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,?,?,?,?)')
   .run('gdp-svc-god-0000001', 'nick-god', sha(GOD), 1, 1, 'god');
+const legacyWish = 'nessa_legacywishgranttoken00000000001';
+const legacyGdp = 'nessa_legacygdpwritetoken00000000001';
+sqlite.prepare('INSERT INTO service_accounts (id, name, role, scopes_json, token_hash, created_by, created_at) VALUES (?,?,?,?,?,?,?)')
+  .run('sa_legacywish01', 'legacy-wish', 'system', JSON.stringify(['wishes:read_accepted','wishes:set_progress','wishes:set_released']), sha(legacyWish), 'test', 1);
+sqlite.prepare('INSERT INTO service_accounts (id, name, role, scopes_json, token_hash, created_by, created_at) VALUES (?,?,?,?,?,?,?)')
+  .run('sa_legacygdp01', 'legacy-gdp', 'system', JSON.stringify(['gdp:read','gdp:comment','gdp:write']), sha(legacyGdp), 'test', 1);
 
 const db = {
   prepare(sql) {
@@ -61,28 +71,37 @@ const login = await worker.fetch(req('/login', { method: 'POST', headers: jsonH,
 assert.equal(login.status, 200);
 const cookie = { cookie: login.headers.get('set-cookie').split(';')[0] };
 
-const makeAccount = async (name, scopes) => {
-  const r = await call('/service-accounts', cookie, { method: 'POST', body: JSON.stringify({ name, scopes }) });
+const makeAccount = async (name, body) => {
+  const r = await call('/service-accounts', cookie, { method: 'POST', body: JSON.stringify({ name, ...body }) });
   assert.equal(r.status, 200, `create ${name}: ${r.body.error || r.status}`);
   assert.ok(typeof r.body.token === 'string' && r.body.token.startsWith('nessa_'));
-  return r.body.token;
+  return r.body;
 };
 
-const full = await makeAccount('never-gdp', ['gdp:read', 'gdp:comment', 'gdp:write']);
-const commentsOnly = await makeAccount('gdp-comments', ['gdp:read', 'gdp:comment']);
-const wishOnly = await makeAccount('wish-bot', ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released']);
+const fullBody = await makeAccount('never-gdp', { role: 'never_gdp' });
+assert.equal(fullBody.account.role, 'never_gdp');
+const full = fullBody.token;
+const commentsOnly = (await makeAccount('gdp-comments', { scopes: ['gdp:read', 'gdp:comment'] })).token;
+const wishOnlyBody = await makeAccount('wish-bot', { scopes: ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released'] });
+assert.equal(wishOnlyBody.account.role, 'wish_grant');
+const wishOnly = wishOnlyBody.token;
 
-// default (omitted scopes) stays the wish-grant set
+// default (omitted role/scopes) stays the wish-grant role
 const def = await call('/service-accounts', cookie, { method: 'POST', body: JSON.stringify({ name: 'default-bot' }) });
 assert.equal(def.status, 200);
+assert.equal(def.body.account.role, 'wish_grant');
 assert.deepEqual(def.body.account.scopes, ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released']);
+assert.equal((await call('/service-accounts', cookie, { method: 'POST', body: JSON.stringify({ name: 'no-god', role: 'god' }) })).status, 400);
 
 // ---- /me
 const me = await call('/me', bearer(full));
 assert.equal(me.status, 200);
 assert.equal(me.body.via, 'service');
 assert.equal(me.body.name, 'never-gdp');
+assert.equal(me.body.role, 'never_gdp');
 assert.deepEqual(me.body.scopes, ['gdp:read', 'gdp:comment', 'gdp:write']);
+assert.ok(me.body.actions.includes('gdp:write') && me.body.actions.includes('gdp:read'));
+assert.ok(!me.body.actions.includes('wishes:set_progress'), 'never_gdp does not get wish grant');
 assert.ok(!JSON.stringify(me.body).includes(full), 'me never echoes the token');
 
 // ---- full token: read
@@ -151,5 +170,13 @@ assert.equal((await call('/wishes', bearer(full))).status, 403);
 assert.equal((await call('/players', bearer(full))).status, 403);
 assert.equal((await call('/service-accounts', bearer(full))).status, 403);
 assert.equal((await call('/dashboard', bearer(full))).status, 403);
+
+// Legacy pre-RBAC rows (role=system, scopes_json only) were present before seed and must keep working.
+assert.equal(sqlite.prepare('SELECT role FROM service_accounts WHERE id=?').get('sa_legacywish01').role, 'wish_grant');
+assert.equal(sqlite.prepare('SELECT role FROM service_accounts WHERE id=?').get('sa_legacygdp01').role, 'never_gdp');
+assert.equal((await call('/wishes', bearer(legacyWish))).status, 200);
+assert.equal((await call('/gdp', bearer(legacyWish))).status, 403);
+assert.equal((await call('/gdp', bearer(legacyGdp))).status, 200);
+assert.equal((await call('/wishes', bearer(legacyGdp))).status, 403);
 
 console.log('ok gdpServiceHttp');
