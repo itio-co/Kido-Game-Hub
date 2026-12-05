@@ -35,8 +35,9 @@ export const PIECE_GAP = 6;
 export const RING_GAP = 4;
 export const PLAY_PAD = 6;
 export const GOD_PAD = 6;
-export const LOOSE_SCALES = [0.7, 0.65, 0.6] as const;
-export const DEFAULT_LOOSE_SCALE = 0.65;
+/** Fixed loose-piece scale while undragged (full size when picked up or locked). */
+export const LOOSE_SCALE = 0.75;
+export const DEFAULT_LOOSE_SCALE = LOOSE_SCALE;
 
 /** Play area of a 412×915 event/practice screen, used when no DOM is available. */
 export const DEFAULT_PLAY = { playW: 388, playH: 671, aspect: 0.75 };
@@ -83,11 +84,15 @@ function packRing(
     return true;
   }
 
-  function walkX(y: number, start: number, end: number): void {
+  function capacity(span: number, size: number): number {
+    if (span < -0.5) return 0;
+    return Math.max(1, Math.floor(span / (size + gap)) + 1);
+  }
+
+  function placeX(y: number, start: number, end: number, n: number): void {
+    if (n <= 0) return;
     const span = end - start;
-    if (span < -0.5) return;
-    const n = Math.max(1, Math.floor(span / (pieceW + gap)) + 1);
-    if (n === 1) {
+    if (n === 1 || span <= 0) {
       tryAdd((start + end) / 2, y);
       return;
     }
@@ -96,17 +101,48 @@ function packRing(
     }
   }
 
-  function walkY(x: number, start: number, end: number): void {
+  function placeY(x: number, start: number, end: number, n: number): void {
+    if (n <= 0) return;
     const span = end - start;
-    if (span < -0.5) return;
-    const n = Math.max(1, Math.floor(span / (pieceH + gap)) + 1);
-    if (n === 1) {
+    if (n === 1 || span <= 0) {
       tryAdd(x, (start + end) / 2);
       return;
     }
     for (let i = 0; i < n && slots.length < count; i += 1) {
       tryAdd(x, start + (span * i) / (n - 1));
     }
+  }
+
+  function share(caps: number[], want: number): number[] {
+    const n = caps.length;
+    const out = caps.map(() => 0);
+    if (want <= 0 || n === 0) return out;
+    let left = want;
+    // Put at least one piece on every side that has room, so the ring is not stacked on two edges.
+    if (want >= caps.filter((c) => c > 0).length) {
+      for (let i = 0; i < n && left > 0; i += 1) {
+        if (caps[i] > 0) {
+          out[i] = 1;
+          left -= 1;
+        }
+      }
+    }
+    // Remaining pieces go to the sides with the most leftover room (top/bottom first on a tie).
+    while (left > 0) {
+      let best = -1;
+      let bestRoom = 0;
+      for (let i = 0; i < n; i += 1) {
+        const room = caps[i] - out[i];
+        if (room > bestRoom) {
+          best = i;
+          bestRoom = room;
+        }
+      }
+      if (best < 0) break;
+      out[best] += 1;
+      left -= 1;
+    }
+    return out;
   }
 
   // Hug the board: centres sit one half-piece plus a small gap outside the frame.
@@ -118,20 +154,32 @@ function packRing(
   const x1 = Math.min(play.x + play.w - pieceW / 2, rightX);
   const y0 = Math.max(play.y + pieceH / 2, topY);
   const y1 = Math.min(play.y + play.h - pieceH / 2, bottomY);
+  const innerY0 = y0 + pieceH + gap;
+  const innerY1 = y1 - pieceH - gap;
 
-  // Around the ring, including corners on the top and bottom edges.
-  walkX(topY, x0, x1);
-  walkY(rightX, y0 + pieceH + gap, y1 - pieceH - gap);
-  walkX(bottomY, x1, x0);
-  walkY(leftX, y1 - pieceH - gap, y0 + pieceH + gap);
+  const capT = capacity(x1 - x0, pieceW);
+  const capB = capacity(x1 - x0, pieceW);
+  const capR = capacity(innerY1 - innerY0, pieceH);
+  const capL = capacity(innerY1 - innerY0, pieceH);
+  const [nT, nR, nB, nL] = share([capT, capR, capB, capL], count);
 
-  // If the sides were too tight, try the leftover mid-margin space further out
-  // (a second row on the long top/bottom edges).
+  placeX(topY, x0, x1, nT);
+  placeY(rightX, innerY0, innerY1, nR);
+  placeX(bottomY, x0, x1, nB);
+  placeY(leftX, innerY0, innerY1, nL);
+
+  // Overflow (or a missed slot) goes to a second row on the long top/bottom edges, then the sides.
   if (slots.length < count) {
     const extraTop = topY - (pieceH + gap);
     const extraBot = bottomY + (pieceH + gap);
-    walkX(extraTop, x0, x1);
-    walkX(extraBot, x0, x1);
+    const extraLeft = leftX - (pieceW + gap);
+    const extraRight = rightX + (pieceW + gap);
+    const leftover = count - slots.length;
+    const [eT, eR, eB, eL] = share([capT, capR, capB, capL], leftover);
+    placeX(extraTop, x0, x1, eT);
+    placeY(extraRight, innerY0, innerY1, eR);
+    placeX(extraBot, x0, x1, eB);
+    placeY(extraLeft, innerY0, innerY1, eL);
   }
 
   return slots;
@@ -262,33 +310,17 @@ function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: 
 }
 
 function search(opts: LayoutOpts, force: boolean): JigPlayLayout | null {
-  let best: JigPlayLayout | null = null;
-  for (const scale of LOOSE_SCALES) {
-    const layout = attempt(null, scale, opts, false);
-    if (layout && (!best || layout.boardW * layout.boardH > best.boardW * best.boardH)) {
-      best = layout;
-    }
+  const scale = LOOSE_SCALE;
+  const fittedMax = attempt(null, scale, opts, false);
+  if (fittedMax) return fittedMax;
+  // Not enough ring slots at max size: shrink the board until they fit.
+  const fitted = fitBoard(scale, opts);
+  const maxH = fitted ? fitted.height : Math.max(MIN_BOARD, opts.playH - 2 * PLAY_PAD);
+  for (let height = maxH - 4; height >= MIN_BOARD; height -= 4) {
+    const layout = attempt(height, scale, opts, false);
+    if (layout) return layout;
   }
-  if (best) return best;
-  // Not enough ring slots at max size: shrink until they fit, keep the largest.
-  for (const scale of LOOSE_SCALES) {
-    const fitted = fitBoard(scale, opts);
-    const maxH = fitted ? fitted.height : Math.max(MIN_BOARD, opts.playH - 2 * PLAY_PAD);
-    for (let height = maxH - 4; height >= MIN_BOARD; height -= 4) {
-      const layout = attempt(height, scale, opts, false);
-      if (layout) {
-        if (!best || layout.boardW * layout.boardH > best.boardW * best.boardH) best = layout;
-        break;
-      }
-    }
-  }
-  if (best) return best;
-  if (force) {
-    for (const scale of [...LOOSE_SCALES].reverse()) {
-      const layout = attempt(MIN_BOARD, scale, opts, true);
-      if (layout) return layout;
-    }
-  }
+  if (force) return attempt(MIN_BOARD, scale, opts, true);
   return null;
 }
 

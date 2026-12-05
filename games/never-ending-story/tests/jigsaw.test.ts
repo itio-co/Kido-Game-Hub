@@ -200,12 +200,12 @@ function pieceBox(x: number, y: number, cellW: number, cellH: number, tab: numbe
 
 test('ring layout at 412 and 360 keeps loose pieces around a large board and on-screen', () => {
   const cases = [
-    { playW: 388, playH: 671, cols: 3, rows: 3, loose: 9, label: 'easy 412', minW: 220, minH: 290 },
-    { playW: 336, playH: 496, cols: 3, rows: 3, loose: 9, label: 'easy 360', minW: 165, minH: 215 },
-    { playW: 388, playH: 671, cols: 3, rows: 4, loose: 5, label: 'practice lv1 412', minW: 220, minH: 290 },
-    { playW: 336, playH: 496, cols: 3, rows: 4, loose: 5, label: 'practice lv1 360', minW: 185, minH: 250 },
-    { playW: 388, playH: 671, cols: 4, rows: 4, loose: 16, label: 'hard 412', minW: 240, minH: 320 },
-    { playW: 336, playH: 496, cols: 4, rows: 4, loose: 16, label: 'hard 360', minW: 185, minH: 250 },
+    { playW: 388, playH: 671, cols: 3, rows: 3, loose: 9, label: 'easy 412', minW: 200, minH: 270 },
+    { playW: 336, playH: 496, cols: 3, rows: 3, loose: 9, label: 'easy 360', minW: 170, minH: 225 },
+    { playW: 388, playH: 671, cols: 3, rows: 4, loose: 5, label: 'practice lv1 412', minW: 200, minH: 270 },
+    { playW: 336, playH: 496, cols: 3, rows: 4, loose: 5, label: 'practice lv1 360', minW: 170, minH: 225 },
+    { playW: 388, playH: 671, cols: 4, rows: 4, loose: 16, label: 'hard 412', minW: 220, minH: 300 },
+    { playW: 336, playH: 496, cols: 4, rows: 4, loose: 16, label: 'hard 360', minW: 190, minH: 255 },
   ];
   for (const item of cases) {
     const layout = jigPlayLayout({
@@ -217,7 +217,7 @@ test('ring layout at 412 and 360 keeps loose pieces around a large board and on-
       aspect: 0.75,
     });
     eq(layout.placement, 'around', `${item.label} placement`);
-    ok(layout.looseScale >= 0.6 && layout.looseScale <= 0.7, `${item.label} loose scale ${layout.looseScale}`);
+    eq(layout.looseScale, 0.75, `${item.label} loose scale ${layout.looseScale}`);
     eq(layout.slots.length, item.loose, `${item.label} slot count`);
     ok(layout.boardW >= item.minW, `${item.label} boardW ${layout.boardW} < ${item.minW}`);
     ok(layout.boardH >= item.minH, `${item.label} boardH ${layout.boardH} < ${item.minH}`);
@@ -244,7 +244,7 @@ test('ring layout at 412 and 360 keeps loose pieces around a large board and on-
       else if (cx > board.x + board.w) right += 1;
     }
     const sides = [top, bottom, left, right].filter((n) => n > 0).length;
-    ok(sides >= 2, `${item.label} should use several sides (t${top} b${bottom} l${left} r${right})`);
+    ok(top > 0 && bottom > 0 && left > 0 && right > 0, `${item.label} should use all four sides (t${top} b${bottom} l${left} r${right})`);
   }
 });
 
