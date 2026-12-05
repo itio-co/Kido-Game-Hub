@@ -211,7 +211,7 @@
   {:else if tab === 'gdd'}
     {#if mod.gddMarkdown}
       <p class="note"><code>{mod.gdd}</code></p>
-      <article class="gdd">{@html renderMarkdown(mod.gddMarkdown)}</article>
+      <article class="gdd" data-testid="god-gdd">{@html renderMarkdown(mod.gddMarkdown)}</article>
     {:else}<p>{t('god.empty')}</p>{/if}
   {/if}
   {#if ask}
@@ -247,7 +247,10 @@
   .gdd { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 18px 16px; line-height: 1.6; max-width: 900px; }
   .gdd :global(h2) { font-size: 1.3em; color: var(--cyan); }
   .gdd :global(h3) { font-size: 1.1em; margin-top: 18px; }
-  .gdd :global(table) { margin: 8px 0; }
+  .gdd :global(table) { margin: 8px 0; width: 100%; max-width: 100%; }
+  .gdd :global(th), .gdd :global(td) { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+  .gdd :global(th:not(:last-child)), .gdd :global(td:not(:last-child)) { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  .gdd :global(td:last-child), .gdd :global(td:last-child) :global(code) { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
   .gdd :global(code) { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
   .gdd :global(pre) { background: var(--surface-2); padding: 10px; border-radius: 8px; overflow: auto; overscroll-behavior-y: contain; }
   .gdd :global(blockquote) { border-left: 3px solid var(--cyan); margin: 8px 0; padding-left: 10px; opacity: 0.85; }
@@ -256,7 +259,14 @@
   .castcard img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 8px; background: var(--shade); }
   .castcard pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 8px; border-radius: 8px; font-size: 0.82em; }
   .castcard h3, .castcard h4 { margin: 10px 0 4px; }
-  @media (max-width: 760px) { table { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; } .gdd { padding: 4px 10px 12px; } }
+  @media (max-width: 760px) {
+    table { display: block; overflow-x: auto; overscroll-behavior: contain; white-space: nowrap; }
+    .gdd { padding: 4px 10px 12px; }
+    .gdd :global(table) { display: table; width: 100%; max-width: 100%; overflow: visible; white-space: normal; }
+    .gdd :global(th), .gdd :global(td) { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+    .gdd :global(th:not(:last-child)), .gdd :global(td:not(:last-child)) { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+    .gdd :global(td:last-child), .gdd :global(td:last-child) :global(code) { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+  }
   .gback { min-height: 40px; display: inline-flex; align-items: center; font-weight: 700; text-decoration: none; }
   .hero { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
   .hh { display: flex; gap: 12px; align-items: center; }

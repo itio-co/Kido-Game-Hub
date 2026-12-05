@@ -1,6 +1,6 @@
 // Pull-to-refresh (0.7.0): allowed on the game page outside gameplay, off while [data-gameplay] is mounted
-// or where the built-in gesture runs (html.pull-custom); always off on the god admin page.
-// Inner lists still declare overscroll-behavior contain so they scroll locally.
+// or where the built-in gesture runs (html.pull-custom). The god admin page also allows the browser gesture
+// (0.8.8): html/body/#god scroll as the document (height auto, overscroll auto). Inner lists still contain.
 //   node tests/overscroll.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,16 +26,33 @@ assert.match(flow, /\.note-list[^}]*overscroll-behavior-y:\s*contain/, 'notebook
 assert.match(flow, /\.time-sheet[^}]*overscroll-behavior-y:\s*contain/, 'clock/calendar sheet still scrolls');
 
 const god = read('src/modules/god/God.svelte');
-assert.match(god, /:global\(html\),\s*:global\(body\)[^}]*overscroll-behavior-y:\s*none/, 'god html/body disable pull-to-refresh');
-assert.match(god, /:global\(#god\)[^}]*overscroll-behavior-y:\s*none/, 'god root disables pull-to-refresh');
-assert.match(god, /\.content\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'god content still scrolls locally');
+assert.match(god, /:global\(html\)[^{]*\{[^}]*overscroll-behavior-y:\s*auto/, 'god html allows pull-to-refresh');
+assert.match(god, /:global\(body\)[^{]*\{[^}]*overscroll-behavior-y:\s*auto/, 'god body allows pull-to-refresh');
+assert.match(god, /:global\(#god\)[^}]*overscroll-behavior-y:\s*auto/, 'god root allows pull-to-refresh');
+assert.match(god, /:global\(html\)[^{]*\{[^}]*height:\s*auto/, 'god html is document-height so the root scroller can overscroll');
+assert.doesNotMatch(god, /\.content\s*\{[^}]*overscroll-behavior-y:\s*(?:none|contain)/, 'god content does not block page pull-to-refresh');
 assert.match(god, /table\.wide[^}]*overscroll-behavior:\s*contain/, 'god admin tables still scroll locally');
 assert.match(god, /pre\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'god pre blocks still scroll locally');
+assert.match(god, /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(0,\s*1fr\)\)/, 'god tabs shrink to fit the viewport');
+assert.match(god, /--god-tabs-clear/, 'god content padding tracks the compact tab bar');
+assert.match(god, /scroll-padding-bottom:\s*var\(--god-tabs-clear\)/, 'god scroll-padding clears the tab bar');
 
 const bag = read('src/modules/item-box/ItemBox.svelte');
 assert.match(bag, /overscroll-behavior-y:\s*contain/, 'bag/item-box list still scrolls locally');
 
-console.log('ok overscroll: pull-to-refresh outside gameplay only; god admin off; inner lists contain');
+console.log('ok overscroll: pull-to-refresh outside gameplay and on god admin; inner lists contain');
+
+const godModule = read('src/modules/god/GodModule.svelte');
+assert.match(godModule, /\.gdd :global\(th\), \.gdd :global\(td\)[^}]*white-space:\s*normal/, 'GDD table cells wrap on all viewports');
+assert.match(godModule, /\.gdd :global\(table\)[^}]*white-space:\s*normal/, 'GDD tables do not inherit nowrap on small screens');
+assert.match(godModule, /data-testid="god-gdd"/, 'GDD article is testable');
+
+const gdd = read('src/modules/god/GDD.md');
+assert.match(gdd, /## การแยก deployment space/, 'god GDD still has the final section');
+assert.match(gdd, /ต้องตั้ง secret แยกกัน/, 'god GDD still has the final paragraph');
+assert.doesNotMatch(gdd, /ไม่แก้ kido-auth \|\s*\n\s*\n\| 2\.6\.0/, 'changelog table is not split by a blank line');
+
+console.log('ok overscroll: god GDD wraps and stays complete');
 
 const godFloat = read('src/modules/god-mode/GodFloat.svelte');
 assert.match(godFloat, /class="bubble"[\s\S]*touch-action:\s*none/, 'GOD bubble disables browser pan');
