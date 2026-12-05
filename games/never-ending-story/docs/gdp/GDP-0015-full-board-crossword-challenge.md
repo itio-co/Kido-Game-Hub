@@ -14,6 +14,8 @@ created: 2026-12-05T18:45:00+07:00
 seed_rev: 11
 uses: []
 used_by: []
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/102
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0015: ครอสเวิร์ดกระดานเต็ม — Crossword Duel
