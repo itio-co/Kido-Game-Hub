@@ -14,6 +14,9 @@ created: 2026-12-05T15:17:00+07:00
 seed_rev: 4
 uses: []
 used_by: [GDP-0010]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/93
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
+kido_impl: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205212800_nes-stirfry-with-grandma
 ---
 
 # GDP-0006: ผัดกับย่า (Stir-Fry with Grandma)
