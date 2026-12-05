@@ -14,6 +14,8 @@ created: 2026-12-05T16:35:00+07:00
 seed_rev: 2
 uses: []
 used_by: []
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/99
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0012: ห้องของฉันแบบ 3D เต็มขั้น (Full 3D Game Room)
