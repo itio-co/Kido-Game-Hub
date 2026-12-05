@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.0.0 |
+| เวอร์ชัน | 1.0.1 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md`, `docs/gdp/README.md` |
 
@@ -27,7 +27,7 @@
 - `sourceWishIds` เก็บแค่ wish id แสดงเป็นรหัสล้วน ไม่ดึงข้อมูลผู้เล่นหรือเนื้อหา wish มาแสดง โมดูลนี้ไม่แก้ตารางของ wish
 - D1 เป็นแหล่งจริง ไฟล์ `docs/gdp/GDP-NNNN-*.md` ใช้ seed เท่านั้น seed ใส่แถวใหม่ หรืออัปเดตแถวที่ยังตรงกับไฟล์เมื่อ `seed_rev` ใหม่กว่า แถวที่ถูกแก้หรือเปลี่ยนสถานะใน God แล้ว (`seed_rev` เป็น NULL) จะไม่ถูกทับ
 - ความเห็นลบแบบ soft delete (`deleted_at`) เจ้าของความเห็นลบของตัวเองได้ ผู้มี `gdp:write` ลบได้ทุกความเห็น
-- รหัสผู้เล่นเก็บในคอลัมน์ audit (`created_by`, `updated_by`, `author_id`) แต่ API ส่งกลับแค่บทบาท (`god`, `super_god`, `password`, `seed`) และชื่อที่แสดง
+- รหัสผู้เล่นเก็บในคอลัมน์ audit (`created_by`, `updated_by`, `author_id`) แต่ API ส่งกลับแค่บทบาท (`god`, `super_god`, `password`, `seed`, `service`) และชื่อที่แสดง บัญชีระบบเก็บผู้เขียนเป็น `service:<ชื่อบัญชี>`
 - Markdown แปลงด้วย `src/lib/markdown.ts` ซึ่ง escape HTML ก่อนเสมอ
 
 ## 5. Input / การควบคุม
@@ -70,7 +70,7 @@ API ใต้ `/never/api/god` (ผ่านการยืนยันตัว
 | `POST /gdp/:id/comments` `{body}` | `gdp:read` + `gdp:comment` |
 | `DELETE /gdp/:id/comments/:cid` | ของตัวเองใช้ `gdp:comment`, ของคนอื่นใช้ `gdp:write` |
 
-สิทธิ์: super god และเซสชันรหัสผ่านผ่านทุกสิทธิ์ นโยบาย seed `pol_seed_god_gdp` ให้บทบาท god มี `gdp:read` และ `gdp:comment` (ธง `god_meta.seed_policies_gdp_v1` ใส่ให้ฐานข้อมูลเก่าด้วย) `gdp:write` ต้องให้ผ่านตัวแก้นโยบาย
+สิทธิ์: super god และเซสชันรหัสผ่านผ่านทุกสิทธิ์ นโยบาย seed `pol_seed_god_gdp` ให้บทบาท god มี `gdp:read` และ `gdp:comment` (ธง `god_meta.seed_policies_gdp_v1` ใส่ให้ฐานข้อมูลเก่าด้วย) `gdp:write` ต้องให้ผ่านตัวแก้นโยบาย บัญชีระบบ (`nessa_…`) ที่ `god` ส่งเข้า `gdpApi` ใช้ scope ของบัญชีแทนนโยบาย D1
 
 ## 11. Dependencies + เวอร์ชัน
 `core >=0.9.0` (ใช้ `src/lib/markdown.ts`, `src/lib/i18n`, `src/lib/roles`) God shell (`god` ^2.15.0) import `GdpPanel` จาก `index.ts` และ `gdpApi` จาก `server.ts` โมดูลนี้ไม่ import `god` เพื่อไม่ให้พึ่งกันวน God ส่งตัวเรียก API (`request`) เข้ามาเป็น prop
@@ -83,4 +83,5 @@ API ใต้ `/never/api/god` (ผ่านการยืนยันตัว
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.0.1 | 0.9.1 | บัญชีระบบที่ได้รับ scope GDP เขียนและแสดงความเห็นได้ ผู้เขียนในประวัติเป็น `service:<ชื่อบัญชี>` ชื่อที่แสดงเป็นชื่อบัญชี |
 | 1.0.0 | 0.9.0 | โมดูลใหม่: GDP พร้อมสถานะ 5 ค่า ลิงก์ GDD ที่จะเปลี่ยน wish id ต้นทาง ความเห็น และประวัติ ตาราง D1 `gdp_proposals` `gdp_events` `gdp_comments` (migration 017) seed GDP-0001 ถึง GDP-0004 จาก `docs/gdp/` สิทธิ์ `gdp:read` `gdp:comment` `gdp:write` หน้า `#/gdp` ใน God admin |

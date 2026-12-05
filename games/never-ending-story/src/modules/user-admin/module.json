@@ -2,8 +2,8 @@
   "id": "user-admin",
   "name": "User Management",
   "kind": "admin",
-  "version": "1.1.1",
-  "description": "God admin User Management: players, LINE links, role changes, system accounts, the role audit, and the PBAC policy editor.",
+  "version": "1.1.2",
+  "description": "God admin User Management: players, LINE links, role changes, system accounts, the role audit, and the PBAC policy editor. System-account scopes include gdp:read, gdp:comment, and gdp:write; omitted scopes still default to the wish-grant set.",
   "entry": "src/modules/user-admin/index.ts",
   "publicEntries": [
     "src/modules/user-admin/index.ts",

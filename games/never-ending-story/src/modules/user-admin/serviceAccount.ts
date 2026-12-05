@@ -1,11 +1,14 @@
 /**
- * NES system (service) accounts for bots such as grant-a-wish. Not players: no row in `players`, no kido-auth.
+ * NES system (service) accounts for bots such as grant-a-wish and NEVER GDP. Not players: no row in `players`, no kido-auth.
  * The bearer token is shown once on create/rotate; D1 keeps only its SHA-256 hex. Each account carries a fixed scope list,
  * and every endpoint a service token may call checks one scope. Tokens start with `nessa_` so the gate can tell them apart
  * from player tokens without a second lookup.
+ * Creating an account with omitted scopes still defaults to the wish-grant set, so existing bots do not gain GDP write.
  */
 export const SERVICE_PREFIX = 'nessa_';
-export const SERVICE_SCOPES = ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released'] as const;
+export const WISH_SERVICE_SCOPES = ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released'] as const;
+export const GDP_SERVICE_SCOPES = ['gdp:read', 'gdp:comment', 'gdp:write'] as const;
+export const SERVICE_SCOPES = [...WISH_SERVICE_SCOPES, ...GDP_SERVICE_SCOPES] as const;
 export type ServiceScope = (typeof SERVICE_SCOPES)[number];
 export type ServiceAccount = { id: string; name: string; scopes: ServiceScope[] };
 
@@ -89,7 +92,7 @@ export async function createServiceAccount(db: ServiceDb, input: unknown, create
   const b = (input && typeof input === 'object' ? input : {}) as { name?: unknown; scopes?: unknown };
   const name = typeof b.name === 'string' ? b.name.trim() : '';
   if (!NAME_RE.test(name)) return { status: 400, body: { ok: false, error: 'bad-name' } };
-  const scopes = b.scopes == null ? [...SERVICE_SCOPES] : cleanScopes(b.scopes);
+  const scopes = b.scopes == null ? [...WISH_SERVICE_SCOPES] : cleanScopes(b.scopes);
   if (!scopes) return { status: 400, body: { ok: false, error: 'bad-scopes' } };
   await ensureServiceTable(db);
   const dup = await db.prepare('SELECT id FROM service_accounts WHERE name=? AND revoked_at IS NULL').bind(name).first();

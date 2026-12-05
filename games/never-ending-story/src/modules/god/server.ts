@@ -20,7 +20,7 @@ import { readWorkerSecret } from '../../lib/workerSecret';
  * cookie cannot elevate a signed-in player. If the bearer is missing or invalid, the cookie still works as break-glass
  * (the client omits the bearer after an explicit password login). GET /me is open to any authenticated principal and
  * returns role + actions (never a token). Opening /never/god still requires `admin:access`.
- * System-account tokens (`nessa_…`) keep their fixed scopes.
+ * System-account tokens (`nessa_…`) keep their fixed scopes (wish and/or GDP).
  * User Management routes (players, LINE, role audit, system accounts, policies) are delegated to the user-admin module.
  */
 /** Structural D1/KV shapes so this module typechecks with the app tsconfig (no Workers types). */
@@ -420,8 +420,8 @@ const actorOf = (who: Principal) => (who.via === 'password' ? 'password' : `${wh
 const base = (req: Request, env: GodEnv) => `${new URL(req.url).origin}${normalizeAppBase(env.APP_BASE)}/api/god`;
 
 /**
- * Bearer `nessa_…` (NES system account). Only the scoped wish routes exist here; anything else is 403.
- * Unknown or revoked token is 401. Every status change is audited as `service:<name>`.
+ * Bearer `nessa_…` (NES system account). Only the scoped wish and GDP routes exist here; anything else is 403.
+ * Unknown or revoked token is 401. Wish status changes and GDP writes are audited as `service:<name>`.
  */
 async function serviceApi(req: Request, env: GodEnv, path: string, token: string): Promise<Response> {
   const acct = await serviceByToken(env.DB, token);
@@ -452,6 +452,12 @@ async function serviceApi(req: Request, env: GodEnv, path: string, token: string
     let input: unknown = null;
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
     return send(await setWishStatus(env.DB, decodeURIComponent(move[1]), move[2] as WishAction, input, `service:${acct.name}`, Date.now(), b));
+  }
+  if (path === '/gdp' || path.startsWith('/gdp/')) {
+    const who: Principal = { role: 'system', via: 'token', playerId: null, serviceName: acct.name };
+    const can = async (action: string) => acct.scopes.includes(action as ServiceScope);
+    const gdp = await gdpApi(req, env, path, who, can);
+    return gdp ?? fail(404, 'no-such-endpoint');
   }
   return fail(403, 'forbidden');
 }

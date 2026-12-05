@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.1.1 |
+| เวอร์ชัน | 1.1.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `src/modules/god/GDD.md` |
 
@@ -27,6 +27,7 @@
 - บันทึกทุกการเปลี่ยนบทบาทใน `god_role_audit` และคอลัมน์ `role_updated_at` / `role_updated_by`
 - หน้า `#/accounts` และ `#/roles` รวมถึง API ที่เกี่ยวข้อง ใช้ได้เมื่อมี action ที่เกี่ยวข้อง (`audit:read`, `accounts:manage`, `users:set_role`)
 - บัญชีระบบไม่ใช่ผู้เล่น: ไม่มีแถวใน `players` โทเคน `nessa_…` แสดงครั้งเดียวตอนสร้างหรือหมุน เก็บแค่แฮช SHA-256
+- ขอบเขตที่ใช้ได้: `wishes:read_accepted` `wishes:set_progress` `wishes:set_released` และ `gdp:read` `gdp:comment` `gdp:write` ถ้าไม่ส่ง scopes ตอนสร้าง จะได้เฉพาะชุดคำขอพร (ไม่เปิด GDP ให้เอง)
 - ไม่เลือกและไม่ส่ง `token_hash` หรือโทเคนผู้เล่น
 - ลบผู้เล่นและเปลี่ยนชื่อ (PATCH/DELETE `/players/:id`) ใช้ได้ตั้งแต่ god (ยังไม่จำกัดเหลือ super_god)
 - คีย์ข้อความยังเป็น `god.*` อยู่ใน locales ของโมดูล god
@@ -91,6 +92,7 @@
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.1.2 | 0.9.1 | เพิ่ม scope ของบัญชีระบบ `gdp:read` `gdp:comment` `gdp:write` ค่าเริ่มต้นตอนสร้างโดยไม่ระบุ scope ยังเป็นชุดคำขอพร |
 | 1.1.1 | 0.8.7 | ลบผู้เล่น: บันทึก `gam_audit` action `erase-player` ก่อน แล้วลบหลักฐาน gamification ของผู้เล่นนั้นตามลำดับลูกก่อนแม่ (ทริกเกอร์ append-only ยอมให้ลบเมื่อมีแถว audit นี้เท่านั้น) แถว audit เก็บไว้ถาวร ก่อน migration 015a ไม่มีอะไรเพิ่ม |
 
 | 1.1.0 | 0.8.3 | หน้า `#/policies` และ API นโยบาย (PBAC) migration `013_policies.sql` นโยบายตั้งต้นรวม GOD Pet บันทึกทุกการแก้ สิทธิ์ใน API เช็ก `can()` |
