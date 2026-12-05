@@ -1,0 +1,7 @@
+{
+  "l1": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella"], "capacity": 2 },
+  "l2": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll"], "capacity": 2 },
+  "l3": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow"], "capacity": 3 },
+  "l4": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow", "bucket"], "capacity": 3 },
+  "l5": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow", "bucket", "books"], "capacity": 2 }
+}

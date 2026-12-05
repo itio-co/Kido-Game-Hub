@@ -70,6 +70,7 @@ const OWNER: Record<string, string> = {
   stirfryGrandma: 'stirfry-grandma',
   connectingStar: 'connecting-star',
   lanternShadow: 'lantern-shadow',
+  riverCrossing: 'river-crossing',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

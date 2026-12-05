@@ -1,0 +1,167 @@
+// River Crossing lab (GDP-0003 rev 6): GOD opens it from the GOD float Lab menu and ferries everything across;
+// the first clear grants first-clear:river-crossing and shows the shared achievement page. /api is mocked.
+// 412x915 (touch) and 1280x800. Not in `npm test` (needs a browser and a static or Vite server):
+//   BASE=http://127.0.0.1:4393/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-river-crossing node tests/riverCrossing.e2e.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
+const SHOTS = process.env.SHOTS ?? '';
+const seed = JSON.stringify({
+  version: 1,
+  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original', grandpaPhoto: 'shelf' } },
+  knowledge: { evidence: [], solvedCaseIds: [], exploreHints: 0 },
+  caseState: { facts: {} },
+  flow: {
+    evidence: [], solved: false, deduced: false, reward: false, poster: false, caseDone: false, cleared: false, mapUnlocked: false,
+    difficulty: 'ง่าย', played: [], seen: [], levels: { cross: [], jig: [], slide: [] }, bag: [],
+    nav: { slot: 'now', page: 0, talkSlug: null, schema: 2, practice: false, screen: 'player-room', history: [], context: 'hub' },
+  },
+});
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
+
+
+async function run(name, width, height, mobile) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', locale: 'th-TH' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    return route.abort();
+  });
+  await page.addInitScript((s) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem('nesg.player.v1', s);
+    // park the GOD bubble on the right edge of the river, clear of the title, banks, boat and buttons
+    localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.92, y: 0.5 }));
+    sessionStorage.setItem('seeded', '1');
+  }, seed);
+  let n = 0;
+  const shot = async (label) => {
+    if (!SHOTS) return;
+    mkdirSync(SHOTS, { recursive: true });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(SHOTS, `${name}-${String(++n).padStart(2, '0')}-${label}.png`) });
+  };
+  const noOverflow = async (label) => {
+    const o = await page.evaluate(() => { const s = document.querySelector('[data-testid="rc-stage"]'); return s ? { sw: s.scrollWidth, w: s.clientWidth, sh: s.scrollHeight, h: s.clientHeight } : null; });
+    assert.ok(o && o.sw <= o.w + 1 && o.sh <= o.h + 1, `${name} ${label}: stage overflows ${JSON.stringify(o)}`);
+  };
+  const titleClear = async () => {
+    const r = await page.evaluate(() => {
+      const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+    });
+    const { a, b } = r;
+    assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
+  };
+  const stage = page.locator('[data-testid="rc-stage"]');
+  const trips = async () => Number(await stage.getAttribute('data-trips'));
+  const item = (id) => page.locator(`[data-testid="rc-item"][data-item="${id}"]`);
+  const crossBtn = page.locator('[data-testid="rc-cross"]');
+  const sail = async () => { const t = await trips(); await crossBtn.click(); await page.waitForFunction((n) => Number(document.querySelector('[data-testid="rc-stage"]').dataset.trips) === n && !document.querySelector('[data-testid="rc-cross"]').disabled, t + 1); };
+  /** Follow the free hint until the level is cleared. */
+  const playByHints = async () => {
+    for (let i = 0; i < 60; i++) {
+      if ((await stage.getAttribute('data-phase')) !== 'play') return;
+      await page.locator('[data-testid="rc-hint"]').click();
+      const hinted = page.locator('[data-testid="rc-item"].hinted, [data-testid="rc-boat-item"].hinted');
+      const n = await hinted.count();
+      if (n) { for (let k = 0; k < n; k++) await hinted.first().click(); continue; }
+      assert.ok(await crossBtn.evaluate((b) => b.classList.contains('hinted')), 'hint points at the cross button');
+      const t = await trips();
+      await crossBtn.click();
+      await page.waitForFunction((n) => { const s = document.querySelector('[data-testid="rc-stage"]'); return Number(s.dataset.trips) === n && (s.dataset.phase !== 'play' || !document.querySelector('[data-testid="rc-cross"]').disabled); }, t + 1);
+    }
+  };
+
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  const float = page.locator('[data-testid="god-float"]');
+  await float.waitFor({ timeout: 20000 });
+  await page.waitForTimeout(400);
+  await float.click();
+  await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
+  const entry = page.locator('[data-testid="god-lab-river-crossing"]');
+  await entry.waitFor({ timeout: 5000 });
+  assert.match(await entry.innerText(), /ข้ามแม่น้ำ/);
+  await shot('lab-list');
+  await entry.click();
+
+  // Intro: invite, level picker (level 1: 4 items, boat holds 2), the rule line
+  await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
+  await titleClear();
+  await shot('intro');
+  await page.locator('[data-testid="rc-accept"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-item"][data-where="near"]').count(), 4);
+  assert.match(await page.locator('[data-testid="rc-status"]').innerText(), /ขนแล้ว 0\/4[\s\S]*บนเรือ 0\/2[\s\S]*รอบ 0/);
+  await noOverflow('play');
+  await shot('play-start');
+
+  // Overload: three on a boat for two will not leave, and costs no trip
+  for (const id of ['basket', 'pot', 'box']) await item(id).click();
+  await crossBtn.click();
+  await page.waitForTimeout(150);
+  assert.equal(await trips(), 0, 'no trip on overload');
+  assert.match(await page.locator('[data-testid="rc-msg"]').innerText(), /รับได้แค่ 2 ชิ้น/);
+  await shot('overload');
+  await page.locator('[data-testid="rc-boat-item"][data-item="box"]').click();
+  // the hint is free: boat is full, so it points at the cross button
+  await page.locator('[data-testid="rc-hint"]').click();
+  assert.ok(await crossBtn.evaluate((b) => b.classList.contains('hinted')), 'hint: cross now');
+  await sail();
+  assert.equal(await stage.getAttribute('data-side'), 'far');
+  assert.equal(await page.locator('[data-testid="rc-item"][data-where="far"]').count(), 2, 'cargo landed');
+  await shot('crossed');
+  await sail(); // row back empty
+  await item('box').click();
+  await item('umbrella').click();
+  await crossBtn.click();
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, '3 trips -> 3 stars (hints are free)');
+  assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ใช้ 3 รอบ \(น้อยสุด 3 รอบ\)/);
+  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 รอบ · 3/);
+  await noOverflow('reveal');
+  await shot('win');
+
+  // First clear: the shared page once, then level 2
+  await page.locator('[data-testid="rc-again"]').click();
+  await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 5000 });
+  const saved = await page.evaluate(() => localStorage.getItem('nesg.player.v1'));
+  assert.ok(saved.includes('first-clear:river-crossing'), 'first clear saved');
+  await shot('first-clear');
+  await page.locator('[data-testid="first-clear-continue"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l2"]').waitFor({ timeout: 5000 });
+  // a wasted round trip, then restart for a clean run
+  await item('basket').click();
+  await sail();
+  await sail();
+  assert.equal(await trips(), 2);
+  await page.locator('[data-testid="rc-restart"]').click();
+  assert.equal(await trips(), 0, 'restart resets trips');
+  assert.equal(await page.locator('[data-testid="rc-item"][data-where="near"]').count(), 5);
+  await playByHints();
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await trips(), 5, 'level 2 best is 5 trips');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3);
+  await shot('level2-win');
+  await page.locator('[data-testid="rc-close"]').click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
+  await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log(`ok ${name}: lab entry, overload, free hint, trips, 3-star clear, first clear once, restart, clear by hints`);
+  await ctx.close();
+}
+
+await run('412x915', 412, 915, true);
+await run('1280x800', 1280, 800, false);
+await browser.close();
+console.log('ok riverCrossing e2e');

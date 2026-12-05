@@ -1,0 +1,290 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { t } from '../../lib/i18n';
+  import { imageUrl } from '../../lib/imageUrl';
+  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { GAME_ID, cross, crossingResult, hintFor, initState, load, minTrips, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
+  import { levelById, riverTheme } from './themes';
+
+  /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
+  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: CrossingResult) => void; onExit: () => void } = $props();
+
+  const theme = $derived(riverTheme(themeId));
+  const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
+  const nameOf = (id: string) => t(`riverCrossing.item.${id}`);
+  const iconOf = (id: string) => theme.items[id]?.icon ?? '•';
+
+  type Phase = 'intro' | 'play' | 'reveal';
+  let phase = $state<Phase>('intro');
+  let levelId = $state('');
+  $effect.pre(() => { if (!levelId || !theme.levels.includes(levelId)) levelId = theme.levels[0]; });
+  const lid = $derived(levelId || theme.levels[0]);
+  const level = $derived(levelById(lid));
+  const levelNo = $derived(theme.levels.indexOf(lid) + 1);
+
+  let s = $state<State>({ near: [], far: [], boat: [], side: 'near', trips: 0 });
+  let hints = $state(0);
+  let hint = $state<Hint>(null);
+  let msg = $state('');
+  let moving = $state(false);
+  let wobble = $state(false);
+  let startedAt = 0;
+  let result = $state<CrossingResult | null>(null);
+  let timer = 0;
+
+  const over = $derived(s.boat.length > level.capacity);
+  const hinted = (id: string) => (hint?.kind === 'load' || hint?.kind === 'unload') && hint.items.includes(id);
+
+  function start(): void {
+    window.clearTimeout(timer);
+    s = initState(level);
+    hints = 0; hint = null; msg = ''; moving = false; wobble = false; result = null;
+    phase = 'play';
+    startedAt = performance.now();
+  }
+  function restart(): void {
+    // a fresh try at more stars (GDP §2.6); hints used so far stay counted in the result line only
+    window.clearTimeout(timer);
+    s = initState(level);
+    hint = null; moving = false; wobble = false;
+    msg = t('riverCrossing.msg.restart');
+  }
+
+  /** A hinted item was moved: keep glowing the rest of the hint, drop it when done or when the player went another way. */
+  function followed(id: string): Hint {
+    if ((hint?.kind === 'load' || hint?.kind === 'unload') && hint.items.includes(id)) {
+      const rest = hint.items.filter((i) => i !== id);
+      return rest.length ? { ...hint, items: rest } : null;
+    }
+    return null;
+  }
+  function tapBank(id: string, side: 'near' | 'far'): void {
+    if (moving || phase !== 'play') return;
+    if (side !== s.side) { msg = t('riverCrossing.msg.otherSide'); return; }
+    s = load(s, id);
+    hint = followed(id);
+    msg = s.boat.length > level.capacity ? t('riverCrossing.msg.over', { n: level.capacity }) : '';
+  }
+  function tapBoat(id: string): void {
+    if (moving || phase !== 'play') return;
+    s = unload(s, id);
+    hint = followed(id);
+    msg = '';
+  }
+  function go(): void {
+    if (moving || phase !== 'play') return;
+    const r = cross(s, level);
+    if (!r.ok) {
+      msg = t('riverCrossing.msg.over', { n: level.capacity });
+      wobble = true;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => (wobble = false), 450);
+      return;
+    }
+    hint = null;
+    moving = true;
+    const cargo = s.boat.length;
+    // the boat sails with its cargo, then unloads on arrival
+    s = { ...s, side: r.state.side };
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      s = r.state;
+      moving = false;
+      if (solved(s, level)) { win(); return; }
+      msg = cargo ? t('riverCrossing.msg.landed', { n: cargo }) : '';
+    }, 450);
+  }
+  function askHint(): void {
+    if (phase !== 'play' || moving) return;
+    const h = hintFor(s, level);
+    if (!h) return;
+    hints += 1;
+    hint = h;
+    if (h.kind === 'load') msg = t('riverCrossing.msg.hintLoad', { n: h.items.length });
+    else if (h.kind === 'unload') msg = t('riverCrossing.msg.hintUnload');
+    else msg = t(h.toward === 'far' ? 'riverCrossing.msg.hintCross' : 'riverCrossing.msg.hintBack');
+  }
+
+  function win(): void {
+    const res = crossingResult(themeId, theme, { level: lid, def: level, state: s, hints, ms: performance.now() - startedAt });
+    result = res;
+    // First-clear rule: everything across is the win, with any number of stars (GDP unlock rule).
+    recordClear(GAME_ID, res.won);
+    onResult?.(res);
+    hint = null; msg = '';
+    phase = 'reveal';
+  }
+  let clearPage = $state(false);
+  let afterClear = $state<(() => void) | null>(null);
+  function afterWin(action: () => void): void {
+    if (!peekFirstClearPage()) { action(); return; }
+    afterClear = action;
+    clearPage = true;
+  }
+  function finishClear(): void {
+    takeFirstClearPage();
+    clearPage = false;
+    const action = afterClear;
+    afterClear = null;
+    action?.();
+  }
+  function nextLevel(): void {
+    const i = theme.levels.indexOf(lid);
+    levelId = theme.levels[(i + 1) % theme.levels.length];
+    start();
+  }
+
+  onDestroy(() => window.clearTimeout(timer));
+</script>
+
+<div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips}>
+  {#if phase === 'intro'}
+    <section class="card" data-testid="rc-intro">
+      <div class="bubble">
+        <p>{line('invite1')}</p>
+        <p>{line('invite2')}</p>
+      </div>
+      {#if theme.levels.length > 1}
+        <label class="pick">
+          <span>{t('riverCrossing.levelLabel')}</span>
+          <select bind:value={levelId} data-testid="rc-level">
+            {#each theme.levels as id, i (id)}<option value={id}>{t('riverCrossing.levelOption', { n: i + 1, items: levelById(id).items.length, cap: levelById(id).capacity })}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <p class="rc-note">{t('riverCrossing.rule', { cap: level.capacity, par: minTrips(level.items.length, level.capacity) })}</p>
+      <button type="button" class="primary" data-testid="rc-accept" onclick={start}>{line('accept')}</button>
+      <button type="button" class="ghost" onclick={onExit}>{t('riverCrossing.later')}</button>
+    </section>
+  {:else}
+    <div class="bar">
+      <b class="name">{t('riverCrossing.levelName', { n: levelNo })}</b>
+      {#if phase === 'play' && theme.hints}
+        <button type="button" class="chip" data-testid="rc-hint" disabled={moving} onclick={askHint}>{t('riverCrossing.hint')}</button>
+      {/if}
+    </div>
+    <p class="rc-status" data-testid="rc-status">
+      <span>{t('riverCrossing.status.done', { n: s.far.length, total: level.items.length })}</span>
+      <span class:warn={over}>{t('riverCrossing.status.boat', { n: s.boat.length, cap: level.capacity })}</span>
+      <span>{t('riverCrossing.status.trips', { n: s.trips })}</span>
+    </p>
+    <div class="board">
+      <section class="bank far" class:here={s.side === 'far' && !moving} aria-label={line('far')} data-testid="rc-far">
+        <small>{line('far')}</small>
+        <div class="items">
+          {#each s.far as id (id)}
+            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={nameOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span><small>{nameOf(id)}</small></button>
+          {/each}
+        </div>
+      </section>
+      <div class="river">
+        <div class="boat" class:at-far={s.side === 'far'} class:over class:wobble data-testid="rc-boat" data-load={s.boat.length}>
+          <div class="slots">
+            {#each s.boat as id (id)}
+              <button type="button" class="item in" class:hinted={hinted(id)} data-testid="rc-boat-item" data-item={id} aria-label={t('riverCrossing.takeOff', { name: nameOf(id) })} disabled={phase !== 'play'} onclick={() => tapBoat(id)}><span aria-hidden="true">{iconOf(id)}</span></button>
+            {/each}
+            {#each Array.from({ length: Math.max(0, level.capacity - s.boat.length) }) as _, i (i)}<span class="slot" aria-hidden="true"></span>{/each}
+          </div>
+        </div>
+      </div>
+      <section class="bank near" class:here={s.side === 'near' && !moving} aria-label={line('near')} data-testid="rc-near">
+        <div class="items">
+          {#each s.near as id (id)}
+            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={nameOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span><small>{nameOf(id)}</small></button>
+          {/each}
+        </div>
+        <small>{line('near')}</small>
+      </section>
+    </div>
+    {#if phase === 'play'}
+      <p class="msg" data-testid="rc-msg" aria-live="polite">{msg || t('riverCrossing.help', { cap: level.capacity })}</p>
+      <div class="rc-row">
+        <button type="button" class="ghost" data-testid="rc-restart" disabled={moving || s.trips === 0 && s.boat.length === 0} onclick={restart}>{t('riverCrossing.restart')}</button>
+        <button type="button" class="primary" class:hinted={hint?.kind === 'cross'} data-testid="rc-cross" disabled={moving} onclick={go}>{s.side === 'near' ? t('riverCrossing.cross') : t('riverCrossing.back')}</button>
+      </div>
+    {:else if result}
+      <section class="win" data-testid="rc-reveal">
+        <p class="say">{line('win')}</p>
+        <p class="stars" data-testid="rc-stars" aria-label={t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}>
+          {#each [1, 2, 3] as n (n)}<span class:on={n <= result.stars}>★</span>{/each}
+        </p>
+        {#if result.reveal?.kind === 'text'}<p class="value" data-testid="rc-reveal-value">{t(result.reveal.key)}</p>
+        {:else if result.reveal?.kind === 'number'}<p class="value num" data-testid="rc-reveal-value">{result.reveal.value}</p>
+        {:else if result.reveal?.kind === 'image'}<img class="value" data-testid="rc-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
+        <p class="meta" data-testid="rc-result">{t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}</p>
+        <div class="rc-row">
+          <button type="button" class="ghost" data-testid="rc-retry" onclick={() => afterWin(start)}>{t('riverCrossing.retry')}</button>
+          <button type="button" class="primary" data-testid="rc-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('riverCrossing.next') : t('riverCrossing.again')}</button>
+        </div>
+        <button type="button" class="ghost" data-testid="rc-close" onclick={() => afterWin(onExit)}>{t('riverCrossing.close')}</button>
+      </section>
+    {/if}
+  {/if}
+</div>
+{#if clearPage}
+  <FirstClearPage gameLabel={t('riverCrossing.title')} onContinue={finishClear} />
+{/if}
+
+<style>
+  .rc {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 10px;
+    box-sizing: border-box;
+    background: var(--river-sky, var(--surface));
+    color: var(--river-ink, var(--text));
+    overflow: hidden;
+  }
+  .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
+  .bubble p { margin: 4px 0; line-height: 1.45; }
+  .rc-note { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  .pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  .pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
+  .primary, .ghost { min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }
+  .primary { background: var(--accent); color: var(--accent-ink); }
+  .ghost { background: var(--hud); color: var(--text); }
+  button:disabled { opacity: 0.5; }
+  .bar { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .name { flex: 1; min-width: 0; font-size: calc(var(--fs, 16px) + 1px); }
+  .chip { min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--border); background: var(--chip); color: var(--chip-ink); font-weight: 800; }
+  .rc-status { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: var(--fs-sm, 13px); font-weight: 700; color: var(--river-ink-muted, var(--text-muted)); font-variant-numeric: tabular-nums; }
+  .rc-status .warn { color: var(--river-warn, var(--accent)); }
+  .board { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr minmax(120px, 1.1fr) 1fr; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
+  .bank { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; min-height: 0; transition: box-shadow 0.2s; }
+  .bank.far { background: var(--river-bank-2, var(--surface-2)); }
+  .bank.near { background: var(--river-bank, var(--surface-2)); justify-content: flex-end; }
+  .bank.here { box-shadow: inset 0 0 0 3px var(--river-boat, var(--accent)); }
+  .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
+  .items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
+  .item { display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
+  .item span { font-size: 26px; line-height: 1.2; }
+  .item small { font-size: 11px; font-weight: 700; line-height: 1.1; }
+  .item.in { width: 48px; min-height: 48px; place-items: center; background: var(--river-slot, var(--surface)); }
+  /* glow only (no transform), so the hinted thing stays put under the finger */
+  .hinted { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--river-boat, var(--accent)); }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--river-boat, var(--accent)); } 50% { box-shadow: 0 0 0 7px var(--river-boat, var(--accent)); } }
+  .river { position: relative; background: linear-gradient(180deg, var(--river-water, var(--cyan)), var(--river-water-2, var(--surface-2))); }
+  .boat { position: absolute; left: 50%; top: calc(100% - 72px); transform: translateX(-50%); min-width: 140px; padding: 6px 12px; border-radius: 10px 10px 36px 36px; background: var(--river-boat, var(--accent)); color: var(--river-boat-ink, var(--accent-ink)); transition: top 0.45s ease-in-out; box-sizing: border-box; }
+  .boat.at-far { top: 8px; }
+  .boat.over { outline: 3px solid var(--river-warn, var(--accent)); }
+  .boat.wobble { animation: wobble 0.45s ease-in-out; }
+  @keyframes wobble { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 6px)) rotate(-3deg); } 75% { transform: translateX(calc(-50% + 6px)) rotate(3deg); } }
+  .slots { display: flex; gap: 6px; justify-content: center; }
+  .slot { width: 48px; height: 48px; border-radius: 12px; border: 2px dashed var(--river-boat-ink, var(--accent-ink)); opacity: 0.5; box-sizing: border-box; }
+  .msg { margin: 0; min-height: 1.4em; text-align: center; font-size: var(--fs-sm, 13px); color: var(--river-ink-muted, var(--text-muted)); }
+  .rc-row { display: flex; gap: 8px; }
+  .rc-row > * { flex: 1; }
+  .win { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); }
+  .say { margin: 0; font-weight: 800; text-align: center; }
+  .stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .stars .on { color: var(--coin, var(--accent)); }
+  .value { margin: 0; font-weight: 900; text-align: center; }
+  .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
+  img.value { max-width: 90%; max-height: 90px; align-self: center; }
+  .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .boat { transition: none; } .hinted, .boat.wobble { animation: none; } }
+</style>
