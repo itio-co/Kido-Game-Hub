@@ -42,12 +42,20 @@ export type MetroControl = {
   offLabel: string;
 };
 
+/** Optional trophy / practice chips shown on the per-game header row. */
+export type PlayMeta = {
+  best?: string;
+  difficulty?: string;
+  practice?: string | null;
+};
+
 export type StatusBarApi = {
   setTimer: (label: string | null) => void;
   setMetronome: (ctrl: MetroControl | null) => void;
   setDetail: (text: string | null) => void;
   setBack: (fn: (() => void) | null) => void;
   setTitle: (text: string | null) => void;
+  setMeta: (meta: PlayMeta | null) => void;
 };
 
 export type MinigameSettingsApi = {

@@ -1,4 +1,4 @@
-// Shared status bar: 0.9.0 translucent HUD, one row, version at the far right, no overlaps.
+// Shared status bar: app chrome only (back, wifi, settings, version). Game UI lives in the play header below, with a gap.
 //   BASE=http://127.0.0.1:4192/ CHROME=/usr/bin/google-chrome-stable node tests/statusBar.e2e.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -41,29 +41,36 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
   const start = page.locator('button.primary');
   if (await start.count()) await start.click();
   await page.locator('.wok').waitFor({ timeout: 10000 });
+  const play = page.getByTestId('game-play-header');
+  await play.waitFor({ timeout: 10000 });
   await page.getByTestId('game-status-timer').waitFor();
   const offline = page.getByTestId('offline-badge');
   await offline.waitFor({ timeout: 10000 });
   const gear = page.getByTestId('hud-settings');
   const back = page.getByTestId('game-status-back');
   const version = page.getByTestId('version-badge');
+  const timer = page.getByTestId('game-status-timer');
   const boxes = {};
-  for (const [name, loc] of [['bar', bar], ['timer', page.getByTestId('game-status-timer')], ['offline', offline], ['gear', gear], ['back', back], ['version', version]]) {
+  for (const [name, loc] of [['bar', bar], ['play', play], ['timer', timer], ['offline', offline], ['gear', gear], ['back', back], ['version', version]]) {
     const box = await loc.boundingBox();
     assert.ok(box, `${name} visible at ${viewport.width}`);
     boxes[name] = box;
   }
-  const names = ['timer', 'offline', 'gear', 'back', 'version'];
-  for (let i = 0; i < names.length; i++) {
-    for (let j = i + 1; j < names.length; j++) {
-      assert.ok(!overlaps(boxes[names[i]], boxes[names[j]]), `${names[i]} overlaps ${names[j]} at ${viewport.width}`);
+  const barNames = ['offline', 'gear', 'back', 'version'];
+  for (let i = 0; i < barNames.length; i++) {
+    for (let j = i + 1; j < barNames.length; j++) {
+      assert.ok(!overlaps(boxes[barNames[i]], boxes[barNames[j]]), `${barNames[i]} overlaps ${barNames[j]} at ${viewport.width}`);
     }
   }
   const barBox = boxes.bar;
-  for (const name of names) {
+  const playBox = boxes.play;
+  for (const name of barNames) {
     const b = boxes[name];
     assert.ok(b.y + 1 >= barBox.y && b.y + b.height <= barBox.y + barBox.height + 4, `${name} stays in the bar at ${viewport.width}`);
   }
+  assert.ok(boxes.timer.y + 1 >= playBox.y && boxes.timer.y + boxes.timer.height <= playBox.y + playBox.height + 4, `timer stays in the play header at ${viewport.width}`);
+  assert.ok(!overlaps(barBox, playBox), `play header overlaps the status bar at ${viewport.width}`);
+  assert.ok(playBox.y >= barBox.y + barBox.height + 8, `play header needs a gap under the status bar at ${viewport.width} (gap=${(playBox.y - barBox.y - barBox.height).toFixed(1)})`);
   assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `version sits to the right of the gear at ${viewport.width}`);
   const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
   assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `bar background is transparent (got ${bg}) at ${viewport.width}`);
@@ -121,9 +128,11 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
     assert.equal(await page.getByTestId('game-status-bar').count(), 1, `${screen.id}: one status bar at ${viewport.width}`);
     assert.equal(await page.getByTestId('hud-settings').count(), 1, `${screen.id}: one settings gear at ${viewport.width}`);
     assert.equal(await page.locator('button.back').count(), 0, `${screen.id}: old bottom back is gone at ${viewport.width}`);
+    const play = page.getByTestId('game-play-header');
+    await play.waitFor({ timeout: 10000 });
     const gear = page.getByTestId('hud-settings');
     const version = page.getByTestId('version-badge');
-    const items = [['bar', bar], ['gear', gear], ['version', version]];
+    const items = [['bar', bar], ['play', play], ['gear', gear], ['version', version]];
     if (screen.expectBack) items.push(['back', page.getByTestId('game-status-back')]);
     else assert.equal(await page.getByTestId('game-status-back').count(), 0, `${screen.id}: no back on root at ${viewport.width}`);
     if (screen.expectHint) items.push(['hint', page.getByTestId('game-status-hint')]);
@@ -134,17 +143,24 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
       assert.ok(box, `${screen.id}: ${name} visible at ${viewport.width}`);
       boxes[name] = box;
     }
-    const names = Object.keys(boxes).filter((n) => n !== 'bar');
-    for (let i = 0; i < names.length; i++) {
-      for (let j = i + 1; j < names.length; j++) {
-        assert.ok(!overlaps(boxes[names[i]], boxes[names[j]]), `${screen.id}: ${names[i]} overlaps ${names[j]} at ${viewport.width}`);
+    const barNames = Object.keys(boxes).filter((n) => n !== 'bar' && n !== 'play' && n !== 'hint');
+    for (let i = 0; i < barNames.length; i++) {
+      for (let j = i + 1; j < barNames.length; j++) {
+        assert.ok(!overlaps(boxes[barNames[i]], boxes[barNames[j]]), `${screen.id}: ${barNames[i]} overlaps ${barNames[j]} at ${viewport.width}`);
       }
     }
     const barBox = boxes.bar;
-    for (const name of names) {
+    const playBox = boxes.play;
+    for (const name of barNames) {
       const b = boxes[name];
       assert.ok(b.y + 1 >= barBox.y && b.y + b.height <= barBox.y + barBox.height + 4, `${screen.id}: ${name} stays in the bar at ${viewport.width}`);
     }
+    if (boxes.hint) {
+      const h = boxes.hint;
+      assert.ok(h.y + 1 >= playBox.y && h.y + h.height <= playBox.y + playBox.height + 4, `${screen.id}: hint stays in the play header at ${viewport.width}`);
+    }
+    assert.ok(!overlaps(barBox, playBox), `${screen.id}: play header overlaps the status bar at ${viewport.width}`);
+    assert.ok(playBox.y >= barBox.y + barBox.height + 8, `${screen.id}: play header needs a gap under the status bar at ${viewport.width} (gap=${(playBox.y - barBox.y - barBox.height).toFixed(1)})`);
     assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `${screen.id}: version sits to the right of the gear at ${viewport.width}`);
     const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `${screen.id}: bar background is transparent (got ${bg}) at ${viewport.width}`);

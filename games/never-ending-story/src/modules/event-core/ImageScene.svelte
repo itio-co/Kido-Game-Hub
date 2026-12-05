@@ -122,7 +122,7 @@
     transform: scale(1.8);
   }
   .lock { pointer-events: none; }
-  .floors { position: absolute; z-index: 3; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 0; border: 2px solid var(--line, var(--border)); border-radius: 999px; overflow: hidden; background: var(--hud); color: var(--ink); }
+  .floors { position: absolute; z-index: 3; top: var(--app-status-h, calc(96px + env(safe-area-inset-top))); left: 50%; transform: translateX(-50%); display: flex; gap: 0; border: 2px solid var(--line, var(--border)); border-radius: 999px; overflow: hidden; background: var(--hud); color: var(--ink); }
   .floors button { border: 0; background: transparent; color: inherit; font-weight: 700; font-size: var(--fs-sm, 15px); padding: 6px 18px; min-width: 76px; }
   .floors button.on { background: var(--accent, var(--accent)); color: var(--accent-ink, var(--accent-ink)); }
   .lbl { pointer-events: none; }

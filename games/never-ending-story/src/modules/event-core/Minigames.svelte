@@ -8,7 +8,7 @@
   import JigsawBoard from '../jigsaw/JigsawBoard.svelte';
   import { formatTime } from '../minigame-core/result';
   import WinResultDialog from '../minigame-core/WinResultDialog.svelte';
-  import { STATUS_BAR_KEY, type StatusBarApi } from '../minigame-core';
+  import { STATUS_BAR_KEY, type PlayMeta, type StatusBarApi } from '../minigame-core';
   import CrosswordBoard from '../crossword/CrosswordBoard.svelte';
   import type { FlowSession } from './session.svelte';
 
@@ -27,18 +27,22 @@
   const bestText = $derived(best != null ? formatTime(best) : '—');
   const difficultyLabel = $derived(session.practice ? t('event.practiceLevel', { n: session.lvN }) : t(`challenge.diff.${flowDifficulty(session.difficulty)}`));
   const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  const playMeta = $derived.by((): PlayMeta => ({
+    best: bestText,
+    difficulty: difficultyLabel,
+    practice: session.practice ? t('event.practiceTag', { n: session.lvN }) : null,
+  }));
   $effect(() => {
     statusBar?.setTimer(elapsed);
-    return () => statusBar?.setTimer(null);
+    statusBar?.setMeta(playMeta);
+    return () => {
+      statusBar?.setTimer(null);
+      statusBar?.setMeta(null);
+    };
   });
 </script>
 
 <div class="mg" data-gameplay="story">
-  <div class="mgbar">
-    {#if session.practice}<span class="prac">{t('event.practiceTag', { n: session.lvN })}</span>{/if}
-    <span class="t">🏆 <span data-testid="minigame-hud-best">{bestText}</span> <small>({difficultyLabel})</small></span>
-  </div>
-
   {#if session.screen === 'crossword'}
     <CrosswordBoard
       cross={session.cross}
@@ -93,9 +97,6 @@
 
 <style>
   .mg { position: absolute; inset: 0; z-index: 1; padding: var(--app-status-h, 48px) 12px 132px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }
-  .mgbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; font-size: var(--fs-sm); }
-  .t { font-variant-numeric: tabular-nums; }
-  .prac { background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 2px 6px; font-weight: 800; }
   .mgbtn { background: var(--chip); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
   .done { align-self: flex-end; }
   .sb { background: var(--surface); border-radius: 16px; padding: 16px; width: min(100%, 320px); margin: 0 auto; }

@@ -114,10 +114,13 @@ assert.ok(badgeBox && hudBox, 'version badge and HUD are on screen');
 assert.ok(badgeBox.y + 1 >= hudBox.y && badgeBox.y + badgeBox.height <= hudBox.y + hudBox.height + 1, 'badge sits inside the HUD band');
 const nodes = await page.locator('.lvn').all();
 assert.ok(nodes.length >= 2, 'level nodes are on the map');
+const playBox = await page.locator('[data-testid="game-play-header"]').boundingBox();
+assert.ok(playBox, 'play header is on screen');
 for (const node of nodes) {
   const box = await node.boundingBox();
   if (!box || box.width === 0) continue;
   assert.ok(!overlaps(badgeBox, box), `version badge overlaps a level node at y=${box.y.toFixed(1)}`);
+  assert.ok(!overlaps(playBox, box), `play header overlaps a level node at y=${box.y.toFixed(1)}`);
 }
 
 await page.evaluate(() => window.dispatchEvent(new Event('online')));

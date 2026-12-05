@@ -105,6 +105,8 @@ for (const [width, height] of VIEWPORTS) {
       const ver = page.locator('[data-testid="version-badge"]');
       const top = [await page.locator('[data-testid="game-status-bar"]').boundingBox()];
       if (await ver.count()) top.push(await ver.boundingBox());
+      const play = page.locator('[data-testid="game-play-header"]');
+      if (await play.count()) top.push(await play.boundingBox());
       for (const b of top) assert.ok(b && !overlaps(cap, b), `${tag} p${p + 1}: caption clear of HUD/version badge`);
       const capPad = await innerPad(page.locator('[data-testid="comic-caption"]'));
       assert.ok(capPad.left >= INNER_X && capPad.right >= INNER_X, `${tag} p${p + 1}: caption horizontal padding ${JSON.stringify(capPad)}`);

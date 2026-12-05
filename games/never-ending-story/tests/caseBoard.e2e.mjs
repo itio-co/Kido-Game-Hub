@@ -82,6 +82,8 @@ assert.equal(flowSub, 0, 'global subtitle is hidden on the case board');
 assert.match(await page.locator('[data-testid="case-board-hint"]').innerText(), /ตอบ 3 ข้อ/);
 assert.ok(hint.y + hint.height <= confirm.y + 1, 'hint sits above the confirm button');
 assert.ok(header && firstSection && firstSection.y >= header.y + header.height - 1, 'questions start below the header');
+const play = await page.locator('[data-testid="game-play-header"]').boundingBox();
+assert.ok(play && firstSection.y >= play.y + play.height - 1, 'questions start below the play header');
 if (badge) assert.ok(firstSection.y >= badge.y + badge.height - 1, 'questions start below the version badge');
 
 const named = { footer, hint, confirm, header, back, bag, notebook };

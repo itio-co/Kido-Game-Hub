@@ -429,7 +429,7 @@
     position: absolute;
     z-index: 6;
     left: 50%;
-    top: calc(64px + env(safe-area-inset-top));
+    top: var(--app-status-h, calc(64px + env(safe-area-inset-top)));
     transform: translateX(-50%);
     margin: 0;
     max-width: min(88%, 320px);
@@ -441,7 +441,7 @@
     font-weight: 800;
     pointer-events: none;
   }
-  .evlist, .pgrid, .note-list, .pick, .lvwrap { position: absolute; inset: 0; overflow: auto; overscroll-behavior-y: contain; padding: 78px 12px 96px; }
+  .evlist, .pgrid, .note-list, .pick, .lvwrap { position: absolute; inset: 0; overflow: auto; overscroll-behavior-y: contain; padding: var(--app-status-h, 78px) 12px 96px; }
   .evlist { background: linear-gradient(170deg, var(--surface), var(--surface)); display: flex; flex-direction: column; gap: 12px; }
   .evh, .pick p, .note-list p { text-align: center; margin: 0; }
   .evcard { position: relative; border: 0; border-radius: 16px; overflow: hidden; min-height: 150px; background: var(--surface-2); text-align: left; padding: 0; color: var(--on-image); }
@@ -495,7 +495,7 @@
     gap: 0;
     overflow: hidden;
     /* Start the scroll area below the HUD + version badge; padding here does not scroll away. */
-    padding: 96px 12px 0;
+    padding: var(--app-status-h, 96px) 12px 0;
     box-sizing: border-box;
   }
   .deduce-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior-y: contain; display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
@@ -589,7 +589,7 @@
   .dlg b { color: var(--accent); }
   .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .btns button { background: var(--chip); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: var(--fs-sm); font-weight: 700; }
-  .time-sheet { position: absolute; inset: 0; z-index: 6; background: var(--scrim); padding: 72px 14px 96px; overflow: auto; overscroll-behavior-y: contain; }
+  .time-sheet { position: absolute; inset: 0; z-index: 6; background: var(--scrim); padding: var(--app-status-h, 72px) 14px 96px; overflow: auto; overscroll-behavior-y: contain; }
   .calc { background: repeating-linear-gradient(0deg, var(--surface) 0 6px, var(--surface-2) 6px 7px); color: var(--text); border: 8px solid var(--border); border-radius: 14px; padding: 12px; }
   .calh { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, var(--border), var(--border)); color: var(--text); border-radius: 10px; padding: 8px 10px; font-weight: 800; }
   .calh small { font-weight: 500; font-size: var(--fs-sm); }

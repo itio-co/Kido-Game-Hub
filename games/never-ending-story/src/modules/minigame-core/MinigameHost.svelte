@@ -8,11 +8,12 @@
   import { streakSettled } from '../../lib/cloudSync';
   import { beginRoundGate, endRoundGate, playHeldCelebrate } from '../../lib/streakGate';
   import { defaultReady, runNextRound, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
-  import { COMPAT_KEY, HOST_KEY, STATUS_BAR_KEY, type CompatStatus, type MetroControl, type MinigameHostApi, type StatusBarApi } from './host';
+  import { COMPAT_KEY, HOST_KEY, STATUS_BAR_KEY, type CompatStatus, type MetroControl, type MinigameHostApi, type PlayMeta, type StatusBarApi } from './host';
   import { type CompatibilityProfile } from './compatibility';
   import { profileFor } from './define';
   import CompatibilityGate from './CompatibilityGate.svelte';
   import GameStatusBar from './GameStatusBar.svelte';
+  import GamePlayHeader from './GamePlayHeader.svelte';
   import MinigameSettingsSheet from './MinigameSettingsSheet.svelte';
 
   let {
@@ -46,6 +47,7 @@
   let timer = $state<string | null>(null);
   let metronome = $state<MetroControl | null>(null);
   let detail = $state<string | null>(null);
+  let playMeta = $state<PlayMeta | null>(null);
   let settingsOpen = $state(false);
   let backOverride = $state<(() => void) | null>(null);
   let titleOverride = $state<string | null>(null);
@@ -61,6 +63,7 @@
     setDetail(text) { detail = text; },
     setBack(fn) { backOverride = fn; },
     setTitle(text) { titleOverride = text; },
+    setMeta(next) { playMeta = next; },
   };
   const statusBar = parentBar ?? localBar;
   if (ownsBar) setContext(STATUS_BAR_KEY, localBar);
@@ -73,6 +76,7 @@
       parentBar.setDetail(null);
       parentBar.setBack(null);
       parentBar.setTitle(null);
+      parentBar.setMeta(null);
     };
   });
 
@@ -130,11 +134,10 @@
 <div class="mg-host" class:app-chrome={!ownsBar} data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
   {#if ownsBar}
     <GameStatusBar
-      title={titleOverride ?? label}
       onBack={() => (backOverride ?? onExit)?.()}
-      timer={timer}
       onSettings={() => (settingsOpen = true)}
     />
+    <GamePlayHeader title={titleOverride ?? label} {timer} meta={playMeta} />
   {/if}
   <div class="mg-body">
   {#if mounted}

@@ -115,7 +115,10 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   overflow: hidden;
   background: var(--surface);
   user-select: none;
-  --app-status-h: calc(48px + env(safe-area-inset-top, 0px));
+  --app-status-bar-h: 48px;
+  --app-status-gap: 12px;
+  --app-play-h: 40px;
+  --app-status-h: calc(var(--app-status-bar-h) + var(--app-status-gap) + var(--app-play-h) + var(--app-status-gap) + env(safe-area-inset-top, 0px));
 }
 
 /* Shared status bar reuses the 0.9.0 floating .hud inset (transparent, 10px sides). */
@@ -128,6 +131,20 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .phone [data-testid="game-status-bar"] > .rule {
   flex: 1 1 0;
   min-width: 4px;
+}
+
+/* Per-game header sits under the app status bar, inset like the 0.9.0 HUD. */
+.phone [data-testid="game-play-header"] {
+  position: absolute;
+  z-index: 24;
+  pointer-events: none;
+  top: calc(var(--app-status-bar-h) + var(--app-status-gap) + env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
+}
+.phone:has([data-testid="dock-shell"]) [data-testid="game-play-header"] {
+  left: calc(var(--dock-w, 0px) + 10px);
+  right: calc(var(--dock-right, 0px) + 10px);
 }
 
 .hud .offline-badge.inline {
@@ -515,7 +532,7 @@ dialog.sheet::backdrop { display: none; }
   z-index: 8;
   left: 14px;
   right: 14px;
-  top: calc(64px + env(safe-area-inset-top));
+  top: var(--app-status-h, calc(64px + env(safe-area-inset-top)));
   background: var(--hud);
   border: 2px solid var(--cyan);
   border-radius: 16px;

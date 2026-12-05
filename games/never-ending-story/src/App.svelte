@@ -15,6 +15,7 @@
   import { ItemBox } from './modules/item-box';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
+  import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
@@ -31,7 +32,7 @@
   import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -327,12 +328,14 @@
   let barDetail = $state<string | null>(null);
   let barBackOverride = $state<(() => void) | null>(null);
   let barTitleOverride = $state<string | null>(null);
+  let barMeta = $state<PlayMeta | null>(null);
   const statusBar: StatusBarApi = {
     setTimer(label) { barTimer = label; },
     setMetronome(ctrl) { barMetro = ctrl; },
     setDetail(text) { barDetail = text; },
     setBack(fn) { barBackOverride = fn; },
     setTitle(text) { barTitleOverride = text; },
+    setMeta(next) { barMeta = next; },
   };
   setContext(STATUS_BAR_KEY, statusBar);
 
@@ -682,18 +685,21 @@
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if !editing && !browsing}
     <GameStatusBar
-      title={appBarTitle}
       onBack={appBarBack}
-      timer={barTimer}
-      showHint={showAppHint}
-      hintLabel={appHintLabel}
-      onHint={onAppHint}
       onSettings={() => { void openSettings(); }}
     >
       {#snippet afterTitle()}
         <VersionBadge inline onUnlock={onVersionUnlock} />
       {/snippet}
     </GameStatusBar>
+    <GamePlayHeader
+      title={appBarTitle}
+      timer={barTimer}
+      showHint={showAppHint}
+      hintLabel={appHintLabel}
+      onHint={onAppHint}
+      meta={barMeta}
+    />
   {/if}
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
