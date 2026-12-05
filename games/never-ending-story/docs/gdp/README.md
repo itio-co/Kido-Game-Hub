@@ -12,6 +12,7 @@ A GDP is a proposal or decision about game design (like an ADR, but for design).
 ---
 id: GDP-0002
 title: ชื่อข้อเสนอ
+type: minigame              # minigame | event | episode | mode | system (optional)
 status: proposed            # proposed | accepted | rejected | implemented | superseded
 superseded_by:              # GDP-NNNN, required when status is superseded
 modules: [event-core]       # related modules

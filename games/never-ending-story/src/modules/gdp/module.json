@@ -2,8 +2,8 @@
   "id": "gdp",
   "name": "Game Design Proposals",
   "kind": "admin",
-  "version": "1.0.1",
-  "description": "Game Design Proposals (GDP-0001 …): design ideas and decisions with a status (proposed, accepted, rejected, implemented, superseded), related modules, the GDDs an accepted proposal changes, source wish ids, target version and a Thai markdown body. D1 table gdp_proposals is the source of truth; docs/gdp/*.md seed it. God admin page #/gdp behind gdp:read / gdp:write. Separate from each module's GDD.",
+  "version": "1.0.2",
+  "description": "Game Design Proposals (GDP-0001 …): design ideas and decisions with a status (proposed, accepted, rejected, implemented, superseded), related modules, a type (minigame, event, episode, mode, or system), the GDDs an accepted proposal changes, source wish ids, target version and a Thai markdown body. D1 table gdp_proposals is the source of truth; docs/gdp/*.md seed it. God admin page #/gdp behind gdp:read / gdp:write. Separate from each module's GDD.",
   "entry": "src/modules/gdp/index.ts",
   "publicEntries": [
     "src/modules/gdp/index.ts",

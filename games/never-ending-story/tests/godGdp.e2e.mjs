@@ -48,7 +48,7 @@ function mockStore() {
     }
     if (path === 'gdp' && r.method() === 'POST') {
       const id = `GDP-${String(gdps.length + 1).padStart(4, '0')}`;
-      const g = { id, title: body.title, status: 'proposed', supersededBy: null, modules: String(body.modules || '').split(/[\s,]+/).filter(Boolean), gddModules: [], sourceWishIds: String(body.sourceWishIds || '').split(/[\s,]+/).filter(Boolean), targetVersion: body.targetVersion || null, author: body.author || 'super_god', createdAt: now, updatedAt: now, updatedBy: 'password', seeded: false, body: body.body || '' };
+      const g = { id, title: body.title, status: 'proposed', type: body.type || null, supersededBy: null, modules: String(body.modules || '').split(/[\s,]+/).filter(Boolean), gddModules: [], sourceWishIds: String(body.sourceWishIds || '').split(/[\s,]+/).filter(Boolean), targetVersion: body.targetVersion || null, author: body.author || 'super_god', createdAt: now, updatedAt: now, updatedBy: 'password', seeded: false, body: body.body || '' };
       gdps.push(g);
       return json(route, { ok: true, gdp: pub(g, true) }, 201);
     }
@@ -101,6 +101,10 @@ for (const vp of VIEWPORTS) {
   await rows.first().waitFor({ timeout: 10000 });
   assert.equal(await rows.count(), SEEDS.length, `${vp.name}: all seeds listed`);
   assert.match(await rows.first().innerText(), /GDP-0009/);
+  const firstText = await rows.first().innerText();
+  assert.match(firstText, /โหมด/);
+  assert.doesNotMatch(firstText, /minigame-core|event-core|jigsaw/);
+  assert.equal(await rows.first().locator('[data-testid="gdp-type"]').innerText(), 'โหมด');
   await noHorizontalOverflow(page, `${vp.name} list`);
   await shot(page, `${vp.name}-gdp-list`);
   await page.locator('[data-testid="gdp-filter-accepted"]').click();
@@ -112,6 +116,8 @@ for (const vp of VIEWPORTS) {
   await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0001' }).click();
   await page.locator('[data-testid="gdp-detail-title"]').waitFor();
   assert.match(await page.locator('[data-testid="gdp-detail-title"]').innerText(), /คริสต์มาส/);
+  assert.equal(await page.locator('[data-testid="gdp-type"]').innerText(), 'อีเวนต์');
+  assert.match(await page.locator('[data-testid="gdp-panel"]').innerText(), /event-core/);
   assert.ok(await page.locator('[data-testid="gdp-body"] h2, [data-testid="gdp-body"] h3').count() > 3, `${vp.name}: markdown headings render`);
   assert.ok(await page.locator('[data-testid="gdp-body"] table').count() >= 1, `${vp.name}: markdown table renders`);
   assert.equal(await page.locator('[data-testid="gdp-body"] script').count(), 0);

@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.0.1 |
+| เวอร์ชัน | 1.0.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md`, `docs/gdp/README.md` |
 
@@ -21,6 +21,7 @@
 
 ## 4. กฎและ invariants
 - รหัสเป็น `GDP-NNNN` เรียงต่อจากรหัสล่าสุด ไม่ใช้ซ้ำ ไม่มีการลบ GDP
+- `type` เป็นหนึ่งใน `minigame` `event` `episode` `mode` `system` หรือว่าง ค่าอื่นตอบ 400 `bad-type`
 - สถานะมี 5 ค่า: `proposed` `accepted` `rejected` `implemented` `superseded` เปลี่ยนเป็นสถานะเดิมไม่ได้ (409)
 - `superseded` ต้องมี `superseded_by` เป็น GDP อื่นที่มีอยู่จริง และแทนที่ตัวเองไม่ได้ เปลี่ยนเป็นสถานะอื่นจะล้าง `superseded_by`
 - `gddModules` (GDD ที่จะเปลี่ยน) แสดงเป็นลิงก์ไปหน้า GDD ของโมดูลเมื่อสถานะเป็น `accepted` หรือ `implemented` สถานะอื่นแสดงเป็นป้ายจาง
@@ -48,14 +49,14 @@
 
 ## 9. UX / หน้าจอ
 - หน้า `#/gdp` ใน God admin อยู่ในกลุ่มเมนู «ออกแบบเกม» บนมือถืออยู่ในลิ้นชัก «เพิ่มเติม» ไม่เพิ่มแท็บล่าง เพราะแท็บที่ 5 จะล้นจอ 360px
-- รายการเป็นการ์ด: รหัส ป้ายสถานะ เวอร์ชันเป้าหมาย ชื่อ โมดูล และเวลาแก้ล่าสุด หัวรายการมีปุ่ม «+ GDP ใหม่» เมื่อมี `gdp:write`
-- รายละเอียด `#/gdp/GDP-0001`: ข้อมูล (ผู้เขียน โมดูล GDD ที่เปลี่ยน wish id ต้นทาง ถูกแทนที่ด้วย/แทนที่ เวลา) ฟอร์มสถานะ เนื้อหา Markdown ความเห็น และประวัติ
+- รายการเป็นการ์ด: รหัส ป้ายสถานะ เวอร์ชันเป้าหมาย ชื่อ ป้ายประเภท และเวลาแก้ล่าสุด (ไม่โชว์โมดูลที่เกี่ยวข้องในรายการ — ดูได้ในหน้ารายละเอียด) หัวรายการมีปุ่ม «+ GDP ใหม่» เมื่อมี `gdp:write`
+- รายละเอียด `#/gdp/GDP-0001`: ข้อมูล (ผู้เขียน ประเภท โมดูล GDD ที่เปลี่ยน wish id ต้นทาง ถูกแทนที่ด้วย/แทนที่ เวลา) ฟอร์มสถานะ เนื้อหา Markdown ความเห็น และประวัติ
 - `#/gdp/new` ฟอร์มสร้าง ผู้ไม่มี `gdp:write` เห็นข้อความว่าดูได้อย่างเดียว
 - ใช้ token ของธีมเท่านั้น เลย์เอาต์มือถือ 412x915 และ 360x740 ไม่ล้นแนวนอน ท้ายหน้าไม่ถูกแท็บล่างบัง (ใช้ `--god-tabs-clear` และ `scroll-padding-bottom` ของ god 2.14.2)
 
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 Migration `worker/migrations/017_gdp.sql` (Worker สร้างตารางเองด้วยเมื่อเรียกครั้งแรก)
-- `gdp_proposals`: `id`, `title`, `status`, `superseded_by`, `modules_json`, `gdd_modules_json`, `source_wish_ids_json`, `target_version`, `author`, `body`, `created_at`, `updated_at`, `created_by`, `updated_by`, `seed_rev`
+- `gdp_proposals`: `id`, `title`, `status`, `type` (minigame / event / episode / mode / system หรือว่าง), `superseded_by`, `modules_json`, `gdd_modules_json`, `source_wish_ids_json`, `target_version`, `author`, `body`, `created_at`, `updated_at`, `created_by`, `updated_by`, `seed_rev`. คอลัมน์ `type` มาจาก migration `019_gdp_type.sql` (Worker เติมคอลัมน์เองได้ถ้าฐานยังไม่มี)
 - `gdp_events`: ประวัติ `seed` / `create` / `edit` / `status` (สถานะก่อนและหลัง หมายเหตุ)
 - `gdp_comments`: `id`, `gdp_id`, `author_id`, `author_name`, `body` (ไม่เกิน 4000 ตัวอักษร), `created_at`, `deleted_at`, `deleted_by`
 
@@ -83,5 +84,6 @@ API ใต้ `/never/api/god` (ผ่านการยืนยันตัว
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.0.2 | (รอ release) | หน้ารายการแสดงป้ายประเภทแทนโมดูลที่เกี่ยวข้อง ประเภทมี `minigame` `event` `episode` `mode` `system` (ป้ายไทย: มินิเกม อีเวนต์ ตอน โหมด ระบบ) โมดูลที่เกี่ยวข้องยังอยู่ในหน้ารายละเอียด เพิ่มคอลัมน์ `type` (migration 019) และ seed GDP-0001…0009 |
 | 1.0.1 | 0.9.1 | เนื้อ seed: อัปเดต GDP-0002 (seed_rev 3) เพิ่ม GDP-0005 Lantern Shadow, GDP-0006 ผัดกับย่าด่านกลางคืน, GDP-0007 หลอดไฟกะพริบ (ยังไม่ผูกอีเวนต์) และ GDP-0008 บ้านปริศนาของปู่ และบัญชีระบบที่ได้รับ scope GDP เขียนและแสดงความเห็นได้ ผู้เขียนในประวัติเป็น `service:<ชื่อบัญชี>` ชื่อที่แสดงเป็นชื่อบัญชี |
 | 1.0.0 | 0.9.0 | โมดูลใหม่: GDP พร้อมสถานะ 5 ค่า ลิงก์ GDD ที่จะเปลี่ยน wish id ต้นทาง ความเห็น และประวัติ ตาราง D1 `gdp_proposals` `gdp_events` `gdp_comments` (migration 017) seed GDP-0001 ถึง GDP-0004 จาก `docs/gdp/` สิทธิ์ `gdp:read` `gdp:comment` `gdp:write` หน้า `#/gdp` ใน God admin |

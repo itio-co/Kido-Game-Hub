@@ -3,6 +3,7 @@
   import { t, getLocale } from '../../lib/i18n';
   import { renderMarkdown } from '../../lib/markdown';
   import { GDD_LINK_STATUSES, GDP_STATUSES, type GdpStatus } from './statuses';
+  import { GDP_TYPES } from './types';
 
   type Row = Record<string, any>;
   type Request = <T = Row>(path: string, init?: RequestInit) => Promise<T>;
@@ -32,7 +33,7 @@
   let loadErr = $state('');
   let busy = $state(false);
   /** Edit form; null when not editing. */
-  let form = $state<{ title: string; targetVersion: string; author: string; modules: string; gddModules: string; sourceWishIds: string; body: string } | null>(null);
+  let form = $state<{ title: string; targetVersion: string; author: string; type: string; modules: string; gddModules: string; sourceWishIds: string; body: string } | null>(null);
   let formErr = $state('');
   let nextStatus = $state<GdpStatus>('accepted');
   let supersededBy = $state('');
@@ -50,6 +51,7 @@
     return t(k) === k ? t('gdp.err.generic', { code }) : t(k);
   };
   const statusName = (s: string) => t(`gdp.status.${s}`);
+  const typeName = (s: string) => t(`gdp.type.${s}`);
   const joinIds = (ids: unknown) => (Array.isArray(ids) ? ids.join(', ') : '');
 
   async function loadList() {
@@ -102,6 +104,7 @@
       title: g?.title ?? '',
       targetVersion: g?.targetVersion ?? '',
       author: g?.author ?? '',
+      type: g?.type ?? '',
       modules: joinIds(g?.modules),
       gddModules: joinIds(g?.gddModules),
       sourceWishIds: joinIds(g?.sourceWishIds),
@@ -164,6 +167,12 @@
         <label>{t('gdp.field.target')}<input bind:value={form.targetVersion} placeholder={t('gdp.versionHint')} inputmode="decimal" data-testid="gdp-form-target" /></label>
         <label>{t('gdp.field.author')}<input maxlength="80" bind:value={form.author} data-testid="gdp-form-author" /></label>
       </div>
+      <label>{t('gdp.field.type')}
+        <select bind:value={form.type} data-testid="gdp-form-type">
+          <option value="">{t('gdp.type.none')}</option>
+          {#each GDP_TYPES as typ (typ)}<option value={typ}>{typeName(typ)}</option>{/each}
+        </select>
+      </label>
       <label>{t('gdp.field.modules')}<input bind:value={form.modules} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-modules" /></label>
       <label>{t('gdp.field.gddModules')}<input bind:value={form.gddModules} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-gdd" /></label>
       <label>{t('gdp.field.sourceWishIds')}<input bind:value={form.sourceWishIds} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-wishes" /></label>
@@ -196,6 +205,7 @@
       {:else}
         <dl class="meta">
           <dt>{t('gdp.field.author')}</dt><dd>{g.author || '–'}</dd>
+          <dt>{t('gdp.field.type')}</dt><dd>{#if g.type}<span class="tag ty-{g.type}" data-testid="gdp-type">{typeName(g.type)}</span>{:else}–{/if}</dd>
           <dt>{t('gdp.field.modules')}</dt><dd>{#each g.modules as m (m)}<a class="chip" href="#/modules/{encodeURIComponent(m)}">{m}</a>{:else}–{/each}</dd>
           <dt>{t('gdp.gddLinks')}</dt>
           <dd data-testid="gdp-gdd-links">
@@ -284,7 +294,10 @@
             <a class="card" href="#/gdp/{encodeURIComponent(g.id)}" data-testid="gdp-row" data-status={g.status}>
               <div class="idrow"><code class="gid">{g.id}</code>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}</div>
               <b class="ttl">{g.title}</b>
-              <small class="muted">{g.modules.join(' · ') || '–'} · {fmt(g.updatedAt)}</small>
+              <div class="foot">
+                {#if g.type}<span class="tag ty-{g.type}" data-testid="gdp-type">{typeName(g.type)}</span>{/if}
+                <small class="muted">{fmt(g.updatedAt)}</small>
+              </div>
             </a>
           </li>
         {:else}
@@ -319,6 +332,12 @@
   .st-rejected { border-color: var(--danger); color: var(--danger); }
   .st-superseded { color: var(--text-muted); }
   .ver { color: var(--text-muted); }
+  .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ty-minigame { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .ty-event { border-color: var(--coin); color: var(--coin); background: color-mix(in srgb, var(--coin) 16%, transparent); }
+  .ty-episode { border-color: color-mix(in srgb, var(--accent) 45%, var(--text-muted)); color: color-mix(in srgb, var(--accent) 45%, var(--text-muted)); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+  .ty-mode { border-color: var(--success); color: var(--success); background: color-mix(in srgb, var(--success) 16%, transparent); }
+  .ty-system { border-color: var(--text-muted); color: var(--text-muted); background: var(--surface-2); }
   .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
   .card { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: var(--surface); color: var(--text); text-decoration: none; min-width: 0; }
   .card:hover, .card:focus-visible { border-color: var(--accent); }

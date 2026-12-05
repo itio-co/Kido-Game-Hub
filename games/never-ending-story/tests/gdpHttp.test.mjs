@@ -111,6 +111,7 @@ assert.equal(r.body.gdp.updatedBy, 'super_god');
 assert.deepEqual(r.body.gdp.sourceWishIds, ['wish-abc-12345678']);
 assert.ok(!JSON.stringify(r.body).includes(IDS.super_god), 'responses never carry the player id');
 assert.equal((await post('/gdp', 'super_god', { title: 'x', targetVersion: 'next' })).body.error, 'bad-target-version');
+assert.equal((await post('/gdp', 'super_god', { title: 'x', type: 'quest' })).body.error, 'bad-type');
 assert.equal((await post('/gdp', 'super_god', { title: 'x', sourceWishIds: ['no'] })).body.error, 'bad-source-wish-ids');
 assert.equal((await call('/gdp', 'super_god', { method: 'POST', body: '{' })).status, 400);
 const stamp = r.body.gdp.updatedAt;

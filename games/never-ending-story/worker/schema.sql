@@ -757,6 +757,7 @@ CREATE TABLE IF NOT EXISTS gdp_proposals (
   id                   TEXT PRIMARY KEY,           -- GDP-0001
   title                TEXT NOT NULL,
   status               TEXT NOT NULL DEFAULT 'proposed', -- proposed | accepted | rejected | implemented | superseded
+  type                 TEXT NOT NULL DEFAULT '',   -- minigame | event | episode | mode | system (optional)
   superseded_by        TEXT,                       -- GDP id when status = superseded
   modules_json         TEXT NOT NULL DEFAULT '[]', -- related module ids
   gdd_modules_json     TEXT NOT NULL DEFAULT '[]', -- module GDDs an accepted proposal changes
