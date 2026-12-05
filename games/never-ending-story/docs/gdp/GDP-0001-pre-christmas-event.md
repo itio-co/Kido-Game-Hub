@@ -14,6 +14,8 @@ created: 2026-12-05T14:35:00+07:00
 seed_rev: 5
 uses: [GDP-0010]
 used_by: []
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/88
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0001: อีเวนต์ก่อนคริสต์มาส สู่รุ่น 1.0.0 (Pre-Christmas to 1.0)
