@@ -71,6 +71,7 @@ const OWNER: Record<string, string> = {
   connectingStar: 'connecting-star',
   lanternShadow: 'lantern-shadow',
   riverCrossing: 'river-crossing',
+  knotUntangle: 'knot-untangle',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.16.6 |
+| เวอร์ชัน | 2.16.7 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -106,6 +106,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.16.7 | 0.9.3 | เมนูแล็บมีชื่อเกม «คลายปมเชือก» (`god.lab.game.knot-untangle`) สำหรับโมดูลแล็บ `knot-untangle` จาก GDP-0016 |
 | 2.16.6 | 0.9.3 | เมนูแล็บมีชื่อเกม «ข้ามแม่น้ำ» (`god.lab.game.river-crossing`) สำหรับโมดูลแล็บ `river-crossing` จาก GDP-0003 |
 | 2.16.5 | 0.9.3 | เมนูแล็บมีชื่อเกม «เงาโคม» (`god.lab.game.lantern-shadow`) สำหรับโมดูลแล็บ `lantern-shadow` จาก GDP-0005 |
 | 2.16.4 | 0.9.3 | เมนูแล็บมีชื่อเกม «โยงดาว» (`god.lab.game.connecting-star`) สำหรับโมดูลแล็บ `connecting-star` จาก GDP-0002 |

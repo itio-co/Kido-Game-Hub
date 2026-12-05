@@ -1,7 +1,7 @@
 # ธีม (theme)
 
 โมดูลระบบธีมของเกม ไม่ผูกกับเหตุการณ์หรือมินิเกมใดเป็นพิเศษ  
-เวอร์ชันโมดูลนี้คือ **1.3.5** มากับเกมถัดไปหลัง **0.9.2**
+เวอร์ชันโมดูลนี้คือ **1.3.6** มากับเกมถัดไปหลัง **0.9.2**
 
 ## กติกา
 
@@ -89,6 +89,7 @@
 | 1.0.0 | 0.8.0 | ระบบธีมชุดแรก ค่าเริ่มต้น `console` มี `house` และ `case` เป็นโทเคน เหตุการณ์ประกาศธีมได้ ห้องของเราเลือกแล้วจำในเซฟ |
 | 1.1.0 | 0.8.1 | ชั้นโทเคนตามหน้าที่ (เช่น --surface, --text, --accent) ครบทุกธีม สีทั้งหมดอยู่ในโมดูลนี้ มินิเกมมีโทเคนเฉพาะงานศิลป์ของตัวเอง (--piano-*, --typing-*) ส่วน UI กลางใช้โทเคนร่วม มีเทสต์กันการใส่รหัสสีข้างนอกโมดูล |
 | 1.2.0 | 0.8.3 | เพิ่มโทเคน `--on-image`, `--on-image-muted`, `--on-image-scrim` สำหรับตัวอักษรบนภาพปก ทุกธีมเป็นโทนสว่าง ไม่ใช้ `--text` ทับรูป |
+| 1.3.6 | 0.9.3 | โทเคนของเกมคลายปมเชือก `--knot-board` `--knot-rope` `--knot-rope-twist` `--knot-shadow` `--knot-cross` `--knot-node` `--knot-node-ring` `--knot-pin` `--knot-hook` `--knot-ok` `--knot-ink` `--knot-ink-muted` ครบทั้ง 4 ธีม |
 | 1.3.5 | 0.9.3 | โทเคนของเกมข้ามแม่น้ำ `--river-sky` `--river-bank` `--river-bank-2` `--river-water` `--river-water-2` `--river-boat` `--river-boat-ink` `--river-slot` `--river-warn` `--river-ink` `--river-ink-muted` ครบทั้ง 4 ธีม |
 | 1.3.4 | 0.9.3 | โทเคนของเกมเงาโคม `--lshadow-wall` `--lshadow-wall-2` `--lshadow-spot` `--lshadow-glow` `--lshadow-ghost` `--lshadow-plate` `--lshadow-plate-on` `--lshadow-wood` `--lshadow-ink` `--lshadow-ink-muted` ครบทั้ง 4 ธีม |
 | 1.3.3 | 0.9.3 | โทเคนของเกมโยงดาว `--cstar-sky` `--cstar-sky-2` `--cstar-dot` `--cstar-line` `--cstar-glow` `--cstar-guide` `--cstar-ink` `--cstar-ink-muted` ครบทุกธีม (ท้องฟ้ากลางคืนเข้มทุกธีม เพราะเป็นฉากกลางคืน) |
