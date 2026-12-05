@@ -17,9 +17,9 @@ function ok(c: boolean, msg: string): void {
   if (!c) throw new Error(msg);
 }
 
-const VERSION = /^\d+\.\d+\.\d+$/;
+const VERSION = /^\d+\.\d+\.\d+(?:\.\d+)?$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const URL = /^https:\/\/github\.com\/itio-co\/Kido-Game-Hub\/releases\/tag\/nes-v\d+\.\d+\.\d+$/;
+const URL = /^https:\/\/github\.com\/itio-co\/Kido-Game-Hub\/releases\/tag\/nes-v\d+\.\d+\.\d+(?:\.\d+)?$/;
 
 test('catalog entries have the required fields and official URLs', () => {
   const releases = listReleases();

@@ -1,7 +1,7 @@
 {
   "name": "never-ending-story-game",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.9.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

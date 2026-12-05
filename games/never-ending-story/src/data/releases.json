@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.9.1.1",
+      "date": "2026-12-05",
+      "title": {
+        "en": "Connect stays online when /me returns 401, and God sign-in starts LINE login",
+        "th": "เชื่อมต่อไม่ออฟไลน์เมื่อ /me ได้ 401 และปุ่มเข้าด้วยบัญชีในหน้า God เปิดล็อกอิน LINE"
+      },
+      "body": {
+        "en": "A 401 from the player or God /me endpoints no longer marks Connect as offline. Offline is reserved for a failed health probe. When you are not signed in, Connect shows that the account is not linked and the LINE button stays available. On the God login page, the account button is always shown and starts LINE login. After you return, a mapped God or super_god player enters the admin UI; a linked player without admin access sees the existing permission message.",
+        "th": "ถ้า /me ของผู้เล่นหรือของ God ได้ 401 หน้าเชื่อมต่อจะไม่ขึ้นว่าออฟไลน์อีกต่อไป ออฟไลน์ใช้เฉพาะเมื่อเช็ก health ไม่ผ่าน ถ้ายังไม่ได้ล็อกอินจะขึ้นว่ายังไม่ได้เชื่อม และปุ่ม LINE กดได้ ในหน้าล็อกอิน God ปุ่มเข้าด้วยบัญชีขึ้นตลอดและเปิดล็อกอิน LINE หลังล็อกอิน บัญชีที่แมปเป็น God หรือ super_god จะเข้าหน้าแอดมินได้ ส่วนบัญชีที่เชื่อมแล้วแต่ยังไม่มีสิทธิ์แอดมินจะเห็นข้อความไม่มีสิทธิ์แบบเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.9.1.1"
+    },
+    {
       "version": "0.9.1",
       "date": "2026-12-05",
       "title": {
