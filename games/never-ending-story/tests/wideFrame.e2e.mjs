@@ -11,14 +11,16 @@ const SHOTS = process.env.SHOTS ?? '';
 const CHROME = process.env.CHROME || undefined;
 const RATIO = 720 / 1280;
 // [viewport w, h, expected frame width]
+const expectedW = (w, h) => Math.min(w, Math.round(h * RATIO));
 const CASES = [
-  [1920, 1080, Math.round(1080 * RATIO)],
-  [2560, 1440, Math.round(1440 * RATIO)],
-  [1280, 800, 480],
-  [768, 1024, Math.round(1024 * RATIO)],
-  [390, 844, 390],
-  [844, 390, 480],
-];
+  [1920, 1080],
+  [2560, 1440],
+  [1366, 768],
+  [1280, 800],
+  [768, 1024],
+  [390, 844],
+  [844, 390],
+].map(([w, h]) => [w, h, expectedW(w, h)]);
 
 function save(screen, context) {
   return JSON.stringify({
@@ -63,6 +65,17 @@ for (const [w, h, expectW] of CASES) {
     assert.ok(Math.abs(phone.w - expectW) <= 1, `${w}x${h} frame width ${phone.w} ~ ${expectW}`);
     assert.ok(Math.abs(phone.h - h) <= 1, `${w}x${h} frame is full height`);
     assert.ok(Math.abs(phone.x - (w - phone.w) / 2) <= 1, `${w}x${h} frame is centered`);
+    const overflow = await page.evaluate(() => {
+      const pr = document.querySelector('.phone').getBoundingClientRect();
+      const sel = '.hud-icon, .theme-chip, .join-chip, .streak-chip, .flow-sub, .back, [data-testid="minigame-win-dialog"], [data-testid="game-status-bar"], [data-testid="hud-settings"]';
+      return [...document.querySelectorAll(sel)].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return [];
+        const o = r.left < pr.left - 1 || r.right > pr.right + 1 || r.top < pr.top - 1 || r.bottom > pr.bottom + 1;
+        return o ? [`${el.className || el.getAttribute('data-testid')} ${Math.round(r.width)}x${Math.round(r.height)}`] : [];
+      });
+    });
+    assert.deepEqual(overflow, [], `${w}x${h} HUD/dialog stay inside the frame`);
     const art = await box(page, '.room-art');
     if (phone.w / phone.h >= RATIO - 0.005) assert.ok(Math.abs(art.h - phone.h) <= 1, `${w}x${h} art is full height (no bands)`);
     if (Math.abs(phone.w / phone.h - RATIO) < 0.005) assert.ok(Math.abs(art.w - phone.w) <= 1, `${w}x${h} art fills the frame width`);

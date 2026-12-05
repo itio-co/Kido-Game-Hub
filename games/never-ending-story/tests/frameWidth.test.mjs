@@ -15,13 +15,14 @@ assert.equal(w, Number(read('src/lib/roomFit.ts').match(/ART_W = (\d+)/)?.[1]), 
 assert.equal(h, Number(read('src/lib/roomFit.ts').match(/ART_H = (\d+)/)?.[1]), 'frame art height matches roomFit');
 assert.equal(w, Number(read('src/modules/dock/layout.ts').match(/PORTRAIT_ART_W = (\d+)/)?.[1]), 'frame art width matches dock');
 assert.equal(h, Number(read('src/modules/dock/layout.ts').match(/PORTRAIT_ART_H = (\d+)/)?.[1]), 'frame art height matches dock');
-assert.match(css, /--frame-min-w:\s*480px;/, 'short and landscape screens keep the 0.9.1 width');
+assert.doesNotMatch(css, /--frame-min-w/, 'no minimum frame width: short screens follow the ratio');
 
 const phone = css.match(/^\.phone\s*\{[^}]*\}/m)?.[0] ?? '';
 assert.doesNotMatch(phone, /width:\s*min\(100vw,\s*480px\)/, 'no fixed 480px cap on .phone');
+assert.doesNotMatch(phone, /frame-min-w/, 'no width floor on .phone');
 for (const unit of ['vh', 'svh', 'dvh']) {
   assert.ok(
-    phone.includes(`width: min(100vw, max(var(--frame-min-w), calc(100${unit} * var(--frame-art-w) / var(--frame-art-h))));`),
+    phone.includes(`width: min(100vw, calc(100${unit} * var(--frame-art-w) / var(--frame-art-h)));`),
     `.phone width uses 100${unit} ratio`,
   );
 }

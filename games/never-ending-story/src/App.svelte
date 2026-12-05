@@ -1146,8 +1146,8 @@
     z-index: 5;
     right: 12px;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
-    height: 64px;
-    min-width: 64px;
+    height: clamp(44px, 18cqi, 64px);
+    min-width: clamp(44px, 18cqi, 64px);
     padding: 0 16px 0 12px;
     border-radius: 32px;
     border: 3px solid var(--cyan);
@@ -1163,7 +1163,7 @@
     right: 12px;
     left: auto;
     z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 64px + 12px);
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
   }
   .room-bag .coin-dot {
     position: absolute;

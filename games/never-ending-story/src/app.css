@@ -64,7 +64,6 @@
   /* Design art is 720×1280 (src/lib/roomFit.ts, dock/layout.ts); the .phone frame follows this ratio. */
   --frame-art-w: 720;
   --frame-art-h: 1280;
-  --frame-min-w: 480px;
   --hud-btn-bottom: 14px;
   --hud-btn-size: 64px;
   --hud-msg-gap: 16px;
@@ -109,11 +108,11 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 .phone {
   position: relative;
-  /* Full-height frame; width follows the 720×1280 art ratio, never wider than the screen and never
-     narrower than --frame-min-w (keeps phones and short landscape screens at the 0.9.1 width). */
-  width: min(100vw, max(var(--frame-min-w), calc(100vh * var(--frame-art-w) / var(--frame-art-h))));
-  width: min(100vw, max(var(--frame-min-w), calc(100svh * var(--frame-art-w) / var(--frame-art-h))));
-  width: min(100vw, max(var(--frame-min-w), calc(100dvh * var(--frame-art-w) / var(--frame-art-h))));
+  container-type: inline-size;
+  /* Full-height frame; width follows the 720×1280 art ratio and never exceeds the viewport. */
+  width: min(100vw, calc(100vh * var(--frame-art-w) / var(--frame-art-h)));
+  width: min(100vw, calc(100svh * var(--frame-art-w) / var(--frame-art-h)));
+  width: min(100vw, calc(100dvh * var(--frame-art-w) / var(--frame-art-h)));
   height: 100%;
   height: 100svh;
   height: 100dvh;
@@ -428,8 +427,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 }
 .back {
   left: 12px;
-  width: 64px;
-  height: 64px;
+  width: clamp(44px, 18cqi, 64px);
+  height: clamp(44px, 18cqi, 64px);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -443,8 +442,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   font-weight: 700;
 }
 .hud-icon {
-  width: 64px;
-  height: 64px;
+  width: clamp(44px, 18cqi, 64px);
+  height: clamp(44px, 18cqi, 64px);
   min-width: 44px;
   min-height: 44px;
   border-radius: 50%;
