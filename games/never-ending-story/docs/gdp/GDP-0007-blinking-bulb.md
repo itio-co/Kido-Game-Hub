@@ -14,6 +14,9 @@ created: 2026-12-05T15:42:00+07:00
 seed_rev: 3
 uses: []
 used_by: [GDP-0008]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/94
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
+kido_impl: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205154200_nes-090-gdp-0007-bulb
 ---
 
 # GDP-0007: หลอดไฟกะพริบ (Blinking Bulbs)
