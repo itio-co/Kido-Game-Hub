@@ -1,4 +1,4 @@
-// Shared minigame status bar: one row, no overlaps, offline + settings on the bar.
+// Shared status bar: 0.9.0 translucent HUD, one row, version at the far right, no overlaps.
 //   BASE=http://127.0.0.1:4192/ CHROME=/usr/bin/google-chrome-stable node tests/statusBar.e2e.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -46,21 +46,27 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
   await offline.waitFor({ timeout: 10000 });
   const gear = page.getByTestId('hud-settings');
   const back = page.getByTestId('game-status-back');
+  const version = page.getByTestId('version-badge');
   const boxes = {};
-  for (const [name, loc] of [['bar', bar], ['timer', page.getByTestId('game-status-timer')], ['offline', offline], ['gear', gear], ['back', back]]) {
+  for (const [name, loc] of [['bar', bar], ['timer', page.getByTestId('game-status-timer')], ['offline', offline], ['gear', gear], ['back', back], ['version', version]]) {
     const box = await loc.boundingBox();
     assert.ok(box, `${name} visible at ${viewport.width}`);
     boxes[name] = box;
   }
-  assert.ok(!overlaps(boxes.offline, boxes.timer), `offline overlaps timer at ${viewport.width}`);
-  assert.ok(!overlaps(boxes.offline, boxes.gear), `offline overlaps gear at ${viewport.width}`);
-  assert.ok(!overlaps(boxes.timer, boxes.gear), `timer overlaps gear at ${viewport.width}`);
-  assert.ok(!overlaps(boxes.back, boxes.timer), `back overlaps timer at ${viewport.width}`);
+  const names = ['timer', 'offline', 'gear', 'back', 'version'];
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      assert.ok(!overlaps(boxes[names[i]], boxes[names[j]]), `${names[i]} overlaps ${names[j]} at ${viewport.width}`);
+    }
+  }
   const barBox = boxes.bar;
-  for (const name of ['timer', 'offline', 'gear', 'back']) {
+  for (const name of names) {
     const b = boxes[name];
     assert.ok(b.y + 1 >= barBox.y && b.y + b.height <= barBox.y + barBox.height + 4, `${name} stays in the bar at ${viewport.width}`);
   }
+  assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `version sits to the right of the gear at ${viewport.width}`);
+  const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+  assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `bar background is transparent (got ${bg}) at ${viewport.width}`);
   assert.equal(await page.getByTestId('rhythm-metronome').count(), 0, 'metronome is not on the header');
   await gear.click();
   await page.getByTestId('minigame-settings').waitFor();
@@ -139,6 +145,9 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
       const b = boxes[name];
       assert.ok(b.y + 1 >= barBox.y && b.y + b.height <= barBox.y + barBox.height + 4, `${screen.id}: ${name} stays in the bar at ${viewport.width}`);
     }
+    assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `${screen.id}: version sits to the right of the gear at ${viewport.width}`);
+    const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `${screen.id}: bar background is transparent (got ${bg}) at ${viewport.width}`);
     await gear.click();
     await page.getByTestId('minigame-settings').waitFor();
     await page.getByTestId('minigame-sound').waitFor();

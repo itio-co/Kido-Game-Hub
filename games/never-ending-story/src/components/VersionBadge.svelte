@@ -24,8 +24,8 @@
 </button>
 
 <style>
-  /* Sit in the HUD band, just to the right of the hint button (10px + 40px + 8px),
-     so it stays visible but does not cover level-map nodes or the offline icon. */
+  /* Default (absolute) sits in the old HUD band. Inline sits at the far right of
+     the shared status bar, after the settings gear, and keeps the 8-tap unlock. */
   .ver {
     position: absolute;
     z-index: 40;
@@ -63,5 +63,6 @@
     bottom: auto;
     height: 28px;
     flex: none;
+    pointer-events: auto;
   }
 </style>
