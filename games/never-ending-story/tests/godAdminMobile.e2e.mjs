@@ -1,5 +1,5 @@
 // God admin on a phone: pull-to-refresh allowed, compact bottom tabs stay on screen,
-// and the end of a module GDD is not hidden behind the tab bar.
+// the end of a module GDD is not hidden behind the tab bar, and the menu has a back-to-game link.
 // Not in `npm test` (needs a browser). Example:
 //   BASE=http://127.0.0.1:4188/ CHROME=/usr/bin/google-chrome-stable SHOTS=/tmp/god-admin-shots node tests/godAdminMobile.e2e.mjs
 import assert from 'node:assert/strict';
@@ -158,7 +158,16 @@ for (const vp of VIEWPORTS) {
 
   summary[vp.name] = { navHeight: metrics.navHeight, lastBottom: metrics.lastBottom, navTop: metrics.navTop, tabs: metrics.items.map((i) => i.text) };
   console.log(`ok ${vp.name}: nav ${metrics.navHeight.toFixed(1)}px, last GDD ${metrics.lastBottom.toFixed(1)} <= nav ${metrics.navTop.toFixed(1)}, tabs=${metrics.items.map((i) => i.text).join(' | ')}`);
+  await page.locator('[data-testid="god-tab-more"]').click();
+  const play = page.locator('[data-testid="god-back-to-game"]');
+  await play.waitFor({ timeout: 5000 });
+  await play.scrollIntoViewIfNeeded();
+  const href = await play.getAttribute('href');
+  assert.equal(href, '/never/', `${vp.name}: back-to-game href is the game base path, got ${href}`);
+  assert.match(await play.innerText(), /กลับไปเล่นเกม/, `${vp.name}: back-to-game label`);
   if (SHOTS) {
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: join(SHOTS, `after-${vp.name}-drawer-back.png`), type: 'png', fullPage: false });
     await page.evaluate(() => (document.scrollingElement || document.documentElement).scrollTo(0, 0));
     await page.waitForTimeout(150);
     await page.screenshot({ path: join(SHOTS, `after-${vp.name}-gdd-top.png`), type: 'png', fullPage: false });

@@ -4,12 +4,12 @@
       "version": "0.8.8",
       "date": "2026-12-05",
       "title": {
-        "en": "Admin pull-to-refresh, a compact nav, and a complete GDD page",
-        "th": "ดึงรีเฟรชหน้าแอดมินได้ เมนูล่างกะทัดรัด และหน้า GDD แสดงครบ"
+        "en": "Admin pull-to-refresh, a compact nav, and a way back to the game",
+        "th": "ดึงรีเฟรชหน้าแอดมินได้ เมนูล่างกะทัดรัด และมีทางกลับไปเล่นเกม"
       },
       "body": {
-        "en": "On the GOD admin page, pull-to-refresh works again in the mobile browser. The bottom tabs are compact and stay on screen, and the end of a module GDD is no longer hidden behind the tab bar.",
-        "th": "หน้าแอดมิน GOD ดึงลงรีเฟรชของเบราว์เซอร์มือถือใช้ได้แล้ว แท็บล่างกะทัดรัดอยู่ในจอ และท้ายหน้า GDD ของโมดูลไม่ถูกแถบเมนูบัง"
+        "en": "On the GOD admin page, pull-to-refresh works again in the mobile browser. The bottom tabs are compact and stay on screen, and the end of a module GDD is no longer hidden behind the tab bar The admin menu also has a Back to the game link that opens the game at this space’s base path.",
+        "th": "หน้าแอดมิน GOD ดึงลงรีเฟรชของเบราว์เซอร์มือถือใช้ได้แล้ว แท็บล่างกะทัดรัดอยู่ในจอ และท้ายหน้า GDD ของโมดูลไม่ถูกแถบเมนูบัง เมนูแอดมินมีลิงก์กลับไปเล่นเกม เปิดหน้าเกมตามที่อยู่ของ space นั้น"
       },
       "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.8.8"
     },

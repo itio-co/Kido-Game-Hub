@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
-  import { appStorage } from '../../lib/deployment';
+  import { appBase, appStorage } from '../../lib/deployment';
   import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, preferPasswordSession, short } from './api';
   import { type Role } from '../../lib/roles';
   import { readStayOut, sessionRead, sessionRemove, sessionWrite, writeStayOut } from '../../lib/godStayOut';
@@ -356,6 +356,7 @@
     {/each}
   </nav>
   <div class="foot">
+    <a class="play" href={appBase() + '/'} data-testid="god-back-to-game">{t('god.backToGame')}</a>
     <button type="button" class="logout" data-testid="god-logout" onclick={logout}>{t('god.logout')}</button>
     <small class="ver">Never Ending Story · v{version}</small>
   </div>
@@ -769,7 +770,8 @@
   .nav-item .ic { width: 22px; text-align: center; }
   .nav-item.on { background: var(--chip); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
   .nav-item .count { margin-left: auto; background: var(--danger); }
-  .foot { margin-top: auto; padding: 12px 14px 18px; border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent); display: grid; gap: 8px; }
+  .foot { margin-top: auto; position: sticky; bottom: 0; padding: 12px 14px 18px; border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent); display: grid; gap: 8px; background: var(--surface-2); }
+  .foot .play { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--chip); color: var(--accent); text-decoration: none; font-weight: 700; }
   .foot .logout { background: transparent; }
   .ver { color: var(--text-muted); text-align: center; font-size: 12px; }
   @media (min-width: 900px) {

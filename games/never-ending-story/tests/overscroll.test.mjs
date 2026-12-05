@@ -54,6 +54,13 @@ assert.doesNotMatch(gdd, /ไม่แก้ kido-auth \|\s*\n\s*\n\| 2\.6\.0/, 
 
 console.log('ok overscroll: god GDD wraps and stays complete');
 
+const play = read('src/modules/god/God.svelte');
+assert.match(play, /data-testid="god-back-to-game"/, 'admin nav has a back-to-game control');
+assert.match(play, /appBase\(\) \+ '\/'/, 'back-to-game uses appBase()');
+assert.match(read('src/modules/god/locales/th.json'), /"god\.backToGame": "กลับไปเล่นเกม"/, 'Thai back-to-game label');
+assert.match(read('src/modules/god/locales/en.json'), /"god\.backToGame": "Back to the game"/, 'English back-to-game label');
+console.log('ok overscroll: admin back-to-game link respects APP_BASE');
+
 const godFloat = read('src/modules/god-mode/GodFloat.svelte');
 assert.match(godFloat, /class="bubble"[\s\S]*touch-action:\s*none/, 'GOD bubble disables browser pan');
 assert.match(godFloat, /data-no-pull/, 'GOD bubble is excluded from the built-in pull-to-refresh');
