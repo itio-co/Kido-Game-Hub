@@ -14,6 +14,8 @@ created: 2026-12-05T16:45:00+07:00
 seed_rev: 28
 uses: [GDP-0002, GDP-0003, GDP-0005, GDP-0006, GDP-0013, GDP-0014, GDP-0016]
 used_by: [GDP-0001]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/97
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0010: ลิ้นชักหมายเลข 7 (The Seventh Drawer)
