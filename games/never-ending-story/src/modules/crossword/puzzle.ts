@@ -68,7 +68,7 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     decoys: ['ส', 'ล'],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'ดาว', clueTh: 'สิ่งที่เห็นเป็นจุดส่องแสงบนท้องฟ้ายามค่ำคืน', clueEn: 'A point of light in the night sky' },
-      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาง', clueTh: 'ทำให้สิ่งของอยู่บนโต๊ะ เช่น “___ หนังสือบนโต๊ะ”', clueEn: 'To put something down, as in “___ the book on the table”' },
+      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาง', clueTh: 'เอาของลงพักไว้ เช่น “___ หนังสือบนโต๊ะ”', clueEn: 'To put something down, as in “___ the book on the table”' },
       { num: 3, dir: 'across', row: 2, col: 2, answer: 'งาม', clueTh: 'อีกคำหนึ่งที่หมายถึง “สวย”', clueEn: 'Another word for “beautiful”' },
     ],
   },
@@ -79,8 +79,8 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     decoys: ['ว', 'ป'],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
-      { num: 2, dir: 'down', row: 0, col: 2, answer: 'นาม', clueTh: 'คำที่เรียกชื่อคนหรือสิ่งของ', clueEn: 'A name' },
-      { num: 3, dir: 'across', row: 2, col: 2, answer: 'มาด', clueTh: 'ท่วงทีหรือท่าทาง', clueEn: 'Manner or bearing' },
+      { num: 2, dir: 'down', row: 0, col: 2, answer: 'นาม', clueTh: 'ชื่อของคนหรือสิ่งของ', clueEn: 'A name' },
+      { num: 3, dir: 'across', row: 2, col: 2, answer: 'มาด', clueTh: 'ท่าทางหรือบุคลิก เช่น มาดมั่น', clueEn: 'Manner or bearing' },
     ],
   },
   {
@@ -91,7 +91,7 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     words: [
       { num: 1, dir: 'down', row: 0, col: 0, answer: 'ปลา', clueTh: 'สัตว์น้ำมีครีบและเกล็ด', clueEn: 'A fish' },
       { num: 2, dir: 'across', row: 0, col: 2, answer: 'ดาว', clueTh: 'สิ่งที่เห็นเป็นจุดส่องแสงบนท้องฟ้ายามค่ำคืน', clueEn: 'A point of light in the night sky' },
-      { num: 3, dir: 'down', row: 0, col: 4, answer: 'วาน', clueTh: 'ขอให้ใครช่วยทำสิ่งหนึ่ง', clueEn: 'To ask someone to do something' },
+      { num: 3, dir: 'down', row: 0, col: 4, answer: 'วาน', clueTh: 'ขอให้คนอื่นช่วยทำ เช่น “___ ให้หน่อย”', clueEn: 'To ask someone to help, as in “___ ให้หน่อย”' },
       { num: 4, dir: 'across', row: 1, col: 0, answer: 'ลาบ', clueTh: 'อาหารอีสานจากเนื้อสับ', clueEn: 'A minced-meat Isan dish' },
       { num: 5, dir: 'across', row: 2, col: 2, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
     ],
@@ -104,9 +104,9 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'คาบ', clueTh: 'ช่วงเวลาเรียนหนึ่งช่วง', clueEn: 'A class period' },
       { num: 2, dir: 'down', row: 0, col: 2, answer: 'บาน', clueTh: 'ดอกไม้ที่แย้ม หรือเปิดกว้าง', clueEn: 'A flower in bloom, or to open wide' },
-      { num: 3, dir: 'down', row: 0, col: 4, answer: 'สาว', clueTh: 'ผู้หญิงวัยหนุ่ม', clueEn: 'A young woman' },
+      { num: 3, dir: 'down', row: 0, col: 4, answer: 'สาว', clueTh: 'หญิงวัยรุ่น เช่น ลูก___', clueEn: 'A young woman, as in “ลูก___”' },
       { num: 4, dir: 'across', row: 2, col: 0, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
-      { num: 5, dir: 'down', row: 2, col: 0, answer: 'จาก', clueTh: 'คำที่บอกแหล่งที่มา เช่น “มา ___ บ้าน”', clueEn: 'From, as in “come ___ home”' },
+      { num: 5, dir: 'down', row: 2, col: 0, answer: 'จาก', clueTh: 'บอกที่มา เช่น “มา ___ บ้าน”', clueEn: 'From, as in “come ___ home”' },
     ],
   },
   {
@@ -116,12 +116,12 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     decoys: [],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'ดาว', clueTh: 'สิ่งที่เห็นเป็นจุดส่องแสงบนท้องฟ้ายามค่ำคืน', clueEn: 'A point of light in the night sky' },
-      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้ใครช่วยทำสิ่งหนึ่ง', clueEn: 'To ask someone to do something' },
+      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้คนอื่นช่วยทำ เช่น “___ ให้หน่อย”', clueEn: 'To ask someone to help, as in “___ ให้หน่อย”' },
       { num: 3, dir: 'down', row: 0, col: 4, answer: 'ปลา', clueTh: 'สัตว์น้ำมีครีบและเกล็ด', clueEn: 'A fish' },
       { num: 4, dir: 'down', row: 0, col: 5, answer: 'ลาบ', clueTh: 'อาหารอีสานจากเนื้อสับ', clueEn: 'A minced-meat Isan dish' },
       { num: 5, dir: 'across', row: 2, col: 0, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
-      { num: 6, dir: 'across', row: 3, col: 3, answer: 'มาด', clueTh: 'ท่วงทีหรือท่าทาง', clueEn: 'Manner or bearing' },
-      { num: 7, dir: 'across', row: 4, col: 0, answer: 'สาว', clueTh: 'ผู้หญิงวัยหนุ่ม', clueEn: 'A young woman' },
+      { num: 6, dir: 'across', row: 3, col: 3, answer: 'มาด', clueTh: 'ท่าทางหรือบุคลิก เช่น มาดมั่น', clueEn: 'Manner or bearing' },
+      { num: 7, dir: 'across', row: 4, col: 0, answer: 'สาว', clueTh: 'หญิงวัยรุ่น เช่น ลูก___', clueEn: 'A young woman, as in “ลูก___”' },
     ],
   },
   {
@@ -130,12 +130,12 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     rows: ['สาว#ปล', '##า#ลา', 'จาน#าบ', '###มาด', 'คาบ###'],
     decoys: [],
     words: [
-      { num: 1, dir: 'across', row: 0, col: 0, answer: 'สาว', clueTh: 'ผู้หญิงวัยหนุ่ม', clueEn: 'A young woman' },
-      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้ใครช่วยทำสิ่งหนึ่ง', clueEn: 'To ask someone to do something' },
+      { num: 1, dir: 'across', row: 0, col: 0, answer: 'สาว', clueTh: 'หญิงวัยรุ่น เช่น ลูก___', clueEn: 'A young woman, as in “ลูก___”' },
+      { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้คนอื่นช่วยทำ เช่น “___ ให้หน่อย”', clueEn: 'To ask someone to help, as in “___ ให้หน่อย”' },
       { num: 3, dir: 'down', row: 0, col: 4, answer: 'ปลา', clueTh: 'สัตว์น้ำมีครีบและเกล็ด', clueEn: 'A fish' },
       { num: 4, dir: 'down', row: 0, col: 5, answer: 'ลาบ', clueTh: 'อาหารอีสานจากเนื้อสับ', clueEn: 'A minced-meat Isan dish' },
       { num: 5, dir: 'across', row: 2, col: 0, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
-      { num: 6, dir: 'across', row: 3, col: 3, answer: 'มาด', clueTh: 'ท่วงทีหรือท่าทาง', clueEn: 'Manner or bearing' },
+      { num: 6, dir: 'across', row: 3, col: 3, answer: 'มาด', clueTh: 'ท่าทางหรือบุคลิก เช่น มาดมั่น', clueEn: 'Manner or bearing' },
       { num: 7, dir: 'across', row: 4, col: 0, answer: 'คาบ', clueTh: 'ช่วงเวลาเรียนหนึ่งช่วง', clueEn: 'A class period' },
     ],
   },

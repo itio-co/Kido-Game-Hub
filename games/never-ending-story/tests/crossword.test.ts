@@ -117,6 +117,7 @@ test('authored clues have no baked-in solved or active marks', () => {
   for (const puzzle of CROSS_PUZZLES) {
     for (const word of puzzle.words) {
       ok(!/[✓←]/.test(word.clueTh + word.clueEn), `${puzzle.id} ${word.num} has no stray mark`);
+      ok(!word.clueTh.includes('วัยหนุ่ม'), `${puzzle.id} ${word.num} has no gendered-age slip`);
     }
   }
 });
