@@ -7,7 +7,7 @@ export const rhythmGame = defineMinigame({
   modes: ['practice', 'challenge'],
 });
 export { default as RhythmGame } from './RhythmGame.svelte';
-export { DEFAULT_PARAMS, type Judgement, type RhythmPack, type RhythmParams, type StageProps } from './types';
+export { DEFAULT_PARAMS, type Judgement, type RhythmPack, type RhythmParams, type RhythmStory, type RhythmStoryResult, type StageProps } from './types';
 export { rhythmRuleset, RHYTHM_RULESETS, RHYTHM_VERSION, type RhythmRuleset, type RhythmScoring } from './ruleset';
 export { buildChart, chartId, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty } from './chart';
 export { applyPackBest, bestFor, clearRun, defaultRun, parsePackBests, readRun, recordBest, starsFor, writeRun, type RhythmBests, type RhythmRun } from './store';

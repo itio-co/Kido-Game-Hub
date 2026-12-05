@@ -1,0 +1,23 @@
+{
+  "stirfryGrandma.again": "ผัดอีกรอบ",
+  "stirfryGrandma.chart": "ชาร์ตเนื้อเรื่อง #{seed}",
+  "stirfryGrandma.close": "ปิด",
+  "stirfryGrandma.diff.easy": "ง่าย",
+  "stirfryGrandma.diff.hard": "ยาก",
+  "stirfryGrandma.diff.normal": "ปกติ",
+  "stirfryGrandma.diffLabel": "ระดับความยาก",
+  "stirfryGrandma.grandma": "ย่ามะลิ",
+  "stirfryGrandma.labMeta": "ผลล่าสุด: {theme} · {won} · {diff} · #{seed}",
+  "stirfryGrandma.later": "ไว้ทีหลัง",
+  "stirfryGrandma.resultLine": "ได้ {stars} ดาว · {score} คะแนน",
+  "stirfryGrandma.retry": "ลองอีกครั้ง",
+  "stirfryGrandma.theme.lab.accept": "ผัดกับย่า",
+  "stirfryGrandma.theme.lab.cardTitle": "การ์ดสูตรของย่า",
+  "stirfryGrandma.theme.lab.invite1": "หลานจ๋า หิวหรือยัง มาผัดผักกับย่าหน่อยไหม",
+  "stirfryGrandma.theme.lab.invite2": "ย่าเคาะจังหวะ หลานผัดตามนะ พอได้ที่ย่าจะใส่เครื่องให้",
+  "stirfryGrandma.theme.lab.lose": "ยังไม่ทันสุกเลยจ้ะ ไม่เป็นไร ลองผัดใหม่กับย่านะ",
+  "stirfryGrandma.theme.lab.reveal": "ผัดผักบุ้งไฟแดงสูตรย่ามะลิ",
+  "stirfryGrandma.theme.lab.rim": "ย่าเคาะขอบกระทะ ก๊อก ก๊อก…",
+  "stirfryGrandma.theme.lab.win": "หอมเชียว ย่ามีอะไรให้ดู",
+  "stirfryGrandma.title": "ผัดกับย่า (แล็บ)"
+}

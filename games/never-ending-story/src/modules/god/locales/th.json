@@ -525,5 +525,6 @@
   "god.float.lab": "แล็บ",
   "god.lab.title": "เกมทดลอง (แล็บ)",
   "god.lab.note": "เห็นเฉพาะ GOD ผู้เล่นทั่วไปไม่เห็นและไม่โหลดไฟล์ของเกมเหล่านี้",
-  "god.lab.failed": "เปิดเกมทดลองไม่ได้"
+  "god.lab.failed": "เปิดเกมทดลองไม่ได้",
+  "god.lab.game.stirfry-grandma": "ผัดกับย่า"
 }

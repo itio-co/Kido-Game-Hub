@@ -13,7 +13,7 @@ for (const m of readManifests()) assert.deepEqual(tagErrors(m), [], `${m.id} tag
 const reg = buildRegistry();
 for (const m of reg.modules) assert.equal(typeof m.tags, 'object', `${m.id} has tags in the registry`);
 const labs = reg.modules.filter((m) => m.tags.isLab === true).map((m) => m.id);
-assert.deepEqual(labs, [], 'lab modules come from tags.isLab');
+assert.deepEqual(labs, ['stirfry-grandma'], 'lab modules come from tags.isLab');
 assert.deepEqual(reg.modules.find((m) => m.id === 'crossword').tags, {}, 'default {}');
 
 assert.equal(precacheIncludes('index-abc.js'), true);

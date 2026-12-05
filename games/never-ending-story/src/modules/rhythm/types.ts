@@ -48,3 +48,23 @@ export type RhythmPack = {
     onFinish?: (score: number, progress: number) => void;
   };
 };
+
+/**
+ * Story mode (optional): a host such as a lab or event stage owns the chart and the result screen.
+ * The engine starts at once on `difficulty` + `seed`, skips its menu, links, online submit and win dialog,
+ * and reports the finished run through `onResult`. Without it the engine behaves exactly as before.
+ */
+export type RhythmStory = {
+  difficulty: 'easy' | 'normal' | 'hard';
+  seed: number;
+  onResult: (result: RhythmStoryResult) => void;
+};
+
+export type RhythmStoryResult = {
+  difficulty: 'easy' | 'normal' | 'hard';
+  seed: number;
+  score: number;
+  stars: 1 | 2 | 3;
+  progress: number;
+  endReason: 'done' | 'time';
+};

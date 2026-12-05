@@ -2,8 +2,8 @@
   "id": "rhythm",
   "name": "Rhythm tap (mechanism)",
   "kind": "engine",
-  "version": "1.3.1",
-  "description": "White-label rhythm button-tap engine: beat timing, perfect/good/miss judging, combo, scoring, pressure meter, extra-lane cues, seeded charts (pack+difficulty+seed), easy/normal/hard, versioned rulesets, challenge links, run store, online score submission keyed by pack, visible hit-zone and approach cues, optional metronome tick.",
+  "version": "1.3.2",
+  "description": "White-label rhythm button-tap engine: beat timing, perfect/good/miss judging, combo, scoring, pressure meter, extra-lane cues, seeded charts (pack+difficulty+seed), easy/normal/hard, versioned rulesets, challenge links, run store, online score submission keyed by pack, visible hit-zone and approach cues, optional metronome tick, optional story mode (host-fixed chart and host-owned result).",
   "entry": "src/modules/rhythm/index.ts",
   "publicEntries": [
     "src/modules/rhythm/index.ts",

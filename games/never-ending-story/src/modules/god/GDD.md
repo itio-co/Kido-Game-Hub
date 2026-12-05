@@ -106,6 +106,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.16.1 | ยังไม่ออก | ชื่อเกมแล็บ «ผัดกับย่า» ในเมนูแล็บ (`god.lab.game.stirfry-grandma`) |
 | 2.16.0 | 0.9.1 | หน้าโมดูล: การ์ดและหน้าโมดูลแสดงป้าย LAB เมื่อ `module.json` มี `tags.isLab: true` · `modules.json` มีฟิลด์ `tags` ทุกโมดูล (ไม่มีให้เป็น `{}`) · คำในเมนูแล็บของบับเบิล GOD (`god.float.lab`, `god.lab.*`) |
 | 2.15.3 | 0.9.1 | ปุ่ม «เข้าด้วยบัญชี» บนหน้าล็อกอินเริ่ม LINE login (ไม่แก้ kido-auth) แล้วกลับมาที่หน้าแอดมิน ถ้าผู้เล่นที่ผูก LINE มีสิทธิ์ `admin:access` จากบทบาทใน D1 จะเข้าสู่หน้าแอดมินพร้อมบทบาทนั้น 401 จาก `GET /me` ยังแสดงหน้าล็อกอินเหมือนเดิม |
 | 2.15.2 | 0.9.1 | บัญชีระบบเป็นหลัก RBAC: สิทธิ์มาจากบทบาทและนโยบาย (`can()`) ไม่ใช่ `scopes_json` · บทบาทตั้งต้น `wish_grant` (นโยบาย `pol_seed_wish_grant`: `wishes:read_accepted` + ตั้งสถานะ) และ `never_gdp` (`pol_seed_never_gdp`: `gdp:read` `gdp:comment` `gdp:write`) · บัญชีเดิมที่ role เป็น `system` ถูกย้ายตาม scope ที่เก็บไว้ (migration `018_service_rbac.sql` และ heal ใน Worker) · `GET /me` ของบอตส่ง `role` กับ `actions[]` · เส้นทางอื่นของ God ยังเป็น 403 |

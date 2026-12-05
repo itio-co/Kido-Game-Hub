@@ -525,5 +525,6 @@
   "god.float.lab": "Lab",
   "god.lab.title": "Lab games",
   "god.lab.note": "GOD only. Players never see these games or download their files.",
-  "god.lab.failed": "Could not open the lab game"
+  "god.lab.failed": "Could not open the lab game",
+  "god.lab.game.stirfry-grandma": "Stir-Fry with Grandma"
 }

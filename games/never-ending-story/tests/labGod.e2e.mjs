@@ -1,5 +1,5 @@
-// Lab games are GOD only: GOD sees «Lab» in the GOD float and the LAB crossword (Yai);
-// a player sees no bubble and never downloads a lab chunk or .wasm. 360 and 412 wide.
+// Lab games are GOD only: GOD sees «Lab» in the GOD float and the LAB stir-fry with Grandma;
+// a player sees no bubble and never downloads a lab chunk. 360 and 412 wide.
 // Not in `npm test` (needs a browser and a static or Vite server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome SHOTS=/workspace/nes-yai-proto/shots node tests/labGod.e2e.mjs
 import assert from 'node:assert/strict';
@@ -67,18 +67,19 @@ async function run(width, height, god) {
   await page.locator('[data-testid="god-float-lab"]').waitFor({ state: 'visible', timeout: 3000 });
   await shot('1-menu');
   await page.locator('[data-testid="god-float-lab"]').tap();
-  await page.locator('[data-testid="god-lab-crossword-yai"]').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="god-lab-stirfry-grandma"]').waitFor({ timeout: 3000 });
   assert.deepEqual(lazy, [], 'god: the lab list alone loads nothing');
   await shot('2-list');
-  await page.locator('[data-testid="god-lab-crossword-yai"]').tap();
-  await page.locator('[data-testid="crossword-grid"]').waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="god-lab-stirfry-grandma"]').tap();
+  await page.locator('[data-testid="sfg-invite"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
-  assert.ok(lazy.some((p) => p.endsWith('.wasm')) && lazy.some((p) => /\/lab-/.test(p)), `god: lab chunk + wasm load on open (${lazy})`);
-  await page.locator('[data-testid="lab-hint"]').tap();
-  await page.locator('[data-testid="lab-hint"]').tap();
-  await page.waitForTimeout(200);
-  await shot('3-game');
-  console.log(`ok ${width} god: ${await page.locator('[data-testid="lab-meta"]').textContent()}`);
+  assert.ok(lazy.some((p) => /\/lab-/.test(p)), `god: lab chunk loads on open (${lazy})`);
+  await shot('3-invite');
+  await page.locator('[data-testid="sfg-accept"]').tap();
+  await page.locator('[data-testid="sfg-stage"][data-phase="play"] .sf').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(1500);
+  await shot('4-play');
+  console.log(`ok ${width} god: lab stir-fry opens and plays`);
   await ctx.close();
 }
 
