@@ -3,6 +3,7 @@
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
   import { appBase, appStorage } from '../../lib/deployment';
   import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, preferPasswordSession, short } from './api';
+  import { startLineLogin, takeNotice } from '../../lib/lineAuth';
   import { type Role } from '../../lib/roles';
   import { readStayOut, sessionRead, sessionRemove, sessionWrite, writeStayOut } from '../../lib/godStayOut';
   import GodModule from './GodModule.svelte';
@@ -219,14 +220,10 @@
 
   async function loginWithAccount() {
     accountBusy = true; loginError = '';
+    setStayOut(false);
     try {
-      if (!(await enterWithMe())) loginError = t('god.login.accountForbidden');
-      else void load();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 403) loginError = t('god.login.accountForbidden');
-      else if (e instanceof ApiError && e.status === 401) loginError = t('god.login.accountMissing');
-      else if (e instanceof ApiError && e.code === 'not-configured') { notConfigured = true; loginError = t('god.login.notConfigured'); }
-      else loginError = errText(e);
+      const here = `${location.pathname}${location.search}${location.hash || ''}`;
+      if ((await startLineLogin({ returnTo: here })) === 'offline') loginError = t('settings.line.offline');
     } finally { accountBusy = false; }
   }
 
@@ -327,7 +324,13 @@
     const mq = matchMedia(WIDE_QUERY);
     const onMq = () => { wide = mq.matches; if (wide) drawer = false; };
     mq.addEventListener('change', onMq);
-    void checkSession();
+    void checkSession().then(() => {
+      if (authed) return;
+      const notice = takeNotice();
+      if (notice === 'cancelled') loginError = t('settings.line.notice.cancelled');
+      else if (notice === 'error') loginError = t('settings.line.notice.error');
+      else if (notice === 'bound' || notice === 'same' || notice === 'adopted' || notice === 'merged') loginError = t('god.login.accountForbidden');
+    });
     return () => { removeEventListener('hashchange', onHash); mq.removeEventListener('change', onMq); };
   });
 
@@ -398,11 +401,8 @@
         <button type="button" class="choice" class:on={getLocale() === 'en'} aria-pressed={getLocale() === 'en'} data-testid="god-lang-en" onclick={() => setGodLocale('en')}>{t('god.lang.en')}</button>
       </div>
       {#if notConfigured}<p class="warn">{t('god.login.notConfigured')}</p>{/if}
-      {#if hasPlayerSession()}
-        <button type="button" class="account" data-testid="god-login-account" disabled={accountBusy || busy} onclick={loginWithAccount}>{accountBusy ? t('god.loading') : t('god.login.account')}</button>
-      {:else}
-        <p class="hint">{t('god.login.accountHint')}</p>
-      {/if}
+      <p class="hint">{t('god.login.accountHint')}</p>
+      <button type="button" class="account" data-testid="god-login-account" disabled={accountBusy || busy} onclick={loginWithAccount}>{accountBusy ? t('god.loading') : t('god.login.account')}</button>
       <details class="password-box" data-testid="god-login-password-box" open={!hasPlayerSession()}>
         <summary data-testid="god-login-password-toggle">{t('god.login.usePassword')}</summary>
         <label>{t('god.login.password')}
@@ -705,7 +705,7 @@
 
 
   .login .or, .login .hint { font-size: 0.9em; text-align: center; }
-  .login .account { background: var(--chip); border-color: var(--success, var(--cyan)); color: var(--foam); }
+  .login .account { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--chip); border-color: var(--success, var(--cyan)); color: var(--foam); }
   .login .password-box { display: grid; gap: 12px; }
   .login .password-box summary { cursor: pointer; color: var(--cyan); font-weight: 700; }
   .bootstrap { background: var(--hud); border: 1px solid var(--cyan); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }

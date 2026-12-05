@@ -4,7 +4,9 @@
  *   online  --(FAIL_THRESHOLD consecutive failures)-->  offline
  *   offline --(half-open probe with exponential backoff)--> online when the health probe passes
  *
- * Failures come from API calls and from the health probe; any success resets the count.
+ * Failures come from the health probe (the game client also opens on the browser `offline` event).
+ * `report()` still exists for tests; product code does not feed other API outcomes into the breaker.
+ * Any probe success resets the count.
  * While online with failures pending, the probe runs fast (RETRY_FAST_MS) so the breaker decides in seconds;
  * while healthy it only pings every ONLINE_EVERY_MS.
  */

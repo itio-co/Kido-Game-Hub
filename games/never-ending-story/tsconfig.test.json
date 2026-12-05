@@ -13,7 +13,8 @@
     "types": []
   },
   "include": [
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "src/lib/lineReturn.ts"
   ],
   "exclude": [
     "tests/i18n.test.ts"

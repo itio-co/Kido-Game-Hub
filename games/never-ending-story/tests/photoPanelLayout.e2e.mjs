@@ -42,7 +42,6 @@ for (const [width, height] of VIEWPORTS) {
     assert.equal(await layerCount(page), start === 'shelf' ? 1 : 0, `${tag}: shelf layer on load`);
     const spot = page.locator('.spot[aria-label="ชั้นของที่ระลึก"]');
     await spot.click();
-    await spot.click();
     await page.waitForSelector('[data-testid="photo-manage-toggle"]');
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.scrim')).opacity === '1');
     assert.equal(await page.locator('[data-testid="photo-manage-options"]').count(), 0, `${tag}: menu starts collapsed`);

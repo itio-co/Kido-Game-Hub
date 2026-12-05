@@ -373,7 +373,7 @@
   "god.accounts.policiesLink": "Open Policies to edit this role's permissions",
   "god.login.account": "Sign in with account",
   "god.login.accountForbidden": "This account does not have access to the admin page",
-  "god.login.accountHint": "If you are signed into the game with an account that can open the admin page, you can enter without the admin password.",
+  "god.login.accountHint": "Sign in with LINE. If that account has access to the admin page, you can enter without the admin password.",
   "god.login.accountMissing": "No signed-in game account was found on this device",
   "god.login.orPassword": "Or sign in with the admin password",
   "god.nav.roles": "Role log",

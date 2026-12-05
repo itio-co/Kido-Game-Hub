@@ -50,22 +50,27 @@
   }
 
   const noticeText = (n: string) => (n === 'unlinked' ? t('settings.line.unlinked') : n === 'offline' ? t('settings.line.offline') : t(`settings.line.notice.${n}`));
-  const summary = $derived(status === undefined ? '' : status === null ? t('settings.connect.offline') : status.linked ? t('settings.line.linked') : t('settings.connect.notLinked'));
+  const down = $derived(offlineState.offline || status === null);
+  const summary = $derived(status === undefined && !offlineState.offline ? '' : down ? t('settings.connect.offline') : status?.linked ? t('settings.line.linked') : t('settings.connect.notLinked'));
 </script>
 
-<section class="connect" class:open data-testid="settings-line" data-open={open ? 'true' : 'false'} data-state={status === undefined ? 'checking' : status === null ? 'offline' : status.linked ? 'linked' : progress ? 'connect' : 'login'}>
+<section class="connect" class:open data-testid="settings-line" data-open={open ? 'true' : 'false'} data-state={offlineState.offline || status === null ? 'offline' : status === undefined ? 'checking' : status.linked ? 'linked' : progress ? 'connect' : 'login'}>
   <button type="button" class="connect-toggle" data-testid="settings-line-toggle" aria-expanded={open} aria-controls="settings-line-body" onclick={toggle}>
     <span class="label">{t('settings.connect')}</span>
-    <span class="current" class:on={status?.linked}>{#if status?.linked}<i class="dot" aria-hidden="true"></i>{/if}{summary}</span>
+    <span class="current" class:on={status?.linked && !offlineState.offline}>{#if status?.linked && !offlineState.offline}<i class="dot" aria-hidden="true"></i>{/if}{summary}</span>
     <span class="chevron" aria-hidden="true">▾</span>
   </button>
   {#if open}
     <div id="settings-line-body" class="body" data-testid="settings-line-body">
-      {#if status === undefined}
+      {#if status === undefined && !offlineState.offline}
         <p class="hint">{t('settings.line.checking')}</p>
-      {:else if status === null}
+      {:else if offlineState.offline || status === null}
         <p class="hint">{t('settings.line.offline')}</p>
-      {:else if status.linked}
+        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={true} onclick={login}>
+          <LineMark />
+          {progress ? t('settings.line.connect') : t('settings.line.login')}
+        </button>
+      {:else if status && status.linked}
         <div class="linked" data-testid="settings-line-linked">
           <div class="who">
             <span class="dot" aria-hidden="true"></span>
@@ -80,7 +85,7 @@
         </div>
       {:else}
         <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
-        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy || offlineState.offline} onclick={login}>
+        <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy} onclick={login}>
           <LineMark />
           {progress ? t('settings.line.connect') : t('settings.line.login')}
         </button>

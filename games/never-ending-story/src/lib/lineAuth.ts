@@ -4,6 +4,7 @@
  * The browser never holds kido or LINE tokens: only the one-time state and, for a pending merge, a short ticket.
  */
 import { appBase, appStorage } from './deployment';
+import { callbackReturnPath } from './lineReturn';
 import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
 import { hasProgress } from './lineMerge';
 
@@ -57,13 +58,15 @@ function randomState(): string {
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** Start LINE login from Settings. Registers this device first so the Worker can link the current save. */
-export async function startLineLogin(): Promise<'redirect' | 'offline'> {
+export { callbackReturnPath, safeAppPath } from './lineReturn';
+
+/** Start LINE login. Registers this device first so the Worker can link the current save. */
+export async function startLineLogin(opts?: { returnTo?: string }): Promise<'redirect' | 'offline'> {
   const cfg = await lineConfig();
   if (!cfg) return 'offline';
   if (await ensureToken()) await pushNow();
   const state = randomState();
-  writeJson(STATE_KEY, { state, at: Date.now(), hash: location.hash || '#/' });
+  writeJson(STATE_KEY, { state, at: Date.now(), hash: location.hash || '#/', returnTo: typeof opts?.returnTo === 'string' ? opts.returnTo : undefined });
   location.assign(lineAuthorizeUrl(cfg, state));
   return 'redirect';
 }
@@ -78,9 +81,9 @@ export async function handleCallback(href = location.href): Promise<string> {
   const url = new URL(href);
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
-  const saved = readJson<{ state: string; at: number; hash: string }>(STATE_KEY);
+  const saved = readJson<{ state: string; at: number; hash: string; returnTo?: string }>(STATE_KEY);
   appStorage.removeItem(STATE_KEY);
-  const back = `${appBase()}/${saved?.hash && saved.hash.startsWith('#') ? saved.hash : '#/'}`;
+  const back = callbackReturnPath(saved, appBase());
   const done = (notice: LineNotice) => { writeJson(NOTICE_KEY, { notice, at: Date.now() }); return back; };
   if (url.searchParams.get('error')) return done('cancelled');
   if (!code || !state || !saved || saved.state !== state || Date.now() - saved.at > STATE_TTL_MS) return done('error');
@@ -135,7 +138,9 @@ export function takeNotice(): LineNotice | null {
 export async function lineStatus(): Promise<LineStatus | null> {
   if (!appStorage.getItem('nesg.playerToken.v1')) return { linked: false, boundAt: null, merges: 0, canUnlink: false };
   const res = await apiCall('players/me/line');
-  if (!res?.ok) return null;
+  // null = network / health circuit open / non-JSON. A 401 or other application error is not offline.
+  if (!res) return null;
+  if (!res.ok) return { linked: false, boundAt: null, merges: 0, canUnlink: false };
   return (await res.json()) as LineStatus;
 }
 

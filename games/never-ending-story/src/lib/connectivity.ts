@@ -1,6 +1,8 @@
 /**
  * Browser wiring for the server circuit breaker: GET api/health probe, online/offline hints,
  * a `nes-connectivity` window event, and a fast-fail flag for API calls while offline.
+ * Only the health probe (and the browser `offline` event) decides online/offline; other API
+ * statuses, including 401 from /api/god/me, must not.
  */
 import { appBase } from './deployment';
 import { Breaker, BREAKER, type ConnState } from './breaker';
@@ -47,9 +49,14 @@ export function onConnectivity(fn: (s: ConnState) => void): () => void {
   return () => { listeners = listeners.filter((x) => x !== fn); };
 }
 
-/** Feed the outcome of a real API call into the breaker. */
+/** Feed the outcome of a real API call into the breaker. Kept for tests; the game client no longer uses it. */
 export function reportCall(ok: boolean): void {
   breaker?.report(ok);
+}
+
+/** Ask the health probe to run now. Does not itself mark the connection online or offline. */
+export function requestHealthProbe(): void {
+  breaker?.hintOnline();
 }
 
 export function startConnectivity(): void {

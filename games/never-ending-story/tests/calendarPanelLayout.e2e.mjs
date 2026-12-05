@@ -35,7 +35,6 @@ for (const [width, height] of VIEWPORTS) {
     await page.waitForTimeout(800);
     const spot = page.locator('.spot[aria-label="ปฏิทิน"]');
     await spot.click();
-    await spot.click();
     await page.waitForSelector('[data-testid="calendar-change-toggle"]');
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".scrim")).opacity === "1"); // scrim fade-in done
     const scroll = page.locator('[data-testid="calendar-scroll"]');
