@@ -142,7 +142,10 @@ function assertNoSecrets(value) {
   const body = await listed.json();
   assert.equal(body.ok, true);
   const ids = body.policies.map((p) => p.id).sort();
-  assert.deepEqual(ids, ['pol_seed_god_admin', 'pol_seed_god_pet']);
+  assert.deepEqual(ids, ['pol_seed_god_admin', 'pol_seed_god_gdp', 'pol_seed_god_pet']);
+  assert.equal(body.matrix.god['gdp:read'], 'allow');
+  assert.equal(body.matrix.god['gdp:comment'], 'allow');
+  assert.equal(body.matrix.god['gdp:write'], 'none');
   assert.ok(body.catalog.includes('god_pet:use'));
   assert.equal(body.matrix.super_god['rbac:manage'], 'allow');
   assert.equal(body.matrix.god['god_pet:use'], 'allow');

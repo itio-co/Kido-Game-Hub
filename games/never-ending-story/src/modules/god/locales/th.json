@@ -504,5 +504,11 @@
   "god.wish.err.too-many-images": "แนบภาพได้ไม่เกิน 6 ภาพ",
   "god.wish.imageMore": "+{n}",
   "god.wish.imageOf": "ภาพ {current}/{total}",
-  "god.wishes.image": "ภาพ {n}"
+  "god.wishes.image": "ภาพ {n}",
+  "god.nav.gdp": "ข้อเสนอออกแบบ (GDP)",
+  "god.navGroup.design": "ออกแบบเกม",
+  "god.actionGroup.design": "ออกแบบเกม (GDP)",
+  "god.action.gdp:read": "ดูข้อเสนอออกแบบ (GDP)",
+  "god.action.gdp:write": "เขียนและเปลี่ยนสถานะ GDP",
+  "god.action.gdp:comment": "แสดงความเห็นใน GDP"
 }

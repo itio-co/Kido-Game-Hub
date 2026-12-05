@@ -1,0 +1,107 @@
+// gdp module unit tests: field validation, status rules, seed generator, seed/edit precedence over SQLite.
+// Run by `npm test`. No secrets.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { rolldown } from 'rolldown';
+
+async function load(input) {
+  const bundle = await rolldown({ input });
+  const { output } = await bundle.generate({ format: 'esm' });
+  await bundle.close();
+  return import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+}
+const store = await load('src/modules/gdp/store.ts');
+const seedsGen = await import('../scripts/gdp-seeds.mjs');
+const policies = await load('src/lib/policies.ts');
+
+// ---- seeds file is in sync with docs/gdp
+execFileSync(process.execPath, ['scripts/gdp-seeds.mjs', '--check'], { stdio: 'pipe' });
+const seeds = (await load('src/modules/gdp/seeds.generated.ts')).GDP_SEEDS;
+assert.deepEqual(seeds.map((s) => s.id), ['GDP-0001', 'GDP-0002', 'GDP-0003', 'GDP-0004']);
+for (const s of seeds) {
+  assert.ok(store.isGdpStatus(s.status), `${s.id} status`);
+  assert.ok(s.title && s.body.length > 50, `${s.id} has a title and body`);
+  assert.ok(!/^---/.test(s.body), `${s.id} body has no frontmatter`);
+}
+assert.equal(seeds[0].targetVersion, '1.0.0');
+
+// ---- frontmatter parser
+const fm = seedsGen.parseFrontmatter('---\nid: GDP-0009\ntitle: "x"\nmodules: [a, b-c]\ngdd_modules: []\n---\n\n# body\n');
+assert.deepEqual(fm.meta, { id: 'GDP-0009', title: 'x', modules: ['a', 'b-c'], gdd_modules: [] });
+assert.equal(fm.body, '# body\n');
+assert.throws(() => seedsGen.seedOf('GDP-0009-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: done\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /status/);
+assert.throws(() => seedsGen.seedOf('GDP-0009-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: superseded\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /superseded_by/);
+assert.throws(() => seedsGen.seedOf('GDP-0008-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: proposed\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /file name/);
+
+// ---- field validation
+assert.deepEqual(store.parseModules('event-core, event-01 event-core'), ['event-core', 'event-01']);
+assert.equal(store.parseModules('Event'), null);
+assert.equal(store.parseModules(['../x']), null);
+assert.deepEqual(store.parseWishIds(['abcdEFGH_1234-xyz']), ['abcdEFGH_1234-xyz']);
+assert.equal(store.parseWishIds(['short']), null);
+assert.equal(store.parseWishIds(Array.from({ length: 51 }, (_, i) => `wishid-${String(i).padStart(4, '0')}`)), null);
+let f = store.parseGdpFields({ title: '  A\nB  ', targetVersion: '1.0.0', modules: 'gdp' }, false);
+assert.equal(f.ok, true);
+assert.equal(f.fields.title, 'A B');
+assert.equal(f.fields.body, '');
+assert.deepEqual(f.fields.sourceWishIds, []);
+assert.equal(store.parseGdpFields({ title: '' }, false).error, 'bad-title');
+assert.equal(store.parseGdpFields({ title: 'x'.repeat(201) }, false).error, 'bad-title');
+assert.equal(store.parseGdpFields({ title: 'x', targetVersion: 'v1' }, false).error, 'bad-target-version');
+assert.equal(store.parseGdpFields({ title: 'x', body: 'x'.repeat(store.GDP_MAX_BODY + 1) }, false).error, 'body-too-large');
+assert.equal(store.parseGdpFields({ gddModules: 'BAD!' }, true).error, 'bad-gdd-modules');
+f = store.parseGdpFields({ author: 'me' }, true);
+assert.deepEqual(f.fields, { author: 'me' }, 'partial edit keeps only given keys');
+assert.equal(store.parseCommentBody({ body: '  hi \r\n there ' }), 'hi \n there');
+assert.equal(store.parseCommentBody({ body: '   ' }), null);
+assert.equal(store.parseCommentBody({ body: 'x'.repeat(store.GDP_MAX_COMMENT + 1) }), null);
+
+// ---- status rules
+const cur = { id: 'GDP-0001', status: 'proposed' };
+assert.equal(store.checkStatusChange(cur, { status: 'proposed' }).error, 'same-status');
+assert.equal(store.checkStatusChange(cur, { status: 'nope' }).error, 'bad-status');
+assert.equal(store.checkStatusChange(cur, { status: 'superseded' }).error, 'bad-superseded-by');
+assert.equal(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GDP-0001' }).error, 'self-supersede');
+assert.deepEqual(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GDP-0002', note: 'n' }), { ok: true, to: 'superseded', supersededBy: 'GDP-0002', note: 'n' });
+assert.equal(store.checkStatusChange(cur, { status: 'accepted', supersededBy: 'GDP-0002' }).supersededBy, null);
+assert.equal(store.actorRole('god:abc'), 'god');
+assert.equal(store.actorRole('password'), 'password');
+assert.equal(store.gdpIdOf(7), 'GDP-0007');
+
+// ---- RBAC catalog
+for (const a of ['gdp:read', 'gdp:write', 'gdp:comment']) assert.ok(policies.isPolicyAction(a), a);
+assert.ok(!policies.GOD_SEED_ACTIONS.some((a) => a.startsWith('gdp:')), 'gdp actions come from their own seed policy');
+assert.deepEqual(policies.GOD_GDP_SEED_ACTIONS, ['gdp:read', 'gdp:comment']);
+assert.ok(policies.ACTION_GROUPS.find((g) => g.id === 'design').actions.includes('gdp:comment'));
+
+// ---- seed precedence over SQLite
+const sqlite = new DatabaseSync(':memory:');
+const db = {
+  prepare(sql) {
+    let args = [];
+    return {
+      bind(...a) { args = a; return this; },
+      async first() { return sqlite.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+      async run() { const r = sqlite.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    };
+  },
+};
+const seed = { ...seeds[1], id: 'GDP-0002', seedRev: 1, title: 'v1' };
+await store.ensureGdpTables(db, [seed], 1000);
+assert.equal(sqlite.prepare('SELECT title, seed_rev FROM gdp_proposals').get().title, 'v1');
+assert.equal(await store.applySeed(db, seed, 2000), false, 'same seed_rev is a no-op');
+assert.equal(await store.applySeed(db, { ...seed, title: 'v2', seedRev: 2 }, 3000), true, 'newer seed_rev refreshes an unedited row');
+assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'v2');
+const edited = await store.updateGdp(db, 'GDP-0002', { title: 'mine' }, 'god:p1', 4000);
+assert.equal(edited.status, 200);
+assert.equal(edited.body.gdp.seeded, false);
+assert.equal(await store.applySeed(db, { ...seed, title: 'v3', seedRev: 3 }, 5000), false, 'an edited row is never overwritten by a seed');
+assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'mine');
+const created = await store.createGdp(db, { title: 'next' }, 'password', 6000);
+assert.equal(created.body.gdp.id, 'GDP-0003', 'next id follows the highest');
+assert.equal(created.body.gdp.author, 'password');
+const conflict = await store.updateGdp(db, 'GDP-0003', { title: 'x', updatedAt: 1 }, 'password', 7000);
+assert.equal(conflict.status, 409);
+console.log('ok gdp unit');

@@ -32,6 +32,9 @@ export const POLICY_ACTIONS = [
   'snapshots:read',
   'snapshots:write',
   'shares:read',
+  'gdp:read',
+  'gdp:write',
+  'gdp:comment',
 ] as const;
 
 export type PolicyAction = (typeof POLICY_ACTIONS)[number];
@@ -43,13 +46,17 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
   { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
+  { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
 ];
 
-/** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). */
+/** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy. */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage'].includes(a),
+  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment'].includes(a),
 );
+
+/** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
+export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
 
 export const UNGRANTABLE_ACTIONS: PolicyAction[] = ['rbac:manage'];
 

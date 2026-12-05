@@ -6,7 +6,7 @@
   import { ARTWORKS } from '../cutscene';
   import { currentRuleset, moduleRules, supportedRulesets } from '../../lib/rulesetCatalog';
   import { fmtDate, fmtTime, god, short, ApiError } from './api';
-  import { renderMarkdown } from './markdown';
+  import { renderMarkdown } from '../../lib/markdown';
   import { GROUP_ICON, depsBad, groupOf, usedBy } from './modulesView';
 
   type Row = Record<string, any>;

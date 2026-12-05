@@ -82,6 +82,7 @@ const OWNER: Record<string, string> = {
   god: 'god',
   storage: 'item-box',
   gam: 'gamification',
+  gdp: 'gdp',
 };
 
 function ownerFromSource(source: string): string {
@@ -234,6 +235,7 @@ const SCAN_SKIP_FILE = [
   /share\/contract\.ts$/,
   /share\/ogAtlas\.ts$/,
   /share\/ogFont\.ts$/,
+  /gdp\/seeds\.generated\.ts$/,
 ];
 const QUOTED_THAI = /(['"`])((?:\\.|[\s\S])*?[\u0E00-\u0E7F](?:\\.|[\s\S])*?)\1/;
 

@@ -5,6 +5,7 @@
 
 import type { Principal } from './roles';
 import {
+  GOD_GDP_SEED_ACTIONS,
   GOD_SEED_ACTIONS,
   POLICY_ACTIONS,
   actionsFor as actionsFromPolicies,
@@ -31,6 +32,8 @@ export interface PolicyDb {
 }
 
 export const SEED_POLICIES_META = 'seed_policies_v1';
+/** 0.9.0: god gets gdp:read + gdp:comment on databases seeded before the gdp module existed (and on fresh ones). */
+export const SEED_POLICIES_GDP_META = 'seed_policies_gdp_v1';
 export const POLICY_CACHE_MS = 15_000;
 
 export const POLICY_TABLES_SQL = [
@@ -99,13 +102,24 @@ function setCache(db: PolicyDb, next: Cache): void {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** The seed flag is written last, so '1' means the tables exist and the defaults were seeded. One read instead of ~8 writes. */
+/** Seed flags are written last, so '1' on both means the tables exist and the defaults were seeded. One read instead of ~8 writes. */
 async function policyTablesSeeded(db: PolicyDb): Promise<boolean> {
   try {
-    const meta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_META).first<{ value: string }>();
-    return meta?.value === '1';
+    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?)').bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META).all<{ key: string; value: string }>();
+    const done = new Set((results ?? []).filter((r) => r.value === '1').map((r) => r.key));
+    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META);
   } catch {
     return false;
+  }
+}
+
+async function setSeedFlag(db: PolicyDb, key: string, nowMs: number): Promise<void> {
+  try {
+    await db.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
+      .bind(key, '1', nowMs).run();
+  } catch (e) {
+    // Fresh DBs always have god_meta (ensureTables in godApi). If not, skip the flag; next call will no-op after unique policy ids exist.
+    if (!/no such table/i.test(message(e))) throw e;
   }
 }
 
@@ -116,16 +130,37 @@ async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void
       .bind(role.id, role.name, 1, 0).run();
   }
   const meta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_META).first<{ value: string }>();
-  if (meta?.value === '1') return;
-  await seedDefaultPolicies(db, nowMs);
-  try {
-    await db.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
-      .bind(SEED_POLICIES_META, '1', nowMs).run();
-  } catch (e) {
-    // Fresh DBs always have god_meta (ensureTables in godApi). If not, skip the flag; next call will no-op after unique policy ids exist.
-    if (!/no such table/i.test(message(e))) throw e;
+  if (meta?.value !== '1') {
+    await seedDefaultPolicies(db, nowMs);
+    await setSeedFlag(db, SEED_POLICIES_META, nowMs);
+  }
+  const gdpMeta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_GDP_META).first<{ value: string }>();
+  if (gdpMeta?.value !== '1') {
+    await seedGdpPolicy(db, nowMs);
+    await setSeedFlag(db, SEED_POLICIES_GDP_META, nowMs);
   }
   invalidatePolicyCache(db);
+}
+
+/** One extra allow policy so existing databases (seeded before 0.9.0) also let god read GDPs. Removing it later is not undone. */
+async function seedGdpPolicy(db: PolicyDb, nowMs: number): Promise<void> {
+  const existing = await db.prepare('SELECT id FROM rbac_policies WHERE id=?').bind('pol_seed_god_gdp').first();
+  if (existing) return;
+  const p: Policy = {
+    id: 'pol_seed_god_gdp',
+    name: 'God reads and comments on Game Design Proposals',
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'god' }],
+    actions: GOD_GDP_SEED_ACTIONS,
+    conditions: null,
+    enabled: true,
+    created_at: nowMs,
+    updated_at: nowMs,
+    updated_by: 'seed',
+  };
+  await db.prepare('INSERT OR IGNORE INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
+  await writePolicyAudit(db, { at: nowMs, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
 }
 
 /** Heal missing rbac_* tables at most once per isolate+D1 (skipped when the seed flag shows they are healthy). */

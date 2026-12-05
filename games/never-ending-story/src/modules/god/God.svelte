@@ -11,6 +11,7 @@
   import { relAge } from '../../lib/relTime';
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
+  import { GdpPanel } from '../gdp';
   import '../../app.css';
   import { version } from '../../../package.json';
 
@@ -28,8 +29,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'gdp' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'gdp', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -65,12 +66,13 @@
     { id: 'people', items: ['players', 'line'] },
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules'] },
+    { id: 'design', items: ['gdp'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
     { id: 'system', items: ['accounts', 'roles', 'policies'] },
   ];
-  /** Phone bottom tabs; every other section is under "More" (the drawer). */
+  /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -102,6 +104,7 @@
     snapshots: 'snapshots:read',
     shares: 'shares:read',
     wishes: 'wishes:read',
+    gdp: 'gdp:read',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -111,6 +114,7 @@
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
   const navGroups = $derived(NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => navSections.includes(s)) })).filter((g) => g.items.length));
@@ -152,6 +156,12 @@
       return t('god.err.api', { code: e.code });
     }
     return t('god.err.api', { code: '?' });
+  }
+
+  /** GdpPanel error code; a 401 also signs the shell out (same as errText) and returns null. */
+  function gdpErrorCode(e: unknown): string | null {
+    if (e instanceof ApiError && e.status === 401) { errText(e); return null; }
+    return e instanceof ApiError ? e.code : 'network';
   }
 
   function readSession(data: Record<string, unknown>): Session {
@@ -256,6 +266,7 @@
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
       else if (section === 'shares') data = { ok: true };
+      else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -543,6 +554,8 @@
         </table>
       {:else if section === 'shares'}
         <GodShares />
+      {:else if section === 'gdp'}
+        <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">
