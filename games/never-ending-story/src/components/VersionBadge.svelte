@@ -24,7 +24,7 @@
 </button>
 
 <style>
-  /* Default (absolute) sits in the old HUD band. Inline sits at the far right of
+  /* Default (absolute) sits in the old HUD band. Inline sits just left of the settings gear in
      the shared status bar, after the settings gear, and keeps the 8-tap unlock. */
   .ver {
     position: absolute;

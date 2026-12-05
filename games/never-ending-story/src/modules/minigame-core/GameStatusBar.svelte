@@ -34,6 +34,7 @@
   <span class="rule"></span>
   <div class="side right">
     <OfflineBadge inline />
+    {#if afterTitle}{@render afterTitle()}{/if}
     {#if onSettings}
       <button type="button" class="icon" data-testid="hud-settings" aria-label={settingsText} onclick={onSettings}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -42,7 +43,6 @@
         </svg>
       </button>
     {/if}
-    {#if afterTitle}{@render afterTitle()}{/if}
   </div>
 </header>
 

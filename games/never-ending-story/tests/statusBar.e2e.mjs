@@ -1,4 +1,4 @@
-// Shared status bar: back, centered title, wifi, settings, version. Hint/timer/trophy live in the play header below, with a gap.
+// Shared status bar: back, centered title, wifi, version, settings (gear rightmost). Hint/timer/trophy live in the play header below, with a gap.
 //   BASE=http://127.0.0.1:4192/ CHROME=/usr/bin/google-chrome-stable node tests/statusBar.e2e.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -78,7 +78,7 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
   assert.ok(boxes.timer.y + 1 >= playBox.y && boxes.timer.y + boxes.timer.height <= playBox.y + playBox.height + 4, `timer stays in the play header at ${viewport.width}`);
   assert.ok(!overlaps(barBox, playBox), `play header overlaps the status bar at ${viewport.width}`);
   assert.ok(playBox.y >= barBox.y + barBox.height + 8, `play header needs a gap under the status bar at ${viewport.width} (gap=${(playBox.y - barBox.y - barBox.height).toFixed(1)})`);
-  assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `version sits to the right of the gear at ${viewport.width}`);
+  assert.ok(boxes.gear.x + 1 >= boxes.version.x + boxes.version.width - 2, `gear is rightmost (right of the version chip) at ${viewport.width}`);
   const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
   assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `bar background is transparent (got ${bg}) at ${viewport.width}`);
   assert.equal(await page.getByTestId('rhythm-metronome').count(), 0, 'metronome is not on the header');
@@ -114,7 +114,7 @@ function flowSave(screen, extra = {}) {
 const appScreens = [
   { id: 'home', wait: '.stage', save: flowSave('player-room', { context: 'hub', history: ['player-room'] }), expectBack: false, expectHint: true },
   { id: 'room', wait: '.stage', save: flowSave('living-room', { history: ['player-room', 'event-select', 'living-room'], context: 'event' }), expectBack: true, expectHint: true },
-  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: true, expectHint: true },
+  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: true, expectHint: false },
   { id: 'menu', wait: '.pgrid, .boardbtn', save: flowSave('practice', { history: ['player-room'], context: 'practice', evidence: [] }), expectBack: true, expectHint: false },
 ];
 
@@ -181,7 +181,7 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
       assert.ok(!overlaps(barBox, playBox), `${screen.id}: play header overlaps the status bar at ${viewport.width}`);
       assert.ok(playBox.y >= barBox.y + barBox.height + 8, `${screen.id}: play header needs a gap under the status bar at ${viewport.width} (gap=${(playBox.y - barBox.y - barBox.height).toFixed(1)})`);
     }
-    assert.ok(boxes.version.x + 1 >= boxes.gear.x + boxes.gear.width - 2, `${screen.id}: version sits to the right of the gear at ${viewport.width}`);
+    assert.ok(boxes.gear.x + 1 >= boxes.version.x + boxes.version.width - 2, `${screen.id}: gear is rightmost (right of the version chip) at ${viewport.width}`);
     const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.ok(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)', `${screen.id}: bar background is transparent (got ${bg}) at ${viewport.width}`);
     await gear.click();

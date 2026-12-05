@@ -42,6 +42,10 @@ async function assertPrologueChrome(page, label) {
   assert.equal(await page.getByTestId('game-status-title').count(), 0, `${label}: no room title pill`);
   assert.equal(await page.getByTestId('hud-settings').count(), 1, `${label}: settings stays`);
   assert.equal(await page.getByTestId('version-badge').count(), 1, `${label}: version stays`);
+  const gear = await page.getByTestId('hud-settings').boundingBox();
+  const version = await page.getByTestId('version-badge').boundingBox();
+  assert.ok(gear && version, `${label}: gear and version visible`);
+  assert.ok(gear.x + 1 >= version.x + version.width - 2, `${label}: gear is right of the version chip`);
 }
 
 // 1. First run: scenes -> LINE step (not the name form) -> not now -> name form -> game; choice stored.

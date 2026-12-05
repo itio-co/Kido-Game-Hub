@@ -408,10 +408,18 @@
         caseDone: session.caseDone,
       }),
   );
-  const hideHintScreens = ['event-select', 'cutscene', 'ending-comic', 'difficulty', 'practice', 'level-map'];
+  // Lightbulb only where a hint actually exists (t898u): the player's room, event rooms
+  // with spots, and story/practice puzzles. Menus, comics, case board, notebook, album,
+  // prologue/LINE/naming, and standalone minigames have no hint control.
+  const hintScreens = [
+    'player-room',
+    'house-map', 'living-room', 'study', 'kitchen', 'kitchen-close',
+    'table', 'tray', 'grandma', 'uncle', 'star-box',
+    'crossword', 'jigsaw', 'slide',
+  ];
   const showAppHint = $derived(
     !editing && !browsing && !fullscreenGame && !showcasing && !placingPhoto && !showPrologue
-    && !hideHintScreens.includes(session.screen)
+    && hintScreens.includes(session.screen)
   );
   const appHintLabel = $derived(
     session.screen === 'player-room' && room
