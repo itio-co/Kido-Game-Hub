@@ -410,7 +410,7 @@
   );
   const hideHintScreens = ['event-select', 'cutscene', 'ending-comic', 'difficulty', 'practice', 'level-map'];
   const showAppHint = $derived(
-    !editing && !browsing && !fullscreenGame && !showcasing && !placingPhoto
+    !editing && !browsing && !fullscreenGame && !showcasing && !placingPhoto && !showPrologue
     && !hideHintScreens.includes(session.screen)
   );
   const appHintLabel = $derived(
@@ -428,7 +428,7 @@
   const atRootHome = $derived(
     !fullscreenGame && !showcasing && !showingBoard && !landingCode
     && session.screen === 'player-room'
-    && !overlay && !showPrologue && !placingPhoto && !session.overlay
+    && !overlay && !placingPhoto && !session.overlay
   );
   const appBarTitle = $derived.by(() => {
     if (barTitleOverride) return barTitleOverride;
@@ -439,6 +439,7 @@
     if (playingBooks) return gameLabel('books');
     if (challenge) return gameLabel(challenge.game);
     if (showingBoard) return t('board.title');
+    if (showPrologue) return '';
     if (showcasing && room) return localizedField(room, 'title', getLocale());
     if (!room) return t('app.roomOpening');
     if (session.screen === 'player-room') return localizedField(room, 'title', getLocale());

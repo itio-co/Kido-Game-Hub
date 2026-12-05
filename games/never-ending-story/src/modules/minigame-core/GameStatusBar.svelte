@@ -30,7 +30,7 @@
     {/if}
   </div>
   <span class="rule"></span>
-  <h1 class="place" data-testid="game-status-title">{title}</h1>
+  {#if title}<h1 class="place" data-testid="game-status-title">{title}</h1>{/if}
   <span class="rule"></span>
   <div class="side right">
     <OfflineBadge inline />

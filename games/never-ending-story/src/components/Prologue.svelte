@@ -84,8 +84,11 @@
       index={page}
       onNext={next}
       onPrev={() => { if (page > 0) page -= 1; }}
-    />
-    <button type="button" class="skip" data-testid="prologue-skip" onclick={skip}>{t('prologue.skip')}</button>
+    >
+      {#snippet actions()}
+        <button type="button" class="skip" data-testid="prologue-skip" onclick={skip}>{t('prologue.skip')}</button>
+      {/snippet}
+    </ComicPanel>
   {:else}
     <form class="name" data-testid="prologue-name" onsubmit={(event) => { event.preventDefault(); confirm(); }}>
       <h1>{t('prologue.name.title')}</h1>
@@ -107,9 +110,9 @@
 
 <style>
   .prologue { position: absolute; inset: 0; z-index: 20; background: var(--surface); }
-  .skip { position: absolute; z-index: 6; bottom: 16px; background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; }
-  .skip { right: 12px; top: 16px; bottom: auto; }
-  .name { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: linear-gradient(var(--surface), var(--surface)); color: var(--ink); }
+  /* In the comic footer (ComicPanel actions slot), clear of the status bar and caption. */
+  .skip { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+  .name { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; padding-top: calc(var(--app-status-h) + 24px); background: linear-gradient(var(--surface), var(--surface)); color: var(--ink); }
   .name h1 { margin: 0; font-size: 1.5em; }
   .name p { margin: 0; line-height: 1.5; }
   .name input { font: inherit; font-size: 1.2em; padding: 12px 14px; border-radius: 14px; border: 3px solid var(--cyan); background: var(--surface-2); color: var(--text); }
