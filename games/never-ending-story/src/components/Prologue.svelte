@@ -4,12 +4,21 @@
   import { readPlayerId, setNickname } from '../lib/playerId';
   import { NICK_MAX, PROLOGUE_PAGES, nicknameError } from '../lib/prologue';
   import { randomNickname } from '../lib/nickname';
+  import { startLineLogin } from '../lib/lineAuth';
+  import { writeLineAsk } from '../lib/lineAsk';
+  import { offlineState } from '../lib/offline.svelte';
+  import LineMark from './LineMark.svelte';
 
-  let { onDone }: { onDone: () => void } = $props();
+  // askLine: first run only. Opening scenes -> "log in with LINE?" -> name. onLineStart marks the prologue seen before we leave for LINE.
+  let { onDone, askLine = false, onLineStart = () => {} }: { onDone: () => void; askLine?: boolean; onLineStart?: () => void } = $props();
 
   const profile = readPlayerId();
   let page = $state(0);
   let naming = $state(false);
+  let asking = $state(false);
+  let skipped = false;
+  let busy = $state(false);
+  let lineFailed = $state(false);
   let nick = $state(profile.nickname ?? randomNickname(getLocale()));
   let touched = $state(false);
   const err = $derived(nicknameError(nick));
@@ -17,7 +26,31 @@
 
   function next(): void {
     if (page < PROLOGUE_PAGES.length - 1) page += 1;
+    else if (askLine) asking = true;
     else naming = true;
+  }
+
+  function skip(): void {
+    if (askLine) { skipped = true; asking = true; return; }
+    if (profile.nickname) onDone();
+    else naming = true;
+  }
+
+  function later(): void {
+    writeLineAsk('later');
+    asking = false;
+    if (skipped && profile.nickname) onDone();
+    else naming = true;
+  }
+
+  async function login(): Promise<void> {
+    busy = true;
+    lineFailed = false;
+    // A LINE round trip leaves the page: keep the prologue done and give a first-time player a name so it never replays.
+    if (!profile.nickname) setNickname(randomNickname(getLocale()));
+    onLineStart();
+    writeLineAsk('login');
+    if ((await startLineLogin()) === 'offline') { lineFailed = true; busy = false; }
   }
 
   function confirm(): void {
@@ -30,7 +63,18 @@
 </script>
 
 <div class="prologue" data-testid="prologue">
-  {#if !naming}
+  {#if asking}
+    <section class="name line" data-testid="prologue-line">
+      <h1>{t('prologue.line.title')}</h1>
+      <p>{t('prologue.line.body')}</p>
+      <button type="button" class="linebtn" data-testid="prologue-line-login" disabled={busy || offlineState.offline} onclick={login}>
+        <LineMark />
+        {t('settings.line.login')}
+      </button>
+      <button type="button" class="alt" data-testid="prologue-line-later" disabled={busy} onclick={later}>{t('prologue.line.later')}</button>
+      <small class:bad={lineFailed || offlineState.offline} data-testid="prologue-line-note">{lineFailed ? t('settings.line.offline') : offlineState.offline ? t('offline.needsServer') : t('prologue.line.note')}</small>
+    </section>
+  {:else if !naming}
     <ComicPanel
       image={cut.image}
       lines={cut.lines.map((line) => ({ ...line, who: t(line.who), text: t(line.text) }))}
@@ -41,7 +85,7 @@
       onNext={next}
       onPrev={() => { if (page > 0) page -= 1; }}
     />
-    <button type="button" class="skip" data-testid="prologue-skip" onclick={() => (profile.nickname ? onDone() : (naming = true))}>{t('prologue.skip')}</button>
+    <button type="button" class="skip" data-testid="prologue-skip" onclick={skip}>{t('prologue.skip')}</button>
   {:else}
     <form class="name" data-testid="prologue-name" onsubmit={(event) => { event.preventDefault(); confirm(); }}>
       <h1>{t('prologue.name.title')}</h1>
@@ -75,4 +119,6 @@
   .alt { background: transparent; color: var(--ink); }
   .go { background: var(--cyan); color: var(--accent-ink); font-size: 1.1em; }
   .go:disabled { opacity: 0.5; }
+  .linebtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--chip); color: var(--text); font-size: 1.1em; }
+  .linebtn:disabled, .alt:disabled { opacity: 0.6; }
 </style>

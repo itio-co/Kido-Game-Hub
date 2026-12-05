@@ -3,6 +3,7 @@
   import { t } from '../lib/i18n';
   import { appStorage } from '../lib/deployment';
   import { offlineState } from '../lib/offline.svelte';
+  import LineMark from './LineMark.svelte';
   import { lineStatus, localHasProgress, startLineLogin, takeNotice, unlinkLine, type LineNotice, type LineStatus } from '../lib/lineAuth';
 
   // Collapsible "Connect" section. Default: collapsed once linked, open otherwise; a tap is remembered on this device.
@@ -80,12 +81,7 @@
       {:else}
         <p class="hint">{progress ? t('settings.line.connectHint') : t('settings.line.loginHint')}</p>
         <button type="button" class="linebtn" data-testid="settings-line-login" disabled={busy || offlineState.offline} onclick={login}>
-          <span class="line-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22">
-              <rect width="24" height="24" rx="6" />
-              <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="800">LINE</text>
-            </svg>
-          </span>
+          <LineMark />
           {progress ? t('settings.line.connect') : t('settings.line.login')}
         </button>
       {/if}
@@ -146,14 +142,6 @@
     color: var(--text);
   }
   .linebtn:disabled, .wide:disabled { opacity: 0.6; }
-  .line-mark {
-    color: var(--brand-line);
-    display: inline-flex;
-    flex: 0 0 auto;
-  }
-  .line-mark svg { display: block; }
-  .line-mark rect { fill: currentColor; }
-  .line-mark text { fill: var(--foam); font-family: inherit; }
   .linked {
     padding: 10px 12px 12px;
     border-radius: 12px;

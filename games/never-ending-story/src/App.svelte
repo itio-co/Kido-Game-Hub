@@ -30,6 +30,7 @@
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
+  import { shouldAskLine } from './lib/lineAsk';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
@@ -130,6 +131,13 @@
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
   let showPrologue = $state(homeEntry && !save.player.prologueSeen);
   let prologueKey = $state(0);
+  // First run only: a replay from Settings never asks about LINE (Settings -> Connect covers it).
+  let askLine = $state(showPrologue && shouldAskLine());
+  /** Leaving for LINE sign-in from the prologue: keep it marked seen so a bound (not adopted) save does not replay it. */
+  function markPrologueSeen(): void {
+    save.player.prologueSeen = true;
+    commit();
+  }
   function finishPrologue(): void {
     showPrologue = false;
     save.player.prologueSeen = true;
@@ -1025,7 +1033,7 @@
 
     {#if showPrologue && session.screen === 'player-room'}
       {#key prologueKey}
-        <Prologue onDone={finishPrologue} />
+        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} onLineStart={markPrologueSeen} />
       {/key}
     {/if}
 
