@@ -173,7 +173,7 @@ test('locking every piece completes the puzzle and practice can pre-lock some', 
 
 test('clampPieceCenter keeps the centre in the play area, and loose pieces start in the tray', () => {
   const bounds = defaultPieceBounds(3, 4);
-  const at = clampPieceCenter(-2, 99, 3, 4, bounds);
+  const at = clampPieceCenter(-80, 99, 3, 4, bounds);
   eq(at.x, bounds.minX, 'clamp min x');
   eq(at.y, bounds.maxY, 'clamp max y');
   const mid = clampPieceCenter(1.5, 2.5, 3, 4, bounds);
@@ -185,10 +185,10 @@ test('clampPieceCenter keeps the centre in the play area, and loose pieces start
   const movedBounds = defaultPieceBounds(moved.cols, moved.rows);
   ok(piece.x >= movedBounds.minX && piece.x <= movedBounds.maxX, 'x clamped to play');
   ok(piece.y >= movedBounds.minY && piece.y <= movedBounds.maxY, 'y clamped to play');
-  ok(piece.y > moved.rows || piece.x < 0 || piece.x > moved.cols, 'can sit off the board');
+  ok(piece.y < 0 || piece.y > moved.rows || piece.x < 0 || piece.x > moved.cols, 'can sit off the board');
   for (const item of board.pieces) {
     if (item.locked) continue;
-    ok(item.y > board.rows || item.x < 0 || item.x > board.cols, `scattered ${item.id} starts off the board`);
+    ok(item.y < 0 || item.y > board.rows || item.x < 0 || item.x > board.cols, `scattered ${item.id} starts off the board`);
   }
 });
 
@@ -198,14 +198,14 @@ function pieceBox(x: number, y: number, cellW: number, cellH: number, tab: numbe
   return { x: x * cellW - w / 2, y: y * cellH - h / 2, w, h };
 }
 
-test('tray layout at 412 and 360 keeps loose pieces off the board and on-screen', () => {
+test('ring layout at 412 and 360 keeps loose pieces around a large board and on-screen', () => {
   const cases = [
-    { playW: 388, playH: 671, cols: 3, rows: 3, loose: 9, label: 'easy 412' },
-    { playW: 336, playH: 496, cols: 3, rows: 3, loose: 9, label: 'easy 360' },
-    { playW: 388, playH: 671, cols: 3, rows: 4, loose: 5, label: 'practice lv1 412' },
-    { playW: 336, playH: 496, cols: 3, rows: 4, loose: 5, label: 'practice lv1 360' },
-    { playW: 388, playH: 671, cols: 4, rows: 4, loose: 16, label: 'hard 412' },
-    { playW: 336, playH: 496, cols: 4, rows: 4, loose: 16, label: 'hard 360' },
+    { playW: 388, playH: 671, cols: 3, rows: 3, loose: 9, label: 'easy 412', minW: 220, minH: 290 },
+    { playW: 336, playH: 496, cols: 3, rows: 3, loose: 9, label: 'easy 360', minW: 165, minH: 215 },
+    { playW: 388, playH: 671, cols: 3, rows: 4, loose: 5, label: 'practice lv1 412', minW: 220, minH: 290 },
+    { playW: 336, playH: 496, cols: 3, rows: 4, loose: 5, label: 'practice lv1 360', minW: 185, minH: 250 },
+    { playW: 388, playH: 671, cols: 4, rows: 4, loose: 16, label: 'hard 412', minW: 240, minH: 320 },
+    { playW: 336, playH: 496, cols: 4, rows: 4, loose: 16, label: 'hard 360', minW: 185, minH: 250 },
   ];
   for (const item of cases) {
     const layout = jigPlayLayout({
@@ -216,20 +216,35 @@ test('tray layout at 412 and 360 keeps loose pieces off the board and on-screen'
       playH: item.playH,
       aspect: 0.75,
     });
+    eq(layout.placement, 'around', `${item.label} placement`);
+    ok(layout.looseScale >= 0.6 && layout.looseScale <= 0.7, `${item.label} loose scale ${layout.looseScale}`);
     eq(layout.slots.length, item.loose, `${item.label} slot count`);
+    ok(layout.boardW >= item.minW, `${item.label} boardW ${layout.boardW} < ${item.minW}`);
+    ok(layout.boardH >= item.minH, `${item.label} boardH ${layout.boardH} < ${item.minH}`);
     const board = { x: layout.boardX, y: layout.boardY, w: layout.boardW, h: layout.boardH };
+    let top = 0, bottom = 0, left = 0, right = 0;
     for (const slot of layout.slots) {
-      const box = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
-      box.x += layout.boardX;
-      box.y += layout.boardY;
+      const full = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
+      const box = {
+        x: board.x + slot.x * layout.cellW - (full.w * layout.looseScale) / 2,
+        y: board.y + slot.y * layout.cellH - (full.h * layout.looseScale) / 2,
+        w: full.w * layout.looseScale,
+        h: full.h * layout.looseScale,
+      };
       ok(!rectsOverlap(box, board, -0.5), `${item.label} piece overlaps board`);
       ok(
         box.x >= -0.5 && box.y >= -0.5 && box.x + box.w <= item.playW + 0.5 && box.y + box.h <= item.playH + 0.5,
         `${item.label} piece leaves play`,
       );
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      if (cy < board.y) top += 1;
+      else if (cy > board.y + board.h) bottom += 1;
+      if (cx < board.x) left += 1;
+      else if (cx > board.x + board.w) right += 1;
     }
-    ok(layout.boardW > 0 && layout.boardH > 0, `${item.label} has a board`);
-    ok(layout.tray.h > 0 && layout.tray.w > 0, `${item.label} has a tray`);
+    const sides = [top, bottom, left, right].filter((n) => n > 0).length;
+    ok(sides >= 2, `${item.label} should use several sides (t${top} b${bottom} l${left} r${right})`);
   }
 });
 
@@ -245,10 +260,15 @@ test('tray packing leaves a gap for the GOD float', () => {
     god,
   });
   eq(layout.slots.length, 9, 'slots with god');
+  eq(layout.placement, 'around', 'god layout is around');
   for (const slot of layout.slots) {
-    const box = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
-    box.x += layout.boardX;
-    box.y += layout.boardY;
+    const full = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
+    const box = {
+      x: layout.boardX + slot.x * layout.cellW - (full.w * layout.looseScale) / 2,
+      y: layout.boardY + slot.y * layout.cellH - (full.h * layout.looseScale) / 2,
+      w: full.w * layout.looseScale,
+      h: full.h * layout.looseScale,
+    };
     ok(!rectsOverlap(box, god, 0), 'piece under the GOD float');
   }
 });
@@ -259,7 +279,7 @@ test('practice re-packs only the remaining loose pieces into the tray', () => {
   const loose = practice.pieces.filter((piece) => !piece.locked);
   eq(loose.length, 5, 'five free');
   for (const piece of loose) {
-    ok(piece.y > practice.rows || piece.x < 0 || piece.x > practice.cols, `practice piece ${piece.id} starts off the board`);
+    ok(piece.y < 0 || piece.y > practice.rows || piece.x < 0 || piece.x > practice.cols, `practice piece ${piece.id} starts off the board`);
   }
   const relaid = packLooseInTray(practice, jigPlayLayout({
     cols: practice.cols,

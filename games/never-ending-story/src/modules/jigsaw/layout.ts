@@ -1,4 +1,4 @@
-/** Pixel layout for the jigsaw board plus a reserved loose-piece tray. */
+/** Pixel layout: a large centred board with loose pieces around its perimeter. */
 import { tabDepth } from './edges.ts';
 
 export type PixelRect = { x: number; y: number; w: number; h: number };
@@ -12,11 +12,12 @@ export type PlayBounds = {
 };
 
 export type JigPlayLayout = {
-  placement: 'below' | 'side';
+  placement: 'around';
   boardX: number;
   boardY: number;
   boardW: number;
   boardH: number;
+  /** Play area that hosts the perimeter ring (kept for tests and a11y). */
   tray: PixelRect;
   bounds: PlayBounds;
   /** Loose-piece centres in cell units, one per free piece. */
@@ -24,14 +25,18 @@ export type JigPlayLayout = {
   cellW: number;
   cellH: number;
   tab: number;
+  /** CSS scale applied to loose, undragged pieces so the board can stay large. */
+  looseScale: number;
 };
 
 export const FRAME_BORDER = 10;
 export const MIN_BOARD = 128;
-export const PIECE_GAP = 8;
-export const AREA_GAP = 10;
+export const PIECE_GAP = 6;
+export const RING_GAP = 4;
 export const PLAY_PAD = 6;
 export const GOD_PAD = 6;
+export const LOOSE_SCALES = [0.7, 0.65, 0.6] as const;
+export const DEFAULT_LOOSE_SCALE = 0.65;
 
 /** Play area of a 412×915 event/practice screen, used when no DOM is available. */
 export const DEFAULT_PLAY = { playW: 388, playH: 671, aspect: 0.75 };
@@ -53,111 +58,183 @@ export function inflateRect(rect: PixelRect, pad: number): PixelRect {
   return { x: rect.x - pad, y: rect.y - pad, w: rect.w + pad * 2, h: rect.h + pad * 2 };
 }
 
-function packSlots(
-  tray: PixelRect,
+function packRing(
+  play: PixelRect,
+  board: PixelRect,
   pieceW: number,
   pieceH: number,
   gap: number,
   count: number,
   avoid: PixelRect[],
-  play: PixelRect,
 ): { x: number; y: number }[] {
   if (count <= 0) return [];
-  const pitchX = pieceW + gap;
-  const pitchY = pieceH + gap;
-  const cols = Math.max(1, Math.floor((tray.w + gap) / pitchX));
   const slots: { x: number; y: number }[] = [];
-  const maxRows = Math.max(1, Math.ceil(count / cols) + 8);
-  for (let row = 0; row < maxRows && slots.length < count; row += 1) {
-    for (let col = 0; col < cols && slots.length < count; col += 1) {
-      const x = tray.x + pieceW / 2 + col * pitchX;
-      const y = tray.y + pieceH / 2 + row * pitchY;
-      const box: PixelRect = { x: x - pieceW / 2, y: y - pieceH / 2, w: pieceW, h: pieceH };
-      if (!rectContains(play, box, 0.5) || !rectContains(tray, box, 0.5)) continue;
-      if (avoid.some((item) => rectsOverlap(box, item, 0))) continue;
-      slots.push({ x, y });
+  const occupied: PixelRect[] = [];
+
+  function tryAdd(x: number, y: number): boolean {
+    if (slots.length >= count) return false;
+    const box: PixelRect = { x: x - pieceW / 2, y: y - pieceH / 2, w: pieceW, h: pieceH };
+    if (!rectContains(play, box, 0.5)) return false;
+    if (rectsOverlap(box, board, 1)) return false;
+    if (avoid.some((item) => rectsOverlap(box, item, 0))) return false;
+    if (occupied.some((item) => rectsOverlap(box, item, gap))) return false;
+    slots.push({ x, y });
+    occupied.push(box);
+    return true;
+  }
+
+  function walkX(y: number, start: number, end: number): void {
+    const span = end - start;
+    if (span < -0.5) return;
+    const n = Math.max(1, Math.floor(span / (pieceW + gap)) + 1);
+    if (n === 1) {
+      tryAdd((start + end) / 2, y);
+      return;
+    }
+    for (let i = 0; i < n && slots.length < count; i += 1) {
+      tryAdd(start + (span * i) / (n - 1), y);
     }
   }
+
+  function walkY(x: number, start: number, end: number): void {
+    const span = end - start;
+    if (span < -0.5) return;
+    const n = Math.max(1, Math.floor(span / (pieceH + gap)) + 1);
+    if (n === 1) {
+      tryAdd(x, (start + end) / 2);
+      return;
+    }
+    for (let i = 0; i < n && slots.length < count; i += 1) {
+      tryAdd(x, start + (span * i) / (n - 1));
+    }
+  }
+
+  // Hug the board: centres sit one half-piece plus a small gap outside the frame.
+  const topY = board.y - RING_GAP - pieceH / 2;
+  const bottomY = board.y + board.h + RING_GAP + pieceH / 2;
+  const leftX = board.x - RING_GAP - pieceW / 2;
+  const rightX = board.x + board.w + RING_GAP + pieceW / 2;
+  const x0 = Math.max(play.x + pieceW / 2, leftX);
+  const x1 = Math.min(play.x + play.w - pieceW / 2, rightX);
+  const y0 = Math.max(play.y + pieceH / 2, topY);
+  const y1 = Math.min(play.y + play.h - pieceH / 2, bottomY);
+
+  // Around the ring, including corners on the top and bottom edges.
+  walkX(topY, x0, x1);
+  walkY(rightX, y0 + pieceH + gap, y1 - pieceH - gap);
+  walkX(bottomY, x1, x0);
+  walkY(leftX, y1 - pieceH - gap, y0 + pieceH + gap);
+
+  // If the sides were too tight, try the leftover mid-margin space further out
+  // (a second row on the long top/bottom edges).
+  if (slots.length < count) {
+    const extraTop = topY - (pieceH + gap);
+    const extraBot = bottomY + (pieceH + gap);
+    walkX(extraTop, x0, x1);
+    walkX(extraBot, x0, x1);
+  }
+
   return slots;
 }
 
-function attempt(
-  boardH: number,
-  placement: 'below' | 'side',
-  opts: {
-    cols: number;
-    rows: number;
-    looseCount: number;
-    playW: number;
-    playH: number;
-    aspect: number;
-    god?: PixelRect | null;
-  },
-  force: boolean,
-): JigPlayLayout | null {
-  if (boardH < MIN_BOARD || opts.playW <= 0 || opts.playH <= 0) return null;
-  const aspect = opts.aspect > 0 ? opts.aspect : 0.75;
-  let height = boardH;
-  let width = height * aspect;
-  const maxW = placement === 'side'
-    ? Math.max(MIN_BOARD, opts.playW * 0.62)
-    : opts.playW - 2 * PLAY_PAD;
-  if (width > maxW) {
-    width = maxW;
-    height = width / aspect;
-  }
-  if (height > opts.playH - 2 * PLAY_PAD) {
-    height = opts.playH - 2 * PLAY_PAD;
-    width = height * aspect;
-  }
+type LayoutOpts = {
+  cols: number;
+  rows: number;
+  looseCount: number;
+  playW: number;
+  playH: number;
+  aspect: number;
+  god?: PixelRect | null;
+};
 
+function fitBoard(scale: number, opts: LayoutOpts): { width: number; height: number; cellW: number; cellH: number; tab: number; looseW: number; looseH: number } | null {
+  const aspect = opts.aspect > 0 ? opts.aspect : 0.75;
+  let width = Math.min(opts.playW - 2 * PLAY_PAD, (opts.playH - 2 * PLAY_PAD) * aspect);
+  let height = width / aspect;
+  if (width < MIN_BOARD || height < MIN_BOARD) return null;
+
+  for (let i = 0; i < 8; i += 1) {
+    const cellW = width / opts.cols;
+    const cellH = height / opts.rows;
+    const tab = tabDepth(cellW, cellH);
+    const looseW = (cellW + tab * 2) * scale;
+    const looseH = (cellH + tab * 2) * scale;
+    const maxW = Math.min(opts.playW - 2 * PLAY_PAD, opts.playW - 2 * (looseW + RING_GAP + PLAY_PAD));
+    const maxH = Math.min(opts.playH - 2 * PLAY_PAD, opts.playH - 2 * (looseH + RING_GAP + PLAY_PAD));
+    // Grow or shrink to the largest board that leaves a ring for the current loose-piece size.
+    let nextW = Math.max(MIN_BOARD, maxW);
+    let nextH = nextW / aspect;
+    if (nextH > maxH) {
+      nextH = Math.max(MIN_BOARD, maxH);
+      nextW = nextH * aspect;
+    }
+    if (Math.abs(nextW - width) < 0.5 && Math.abs(nextH - height) < 0.5) {
+      return { width: nextW, height: nextH, cellW: nextW / opts.cols, cellH: nextH / opts.rows, tab: tabDepth(nextW / opts.cols, nextH / opts.rows), looseW: (nextW / opts.cols + tabDepth(nextW / opts.cols, nextH / opts.rows) * 2) * scale, looseH: (nextH / opts.rows + tabDepth(nextW / opts.cols, nextH / opts.rows) * 2) * scale };
+    }
+    width = nextW;
+    height = nextH;
+  }
   const cellW = width / opts.cols;
   const cellH = height / opts.rows;
   const tab = tabDepth(cellW, cellH);
-  // Keep a board-edge piece (centre 0.5, plus its tab) inside the play area.
-  const edgePad = Math.max(PLAY_PAD, tab + 4);
-  if (width > opts.playW - 2 * edgePad) {
-    width = Math.max(MIN_BOARD, opts.playW - 2 * edgePad);
-    height = width / aspect;
-  }
-  if (height < MIN_BOARD || width < MIN_BOARD) return null;
+  return {
+    width,
+    height,
+    cellW,
+    cellH,
+    tab,
+    looseW: (cellW + tab * 2) * scale,
+    looseH: (cellH + tab * 2) * scale,
+  };
+}
 
-  let boardX: number;
-  let boardY: number;
-  let tray: PixelRect;
-  if (placement === 'below') {
-    boardX = (opts.playW - width) / 2;
-    boardY = PLAY_PAD;
-    const trayY = boardY + height + AREA_GAP;
-    tray = { x: PLAY_PAD, y: trayY, w: opts.playW - 2 * PLAY_PAD, h: opts.playH - trayY - PLAY_PAD };
-  } else {
-    boardY = Math.max(PLAY_PAD, (opts.playH - height) / 2);
-    boardX = PLAY_PAD;
-    const trayX = boardX + width + AREA_GAP;
-    tray = { x: trayX, y: PLAY_PAD, w: opts.playW - trayX - PLAY_PAD, h: opts.playH - 2 * PLAY_PAD };
-  }
-  if (tray.w < 40 || tray.h < 40) return null;
+function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: boolean): JigPlayLayout | null {
+  const fitted = boardH == null
+    ? fitBoard(scale, opts)
+    : (() => {
+        const aspect = opts.aspect > 0 ? opts.aspect : 0.75;
+        let height = boardH;
+        let width = height * aspect;
+        const cellW = width / opts.cols;
+        const cellH = height / opts.rows;
+        const tab = tabDepth(cellW, cellH);
+        return {
+          width,
+          height,
+          cellW,
+          cellH,
+          tab,
+          looseW: (cellW + tab * 2) * scale,
+          looseH: (cellH + tab * 2) * scale,
+        };
+      })();
+  if (!fitted) return null;
+  const { width, height, cellW, cellH, tab, looseW, looseH } = fitted;
+  if (width < MIN_BOARD || height < MIN_BOARD) return null;
 
-  const finalCellW = width / opts.cols;
-  const finalCellH = height / opts.rows;
-  const finalTab = tabDepth(finalCellW, finalCellH);
-  const pieceW = finalCellW + finalTab * 2;
-  const pieceH = finalCellH + finalTab * 2;
+  const needX = looseW + RING_GAP + PLAY_PAD;
+  const needY = looseH + RING_GAP + PLAY_PAD;
+  if (opts.playW - width < 2 * needX - 0.5 || opts.playH - height < 2 * needY - 0.5) {
+    if (!force) return null;
+  }
+
+  const boardX = (opts.playW - width) / 2;
+  const boardY = (opts.playH - height) / 2;
   const playRect: PixelRect = { x: 0, y: 0, w: opts.playW, h: opts.playH };
   const boardRect: PixelRect = { x: boardX, y: boardY, w: width, h: height };
-  const avoid: PixelRect[] = [boardRect];
+  const avoid: PixelRect[] = [];
   if (opts.god && opts.god.w > 0 && opts.god.h > 0) avoid.push(inflateRect(opts.god, GOD_PAD));
 
-  const slotsPx = packSlots(tray, pieceW, pieceH, PIECE_GAP, opts.looseCount, avoid, playRect);
+  const slotsPx = packRing(playRect, boardRect, looseW, looseH, PIECE_GAP, opts.looseCount, avoid);
   if (slotsPx.length < opts.looseCount && !force) return null;
 
-  const halfW = (pieceW / 2) * Math.SQRT2;
-  const halfH = (pieceH / 2) * Math.SQRT2;
+  const halfW = ((cellW + tab * 2) / 2) * Math.SQRT2;
+  const halfH = ((cellH + tab * 2) / 2) * Math.SQRT2;
   const bounds: PlayBounds = {
-    minX: (0 - boardX + halfW) / finalCellW,
-    maxX: (opts.playW - boardX - halfW) / finalCellW,
-    minY: (0 - boardY + halfH) / finalCellH,
-    maxY: (opts.playH - boardY - halfH) / finalCellH,
+    minX: (0 - boardX + halfW) / cellW,
+    maxX: (opts.playW - boardX - halfW) / cellW,
+    minY: (0 - boardY + halfH) / cellH,
+    maxY: (opts.playH - boardY - halfH) / cellH,
   };
   bounds.minX = Math.min(bounds.minX, 0);
   bounds.maxX = Math.max(bounds.maxX, opts.cols);
@@ -166,38 +243,53 @@ function attempt(
   if (bounds.minX > bounds.maxX || bounds.minY > bounds.maxY) return null;
 
   return {
-    placement,
+    placement: 'around',
     boardX,
     boardY,
     boardW: width,
     boardH: height,
-    tray,
+    tray: playRect,
     bounds,
     slots: slotsPx.map((slot) => ({
-      x: (slot.x - boardX) / finalCellW,
-      y: (slot.y - boardY) / finalCellH,
+      x: (slot.x - boardX) / cellW,
+      y: (slot.y - boardY) / cellH,
     })),
-    cellW: finalCellW,
-    cellH: finalCellH,
-    tab: finalTab,
+    cellW,
+    cellH,
+    tab,
+    looseScale: scale,
   };
 }
 
-function search(
-  placement: 'below' | 'side',
-  opts: Parameters<typeof attempt>[2],
-  force: boolean,
-): JigPlayLayout | null {
-  const maxH = Math.max(MIN_BOARD, opts.playH - 48);
-  for (let height = maxH; height >= MIN_BOARD; height -= 4) {
-    const layout = attempt(height, placement, opts, force);
-    if (layout) return layout;
+function search(opts: LayoutOpts, force: boolean): JigPlayLayout | null {
+  let best: JigPlayLayout | null = null;
+  for (const scale of LOOSE_SCALES) {
+    const layout = attempt(null, scale, opts, false);
+    if (layout && (!best || layout.boardW * layout.boardH > best.boardW * best.boardH)) {
+      best = layout;
+    }
   }
-  return attempt(MIN_BOARD, placement, opts, true);
-}
-
-export function preferPlacement(playW: number, playH: number): 'below' | 'side' {
-  return playW >= 520 && playW / Math.max(1, playH) >= 1.15 ? 'side' : 'below';
+  if (best) return best;
+  // Not enough ring slots at max size: shrink until they fit, keep the largest.
+  for (const scale of LOOSE_SCALES) {
+    const fitted = fitBoard(scale, opts);
+    const maxH = fitted ? fitted.height : Math.max(MIN_BOARD, opts.playH - 2 * PLAY_PAD);
+    for (let height = maxH - 4; height >= MIN_BOARD; height -= 4) {
+      const layout = attempt(height, scale, opts, false);
+      if (layout) {
+        if (!best || layout.boardW * layout.boardH > best.boardW * best.boardH) best = layout;
+        break;
+      }
+    }
+  }
+  if (best) return best;
+  if (force) {
+    for (const scale of [...LOOSE_SCALES].reverse()) {
+      const layout = attempt(MIN_BOARD, scale, opts, true);
+      if (layout) return layout;
+    }
+  }
+  return null;
 }
 
 export function jigPlayLayout(opts: {
@@ -209,31 +301,25 @@ export function jigPlayLayout(opts: {
   aspect: number;
   god?: PixelRect | null;
 }): JigPlayLayout {
-  const preferred = preferPlacement(opts.playW, opts.playH);
-  const other: 'below' | 'side' = preferred === 'below' ? 'side' : 'below';
-  for (const placement of [preferred, other] as const) {
-    const found = search(placement, opts, false);
-    if (found) return found;
-  }
-  const fallback = search(preferred, opts, true);
-  if (fallback) return fallback;
-  // Degenerate play area: park a tiny board at the top and empty tray.
+  const found = search(opts, false) ?? search(opts, true);
+  if (found) return found;
   const boardW = Math.min(opts.playW, Math.max(80, MIN_BOARD));
   const boardH = boardW / (opts.aspect > 0 ? opts.aspect : 0.75);
   const cellW = boardW / Math.max(1, opts.cols);
   const cellH = boardH / Math.max(1, opts.rows);
   return {
-    placement: preferred,
+    placement: 'around',
     boardX: Math.max(0, (opts.playW - boardW) / 2),
-    boardY: 0,
+    boardY: Math.max(0, (opts.playH - boardH) / 2),
     boardW,
     boardH,
-    tray: { x: 0, y: boardH, w: opts.playW, h: Math.max(0, opts.playH - boardH) },
-    bounds: { minX: 0, maxX: opts.cols, minY: 0, maxY: opts.rows + 2 },
+    tray: { x: 0, y: 0, w: opts.playW, h: opts.playH },
+    bounds: { minX: 0, maxX: opts.cols, minY: 0, maxY: opts.rows },
     slots: [],
     cellW,
     cellH,
     tab: tabDepth(cellW, cellH),
+    looseScale: DEFAULT_LOOSE_SCALE,
   };
 }
 

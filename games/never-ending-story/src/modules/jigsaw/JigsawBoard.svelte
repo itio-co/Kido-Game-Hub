@@ -2,7 +2,7 @@
   /** Reusable free-drag jigsaw board. Pieces are real tab/blank shapes; difficulty comes from the profile. */
   import { applyTraySlots, jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
   import { piecePath, tabDepth } from './edges.ts';
-  import { jigPlayLayout, type PlayBounds } from './layout.ts';
+  import { DEFAULT_LOOSE_SCALE, jigPlayLayout, type PlayBounds } from './layout.ts';
   import { jigProfile, type JigProfile } from './ruleset.ts';
   import { t } from '../../lib/i18n';
 
@@ -35,6 +35,7 @@
   let boardH = $state(293);
   let tray = $state({ x: 20, y: 260, w: 260, h: 120 });
   let playBounds = $state<PlayBounds | null>(null);
+  let looseScale = $state(DEFAULT_LOOSE_SCALE);
   let packedKey = '';
   let laidOut = $state(false);
 
@@ -99,6 +100,7 @@
     boardH = layout.boardH;
     tray = layout.tray;
     playBounds = layout.bounds;
+    looseScale = layout.looseScale;
     laidOut = true;
     const key = layoutKey(board);
     if (packedKey !== key) {
@@ -307,16 +309,21 @@
     return `left:${(col / (board?.cols ?? 1)) * 100}%;top:${((row) / (board?.rows ?? 1)) * 100}%;width:${100 / (board?.cols ?? 1)}%;height:${100 / (board?.rows ?? 1)}%`;
   }
 
+  function pieceScale(piece: { locked: boolean }, dragging: boolean): number {
+    return piece.locked || dragging ? 1 : looseScale;
+  }
+
   function pieceStyle(piece: { x: number; y: number; angle: number; locked: boolean; id: number }, dragging: boolean): string {
     const left = boardX + piece.x * cellW;
     const top = boardY + piece.y * cellH;
     const z = piece.locked ? 2 : dragging || (board?.sel === piece.id) ? 40 : 10 + piece.id;
+    const scale = pieceScale(piece, dragging);
     return [
       `left:${left}px`,
       `top:${top}px`,
       `width:${cellW + tab * 2}px`,
       `height:${cellH + tab * 2}px`,
-      `transform:translate(-50%, -50%) rotate(${piece.angle}deg)`,
+      `transform:translate(-50%, -50%) rotate(${piece.angle}deg) scale(${scale})`,
       `z-index:${z}`,
     ].join(';');
   }
@@ -343,6 +350,8 @@
     data-complete={jigComplete(board) ? 'true' : 'false'}
     data-seed={board.seed}
     data-laid-out={laidOut ? 'true' : 'false'}
+    data-loose-scale={looseScale}
+    data-placement="around"
     class:laid={laidOut}
     style="--aspect:{aspect}"
     role="application"
@@ -393,6 +402,7 @@
         data-angle={piece.angle}
         data-x={piece.x}
         data-y={piece.y}
+        data-scale={pieceScale(piece, dragging)}
         style={pieceStyle(piece, dragging)}
         role="button"
         tabindex={piece.locked ? -1 : 0}
@@ -446,11 +456,10 @@
   }
   .piece-tray {
     position: absolute;
+    inset: 0;
     box-sizing: border-box;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--surface-2) 82%, transparent);
-    box-shadow: inset 0 0 0 1px var(--border);
     pointer-events: none;
+    background: transparent;
   }
   .frame {
     position: absolute;
