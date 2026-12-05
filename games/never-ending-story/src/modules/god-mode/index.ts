@@ -17,6 +17,7 @@ export {
   defaultFloatPrefs,
   godAdminLinkVisible,
   godInspectVisible,
+  godLabVisible,
   godWishListVisible,
   godWishVisible,
   hasAction,

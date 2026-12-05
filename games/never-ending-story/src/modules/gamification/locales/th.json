@@ -1,7 +1,10 @@
 {
   "gam.ach.streak-7-row.name": "เก็บ streak 7 วันติดกัน",
   "gam.ach.streak-7-row.desc": "เล่นต่อ streak ให้ครบ 7 วันติดกัน เริ่มวันไหนก็ได้ ครบทุก 7 วันได้เหรียญ Streak",
+  "gam.ach.first-clear.name": "ผ่านเกมครั้งแรก",
+  "gam.ach.first-clear.desc": "ผ่านมินิเกมใดก็ได้เป็นครั้งแรก เกมนั้นจะปลดล็อกในเมนูมินิเกมให้เล่นซ้ำได้ ใช้กับทุกเกม",
   "gam.toast.coins": "{name} สำเร็จ! ได้เหรียญ Streak +{n}",
+  "gam.toast.firstClear": "ความสำเร็จใหม่: ผ่าน {game} ครั้งแรก! เล่นซ้ำได้ในเมนูมินิเกม",
   "gam.bag.coinCount": "เหรียญ {n} เหรียญ",
   "gam.bag.offline": "ยอดเหรียญล่าสุดที่เคยโหลดไว้"
 }

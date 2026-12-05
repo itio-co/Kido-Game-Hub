@@ -8,6 +8,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { rolldown } from 'rolldown';
 import { seedOf } from '../scripts/gdp-seeds.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
@@ -22,6 +23,28 @@ const VIEWPORTS = [
   { name: '360x740', width: 360, height: 740, mobile: true },
   { name: 'desktop-1280x800', width: 1280, height: 800, mobile: false },
 ];
+
+// PR discussion: the real Worker code (src/modules/gdp/pr.ts) runs over a mocked GitHub API built from real PR #90 shapes.
+const prMod = await (async () => {
+  const b = await rolldown({ input: join(ROOT, 'src/modules/gdp/pr.ts') });
+  const { output } = await b.generate({ format: 'esm' });
+  await b.close();
+  return import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+})();
+const FX = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/gdp-pr90.json'), 'utf8'));
+const REVIEW = [{ id: 9001, user: { login: 'cursor[bot]', type: 'Bot', html_url: 'https://github.com/apps/cursor' }, created_at: '2026-12-05T17:10:00Z', updated_at: '2026-12-05T17:10:00Z', body: 'ตัวเลขนี้ควรอ่านจากไฟล์ตั้งค่า <img src=x onerror=alert(1)> **ห้าม** hard-code', html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/91#discussion_r9001', path: 'games/never-ending-story/docs/gdp/GDP-0004-squirrel-go-nuts.md', line: 24, in_reply_to_id: null, author_association: 'NONE' }];
+const githubMock = (down) => async (url) => {
+  const u = new URL(String(url));
+  const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
+  if (down) return new Response('{}', { status: 503 });
+  if (u.pathname.endsWith('/pulls')) return ok(u.searchParams.get('page') === '1' ? FX.pulls : []);
+  if (u.pathname.endsWith('/issues/90/comments')) return ok(FX.issueComments90);
+  if (u.pathname.endsWith('/pulls/90/comments')) return ok([]);
+  if (u.pathname.endsWith('/issues/91/comments')) return ok(FX.issueComments90.map((c) => ({ ...c, id: 5001 })));
+  if (u.pathname.endsWith('/pulls/91/comments')) return ok(REVIEW);
+  return ok([]);
+};
+const prResponse = (id) => prMod.loadPrDiscussion(id, { fetch: githubMock(id === 'GDP-0001'), cache: null, now: Date.parse('2026-12-06T00:30:00+07:00') });
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 function mockStore() {
@@ -48,10 +71,13 @@ function mockStore() {
     }
     if (path === 'gdp' && r.method() === 'POST') {
       const id = `GDP-${String(gdps.length + 1).padStart(4, '0')}`;
-      const g = { id, title: body.title, status: 'proposed', supersededBy: null, modules: String(body.modules || '').split(/[\s,]+/).filter(Boolean), gddModules: [], sourceWishIds: String(body.sourceWishIds || '').split(/[\s,]+/).filter(Boolean), targetVersion: body.targetVersion || null, author: body.author || 'super_god', createdAt: now, updatedAt: now, updatedBy: 'password', seeded: false, body: body.body || '' };
+      const g = { id, title: body.title, status: 'proposed', type: body.type || null, supersededBy: null, modules: String(body.modules || '').split(/[\s,]+/).filter(Boolean), gddModules: [], sourceWishIds: String(body.sourceWishIds || '').split(/[\s,]+/).filter(Boolean), targetVersion: body.targetVersion || null, author: body.author || 'super_god', createdAt: now, updatedAt: now, updatedBy: 'password', seeded: false, body: body.body || '' };
       gdps.push(g);
       return json(route, { ok: true, gdp: pub(g, true) }, 201);
     }
+    if (path === 'gdp/pr-links') return json(route, { ok: true, links: await prMod.prLinksFor((url.searchParams.get('ids') ?? '').split(','), { fetch: githubMock(false), cache: null }) });
+    const prm = /^gdp\/(GDP-\d{4})\/pr-comments$/.exec(path);
+    if (prm) return json(route, await prResponse(prm[1]));
     const m = /^gdp\/(GDP-\d{4})(?:\/(status|comments))?$/.exec(path);
     if (m) {
       const g = gdps.find((x) => x.id === m[1]);
@@ -101,7 +127,16 @@ for (const vp of VIEWPORTS) {
   await rows.first().waitFor({ timeout: 10000 });
   assert.equal(await rows.count(), SEEDS.length, `${vp.name}: all seeds listed`);
   assert.match(await rows.first().innerText(), /GDP-0009/);
+  const firstText = await rows.first().innerText();
+  assert.match(firstText, /โหมด/);
+  assert.doesNotMatch(firstText, /minigame-core|event-core|jigsaw/);
+  assert.equal(await rows.first().locator('[data-testid="gdp-type"]').innerText(), 'โหมด');
   await noHorizontalOverflow(page, `${vp.name} list`);
+  // PR link on the rows that have a PR (GDP-0003 -> #90), not nested inside the card link
+  const prTag = page.locator('[data-testid="gdp-row-pr"]', { hasText: 'PR #90' });
+  await prTag.waitFor({ timeout: 10000 });
+  assert.equal(await prTag.getAttribute('href'), 'https://github.com/itio-co/Kido-Game-Hub/pull/90');
+  assert.equal(await page.locator('[data-testid="gdp-row"] [data-testid="gdp-row-pr"]').count(), 0, `${vp.name}: PR link is not nested in the card anchor`);
   await shot(page, `${vp.name}-gdp-list`);
   await page.locator('[data-testid="gdp-filter-accepted"]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="gdp-row"]').length === 0);
@@ -112,6 +147,8 @@ for (const vp of VIEWPORTS) {
   await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0001' }).click();
   await page.locator('[data-testid="gdp-detail-title"]').waitFor();
   assert.match(await page.locator('[data-testid="gdp-detail-title"]').innerText(), /คริสต์มาส/);
+  assert.equal(await page.locator('[data-testid="gdp-type"]').innerText(), 'อีเวนต์');
+  assert.match(await page.locator('[data-testid="gdp-panel"]').innerText(), /event-core/);
   assert.ok(await page.locator('[data-testid="gdp-body"] h2, [data-testid="gdp-body"] h3').count() > 3, `${vp.name}: markdown headings render`);
   assert.ok(await page.locator('[data-testid="gdp-body"] table').count() >= 1, `${vp.name}: markdown table renders`);
   assert.equal(await page.locator('[data-testid="gdp-body"] script').count(), 0);
@@ -121,6 +158,13 @@ for (const vp of VIEWPORTS) {
   assert.deepEqual(pos, ['static', 'static'], `${vp.name}: status form and back link stay in flow (${pos})`);
   await page.evaluate(() => scrollTo(0, 0));
   await shot(page, `${vp.name}-gdp-detail`);
+
+  // PR discussion: GitHub is "down" for GDP-0001 -> a notice and a link, the D1 comments stay in their own section
+  const prBox = page.locator('[data-testid="gdp-pr-comments"]');
+  await page.locator('[data-testid="gdp-pr-unavailable"]').waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('[data-testid="gdp-pr-comment"]').count(), 0);
+  assert.match(await page.locator('[data-testid="gdp-pr-link"]').getAttribute('href'), /^https:\/\/github\.com\/itio-co\/Kido-Game-Hub\/pulls\?q=/);
+  assert.match(await page.locator('[data-testid="gdp-comments"] h4').innerText(), /ความเห็นเดิมในระบบ \(2\)/);
 
   // Comments: thread renders, the box is reachable above the tabs, posting appends.
   const thread = page.locator('[data-testid="gdp-comments"]');
@@ -154,7 +198,43 @@ for (const vp of VIEWPORTS) {
   await page.locator('[data-testid="gdp-form-save"]').click();
   await page.waitForFunction(() => location.hash.startsWith('#/gdp/GDP-0010'));
   await page.locator('[data-testid="gdp-wish-ids"]', { hasText: 'wish-abc-12345678' }).waitFor();
-  console.log(`ok ${vp.name}: list, filter, detail, comments, status, create`);
+  // GDP-0003: the real PR #90 conversation
+  await page.locator('[data-testid="gdp-back"]').click();
+  await rows.first().waitFor();
+  await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0003' }).click();
+  await page.locator('[data-testid="gdp-pr-comment"]').first().waitFor({ timeout: 10000 });
+  const c90 = page.locator('[data-testid="gdp-pr-comment"]');
+  assert.equal(await c90.count(), 1);
+  assert.match(await c90.first().innerText(), /nguansak/);
+  assert.match(await c90.first().innerText(), /seed_rev 5/);
+  assert.match(await c90.first().innerText(), /5 ธ\.ค\.|5 Dec/, `${vp.name}: shown in Asia/Bangkok (16:51 UTC -> 5 Dec 23:51)`);
+  assert.match(await c90.first().innerText(), /23:51/);
+  assert.equal(await page.locator('[data-testid="gdp-pr-link"]').getAttribute('href'), 'https://github.com/itio-co/Kido-Game-Hub/pull/90');
+  assert.match(await page.locator('[data-testid="gdp-pr-link"]').innerText(), /PR #90/);
+  assert.match(await page.locator('[data-testid="gdp-pr-state"]').innerText(), /เปิดอยู่/);
+  assert.match(await page.locator('[data-testid="gdp-pr-comments"] h3').innerText(), /\(1\)/);
+  assert.match(await page.locator('[data-testid="gdp-comments"] h4').innerText(), /\(0\)/, 'GDP-0003 has no D1 comments');
+  await noHorizontalOverflow(page, `${vp.name} PR comments`);
+  await prBox.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await shot(page, `${vp.name}-gdp-0003-pr-comments`);
+
+  // GDP-0004: inline review comment from a bot, markup is escaped
+  await page.locator('[data-testid="gdp-back"]').click();
+  await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0004' }).click();
+  await page.locator('[data-testid="gdp-pr-comment"][data-kind="review"]').waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('[data-testid="gdp-pr-comments"] img').count(), 0, 'comment HTML is escaped, not rendered');
+  assert.match(await page.locator('[data-testid="gdp-pr-comment"][data-kind="review"]').innerText(), /GDP-0004-squirrel-go-nuts\.md:24/);
+  assert.equal(await page.locator('[data-testid="gdp-pr-comment"][data-kind="review"] strong').innerText(), 'ห้าม');
+  await noHorizontalOverflow(page, `${vp.name} PR review comment`);
+
+  // GDP-0002 has a PR with no comments; GDP-0009 has no PR in the mock
+  await page.locator('[data-testid="gdp-back"]').click();
+  await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0002' }).click();
+  await page.locator('[data-testid="gdp-pr-empty"]').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="gdp-back"]').click();
+  await page.locator('[data-testid="gdp-row"]', { hasText: 'GDP-0009' }).click();
+  await page.locator('[data-testid="gdp-pr-none"]').waitFor({ timeout: 10000 });
+  console.log(`ok ${vp.name}: list (PR link), filter, detail, PR discussion, comments, status, create`);
   await ctx.close();
 }
 await browser.close();

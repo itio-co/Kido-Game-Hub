@@ -3,6 +3,7 @@
   import { t, getLocale } from '../../lib/i18n';
   import { renderMarkdown } from '../../lib/markdown';
   import { GDD_LINK_STATUSES, GDP_STATUSES, type GdpStatus } from './statuses';
+  import { GDP_TYPES } from './types';
 
   type Row = Record<string, any>;
   type Request = <T = Row>(path: string, init?: RequestInit) => Promise<T>;
@@ -32,7 +33,7 @@
   let loadErr = $state('');
   let busy = $state(false);
   /** Edit form; null when not editing. */
-  let form = $state<{ title: string; targetVersion: string; author: string; modules: string; gddModules: string; sourceWishIds: string; body: string } | null>(null);
+  let form = $state<{ title: string; targetVersion: string; author: string; type: string; modules: string; gddModules: string; sourceWishIds: string; body: string } | null>(null);
   let formErr = $state('');
   let nextStatus = $state<GdpStatus>('accepted');
   let supersededBy = $state('');
@@ -40,6 +41,12 @@
   let comments = $state<Row[] | null>(null);
   let commentDraft = $state('');
   let commentErr = $state('');
+  /** PR discussion from GitHub (read-only, cached by the Worker). null = not loaded yet. */
+  let pr = $state<Row | null>(null);
+  let prLoading = $state(false);
+  let prFor = '';
+  /** GDP id -> { number, url, state } for the list tag. Best effort. */
+  let prLinks = $state<Record<string, Row>>({});
 
   const creating = $derived(gdpId === 'new');
   const fmt = (ms: unknown) => (typeof ms === 'number' && ms > 0 ? new Date(ms).toLocaleString(getLocale() === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' }) : '–');
@@ -50,14 +57,24 @@
     return t(k) === k ? t('gdp.err.generic', { code }) : t(k);
   };
   const statusName = (s: string) => t(`gdp.status.${s}`);
+  const typeName = (s: string) => t(`gdp.type.${s}`);
+  const prStateName = (s: string) => t(`gdp.pr.state.${s}`);
+  const prWhere = (c: Row) => (c.path ? `${c.path}${c.line ? `:${c.line}` : ''}` : '');
   const joinIds = (ids: unknown) => (Array.isArray(ids) ? ids.join(', ') : '');
 
   async function loadList() {
     loadErr = '';
-    try { list = await request(`gdp${filter ? `?status=${filter}` : ''}`); } catch (e) { loadErr = errMsg(e); }
+    try { list = await request(`gdp${filter ? `?status=${filter}` : ''}`); } catch (e) { loadErr = errMsg(e); return; }
+    void loadPrLinks();
+  }
+  async function loadPrLinks() {
+    const ids = ((list?.gdps as Row[]) ?? []).map((g) => g.id).join(',');
+    if (!ids) return;
+    try { prLinks = ((await request<Row>(`gdp/pr-links?ids=${encodeURIComponent(ids)}`)).links as Record<string, Row>) ?? {}; } catch { /* the list works without PR links */ }
   }
   async function loadDetail(id: string) {
-    loadErr = ''; detail = null;
+    loadErr = ''; detail = null; pr = null;
+    void loadPr(id);
     try {
       detail = await request(`gdp/${encodeURIComponent(id)}`);
       const s = detail?.gdp?.status as GdpStatus;
@@ -65,6 +82,14 @@
       supersededBy = ''; statusNote = '';
     } catch (e) { loadErr = errMsg(e); }
     await loadComments(id);
+  }
+
+  async function loadPr(id: string) {
+    prFor = id; prLoading = true;
+    let r: Row;
+    try { r = await request<Row>(`gdp/${encodeURIComponent(id)}/pr-comments`); } catch { r = { status: 'unavailable', pr: null, comments: [], pullsUrl: '' }; }
+    if (prFor !== id) return;
+    pr = r; prLoading = false;
   }
 
   async function loadComments(id: string) {
@@ -102,6 +127,7 @@
       title: g?.title ?? '',
       targetVersion: g?.targetVersion ?? '',
       author: g?.author ?? '',
+      type: g?.type ?? '',
       modules: joinIds(g?.modules),
       gddModules: joinIds(g?.gddModules),
       sourceWishIds: joinIds(g?.sourceWishIds),
@@ -164,6 +190,12 @@
         <label>{t('gdp.field.target')}<input bind:value={form.targetVersion} placeholder={t('gdp.versionHint')} inputmode="decimal" data-testid="gdp-form-target" /></label>
         <label>{t('gdp.field.author')}<input maxlength="80" bind:value={form.author} data-testid="gdp-form-author" /></label>
       </div>
+      <label>{t('gdp.field.type')}
+        <select bind:value={form.type} data-testid="gdp-form-type">
+          <option value="">{t('gdp.type.none')}</option>
+          {#each GDP_TYPES as typ (typ)}<option value={typ}>{typeName(typ)}</option>{/each}
+        </select>
+      </label>
       <label>{t('gdp.field.modules')}<input bind:value={form.modules} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-modules" /></label>
       <label>{t('gdp.field.gddModules')}<input bind:value={form.gddModules} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-gdd" /></label>
       <label>{t('gdp.field.sourceWishIds')}<input bind:value={form.sourceWishIds} placeholder={t('gdp.listHint')} autocapitalize="off" data-testid="gdp-form-wishes" /></label>
@@ -196,6 +228,7 @@
       {:else}
         <dl class="meta">
           <dt>{t('gdp.field.author')}</dt><dd>{g.author || '–'}</dd>
+          <dt>{t('gdp.field.type')}</dt><dd>{#if g.type}<span class="tag ty-{g.type}" data-testid="gdp-type">{typeName(g.type)}</span>{:else}–{/if}</dd>
           <dt>{t('gdp.field.modules')}</dt><dd>{#each g.modules as m (m)}<a class="chip" href="#/modules/{encodeURIComponent(m)}">{m}</a>{:else}–{/each}</dd>
           <dt>{t('gdp.gddLinks')}</dt>
           <dd data-testid="gdp-gdd-links">
@@ -229,8 +262,47 @@
           <p class="muted">{t('gdp.readOnly')}</p>
         {/if}
         <article class="md" data-testid="gdp-body">{@html renderMarkdown(g.body ?? '')}</article>
-        <section class="thread" data-testid="gdp-comments" aria-label={t('gdp.comments')}>
-          <h3>{t('gdp.commentsCount', { n: comments?.length ?? 0 })}</h3>
+        <section class="thread prthread" data-testid="gdp-pr-comments" aria-label={t('gdp.pr.title')}>
+          <div class="prhead">
+            <h3>{pr?.status === 'ok' ? t('gdp.pr.count', { n: pr.comments.length }) : t('gdp.pr.title')}</h3>
+            {#if pr?.pr}<span class="tag prst-{pr.pr.state}" data-testid="gdp-pr-state">{prStateName(pr.pr.state)}</span>{/if}
+            <span class="grow"></span>
+            {#if pr?.pr}
+              <a class="pri prlink" href={pr.pr.url} target="_blank" rel="noopener noreferrer" data-testid="gdp-pr-link">{t('gdp.pr.open', { n: pr.pr.number })}</a>
+            {:else if pr?.pullsUrl}
+              <a class="ghost prlink" href={pr.pullsUrl} target="_blank" rel="noopener noreferrer" data-testid="gdp-pr-link">{t('gdp.pr.search')}</a>
+            {/if}
+          </div>
+          {#if prLoading && !pr}
+            <p class="muted" data-testid="gdp-pr-loading">{t('gdp.pr.loading')}</p>
+          {:else if pr?.status === 'ok'}
+            <ul class="clist">
+              {#each pr.comments as c (`${c.kind}-${c.id}`)}
+                <li class="comment" data-testid="gdp-pr-comment" data-kind={c.kind}>
+                  <div class="chead">
+                    <a class="author" href={c.authorUrl} target="_blank" rel="noopener noreferrer"><b>{c.author}</b></a>
+                    {#if c.bot}<span class="tag">{t('gdp.pr.bot')}</span>{/if}
+                    <small class="muted">{fmt(c.createdAt)}</small>
+                    {#if c.kind === 'review' && prWhere(c)}<small class="muted">· {t('gdp.pr.inline', { where: prWhere(c) })}</small>{/if}
+                    <a class="vlink" href={c.url} target="_blank" rel="noopener noreferrer">{t('gdp.pr.viewComment')}</a>
+                  </div>
+                  <div class="cbody">{@html renderMarkdown(c.body)}</div>
+                </li>
+              {:else}
+                <li class="muted" data-testid="gdp-pr-empty">{t('gdp.pr.empty')}</li>
+              {/each}
+            </ul>
+            <p class="muted small">{t('gdp.pr.note')}</p>
+          {:else if pr?.status === 'no-pr'}
+            <p class="muted" data-testid="gdp-pr-none">{t('gdp.pr.none')}</p>
+          {:else if pr}
+            <p class="notice" role="status" data-testid="gdp-pr-unavailable">{t('gdp.pr.unavailable')}</p>
+            <div class="actions"><button type="button" class="ghost" onclick={() => detail?.gdp?.id && loadPr(detail.gdp.id)}>{t('gdp.pr.reload')}</button></div>
+          {/if}
+        </section>
+        <section class="thread legacy" data-testid="gdp-comments" aria-label={t('gdp.comments')}>
+          <h4>{t('gdp.legacy.title', { n: comments?.length ?? 0 })}</h4>
+          <p class="muted small">{t('gdp.legacy.hint')}</p>
           <ul class="clist">
             {#each comments ?? [] as c (c.id)}
               <li class="comment" data-testid="gdp-comment">
@@ -280,12 +352,16 @@
     {#if list}
       <ul class="cards" data-testid="gdp-list">
         {#each list.gdps ?? [] as g (g.id)}
-          <li>
-            <a class="card" href="#/gdp/{encodeURIComponent(g.id)}" data-testid="gdp-row" data-status={g.status}>
+          <li class="cardli">
+            <a class="card" class:haspr={!!prLinks[g.id]} href="#/gdp/{encodeURIComponent(g.id)}" data-testid="gdp-row" data-status={g.status}>
               <div class="idrow"><code class="gid">{g.id}</code>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}</div>
               <b class="ttl">{g.title}</b>
-              <small class="muted">{g.modules.join(' · ') || '–'} · {fmt(g.updatedAt)}</small>
+              <div class="foot">
+                {#if g.type}<span class="tag ty-{g.type}" data-testid="gdp-type">{typeName(g.type)}</span>{/if}
+                <small class="muted">{fmt(g.updatedAt)}</small>
+              </div>
             </a>
+            {#if prLinks[g.id]}<a class="tag prchip prst-{prLinks[g.id].state}" href={prLinks[g.id].url} target="_blank" rel="noopener noreferrer" title={prStateName(prLinks[g.id].state)} data-testid="gdp-row-pr">{t('gdp.pr.listLink', { n: prLinks[g.id].number })}</a>{/if}
           </li>
         {:else}
           <li class="muted empty">{t('gdp.empty')}</li>
@@ -319,6 +395,12 @@
   .st-rejected { border-color: var(--danger); color: var(--danger); }
   .st-superseded { color: var(--text-muted); }
   .ver { color: var(--text-muted); }
+  .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ty-minigame { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .ty-event { border-color: var(--coin); color: var(--coin); background: color-mix(in srgb, var(--coin) 16%, transparent); }
+  .ty-episode { border-color: color-mix(in srgb, var(--accent) 45%, var(--text-muted)); color: color-mix(in srgb, var(--accent) 45%, var(--text-muted)); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+  .ty-mode { border-color: var(--success); color: var(--success); background: color-mix(in srgb, var(--success) 16%, transparent); }
+  .ty-system { border-color: var(--text-muted); color: var(--text-muted); background: var(--surface-2); }
   .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
   .card { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: var(--surface); color: var(--text); text-decoration: none; min-width: 0; }
   .card:hover, .card:focus-visible { border-color: var(--accent); }
@@ -365,6 +447,22 @@
   .cform { display: grid; gap: 8px; }
   .cform textarea { min-height: 88px; }
   .cform .pri { justify-self: end; }
+  .cardli { position: relative; min-width: 0; }
+  .card.haspr .idrow { padding-right: 76px; }
+  .prchip { position: absolute; top: 10px; right: 12px; text-decoration: none; }
+  .prchip:hover, .prchip:focus-visible { border-color: var(--accent); }
+  .prst-open { border-color: var(--cyan); color: var(--cyan); }
+  .prst-merged { border-color: var(--success); color: var(--success); }
+  .prst-closed { color: var(--text-muted); }
+  .prhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .prhead h3, .legacy h4 { margin: 0; }
+  .prlink { min-height: 36px; }
+  .vlink { margin-left: auto; color: var(--text-muted); text-decoration: underline; }
+  .chead .author { color: var(--text); text-decoration: none; }
+  .notice { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--danger); background: var(--surface); color: var(--text); }
+  .small { font-size: var(--fs-sm, 0.85em); margin: 0; }
+  .legacy { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm, 0.9em); }
+  .legacy h4 { color: var(--text-muted); }
   .events { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--text-muted); }
   @media (max-width: 899px) {
     .md { padding: 4px 10px 12px; }

@@ -91,8 +91,8 @@ test('App uses icon buttons with Thai locale labels and keeps pulses', () => {
 });
 
 test('icon buttons are round, cyan-ringed, and at least 44px', () => {
-  ok(/\.hud-icon\s*\{[^}]*width:\s*64px/.test(css), 'width 64');
-  ok(/\.hud-icon\s*\{[^}]*height:\s*64px/.test(css), 'height 64');
+  ok(/\.hud-icon\s*\{[^}]*width:\s*clamp\(44px,\s*18cqi,\s*64px\)/.test(css), 'width clamp 44–64');
+  ok(/\.hud-icon\s*\{[^}]*height:\s*clamp\(44px,\s*18cqi,\s*64px\)/.test(css), 'height clamp 44–64');
   ok(/\.hud-icon\s*\{[^}]*min-width:\s*44px/.test(css), 'min-width 44');
   ok(/\.hud-icon\s*\{[^}]*min-height:\s*44px/.test(css), 'min-height 44');
   ok(/\.hud-icon\s*\{[^}]*border-radius:\s*50%/.test(css), 'round');

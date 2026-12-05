@@ -1,0 +1,22 @@
+{
+  "id": "stirfry-grandma",
+  "name": "Stir-Fry with Grandma (lab)",
+  "kind": "feature",
+  "version": "0.1.2",
+  "description": "Lab game from GDP-0006: Grandma's invite, a fixed-seed story chart per difficulty on the rhythm engine (story mode) with the stirfry pack, Grandma's wok-rim tap, and a recipe-card reveal. Theme-agnostic: background, portrait, strings, seeds, win rule and reveal come from themes.json. Emits a result for a future event to consume and records the first-clear achievement (clear = StageResult.won) and shows the shared full-screen achievement page after the recipe card. The clear is stored but the game is never listed in the player menu while tagged isLab. GOD only (tags.isLab).",
+  "entry": "src/modules/stirfry-grandma/index.ts",
+  "publicEntries": [
+    "src/modules/stirfry-grandma/index.ts",
+    "src/modules/stirfry-grandma/lab.ts"
+  ],
+  "dependsOn": {
+    "minigame-core": "^1.12.0",
+    "rhythm": "^1.3.2",
+    "stirfry": "^1.3.7"
+  },
+  "tags": {
+    "isLab": true,
+    "gdp": "GDP-0006"
+  },
+  "gdd": "src/modules/stirfry-grandma/GDD.md"
+}

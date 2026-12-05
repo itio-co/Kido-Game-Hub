@@ -1,0 +1,23 @@
+{
+  "stirfryGrandma.again": "Cook again",
+  "stirfryGrandma.chart": "Story chart #{seed}",
+  "stirfryGrandma.close": "Close",
+  "stirfryGrandma.diff.easy": "Easy",
+  "stirfryGrandma.diff.hard": "Hard",
+  "stirfryGrandma.diff.normal": "Normal",
+  "stirfryGrandma.diffLabel": "Difficulty",
+  "stirfryGrandma.grandma": "Grandma Mali",
+  "stirfryGrandma.labMeta": "Last result: {theme} · {won} · {diff} · #{seed}",
+  "stirfryGrandma.later": "Later",
+  "stirfryGrandma.resultLine": "{stars} stars · {score} points",
+  "stirfryGrandma.retry": "Try again",
+  "stirfryGrandma.theme.lab.accept": "Cook with Grandma",
+  "stirfryGrandma.theme.lab.cardTitle": "Grandma's recipe card",
+  "stirfryGrandma.theme.lab.invite1": "Hungry, dear? Come stir-fry some greens with Grandma.",
+  "stirfryGrandma.theme.lab.invite2": "I keep the beat, you stir along. I'll add the ingredients when it's time.",
+  "stirfryGrandma.theme.lab.lose": "Not quite cooked yet. That's fine, let's try again together.",
+  "stirfryGrandma.theme.lab.reveal": "Grandma Mali's red-fire morning glory",
+  "stirfryGrandma.theme.lab.rim": "Grandma taps the wok rim, tok, tok…",
+  "stirfryGrandma.theme.lab.win": "Smells wonderful. Grandma has something to show you.",
+  "stirfryGrandma.title": "Stir-Fry with Grandma (lab)"
+}

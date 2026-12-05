@@ -9,6 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'docs/gdp');
 const OUT = path.join(ROOT, 'src/modules/gdp/seeds.generated.ts');
 const STATUSES = ['proposed', 'accepted', 'rejected', 'implemented', 'superseded'];
+const TYPES = ['minigame', 'event', 'episode', 'mode', 'system'];
 const LIST_KEYS = new Set(['modules', 'gdd_modules', 'source_wish_ids']);
 
 /** Tiny frontmatter reader: `key: value` and `key: [a, b]` only. */
@@ -38,6 +39,7 @@ export function seedOf(file, text) {
   if (!path.basename(file).startsWith(`${meta.id}-`)) fail('file name must start with the id');
   if (!meta.title) fail('title is required');
   if (!STATUSES.includes(meta.status)) fail(`status must be one of ${STATUSES.join(', ')}`);
+  if (meta.type && !TYPES.includes(meta.type)) fail(`type must be one of ${TYPES.join(', ')}`);
   if (meta.status === 'superseded' && !/^GDP-\d{4}$/.test(meta.superseded_by ?? '')) fail('superseded needs superseded_by');
   if (meta.target_version && !/^\d+\.\d+\.\d+$/.test(meta.target_version)) fail('target_version must be X.Y.Z');
   const created = Date.parse(meta.created ?? '');
@@ -50,6 +52,7 @@ export function seedOf(file, text) {
     id: meta.id,
     title: meta.title,
     status: meta.status,
+    type: TYPES.includes(meta.type) ? meta.type : null,
     supersededBy: meta.status === 'superseded' ? meta.superseded_by : null,
     modules: meta.modules ?? [],
     gddModules: meta.gdd_modules ?? [],
@@ -74,6 +77,7 @@ export type GdpSeed = {
   id: string;
   title: string;
   status: GdpStatus;
+  type: 'minigame' | 'event' | 'episode' | 'mode' | 'system' | null;
   supersededBy: string | null;
   modules: string[];
   gddModules: string[];

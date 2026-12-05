@@ -111,6 +111,7 @@ assert.equal(r.body.gdp.updatedBy, 'super_god');
 assert.deepEqual(r.body.gdp.sourceWishIds, ['wish-abc-12345678']);
 assert.ok(!JSON.stringify(r.body).includes(IDS.super_god), 'responses never carry the player id');
 assert.equal((await post('/gdp', 'super_god', { title: 'x', targetVersion: 'next' })).body.error, 'bad-target-version');
+assert.equal((await post('/gdp', 'super_god', { title: 'x', type: 'quest' })).body.error, 'bad-type');
 assert.equal((await post('/gdp', 'super_god', { title: 'x', sourceWishIds: ['no'] })).body.error, 'bad-source-wish-ids');
 assert.equal((await call('/gdp', 'super_god', { method: 'POST', body: '{' })).status, 400);
 const stamp = r.body.gdp.updatedAt;
@@ -173,6 +174,56 @@ try {
   assert.equal((await post(`/gdp/${id}/comments`, 'god', { body: 'x' })).status, 403);
   assert.equal((await call(`/gdp/${id}/comments`, 'god')).status, 200, 'reading is still allowed');
 } finally { Date.now = realNow; }
+
+// ---- PR discussion (gdp 1.1.0): God-auth like every GDP route, GitHub mocked with the real PR #90 shapes
+{
+  const { readFileSync: rf } = await import('node:fs');
+  const fx = JSON.parse(rf('tests/fixtures/gdp-pr90.json', 'utf8'));
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(String(url));
+    seen.push({ host: u.host, path: u.pathname, auth: init?.headers?.authorization });
+    const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
+    if (u.host !== 'api.github.com') throw new Error(`unexpected fetch ${u.host}`);
+    if (u.pathname.endsWith('/pulls')) return ok(u.searchParams.get('page') === '1' ? fx.pulls : []);
+    if (u.pathname.endsWith('/issues/90/comments')) return ok(fx.issueComments90);
+    if (u.pathname.endsWith('/pulls/90/comments')) return ok([]);
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    assert.equal((await worker.fetch(req('/gdp/GDP-0003/pr-comments'), env)).status, 401);
+    assert.equal((await call('/gdp/GDP-0003/pr-comments', 'player')).status, 403);
+    assert.equal((await call('/gdp/pr-links?ids=GDP-0003', 'player')).status, 403);
+    assert.equal(seen.length, 0, 'no GitHub call before auth');
+    let pc = await call('/gdp/GDP-0003/pr-comments', 'god');
+    assert.equal(pc.status, 200);
+    assert.equal(pc.body.status, 'ok');
+    assert.equal(pc.body.pr.number, 90);
+    assert.equal(pc.body.comments.length, 1);
+    assert.equal(pc.body.comments[0].author, 'nguansak');
+    assert.equal(pc.headers.get('cache-control'), 'no-store');
+    assert.ok(seen.every((x) => x.host === 'api.github.com' && x.auth === undefined), 'read-only GETs to api.github.com, no token configured');
+    assert.equal((await call('/gdp/gdp-0003/pr-comments', 'cookie')).body.pr.number, 90, 'id is case-insensitive; the password session may read');
+    assert.equal((await call('/gdp/GDP-3/pr-comments', 'god')).status, 400);
+    assert.equal((await post('/gdp/GDP-0003/pr-comments', 'super_god', {})).status, 405, 'read-only endpoint');
+    const links = await call('/gdp/pr-links?ids=GDP-0001,GDP-0003,bogus', 'god');
+    assert.deepEqual(Object.keys(links.body.links).sort(), ['GDP-0001', 'GDP-0003']);
+    assert.equal((await call('/gdp/GDP-0001', 'god')).status, 200, '/gdp/pr-links does not shadow detail routes');
+    // optional token: referenced by env name, sent only as a header
+    env.GDP_GITHUB_TOKEN = 'test-only-token';
+    seen.length = 0;
+    await call('/gdp/GDP-0004/pr-comments', 'god');
+    assert.ok(seen.length > 0 && seen.every((x) => x.auth === 'Bearer test-only-token'));
+    delete env.GDP_GITHUB_TOKEN;
+    // GitHub down: still 200 with a notice status
+    globalThis.fetch = async () => new Response('{}', { status: 503 });
+    pc = await call('/gdp/GDP-0005/pr-comments', 'god');
+    assert.equal(pc.status, 200);
+    assert.equal(pc.body.status, 'unavailable');
+    assert.match(pc.body.pullsUrl, /^https:\/\/github\.com\/itio-co\/Kido-Game-Hub\/pulls\?q=/);
+  } finally { globalThis.fetch = realFetch; }
+}
 
 // ---- migration 017 applies cleanly to a fresh DB and twice
 const fresh = new DatabaseSync(':memory:');

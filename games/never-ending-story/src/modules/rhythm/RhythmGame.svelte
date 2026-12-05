@@ -3,7 +3,7 @@
   import { version } from '../../../package.json';
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import { bestFor, clearRun, defaultRun, readRun, recordBest, starsFor, writeRun, type RhythmRun } from './store';
-  import type { Judgement, RhythmPack, StageProps } from './types';
+  import type { Judgement, RhythmPack, RhythmStory, StageProps } from './types';
   import { APPROACH_BEATS, METRO_LOOKAHEAD_MS, approachMarks, metroAccent, nextMetroBeat, type ApproachMark } from './metro';
   import { disposeClick, playMetroClick, resumeClick } from './click';
   import { readRhythmPrefs, writeRhythmPrefs } from './prefs';
@@ -14,7 +14,7 @@
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
   import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, nextPhase, readBest, recordBestScore, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
 
-  let { pack, onExit, onShare, onRememberShare }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void } = $props();
+  let { pack, onExit, onShare, onRememberShare, story }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void; story?: RhythmStory } = $props();
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
   let run = $state<RhythmRun>(defaultRun());
@@ -174,7 +174,7 @@
     const difficulty = run.difficulty;
     const standing = bestFor(run.bests, difficulty);
     const bests = run.bests;
-    const seed = isChartSeed(run.seed) ? run.seed : newChartSeed();
+    const seed = story ? story.seed : isChartSeed(run.seed) ? run.seed : newChartSeed();
     const phase = nextPhase('ready', 'start');
     if (phase !== 'play') return;
     winResult = null;
@@ -234,6 +234,11 @@
       endReason: reason,
     };
     persist();
+    if (story) {
+      // Story mode: the host shows its own result; no online submit, no nickname prompt.
+      story.onResult({ difficulty: run.difficulty, seed: run.seed, score: Math.round(run.score), stars: starsFor(run.score, run.progress, P.stars), progress: Math.round(run.progress), endReason: reason });
+      return;
+    }
     presentWin(true, reason);
     void submitOnline();
     const profile = readPlayerId();
@@ -392,6 +397,15 @@
   }
 
   onMount(() => {
+    if (story) {
+      // Story mode: fixed chart from the host, fresh run every mount, no links or resume.
+      const saved = readRun(pack.storageKey);
+      run = { ...defaultRun(), bestScore: saved.bestScore, bestStars: saved.bestStars, bests: saved.bests, difficulty: story.difficulty, seed: story.seed };
+      metroPref = readRhythmPrefs().metronome;
+      raf = requestAnimationFrame(tick);
+      start();
+      return;
+    }
     const saved = readRun(pack.storageKey);
     if (saved.phase === 'play' && saved.timeLeft > 1 && saved.progress < 100) {
       if (!isChartSeed(saved.seed)) saved.seed = newChartSeed();

@@ -10,6 +10,7 @@
   import { GROUP_ICON, MOD_GROUPS, depsBad, filterModules, groupOf, newIn } from './modulesView';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
+  import { isLab } from '../../lib/moduleTags';
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
   import { GdpPanel } from '../gdp';
@@ -522,6 +523,7 @@
                       <span class="mt"><b>{m.name}</b><code>{m.id} · {kindName(m.kind)}</code></span>
                       <span class="ver">v{m.version}</span>
                       <span class="mtags">
+                        {#if isLab(m.tags)}<span class="mtag lab" data-testid="mod-lab-{m.id}">LAB</span>{/if}
                         {#if newIn(m, String(data.appVersion))}<span class="mtag new">{t('god.mod.f.new', { v: data.appVersion })}</span>{/if}
                         {#if depsBad(m)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
                         {#if m.lastCommit}<span class="mtag">{t('god.mod.changed', { when: rel(m.lastCommit.date) ?? fmtDate(Date.parse(m.lastCommit.date)) })}</span>{/if}
@@ -665,7 +667,7 @@
   .tag.kind { background: var(--chip); color: var(--cyan); margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
   .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; }
-  .chip.on { background: var(--cyan); color: var(--text); }
+  .chip.on { background: var(--cyan); color: var(--accent-ink); }
   .chip small { opacity: 0.75; margin-left: 4px; }
   .tag { margin-left: 6px; font-size: 0.75em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--accent); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }
@@ -829,6 +831,7 @@
   .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
   .mtag.ok { color: var(--success); }
   .mtag.bad { color: var(--danger); }
+  .mtag.lab { background: var(--accent); color: var(--accent-ink); font-weight: 800; letter-spacing: 0.06em; }
   .mods.has-detail .mlist { display: none; }
   @media (min-width: 1100px) {
     .mods.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }

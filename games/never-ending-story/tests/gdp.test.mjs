@@ -25,6 +25,18 @@ for (const s of seeds) {
   assert.ok(!/^---/.test(s.body), `${s.id} body has no frontmatter`);
 }
 assert.equal(seeds[0].targetVersion, '1.0.0');
+assert.deepEqual(Object.fromEntries(seeds.map((s) => [s.id, s.type])), {
+  'GDP-0001': 'event',
+  'GDP-0002': 'minigame',
+  'GDP-0003': 'minigame',
+  'GDP-0004': 'minigame',
+  'GDP-0005': 'minigame',
+  'GDP-0006': 'minigame',
+  'GDP-0007': 'minigame',
+  'GDP-0008': 'episode',
+  'GDP-0009': 'mode',
+});
+assert.deepEqual(store.GDP_TYPES, ['minigame', 'event', 'episode', 'mode', 'system']);
 
 // ---- frontmatter parser
 const fm = seedsGen.parseFrontmatter('---\nid: GDP-0009\ntitle: "x"\nmodules: [a, b-c]\ngdd_modules: []\n---\n\n# body\n');
@@ -51,6 +63,9 @@ assert.equal(store.parseGdpFields({ title: 'x'.repeat(201) }, false).error, 'bad
 assert.equal(store.parseGdpFields({ title: 'x', targetVersion: 'v1' }, false).error, 'bad-target-version');
 assert.equal(store.parseGdpFields({ title: 'x', body: 'x'.repeat(store.GDP_MAX_BODY + 1) }, false).error, 'body-too-large');
 assert.equal(store.parseGdpFields({ gddModules: 'BAD!' }, true).error, 'bad-gdd-modules');
+assert.equal(store.parseGdpFields({ type: 'quest' }, true).error, 'bad-type');
+assert.equal(store.parseGdpFields({ type: 'minigame' }, true).fields.type, 'minigame');
+assert.equal(store.parseGdpFields({ type: '' }, true).fields.type, null);
 f = store.parseGdpFields({ author: 'me' }, true);
 assert.deepEqual(f.fields, { author: 'me' }, 'partial edit keeps only given keys');
 assert.equal(store.parseCommentBody({ body: '  hi \r\n there ' }), 'hi \n there');
@@ -102,6 +117,31 @@ assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'min
 const created = await store.createGdp(db, { title: 'next' }, 'password', 6000);
 assert.equal(created.body.gdp.id, 'GDP-0003', 'next id follows the highest');
 assert.equal(created.body.gdp.author, 'password');
+assert.equal(created.body.gdp.type, null);
+const typed = await store.updateGdp(db, 'GDP-0003', { type: 'system', updatedAt: created.body.gdp.updatedAt }, 'password', 6500);
+assert.equal(typed.body.gdp.type, 'system');
 const conflict = await store.updateGdp(db, 'GDP-0003', { title: 'x', updatedAt: 1 }, 'password', 7000);
 assert.equal(conflict.status, 409);
+// ---- type column is added on a pre-019 table
+const oldDbSql = new DatabaseSync(':memory:');
+oldDbSql.exec(`CREATE TABLE gdp_proposals (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'proposed',
+  superseded_by TEXT, modules_json TEXT NOT NULL DEFAULT '[]', gdd_modules_json TEXT NOT NULL DEFAULT '[]',
+  source_wish_ids_json TEXT NOT NULL DEFAULT '[]', target_version TEXT, author TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  created_by TEXT NOT NULL, updated_by TEXT NOT NULL, seed_rev INTEGER
+)`);
+const oldDb = {
+  prepare(sql) {
+    let args = [];
+    return {
+      bind(...a) { args = a; return this; },
+      async first() { return oldDbSql.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: oldDbSql.prepare(sql).all(...args) }; },
+      async run() { const r = oldDbSql.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    };
+  },
+};
+await store.ensureGdpTables(oldDb, [{ ...seeds[0], id: 'GDP-0001', seedRev: 1 }], 8000);
+assert.equal(oldDbSql.prepare(`SELECT type FROM gdp_proposals WHERE id='GDP-0001'`).get().type, seeds[0].type);
 console.log('ok gdp unit');

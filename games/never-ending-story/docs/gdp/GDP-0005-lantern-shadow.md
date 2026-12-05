@@ -1,6 +1,7 @@
 ---
 id: GDP-0005
 title: Lantern Shadow — เกมเงาโคม หมุนแผ่นฉลุให้เงาเป็นตัวเลข
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, lantern-shadow]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version: 0.9.0
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T15:11:00+07:00
-seed_rev: 1
+seed_rev: 2
 ---
 
 # GDP-0005: Lantern Shadow (เกมเงาโคม)

@@ -521,5 +521,14 @@
   "god.actionGroup.design": "ออกแบบเกม (GDP)",
   "god.action.gdp:read": "ดูข้อเสนอออกแบบ (GDP)",
   "god.action.gdp:write": "เขียนและเปลี่ยนสถานะ GDP",
-  "god.action.gdp:comment": "แสดงความเห็นใน GDP"
+  "god.action.gdp:comment": "แสดงความเห็นใน GDP",
+  "god.float.lab": "แล็บ",
+  "god.lab.title": "เกมทดลอง (แล็บ)",
+  "god.lab.note": "GOD เปิดจากเมนูแล็บได้เสมอ ผู้เล่นเห็นการ์ดในเมนูมินิเกมเมื่อผ่านครั้งแรกจากโหมดท้าดวลหรืออีเวนต์",
+  "god.lab.failed": "เปิดเกมทดลองไม่ได้",
+  "god.lab.game.stirfry-grandma": "ผัดกับย่า",
+  "god.lab.game.stirfry": "ผัดกับย่า",
+  "god.lab.game.piano": "เปียโน",
+  "god.lab.game.typing": "พิมพ์ดีด",
+  "god.lab.game.typist": "คำคมโปรแกรมมิ่ง"
 }

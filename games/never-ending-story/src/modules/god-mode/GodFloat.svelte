@@ -8,8 +8,10 @@
   import WishSheet from './WishSheet.svelte';
   import { offlineState } from '../../lib/offline.svelte';
   import WishList from './WishList.svelte';
+  import LabSheet from './LabSheet.svelte';
+  import { LAB_GAMES } from '../../lib/labGames';
   import type { Role } from '../../lib/roles';
-  import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
+  import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godLabVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
   import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
 
@@ -40,6 +42,7 @@
   let draft = $state<WishDraft | null>(null);
   let captureMode = $state(false);
   let listOpen = $state(false);
+  let labOpen = $state(false);
   let root = $state<HTMLDivElement>();
   let x = $state(0.78);
   let y = $state(0.62);
@@ -269,6 +272,11 @@
     window.location.assign(godAdminUrl(window.location.origin, appBase()));
   }
 
+  function openLab(): void {
+    menu = false;
+    labOpen = true;
+  }
+
   function openInspect(): void {
     menu = false;
     inspect = true;
@@ -392,6 +400,7 @@
       {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
       {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
       {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+      {#if godLabVisible(actions, LAB_GAMES.length)}<button type="button" data-testid="god-float-lab" onpointerdown={onMenuPointerDown} onclick={choose(openLab)}>{t('god.float.lab')}</button>{/if}
       {#if offlineState.offline}<p class="menu-offline" data-testid="god-float-offline">{t('offline.needsServer')}</p>{/if}
     </div>
   {/if}
@@ -421,6 +430,10 @@
   <WishSheet {page} {draft} onDraft={(next) => (draft = next)} onAddImage={addWishImage} onClose={closeWish} />
 {/if}
 
+
+{#if labOpen && godLabVisible(actions, LAB_GAMES.length)}
+  <LabSheet {actions} onClose={() => (labOpen = false)} />
+{/if}
 
 {#if inspect}
   <section class="inspect" data-testid="god-inspect" aria-label={t('god.float.inspectTitle')}>

@@ -18,9 +18,22 @@ export type StreakBlockDef = {
   reward: { currency: string; amount: number };
 };
 
+/** 1.1.0: one entry for every game's first clear. `authority: 'client'` = kept in the player's save, no coins, not a server ledger row. */
+export type FirstClearDef = {
+  id: 'first-clear';
+  kind: 'first-clear';
+  authority: 'client';
+  badge: null;
+  repeatable: false;
+  perGame: true;
+  reward: null;
+};
+
+export type AchievementDef = StreakBlockDef | FirstClearDef;
+
 export type GamDefinitions = {
   currencies: { id: string; itemSlug: string }[];
-  achievements: StreakBlockDef[];
+  achievements: AchievementDef[];
 };
 
 const DEFS = defsDoc as Record<string, GamDefinitions>;
@@ -38,7 +51,7 @@ export function definitionsText(version: string = GAM_VERSION): string {
 }
 
 export function streakBlockDef(version: string = GAM_VERSION): StreakBlockDef {
-  const d = definitionsFor(version).achievements.find((a) => a.kind === 'streak-block');
+  const d = definitionsFor(version).achievements.find((a): a is StreakBlockDef => a.kind === 'streak-block');
   if (!d) throw new Error('no streak-block achievement');
   return d;
 }

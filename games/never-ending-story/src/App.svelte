@@ -14,6 +14,9 @@
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
+  import { hasFirstClear } from './modules/gamification/firstClear';
+  import { loadLab } from './lib/labGames';
+  import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
   import Onboarding from './components/Onboarding.svelte';
@@ -33,7 +36,7 @@
   import { shouldAskLine } from './lib/lineAsk';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -147,14 +150,15 @@
   const editing = $derived(route.startsWith('#/editor'));
   const browsing = $derived(route.startsWith('#/assets'));
   const mini = $derived(minigameRoute(route));
-  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry'));
+  const playingGrandma = $derived(route.startsWith('#/play/stirfry-grandma'));
+  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingGrandma);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
   const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingGrandma || !!challenge || showingBoard);
   const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
@@ -248,6 +252,23 @@
       toast = null;
     }, 2200);
   }
+
+  let GrandmaView = $state<Component<{ onClose: () => void }> | null>(null);
+  $effect(() => {
+    if (!playingGrandma) {
+      GrandmaView = null;
+      return;
+    }
+    const allow = godReady || hasFirstClear(session.achievements, 'stirfry-grandma') || session.played.includes('flow/practice/stirfry-grandma');
+    if (!allow) {
+      showToast(t('event.lockedFromChallenge'));
+      toPractice();
+      return;
+    }
+    let cancelled = false;
+    void loadLab('stirfry-grandma', true).then((view) => { if (!cancelled) GrandmaView = view; });
+    return () => { cancelled = true; };
+  });
 
   function onCalendarEntry(message: string, kind?: string): void {
     if (kind === 'daily-practice') {
@@ -666,6 +687,9 @@
       }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
+    // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
+    // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
+    setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
     const onWallet = () => { wallet = readWallet(); };
     window.addEventListener(WALLET_EVENT, onWallet);
     void fetchWallet().then((w) => {
@@ -692,6 +716,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
+      setFirstClearStore(null);
       window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
@@ -787,6 +812,10 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
+  {:else if playingGrandma}
+    {#if GrandmaView}
+      <GrandmaView onClose={toPractice} />
+    {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
       {#snippet children()}
@@ -1117,8 +1146,8 @@
     z-index: 5;
     right: 12px;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
-    height: 64px;
-    min-width: 64px;
+    height: clamp(44px, 18cqi, 64px);
+    min-width: clamp(44px, 18cqi, 64px);
     padding: 0 16px 0 12px;
     border-radius: 32px;
     border: 3px solid var(--cyan);
@@ -1134,7 +1163,7 @@
     right: 12px;
     left: auto;
     z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 64px + 12px);
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
   }
   .room-bag .coin-dot {
     position: absolute;

@@ -7,13 +7,14 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `core` | core | app shell, hub room, save, i18n, cloudSync, prologue, `worker/`. Its version **is the app version** in `package.json`. |
 | `theme` | shell | swappable design tokens (default `console`); event packs may declare a theme; the player's room picker is saved on the player |
 | `dock` | shell | side-panel layout framework (expand vs collapse, player presets, YAML); independent of event-core and minigame-core |
-| `minigame-core` | minigame-core | shared minigame framework: lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
+| `minigame-core` | minigame-core | shared minigame framework: first-clear hook (`recordClear`), lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
 | `crossword`, `jigsaw`, `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
 | `rhythm` | engine | rhythm mechanism; depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
 | `books` | minigame | Library (2.0.0, was `bookmark`): opened from the room bookshelf; add books by searching Google Books through the Worker (kid filter, 24 h cache, rate limits; key from `GOOGLE_BOOKS_API_KEY` or the Secrets Store binding `GOOGLE_BOOKS_API_KEY_STORE`) or by hand; want/reading/finished with progress; player-made shelves; D1 tables from `012_books.sql` with an append-only event log; offline op queue; migrates the old Book Mark list once and keeps it; LINE merge keeps both libraries; depends on `minigame-core` |
 | `stirfry` | pack | Stir-fry with Grandma; depends on `rhythm` and `minigame-core` |
+| `stirfry-grandma` | feature (lab) | GOD-only lab game from GDP-0006: Grandma's invite, fixed-seed story chart on rhythm story mode, wok-rim tap, recipe-card reveal; theme-agnostic (`themes.json`), emits `StageResult`; `tags.isLab` |
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
 | `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |
 | `event-core` | event-core | shared event framework: cutscenes, stage map, case notebook, event HUD, D1 progress document |
@@ -21,7 +22,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `item` | feature | item identities (UUID, kind, title, slug, icon, description) plus the icon and detail views |
 | `item-box` | feature | reusable inventory grid of item icon slots; tap an icon to open the detail view |
 | `god` | admin | admin page `/never/god` and `/never/api/god` |
-| `gdp` | admin | Game Design Proposals (GDP-0001 …): design proposals and decisions, separate from module GDDs. Status, related modules, GDDs it changes, source wish ids, comments. D1 `gdp_*` tables (migration `017_gdp.sql`) seeded from `docs/gdp/*.md`; God page `#/gdp`; RBAC `gdp:read` / `gdp:comment` / `gdp:write` |
+| `gdp` | admin | Game Design Proposals (GDP-0001 …): design proposals and decisions, separate from module GDDs. Status, type tags, related modules (detail only), GDDs it changes, source wish ids, discussion from the GDP's GitHub pull request (read-only, cached), legacy D1 comments. D1 `gdp_*` tables (migrations `017_gdp.sql`, `019_gdp_type.sql`) seeded from `docs/gdp/*.md`; God page `#/gdp`; RBAC `gdp:read` / `gdp:comment` / `gdp:write` |
 | `god-mode` | feature | in-game GOD float: Settings toggle, bubble, Admin/Inspect, redacted page JSON |
 | `character` | character | people already in the story: names, portraits, generation prompts |
 | `cutscene` | cutscene | Cut Scene: prologue, case-01 opening/ending, and room art; people in a frame are character ids |
@@ -42,6 +43,10 @@ Each module has `src/modules/<id>/module.json`:
   "dependsOn": { "core": ">=0.6.0", "crossword": "^1.0.0" }
 }
 ```
+
+Optional `"tags"`: a flat map of boolean or string flags, default `{}`, e.g. `"tags": { "isLab": true, "engine": "yailang" }`. `npm run check:modules` rejects other value types. The registry (`modules.json`) carries `tags` for every module; the player bundle gets only `{ id: tags }` for modules that have tags (`virtual:nes-module-tags`). Tags are not stored in D1.
+
+`tags.isLab: true` marks a GOD-only lab game: players never see it (`moduleVisible` / `visibleModules` in `src/lib/moduleTags.ts`); GOD (`god_pet:use`) opens it from the GOD float «Lab» menu with a LAB badge. The view lives in `src/modules/<id>/lab.ts`, loaded lazily by `loadLab()` (`src/lib/labGames.ts`) only after the GOD check; `lab-*` chunks and `.wasm` files are left out of the service-worker precache. Never test lab-ness by module id.
 
 Supported ranges: exact `1.2.3`, `^1.2.3`, `~1.2.3`, `>=1.2.3`, `*` (space-separated = AND).
 
