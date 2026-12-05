@@ -8,6 +8,7 @@ import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { isServiceToken, serviceByToken, type ServiceScope } from '../user-admin/server';
 import { shareGodApi } from '../share/server';
+import { gdpApi } from '../gdp/server';
 import { readWorkerSecret } from '../../lib/workerSecret';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -501,6 +502,8 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/me' && req.method === 'GET') return meResponse(env, who);
   const owned = await userAdminApi(req, env, path, who);
   if (owned) return owned;
+  const gdp = await gdpApi(req, env, path, who, (action) => canFor(env.DB, who, action));
+  if (gdp) return gdp;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

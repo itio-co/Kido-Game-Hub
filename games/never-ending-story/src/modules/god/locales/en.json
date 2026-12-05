@@ -504,5 +504,11 @@
   "god.wish.err.too-many-images": "You can attach up to 6 images",
   "god.wish.imageMore": "+{n}",
   "god.wish.imageOf": "Image {current}/{total}",
-  "god.wishes.image": "Image {n}"
+  "god.wishes.image": "Image {n}",
+  "god.nav.gdp": "Design proposals (GDP)",
+  "god.navGroup.design": "Game design",
+  "god.actionGroup.design": "Game design (GDP)",
+  "god.action.gdp:read": "Read design proposals (GDP)",
+  "god.action.gdp:write": "Write and change GDP status",
+  "god.action.gdp:comment": "Comment on GDPs"
 }

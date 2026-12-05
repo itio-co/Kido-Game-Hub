@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.14.2 |
+| เวอร์ชัน | 2.15.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -97,7 +97,7 @@
 รายละเอียดการเก็บ ขีดจำกัด และสคริปต์ดึงคำขอ อยู่ใน `docs/god-wish-th.md`
 
 ## 11. Dependencies + เวอร์ชัน
-core >=0.6.39, character, cutscene, share, **user-admin ^1.0.0** Worker (`worker/index.ts`) เรียก `godApi` จาก public entry `server.ts` ซึ่งส่งต่อเส้นทางจัดการผู้ใช้ให้ `userAdminApi`
+core >=0.6.39, character, cutscene, share, **user-admin ^1.0.0**, **gdp ^1.0.0** Worker (`worker/index.ts`) เรียก `godApi` จาก public entry `server.ts` ซึ่งส่งต่อเส้นทางจัดการผู้ใช้ให้ `userAdminApi` และเส้นทาง `/gdp*` ให้ `gdpApi` ของโมดูล `gdp`
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - บันทึกประวัติการเปลี่ยนบทบาทย้ายไปโมดูล `user-admin` (ตาราง `god_role_audit`, ใช้ได้ตั้งแต่ 0.8.1)
@@ -105,6 +105,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.0.0** Worker (`worker
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.15.0 | 0.9.0 | เมนูกลุ่มใหม่ «ออกแบบเกม» มีหน้า «ข้อเสนอออกแบบ (GDP)» (`#/gdp`, `#/gdp/GDP-0001`) ของโมดูล `gdp` แสดงเมื่อมี `gdp:read` อยู่ในลิ้นชักบนมือถือ ไม่เพิ่มแท็บล่าง (แท็บที่ 5 จะล้นจอ 360px) · `godApi` ส่งเส้นทาง `/gdp*` ให้ `gdpApi` หลังยืนยันตัวตน · ตัวแปลง Markdown ย้ายไป `src/lib/markdown.ts` ให้ GDD และ GDP ใช้ร่วมกัน · ป้ายสิทธิ์ `gdp:read` `gdp:comment` `gdp:write` ในตัวแก้นโยบาย |
 | 2.14.2 | 0.8.8 | แก้ GOD Pet โผล่ช้าหลังล็อกอินรหัส god: `POST /login` ตอบ `role`, `via`, `actions` ทั้งหมดมาพร้อมคุกกี้ ไคลเอนต์แสดงปุ่มลอยได้ทันที · `GET /me` ที่มีแค่คุกกี้เซสชันรหัสผ่านตอบโดยไม่แตะ D1 (super god อนุญาตทุกสิทธิ์อยู่แล้ว) · เลิกเก็บ Promise ที่ยังไม่เสร็จไว้ข้ามคำขอ (`tablesReady`, `seedReady`, `ensured` ใน `policyStore`) เก็บแค่ธงหลังทำสำเร็จ เพราะ Workers ห้าม await Promise ที่สร้างจากอีกคำขอ · ตรวจตารางด้วยการอ่านครั้งเดียว (`sqlite_master` และธง seed) แทนสั่ง CREATE ซ้ำทุก isolate ใหม่ ล็อกอินอ่าน seed กับแถวล็อกพร้อมกันและไม่ลบแถวที่ไม่มี · หน้าแอดมินบนมือถือ: เปิด pull-to-refresh ของเบราว์เซอร์ (เลิก `overscroll-behavior-y: none` ที่ `html`/`body`/`#god`) แท็บล่างกะทัดรัดไม่ล้นจอ และท้ายหน้า GDD ไม่ถูกแท็บบัง (`--god-tabs-clear` + `scroll-padding-bottom`) ตารางใน GDD ขึ้นบรรทัดใหม่ได้ · เมนูแอดมินมีลิงก์ «กลับไปเล่นเกม» ไปที่หน้าเกมตาม `APP_BASE` (เช่น `/never/`) ทั้งลิ้นชักมือถือและแถบด้านข้างเดสก์ท็อป ไม่เพิ่มแท็บล่าง |
 | 2.14.0 | 0.8.7 | คำขอแนบภาพได้หลายภาพ (สูงสุด 6 ภาพ ภาพละไม่เกิน 400 KB รวมไม่เกิน 1.2 MB ถอดรหัสแล้ว) รับ `screenshots:[dataURL]` ที่ `POST /wishes` และยังรับ `screenshot` เดี่ยวของไคลเอนต์เก่า ภาพที่ 0 เก็บที่ `god_wishes.shot_*` เหมือนเดิม ภาพที่ 1–5 เก็บทีละแถวในตาราง `god_wish_images` ตรวจ magic bytes ทุกภาพ ถ้าบันทึกภาพไม่ครบจะลบคำขอทิ้ง เพิ่ม `GET /wishes/:id/images/:n` ข้อผิดพลาดใหม่ `too-many-images` `images-too-large` (413) `image-store-failed` (500) body สูงสุด 2 MB (เดิม 900 KB) migration `016_wish_images.sql` · ลบรอบเล่นที่เป็นหลักฐาน gamification (วัน streak) จะ "ยกเลิก" (void) แทนการลบจริง: ตั้ง `runs.voided_at` + `voided_audit_id` บันทึก `gam_audit` action `void-run` แล้วกลับรายการรางวัลที่รอบนั้นพิสูจน์ด้วยแถวชดเชย (reversal ของความสำเร็จ, revoke เหรียญตรา, reverse เหรียญไม่ให้ติดลบ) รอบที่ไม่ใช่หลักฐานยังลบจริงเหมือนเดิม กระดานคะแนน God ซ่อนรอบที่ void (ต้องรัน migration 015b ก่อน) |
 | 2.13.3 | 0.8.4 | `GET /me` ไม่สร้างหรือ seed ตารางนโยบายใหม่ทุกคำขอ ตรวจโทเคนผู้เล่นก่อนแล้วอ่านจากตารางที่มีอยู่ |
