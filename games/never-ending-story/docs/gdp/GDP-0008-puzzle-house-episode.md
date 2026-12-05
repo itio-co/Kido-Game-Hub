@@ -14,6 +14,9 @@ created: 2026-12-05T15:51:00+07:00
 seed_rev: 6
 uses: [GDP-0007, GDP-0011, GDP-0009]
 used_by: []
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/95
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
+kido_impl: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205155100_nes-090-gdp-0008-episode
 ---
 
 # GDP-0008: บ้านปริศนาของปู่ (Grandpa's Puzzle House)
