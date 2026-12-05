@@ -68,6 +68,7 @@ const OWNER: Record<string, string> = {
   ruleset: 'minigame-core',
   stirfry: 'stirfry',
   stirfryGrandma: 'stirfry-grandma',
+  connectingStar: 'connecting-star',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

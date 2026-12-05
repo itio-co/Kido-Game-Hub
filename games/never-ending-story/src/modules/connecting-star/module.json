@@ -1,0 +1,20 @@
+{
+  "id": "connecting-star",
+  "name": "Connecting Star (lab)",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Lab game from GDP-0002: lie on the porch chair and drag lines between stars to draw a constellation (7 animals/things, 12 zodiac signs). Order-free answer edges, per-difficulty snap radius, decoy stars and extra-line rule, three hint steps that cost stars, a constellation sticker on a win. Theme-agnostic: puzzles, rules, copy and an optional fixed reveal come from themes.json; emits StarResult for a future event (Case 02 closing game). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
+  "entry": "src/modules/connecting-star/index.ts",
+  "publicEntries": [
+    "src/modules/connecting-star/index.ts",
+    "src/modules/connecting-star/lab.ts"
+  ],
+  "dependsOn": {
+    "minigame-core": "^1.12.1"
+  },
+  "tags": {
+    "isLab": true,
+    "gdp": "GDP-0002"
+  },
+  "gdd": "src/modules/connecting-star/GDD.md"
+}

@@ -526,6 +526,7 @@
   "god.lab.title": "Lab games",
   "god.lab.note": "GOD can always open these from the Lab menu. Players see the minigame-menu card after a first clear in a challenge or an event.",
   "god.lab.failed": "Could not open the lab game",
+  "god.lab.game.connecting-star": "Connecting Star",
   "god.lab.game.stirfry-grandma": "Stir-Fry with Grandma",
   "god.lab.game.stirfry": "Stir-fry with Grandma",
   "god.lab.game.piano": "Piano",
