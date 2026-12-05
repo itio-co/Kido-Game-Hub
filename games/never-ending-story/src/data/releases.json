@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.9.2",
+      "date": "2026-12-06",
+      "title": {
+        "en": "First-clear achievement page, Stir-fry with Grandma lab, full-height wide screen, GDP type tags, GDP comments from the PR and a clearer blue theme",
+        "th": "หน้าความสำเร็จผ่านครั้งแรก แล็บผัดกับย่า จอกว้างสูงเต็มจอ แท็กประเภทในรายการ GDP ความเห็น GDP จาก PR และธีมน้ำเงินอ่านง่ายขึ้น"
+      },
+      "body": {
+        "en": "Clearing a minigame for the first time now opens a full-screen achievement page instead of a toast, and unlocks that game in the minigame menu. Lab games (stir-fry, piano, typing, typist and the new Stir-fry with Grandma) stay locked or hidden for players until their first clear from a challenge or event; God opens them from the Lab menu. On wide screens the game frame now uses the full height and takes its width from the 9:16 art ratio, with no fixed width. In God, the GDP list shows a type tag (minigame, event, episode, mode or system) instead of related modules, plus a PR chip when the GDP has a pull request. Each GDP page now shows the discussion from its GitHub pull request (read-only, refreshed about every 5 minutes) with a button to reply in the PR; older in-app comments stay in a smaller section. The blue fallback theme has darker backgrounds, softer secondary text and dark text on light-blue chips for better contrast.",
+        "th": "ผ่านมินิเกมครั้งแรกจะเปิดหน้าความสำเร็จเต็มจอแทน toast และปลดล็อกเกมนั้นในเมนูมินิเกม เกมแล็บ (ผัด เปียโน พิมพ์ดีด คำคม และผัดกับย่าเกมใหม่) จะล็อกหรือซ่อนไว้สำหรับผู้เล่นจนกว่าจะผ่านครั้งแรกจากโหมดท้าดวลหรืออีเวนต์ ส่วน God เปิดได้จากเมนูแล็บ บนจอกว้าง กรอบเกมสูงเต็มจอและกว้างตามสัดส่วนภาพ 9:16 ไม่จำกัดความกว้างตายตัว ในหน้า God รายการ GDP แสดงแท็กประเภท (มินิเกม อีเวนต์ ตอน โหมด ระบบ) แทนโมดูลที่เกี่ยวข้อง และมีชิป PR เมื่อ GDP นั้นมี pull request หน้า GDP แต่ละอันแสดงความเห็นจาก pull request บน GitHub (อ่านอย่างเดียว อัปเดตราวทุก 5 นาที) พร้อมปุ่มไปตอบใน PR ส่วนความเห็นเดิมในระบบเก็บไว้เป็นส่วนเล็กด้านล่าง ธีมน้ำเงินสำรองมีพื้นเข้มขึ้น ตัวหนังสือรองนุ่มขึ้น และชิปพื้นฟ้าใช้ตัวหนังสือเข้มเพื่อให้อ่านง่ายขึ้น"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.9.2"
+    },
+    {
       "version": "0.9.1.1",
       "date": "2026-12-05",
       "title": {
