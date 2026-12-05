@@ -1,5 +1,5 @@
 import {
-  CROSS_SOLUTION,
+  applyLetter,
   cloneCross,
   cloneJig,
   cloneSlide,
@@ -8,12 +8,18 @@ import {
   freshCross,
   freshJig,
   freshSlide,
+  hintFill,
+  hintSelect,
   isJigBoard,
   jigProfile,
   jigProfileForLabel,
   placeHint,
+  pickCrossCell,
+  practiceDifficulty,
   practiceSetup,
+  puzzleOf,
   selectPiece,
+  startCross,
   startJigsaw,
   starCount,
   starText,
@@ -352,6 +358,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     // win predates it, and clear a true flag that has no such evidence (visits and other clues do not count).
     if (report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
     if (screen === 'jigsaw') jig = startJigsaw(difficulty);
+    if (screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
     if (isPuzzleScreen(screen)) startPuzzleClock();
     queueMicrotask(() => armEventGuard());
   }
@@ -683,6 +690,12 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       fading = false;
     }
     if (!replace && next !== screen) history = [...history, screen];
+    if (next === 'crossword' && next !== screen) {
+      const diff = (practice || practiceRun || context === 'practice')
+        ? practiceDifficulty(lvN)
+        : flowDifficulty(difficulty);
+      cross = startCross(diff, Date.now());
+    }
     screen = next;
     if (next === 'study') mapFloor = 2;
     else if (next === 'living-room' || next === 'kitchen' || next === 'kitchen-close') mapFloor = 1;
@@ -785,6 +798,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         persist();
       }
       if (action.screen === 'jigsaw') ensureJigBoard();
+      if (action.screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
       jigCompleting = false;
       startPuzzleClock();
       await go(action.screen);
@@ -996,7 +1010,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       if (screen === 'crossword') showToast(t('event.hint.crossword'));
       else if (screen === 'jigsaw') showToast(t('event.hint.jigsaw'));
       else showToast(t('event.hint.slide'));
-      if (screen === 'crossword') cross = { ...cross, sel: '2,2' };
+      if (screen === 'crossword') { cross = hintSelect(cross); return; }
       if (screen === 'jigsaw') {
         if (isJigBoard(jig)) {
           const free = firstFreePiece(jig);
@@ -1008,8 +1022,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       return;
     }
     if (screen === 'crossword') {
-      const key = Object.keys(CROSS_SOLUTION).find((cell) => cross.fill[cell] !== CROSS_SOLUTION[cell]);
-      if (key) cross = { ...cross, fill: { ...cross.fill, [key]: CROSS_SOLUTION[key] } };
+      cross = hintFill(cross);
       return;
     }
     if (screen === 'jigsaw') {
@@ -1466,17 +1479,14 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       startPuzzleClock();
       await go(PUZZLE_SCREEN[lvGame]);
     },
-    pickCell(id: string) { cross = { ...cross, sel: id }; },
+    pickCell(id: string, dir?: 'across' | 'down') { cross = pickCrossCell(cross, id, dir); },
     typeLetter(letter: string) {
-      const fill = { ...cross.fill, [cross.sel]: letter };
-      let sel = cross.sel;
-      const [row, col] = sel.split(',').map(Number);
-      if (row === 2 && col < 4) sel = `2,${col + 1}`;
-      cross = { fill, sel };
-      if (practice && crossCorrect(fill)) void this.submitCross();
+      const next = applyLetter(cross, letter);
+      cross = next;
+      if (practice && crossCorrect(next.fill, puzzleOf(next))) void this.submitCross();
     },
     async submitCross() {
-      if (!crossCorrect(cross.fill)) { showToast(t('event.crossWrong')); return; }
+      if (!crossCorrect(cross.fill, puzzleOf(cross))) { showToast(t('event.crossWrong')); return; }
       offerWin(async () => {
         if (practice) { await finishPracticeLevel(); return; }
         markPuzzleCleared('crossword');

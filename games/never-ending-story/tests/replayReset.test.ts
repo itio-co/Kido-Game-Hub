@@ -1,4 +1,5 @@
 import { REPLAY_KEEP_FIELDS, REPLAY_RESET_FIELDS, freshEventRun, replayEventRun, type EventRunState, type PuzzleBlanks } from '../src/modules/event-core/replay.ts';
+import { freshCross } from '../src/modules/crossword/puzzle.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -20,9 +21,9 @@ function eq(a: unknown, b: unknown, msg: string): void {
   if (left !== right) throw new Error(`${msg}: ${left} !== ${right}`);
 }
 
-/** Same defaults as freshCross / freshJig / freshSlide, inlined so this file stays a Node test. */
+/** freshCross is empty; jigsaw/slide defaults stay inlined. */
 const blanks: PuzzleBlanks = {
-  cross: { fill: { '0,0': 'ด', '0,1': 'า', '0,2': 'ว', '1,2': 'า' }, sel: '2,3' },
+  cross: freshCross(),
   jig: { placed: [0, 1, 2, 3, 5, 6, 9], sel: null },
   slide: {
     A: { r: 0, c: 2, len: 2, v: 1, col: '#e0574f', label: 'A' },
@@ -49,7 +50,7 @@ const midRun: EventRunState = {
   hints: 4,
   hintTier: 2,
   hintGoal: 1,
-  cross: { fill: { '2,2': 'ก' }, sel: '2,3' },
+  cross: { ...freshCross(), fill: { '2,2': 'ก' }, sel: '2,3' },
   jig: { placed: [0, 1, 2], sel: 4 },
   slide: { ...blanks.slide, K: { ...blanks.slide.K, r: 2, c: 2 } },
   snap: { cross: blanks.cross, jig: blanks.jig, slide: blanks.slide },

@@ -9,7 +9,7 @@
   import { formatTime } from '../minigame-core/result';
   import WinResultDialog from '../minigame-core/WinResultDialog.svelte';
   import { STATUS_BAR_KEY, type StatusBarApi } from '../minigame-core';
-  import { CROSS_GRID, CROSS_KEYS, CROSS_NUM } from './puzzles';
+  import CrosswordBoard from '../crossword/CrosswordBoard.svelte';
   import type { FlowSession } from './session.svelte';
 
   let { session }: { session: FlowSession } = $props();
@@ -40,39 +40,11 @@
   </div>
 
   {#if session.screen === 'crossword'}
-    <div class="cw">
-      <div class="cwg">
-        {#each [0, 1, 2] as row (row)}
-          {#each [0, 1, 2, 3, 4] as col (col)}
-            {@const id = `${row},${col}`}
-            {#if CROSS_GRID[row][col] === '#'}
-              <div class="cwc blk"></div>
-            {:else}
-              <button
-                type="button"
-                class="cwc"
-                class:sel={session.cross.sel === id}
-                class:hl={row === 2}
-                onclick={() => session.pickCell(id)}
-              >
-                {#if CROSS_NUM[id]}<i>{CROSS_NUM[id]}</i>{/if}
-                {session.cross.fill[id] ?? ''}
-              </button>
-            {/if}
-          {/each}
-        {/each}
-      </div>
-      <p class="clues">
-        <b>{t('event.cross.across')}</b> 1. {t('event.cross.clue1')}<br />
-        3. {t('event.cross.clue3')}<br />
-        <b>{t('event.cross.down')}</b> 2. {t('event.cross.clue2')}
-      </p>
-    </div>
-    <div class="keys">
-      {#each CROSS_KEYS as letter, index (index)}
-        <button type="button" onclick={() => session.typeLetter(letter)}>{letter}</button>
-      {/each}
-    </div>
+    <CrosswordBoard
+      cross={session.cross}
+      onPick={(id, dir) => session.pickCell(id, dir)}
+      onType={(letter) => session.typeLetter(letter)}
+    />
     {#if !session.practice}
       <button type="button" class="mgbtn done" data-testid="crossword-submit" onclick={() => session.submitCross()}>
         {t('event.submit')}
@@ -120,24 +92,12 @@
 {/if}
 
 <style>
-  .mg { position: absolute; inset: 0; z-index: 1; padding: var(--app-status-h, 48px) 12px 96px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }
+  .mg { position: absolute; inset: 0; z-index: 1; padding: var(--app-status-h, 48px) 12px 132px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }
   .mgbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; font-size: var(--fs-sm); }
   .t { font-variant-numeric: tabular-nums; }
   .prac { background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 2px 6px; font-weight: 800; }
   .mgbtn { background: var(--chip); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
   .done { align-self: flex-end; }
-  .cw { background: var(--surface); color: var(--text); border-radius: 10px; padding: 12px; }
-  .cwg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; max-width: 320px; margin: 0 auto; }
-  .cwc { aspect-ratio: 1; border: 2px solid var(--text); background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: calc(var(--fs) + 8px); font-weight: 800; position: relative; color: var(--text); }
-  .cwc.blk { background: var(--surface); border-color: var(--border); }
-  .cwc.sel { background: var(--surface); outline: 3px solid var(--border); }
-  .cwc.hl { background: var(--surface); }
-  .cwc.sel.hl { background: var(--surface); }
-  .cwc i { position: absolute; left: 3px; top: 1px; font-size: 12px; font-style: normal; font-weight: 700; }
-  .clues { font-size: var(--fs-sm); line-height: 1.55; margin: 8px 0 0; }
-  .clues b { color: var(--chip); }
-  .keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  .keys button { width: 48px; height: 48px; font-size: calc(var(--fs) + 6px); border-radius: 10px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 800; }
   .sb { background: var(--surface); border-radius: 16px; padding: 16px; width: min(100%, 320px); margin: 0 auto; }
   .sbg { position: relative; background: var(--surface); border-radius: 8px; aspect-ratio: 1; box-shadow: inset 0 0 0 4px var(--scrim); }
   .sbcell { position: absolute; width: 25%; height: 25%; border: 1px dashed color-mix(in srgb, var(--scrim) 27%, transparent); }
