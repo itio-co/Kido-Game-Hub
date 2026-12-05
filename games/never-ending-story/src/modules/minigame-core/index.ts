@@ -17,7 +17,8 @@ export {
 } from './dialogKeyboard';
 export * from './framework';
 export { reportWin, submitFinishedRun } from './report';
-export { recordClear, setFirstClearStore, type FirstClearStore } from './firstClear';
+export { recordClear, setFirstClearStore, peekFirstClearPage, takeFirstClearPage, type FirstClearStore } from './firstClear';
+export { default as FirstClearPage } from './FirstClearPage.svelte';
 export { default as RulesetBanner } from './RulesetBanner.svelte';
 export { default as UnsupportedRuleset } from './UnsupportedRuleset.svelte';
 export { default as WinResultDialog } from './WinResultDialog.svelte';

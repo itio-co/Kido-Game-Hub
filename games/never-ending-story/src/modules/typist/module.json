@@ -15,5 +15,8 @@
     "typing": "^1.0.3",
     "share": "^1.0.0"
   },
-  "gdd": "src/modules/typist/GDD.md"
+  "gdd": "src/modules/typist/GDD.md",
+  "tags": {
+    "isLab": true
+  }
 }

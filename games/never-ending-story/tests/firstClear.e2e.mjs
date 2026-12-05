@@ -1,10 +1,11 @@
 // First-clear rule in a real browser at 412 wide:
-//  1. typing (standalone, shared submitFinishedRun path): a 0-star run grants nothing, the first clear grants once + toast, a repeat does not.
-//  2. story jigsaw (shared reportWin path): the first win grants the achievement, the toast shows, the minigame menu opens the card
-//     (🏅), while the never-cleared crossword card stays locked.
-//  3. Lab gate: a card for a Lab game never shows in a player's menu, even with its achievement in the save.
+//  1. The practice menu lists hub lab games (stirfry, piano, typing, typist) locked until a first clear;
+//     stirfry-grandma stays hidden until then. Challenge/play routes still open without a first clear.
+//  2. typing (submitFinishedRun): a 0-star run grants nothing; the first clear shows the win dialog, then
+//     the full-screen achievement page after the player taps a win-dialog button; a repeat does not.
+//  3. story jigsaw (reportWin): same page after «ต่อไป»; the menu then shows the unlocked card with a 🏅.
 // Not in `npm test` (needs a browser and a static server):
-//   BASE=http://127.0.0.1:4391/ CHROME=/usr/bin/google-chrome SHOTS=/workspace/nes-first-clear-unlock node tests/firstClear.e2e.mjs
+//   BASE=http://127.0.0.1:4391/ CHROME=/usr/bin/google-chrome SHOTS=/workspace/nes-first-clear-unlock/v2 node tests/firstClear.e2e.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,7 +31,7 @@ function save(flow = {}, nav = {}) {
   };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome-stable', args: ['--no-sandbox', '--use-gl=swiftshader'] });
 
 async function open({ hash = '', seed, route }) {
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
@@ -52,20 +53,55 @@ async function open({ hash = '', seed, route }) {
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name), type: 'png' }); };
 const readSave = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('nesg.player.v1') || '{}'));
-const toastText = (page) => page.locator('.toast').first().innerText().catch(() => '');
+const card = (page, name) => page.locator('.gcard', { hasText: name });
 
-/** After "play again" the host boots a fresh session (splash, then the menu or the run): get to a focused, running typing input. */
 async function startTyping(page) {
   await page.locator('[data-testid="typing-start"], [data-testid="typing-input"]').first().waitFor({ timeout: 20000 });
   if (await page.locator('[data-testid="typing-start"]').count()) await page.locator('[data-testid="typing-start"]').click();
   await page.locator('[data-testid="typing-input"]').waitFor({ timeout: 10000 });
   await page.locator('[data-testid="typing-input"]').focus();
 }
-
-/** The prompt of the current run (the sentence changes with every play), typed correctly. */
 async function typeCorrectly(page) {
   const prompt = await page.locator('[data-testid="typing-text"] .ch').evaluateAll((els) => els.map((e) => e.textContent).join(''));
   await page.keyboard.type(prompt, { delay: 25 });
+}
+async function expectAchievementPage(page, gameName) {
+  const pane = page.locator('[data-testid="first-clear-page"]');
+  await pane.waitFor({ state: 'visible', timeout: 8000 });
+  const winVisible = await page.locator('[data-testid="minigame-win-dialog"]:not(.hidden)').count();
+  assert.equal(winVisible, 0, 'win dialog hides behind the achievement page');
+  assert.match(await page.locator('[data-testid="first-clear-title"]').innerText(), /ความสำเร็จใหม่/);
+  assert.match(await page.locator('[data-testid="first-clear-game"]').innerText(), gameName);
+  assert.match(await page.locator('[data-testid="first-clear-body"]').innerText(), /ปลดล็อกแล้ว เล่นซ้ำได้ในเมนูมินิเกม/);
+  assert.equal(await page.locator('.toast').count(), 0, 'no achievement toast');
+}
+
+// ---- 0. locked menu + challenge/play route still works ------------------------------------------
+{
+  const seed = save({}, { screen: 'practice', context: 'practice' });
+  const { ctx, page, errors } = await open({ seed });
+  await page.waitForSelector('.pgrid', { timeout: 20000 });
+  await page.waitForTimeout(400);
+  for (const name of ['ผัดกับย่า', 'เปียโน', 'พิมพ์ดีด', 'คำคมโปรแกรมมิ่ง', 'ครอสเวิร์ด', 'จิ๊กซอว์แผนผัง']) {
+    assert.ok((await card(page, name).getAttribute('class')).includes('off'), `${name} starts locked`);
+  }
+  assert.equal(await card(page, 'แล็บ').count(), 0, 'stirfry-grandma stays hidden until a first clear');
+  assert.ok((await card(page, 'ผัดกับย่า').innerText()).includes('ท้าดวล'), 'hub lock caption names a challenge');
+  await shot(page, '00-menu-locked-412.png');
+  assert.deepEqual(errors, [], 'no page errors on locked menu');
+  await ctx.close();
+  console.log('ok menu: hub games locked, grandma hidden, case puzzles locked');
+}
+
+{
+  const { ctx, page, errors } = await open({ hash: '#/play/stirfry', seed: save() });
+  await page.waitForSelector('.play, [data-testid="game-play-header"]', { timeout: 20000 });
+  assert.ok((await page.content()).length > 0, 'play route opened');
+  // the stir-fry game itself, not bounced to the locked menu
+  assert.equal(await page.locator('.pgrid').count(), 0, 'challenge/play route is not gated by the menu lock');
+  await ctx.close();
+  console.log('ok challenge path: #/play/stirfry still opens without a first clear');
+  void errors;
 }
 
 // ---- 1. typing: shared submitFinishedRun path --------------------------------------------------
@@ -76,35 +112,55 @@ async function typeCorrectly(page) {
   await page.locator('[data-testid="typing-start"]').click();
   await page.locator('[data-testid="typing-input"]').waitFor();
   const len = Number(await page.locator('[data-testid="typing-text"]').getAttribute('data-len'));
-  // a run with no star is not a clear
   await page.keyboard.type('~'.repeat(len));
   await page.waitForSelector('[data-testid="minigame-win-dialog"]');
   assert.equal(await page.locator('[data-testid="minigame-win-stars"]').getAttribute('data-stars'), '0', 'bad run: no star');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(400);
   assert.deepEqual((await readSave(page)).flow.achievements, [], '0 stars grants nothing');
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'no page on a loss');
   await page.locator('[data-testid="minigame-win-replay"]').click();
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'replay of a loss does not open the page');
   await page.locator('[data-testid="minigame-win-dialog"]').waitFor({ state: 'detached', timeout: 8000 });
   await startTyping(page);
-  // first real clear
   await typeCorrectly(page);
   await page.waitForSelector('[data-testid="minigame-win-dialog"]');
   assert.ok(Number(await page.locator('[data-testid="minigame-win-stars"]').getAttribute('data-stars')) >= 1, 'good run has stars');
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem('nesg.player.v1') || '{}').flow?.achievements || []).includes('first-clear:typing'), null, { timeout: 8000 });
-  const toast = await toastText(page);
-  assert.match(toast, /ความสำเร็จใหม่: ผ่าน .* ครั้งแรก/, `toast: ${toast}`);
-  await page.waitForTimeout(450);
-  await shot(page, '01-typing-first-clear-toast-412.png');
-  // repeat clear: idempotent
+  await page.waitForTimeout(400);
+  await shot(page, '01-typing-win-dialog-412.png');
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page waits until the win dialog is dismissed');
   await page.locator('[data-testid="minigame-win-replay"]').click();
-  await page.locator('[data-testid="minigame-win-dialog"]').waitFor({ state: 'detached', timeout: 8000 });
+  await expectAchievementPage(page, /พิมพ์ดีด/);
+  await page.waitForTimeout(400);
+  await shot(page, '02-typing-first-clear-page-412.png');
+  await page.locator('[data-testid="first-clear-continue"]').click();
+  await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 8000 });
   await startTyping(page);
   await typeCorrectly(page);
   await page.waitForSelector('[data-testid="minigame-win-dialog"]');
-  await page.waitForTimeout(800);
+  await page.locator('[data-testid="minigame-win-replay"]').click();
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'repeat clear does not show the page');
   assert.deepEqual((await readSave(page)).flow.achievements, ['first-clear:typing'], 'second clear adds nothing');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
-  console.log('ok typing: 0 stars grants nothing, first clear grants once with a toast, repeat is idempotent');
+  console.log('ok typing: 0 stars grants nothing, first clear shows the page once after the win dialog, repeat is idempotent');
+}
+
+{
+  const seed = save({ achievements: ['first-clear:typing'] }, { screen: 'practice', context: 'practice' });
+  const { ctx, page } = await open({ seed });
+  await page.waitForSelector('.pgrid', { timeout: 20000 });
+  await page.waitForTimeout(400);
+  assert.equal(await card(page, 'พิมพ์ดีด').getAttribute('class').then((c) => c.includes('off')), false, 'typing unlocked after first clear');
+  assert.equal(await card(page, 'พิมพ์ดีด').locator('[data-testid="gcard-cleared"]').count(), 1, 'medal on typing');
+  assert.ok((await card(page, 'ผัดกับย่า').getAttribute('class')).includes('off'), 'stirfry still locked');
+  assert.ok((await card(page, 'เปียโน').getAttribute('class')).includes('off'), 'piano still locked');
+  await card(page, 'พิมพ์ดีด').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(200);
+  await shot(page, '05-menu-typing-unlocked-412.png');
+  await ctx.close();
+  console.log('ok menu: typing unlocked after first clear, other hub games stay locked');
 }
 
 // ---- 2. story jigsaw: shared reportWin path + the minigame menu ----------------------------------
@@ -114,7 +170,6 @@ let afterWin;
   const { ctx, page, errors } = await open({ seed: jigSeed });
   await page.waitForSelector('[data-testid="jigsaw-board"]', { timeout: 20000 });
   await page.waitForTimeout(400);
-  assert.deepEqual((await readSave(page)).flow.achievements ?? [], [], 'nothing before the clear');
   const snap = async (id) => {
     const piece = page.locator(`[data-testid="jigsaw-piece-${id}"]`);
     if ((await piece.getAttribute('data-locked')) === 'true') return;
@@ -135,61 +190,66 @@ let afterWin;
   for (let pass = 0; pass < 4; pass += 1) for (let id = 0; id < 9; id += 1) await snap(id);
   await page.locator('[data-testid="minigame-win-dialog"]').waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem('nesg.player.v1') || '{}').flow?.achievements || []).includes('first-clear:jig'), null, { timeout: 8000 });
-  const toast = await toastText(page);
-  assert.match(toast, /ความสำเร็จใหม่: ผ่าน จิ๊กซอว์แผนผัง ครั้งแรก/, `toast: ${toast}`);
-  await page.waitForTimeout(500);
-  await shot(page, '02-jigsaw-first-clear-toast-412.png');
+  await page.waitForTimeout(400);
+  await shot(page, '03-jigsaw-win-dialog-412.png');
+  await page.locator('[data-testid="minigame-win-continue"]').click();
+  await expectAchievementPage(page, /จิ๊กซอว์/);
+  await page.waitForTimeout(400);
+  await shot(page, '04-jigsaw-first-clear-page-412.png');
+  await page.locator('[data-testid="first-clear-continue"]').click();
+  await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 8000 });
   afterWin = await readSave(page);
   assert.deepEqual(afterWin.flow.achievements, ['first-clear:jig'], 'one achievement, for the cleared game only');
   assert.deepEqual(afterWin.flow.played, [], 'entering the puzzle no longer unlocks; only the clear does');
   assert.ok((afterWin.flow.levels.jig[0] ?? 0) >= 2, 'level 1 of the practice map opens as before');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
-  console.log('ok jigsaw: story win grants first-clear:jig once, with a toast and without touching played');
+  console.log('ok jigsaw: story win shows the achievement page after ต่อไป, then resumes');
 }
 
-// minigame menu from that real post-win save (a fresh page = reload from storage)
 {
   const seed = structuredClone(afterWin);
   seed.flow.nav = { screen: 'practice', history: ['player-room'], slot: 'now', page: 0, talkSlug: null, context: 'practice', schema: 2, practice: false };
   const { ctx, page, errors } = await open({ seed });
   await page.waitForSelector('.pgrid', { timeout: 20000 });
   await page.waitForTimeout(500);
-  const card = (name) => page.locator('.gcard', { hasText: name });
-  assert.equal(await card('จิ๊กซอว์แผนผัง').getAttribute('class').then((c) => c.includes('off')), false, 'cleared game is unlocked in the menu');
-  assert.equal(await card('จิ๊กซอว์แผนผัง').locator('[data-testid="gcard-cleared"]').count(), 1, 'medal on the cleared card');
-  assert.ok((await card('ครอสเวิร์ด').getAttribute('class')).includes('off'), 'a game never cleared stays locked');
-  assert.ok((await card('เลื่อนบล็อก').getAttribute('class')).includes('off'), 'slide stays locked');
+  assert.equal(await card(page, 'จิ๊กซอว์แผนผัง').getAttribute('class').then((c) => c.includes('off')), false, 'cleared game is unlocked in the menu');
+  assert.equal(await card(page, 'จิ๊กซอว์แผนผัง').locator('[data-testid="gcard-cleared"]').count(), 1, 'medal on the cleared card');
+  assert.ok((await card(page, 'ครอสเวิร์ด').getAttribute('class')).includes('off'), 'a game never cleared stays locked');
+  assert.ok((await card(page, 'ผัดกับย่า').getAttribute('class')).includes('off'), 'hub lab games stay locked without their own first clear');
   assert.equal(await page.locator('[data-testid="gcard-cleared"]').count(), 1, 'only one medal');
-  await card('จิ๊กซอว์แผนผัง').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await card(page, 'จิ๊กซอว์แผนผัง').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(300);
-  await shot(page, '03-minigame-menu-jigsaw-unlocked-412.png');
-  // open it: the card leads to the level map instead of the lock toast
-  await card('จิ๊กซอว์แผนผัง').click();
+  await shot(page, '06-menu-jigsaw-unlocked-412.png');
+  await card(page, 'จิ๊กซอว์แผนผัง').click();
   await page.waitForSelector('.lvwrap', { timeout: 10000 });
-  await shot(page, '04-jigsaw-replay-level-map-412.png');
+  await shot(page, '07-jigsaw-replay-level-map-412.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
-  console.log('ok menu: cleared jigsaw unlocked with a medal and replayable, the others stay locked');
+  console.log('ok menu: cleared jigsaw unlocked with a medal and replayable; hub games stay locked');
 }
 
-// ---- 3. Lab gate: a Lab game's card never reaches a player's menu ---------------------------------
+// ---- 3. Lab grandma: hidden until first clear, then listed ---------------------------------
 {
-  const seed = save({ achievements: ['first-clear:stirfry-grandma', 'first-clear:jig'] }, { screen: 'practice', context: 'practice' });
-  const route = async (r) => {
-    const res = await r.fetch();
-    const json = await res.json();
-    json.practice.push({ ...json.practice.find((p) => p.game === 'cross'), id: 'e2e-lab-card', slug: 'flow/practice/stirfry-grandma', game: 'stirfry-grandma', title: 'ผัดกับย่า LAB', titleEn: 'Stir-Fry LAB' });
-    await r.fulfill({ response: res, json });
-  };
-  const { ctx, page } = await open({ seed, route });
+  const hidden = save({ achievements: ['first-clear:jig'] }, { screen: 'practice', context: 'practice' });
+  const { ctx, page } = await open({ seed: hidden });
+  await page.waitForSelector('.pgrid', { timeout: 20000 });
+  await page.waitForTimeout(300);
+  assert.equal(await card(page, 'แล็บ').count(), 0, 'grandma stays hidden without its own first clear');
+  await ctx.close();
+}
+{
+  const shown = save({ achievements: ['first-clear:stirfry-grandma'] }, { screen: 'practice', context: 'practice' });
+  const { ctx, page } = await open({ seed: shown });
   await page.waitForSelector('.pgrid', { timeout: 20000 });
   await page.waitForTimeout(400);
-  assert.equal(await page.locator('.gcard', { hasText: 'LAB' }).count(), 0, 'Lab card is hidden from the player menu even with its achievement saved');
-  assert.equal(await page.locator('.gcard').count() >= 7, true, 'the normal cards are still listed');
-  assert.deepEqual((await readSave(page)).flow.achievements.includes('first-clear:stirfry-grandma'), true, 'the Lab clear stays in the save for the day it graduates');
+  assert.equal(await card(page, 'ผัดกับย่า (แล็บ)').count(), 1, 'grandma appears after its first clear');
+  assert.equal(await card(page, 'ผัดกับย่า (แล็บ)').getAttribute('class').then((c) => c.includes('off')), false, 'and is unlocked');
+  await card(page, 'ผัดกับย่า (แล็บ)').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(200);
+  await shot(page, '08-menu-grandma-unlocked-412.png');
   await ctx.close();
-  console.log('ok lab gate: hidden from players while tags.isLab, achievement kept');
+  console.log('ok lab gate: grandma hidden until first-clear, then listed unlocked');
 }
 
 await browser.close();

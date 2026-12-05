@@ -13,8 +13,10 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
-  import { ACHIEVEMENT_EVENT, type AchievementGrant } from './modules/gamification/firstClear';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
+  import { hasFirstClear } from './modules/gamification/firstClear';
+  import { loadLab } from './lib/labGames';
+  import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
   import Onboarding from './components/Onboarding.svelte';
@@ -148,14 +150,15 @@
   const editing = $derived(route.startsWith('#/editor'));
   const browsing = $derived(route.startsWith('#/assets'));
   const mini = $derived(minigameRoute(route));
-  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry'));
+  const playingGrandma = $derived(route.startsWith('#/play/stirfry-grandma'));
+  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingGrandma);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
   const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingGrandma || !!challenge || showingBoard);
   const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
@@ -249,6 +252,23 @@
       toast = null;
     }, 2200);
   }
+
+  let GrandmaView = $state<Component<{ onClose: () => void }> | null>(null);
+  $effect(() => {
+    if (!playingGrandma) {
+      GrandmaView = null;
+      return;
+    }
+    const allow = godReady || hasFirstClear(session.achievements, 'stirfry-grandma') || session.played.includes('flow/practice/stirfry-grandma');
+    if (!allow) {
+      showToast(t('event.lockedFromChallenge'));
+      toPractice();
+      return;
+    }
+    let cancelled = false;
+    void loadLab('stirfry-grandma', true).then((view) => { if (!cancelled) GrandmaView = view; });
+    return () => { cancelled = true; };
+  });
 
   function onCalendarEntry(message: string, kind?: string): void {
     if (kind === 'daily-practice') {
@@ -668,12 +688,8 @@
     };
     window.addEventListener(STREAK_EVENT, onStreak);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
+    // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
-    const onAchievement = (event: Event) => {
-      const grant = (event as CustomEvent<AchievementGrant>).detail;
-      if (grant?.kind === 'first-clear') showToast(t('gam.toast.firstClear', { game: session.gameTitle(grant.game) }));
-    };
-    window.addEventListener(ACHIEVEMENT_EVENT, onAchievement);
     const onWallet = () => { wallet = readWallet(); };
     window.addEventListener(WALLET_EVENT, onWallet);
     void fetchWallet().then((w) => {
@@ -700,7 +716,6 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
-      window.removeEventListener(ACHIEVEMENT_EVENT, onAchievement);
       setFirstClearStore(null);
       window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
@@ -797,6 +812,10 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
+  {:else if playingGrandma}
+    {#if GrandmaView}
+      <GrandmaView onClose={toPractice} />
+    {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
       {#snippet children()}
@@ -1059,10 +1078,6 @@
     {#if !placingPhoto && (session.toastText || toast)}
       <p class="toast" class:toast-low={session.context !== 'event' || session.toastLow} role="status">{session.toastText || toast}</p>
     {/if}
-  {/if}
-  {#if fullscreenGame && toast}
-    <!-- standalone minigames have no room view: the first-clear toast shows under the game header (see GamePlayHeader) -->
-    <p class="toast" role="status" data-testid="app-toast">{toast}</p>
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />

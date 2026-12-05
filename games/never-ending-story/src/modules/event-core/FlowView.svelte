@@ -12,7 +12,6 @@
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
   import { readEggs } from '../../lib/eggs';
-  import { isLabGame } from '../../lib/labGames';
   import { hasFirstClear } from '../gamification/firstClear';
   import { readStirFry } from '../stirfry';
   import { readPianoStars } from '../piano';
@@ -171,7 +170,7 @@
     {@const pianoStars = readPianoStars()}
     {@const typingStars = readTypingStars()}
     {@const typistStars = readTypistStars()}
-    {@const menu = (session.flow?.practice ?? []).filter((game) => !isLabGame(game.game))}
+    {@const menu = (session.flow?.practice ?? []).filter((game) => session.cardVisible(game))}
     {@const unlockedCount = menu.filter((game) => session.cardUnlocked(game)).length}
     {@const totalCount = menu.length}
     <div class="pgrid">
@@ -195,7 +194,15 @@
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
               <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
               <small>{t(`event.group.${practiceGroup(game.group)}`)}</small>
-              {#if game.game === 'stirfry'}
+              {#if !unlocked}
+                {#if game.caseNo === 'soon' || game.future}
+                  <small>{t('practice.comingSoon')}</small>
+                {:else if game.caseNo === 'hub' || game.caseNo === 'lab' || game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || game.game === 'stirfry-grandma'}
+                  <small>{t('event.unlockFromChallenge')}</small>
+                {:else}
+                  <small>{t('event.unlockFromCase', { n: game.caseNo })}</small>
+                {/if}
+              {:else if game.game === 'stirfry'}
                 <small>⭐ {stirBest.bestStars}/3 · {Math.round(stirBest.bestScore)}</small>
               {:else if game.game === 'piano'}
                 <small>⭐ {pianoStars.stars}/{pianoStars.max}</small>
@@ -203,12 +210,8 @@
                 <small>⭐ {typingStars.stars}/{typingStars.max}</small>
               {:else if game.game === 'typist'}
                 <small>⭐ {typistStars.stars}</small>
-              {:else if unlocked}
-                <small>⭐ {total}/{3 * LEVEL_COUNT}</small>
-              {:else if game.caseNo === 'soon' || game.future}
-                <small>{t('practice.comingSoon')}</small>
               {:else}
-                <small>{t('event.unlockFromCase', { n: game.caseNo })}</small>
+                <small>⭐ {total}/{3 * LEVEL_COUNT}</small>
               {/if}
             </button>
             {#if unlocked && (game.game === 'cross' || game.game === 'jig' || game.game === 'slide')}

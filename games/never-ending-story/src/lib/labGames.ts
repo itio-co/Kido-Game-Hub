@@ -9,22 +9,27 @@ import { isLab, normalizeTags, type ModuleTags } from './moduleTags';
 
 const VIEWS = import.meta.glob('../modules/*/lab.ts') as Record<string, () => Promise<{ default: Component<{ onClose: () => void }> }>>;
 
-export type LabGame = { id: string; tags: ModuleTags };
+export type LabGame = { id: string; tags: ModuleTags; hasView: boolean; route: string };
 
 export const LAB_GAMES: LabGame[] = Object.entries(MODULE_TAGS)
-  .filter(([id, tags]) => isLab(tags) && VIEWS[`../modules/${id}/lab.ts`])
-  .map(([id, tags]) => ({ id, tags: normalizeTags(tags) }))
+  .filter(([, tags]) => isLab(tags))
+  .map(([id, tags]) => ({
+    id,
+    tags: normalizeTags(tags),
+    hasView: !!VIEWS[`../modules/${id}/lab.ts`],
+    route: `#/play/${id}`,
+  }))
   .sort((a, b) => a.id.localeCompare(b.id));
 
-/** True while a game's module is tagged `isLab`: it never appears in the player's minigame menu. */
+/** True when this module's `module.json` has `tags.isLab`. Used by the minigame menu, not by challenge or event entry. */
 export function isLabGame(id: string): boolean {
   return LAB_GAMES.some((g) => g.id === id);
 }
 
-/** Lazy-load a lab view. Refuses unless the caller passed its GOD check (`god_pet:use`). */
-export async function loadLab(id: string, god: boolean): Promise<Component<{ onClose: () => void }>> {
-  if (god !== true) throw new Error('lab games are GOD only');
+/** Lazy-load a lab.ts view. Refuses unless the caller passed its GOD check (`god_pet:use`) or an explicit allow. */
+export async function loadLab(id: string, allowed: boolean): Promise<Component<{ onClose: () => void }>> {
+  if (allowed !== true) throw new Error('lab games are GOD only');
   const load = VIEWS[`../modules/${id}/lab.ts`];
-  if (!load || !LAB_GAMES.some((g) => g.id === id)) throw new Error(`unknown lab game ${id}`);
+  if (!load || !LAB_GAMES.some((g) => g.id === id && g.hasView)) throw new Error(`unknown lab game ${id}`);
   return (await load()).default;
 }

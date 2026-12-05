@@ -5,7 +5,7 @@
  * Every game reaches `recordClear` through a shared path: `submitFinishedRun` (ranked/practice runs: stirfry, piano,
  * typing, typist, challenge crossword/jigsaw/slide), `reportWin` (story puzzles) and, for lab stages that own their
  * result, an explicit call. The host app registers ONE store (`setFirstClearStore`); this module never touches storage itself.
- * Idempotent: only the first clear per game id grants, announces and unlocks.
+ * Idempotent: only the first clear per game id grants, queues the full-screen achievement page, and unlocks.
  */
 import { ACHIEVEMENT_EVENT, cleanGameId, firstClearId, type AchievementGrant } from '../gamification/firstClear.ts';
 
@@ -18,10 +18,25 @@ export type FirstClearStore = {
 
 let store: FirstClearStore | null = null;
 const inFlight = new Set<string>();
+/** The grant waiting to be shown as the full-screen first-clear page. Taken once when the page is dismissed. */
+let pendingPage: AchievementGrant | null = null;
 
 export function setFirstClearStore(next: FirstClearStore | null): void {
   store = next;
   inFlight.clear();
+  if (next === null) pendingPage = null;
+}
+
+/** A first-clear grant waiting to be shown after the win dialog is dismissed, or null. */
+export function peekFirstClearPage(): AchievementGrant | null {
+  return pendingPage;
+}
+
+/** Consume the pending page so it is shown only once. */
+export function takeFirstClearPage(): AchievementGrant | null {
+  const grant = pendingPage;
+  pendingPage = null;
+  return grant;
 }
 
 /**
@@ -41,6 +56,7 @@ export function recordClear(game: string, won: boolean): AchievementGrant | null
     inFlight.delete(id);
     return null;
   }
+  pendingPage = grant;
   try { window.dispatchEvent(new CustomEvent(ACHIEVEMENT_EVENT, { detail: grant })); } catch { /* no window (tests) */ }
   return grant;
 }

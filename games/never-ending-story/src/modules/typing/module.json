@@ -15,5 +15,8 @@
     "minigame-core": "^1.5.0",
     "share": "^1.0.0"
   },
-  "gdd": "src/modules/typing/GDD.md"
+  "gdd": "src/modules/typing/GDD.md",
+  "tags": {
+    "isLab": true
+  }
 }

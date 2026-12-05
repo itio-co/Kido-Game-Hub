@@ -1,6 +1,7 @@
 // First-clear rule: the first win of any game grants `first-clear:<game>` once, and the player's save keeps it.
 import { ACHIEVEMENT_EVENT, cleanAchievements, cleanGameId, firstClearId, gameOfAchievement, hasFirstClear, isFirstClearId, withFirstClear } from '../src/modules/gamification/firstClear.ts';
-import { recordClear, setFirstClearStore, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { peekFirstClearPage, recordClear, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { cardListed, cardUnlocked, isHubLabGame, lockKind } from '../src/modules/event-core/practiceUnlock.ts';
 declare const process: { exitCode?: number };
 
 let failed = 0;
@@ -106,6 +107,39 @@ test('hook: dispatches the achievement event once per grant', () => {
     g.CustomEvent = prev.CustomEvent;
     setFirstClearStore(null);
   }
+});
+
+
+test('hook: queues a one-shot achievement page, then consumes it', () => {
+  const m = memoryStore();
+  setFirstClearStore(m.store);
+  ok(peekFirstClearPage() === null, 'empty before');
+  recordClear('cross', true);
+  ok(peekFirstClearPage()?.game === 'cross', 'queued');
+  ok(peekFirstClearPage()?.game === 'cross', 'peek does not consume');
+  ok(takeFirstClearPage()?.game === 'cross' && peekFirstClearPage() === null, 'taken once');
+  ok(takeFirstClearPage() === null, 'second take is empty');
+  recordClear('cross', true);
+  ok(peekFirstClearPage() === null, 'repeat clear does not queue again');
+  setFirstClearStore(null);
+  ok(peekFirstClearPage() === null, 'store reset clears the queue');
+});
+
+test('practice menu: hub lab games list locked until first clear; grandma stays hidden; played is honoured', () => {
+  const stir = { game: 'stirfry', slug: 'flow/practice/stirfry', future: false, caseNo: 'hub' };
+  const jig = { game: 'jig', slug: 'flow/practice/jig-1', future: false, caseNo: '01' };
+  const grandma = { game: 'stirfry-grandma', slug: 'flow/practice/stirfry-grandma', future: false, caseNo: 'lab' };
+  const empty = { played: [], achievements: [] };
+  const lab = (id: string) => ['stirfry', 'piano', 'typing', 'typist', 'stirfry-grandma'].includes(id);
+  ok(isHubLabGame('stirfry') && !isHubLabGame('jig'), 'hub set');
+  ok(cardListed(stir, empty, lab) && !cardUnlocked(stir, empty), 'stirfry listed, locked');
+  ok(cardListed(jig, empty, lab) && !cardUnlocked(jig, empty), 'jig listed, locked');
+  ok(!cardListed(grandma, empty, lab), 'grandma hidden until clear');
+  ok(lockKind(stir) === 'challenge' && lockKind(jig) === 'case', 'lock captions');
+  const cleared = { played: [], achievements: ['first-clear:stirfry', 'first-clear:stirfry-grandma'] };
+  ok(cardUnlocked(stir, cleared) && cardListed(grandma, cleared, lab) && cardUnlocked(grandma, cleared), 'first clear opens both');
+  const legacy = { played: ['flow/practice/stirfry', 'flow/practice/jig-1'], achievements: [] };
+  ok(cardUnlocked(stir, legacy) && cardUnlocked(jig, legacy), 'older played slugs still unlock');
 });
 
 process.exitCode = failed ? 1 : 0;

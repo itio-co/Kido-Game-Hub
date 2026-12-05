@@ -11,6 +11,15 @@
   let busy = $state(false);
 
   async function open(id: string): Promise<void> {
+    const game = LAB_GAMES.find((g) => g.id === id);
+    if (!game) return;
+    // Modules tagged isLab without a lab.ts view (stirfry, piano, typing, typist) already have a play route.
+    // Opening it does not go through the lab chunk loader, so challenge/event clients keep their existing bundles.
+    if (!game.hasView) {
+      onClose();
+      window.location.hash = game.route;
+      return;
+    }
     busy = true;
     failed = false;
     try {

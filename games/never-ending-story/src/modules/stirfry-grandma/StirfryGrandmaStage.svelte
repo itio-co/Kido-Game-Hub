@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { recordClear } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
   import { RhythmGame, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
   import { GAME_ID, STAGE_DIFFICULTIES, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
@@ -20,6 +20,23 @@
   let result = $state<StageResult | null>(null);
   let rimTap = $state(0);
   let timer = 0;
+  let clearPage = $state(false);
+  let afterClear = $state<(() => void) | null>(null);
+  function afterWin(action: () => void): void {
+    if (!peekFirstClearPage()) {
+      action();
+      return;
+    }
+    afterClear = action;
+    clearPage = true;
+  }
+  function finishClear(): void {
+    takeFirstClearPage();
+    clearPage = false;
+    const action = afterClear;
+    afterClear = null;
+    action?.();
+  }
 
   // url() inside a custom property resolves against the stylesheet, so pass an absolute href.
   const bgHref = $derived(new URL(imageUrl(theme.background), document.baseURI).href);
@@ -114,13 +131,16 @@
         </div>
         <p class="meta" data-testid="sfg-result">{t('stirfryGrandma.resultLine', { stars: result.stars, score: result.score })}</p>
         <div class="row">
-          <button type="button" class="primary" onclick={() => (phase = 'invite')}>{t('stirfryGrandma.again')}</button>
-          <button type="button" class="ghost" onclick={onExit}>{t('stirfryGrandma.close')}</button>
+          <button type="button" class="primary" onclick={() => afterWin(() => (phase = 'invite'))}>{t('stirfryGrandma.again')}</button>
+          <button type="button" class="ghost" onclick={() => afterWin(onExit)}>{t('stirfryGrandma.close')}</button>
         </div>
       {/if}
     </section>
   {/if}
 </div>
+{#if clearPage}
+  <FirstClearPage gameLabel={t('stirfryGrandma.title')} onContinue={finishClear} />
+{/if}
 
 <style>
   .sfg {
