@@ -7,6 +7,7 @@
   import { currentRuleset, moduleRules, supportedRulesets } from '../../lib/rulesetCatalog';
   import { fmtDate, fmtTime, god, short, ApiError } from './api';
   import { renderMarkdown } from '../../lib/markdown';
+  import { isLab } from '../../lib/moduleTags';
   import { GROUP_ICON, depsBad, groupOf, usedBy } from './modulesView';
 
   type Row = Record<string, any>;
@@ -95,7 +96,7 @@
   <a href={back === 'modules' ? '#/modules' : '#/games'} class="gback" data-testid="mod-back">‹ {back === 'modules' ? t('god.mod.backAll') : t('god.nav.games')}</a>
   <section class="hero">
     <div class="hh"><span class="mic" aria-hidden="true">{GROUP_ICON[groupOf(mod.kind)]}</span>
-      <div class="ht"><h2 class="title">{mod.name}</h2><code>{mod.id} · {kindName(mod.kind)}</code></div></div>
+      <div class="ht"><h2 class="title">{mod.name}{#if isLab(mod.tags)} <span class="lab" data-testid="mod-lab">LAB</span>{/if}</h2><code>{mod.id} · {kindName(mod.kind)}</code></div></div>
     <p class="desc">{mod.description}</p>
     <div class="vbox">
       <div><small>{t('god.mod.current')}</small><b data-testid="mod-current">v{mod.version}</b><span>{t('god.mod.inApp', { v: reg?.appVersion ?? '' })}</span></div>
@@ -283,6 +284,7 @@
   .mtags, .users { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
   .mtag { font-size: 0.75em; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); white-space: nowrap; text-decoration: none; }
   .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
+  .lab { font-size: 0.6em; vertical-align: middle; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; letter-spacing: 0.06em; }
   .mtag.ok { color: var(--success); }
   .mtag.bad { color: var(--danger); }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }

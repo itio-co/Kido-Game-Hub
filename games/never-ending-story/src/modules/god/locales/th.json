@@ -521,5 +521,9 @@
   "god.actionGroup.design": "ออกแบบเกม (GDP)",
   "god.action.gdp:read": "ดูข้อเสนอออกแบบ (GDP)",
   "god.action.gdp:write": "เขียนและเปลี่ยนสถานะ GDP",
-  "god.action.gdp:comment": "แสดงความเห็นใน GDP"
+  "god.action.gdp:comment": "แสดงความเห็นใน GDP",
+  "god.float.lab": "แล็บ",
+  "god.lab.title": "เกมทดลอง (แล็บ)",
+  "god.lab.note": "เห็นเฉพาะ GOD ผู้เล่นทั่วไปไม่เห็นและไม่โหลดไฟล์ของเกมเหล่านี้",
+  "god.lab.failed": "เปิดเกมทดลองไม่ได้"
 }

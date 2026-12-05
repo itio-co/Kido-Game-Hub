@@ -10,6 +10,7 @@
   import { GROUP_ICON, MOD_GROUPS, depsBad, filterModules, groupOf, newIn } from './modulesView';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
+  import { isLab } from '../../lib/moduleTags';
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
   import { GdpPanel } from '../gdp';
@@ -522,6 +523,7 @@
                       <span class="mt"><b>{m.name}</b><code>{m.id} · {kindName(m.kind)}</code></span>
                       <span class="ver">v{m.version}</span>
                       <span class="mtags">
+                        {#if isLab(m.tags)}<span class="mtag lab" data-testid="mod-lab-{m.id}">LAB</span>{/if}
                         {#if newIn(m, String(data.appVersion))}<span class="mtag new">{t('god.mod.f.new', { v: data.appVersion })}</span>{/if}
                         {#if depsBad(m)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
                         {#if m.lastCommit}<span class="mtag">{t('god.mod.changed', { when: rel(m.lastCommit.date) ?? fmtDate(Date.parse(m.lastCommit.date)) })}</span>{/if}
@@ -829,6 +831,7 @@
   .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
   .mtag.ok { color: var(--success); }
   .mtag.bad { color: var(--danger); }
+  .mtag.lab { background: var(--accent); color: var(--accent-ink); font-weight: 800; letter-spacing: 0.06em; }
   .mods.has-detail .mlist { display: none; }
   @media (min-width: 1100px) {
     .mods.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }

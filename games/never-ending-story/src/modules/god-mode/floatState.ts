@@ -103,6 +103,11 @@ export function godInspectVisible(actions: readonly string[] | null | undefined)
   return hasAction(actions, 'inspect:use');
 }
 
+/** The «Lab» entry lists GOD-only lab games (module `tags.isLab`): same gate as the bubble. */
+export function godLabVisible(actions: readonly string[] | null | undefined, labCount: number): boolean {
+  return labCount > 0 && hasAction(actions, 'god_pet:use');
+}
+
 /** Settings shows the GOD control when the caller has `god_pet:use`. */
 export function hasGodPet(actions: readonly string[] | null | undefined): boolean {
   return hasAction(actions, 'god_pet:use');

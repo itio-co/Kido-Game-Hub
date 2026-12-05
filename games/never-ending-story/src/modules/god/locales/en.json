@@ -521,5 +521,9 @@
   "god.actionGroup.design": "Game design (GDP)",
   "god.action.gdp:read": "Read design proposals (GDP)",
   "god.action.gdp:write": "Write and change GDP status",
-  "god.action.gdp:comment": "Comment on GDPs"
+  "god.action.gdp:comment": "Comment on GDPs",
+  "god.float.lab": "Lab",
+  "god.lab.title": "Lab games",
+  "god.lab.note": "GOD only. Players never see these games or download their files.",
+  "god.lab.failed": "Could not open the lab game"
 }

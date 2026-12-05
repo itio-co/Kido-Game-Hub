@@ -22,6 +22,8 @@
 ## 4. กฎและ invariants
 - โค้ดเป็นภาษาอังกฤษ ข้อความไทยอยู่เฉพาะ `src/locales/*.json`
 - โมดูลอื่นเข้าถึงกันผ่าน public entry (`index.ts`) เท่านั้น ตรวจด้วย `npm run check:modules`
+- **แท็กโมดูล (`tags`)**: `module.json` ใส่ `"tags": { "isLab": true, "engine": "yailang" }` ได้ เป็น key-value แบนๆ ค่าเป็น boolean หรือ string เท่านั้น ไม่ใส่ = `{}` (`check:modules` ตรวจ) · `modules.json` มี `tags` ทุกโมดูล · ฝั่งผู้เล่นได้เฉพาะแผนที่ `{ id: tags }` ของโมดูลที่มีแท็ก (`virtual:nes-module-tags` จาก `vite.config.ts`) ไม่ได้ฟิลด์อื่นของ manifest · ไม่เก็บใน D1 จึงไม่ต้องมี migration
+- **เกมทดลอง (`tags.isLab: true`)**: เห็นเฉพาะ GOD (`god_pet:use`) ผ่านเมนู «แล็บ» ของบับเบิล GOD พร้อมป้าย LAB ผู้เล่นทั่วไปไม่เห็น (`moduleVisible` / `visibleModules` ใน `src/lib/moduleTags.ts`) · ความเป็นแล็บมาจากแท็กเท่านั้น ห้ามเช็กจาก id โมดูล · หน้าจอของเกมอยู่ใน `src/modules/<id>/lab.ts` โหลดแบบ lazy หลังเช็ก GOD (`loadLab()` ใน `src/lib/labGames.ts`) · chunk `lab-*` และไฟล์ `.wasm` ไม่อยู่ใน precache ของ SW
 - ไม่พิมพ์ player token ลง log
 - `/never/god/*` และ `modules.json` เป็น network-only ใน SW และเป็น admin-only (โค้ดอยู่โมดูล `god`)
 - กระดานคะแนนแยกด้วยกติกา (`runs.ruleset`) ไม่แยกด้วยเวอร์ชันแอป

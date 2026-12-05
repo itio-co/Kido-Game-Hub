@@ -1,0 +1,25 @@
+/**
+ * Lab games: modules whose module.json has `tags.isLab` and a `lab.ts` view entry.
+ * Only tags are bundled up front (virtual:nes-module-tags, vite.config.ts); each lab.ts (and its wasm) is a lazy chunk that
+ * loadLab() fetches after the caller's GOD check. The precache skips these chunks.
+ */
+import type { Component } from 'svelte';
+import MODULE_TAGS from 'virtual:nes-module-tags';
+import { isLab, normalizeTags, type ModuleTags } from './moduleTags';
+
+const VIEWS = import.meta.glob('../modules/*/lab.ts') as Record<string, () => Promise<{ default: Component<{ onClose: () => void }> }>>;
+
+export type LabGame = { id: string; tags: ModuleTags };
+
+export const LAB_GAMES: LabGame[] = Object.entries(MODULE_TAGS)
+  .filter(([id, tags]) => isLab(tags) && VIEWS[`../modules/${id}/lab.ts`])
+  .map(([id, tags]) => ({ id, tags: normalizeTags(tags) }))
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+/** Lazy-load a lab view. Refuses unless the caller passed its GOD check (`god_pet:use`). */
+export async function loadLab(id: string, god: boolean): Promise<Component<{ onClose: () => void }>> {
+  if (god !== true) throw new Error('lab games are GOD only');
+  const load = VIEWS[`../modules/${id}/lab.ts`];
+  if (!load || !LAB_GAMES.some((g) => g.id === id)) throw new Error(`unknown lab game ${id}`);
+  return (await load()).default;
+}
