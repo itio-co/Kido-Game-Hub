@@ -25,8 +25,8 @@ export function atLeast(have: string, need: Role): boolean {
   return RANK[have] >= RANK[need];
 }
 
-/** Who is acting: a God admin password session (no player) or a player's bearer token. */
-export type Principal = { role: string; via: 'password' | 'token'; playerId: string | null };
+/** Who is acting: a God admin password session (no player) or a player's bearer token. System accounts set `serviceName`. */
+export type Principal = { role: string; via: 'password' | 'token'; playerId: string | null; serviceName?: string };
 
 export type RoleChangeError = 'bad-role' | 'not-allowed' | 'password-required' | 'self-change' | 'not-registered' | 'confirm-required' | 'last-super-god';
 

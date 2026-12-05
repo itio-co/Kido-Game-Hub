@@ -37,6 +37,7 @@
   let roleBusy = $state(false);
   let nowMs = $state(Date.now());
   let saName = $state('grant-a-wish-bot');
+  let saRole = $state('wish_grant');
   let saToken = $state('');
 
   const initial = (name: unknown) => String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
@@ -72,6 +73,11 @@
   }
 
   const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
+  const saRoleName = (r: unknown) => {
+    const k = `god.role.${r}`;
+    const v = t(k);
+    return v === k ? String(r || '–') : v;
+  };
   const roleMoves = (r: unknown): { to: RoleName; label: string }[] =>
     r === 'super_god' ? [{ to: 'god', label: t('god.role.demoteGod') }]
     : r === 'god' ? [{ to: 'player', label: t('god.role.demotePlayer') }, { to: 'super_god', label: t('god.role.makeSuper') }]
@@ -120,9 +126,16 @@
   }
   async function createAccount() {
     try {
-      const out = await god<Row>('service-accounts', { method: 'POST', body: JSON.stringify({ name: saName.trim() }) });
+      const out = await god<Row>('service-accounts', { method: 'POST', body: JSON.stringify({ name: saName.trim(), role: saRole }) });
       saToken = String(out.token ?? '');
       flash(t('god.accounts.created'));
+      await load();
+    } catch (e) { flash(errText(e)); }
+  }
+  async function setAccountRole(id: string, role: string) {
+    try {
+      await god(`service-accounts/${encodeURIComponent(id)}/role`, { method: 'POST', body: JSON.stringify({ role }) });
+      flash(t('god.accounts.roleChanged'));
       await load();
     } catch (e) { flash(errText(e)); }
   }
@@ -298,8 +311,16 @@
             <button type="button" data-testid="sa-copy" onclick={() => copyToken()}>{t('god.accounts.copy')}</button>
           </div>
         {/if}
+        <p class="note"><a href="#/policies">{t('god.accounts.policiesLink')}</a></p>
         <form class="sa-create" data-testid="sa-create" onsubmit={(e) => { e.preventDefault(); void createAccount(); }}>
           <label>{t('god.accounts.name')} <input data-testid="sa-name" bind:value={saName} /></label>
+          <label>{t('god.accounts.role')}
+            <select data-testid="sa-role" bind:value={saRole}>
+              {#each data.roles ?? [] as r (r.id)}
+                <option value={r.id}>{saRoleName(r.id)}</option>
+              {/each}
+            </select>
+          </label>
           <button type="submit" data-testid="sa-create-btn">{t('god.accounts.create')}</button>
         </form>
         <table data-testid="god-accounts">
@@ -309,11 +330,19 @@
                 <td>
                   <b>{a.name}</b> · <code>{short(a.id)}</code>
                   {#if a.revokedAt}<span class="tag">{t('god.accounts.revoked')}</span>{/if}<br />
-                  <small>{t('god.accounts.scopes')}: {(a.scopes ?? []).join(', ') || '–'}</small><br />
+                  <small>{t('god.accounts.role')}: {saRoleName(a.role)}</small><br />
+                  <small>{t('god.accounts.actions')}: {(a.actions ?? a.scopes ?? []).join(', ') || '–'}</small><br />
                   <small>{t('god.accounts.lastUsed')}: {#if a.lastUsedAt}{@render when(a.lastUsedAt)}{:else}–{/if}</small>
                 </td>
                 <td>
                   {#if !a.revokedAt}
+                    <label class="note">{t('god.accounts.changeRole')}
+                      <select data-testid="sa-role-set" value={a.role} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v && v !== a.role) void setAccountRole(a.id, v); }}>
+                        {#each data.roles ?? [] as r (r.id)}
+                          <option value={r.id}>{saRoleName(r.id)}</option>
+                        {/each}
+                      </select>
+                    </label>
                     <button type="button" data-testid="sa-rotate" onclick={() => rotateAccount(a.id)}>{t('god.accounts.rotate')}</button>
                     <button type="button" class="danger" data-testid="sa-revoke" onclick={() => revokeAccount(a.id)}>{t('god.accounts.revoke')}</button>
                   {/if}

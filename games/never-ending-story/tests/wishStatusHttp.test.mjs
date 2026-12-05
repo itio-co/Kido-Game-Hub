@@ -124,7 +124,7 @@ const made = await ok(await call('/api/god/service-accounts', { method: 'POST', 
 const BOT = made.token;
 assert.ok(BOT.startsWith('nessa_'));
 assert.deepEqual(made.account.scopes, ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released']);
-assert.equal(made.account.role, 'system');
+assert.equal(made.account.role, 'wish_grant');
 assert.equal((await call('/api/god/service-accounts', { method: 'POST', body: { name: 'grant-a-wish-bot' } })).status, 409);
 const stored = sqlite.prepare('SELECT token_hash FROM service_accounts WHERE id=?').get(made.account.id);
 assert.equal(stored.token_hash, sha(BOT), 'only the hash is stored');
@@ -135,7 +135,7 @@ assert.ok(sqlite.prepare('SELECT count(*) n FROM players').get().n === 3, 'not a
 
 const bot = { authorization: `Bearer ${BOT}` };
 const me = await ok(await call('/api/god/me', { headers: bot }));
-assert.equal(me.role, 'system');
+assert.equal(me.role, 'wish_grant');
 // scoped read: accepted only by default, narrow view
 listed = await ok(await call('/api/god/wishes', { headers: bot }));
 assert.deepEqual(listed.wishes.map((x) => x.id), [ids[0]]);

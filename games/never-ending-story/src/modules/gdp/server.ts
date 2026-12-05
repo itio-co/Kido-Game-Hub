@@ -17,13 +17,18 @@ const fail = (status: number, error: string) => json({ ok: false, error }, statu
 const send = (r: GdpResult) => json(r.body, r.status);
 
 /** Audit actor: role plus player id (stored only; responses expose the role part). */
-export const gdpActorOf = (who: Principal) => (who.via === 'password' ? 'password' : `${who.role}:${who.playerId ?? ''}`);
+export const gdpActorOf = (who: Principal) => {
+  if (who.via === 'password') return 'password';
+  if (who.serviceName) return `service:${who.serviceName}`;
+  return `${who.role}:${who.playerId ?? ''}`;
+};
 
 async function body(req: Request): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try { return { ok: true, value: await req.json() }; } catch { return { ok: false }; }
 }
 
 async function displayName(env: GdpEnv, who: Principal): Promise<string> {
+  if (who.serviceName) return who.serviceName.trim() || 'system';
   if (who.via === 'password' || !who.playerId) return 'Super God';
   try {
     const row = await env.DB.prepare('SELECT nickname FROM players WHERE playerId=?').bind(who.playerId).first<{ nickname: string }>();

@@ -76,6 +76,13 @@ export function handlePolicySql(state, s, args) {
     const rows = state.audit.slice().sort((a, b) => b.at - a.at || b.id - a.id).slice(offset, offset + limit);
     return { kind: 'all', value: { results: rows } };
   }
+  // Pre-RBAC service accounts may be missing in HTTP mocks; migrate then no-ops.
+  if (starts(s, 'SELECT id, name, role, scopes_json FROM service_accounts')) {
+    return { kind: 'all', value: { results: [] } };
+  }
+  if (starts(s, 'UPDATE service_accounts SET role=')) {
+    return { kind: 'run', value: { meta: { changes: 0 } } };
+  }
   return null;
 }
 
