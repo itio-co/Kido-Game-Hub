@@ -21,6 +21,7 @@ export const POLICY_ACTIONS = [
   'rbac:manage',
   'wishes:create',
   'wishes:read',
+  'wishes:read_accepted',
   'wishes:moderate',
   'wishes:mark_read',
   'wishes:set_progress',
@@ -43,7 +44,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'pet', actions: ['god_pet:use'] },
   { id: 'admin', actions: ['admin:access', 'inspect:use', 'dashboard:read'] },
   { id: 'users', actions: ['users:read', 'users:rename', 'users:delete', 'users:set_role'] },
-  { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
+  { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:read_accepted', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
   { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
@@ -52,11 +53,17 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
 
 /** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy. */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment'].includes(a),
+  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment'].includes(a),
 );
 
 /** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
 export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
+
+/** Service role `wish_grant`: accepted wishes only, plus the grant-a-wish status moves. Not `wishes:read`. */
+export const WISH_GRANT_SEED_ACTIONS: PolicyAction[] = ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released'];
+
+/** Service role `never_gdp`: full GDP access for the NEVER GDP bot. */
+export const NEVER_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment', 'gdp:write'];
 
 export const UNGRANTABLE_ACTIONS: PolicyAction[] = ['rbac:manage'];
 
@@ -67,7 +74,7 @@ export function isPolicyAction(value: unknown): value is PolicyAction {
 }
 
 export type PolicyEffect = 'allow' | 'deny';
-export type PolicySubject = { type: 'role' | 'user'; id: string };
+export type PolicySubject = { type: 'role' | 'user' | 'service'; id: string };
 export type PolicyAttr = 'principal.id' | 'principal.role' | 'resource.owner' | 'resource.room' | 'time.hour';
 export type PolicyOp = 'eq' | 'neq' | 'in' | 'not_in' | 'gte' | 'lte';
 export type PolicyValue = string | number | Array<string | number>;
@@ -95,13 +102,21 @@ const ATTR_SET = new Set<string>(ATTRS);
 const OP_SET = new Set<string>(OPS);
 
 export function isSuperGodPrincipal(principal: Principal): boolean {
+  if (principal.serviceName) return false;
   return principal.role === 'super_god' || principal.via === 'password';
+}
+
+/** Player id, or `service:<name>` for a system account. */
+export function principalId(principal: Principal): string | undefined {
+  if (principal.serviceName) return `service:${principal.serviceName}`;
+  return principal.playerId ?? undefined;
 }
 
 export function subjectMatches(subjects: PolicySubject[], principal: Principal): boolean {
   for (const s of subjects) {
     if (s.type === 'role' && s.id === principal.role) return true;
     if (s.type === 'user' && principal.playerId && s.id === principal.playerId) return true;
+    if (s.type === 'service' && principal.serviceName && (s.id === principal.serviceName || s.id === `service:${principal.serviceName}`)) return true;
   }
   return false;
 }
@@ -111,16 +126,16 @@ function isScalar(v: unknown): v is string | number {
 }
 
 function resolveValue(value: PolicyValue, principal: Principal): PolicyValue {
-  if (value === 'principal.id') return principal.playerId ?? '';
+  if (value === 'principal.id') return principalId(principal) ?? '';
   if (value === 'principal.role') return principal.role;
   if (Array.isArray(value)) {
-    return value.map((item) => (item === 'principal.id' ? (principal.playerId ?? '') : item === 'principal.role' ? principal.role : item));
+    return value.map((item) => (item === 'principal.id' ? (principalId(principal) ?? '') : item === 'principal.role' ? principal.role : item));
   }
   return value;
 }
 
 function attrValue(attr: PolicyAttr, principal: Principal, resource: PolicyResource, nowMs: number): string | number | undefined {
-  if (attr === 'principal.id') return principal.playerId ?? undefined;
+  if (attr === 'principal.id') return principalId(principal);
   if (attr === 'principal.role') return principal.role;
   if (attr === 'resource.owner') return resource?.owner ?? undefined;
   if (attr === 'resource.room') return resource?.room ?? undefined;
@@ -210,7 +225,7 @@ export function parseSubjects(raw: unknown): PolicySubject[] | null {
     if (!item || typeof item !== 'object') return null;
     const type = (item as { type?: unknown }).type;
     const id = (item as { id?: unknown }).id;
-    if ((type !== 'role' && type !== 'user') || typeof id !== 'string') return null;
+    if ((type !== 'role' && type !== 'user' && type !== 'service') || typeof id !== 'string') return null;
     const trimmed = id.trim();
     if (!trimmed || trimmed.length > 64) return null;
     out.push({ type, id: trimmed });

@@ -103,8 +103,10 @@ for (const [width, height] of VIEWPORTS) {
       assert.ok(!overlaps(cap, art), `${tag} p${p + 1}: caption does not overlap the art`);
       assert.ok(cap.y + cap.height <= art.y + 0.5, `${tag} p${p + 1}: caption sits above the art`);
       const ver = page.locator('[data-testid="version-badge"]');
-      const top = [await page.locator('header.hud').boundingBox()];
+      const top = [await page.locator('[data-testid="game-status-bar"]').boundingBox()];
       if (await ver.count()) top.push(await ver.boundingBox());
+      const play = page.locator('[data-testid="game-play-header"]');
+      if (await play.count()) top.push(await play.boundingBox());
       for (const b of top) assert.ok(b && !overlaps(cap, b), `${tag} p${p + 1}: caption clear of HUD/version badge`);
       const capPad = await innerPad(page.locator('[data-testid="comic-caption"]'));
       assert.ok(capPad.left >= INNER_X && capPad.right >= INNER_X, `${tag} p${p + 1}: caption horizontal padding ${JSON.stringify(capPad)}`);
@@ -143,7 +145,7 @@ for (const [width, height] of VIEWPORTS) {
       dots: page.locator('[data-testid="comic-dots"]'),
       tapHint: page.locator('[data-testid="comic-tapnext"]'),
       skip: page.locator('[data-testid="comic-skip"]'),
-      back: page.locator('button.back'),
+      back: page.locator('[data-testid="game-status-back"]'),
       pagePill: page.locator('.flow-sub'),
     };
     const boxes = {};

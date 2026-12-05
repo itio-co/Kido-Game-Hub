@@ -1,7 +1,8 @@
 import { atLeast, checkRoleChange, normalizeRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
-import { ACTION_GROUPS, POLICY_ACTIONS, effectiveMatrix } from '../../lib/policies';
+import { ACTION_GROUPS, POLICY_ACTIONS, actionsFor as actionsFromPolicies, effectiveMatrix } from '../../lib/policies';
 import {
+  PLAYER_RANK_ROLES,
   canFor,
   createPolicy,
   createPolicyRole,
@@ -16,8 +17,8 @@ import {
 } from '../../lib/policyStore';
 import { playerFilterSql, playerPageParams } from './playerQuery';
 import { eraseStatements, type GamDb } from '../gamification/server';
-import { createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, type ServiceScope } from './serviceAccount';
-export { isServiceToken, serviceByToken, type ServiceScope };
+import { SERVICE_SCOPES, createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, servicePrincipal, setServiceAccountRole, type ServiceScope } from './serviceAccount';
+export { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal, type ServiceScope };
 
 /**
  * User Management API under /never/api/god/{players,line,roles/audit,service-accounts,bootstrap-super}.
@@ -184,14 +185,29 @@ async function playerDetail(env: UserAdminEnv, id: string): Promise<Response> {
 
 async function serviceAccountsApi(req: Request, env: UserAdminEnv, path: string, who: Principal): Promise<Response | null> {
   const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
-  if (path === '/service-accounts' && req.method === 'GET') return json({ ok: true, accounts: await listServiceAccounts(env.DB) });
+  if (path === '/service-accounts' && req.method === 'GET') {
+    const accounts = await listServiceAccounts(env.DB);
+    const policies = await listPolicies(env.DB);
+    const roles = (await listPolicyRoles(env.DB)).filter((r) => !(PLAYER_RANK_ROLES as readonly string[]).includes(r.id));
+    const decorated = accounts.map((a) => ({
+      ...a,
+      actions: actionsFromPolicies(servicePrincipal({ name: String(a.name), role: a.role == null ? null : String(a.role) }), policies),
+    }));
+    return json({ ok: true, accounts: decorated, roles });
+  }
   if (path === '/service-accounts' && req.method === 'POST') {
     let input: unknown = null;
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
     return send(await createServiceAccount(env.DB, input, actorOf(who)));
   }
-  const m = /^\/service-accounts\/(sa_[A-Za-z0-9_-]{6,40})\/(rotate|revoke)$/.exec(path);
-  if (m && req.method === 'POST') return send(m[2] === 'rotate' ? await rotateServiceAccount(env.DB, m[1]) : await revokeServiceAccount(env.DB, m[1]));
+  const m = /^\/service-accounts\/(sa_[A-Za-z0-9_-]{6,40})\/(rotate|revoke|role)$/.exec(path);
+  if (m && req.method === 'POST') {
+    if (m[2] === 'rotate') return send(await rotateServiceAccount(env.DB, m[1]));
+    if (m[2] === 'revoke') return send(await revokeServiceAccount(env.DB, m[1]));
+    let input: unknown = null;
+    try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
+    return send(await setServiceAccountRole(env.DB, m[1], input));
+  }
   return null;
 }
 

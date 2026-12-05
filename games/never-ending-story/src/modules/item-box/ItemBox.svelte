@@ -193,7 +193,7 @@
     inset: 0;
     z-index: 6;
     background: var(--scrim);
-    padding: 72px 14px 96px;
+    padding: var(--app-status-h, 72px) 14px 96px;
     overflow: auto;
     overscroll-behavior-y: contain;
   }
@@ -219,7 +219,7 @@
   .calx {
     position: absolute;
     right: 22px;
-    top: 78px;
+    top: calc(var(--app-status-h, 72px) + 6px);
     width: 36px;
     height: 36px;
     border-radius: 50%;

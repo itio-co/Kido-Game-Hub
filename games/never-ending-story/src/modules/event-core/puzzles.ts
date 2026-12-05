@@ -1,5 +1,5 @@
 import type { PuzzleKey } from './types';
-import { CROSS_KEYS, type CrossState } from '../crossword';
+import { practiceDifficulty, startCross, type CrossState } from '../crossword';
 import { startPracticeJig, type JigState } from '../jigsaw';
 import type { SlideState } from '../slide';
 import { palette } from '../theme/palette.ts';
@@ -11,14 +11,8 @@ export * from '../slide';
 
 export function practiceSetup(game: PuzzleKey, level: number, cross: CrossState, jig: JigState, slide: SlideState): void {
   if (game === 'cross') {
-    const given: [string, string][] = [
-      ['0,0', 'ด'],
-      ['0,1', 'า'],
-      ['0,2', 'ว'],
-      ['1,2', 'า'],
-    ];
-    cross.fill = Object.fromEntries(given.slice(0, Math.max(0, 5 - level)));
-    cross.sel = '2,2';
+    const next = startCross(practiceDifficulty(level), Date.now() + level * 997);
+    Object.assign(cross, next);
   }
   if (game === 'jig') {
     const next = startPracticeJig('medium', Math.max(0, 8 - level));

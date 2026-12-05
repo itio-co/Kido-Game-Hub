@@ -4,14 +4,19 @@
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import { bestFor, clearRun, defaultRun, readRun, recordBest, starsFor, writeRun, type RhythmRun } from './store';
   import type { Judgement, RhythmPack, StageProps } from './types';
+  import { APPROACH_BEATS, METRO_LOOKAHEAD_MS, approachMarks, metroAccent, nextMetroBeat, type ApproachMark } from './metro';
+  import { disposeClick, playMetroClick, resumeClick } from './click';
+  import { readRhythmPrefs, writeRhythmPrefs } from './prefs';
+  import { readSave } from '../../lib/save.ts';
   import manifest from './module.json';
   import { rhythmRuleset } from './ruleset';
   import { buildChart, chartId, isChartSeed, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty, type RhythmLink } from './chart';
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
-  import { bestKey, gameCopy, HOST_KEY, nextPhase, readBest, recordBestScore, RulesetBanner, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, nextPhase, readBest, recordBestScore, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
 
   let { pack, onExit, onShare, onRememberShare }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void } = $props();
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
   let run = $state<RhythmRun>(defaultRun());
   let lastSessionId = $state<string | null>(null);
   let link = $state<RhythmLink>({ difficulty: null, seed: null, ruleset: null, from: null });
@@ -33,15 +38,55 @@
   let nickname = $state('');
   let needNick = $state(false);
   let beatFlash = $state(false);
+  let beatPulse = $state(false);
   let ringGlow = $state(0); // 0..1 proximity to beat
+  let marks = $state<ApproachMark[]>([]);
+  let metroPref = $state(true);
   let msg = $state('');
   let raf = 0;
   let lastTs = 0;
   let nextBeatAt = 0;
   let nextIngAt = 0;
+  let nextMetro = 0;
+  let pulseTimer = 0;
   let shareNote = $state('');
   let onlineNote = $state('');
   let winResult = $state<WinResult | null>(null);
+
+  function soundEnabled(): boolean {
+    try {
+      return readSave().player.soundEnabled === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function toggleMetronome(): void {
+    metroPref = !metroPref;
+    writeRhythmPrefs({ metronome: metroPref });
+    if (metroPref && run.phase === 'play') {
+      resumeClick();
+      nextMetro = nextMetroBeat(performance.now() - playStart, P.beatMs);
+    }
+  }
+
+  function scheduleMetro(now: number): void {
+    if (!metroPref || !soundEnabled() || run.phase !== 'play' || !playStart) return;
+    // Clicks stay silent when the global player sound toggle is off.
+    const t = now - playStart;
+    const beatMs = P.beatMs;
+    while (nextMetro * beatMs <= t + METRO_LOOKAHEAD_MS) {
+      const delaySec = (nextMetro * beatMs - t) / 1000;
+      playMetroClick(metroAccent(nextMetro, 0), delaySec);
+      nextMetro += 1;
+    }
+  }
+
+  function pulseBeat(): void {
+    window.clearTimeout(pulseTimer);
+    beatPulse = true;
+    pulseTimer = window.setTimeout(() => (beatPulse = false), 140);
+  }
 
   const stageProps = $derived<StageProps>({
     progress: run.progress, pressure: run.heat, pressureZone: P.pressureZone, combo: run.combo,
@@ -74,6 +119,22 @@
   const timeLabel = $derived(String(Math.max(0, Math.ceil(run.timeLeft))).padStart(2, '0'));
   const scoreLabel = $derived(String(Math.round(run.score)).padStart(4, '0'));
 
+  $effect(() => {
+    statusBar?.setTimer(run.phase === 'result' ? null : `${timeLabel}s`);
+  });
+  $effect(() => {
+    statusBar?.setMetronome({
+      on: metroPref,
+      toggle: toggleMetronome,
+      onLabel: c('metro.on'),
+      offLabel: c('metro.off'),
+    });
+  });
+  $effect(() => {
+    const key = resolution.ok ? rulesetKey : (link.ruleset ?? '');
+    statusBar?.setDetail(key || `${engineVersion}+${packVersion}`);
+  });
+
   function persist(): void {
     writeRun(pack.storageKey, run);
   }
@@ -85,7 +146,10 @@
     window.clearTimeout(msgTimer);
     msg = text;
     msgJudgement = judgement;
-    msgTimer = window.setTimeout(() => (msg = ''), 700);
+    msgTimer = window.setTimeout(() => {
+      msg = '';
+      msgJudgement = '';
+    }, 700);
   }
 
   /** Schedule the next chart cue (never sooner than `minGap` from now). */
@@ -118,6 +182,9 @@
     playStart = performance.now();
     nextBeatAt = playStart + P.beatMs;
     nextIngAt = playStart + (chart[0] ?? Infinity);
+    nextMetro = 0;
+    resumeClick();
+    scheduleMetro(playStart);
     persist();
     lastTs = 0;
   }
@@ -271,6 +338,7 @@
   function tick(ts: number): void {
     if (run.phase !== 'play') {
       ringGlow = 0;
+      marks = [];
       raf = requestAnimationFrame(tick);
       return;
     }
@@ -285,9 +353,12 @@
     const dist = Math.min(Math.abs(ts - nextBeatAt), P.beatMs - Math.abs(ts - nextBeatAt));
     ringGlow = Math.max(0, 1 - dist / (P.beatMs * 0.5));
     if (ts >= nextBeatAt) {
+      pulseBeat();
       nextBeatAt += P.beatMs;
       pack.hooks?.onBeat?.();
     }
+    marks = approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
+    scheduleMetro(ts);
 
     if (run.ingredientDue === null && ts >= nextIngAt) {
       run.ingredientDue = ts + P.extraLeadMs;
@@ -328,6 +399,7 @@
       const now = performance.now();
       playStart = now - (P.durationSec - run.timeLeft) * 1000;
       nextBeatAt = now + P.beatMs;
+      nextMetro = nextMetroBeat(now - playStart, P.beatMs);
       run.ingredientDue = null;
       scheduleCue(now, 1600);
     } else if (saved.phase === 'result') {
@@ -339,6 +411,7 @@
     } else {
       run = { ...defaultRun(), bestScore: saved.bestScore, bestStars: saved.bestStars, bests: saved.bests, difficulty: saved.difficulty, seed: newChartSeed() };
     }
+    metroPref = readRhythmPrefs().metronome;
     applyLink();
     addEventListener('hashchange', applyLink);
     readPlayerId();
@@ -360,7 +433,12 @@
   onDestroy(() => {
     removeEventListener('hashchange', applyLink);
     window.clearTimeout(msgTimer);
+    window.clearTimeout(pulseTimer);
     cancelAnimationFrame(raf);
+    disposeClick();
+    statusBar?.setTimer(null);
+    statusBar?.setMetronome(null);
+    statusBar?.setDetail(null);
     if (run.phase === 'play') persist();
   });
 
@@ -374,15 +452,6 @@
 </script>
 
 <div class="sf" data-pack={pack.id} data-edition={pack.id} data-ruleset={resolution.ok ? rulesetKey : ''} data-difficulty={run.difficulty} data-seed={run.seed} data-chart={chartId(chart)} data-cues={chart.length} style="--kitchen:url('{new URL(pack.theme.background, document.baseURI).href}')">
-  <header class="top">
-    <button type="button" class="sf-exit" aria-label={c('exit')} onclick={onExit}>←</button>
-    <div class="topmid">
-      <h1>{c('title')}</h1>
-      <span class="ver">v{version}</span>
-      <RulesetBanner ruleset={resolution.ok ? rulesetKey : link.ruleset ?? ''} />
-    </div>
-    <span class="time" aria-label="timer">{timeLabel}s</span>
-  </header>
 
   {#if !resolution.ok}
     <UnsupportedRuleset ruleset={resolution.requested} onPlayCurrent={playCurrent} {onExit} exitLabel={c('exit')} />
@@ -426,13 +495,30 @@
           type="button"
           class="wok"
           class:flash={beatFlash}
+          class:pulse={beatPulse}
           class:due={run.ingredientDue !== null}
           style="--glow:{ringGlow}"
+          data-judgement={msg ? msgJudgement : ''}
           onclick={run.ingredientDue !== null ? onIngredient : onStir}
           aria-label={run.ingredientDue !== null ? c('add') : c('stir')}
         >
           <pack.Stage {...stageProps} />
-          <span class="ring"></span>
+          <span class="lane" aria-hidden="true">
+            {#each marks as mark (mark.id)}
+              <span
+                class="approach"
+                class:ing={mark.ingredient}
+                style="--p:{mark.p}"
+                data-testid="rhythm-approach"
+              ></span>
+            {/each}
+            <span
+              class="hit-zone"
+              class:pulse={beatPulse}
+              data-testid="rhythm-hit-zone"
+              data-judgement={msg ? msgJudgement : ''}
+            ></span>
+          </span>
         </button>
       </div>
 
@@ -479,8 +565,8 @@
     position: absolute;
     inset: 0;
     z-index: 9;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: 100%;
+    max-height: 100%;
     background-color: var(--surface);
     background-size: cover;
     background-position: center;
@@ -488,42 +574,9 @@
     color: var(--text);
     display: flex;
     flex-direction: column;
-    padding: calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
     box-sizing: border-box;
     overflow: hidden;
-  }
-  .top {
-    display: grid;
-    grid-template-columns: 44px 1fr 56px;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-    min-height: 48px;
-  }
-  .topmid { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-  .topmid h1 { margin: 0; font-size: calc(var(--fs) + 2px); line-height: 1.1; }
-  .ver { font-size: 11px; opacity: 0.75; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
-  .sf-exit {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 2px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1;
-    padding: 0;
-  }
-  .time {
-    width: 56px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    background: color-mix(in srgb, var(--scrim) 80%, transparent);
-    border-radius: 10px;
   }
   .play {
     flex: 1;
@@ -559,11 +612,17 @@
   }
   .prompt.add { color: var(--success); }
   .msgslot {
-    min-height: 1.3em;
-    font-weight: 800;
+    min-height: 1.4em;
+    font-weight: 900;
+    font-size: calc(var(--fs) + 6px);
     color: var(--accent);
     text-align: center;
   }
+  .msgslot[data-judgement='perfect'],
+  .msgslot[data-judgement='extra-hit'] { color: var(--success); }
+  .msgslot[data-judgement='good'] { color: var(--accent); }
+  .msgslot[data-judgement='miss'],
+  .msgslot[data-judgement='extra-miss'] { color: var(--danger); }
   .wok {
     position: relative;
     width: min(86vw, 52dvh, 340px);
@@ -577,14 +636,53 @@
   }
   .wok.flash :global(.pan) { box-shadow: 0 0 0 4px var(--accent), 0 14px 30px var(--scrim); }
   .wok.due :global(.pan) { box-shadow: 0 0 0 4px var(--success), 0 14px 30px var(--scrim); }
-  .ring {
+  .lane {
     position: absolute;
-    inset: 4%;
-    border-radius: 50%;
-    border: 4px solid color-mix(in srgb, var(--accent) calc(10% + var(--glow) * 85%), transparent);
-    box-shadow: 0 0 calc(8px + var(--glow) * 22px) color-mix(in srgb, var(--accent) calc(var(--glow) * 90%), transparent);
+    inset: 0;
     pointer-events: none;
-    transition: border-color 40ms linear, box-shadow 40ms linear;
+  }
+  .approach {
+    position: absolute;
+    inset: calc(12% - (1 - var(--p)) * 30%);
+    border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--text) 55%, var(--accent));
+    opacity: calc(0.28 + var(--p) * 0.72);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+  .approach.ing {
+    border-color: var(--success);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--success) 55%, transparent);
+  }
+  .hit-zone {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    border: 6px solid var(--accent);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 6px color-mix(in srgb, var(--accent) 65%, transparent),
+      0 0 18px color-mix(in srgb, var(--accent) 50%, transparent);
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out, border-color 80ms ease-out;
+  }
+  .hit-zone.pulse,
+  .wok.pulse .hit-zone {
+    transform: scale(1.05);
+    box-shadow:
+      0 0 0 7px var(--accent),
+      0 0 28px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  .hit-zone[data-judgement='perfect'] {
+    border-color: var(--success);
+    box-shadow: 0 0 0 7px var(--success), 0 0 24px color-mix(in srgb, var(--success) 70%, transparent);
+  }
+  .hit-zone[data-judgement='good'] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 7px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .hit-zone[data-judgement='miss'],
+  .hit-zone[data-judgement='extra-miss'] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 7px var(--danger), 0 0 24px color-mix(in srgb, var(--danger) 70%, transparent);
   }
   .controls {
     display: grid;

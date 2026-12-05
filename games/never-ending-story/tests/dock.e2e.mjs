@@ -66,7 +66,7 @@ async function openSeeded(browser, { width, height, screen, uiTheme, context }) 
     }
   }, [seed({ screen, uiTheme, context })]);
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('button.back, .flow, .phone', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="game-status-bar"], .flow, .phone', { timeout: 20000 });
   await page.waitForTimeout(800);
   return { ctx, page };
 }

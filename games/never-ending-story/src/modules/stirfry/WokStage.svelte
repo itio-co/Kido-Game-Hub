@@ -48,7 +48,7 @@
     border-radius: 24px;
     overflow: hidden;
     box-shadow: 0 14px 30px var(--scrim);
-    transform: scale(calc(1 + var(--beat) * 0.02));
+    transform: scale(calc(1 + var(--beat) * 0.06));
     transition: transform 60ms linear, filter 120ms linear;
   }
   .pan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 600ms ease; pointer-events: none; user-select: none; }

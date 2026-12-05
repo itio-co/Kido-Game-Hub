@@ -12,7 +12,7 @@
   "stirfry.goal": "ความคืบหน้าเมนู",
   "stirfry.good": "Good",
   "stirfry.heat": "ไฟ",
-  "stirfry.howto1": "🍳 แตะ «ผัด!» เมื่อวงแหวนสว่าง",
+  "stirfry.howto1": "🍳 แตะ «ผัด!» เมื่อวงจังหวะวิ่งเข้ามาถึงขอบกระทะ",
   "stirfry.howto2": "🥬 เมื่อขึ้น «ใส่เครื่อง» ให้กดปุ่มล่างขวา",
   "stirfry.howto3": "เป้าหมาย: ทำเมนูให้ครบ 100% ก่อนหมดเวลา",
   "stirfry.ingHit": "Perfect!",
@@ -24,7 +24,7 @@
   "stirfry.onlineSaved": "ส่งคะแนนขึ้นกระดานออนไลน์แล้ว",
   "stirfry.perfect": "Perfect!",
   "stirfry.prompt.add": "ใส่เครื่องเลย!",
-  "stirfry.prompt.stir": "แตะเมื่อวงแหวนสว่าง",
+  "stirfry.prompt.stir": "แตะเมื่อวงถึงขอบกระทะ",
   "stirfry.resultDetail": "ความคืบหน้า {p}% · ใส่เครื่อง {hits} · พลาด {miss}",
   "stirfry.resultDone": "เมนูเสร็จแล้ว!",
   "stirfry.resultScore": "ได้ {n} คะแนน",
@@ -39,5 +39,7 @@
   "stirfry.stir": "ผัด!",
   "stirfry.timer": "{n}s",
   "stirfry.title": "ผัดกับย่า",
-  "stirfry.vs": "{nick} ชวนคุณมาแข่งขัน: {score} คะแนน"
+  "stirfry.vs": "{nick} ชวนคุณมาแข่งขัน: {score} คะแนน",
+  "stirfry.metro.on": "จังหวะ: เปิด",
+  "stirfry.metro.off": "จังหวะ: ปิด"
 }

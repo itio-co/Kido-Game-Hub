@@ -2,8 +2,10 @@
 export type { JigBoard, JigPiece, JigState, LegacyJigState } from './board.ts';
 export {
   angleError,
+  applyTraySlots,
   canSnap,
   cloneJig,
+  defaultPieceBounds,
   firstFreePiece,
   isJigBoard,
   jigComplete,
@@ -17,11 +19,13 @@ export {
   setPieceAngle,
   snapQuarter,
   startJigsaw,
+  packLooseInTray,
   startPracticeJig,
   tapRotate,
   targetOf,
   trySnapPiece,
 } from './board.ts';
+export type { PlayBounds } from './board.ts';
 
 import type { JigState } from './board.ts';
 

@@ -1431,7 +1431,10 @@
           "kind": "choice",
           "title": "ช่วยเติมครอสเวิร์ด",
           "slug": "flow/dialogue/mek-open/help",
-          "next": "flow/dialogue/mek-crossword",
+          "action": {
+            "type": "minigame",
+            "screen": "crossword"
+          },
           "titleEn": "Help finish the crossword"
         },
         {
@@ -1445,37 +1448,6 @@
       "titleEn": "Uncle Mek tells the story",
       "whoEn": "Uncle Mek",
       "textEn": "How did you get here? Uncle is filling in a crossword. Want to help?"
-    },
-    {
-      "id": "a4c0e001-0000-4000-8000-000000000054",
-      "kind": "dialogue",
-      "title": "ลุงชวนเล่นครอสเวิร์ด",
-      "slug": "flow/dialogue/mek-crossword",
-      "who": "ลุงเมฆ",
-      "text": "ถ้าชอบเกมคำศัพท์ มาช่วยลุงเติมหน้านี้ด้วยก็ได้นะ อีกไม่กี่คำเอง",
-      "choices": [
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000052",
-          "kind": "choice",
-          "title": "เปิดครอสเวิร์ด",
-          "slug": "flow/dialogue/mek-crossword/play",
-          "action": {
-            "type": "minigame",
-            "screen": "crossword"
-          },
-          "titleEn": "Open the crossword"
-        },
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000053",
-          "kind": "choice",
-          "title": "ปิด",
-          "slug": "flow/dialogue/mek-crossword/close",
-          "titleEn": "Close"
-        }
-      ],
-      "titleEn": "Uncle invites you to the crossword",
-      "whoEn": "Uncle Mek",
-      "textEn": "If you like word games, you can help Uncle finish this page. There are only a few clues left."
     },
     {
       "id": "a4c0e001-0000-4000-8000-000000000056",

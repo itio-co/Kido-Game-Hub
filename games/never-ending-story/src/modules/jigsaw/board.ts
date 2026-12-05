@@ -1,7 +1,10 @@
 /** Free-drag jigsaw board: scatter, move, rotate, snap, and lock. */
 import { generateEdges, type PieceEdges } from './edges.ts';
 import { mulberry32, pickSeed, type Rng } from './rng.ts';
+import { defaultJigPlayLayout, clampToBounds, type PlayBounds } from './layout.ts';
 import { JIG_VERSION, jigDiffFromLabel, jigProfileForLabel, type JigDiff, type JigProfile, type JigRotation } from './ruleset.ts';
+
+export type { PlayBounds } from './layout.ts';
 
 export type JigPiece = {
   id: number;
@@ -65,53 +68,30 @@ function startAngle(rng: Rng, rotation: JigRotation): number {
   return normalizeAngle(rng() * 360);
 }
 
-function scatterPoint(rng: Rng, cols: number, rows: number, padding: number, targetX: number, targetY: number): { x: number; y: number } {
-  const marginX = Math.max(0.6, cols * padding);
-  const marginY = Math.max(0.6, rows * padding);
-  const minX = -marginX;
-  const maxX = cols + marginX;
-  const minY = -marginY;
-  const maxY = rows + marginY;
-  const minDist = 0.85;
-  for (let i = 0; i < 24; i += 1) {
-    const x = minX + rng() * (maxX - minX);
-    const y = minY + rng() * (maxY - minY);
-    const dx = x - targetX;
-    const dy = y - targetY;
-    if (dx * dx + dy * dy >= minDist * minDist) return { x, y };
-  }
-  // Last resort: push it beside the board.
-  return { x: rng() < 0.5 ? minX + rng() * marginX * 0.8 : cols + rng() * marginX * 0.8, y: minY + rng() * (maxY - minY) };
-}
-
 export function startJigsaw(label: string | null | undefined, opts?: { seed?: number; version?: string }): JigBoard {
   const version = opts?.version ?? JIG_VERSION;
   const profile = jigProfileForLabel(label, version);
   const profileId = jigDiffFromLabel(label);
   const seed = pickSeed(opts?.seed ?? profile.scatterSeed);
   const rng = mulberry32(seed);
-  const { cols, rows, rotation, scatterPadding } = profile;
+  const { cols, rows, rotation } = profile;
   const edges = generateEdges(cols, rows, rng);
   const pieces: JigPiece[] = [];
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const id = row * cols + col;
-      const targetX = col + 0.5;
-      const targetY = row + 0.5;
-      const scattered = scatterPoint(rng, cols, rows, scatterPadding, targetX, targetY);
-      const at = clampPieceCenter(scattered.x, scattered.y, cols, rows);
       pieces.push({
         id,
         col,
         row,
-        x: at.x,
-        y: at.y,
+        x: col + 0.5,
+        y: row + 0.5,
         angle: startAngle(rng, rotation),
         locked: false,
       });
     }
   }
-  return {
+  const board: JigBoard = {
     placed: [],
     sel: null,
     cols,
@@ -123,6 +103,7 @@ export function startJigsaw(label: string | null | undefined, opts?: { seed?: nu
     pieces,
     edges,
   };
+  return packLooseInTray(board, defaultJigPlayLayout(cols, rows, pieces.length).slots, rng);
 }
 
 export function cloneJig(state: JigState): JigState {
@@ -161,15 +142,42 @@ export function selectPiece(state: JigBoard, id: number | null): JigBoard {
   return { ...state, sel: id };
 }
 
-export function clampPieceCenter(x: number, y: number, cols: number, rows: number): { x: number; y: number } {
-  return {
-    x: Math.min(Math.max(x, 0), cols),
-    y: Math.min(Math.max(y, 0), rows),
-  };
+export function defaultPieceBounds(cols: number, rows: number, looseCount: number = cols * rows): PlayBounds {
+  return defaultJigPlayLayout(cols, rows, looseCount).bounds;
 }
 
-export function movePiece(state: JigBoard, id: number, x: number, y: number): JigBoard {
-  const at = clampPieceCenter(x, y, state.cols, state.rows);
+export function clampPieceCenter(x: number, y: number, cols: number, rows: number, bounds?: PlayBounds): { x: number; y: number } {
+  return clampToBounds(x, y, bounds ?? defaultPieceBounds(cols, rows));
+}
+
+export function applyTraySlots(state: JigBoard, slots: { x: number; y: number }[]): JigBoard {
+  let index = 0;
+  const pieces = state.pieces.map((piece) => {
+    if (piece.locked) return piece;
+    const slot = slots[index];
+    index += 1;
+    if (!slot) return piece;
+    return { ...piece, x: slot.x, y: slot.y };
+  });
+  return withPieces(state, pieces);
+}
+
+export function packLooseInTray(state: JigBoard, slots: { x: number; y: number }[], rng?: Rng): JigBoard {
+  const copy = slots.map((slot) => ({ ...slot }));
+  if (rng) {
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      const swap = copy[i];
+      copy[i] = copy[j];
+      copy[j] = swap;
+    }
+  }
+  return applyTraySlots(state, copy);
+}
+
+export function movePiece(state: JigBoard, id: number, x: number, y: number, bounds?: PlayBounds): JigBoard {
+  const loose = state.pieces.filter((piece) => !piece.locked).length;
+  const at = clampPieceCenter(x, y, state.cols, state.rows, bounds ?? defaultPieceBounds(state.cols, state.rows, loose));
   const pieces = state.pieces.map((piece) => {
     if (piece.id !== id || piece.locked) return piece;
     return { ...piece, x: at.x, y: at.y };
@@ -231,7 +239,8 @@ export function startPracticeJig(label: string | null | undefined, lockedCount: 
   const n = Math.max(0, Math.min(board.pieces.length, lockedCount));
   let next = board;
   for (let i = 0; i < n; i += 1) next = lockPiece(next, i);
-  return next;
+  const loose = next.pieces.filter((piece) => !piece.locked);
+  return packLooseInTray(next, defaultJigPlayLayout(next.cols, next.rows, loose.length).slots);
 }
 
 export function targetOf(piece: Pick<JigPiece, 'col' | 'row'>): { x: number; y: number } {

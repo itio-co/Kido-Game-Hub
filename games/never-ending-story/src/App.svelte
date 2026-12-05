@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { t, setLocale, getLocale, type Locale } from './lib/i18n';
   import { localizedField, localizedList, localizedPair } from './lib/localized';
   import { showBagAndNotebook, showHouseMapHud } from './lib/hudIcons';
@@ -14,7 +14,8 @@
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
-  import Hud from './components/Hud.svelte';
+  import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
+  import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
@@ -25,14 +26,14 @@
   import VersionBadge from './components/VersionBadge.svelte';
   import PullRefresh from './components/PullRefresh.svelte';
   import StreakPanel from './components/StreakPanel.svelte';
-  import OfflineBadge from './components/OfflineBadge.svelte';
   import { offlineState } from './lib/offline.svelte';
   import StreakCelebrateDialog from './components/StreakCelebrateDialog.svelte';
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
+  import { shouldAskLine } from './lib/lineAsk';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -130,6 +131,13 @@
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
   let showPrologue = $state(homeEntry && !save.player.prologueSeen);
   let prologueKey = $state(0);
+  // First run only: a replay from Settings never asks about LINE (Settings -> Connect covers it).
+  let askLine = $state(showPrologue && shouldAskLine());
+  /** Leaving for LINE sign-in from the prologue: keep it marked seen so a bound (not adopted) save does not replay it. */
+  function markPrologueSeen(): void {
+    save.player.prologueSeen = true;
+    commit();
+  }
   function finishPrologue(): void {
     showPrologue = false;
     save.player.prologueSeen = true;
@@ -190,7 +198,6 @@
     }
     commit();
   });
-
 
   function commit(): void {
     writeSave($state.snapshot(save));
@@ -253,23 +260,19 @@
 
   function choose(id: string): void {
     if (!room) return;
-    if (selectedId === id) {
-      const hotspot = room.hotspots.find((item) => item.id === id);
-      selectedId = null;
-      if (!hotspot) return;
-      if (hotspot.kind === 'decor-slot') {
-        decorSlotId = hotspot.id;
-        // once the story has placed Grandpa's photo, the shelf opens its own panel (put away / back)
-        overlay = hotspot.id === KEEPSAKE_SHELF_ID && photoPlaced(save.player.decor) ? 'photo' : 'decor';
-      } else if (hotspot.action === 'event-select') void session.go('event-select');
-      else if (hotspot.action === 'practice') session.enterPractice();
-      else if (hotspot.action === 'calendar') overlay = 'calendar';
-      else if (hotspot.action === 'case-board') void session.go('notebook');
-      else if (hotspot.action === 'storage') session.openStorage();
-      else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
-      return;
-    }
-    selectedId = id;
+    const hotspot = room.hotspots.find((item) => item.id === id);
+    selectedId = null;
+    if (!hotspot) return;
+    if (hotspot.kind === 'decor-slot') {
+      decorSlotId = hotspot.id;
+      // once the story has placed Grandpa's photo, the shelf opens its own panel (put away / back)
+      overlay = hotspot.id === KEEPSAKE_SHELF_ID && photoPlaced(save.player.decor) ? 'photo' : 'decor';
+    } else if (hotspot.action === 'event-select') void session.go('event-select');
+    else if (hotspot.action === 'practice') session.enterPractice();
+    else if (hotspot.action === 'calendar') overlay = 'calendar';
+    else if (hotspot.action === 'case-board') void session.go('notebook');
+    else if (hotspot.action === 'storage') session.openStorage();
+    else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
   }
 
   function onBack(): void {
@@ -321,6 +324,28 @@
     commit();
     showToast(enabled ? t('app.sound.enabled') : t('app.sound.disabled'));
   }
+
+  const minigameSettings: MinigameSettingsApi = {
+    get soundEnabled() { return save.player.soundEnabled; },
+    setSound,
+  };
+  setContext(MINIGAME_SETTINGS_KEY, minigameSettings);
+
+  let barTimer = $state<string | null>(null);
+  let barMetro = $state<MetroControl | null>(null);
+  let barDetail = $state<string | null>(null);
+  let barBackOverride = $state<(() => void) | null>(null);
+  let barTitleOverride = $state<string | null>(null);
+  let barMeta = $state<PlayMeta | null>(null);
+  const statusBar: StatusBarApi = {
+    setTimer(label) { barTimer = label; },
+    setMetronome(ctrl) { barMetro = ctrl; },
+    setDetail(text) { barDetail = text; },
+    setBack(fn) { barBackOverride = fn; },
+    setTitle(text) { barTitleOverride = text; },
+    setMeta(next) { barMeta = next; },
+  };
+  setContext(STATUS_BAR_KEY, statusBar);
 
   function setPlayerLocale(next: Locale): void {
     setLocale(next);
@@ -383,6 +408,59 @@
         caseDone: session.caseDone,
       }),
   );
+  // Lightbulb only where a hint actually exists (t898u): the player's room, event rooms
+  // with spots, and story/practice puzzles. Menus, comics, case board, notebook, album,
+  // prologue/LINE/naming, and standalone minigames have no hint control.
+  const hintScreens = [
+    'player-room',
+    'house-map', 'living-room', 'study', 'kitchen', 'kitchen-close',
+    'table', 'tray', 'grandma', 'uncle', 'star-box',
+    'crossword', 'jigsaw', 'slide',
+  ];
+  const showAppHint = $derived(
+    !editing && !browsing && !fullscreenGame && !showcasing && !placingPhoto && !showPrologue
+    && hintScreens.includes(session.screen)
+  );
+  const appHintLabel = $derived(
+    session.screen === 'player-room' && room
+      ? localizedField(room.hud, 'hintLabel', getLocale())
+      : t('event.hint')
+  );
+  function onAppHint(): void {
+    if (session.screen === 'crossword' || session.screen === 'jigsaw' || session.screen === 'slide') {
+      session.puzzleHint();
+      return;
+    }
+    onHint();
+  }
+  const atRootHome = $derived(
+    !fullscreenGame && !showcasing && !showingBoard && !landingCode
+    && session.screen === 'player-room'
+    && !overlay && !placingPhoto && !session.overlay
+  );
+  const appBarTitle = $derived.by(() => {
+    if (barTitleOverride) return barTitleOverride;
+    if (playingStirfry) return gameLabel('stirfry');
+    if (playingPiano) return gameLabel('piano');
+    if (playingTyping) return gameLabel('typing');
+    if (playingTypist) return gameLabel('typist');
+    if (playingBooks) return gameLabel('books');
+    if (challenge) return gameLabel(challenge.game);
+    if (showingBoard) return t('board.title');
+    if (showPrologue) return '';
+    if (showcasing && room) return localizedField(room, 'title', getLocale());
+    if (!room) return t('app.roomOpening');
+    if (session.screen === 'player-room') return localizedField(room, 'title', getLocale());
+    return session.title;
+  });
+  const appBarBack = $derived.by(() => {
+    if (barBackOverride) return barBackOverride;
+    if (showingBoard) return toPractice;
+    if (landingCode) return () => dismissLanding(true);
+    if (atRootHome) return undefined;
+    return onBack;
+  });
+
   const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? onBack : undefined);
 
   function finishPlacement(): void {
@@ -622,13 +700,29 @@
 </script>
 
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
-  <OfflineBadge />
+  {#if !editing && !browsing}
+    <GameStatusBar
+      title={appBarTitle}
+      onBack={appBarBack}
+      onSettings={() => { void openSettings(); }}
+    >
+      {#snippet afterTitle()}
+        <VersionBadge inline onUnlock={onVersionUnlock} />
+      {/snippet}
+    </GameStatusBar>
+    <GamePlayHeader
+      timer={barTimer}
+      showHint={showAppHint}
+      hintLabel={appHintLabel}
+      onHint={onAppHint}
+      meta={barMeta}
+    />
+  {/if}
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
   <ShareSheet />
   <PullRefresh />
-  {#if !editing && !browsing && !fullscreenGame}<VersionBadge onUnlock={onVersionUnlock} />{/if}
   {#if celebrate}
     <StreakCelebrateDialog
       view={celebrate.view}
@@ -764,23 +858,9 @@
       {/snippet}
     </DockLayout>
 
-    <Hud
-      title={session.screen === 'player-room' ? localizedField(room, 'title', getLocale()) : session.title}
-      hintLabel={localizedField(room.hud, 'hintLabel', getLocale())}
-      settingsLabel={localizedField(room.hud, 'settingsLabel', getLocale())}
-      showHint={!placingPhoto && !['event-select', 'cutscene', 'ending-comic', 'difficulty', 'practice', 'level-map', 'crossword', 'jigsaw', 'slide'].includes(session.screen)}
-      onHint={onHint}
-      onSettings={() => { void openSettings(); }}
-    />
     {#if session.subtitle && session.screen !== 'case-board' && !session.talk && !(session.toastText && session.toastLow) && (session.showCaseUi || session.screen === 'cutscene' || session.screen === 'ending-comic' || session.screen === 'difficulty')}
       <p class="flow-sub">{session.subtitle}</p>
     {/if}
-
-    <button type="button" class="back" aria-label={localizedField(room.hud, 'backLabel', getLocale())} onclick={onBack}>
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-        <path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
 
     {#if !dockWide && (showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true }))}
       <div class="bottom-actions">
@@ -897,28 +977,7 @@
       </button>
     {/if}
 
-    {#if overlay === 'settings'}
-      <SettingsPanel
-        textSize={save.player.textSize}
-        soundEnabled={save.player.soundEnabled}
-        locale={save.player.locale ?? getLocale()}
-        onTextSize={setTextSize}
-        onSound={setSound}
-        onLocale={setPlayerLocale}
-        onClose={() => (overlay = null)}
-        onJoinRoom={() => (overlay = 'join-room')}
-        onReplayPrologue={() => { overlay = null; prologueKey += 1; showPrologue = true; }}
-        showGod={godButtonVisible(godReady)}
-        godOn={floatPrefs.on}
-        onGodToggle={toggleGod}
-        uiTheme={parseTheme(save.player.uiTheme)}
-        eventLocked={eventSurface && !!eventTheme}
-        eventTheme={eventTheme ?? null}
-        dockPrefs={dockPrefs}
-        onTheme={setUiTheme}
-        onDockPreset={setDockPreset}
-      />
-    {:else if overlay === 'theme' && session.screen === 'player-room'}
+    {#if overlay === 'theme' && session.screen === 'player-room'}
       <ThemeSheet
         value={parseTheme(save.player.uiTheme)}
         eventLocked={eventSurface && !!eventTheme}
@@ -983,7 +1042,7 @@
 
     {#if showPrologue && session.screen === 'player-room'}
       {#key prologueKey}
-        <Prologue onDone={finishPrologue} />
+        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} onLineStart={markPrologueSeen} />
       {/key}
     {/if}
 
@@ -997,13 +1056,37 @@
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
   {/if}
+  {#if overlay === 'settings'}
+    <SettingsPanel
+      textSize={save.player.textSize}
+      soundEnabled={save.player.soundEnabled}
+      locale={save.player.locale ?? getLocale()}
+      onTextSize={setTextSize}
+      onSound={setSound}
+      onLocale={setPlayerLocale}
+      onClose={() => (overlay = null)}
+      onJoinRoom={() => (overlay = 'join-room')}
+      onReplayPrologue={() => { overlay = null; prologueKey += 1; showPrologue = true; }}
+      showGod={godButtonVisible(godReady)}
+      godOn={floatPrefs.on}
+      onGodToggle={toggleGod}
+      uiTheme={parseTheme(save.player.uiTheme)}
+      eventLocked={eventSurface && !!eventTheme}
+      eventTheme={eventTheme ?? null}
+      dockPrefs={dockPrefs}
+      onTheme={setUiTheme}
+      onDockPreset={setDockPreset}
+      metronome={barMetro}
+      detail={barDetail}
+    />
+  {/if}
 </div>
 
 <style>
   .theme-chip {
     position: absolute;
     left: 12px;
-    bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + 14px + var(--safe-bottom) + 52px);
+    bottom: calc(var(--hud-btn-bottom) + 44px + 14px + var(--safe-bottom));
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;
@@ -1017,8 +1100,7 @@
   .join-chip {
     position: absolute;
     left: 12px;
-    /* Sits above the bottom-left back button (64px), never under it. */
-    bottom: calc(var(--hud-btn-bottom) + var(--hud-btn-size) + 14px + var(--safe-bottom));
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
     z-index: 6;
     min-height: 44px;
     padding: 0 14px;

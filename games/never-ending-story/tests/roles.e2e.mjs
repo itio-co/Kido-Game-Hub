@@ -168,7 +168,7 @@ async function openGame({ mine = null, session = false }) {
     sessionStorage.setItem('seeded', '1');
   }, [seed(), mine ? FAKE_BEARER : null]);
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await page.locator('button.back').first().waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(800);
   return { ctx, page, seen };
 }

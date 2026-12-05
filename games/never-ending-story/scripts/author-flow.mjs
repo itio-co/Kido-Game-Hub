@@ -255,16 +255,8 @@ const dialogues = [
     who: 'ลุงเมฆ',
     text: 'หนูมาได้ยังไงเนี่ย? ลุงกำลังเติมครอสเวิร์ดอยู่เลย ช่วยลุงหน่อยได้ไหม?',
     choices: [
-      choice('ช่วยเติมครอสเวิร์ด', 'flow/dialogue/mek-open/help', { next: 'flow/dialogue/mek-crossword' }),
+      choice('ช่วยเติมครอสเวิร์ด', 'flow/dialogue/mek-open/help', { action: { type: 'minigame', screen: 'crossword' } }),
       choice('ปิด', 'flow/dialogue/mek-open/close', {}),
-    ],
-  }),
-  ent('dialogue', 'ลุงชวนเล่นครอสเวิร์ด', 'flow/dialogue/mek-crossword', {
-    who: 'ลุงเมฆ',
-    text: 'ถ้าชอบเกมคำศัพท์ มาช่วยลุงเติมหน้านี้ด้วยก็ได้นะ อีกไม่กี่คำเอง',
-    choices: [
-      choice('เปิดครอสเวิร์ด', 'flow/dialogue/mek-crossword/play', { action: { type: 'minigame', screen: 'crossword' } }),
-      choice('ปิด', 'flow/dialogue/mek-crossword/close', {}),
     ],
   }),
   ent('dialogue', 'ลุงขอบคุณ', 'flow/dialogue/mek-thanks', {
@@ -309,7 +301,6 @@ const emptyClose = new Set([
   'flow/dialogue/grandma-ask/close',
   'flow/dialogue/grandma-win/close',
   'flow/dialogue/mek-open/close',
-  'flow/dialogue/mek-crossword/close',
   'flow/dialogue/mek-thanks/close',
   'flow/dialogue/album-open/close',
   'flow/dialogue/album-rin/close',

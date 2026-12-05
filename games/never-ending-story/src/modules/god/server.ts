@@ -6,7 +6,7 @@ import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPa
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
-import { isServiceToken, serviceByToken, type ServiceScope } from '../user-admin/server';
+import { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal } from '../user-admin/server';
 import { shareGodApi } from '../share/server';
 import { gdpApi } from '../gdp/server';
 import { readWorkerSecret } from '../../lib/workerSecret';
@@ -20,7 +20,7 @@ import { readWorkerSecret } from '../../lib/workerSecret';
  * cookie cannot elevate a signed-in player. If the bearer is missing or invalid, the cookie still works as break-glass
  * (the client omits the bearer after an explicit password login). GET /me is open to any authenticated principal and
  * returns role + actions (never a token). Opening /never/god still requires `admin:access`.
- * System-account tokens (`nessa_…`) keep their fixed scopes.
+ * System-account tokens (`nessa_…`) are RBAC principals (role + policies). serviceApi still only exposes wish and GDP routes.
  * User Management routes (players, LINE, role audit, system accounts, policies) are delegated to the user-admin module.
  */
 /** Structural D1/KV shapes so this module typechecks with the app tsconfig (no Workers types). */
@@ -420,38 +420,51 @@ const actorOf = (who: Principal) => (who.via === 'password' ? 'password' : `${wh
 const base = (req: Request, env: GodEnv) => `${new URL(req.url).origin}${normalizeAppBase(env.APP_BASE)}/api/god`;
 
 /**
- * Bearer `nessa_…` (NES system account). Only the scoped wish routes exist here; anything else is 403.
- * Unknown or revoked token is 401. Every status change is audited as `service:<name>`.
+ * Bearer `nessa_…` (NES system account). Only the wish and GDP routes exist here; anything else is 403.
+ * Authorization goes through `can()` on the account as an RBAC principal. Unknown or revoked token is 401.
+ * Wish status changes and GDP writes are audited as `service:<name>`. Wish GETs stay accepted-only even if the
+ * account also has the broader `wishes:read` action.
  */
 async function serviceApi(req: Request, env: GodEnv, path: string, token: string): Promise<Response> {
   const acct = await serviceByToken(env.DB, token);
   if (!acct) return fail(401, 'unauthorized');
-  const need = (scope: ServiceScope) => acct.scopes.includes(scope);
+  await ensurePolicyTables(env.DB);
+  const who = servicePrincipal(acct);
+  const allowed = (action: string) => canFor(env.DB, who, action);
+  const canReadAccepted = async () => (await allowed('wishes:read_accepted')) || (await allowed('wishes:read'));
   const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
   const b = base(req, env);
-  if (req.method === 'GET' && path === '/me') return json({ ok: true, role: 'system', via: 'service', name: acct.name, scopes: acct.scopes });
+  if (req.method === 'GET' && path === '/me') {
+    const actions = await actionsFor(env.DB, who);
+    const scopes = SERVICE_SCOPES.filter((a) => actions.includes(a));
+    return json({ ok: true, role: acct.role, via: 'service', name: acct.name, actions, scopes });
+  }
   if (req.method === 'GET' && path === '/wishes') {
-    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    if (!(await canReadAccepted())) return fail(403, 'forbidden');
     return send(await listWishes(env.DB, new URL(req.url).searchParams, b, true));
   }
   const shot = /^\/wishes\/([^/]+)\/(?:screenshot|images\/(\d{1,2}))$/.exec(path);
   if (shot && req.method === 'GET') {
-    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    if (!(await canReadAccepted())) return fail(403, 'forbidden');
     const found = await readWishShot(env.DB, decodeURIComponent(shot[1]), true, shot[2] ? Number(shot[2]) : 0);
     if (!found) return fail(404, 'not-found');
     return new Response(found.bytes.buffer as ArrayBuffer, { headers: { 'content-type': found.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
   }
   const one = /^\/wishes\/([^/]+)$/.exec(path);
   if (one && req.method === 'GET') {
-    if (!need('wishes:read_accepted')) return fail(403, 'forbidden');
+    if (!(await canReadAccepted())) return fail(403, 'forbidden');
     return send(await readWish(env.DB, decodeURIComponent(one[1]), b, true));
   }
   const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
   if (move && req.method === 'POST') {
-    if (!need(move[2] === 'progress' ? 'wishes:set_progress' : 'wishes:set_released')) return fail(403, 'forbidden');
+    if (!(await allowed(move[2] === 'progress' ? 'wishes:set_progress' : 'wishes:set_released'))) return fail(403, 'forbidden');
     let input: unknown = null;
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
     return send(await setWishStatus(env.DB, decodeURIComponent(move[1]), move[2] as WishAction, input, `service:${acct.name}`, Date.now(), b));
+  }
+  if (path === '/gdp' || path.startsWith('/gdp/')) {
+    const gdp = await gdpApi(req, env, path, who, allowed);
+    return gdp ?? fail(404, 'no-such-endpoint');
   }
   return fail(403, 'forbidden');
 }

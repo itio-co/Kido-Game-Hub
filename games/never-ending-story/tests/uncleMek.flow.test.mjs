@@ -1,4 +1,5 @@
-// Uncle Mek clue is gated on the crossword win, and "(เสริม)" is gone.
+// Uncle Mek clue is gated on the crossword win, "(เสริม)" is gone,
+// and ช่วยเติมครอสเวิร์ด opens the crossword immediately.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,7 +16,11 @@ assert.ok(open && thanks, 'mek dialogues exist');
 assert.equal(open.enter === undefined || true, true);
 assert.match(open.text, /ช่วยลุงหน่อยได้ไหม/);
 assert.doesNotMatch(open.text, /อัลบั้ม|กล่องที่ติดรูปดาว/);
-assert.ok((open.choices ?? []).some((choice) => choice.title === 'ช่วยเติมครอสเวิร์ด'));
+const help = (open.choices ?? []).find((choice) => choice.title === 'ช่วยเติมครอสเวิร์ด');
+assert.ok(help, 'help button exists');
+assert.deepEqual(help.action, { type: 'minigame', screen: 'crossword' });
+assert.equal(help.next, undefined);
+assert.equal(bySlug['flow/dialogue/mek-crossword'], undefined);
 assert.ok(!(open.choices ?? []).some((choice) => String(choice.title).includes('เสริม')));
 assert.match(thanks.text, /กล่องที่ติดรูปดาว/);
 assert.match(thanks.text, /ขอบใจมากนะ/);
@@ -28,5 +33,7 @@ assert.ok(!String(kitchen?.title).includes('เสริม'));
 
 const raw = JSON.stringify(flow);
 assert.ok(!raw.includes('เสริม'), 'no leftover (เสริม) in case-flow');
+assert.ok(!raw.includes('flow/dialogue/mek-crossword'), 'second crossword dialog is gone');
+assert.ok(!raw.includes('ถ้าชอบเกมคำศัพท์'), 'second dialog copy is gone');
 
-console.log('ok uncleMek.flow: clue is post-win and (เสริม) is gone');
+console.log('ok uncleMek.flow: clue is post-win, (เสริม) is gone, help opens crossword');

@@ -164,11 +164,11 @@
     flex-direction: column;
   }
   .tap { position: absolute; inset: 0; z-index: 1; border: 0; padding: 0; background: transparent; }
-  /* Reserved band under the HUD title and the version badge (badge: top 52px + ~20px). */
+  /* Reserved band under the app status bar and the per-game header. */
   .head {
     flex: 0 0 auto;
     z-index: 3;
-    padding: calc(82px + env(safe-area-inset-top)) 4% 8px;
+    padding: var(--app-status-h, calc(82px + env(safe-area-inset-top))) 4% 8px;
     box-sizing: border-box;
     pointer-events: none;
   }

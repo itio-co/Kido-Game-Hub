@@ -1,7 +1,8 @@
 <script lang="ts">
   /** Reusable free-drag jigsaw board. Pieces are real tab/blank shapes; difficulty comes from the profile. */
-  import { jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
+  import { applyTraySlots, jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
   import { piecePath, tabDepth } from './edges.ts';
+  import { DEFAULT_LOOSE_SCALE, jigPlayLayout, type PlayBounds } from './layout.ts';
   import { jigProfile, type JigProfile } from './ruleset.ts';
   import { t } from '../../lib/i18n';
 
@@ -32,29 +33,87 @@
   let boardY = $state(40);
   let boardW = $state(220);
   let boardH = $state(293);
+  let tray = $state({ x: 20, y: 260, w: 260, h: 120 });
+  let playBounds = $state<PlayBounds | null>(null);
+  let looseScale = $state(DEFAULT_LOOSE_SCALE);
+  let packedKey = '';
+  let laidOut = $state(false);
 
   const cellW = $derived(board && board.cols ? boardW / board.cols : 1);
   const cellH = $derived(board && board.rows ? boardH / board.rows : 1);
   const tab = $derived(tabDepth(cellW, cellH));
 
-  function measure(): void {
-    if (!playEl || !boardEl) return;
+  function overlayRect(play: DOMRect, selector: string): { x: number; y: number; w: number; h: number } | null {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return null;
+    return { x: box.left - play.left, y: box.top - play.top, w: box.width, h: box.height };
+  }
+
+  function usablePlayHeight(play: DOMRect): number {
+    let height = play.height;
+    for (const selector of ['.flow-sub', '[data-testid="god-float"]']) {
+      const box = overlayRect(play, selector);
+      if (!box) continue;
+      // Only shrink when the overlay sits across the bottom of the play area.
+      if (box.y > play.height * 0.45 && box.y + box.h > play.height * 0.7) {
+        height = Math.min(height, box.y - 8);
+      }
+    }
+    return Math.max(120, height);
+  }
+
+  function layoutKey(next: JigBoard): string {
+    const locked = next.pieces.filter((piece) => piece.locked).map((piece) => piece.id).join(',');
+    return `${next.seed}:${next.cols}x${next.rows}:${locked}`;
+  }
+
+  function positionsMatch(next: JigBoard, slots: { x: number; y: number }[]): boolean {
+    const loose = next.pieces.filter((piece) => !piece.locked);
+    if (loose.length !== slots.length) return false;
+    return loose.every((piece, index) => (
+      Math.abs(piece.x - slots[index].x) < 0.02 && Math.abs(piece.y - slots[index].y) < 0.02
+    ));
+  }
+
+  function layoutPlay(): void {
+    if (!playEl || !board) return;
     const play = playEl.getBoundingClientRect();
-    const frame = boardEl.getBoundingClientRect();
+    if (play.width <= 0 || play.height <= 0) return;
+    const looseCount = board.pieces.filter((piece) => !piece.locked).length;
+    const playHUse = usablePlayHeight(play);
+    const layout = jigPlayLayout({
+      cols: board.cols,
+      rows: board.rows,
+      looseCount,
+      playW: play.width,
+      playH: playHUse,
+      aspect,
+      god: overlayRect(play, '[data-testid="god-float"]'),
+    });
     playW = play.width;
-    playH = play.height;
-    boardX = frame.left - play.left;
-    boardY = frame.top - play.top;
-    boardW = frame.width;
-    boardH = frame.height;
+    playH = playHUse;
+    boardX = layout.boardX;
+    boardY = layout.boardY;
+    boardW = layout.boardW;
+    boardH = layout.boardH;
+    tray = layout.tray;
+    playBounds = layout.bounds;
+    looseScale = layout.looseScale;
+    laidOut = true;
+    const key = layoutKey(board);
+    if (packedKey !== key) {
+      packedKey = key;
+      if (!positionsMatch(board, layout.slots)) emit(applyTraySlots(board, layout.slots));
+    }
   }
 
   $effect(() => {
-    if (!playEl || !boardEl) return;
-    measure();
-    const ro = new ResizeObserver(() => measure());
+    if (!playEl || !board) return;
+    layoutPlay();
+    const ro = new ResizeObserver(() => layoutPlay());
     ro.observe(playEl);
-    ro.observe(boardEl);
     return () => ro.disconnect();
   });
 
@@ -187,7 +246,7 @@
       let next = setPieceAngle(board, pinch.pieceId, pinch.startPiece + delta);
       const mid = toCell((pa.x + pb.x) / 2, (pa.y + pb.y) / 2);
       const startMid = toCell(pinch.midX, pinch.midY);
-      next = movePiece(next, pinch.pieceId, pinch.startX + (mid.x - startMid.x), pinch.startY + (mid.y - startMid.y));
+      next = movePiece(next, pinch.pieceId, pinch.startX + (mid.x - startMid.x), pinch.startY + (mid.y - startMid.y), playBounds ?? undefined);
       emit(next);
       return;
     }
@@ -204,7 +263,7 @@
     if (!drag) return;
     event.preventDefault();
     const cell = toCell(event.clientX, event.clientY);
-    emit(movePiece(board, drag.ids[0], cell.x - drag.offX, cell.y - drag.offY));
+    emit(movePiece(board, drag.ids[0], cell.x - drag.offX, cell.y - drag.offY, playBounds ?? undefined));
   }
 
   function release(event: PointerEvent): void {
@@ -250,16 +309,21 @@
     return `left:${(col / (board?.cols ?? 1)) * 100}%;top:${((row) / (board?.rows ?? 1)) * 100}%;width:${100 / (board?.cols ?? 1)}%;height:${100 / (board?.rows ?? 1)}%`;
   }
 
+  function pieceScale(piece: { locked: boolean }, dragging: boolean): number {
+    return piece.locked || dragging ? 1 : looseScale;
+  }
+
   function pieceStyle(piece: { x: number; y: number; angle: number; locked: boolean; id: number }, dragging: boolean): string {
     const left = boardX + piece.x * cellW;
     const top = boardY + piece.y * cellH;
     const z = piece.locked ? 2 : dragging || (board?.sel === piece.id) ? 40 : 10 + piece.id;
+    const scale = pieceScale(piece, dragging);
     return [
       `left:${left}px`,
       `top:${top}px`,
       `width:${cellW + tab * 2}px`,
       `height:${cellH + tab * 2}px`,
-      `transform:translate(-50%, -50%) rotate(${piece.angle}deg)`,
+      `transform:translate(-50%, -50%) rotate(${piece.angle}deg) scale(${scale})`,
       `z-index:${z}`,
     ].join(';');
   }
@@ -285,12 +349,27 @@
     data-diff={board.profileId}
     data-complete={jigComplete(board) ? 'true' : 'false'}
     data-seed={board.seed}
+    data-laid-out={laidOut ? 'true' : 'false'}
+    data-loose-scale={looseScale}
+    data-placement="around"
+    class:laid={laidOut}
     style="--aspect:{aspect}"
     role="application"
     aria-label={t('jigsaw.board')}
     oncontextmenu={(event) => event.preventDefault()}
   >
-    <div class="frame" bind:this={boardEl} data-testid="jigsaw-frame">
+    <div
+      class="piece-tray"
+      data-testid="jigsaw-tray"
+      aria-label={t('jigsaw.tray')}
+      style="left:{tray.x}px;top:{tray.y}px;width:{tray.w}px;height:{tray.h}px"
+    ></div>
+    <div
+      class="frame"
+      bind:this={boardEl}
+      data-testid="jigsaw-frame"
+      style="left:{boardX}px;top:{boardY}px;width:{boardW}px;height:{boardH}px;transform:none"
+    >
       {#if activeProfile.hint.highlightTarget}
         <div class="ghost" style="background-image:url('{imageSrc}')" aria-hidden="true"></div>
       {/if}
@@ -323,6 +402,7 @@
         data-angle={piece.angle}
         data-x={piece.x}
         data-y={piece.y}
+        data-scale={pieceScale(piece, dragging)}
         style={pieceStyle(piece, dragging)}
         role="button"
         tabindex={piece.locked ? -1 : 0}
@@ -374,23 +454,26 @@
     border-radius: 14px;
     box-shadow: inset 0 0 0 2px var(--scrim);
   }
+  .piece-tray {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+    background: transparent;
+  }
   .frame {
     position: absolute;
-    left: 50%;
-    top: 4px;
-    bottom: 8px;
-    width: auto;
-    max-width: 94%;
-    max-height: calc(100% - 12px);
-    height: auto;
-    aspect-ratio: var(--aspect, 0.75);
-    transform: translateX(-50%);
+    left: 0;
+    top: 0;
+    width: 220px;
+    height: 293px;
     background: var(--surface);
     border: 10px solid var(--border);
     border-radius: 8px;
     box-shadow: 0 6px 0 var(--scrim), inset 0 0 0 2px var(--scrim);
     box-sizing: border-box;
   }
+  .play:not(.laid) .piece:not(.locked) { visibility: hidden; }
   .ghost {
     position: absolute;
     inset: 0;

@@ -68,5 +68,39 @@
       "โป๊",
       "อีโรติก"
     ]
+  },
+  "2.0.1": {
+    "statuses": [
+      "want",
+      "reading",
+      "finished"
+    ],
+    "percentMin": 0,
+    "percentMax": 100,
+    "searchPageSize": 20,
+    "searchMaxPages": 3,
+    "searchQueryMin": 2,
+    "searchQueryMax": 80,
+    "searchPerPlayer10m": 30,
+    "searchPerPlayerDay": 300,
+    "searchPerIp10m": 120,
+    "booksDailyBudget": 800,
+    "searchCacheSeconds": 86400,
+    "catalogRefreshDays": 30,
+    "maxMaturity": "not-mature",
+    "opsPerRequest": 100,
+    "shelfNameMax": 40,
+    "shelvesMax": 30,
+    "booksMax": 2000,
+    "denyWords": [
+      "erotic",
+      "\\bsex",
+      "adult",
+      "porn",
+      "18\\+",
+      "นิยายผู้ใหญ่",
+      "โป๊",
+      "อีโรติก"
+    ]
   }
 }

@@ -67,10 +67,11 @@ const browser = await chromium.launch({
 });
 
 async function openJigsaw(difficulty, opts = {}) {
+  const viewport = opts.viewport ?? { width: 390, height: 844 };
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    hasTouch: true,
+    viewport,
+    deviceScaleFactor: opts.deviceScaleFactor ?? (viewport.width >= 1000 ? 1 : 2),
+    hasTouch: opts.hasTouch ?? viewport.width < 1000,
   });
   const page = await ctx.newPage();
   await page.route('**/api/**', (route) => route.abort());
@@ -363,6 +364,51 @@ for (const diff of DIFFS) {
   await shot(page, 'challenge-hard-desktop.png');
   await ctx.close();
   console.log('ok challenge-desktop');
+}
+
+async function assertLoosePiecesClear(page, label) {
+  await page.waitForSelector('[data-testid="jigsaw-board"][data-laid-out="true"]', { timeout: 20000 });
+  await page.waitForTimeout(200);
+  const viewport = page.viewportSize();
+  const frame = await page.locator('[data-testid="jigsaw-frame"]').boundingBox();
+  const tray = await page.locator('[data-testid="jigsaw-tray"]').boundingBox();
+  const play = await page.locator('[data-testid="jigsaw-board"]').boundingBox();
+  assert.ok(frame, `${label} missing frame`);
+  assert.ok(tray, `${label} missing tray`);
+  assert.ok(play, `${label} missing play`);
+  const pieces = page.locator('[data-testid^="jigsaw-piece-"]');
+  const n = await pieces.count();
+  let loose = 0;
+  for (let i = 0; i < n; i += 1) {
+    const el = pieces.nth(i);
+    if ((await el.getAttribute('data-locked')) === 'true') continue;
+    loose += 1;
+    const box = await el.boundingBox();
+    assert.ok(box, `${label} piece ${i} has no box`);
+    const ix = Math.max(0, Math.min(box.x + box.width, frame.x + frame.width) - Math.max(box.x, frame.x));
+    const iy = Math.max(0, Math.min(box.y + box.height, frame.y + frame.height) - Math.max(box.y, frame.y));
+    assert.ok(ix < 2 || iy < 2, `${label} piece ${i} overlaps the board (${ix}x${iy})`);
+    assert.ok(box.x >= -1, `${label} piece ${i} off left ${box.x}`);
+    assert.ok(box.y >= -1, `${label} piece ${i} off top ${box.y}`);
+    assert.ok(box.x + box.width <= viewport.width + 1, `${label} piece ${i} off right`);
+    assert.ok(box.y + box.height <= viewport.height + 1, `${label} piece ${i} off bottom`);
+    assert.ok(
+      box.x >= play.x - 1 && box.y >= play.y - 1 && box.x + box.width <= play.x + play.width + 1 && box.y + box.height <= play.y + play.height + 1,
+      `${label} piece ${i} leaves the play area`,
+    );
+  }
+  assert.ok(loose > 0, `${label} has no loose pieces`);
+}
+
+for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
+  const label = `tray-${viewport.width}x${viewport.height}`;
+  const { ctx, page } = await openJigsaw('ง่าย', { viewport });
+  await assertLoosePiecesClear(page, label);
+  await shot(page, `${label}.png`);
+  await snapOne(page, 0, 'none');
+  assert.equal(await page.locator('[data-testid="jigsaw-piece-0"]').getAttribute('data-locked'), 'true', `${label} still snaps`);
+  await ctx.close();
+  console.log(`ok ${label}`);
 }
 
 await browser.close();

@@ -29,5 +29,8 @@
   "minigame.winTitle": "Well done!",
   "ruleset.banner": "Rules {ruleset}",
   "ruleset.playCurrent": "Play the current rules instead",
-  "ruleset.unsupported": "This link uses rules {ruleset}, which this version of the game cannot play."
+  "ruleset.unsupported": "This link uses rules {ruleset}, which this version of the game cannot play.",
+  "minigame.bar.back": "Exit",
+  "minigame.bar.settings": "Settings",
+  "minigame.bar.metro": "Metronome"
 }

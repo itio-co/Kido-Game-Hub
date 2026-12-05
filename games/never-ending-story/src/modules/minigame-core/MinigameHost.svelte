@@ -3,15 +3,18 @@
   // "play again" unmounts the game (its timers, listeners and round state go with it) and mounts a new
   // session from scratch under a new key, after the streak screen (if this win counted today) and a splash
   // that doubles as the loading screen.
-  import { onDestroy, setContext, tick, type Snippet } from 'svelte';
+  import { getContext, onDestroy, setContext, tick, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n';
   import { streakSettled } from '../../lib/cloudSync';
   import { beginRoundGate, endRoundGate, playHeldCelebrate } from '../../lib/streakGate';
   import { defaultReady, runNextRound, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
-  import { COMPAT_KEY, HOST_KEY, type CompatStatus, type MinigameHostApi } from './host';
+  import { COMPAT_KEY, HOST_KEY, STATUS_BAR_KEY, type CompatStatus, type MetroControl, type MinigameHostApi, type PlayMeta, type StatusBarApi } from './host';
   import { type CompatibilityProfile } from './compatibility';
   import { profileFor } from './define';
   import CompatibilityGate from './CompatibilityGate.svelte';
+  import GameStatusBar from './GameStatusBar.svelte';
+  import GamePlayHeader from './GamePlayHeader.svelte';
+  import MinigameSettingsSheet from './MinigameSettingsSheet.svelte';
 
   let {
     game,
@@ -41,8 +44,40 @@
   let alive = true;
   let busy = false;
   let handoff: Record<string, string> = {};
+  let timer = $state<string | null>(null);
+  let metronome = $state<MetroControl | null>(null);
+  let detail = $state<string | null>(null);
+  let playMeta = $state<PlayMeta | null>(null);
+  let settingsOpen = $state(false);
+  let backOverride = $state<(() => void) | null>(null);
+  let titleOverride = $state<string | null>(null);
   onDestroy(() => {
     alive = false;
+  });
+
+  const parentBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  const ownsBar = !parentBar;
+  const localBar: StatusBarApi = {
+    setTimer(label) { timer = label; },
+    setMetronome(ctrl) { metronome = ctrl; },
+    setDetail(text) { detail = text; },
+    setBack(fn) { backOverride = fn; },
+    setTitle(text) { titleOverride = text; },
+    setMeta(next) { playMeta = next; },
+  };
+  const statusBar = parentBar ?? localBar;
+  if (ownsBar) setContext(STATUS_BAR_KEY, localBar);
+
+  $effect(() => {
+    if (!parentBar) return;
+    return () => {
+      parentBar.setTimer(null);
+      parentBar.setMetronome(null);
+      parentBar.setDetail(null);
+      parentBar.setBack(null);
+      parentBar.setTitle(null);
+      parentBar.setMeta(null);
+    };
   });
 
   const api: MinigameHostApi = {
@@ -96,15 +131,33 @@
   setContext(COMPAT_KEY, compat);
 </script>
 
-<div class="mg-host" data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
+<div class="mg-host" class:app-chrome={!ownsBar} data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
+  {#if ownsBar}
+    <GameStatusBar
+      title={titleOverride ?? label}
+      onBack={() => (backOverride ?? onExit)?.()}
+      onSettings={() => (settingsOpen = true)}
+    />
+    <GamePlayHeader {timer} meta={playMeta} />
+  {/if}
+  <div class="mg-body">
   {#if mounted}
     {#key session}
       {@render children(session)}
     {/key}
   {/if}
+  </div>
   {#key session}
     <CompatibilityGate {profile} status={compat} {onExit} />
   {/key}
+  {#if ownsBar}
+    <MinigameSettingsSheet
+      open={settingsOpen}
+      {metronome}
+      {detail}
+      onClose={() => (settingsOpen = false)}
+    />
+  {/if}
   {#if step}
     <div class="mg-splash" data-testid="minigame-splash" data-step={step} role="presentation">
       {#if step === 'splash'}
@@ -120,7 +173,25 @@
 </div>
 
 <style>
-  .mg-host { display: contents; }
+  .mg-host {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .mg-host.app-chrome {
+    top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px)));
+  }
+  .mg-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
   .mg-splash {
     position: absolute;
     inset: 0;

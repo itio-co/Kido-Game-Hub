@@ -12,7 +12,7 @@
   "stirfry.goal": "Dish progress",
   "stirfry.good": "Good",
   "stirfry.heat": "Heat",
-  "stirfry.howto1": "🍳 Tap Stir when the ring lights up",
+  "stirfry.howto1": "🍳 Tap Stir when a ring reaches the wok rim",
   "stirfry.howto2": "🥬 When Add flashes, tap the bottom-right button",
   "stirfry.howto3": "Goal: finish the dish to 100% before time runs out",
   "stirfry.ingHit": "Perfect!",
@@ -24,7 +24,7 @@
   "stirfry.onlineSaved": "Score sent to the online board",
   "stirfry.perfect": "Perfect!",
   "stirfry.prompt.add": "Add ingredient now!",
-  "stirfry.prompt.stir": "Tap when the ring glows",
+  "stirfry.prompt.stir": "Tap when a ring hits the rim",
   "stirfry.resultDetail": "Progress {p}% · adds {hits} · misses {miss}",
   "stirfry.resultDone": "Dish done!",
   "stirfry.resultScore": "{n} points",
@@ -39,5 +39,7 @@
   "stirfry.stir": "Stir!",
   "stirfry.timer": "{n}s",
   "stirfry.title": "Stir with Grandma",
-  "stirfry.vs": "{nick} challenges you: {score} pts"
+  "stirfry.vs": "{nick} challenges you: {score} pts",
+  "stirfry.metro.on": "Beat: On",
+  "stirfry.metro.off": "Beat: Off"
 }

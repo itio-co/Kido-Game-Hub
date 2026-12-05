@@ -109,15 +109,17 @@ function overlaps(a, b) {
 }
 
 const badgeBox = await page.locator('[data-testid="version-badge"]').boundingBox();
-const hudBox = await page.locator('header.hud').boundingBox();
+const hudBox = await page.locator('[data-testid="game-status-bar"]').boundingBox();
 assert.ok(badgeBox && hudBox, 'version badge and HUD are on screen');
 assert.ok(badgeBox.y + 1 >= hudBox.y && badgeBox.y + badgeBox.height <= hudBox.y + hudBox.height + 1, 'badge sits inside the HUD band');
 const nodes = await page.locator('.lvn').all();
 assert.ok(nodes.length >= 2, 'level nodes are on the map');
+assert.equal(await page.locator('[data-testid="game-play-header"]').count(), 0, 'level map has no empty play header');
 for (const node of nodes) {
   const box = await node.boundingBox();
   if (!box || box.width === 0) continue;
   assert.ok(!overlaps(badgeBox, box), `version badge overlaps a level node at y=${box.y.toFixed(1)}`);
+  assert.ok(!overlaps(hudBox, box), `status bar overlaps a level node at y=${box.y.toFixed(1)}`);
 }
 
 await page.evaluate(() => window.dispatchEvent(new Event('online')));

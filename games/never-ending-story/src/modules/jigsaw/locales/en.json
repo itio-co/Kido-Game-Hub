@@ -1,4 +1,5 @@
 {
+  "jigsaw.tray": "Jigsaw piece tray",
   "jigsaw.board": "Jigsaw board",
   "jigsaw.hud": "Jigsaw · {n} pieces · {rotation} · hints {hints}",
   "jigsaw.piece": "Piece {n}",

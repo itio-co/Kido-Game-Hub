@@ -1,4 +1,5 @@
 {
+  "jigsaw.tray": "ถาดชิ้นจิ๊กซอว์",
   "jigsaw.board": "กระดานจิ๊กซอว์",
   "jigsaw.hud": "จิ๊กซอว์ · {n} ชิ้น · {rotation} · คำใบ้ {hints}",
   "jigsaw.piece": "ชิ้น {n}",

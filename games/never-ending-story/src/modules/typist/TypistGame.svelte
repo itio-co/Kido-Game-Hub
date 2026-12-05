@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
   import { readPlayerId } from '../../lib/playerId';
   import { currentRuleset } from '../../lib/rulesetCatalog';
   import { t } from '../../lib/i18n';
@@ -40,6 +40,10 @@
 
   let { onExit }: { onExit: () => void } = $props();
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  $effect(() => { statusBar?.setTitle(run?.category ?? null); });
+  $effect(() => { statusBar?.setBack(leave); });
+
   const c = gameCopy('typist');
   const rs = typistRuleset(manifest.version)!;
 
@@ -384,11 +388,7 @@
   data-version={manifest.version}
 >
   <header class="top">
-    <button type="button" class="ib" data-testid="typist-exit" aria-label={c('back')} onclick={leave}>←</button>
-    <div class="ttl">
-      <h1 data-testid="typist-category">{run?.category ?? c('title')}</h1>
-      <span class="ver">⌨️ {c('title')} · v{version} · typist@{manifest.version}</span>
-    </div>
+    <h1 class="sr-only" data-testid="typist-category">{run?.category ?? c('title')}</h1>
     {#if screen === 'play'}
       <div class="stat" aria-live="off">
         <span>{c('wpm')} <b data-testid="typist-wpm">{wpmNow}</b></span>
@@ -490,13 +490,13 @@
 
 <style>
   .tp {
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 9;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    padding: 6px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
     box-sizing: border-box;
     background: radial-gradient(120% 120% at 50% 0%, var(--surface) 0%, var(--surface) 70%);
     color: var(--text);
@@ -751,4 +751,5 @@
     .stat .opt { display: none; }
   }
   .share-banner { margin: 0; padding: 6px 10px; background: var(--chip); color: var(--accent); font-size: 0.85rem; text-align: center; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 </style>

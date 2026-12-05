@@ -72,7 +72,7 @@ async function openSeeded(browser, { width, height, screen, evidence, cleared })
     }
   }, [seed({ screen, evidence, cleared })]);
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('button.back, .flow', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="game-status-bar"], .flow', { timeout: 15000 });
   await page.waitForTimeout(700);
   return { ctx, page };
 }
@@ -110,23 +110,23 @@ for (const [width, height] of VIEWPORTS) {
   });
   const landed = await navScreen(page);
   assert.equal(landed, 'table', `${width}x${height} should open the table`);
-  const backBox = await page.locator('button.back').boundingBox();
-  assert.ok(backBox, `${width}x${height} back button`);
-  const back = box(backBox);
   const icons = page.locator('.bottom-actions .hud-icon');
   const iconCount = await icons.count();
   assert.ok(iconCount >= 2, `${width}x${height} expected HUD icons, got ${iconCount}`);
+  const firstBox = await icons.nth(0).boundingBox();
+  assert.ok(firstBox, `${width}x${height} first icon`);
+  const first = box(firstBox);
   for (let i = 0; i < iconCount; i++) {
     const ib = await icons.nth(i).boundingBox();
     assert.ok(ib, `${width}x${height} icon ${i}`);
     const icon = box(ib);
     assert.ok(
-      Math.abs(icon.cy - back.cy) <= CENTER_TOL,
-      `${width}x${height} icon ${i} center ${icon.cy.toFixed(1)} vs back ${back.cy.toFixed(1)}`,
+      Math.abs(icon.cy - first.cy) <= CENTER_TOL,
+      `${width}x${height} icon ${i} center ${icon.cy.toFixed(1)} vs row ${first.cy.toFixed(1)}`,
     );
     assert.ok(
-      Math.abs(icon.bottom - back.bottom) <= CENTER_TOL,
-      `${width}x${height} icon ${i} baseline ${icon.bottom.toFixed(1)} vs back ${back.bottom.toFixed(1)}`,
+      Math.abs(icon.bottom - first.bottom) <= CENTER_TOL,
+      `${width}x${height} icon ${i} baseline ${icon.bottom.toFixed(1)} vs row ${first.bottom.toFixed(1)}`,
     );
   }
   const pill = page.locator('.flow-sub');
@@ -135,8 +135,7 @@ for (const [width, height] of VIEWPORTS) {
   assert.ok(pb, `${width}x${height} pill box`);
   const pillBox = box(pb);
   const rowTop = Math.min(
-    back.top,
-    ...(await Promise.all([...Array(iconCount).keys()].map(async (i) => box(await icons.nth(i).boundingBox()).top))),
+    ...await Promise.all([...Array(iconCount).keys()].map(async (i) => box(await icons.nth(i).boundingBox()).top)),
   );
   const gap = rowTop - pillBox.bottom;
   assert.ok(

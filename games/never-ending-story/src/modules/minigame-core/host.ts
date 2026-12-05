@@ -28,3 +28,37 @@ export type MinigameHostApi = {
    */
   readonly handoff: Readonly<Record<string, string>>;
 };
+
+/** Context a MinigameHost gives games so they can fill the shared top status bar. */
+export const STATUS_BAR_KEY = Symbol('minigame-status-bar');
+
+/** Optional App-level sound control for the minigame settings sheet. */
+export const MINIGAME_SETTINGS_KEY = Symbol('minigame-settings');
+
+export type MetroControl = {
+  on: boolean;
+  toggle: () => void;
+  onLabel: string;
+  offLabel: string;
+};
+
+/** Optional trophy / practice chips shown on the per-game header row. */
+export type PlayMeta = {
+  best?: string;
+  difficulty?: string;
+  practice?: string | null;
+};
+
+export type StatusBarApi = {
+  setTimer: (label: string | null) => void;
+  setMetronome: (ctrl: MetroControl | null) => void;
+  setDetail: (text: string | null) => void;
+  setBack: (fn: (() => void) | null) => void;
+  setTitle: (text: string | null) => void;
+  setMeta: (meta: PlayMeta | null) => void;
+};
+
+export type MinigameSettingsApi = {
+  soundEnabled: boolean;
+  setSound: (enabled: boolean) => void;
+};

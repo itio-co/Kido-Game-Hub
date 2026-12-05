@@ -115,6 +115,54 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   overflow: hidden;
   background: var(--surface);
   user-select: none;
+  --app-status-bar-h: 48px;
+  --app-status-gap: 12px;
+  --app-play-h: 0px;
+  --app-play-gap: 0px;
+  --app-status-h: calc(var(--app-status-bar-h) + var(--app-status-gap) + var(--app-play-h) + var(--app-play-gap) + env(safe-area-inset-top, 0px));
+}
+
+/* Shared status bar reuses the 0.9.0 floating .hud inset (transparent, 10px sides). */
+.phone [data-testid="game-status-bar"] {
+  z-index: 25;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+}
+.phone [data-testid="game-status-bar"] > .rule {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+
+/* Per-game header sits under the app status bar, inset like the 0.9.0 HUD. */
+.phone [data-testid="game-play-header"] {
+  position: absolute;
+  z-index: 24;
+  pointer-events: none;
+  top: calc(var(--app-status-bar-h) + var(--app-status-gap) + env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
+}
+.phone:has([data-testid="dock-shell"]) [data-testid="game-play-header"] {
+  left: calc(var(--dock-w, 0px) + 10px);
+  right: calc(var(--dock-right, 0px) + 10px);
+}
+
+.hud .offline-badge.inline {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--cyan);
+  background: var(--hud);
+  color: var(--ink);
+}
+.phone[data-theme] .hud .offline-badge.inline {
+  border-color: var(--line);
+  background: var(--hud);
+  color: var(--ink);
+}
+.hud .ver,
+.hud [data-testid="version-badge"] {
+  pointer-events: auto;
 }
 
 .phone[data-text="sm"] { --fs: 15px; --fs-sm: 13px; }
@@ -205,13 +253,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--spot, var(--accent));
+  background: var(--foam);
+  box-shadow: 0 0 0 2px var(--spot, var(--accent)), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
 }
 .spot.decor .mark {
   width: 16px;
   height: 16px;
-  background: color-mix(in srgb, var(--paper, var(--surface-2)) 72%, transparent);
-  box-shadow: inset 0 0 0 2px var(--spot, var(--accent));
+  background: var(--foam);
+  box-shadow: inset 0 0 0 2px var(--spot, var(--accent)), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
   color: var(--ink, var(--chip));
   font-size: 13px;
   font-weight: 700;
@@ -223,8 +272,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .spot.hint .mark {
   width: 18px;
   height: 18px;
-  background: var(--accent);
-  box-shadow: none;
+  background: var(--foam);
+  box-shadow: 0 0 0 2px var(--accent), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
 }
 
 .room-art .shelf-books {
@@ -317,13 +366,21 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   background: var(--cyan);
 }
 .place {
+  margin: 0;
   background: var(--hud);
+  color: var(--ink);
   border: 1px solid var(--cyan);
   border-radius: 999px;
   padding: 2px 10px;
   font-size: var(--fs-sm);
   font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .icon {
   pointer-events: auto;
@@ -476,7 +533,7 @@ dialog.sheet::backdrop { display: none; }
   z-index: 8;
   left: 14px;
   right: 14px;
-  top: calc(64px + env(safe-area-inset-top));
+  top: var(--app-status-h, calc(64px + env(safe-area-inset-top)));
   background: var(--hud);
   border: 2px solid var(--cyan);
   border-radius: 16px;

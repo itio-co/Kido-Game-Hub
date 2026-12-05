@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { t, getLocale } from '../../lib/i18n';
+  import { STATUS_BAR_KEY, type StatusBarApi } from '../minigame-core';
   import { installDialogKeyboard } from '../minigame-core/dialogKeyboard';
   import { BOOK_STATUSES, autoPercent, newBookId, withProgress, type BookEntry, type BookStatus, type BooksState, type Shelf } from './store.ts';
   import { applyOps, putBook, putShelf, removeBook, removeShelf, type BookOp } from './ops.ts';
@@ -301,6 +303,13 @@
     else closeForm();
   }
 
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  const barTitle = $derived(
+    screen === 'search' || screen === 'pick' ? t('books.searchTitle') : screen === 'shelves' ? t('books.shelvesTitle') : t('books.title')
+  );
+  $effect(() => { statusBar?.setBack(back); });
+  $effect(() => { statusBar?.setTitle(barTitle); });
+
   function errorText(e: SearchError): string {
     return t(`books.searchError.${e}`);
   }
@@ -370,8 +379,6 @@
 
 <div class="lib" data-testid="books-game" data-screen={screen} data-gameplay>
   <header class="top">
-    <button type="button" class="ib" data-testid="books-exit" aria-label={t('books.back')} onclick={back}>←</button>
-    <h1>{screen === 'search' || screen === 'pick' ? t('books.searchTitle') : screen === 'shelves' ? t('books.shelvesTitle') : t('books.title')}</h1>
     {#if screen === 'library'}
       <button type="button" class="ib add" data-testid="books-add" onclick={openSearch}>＋ {t('books.add')}</button>
     {:else}

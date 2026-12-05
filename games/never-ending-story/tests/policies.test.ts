@@ -189,8 +189,38 @@ await test('any vs all combinator and in/not_in/neq', () => {
 await test('parseSubjects and parseActions reject junk', () => {
   eq(parseSubjects('[]'), null, 'empty');
   eq(parseSubjects([{ type: 'role', id: 'god' }])?.length, 1, 'ok');
+  eq(parseSubjects([{ type: 'service', id: 'never-gdp' }])?.length, 1, 'service subject');
+  eq(parseSubjects([{ type: 'group', id: 'bots' }]), null, 'unknown type');
   eq(parseActions(['dashboard:read', 'nope']), null, 'unknown action');
   eq(parseActions(['dashboard:read'])?.[0], 'dashboard:read', 'ok action');
+  eq(parseActions(['wishes:read_accepted'])?.[0], 'wishes:read_accepted', 'accepted-only action');
+});
+
+await test('service subject matches by account name and is not a super-god bypass', () => {
+  const bot: Principal = { role: 'never_gdp', via: 'token', playerId: null, serviceName: 'never-gdp' };
+  const gdp = pol({
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'never_gdp' }],
+    actions: ['gdp:read', 'gdp:comment', 'gdp:write'],
+  });
+  const named = pol({
+    effect: 'allow',
+    subjects: [{ type: 'service', id: 'never-gdp' }],
+    actions: ['gdp:comment'],
+  });
+  const wish = pol({
+    effect: 'allow',
+    subjects: [{ type: 'role', id: 'wish_grant' }],
+    actions: ['wishes:read_accepted'],
+  });
+  eq(can(bot, 'gdp:write', null, [gdp]), true, 'role never_gdp');
+  eq(can(bot, 'gdp:comment', null, [named]), true, 'service name');
+  eq(can(bot, 'gdp:comment', null, [pol({ effect: 'allow', subjects: [{ type: 'service', id: 'service:never-gdp' }], actions: ['gdp:comment'] })]), true, 'service: prefix');
+  eq(can(bot, 'wishes:read_accepted', null, [wish]), false, 'other role');
+  eq(can({ role: 'god', via: 'token', playerId: 'god-player-0001' }, 'gdp:write', null, [gdp]), false, 'player is not a service role');
+  const sneak: Principal = { role: 'super_god', via: 'token', playerId: null, serviceName: 'never-gdp' };
+  eq(can(sneak, 'rbac:manage', null, []), false, 'service name blocks super bypass');
+  eq(can(sneak, 'dashboard:read', null, []), false, 'deny by default');
 });
 
 if (failed) process.exitCode = 1;

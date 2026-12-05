@@ -54,7 +54,7 @@ for (let i = 0; i < 8; i++) {
   if (await page.locator('.evcard').count()) break;
   const door = page.locator('.spot[aria-label="ประตู"]');
   if (await door.count() && await door.isVisible()) break;
-  const back = page.locator('button.back');
+  const back = page.locator('[data-testid="game-status-back"]');
   if (await back.count() && await back.isVisible()) {
     await back.click();
     await page.waitForTimeout(700);
