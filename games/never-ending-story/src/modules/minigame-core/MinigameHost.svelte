@@ -3,7 +3,7 @@
   // "play again" unmounts the game (its timers, listeners and round state go with it) and mounts a new
   // session from scratch under a new key, after the streak screen (if this win counted today) and a splash
   // that doubles as the loading screen.
-  import { onDestroy, setContext, tick, type Snippet } from 'svelte';
+  import { getContext, onDestroy, setContext, tick, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n';
   import { streakSettled } from '../../lib/cloudSync';
   import { beginRoundGate, endRoundGate, playHeldCelebrate } from '../../lib/streakGate';
@@ -53,14 +53,28 @@
     alive = false;
   });
 
-  const statusBar: StatusBarApi = {
+  const parentBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  const ownsBar = !parentBar;
+  const localBar: StatusBarApi = {
     setTimer(label) { timer = label; },
     setMetronome(ctrl) { metronome = ctrl; },
     setDetail(text) { detail = text; },
     setBack(fn) { backOverride = fn; },
     setTitle(text) { titleOverride = text; },
   };
-  setContext(STATUS_BAR_KEY, statusBar);
+  const statusBar = parentBar ?? localBar;
+  if (ownsBar) setContext(STATUS_BAR_KEY, localBar);
+
+  $effect(() => {
+    if (!parentBar) return;
+    return () => {
+      parentBar.setTimer(null);
+      parentBar.setMetronome(null);
+      parentBar.setDetail(null);
+      parentBar.setBack(null);
+      parentBar.setTitle(null);
+    };
+  });
 
   const api: MinigameHostApi = {
     get compatible() {
@@ -113,13 +127,15 @@
   setContext(COMPAT_KEY, compat);
 </script>
 
-<div class="mg-host" data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
-  <GameStatusBar
-    title={titleOverride ?? label}
-    onBack={() => (backOverride ?? onExit)?.()}
-    timer={timer}
-    onSettings={() => (settingsOpen = true)}
-  />
+<div class="mg-host" class:app-chrome={!ownsBar} data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
+  {#if ownsBar}
+    <GameStatusBar
+      title={titleOverride ?? label}
+      onBack={() => (backOverride ?? onExit)?.()}
+      timer={timer}
+      onSettings={() => (settingsOpen = true)}
+    />
+  {/if}
   <div class="mg-body">
   {#if mounted}
     {#key session}
@@ -130,12 +146,14 @@
   {#key session}
     <CompatibilityGate {profile} status={compat} {onExit} />
   {/key}
-  <MinigameSettingsSheet
-    open={settingsOpen}
-    {metronome}
-    {detail}
-    onClose={() => (settingsOpen = false)}
-  />
+  {#if ownsBar}
+    <MinigameSettingsSheet
+      open={settingsOpen}
+      {metronome}
+      {detail}
+      onClose={() => (settingsOpen = false)}
+    />
+  {/if}
   {#if step}
     <div class="mg-splash" data-testid="minigame-splash" data-step={step} role="presentation">
       {#if step === 'splash'}
@@ -160,6 +178,9 @@
     min-height: 0;
     background: var(--surface);
     color: var(--text);
+  }
+  .mg-host.app-chrome {
+    top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px)));
   }
   .mg-body {
     flex: 1;

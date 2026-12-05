@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | event-core |
-| เวอร์ชัน | 1.4.4 |
+| เวอร์ชัน | 1.4.6 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/design/story-pack-format-th.md` |
 

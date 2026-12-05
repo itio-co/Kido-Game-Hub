@@ -3,7 +3,7 @@
   import { t } from '../lib/i18n';
   import { nextVersionTap, type TapClock } from '../modules/god-mode';
 
-  let { onUnlock }: { onUnlock: () => void } = $props();
+  let { onUnlock, inline = false }: { onUnlock: () => void; inline?: boolean } = $props();
 
   let clock = $state<TapClock | null>(null);
   let hint = $state(false);
@@ -18,7 +18,7 @@
   }
 </script>
 
-<button type="button" class="ver" data-testid="version-badge" onclick={tap}>
+<button type="button" class="ver" class:inline data-testid="version-badge" onclick={tap}>
   v{version}
   {#if hint}<i data-testid="version-hint">{t('god.float.tapHint', { n: remaining })}</i>{/if}
 </button>
@@ -53,5 +53,15 @@
     font-style: normal;
     font-weight: 600;
     opacity: 0.8;
+  }
+  .ver.inline {
+    position: static;
+    z-index: auto;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: 28px;
+    flex: none;
   }
 </style>

@@ -115,7 +115,7 @@ async function orientationCalls(page) {
   await shot(page, '7-hub-landscape-compat-overlay.png');
   await page.setViewportSize(PHONE_PORT);
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
-  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ state: 'visible', timeout: 5000 });
   await shot(page, '7b-hub-after-rotate-portrait.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
@@ -132,7 +132,7 @@ async function orientationCalls(page) {
   await page.setViewportSize({ width: 860, height: 400 });
   await page.waitForTimeout(250);
   assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'stays dismissed after landscape resize');
-  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ state: 'visible', timeout: 5000 });
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
 }
@@ -152,7 +152,7 @@ async function orientationCalls(page) {
   await q(page, 'minigame-compat-exit').waitFor({ state: 'hidden', timeout: 8000 });
   await overlay.waitFor({ state: 'visible', timeout: 8000 });
   assert.equal(await q(page, 'minigame-compat-exit').count(), 0, 'hub after back has no exit');
-  await page.locator('button.back').waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ state: 'visible', timeout: 5000 });
   await shot(page, '7e-practice-exit-to-hub-overlay.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
@@ -163,7 +163,7 @@ async function orientationCalls(page) {
   const { ctx, page, errors } = await open({ viewport: PHONE_LAND, mobile: false });
   await page.waitForTimeout(600);
   assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'desktop is not orientation-gated');
-  await page.locator('button.back').waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ state: 'visible', timeout: 8000 });
   await shot(page, '7f-desktop-landscape-no-overlay.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();

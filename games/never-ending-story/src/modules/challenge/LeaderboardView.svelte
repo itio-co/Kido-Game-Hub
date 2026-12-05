@@ -55,11 +55,7 @@
 </script>
 
 <div class="lb" data-testid="leaderboard">
-  <div class="top">
-    <button type="button" class="x" aria-label={t('stirfry.exit')} onclick={onExit}>✕</button>
-    <h1>🏆 {t('board.title')}</h1>
-    <span></span>
-  </div>
+  <h1 class="sr-only">🏆 {t('board.title')}</h1>
   <div class="tabs two" data-testid="board-scope">
     <button type="button" class:on={scope === 'online'} onclick={() => (scope = 'online')}>🌐 {t('board.online')}</button>
     <button type="button" class:on={scope === 'local'} onclick={() => (scope = 'local')}>📱 {t('board.local')}</button>
@@ -127,8 +123,8 @@
 </div>
 
 <style>
-  .lb { position: absolute; inset: 0; z-index: 9; height: 100dvh; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; }
-  .top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+  .lb { position: absolute; inset: 0; z-index: 9; height: 100dvh; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 8px; padding: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))) 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   h1 { margin: 0; text-align: center; font-size: calc(var(--fs) + 2px); }
   .x { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); background: var(--chip); color: var(--text); font-size: 18px; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: none; }

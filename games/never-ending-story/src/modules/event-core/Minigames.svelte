@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { t } from '../../lib/i18n';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { imageUrl } from '../../lib/imageUrl';
@@ -7,8 +8,7 @@
   import JigsawBoard from '../jigsaw/JigsawBoard.svelte';
   import { formatTime } from '../minigame-core/result';
   import WinResultDialog from '../minigame-core/WinResultDialog.svelte';
-  import GameStatusBar from '../minigame-core/GameStatusBar.svelte';
-  import MinigameSettingsSheet from '../minigame-core/MinigameSettingsSheet.svelte';
+  import { STATUS_BAR_KEY, type StatusBarApi } from '../minigame-core';
   import { CROSS_GRID, CROSS_KEYS, CROSS_NUM } from './puzzles';
   import type { FlowSession } from './session.svelte';
 
@@ -26,20 +26,14 @@
   const best = $derived(session.puzzleBestMs());
   const bestText = $derived(best != null ? formatTime(best) : '—');
   const difficultyLabel = $derived(session.practice ? t('event.practiceLevel', { n: session.lvN }) : t(`challenge.diff.${flowDifficulty(session.difficulty)}`));
-  const gameTitle = $derived(session.title);
-  let settingsOpen = $state(false);
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
+  $effect(() => {
+    statusBar?.setTimer(elapsed);
+    return () => statusBar?.setTimer(null);
+  });
 </script>
 
 <div class="mg" data-gameplay="story">
-  <GameStatusBar
-    title={gameTitle}
-    onBack={() => session.back()}
-    timer={elapsed}
-    showHint={true}
-    hintLabel={t('event.hint')}
-    onHint={() => session.puzzleHint()}
-    onSettings={() => (settingsOpen = true)}
-  />
   <div class="mgbar">
     {#if session.practice}<span class="prac">{t('event.practiceTag', { n: session.lvN })}</span>{/if}
     <span class="t">🏆 <span data-testid="minigame-hud-best">{bestText}</span> <small>({difficultyLabel})</small></span>
@@ -120,14 +114,13 @@
   {/if}
 </div>
 
-<MinigameSettingsSheet open={settingsOpen} onClose={() => (settingsOpen = false)} />
 
 {#if session.winResult}
   <WinResultDialog result={session.winResult} onContinue={() => void session.confirmWin()} />
 {/if}
 
 <style>
-  .mg { position: absolute; inset: 0; z-index: 1; padding: 0 12px 96px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }
+  .mg { position: absolute; inset: 0; z-index: 1; padding: var(--app-status-h, 48px) 12px 96px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }
   .mgbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; font-size: var(--fs-sm); }
   .t { font-variant-numeric: tabular-nums; }
   .prac { background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 2px 6px; font-weight: 800; }

@@ -115,6 +115,20 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   overflow: hidden;
   background: var(--surface);
   user-select: none;
+  --app-status-h: calc(48px + env(safe-area-inset-top, 0px));
+}
+
+.phone [data-testid="game-status-bar"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+}
+
+.phone:has([data-testid="dock-shell"]) [data-testid="game-status-bar"] {
+  left: var(--dock-w, 0px);
+  right: var(--dock-right, 0px);
 }
 
 .phone[data-text="sm"] { --fs: 15px; --fs-sm: 13px; }

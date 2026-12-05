@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import OfflineBadge from '../../components/OfflineBadge.svelte';
+  import type { Snippet } from 'svelte';
 
   let {
     title,
@@ -12,6 +13,7 @@
     onHint,
     onSettings,
     settingsLabel,
+    afterTitle,
   }: {
     title: string;
     onBack?: () => void;
@@ -22,6 +24,7 @@
     onHint?: () => void;
     onSettings?: () => void;
     settingsLabel?: string;
+    afterTitle?: Snippet;
   } = $props();
 
   const backText = $derived(backLabel || t('minigame.bar.back'));
@@ -31,10 +34,9 @@
 <header class="bar" data-testid="game-status-bar">
   {#if onBack}
     <button type="button" class="icon bar-back" data-testid="game-status-back" aria-label={backText} onclick={onBack}>←</button>
-  {:else}
-    <span class="icon ghost" aria-hidden="true"></span>
   {/if}
   <h1 class="title">{title}</h1>
+  {#if afterTitle}{@render afterTitle()}{/if}
   {#if timer}
     <span class="timer" data-testid="game-status-timer" aria-label={timer}>{timer}</span>
   {/if}
@@ -63,8 +65,8 @@
     align-items: center;
     gap: 6px;
     flex: none;
-    height: calc(48px + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) 8px 0;
+    height: calc(48px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 8px 0;
     box-sizing: border-box;
     overflow: hidden;
     background: var(--surface);
@@ -114,5 +116,4 @@
     line-height: 1;
   }
   .icon.bar-back { font-size: 20px; line-height: 1; overflow: hidden; }
-  .icon.ghost { visibility: hidden; border-color: transparent; background: transparent; }
 </style>

@@ -11,6 +11,7 @@
   import type { DockPrefs, DockPresetId } from '../modules/dock/types';
   import { ThemePicker } from '../modules/theme';
   import { DockSettings } from '../modules/dock';
+  import type { MetroControl } from '../modules/minigame-core';
 
   let {
     textSize,
@@ -31,6 +32,8 @@
     dockPrefs,
     onTheme,
     onDockPreset,
+    metronome = null,
+    detail = null,
   }: {
     textSize: TextSize;
     soundEnabled: boolean;
@@ -51,6 +54,8 @@
     dockPrefs: DockPrefs;
     onTheme: (id: ThemeId) => void;
     onDockPreset: (preset: DockPresetId) => void;
+    metronome?: MetroControl | null;
+    detail?: string | null;
   } = $props();
 
   const sizes = $derived<{ id: TextSize; label: string }[]>([
@@ -103,7 +108,7 @@
   }
 </script>
 
-<div class="scrim" onclick={() => { if (notesOpen) notesOpen = false; else onClose(); }} role="presentation">
+<div class="scrim settings-scrim" data-testid="minigame-settings" onclick={() => { if (notesOpen) notesOpen = false; else onClose(); }} role="presentation">
   <dialog class="sheet settings-sheet" aria-label={t('settings.title')} open onclick={(event) => event.stopPropagation()}>
     <header class="head">
       <h2>{t('settings.title')}</h2>
@@ -200,12 +205,30 @@
         class="toggle"
         class:on={soundEnabled}
         aria-pressed={soundEnabled}
+        data-testid="minigame-sound"
         onclick={() => onSound(!soundEnabled)}
       >
         {soundEnabled ? t('settings.sound.on') : t('settings.sound.off')}
       </button>
     </div>
     <p class="note">{t('settings.sound.note')}</p>
+    {#if metronome}
+      <p>{t('minigame.bar.metro')}</p>
+      <div class="row">
+        <button
+          type="button"
+          class="toggle"
+          class:on={metronome.on}
+          role="switch"
+          aria-checked={metronome.on}
+          data-testid="rhythm-metronome"
+          onclick={metronome.toggle}
+        >{metronome.on ? metronome.onLabel : metronome.offLabel}</button>
+      </div>
+    {/if}
+    {#if detail}
+      <p class="note">{detail}</p>
+    {/if}
     {#if onReplayPrologue}
       <button type="button" class="toggle" data-testid="replay-prologue" onclick={onReplayPrologue}>{t('settings.replayPrologue')}</button>
     {/if}
@@ -227,6 +250,7 @@
 </div>
 
 <style>
+  .settings-scrim { z-index: 40; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
   .head h2 { margin: 0; }
   .god {

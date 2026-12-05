@@ -121,7 +121,7 @@ for (const vp of VIEWPORTS) {
         }
 
         if (ASSERT) {
-          const hud = await page.locator('header.hud').boundingBox();
+          const hud = await page.locator('[data-testid="game-status-bar"]').boundingBox();
           assert.ok(hud, `${label}: missing HUD`);
           almostInside(await menu.boundingBox(), vp.width, vp.height, `${label} menu`);
           for (const id of BUTTONS[role]) {

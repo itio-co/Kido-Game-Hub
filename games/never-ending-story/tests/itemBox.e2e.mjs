@@ -76,7 +76,7 @@ await page.addInitScript(([s]) => {
   }
 }, [seed()]);
 await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('button.back, .flow', { timeout: 15000 });
+await page.waitForSelector('[data-testid="game-status-bar"], .flow', { timeout: 15000 });
 await page.waitForTimeout(800);
 
 const landed = await page.evaluate(
