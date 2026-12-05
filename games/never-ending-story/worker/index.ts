@@ -521,6 +521,13 @@ function injectBase(html: string, base: string): string {
   return html.replace('<head>', `<head><meta name="nes-app-base" content="${base}">`);
 }
 
+/** One safe log line for an uncaught Worker error: method, path (no query), error name and message. Long opaque runs (tokens, hashes) are masked. */
+export function describeFailure(method: string, path: string, e: unknown): string {
+  const name = e instanceof Error ? e.name : typeof e;
+  const text = (e instanceof Error ? e.message : String(e)).replace(/[A-Za-z0-9_\-.]{32,}/g, '[masked]').slice(0, 300);
+  return `worker-error ${method} ${path.slice(0, 120)} ${name}: ${text}`;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -574,7 +581,8 @@ export default {
         return new Response(req.method === 'HEAD' ? null : injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`), { headers });
       }
       return res;
-    } catch {
+    } catch (e) {
+      console.error(describeFailure(req.method, path, e));
       return err(500, 'internal');
     }
   },

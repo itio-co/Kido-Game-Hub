@@ -76,8 +76,12 @@ export type PolicyRole = { id: string; name: string; builtin: boolean };
 type Cache = { at: number; policies: Policy[]; roles: PolicyRole[] };
 // Keyed by the D1 binding so tests that share one isolate across many stand-in DBs stay isolated.
 const caches = new WeakMap<object, Cache>();
-/** Successful ensurePolicyTables per D1 binding; dropped if the run throws so the next call can heal. */
-const ensured = new WeakMap<object, Promise<void>>();
+/**
+ * D1 bindings whose rbac_* tables are known healthy in this isolate. Set only after a successful run, never an in-flight
+ * Promise: awaiting another request's promise can throw "Cannot perform I/O on behalf of a different request" in Workers.
+ * Concurrent first calls each run the idempotent heal.
+ */
+const ensured = new WeakSet<object>();
 
 export function invalidatePolicyCache(db?: PolicyDb): void {
   if (db) caches.delete(db as object);
@@ -94,6 +98,16 @@ function setCache(db: PolicyDb, next: Cache): void {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The seed flag is written last, so '1' means the tables exist and the defaults were seeded. One read instead of ~8 writes. */
+async function policyTablesSeeded(db: PolicyDb): Promise<boolean> {
+  try {
+    const meta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_META).first<{ value: string }>();
+    return meta?.value === '1';
+  } catch {
+    return false;
+  }
+}
 
 async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void> {
   for (const sql of POLICY_TABLES_SQL) await db.prepare(sql).run();
@@ -114,17 +128,12 @@ async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void
   invalidatePolicyCache(db);
 }
 
-/** Heal missing rbac_* tables at most once per isolate+D1 (CREATE IF NOT EXISTS is skipped afterwards). */
+/** Heal missing rbac_* tables at most once per isolate+D1 (skipped when the seed flag shows they are healthy). */
 export async function ensurePolicyTables(db: PolicyDb, nowMs: number = Date.now()): Promise<void> {
   const key = db as object;
-  const hit = ensured.get(key);
-  if (hit) return hit;
-  const work = ensurePolicyTablesOnce(db, nowMs).catch((err: unknown) => {
-    ensured.delete(key);
-    throw err;
-  });
-  ensured.set(key, work);
-  return work;
+  if (ensured.has(key)) return;
+  if (!(await policyTablesSeeded(db))) await ensurePolicyTablesOnce(db, nowMs);
+  ensured.add(key);
 }
 
 async function seedDefaultPolicies(db: PolicyDb, nowMs: number): Promise<void> {

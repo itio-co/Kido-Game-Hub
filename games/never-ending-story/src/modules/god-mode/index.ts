@@ -2,7 +2,7 @@
 export { default as GodFloat } from './GodFloat.svelte';
 export { default as GodLogin } from './GodLogin.svelte';
 export { godSessionActive } from './sessionProbe';
-export { godAccess, godAccessRole, isAccessDenied, parseGodAccess, probeGodAccess, type GodAccess, type GodAccessProbe } from './access';
+export { godAccess, godAccessRole, isAccessDenied, parseGodAccess, probeGodAccess, probeWithRetry, type GodAccess, type GodAccessProbe } from './access';
 export { GOD_ACCESS_CACHE_KEY, readCachedGodAccess, writeCachedGodAccess, parseCachedGodAccess } from './accessCache';
 export { loginGod, classifyGodLoginError } from './login';
 export { preferPasswordSession } from '../god/api';

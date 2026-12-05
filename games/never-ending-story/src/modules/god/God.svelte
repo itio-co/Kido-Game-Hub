@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
-  import { appStorage } from '../../lib/deployment';
+  import { appBase, appStorage } from '../../lib/deployment';
   import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, preferPasswordSession, short } from './api';
   import { type Role } from '../../lib/roles';
   import { readStayOut, sessionRead, sessionRemove, sessionWrite, writeStayOut } from '../../lib/godStayOut';
@@ -356,6 +356,7 @@
     {/each}
   </nav>
   <div class="foot">
+    <a class="play" href={appBase() + '/'} data-testid="god-back-to-game">{t('god.backToGame')}</a>
     <button type="button" class="logout" data-testid="god-logout" onclick={logout}>{t('god.logout')}</button>
     <small class="ver">Never Ending Story · v{version}</small>
   </div>
@@ -581,9 +582,9 @@
     {#if !wide}
       <nav class="tabs" aria-label={t('god.menu')} data-testid="god-tabs">
         {#each tabs as s (s)}
-          <a href="#/{s}" class:on={section === s} aria-current={section === s ? 'page' : undefined} data-testid="god-tab-{s}"><span class="ic" aria-hidden="true">{NAV_ICON[s]}</span>{s === 'wishes' ? t('god.tab.wishes') : t(`god.nav.${s}`)}{#if s === 'wishes' && unreadWishes}<span class="badge" data-testid="god-tab-badge">{unreadWishes}</span>{/if}</a>
+          <a href="#/{s}" class:on={section === s} aria-current={section === s ? 'page' : undefined} data-testid="god-tab-{s}"><span class="ic" aria-hidden="true">{NAV_ICON[s]}</span><span class="tl">{s === 'wishes' ? t('god.tab.wishes') : t(`god.nav.${s}`)}</span>{#if s === 'wishes' && unreadWishes}<span class="badge" data-testid="god-tab-badge">{unreadWishes}</span>{/if}</a>
         {/each}
-        <button type="button" class:on={!tabs.includes(section)} aria-expanded={drawer} data-testid="god-tab-more" onclick={() => (drawer = true)}><span class="ic" aria-hidden="true">☰</span>{t('god.tab.more')}</button>
+        <button type="button" class:on={!tabs.includes(section)} aria-expanded={drawer} data-testid="god-tab-more" onclick={() => (drawer = true)}><span class="ic" aria-hidden="true">☰</span><span class="tl">{t('god.tab.more')}</span></button>
       </nav>
       {#if drawer}
         <button type="button" class="scrim-god" aria-label={t('god.close')} onclick={() => (drawer = false)}></button>
@@ -598,9 +599,24 @@
 {/if}
 
 <style>
-  :global(html), :global(body) { overscroll-behavior-y: none; }
-  :global(body) { overflow: auto !important; background: var(--surface); }
-  :global(#god) { min-height: 100vh; overscroll-behavior-y: none; }
+  /* Document scroll so mobile browsers can pull-to-refresh; do not use a fixed 100dvh scroller. */
+  :global(html) {
+    --god-tabs-clear: calc(48px + env(safe-area-inset-bottom, 0px) + 16px);
+    height: auto !important;
+    min-height: 100%;
+    min-height: 100dvh;
+    overscroll-behavior-y: auto;
+    scroll-padding-bottom: var(--god-tabs-clear);
+  }
+  :global(body) {
+    height: auto !important;
+    min-height: 100%;
+    min-height: 100dvh;
+    overflow: visible !important;
+    background: var(--surface);
+    overscroll-behavior-y: auto;
+  }
+  :global(#god) { min-height: 100%; min-height: 100dvh; overscroll-behavior-y: auto; }
   .center { text-align: center; padding: 40px; }
   .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
   .login form { width: min(360px, 100%); background: var(--hud); border: 2px solid var(--cyan); border-radius: 16px; padding: 24px; display: grid; gap: 12px; }
@@ -660,7 +676,7 @@
   .role-scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .role-sheet { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--cyan); border-radius: 16px; padding: 18px; }
   .role-sheet h2 { margin-top: 0; }
-  .toast-god { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--hud); border: 1px solid var(--cyan); padding: 10px 16px; border-radius: 12px; }
+  .toast-god { position: fixed; bottom: var(--god-tabs-clear, 20px); left: 50%; transform: translateX(-50%); background: var(--hud); border: 1px solid var(--cyan); padding: 10px 16px; border-radius: 12px; }
   .tags { display: inline-flex; flex-wrap: wrap; gap: 3px; }
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: var(--surface); white-space: nowrap; }
   .tag.warn { background: var(--surface); }
@@ -694,7 +710,7 @@
   .seg { display: inline-flex; border: 1px solid color-mix(in srgb, var(--border) 55%, transparent); border-radius: 999px; overflow: hidden; flex: none; }
   .seg button { border: 0; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 12.5px; padding: 5px 10px; }
   .seg button.on { background: var(--accent); color: var(--accent-ink); }
-  .content { padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); min-width: 0; max-width: 1180px; margin: 0 auto; overscroll-behavior-y: contain; }
+  .content { padding: 14px 14px var(--god-tabs-clear); min-width: 0; max-width: 1180px; margin: 0 auto; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats .card:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; }
@@ -739,9 +755,10 @@
   .row .tags, .pcard .tags { margin-top: 2px; }
   .row .tag, .pcard .tag { margin: 0; background: var(--chip); color: var(--chip-ink); }
   .stats .card { background: color-mix(in srgb, var(--surface-2) 55%, transparent); border-color: color-mix(in srgb, var(--border) 35%, transparent); }
-  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); backdrop-filter: blur(8px); }
-  .tabs a, .tabs button { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--text-muted); font-size: 11.5px; position: relative; text-align: center; }
-  .tabs .ic { font-size: 20px; line-height: 1; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); padding: 2px 2px calc(2px + env(safe-area-inset-bottom, 0px)); backdrop-filter: blur(8px); }
+  .tabs a, .tabs button { all: unset; cursor: pointer; box-sizing: border-box; min-width: 0; display: grid; justify-items: center; gap: 0; padding: 2px 1px; color: var(--text-muted); font-size: calc(var(--fs-sm) * 0.75); position: relative; text-align: center; }
+  .tabs .ic { font-size: 16px; line-height: 1; }
+  .tabs .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabs .on { color: var(--accent); font-weight: 700; }
   .tabs .badge { position: absolute; top: 0; left: calc(50% + 6px); background: var(--danger); }
   .scrim-god { position: fixed; inset: 0; z-index: 40; background: var(--scrim); border: 0; border-radius: 0; padding: 0; }
@@ -753,7 +770,8 @@
   .nav-item .ic { width: 22px; text-align: center; }
   .nav-item.on { background: var(--chip); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
   .nav-item .count { margin-left: auto; background: var(--danger); }
-  .foot { margin-top: auto; padding: 12px 14px 18px; border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent); display: grid; gap: 8px; }
+  .foot { margin-top: auto; position: sticky; bottom: 0; padding: 12px 14px 18px; border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent); display: grid; gap: 8px; background: var(--surface-2); }
+  .foot .play { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--chip); color: var(--accent); text-decoration: none; font-weight: 700; }
   .foot .logout { background: transparent; }
   .ver { color: var(--text-muted); text-align: center; font-size: 12px; }
   @media (min-width: 900px) {
@@ -765,6 +783,7 @@
     .side { display: flex; flex-direction: column; position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; border-right: 1px solid color-mix(in srgb, var(--border) 25%, transparent); background: color-mix(in srgb, var(--surface) 60%, transparent); }
     .side .nav-item { min-height: 36px; font-size: 14px; }
     .side .nav-group { padding: 6px 10px 2px; }
+    :global(html) { --god-tabs-clear: 40px; scroll-padding-bottom: 0; }
     .content { padding: 20px 28px 40px; width: 100%; }
     .stats { grid-template-columns: repeat(5, 1fr); }
     .stats .card:last-child { grid-column: auto; display: grid; }
