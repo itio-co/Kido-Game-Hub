@@ -340,6 +340,7 @@
     gap: 6px;
     padding: 8px 10px 10px;
     box-sizing: border-box;
+    --ku-god-inset: 70px;
     background: var(--surface);
     color: var(--knot-ink, var(--text));
     overflow: hidden;
@@ -380,10 +381,11 @@
   .ku-hook path { fill: none; stroke: var(--knot-hook, var(--accent)); stroke-width: 12; stroke-linecap: round; }
   .ku-hook-ring { fill: none; stroke: var(--knot-hook, var(--accent)); stroke-width: 4; stroke-dasharray: 10 10; opacity: 0.8; }
   .ku-hook.ku-on path, .ku-hook.ku-on .ku-hook-ring { stroke: var(--knot-ok, var(--accent)); }
-  .ku-msg { margin: 0; min-height: 1.4em; text-align: center; font-size: var(--fs-sm, 13px); color: var(--knot-ink-muted, var(--text-muted)); }
-  .ku-row { display: flex; gap: 8px; }
+  /* right inset for the GOD bubble (64px) on everything that sits at the bottom, like the Lab header fix keeps it off the title */
+  .ku-msg { margin: 0 var(--ku-god-inset) 0 0; min-height: 1.4em; text-align: center; font-size: var(--fs-sm, 13px); color: var(--knot-ink-muted, var(--text-muted)); }
+  .ku-row { display: flex; gap: 8px; margin-right: var(--ku-god-inset); }
   .ku-row > * { flex: 1; }
-  .ku-win { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); }
+  .ku-win { margin-right: var(--ku-god-inset); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); }
   .ku-say { margin: 0; font-weight: 800; text-align: center; }
   .ku-value { margin: 0; font-weight: 900; text-align: center; }
   .ku-value.ku-num { font-size: 48px; color: var(--accent); line-height: 1; }

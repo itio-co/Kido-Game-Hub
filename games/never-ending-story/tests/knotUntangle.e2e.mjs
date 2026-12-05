@@ -61,6 +61,16 @@ async function run(name, width, height, mobile) {
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
   };
+  /** The GOD bubble must not sit on the text, buttons or result card (right inset on the bottom items). */
+  const floatClear = async (label, testids) => {
+    const r = await page.evaluate((ids) => {
+      const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      const f = box(document.querySelector('[data-testid="god-float"]'));
+      return ids.map((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].map((el) => ({ id, ...box(el) })).filter((b) => b.r > b.l)).flat().map((b) => ({ id: b.id, hit: b.l < f.r && b.r > f.l && b.t < f.b && b.b > f.t }));
+    }, testids);
+    assert.ok(r.length > 0, `${name} ${label}: nothing measured`);
+    assert.deepEqual(r.filter((x) => x.hit), [], `${name} ${label}: GOD bubble covers ${JSON.stringify(r.filter((x) => x.hit))}`);
+  };
   const stage = page.locator('[data-testid="ku-stage"]');
   const attr = async (k) => stage.getAttribute(`data-${k}`);
   const node = (i) => page.locator(`[data-testid="ku-node"][data-node="${i}"]`);
@@ -124,6 +134,7 @@ async function run(name, width, height, mobile) {
   assert.ok(await page.locator('[data-testid="ku-rope"][data-crossing="true"]').count() >= 2, 'crossing ropes highlighted');
   assert.equal(await page.locator('[data-testid="ku-hook"]').count(), 1, 'hook target shown');
   await noOverflow('play');
+  await floatClear('play', ['ku-msg', 'ku-rearrange', 'ku-count', 'ku-hint']);
   await shot('play-start');
 
   // A pinned point does not move
@@ -164,6 +175,7 @@ async function run(name, width, height, mobile) {
   assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /easy6 · won · ย้าย \d+ ครั้ง · คำใบ้ 1/);
   assert.equal(await page.locator('[data-testid="ku-stars"]').count(), 0, 'no stars (GDP §8)');
   await noOverflow('reveal');
+  await floatClear('reveal', ['ku-reveal', 'ku-retry', 'ku-again', 'ku-close', 'lab-meta']);
   await shot('win');
 
   // First clear: the shared page once, then the normal level
