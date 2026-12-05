@@ -18,7 +18,7 @@ const policies = await load('src/lib/policies.ts');
 // ---- seeds file is in sync with docs/gdp
 execFileSync(process.execPath, ['scripts/gdp-seeds.mjs', '--check'], { stdio: 'pipe' });
 const seeds = (await load('src/modules/gdp/seeds.generated.ts')).GDP_SEEDS;
-assert.deepEqual(seeds.map((s) => s.id), ['GDP-0001', 'GDP-0002', 'GDP-0003', 'GDP-0004', 'GDP-0005', 'GDP-0006', 'GDP-0007']);
+assert.deepEqual(seeds.map((s) => s.id), ['GDP-0001', 'GDP-0002', 'GDP-0003', 'GDP-0004', 'GDP-0005', 'GDP-0006', 'GDP-0007', 'GDP-0008']);
 for (const s of seeds) {
   assert.ok(store.isGdpStatus(s.status), `${s.id} status`);
   assert.ok(s.title && s.body.length > 50, `${s.id} has a title and body`);

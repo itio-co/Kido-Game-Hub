@@ -78,9 +78,9 @@ assert.equal(sqlite.prepare("SELECT value FROM god_meta WHERE key='seed_policies
 // ---- list: seeds from docs/gdp, status filter, counts
 let r = await call('/gdp', 'god');
 assert.equal(r.status, 200);
-assert.deepEqual(r.body.gdps.map((g) => g.id), ['GDP-0007', 'GDP-0006', 'GDP-0005', 'GDP-0004', 'GDP-0003', 'GDP-0002', 'GDP-0001']);
-assert.equal(r.body.total, 7);
-assert.equal(r.body.counts.proposed, 7);
+assert.deepEqual(r.body.gdps.map((g) => g.id), ['GDP-0008', 'GDP-0007', 'GDP-0006', 'GDP-0005', 'GDP-0004', 'GDP-0003', 'GDP-0002', 'GDP-0001']);
+assert.equal(r.body.total, 8);
+assert.equal(r.body.counts.proposed, 8);
 assert.equal(r.body.gdps[0].body, undefined, 'list omits the body');
 assert.equal(r.headers.get('cache-control'), 'no-store');
 assert.equal((await call('/gdp?status=bogus', 'god')).status, 400);
@@ -105,7 +105,7 @@ assert.equal((await post('/gdp/GDP-0001/status', 'god', { status: 'accepted' }))
 r = await post('/gdp', 'super_god', { title: 'ทดสอบ', body: '## หัวข้อ\n\nเนื้อหา', modules: 'gdp, god', gddModules: ['gdp'], sourceWishIds: ['wish-abc-12345678'], targetVersion: '0.9.0' });
 assert.equal(r.status, 201);
 const id = r.body.gdp.id;
-assert.equal(id, 'GDP-0008');
+assert.equal(id, 'GDP-0009');
 assert.equal(r.body.gdp.author, 'super_god', 'author defaults to the actor role');
 assert.equal(r.body.gdp.updatedBy, 'super_god');
 assert.deepEqual(r.body.gdp.sourceWishIds, ['wish-abc-12345678']);

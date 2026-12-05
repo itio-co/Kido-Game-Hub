@@ -100,7 +100,7 @@ for (const vp of VIEWPORTS) {
   const rows = page.locator('[data-testid="gdp-row"]');
   await rows.first().waitFor({ timeout: 10000 });
   assert.equal(await rows.count(), SEEDS.length, `${vp.name}: all seeds listed`);
-  assert.match(await rows.first().innerText(), /GDP-0007/);
+  assert.match(await rows.first().innerText(), /GDP-0008/);
   await noHorizontalOverflow(page, `${vp.name} list`);
   await shot(page, `${vp.name}-gdp-list`);
   await page.locator('[data-testid="gdp-filter-accepted"]').click();
@@ -152,7 +152,7 @@ for (const vp of VIEWPORTS) {
   await page.locator('[data-testid="gdp-form-title"]').fill('ข้อเสนอใหม่จาก e2e');
   await page.locator('[data-testid="gdp-form-wishes"]').fill('wish-abc-12345678');
   await page.locator('[data-testid="gdp-form-save"]').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/gdp/GDP-0008'));
+  await page.waitForFunction(() => location.hash.startsWith('#/gdp/GDP-0009'));
   await page.locator('[data-testid="gdp-wish-ids"]', { hasText: 'wish-abc-12345678' }).waitFor();
   console.log(`ok ${vp.name}: list, filter, detail, comments, status, create`);
   await ctx.close();
