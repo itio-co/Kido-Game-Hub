@@ -251,23 +251,19 @@
 
   function choose(id: string): void {
     if (!room) return;
-    if (selectedId === id) {
-      const hotspot = room.hotspots.find((item) => item.id === id);
-      selectedId = null;
-      if (!hotspot) return;
-      if (hotspot.kind === 'decor-slot') {
-        decorSlotId = hotspot.id;
-        // once the story has placed Grandpa's photo, the shelf opens its own panel (put away / back)
-        overlay = hotspot.id === KEEPSAKE_SHELF_ID && photoPlaced(save.player.decor) ? 'photo' : 'decor';
-      } else if (hotspot.action === 'event-select') void session.go('event-select');
-      else if (hotspot.action === 'practice') session.enterPractice();
-      else if (hotspot.action === 'calendar') overlay = 'calendar';
-      else if (hotspot.action === 'case-board') void session.go('notebook');
-      else if (hotspot.action === 'storage') session.openStorage();
-      else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
-      return;
-    }
-    selectedId = id;
+    const hotspot = room.hotspots.find((item) => item.id === id);
+    selectedId = null;
+    if (!hotspot) return;
+    if (hotspot.kind === 'decor-slot') {
+      decorSlotId = hotspot.id;
+      // once the story has placed Grandpa's photo, the shelf opens its own panel (put away / back)
+      overlay = hotspot.id === KEEPSAKE_SHELF_ID && photoPlaced(save.player.decor) ? 'photo' : 'decor';
+    } else if (hotspot.action === 'event-select') void session.go('event-select');
+    else if (hotspot.action === 'practice') session.enterPractice();
+    else if (hotspot.action === 'calendar') overlay = 'calendar';
+    else if (hotspot.action === 'case-board') void session.go('notebook');
+    else if (hotspot.action === 'storage') session.openStorage();
+    else if (isBooksHotspot(hotspot.action)) window.location.hash = '#/play/books';
   }
 
   function onBack(): void {

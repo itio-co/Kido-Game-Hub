@@ -520,14 +520,21 @@
   border-color: var(--line);
 }
 
-/* Hub room dots (app.css .spot) already use --spot; keep a belt-and-suspenders rule. */
-.phone[data-theme] .spot .mark { background: var(--spot); }
+/* Hub room dots: white fill, colored ring, slight shade so they read on light and dark art. */
+.phone[data-theme] .spot .mark {
+  background: var(--foam);
+  box-shadow: 0 0 0 2px var(--spot), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
+}
 .phone[data-theme] .spot.decor .mark {
-  background: color-mix(in srgb, var(--paper) 72%, transparent);
-  box-shadow: inset 0 0 0 2px var(--spot);
+  background: var(--foam);
+  box-shadow: inset 0 0 0 2px var(--spot), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
   color: var(--ink);
 }
 .phone[data-theme] .spot.decor .mark span { color: var(--ink); }
+.phone[data-theme] .spot.hint .mark {
+  background: var(--foam);
+  box-shadow: 0 0 0 2px var(--accent), 0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent);
+}
 
 /* Stir-fry difficulty chips on the start card. */
 .phone[data-theme] .sf .diff {

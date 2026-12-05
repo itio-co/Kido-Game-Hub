@@ -1308,12 +1308,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       await go(prev, true, prev !== 'uncle');
     },
     tapSpot(spot: FlowSpot) {
-      if (selected === spot.id) {
-        selected = null;
-        void perform(spot.action);
-        return;
-      }
-      selected = spot.id;
+      selected = null;
+      void perform(spot.action);
     },
     clearSpot() { selected = null; },
     openEvent(eventId: string) {

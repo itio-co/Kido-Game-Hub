@@ -105,9 +105,22 @@
   img.contain { object-fit: contain; background: var(--surface-2); }
   .layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
   .hit { fill: transparent; cursor: pointer; }
-  .dot { fill: var(--spot, var(--accent)); pointer-events: none; }
-  .done .dot { fill: var(--spot-done); }
-  .hint .dot { fill: var(--accent); transform-box: fill-box; transform-origin: center; transform: scale(1.8); }
+  .dot {
+    fill: var(--foam);
+    stroke: var(--spot, var(--accent));
+    stroke-width: 6;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--shade) 45%, transparent));
+    pointer-events: none;
+  }
+  .done .dot { fill: var(--foam); stroke: var(--spot-done); }
+  .hint .dot {
+    fill: var(--foam);
+    stroke: var(--accent);
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(1.8);
+  }
   .lock { pointer-events: none; }
   .floors { position: absolute; z-index: 3; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 0; border: 2px solid var(--line, var(--border)); border-radius: 999px; overflow: hidden; background: var(--hud); color: var(--ink); }
   .floors button { border: 0; background: transparent; color: inherit; font-weight: 700; font-size: var(--fs-sm, 15px); padding: 6px 18px; min-width: 76px; }
