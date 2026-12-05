@@ -667,7 +667,7 @@
   .tag.kind { background: var(--chip); color: var(--cyan); margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
   .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; }
-  .chip.on { background: var(--cyan); color: var(--text); }
+  .chip.on { background: var(--cyan); color: var(--accent-ink); }
   .chip small { opacity: 0.75; margin-left: 4px; }
   .tag { margin-left: 6px; font-size: 0.75em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--accent); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }

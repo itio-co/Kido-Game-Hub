@@ -234,7 +234,7 @@
   .title { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
   .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; border: 1px solid var(--cyan); color: var(--foam); }
-  .chip.on { background: var(--cyan); color: var(--text); }
+  .chip.on { background: var(--cyan); color: var(--accent-ink); }
   .gback { display: inline-block; margin-bottom: 6px; color: var(--cyan); }
   .bad { color: var(--danger); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }

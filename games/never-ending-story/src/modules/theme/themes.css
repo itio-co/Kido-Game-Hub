@@ -3,16 +3,16 @@
   /* 1.3.0 gamification: coin stacks (bag ×N badge, room bag dot). */
   --coin: #ffc83d;
   --coin-ink: #3a2400;
-  --text: #eaf6ff;
-  --text-muted: #9ad8ea;
-  --surface: rgba(6, 24, 40, 0.92);
-  --surface-2: #0d4a66;
+  --text: #f5fbff;
+  --text-muted: #c5dde8;
+  --surface: #05101a;
+  --surface-2: #0a2c40;
   --accent: #39e0ff;
   --accent-ink: #06212f;
   --danger: #ff8a7a;
   --success: #7dffb3;
-  --chip: #0d4a66;
-  --chip-ink: #eaf6ff;
+  --chip: #0a2c40;
+  --chip-ink: #f5fbff;
   --border: #39e0ff;
   --scrim: rgba(0, 0, 0, 0.55);
 
@@ -48,15 +48,15 @@
   --theme-choice-h: 44px;
   --spot: #bff6ff;
   --spot-done: #9aa;
-  --pill: rgba(6, 24, 40, 0.9);
-  --pill-ink: #eaf6ff;
-  --btn: #0d4a66;
-  --btn-ink: #eaf6ff;
+  --pill: rgba(5, 16, 26, 0.96);
+  --pill-ink: #f5fbff;
+  --btn: #0a2c40;
+  --btn-ink: #f5fbff;
 
   --text: var(--ink);
-  --text-muted: #9ad8ea;
+  --text-muted: #c5dde8;
   --surface: var(--hud);
-  --surface-2: #0d4a66;
+  --surface-2: #0a2c40;
   --danger: #ff8a7a;
   --success: #7dffb3;
   --chip: var(--btn);
