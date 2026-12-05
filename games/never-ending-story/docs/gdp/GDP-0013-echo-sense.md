@@ -14,6 +14,8 @@ created: 2026-12-05T18:05:00+07:00
 seed_rev: 4
 uses: [GDP-0014]
 used_by: [GDP-0010]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/100
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0013: ความทรงจำของที่ (Echo Sense)
