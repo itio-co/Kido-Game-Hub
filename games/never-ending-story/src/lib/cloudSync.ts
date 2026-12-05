@@ -9,7 +9,7 @@ import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, emptyRecord, shouldShowCel
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
 import { currentTags, type ClientTags } from './scoreTags';
-import { isOffline, onConnectivity, reportCall } from './connectivity';
+import { isOffline, onConnectivity, requestHealthProbe } from './connectivity';
 import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
@@ -75,14 +75,15 @@ async function call(path: string, init: RequestInit = {}, auth = true): Promise<
   const timer = setTimeout(() => ctl.abort(), CALL_TIMEOUT_MS);
   try {
     const res = await fetch(API + path, { ...init, headers, credentials: 'omit', signal: ctl.signal });
-    // A static host (preview) answers with HTML or 404: treat as offline.
-    if (!(res.headers.get('content-type') ?? '').includes('application/json')) { reportCall(false); return null; }
-    // 502-504 come from the edge when the Worker is unreachable; 500 means the server is up but unhappy.
-    reportCall(![502, 503, 504].includes(res.status));
+    // A static host (preview) answers with HTML or 404: ask health, do not mark offline here.
+    if (!(res.headers.get('content-type') ?? '').includes('application/json')) { requestHealthProbe(); return null; }
+    // 502-504 come from the edge when the Worker is unreachable — ask health. 401/403 and other
+    // application errors are not a downed server; only the health probe decides online/offline.
+    if ([502, 503, 504].includes(res.status)) requestHealthProbe();
     followPlayer(res.headers.get('x-nes-player-id'));
     return res;
   } catch {
-    reportCall(false);
+    requestHealthProbe();
     return null;
   } finally {
     clearTimeout(timer);
