@@ -14,6 +14,9 @@ created: 2026-12-05T15:56:00+07:00
 seed_rev: 3
 uses: [GDP-0005, GDP-0006, GDP-0007, GDP-0008, GDP-0011]
 used_by: [GDP-0008]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/96
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
+kido_impl: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205155600_nes-090-gdp-0009-coop
 ---
 
 # GDP-0009: ช่วยกันเล่น ช่วยกันจำ (Play & Remember)
