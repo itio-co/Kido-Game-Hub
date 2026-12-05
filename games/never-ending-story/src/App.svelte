@@ -57,6 +57,7 @@
     loadFloatPrefs,
     planVersionUnlock,
     preferPasswordSession,
+    probeWithRetry,
     probeGodAccess,
     readCachedGodAccess,
     readStayOut,
@@ -452,20 +453,40 @@
     setFloat({ ...floatPrefs, on: true });
   }
 
-  async function refreshGodAccess(): Promise<void> {
+  // One refresh at a time: focus, Settings open and login can all ask at once. Sharing the in-flight result is client-only state.
+  // `force` (right after a login) queues one more run behind the in-flight one, which may have started before the cookie existed.
+  let godRefresh: Promise<void> | null = null;
+  let godEpoch = 0;
+  function refreshGodAccess(force = false): Promise<void> {
+    if (godRefresh && !force) return godRefresh;
+    const run: Promise<void> = (godRefresh ?? Promise.resolve()).then(runGodRefresh).finally(() => { if (godRefresh === run) godRefresh = null; });
+    godRefresh = run;
+    return run;
+  }
+
+  async function runGodRefresh(): Promise<void> {
     // When this device has no cached god_pet:use, try the admin cookie alone first
     // so a still-valid nes_god session is not hidden by the player bearer.
+    // A failed probe (network / 5xx) is retried within about a second, not on the next focus.
+    let cookieFailed = false;
+    const epoch = godEpoch;
+    const stale = () => epoch !== godEpoch; // a login finished meanwhile: its answer is newer than this run
     if (!hasGodPet(godActions)) {
-      const cookie = await probeGodAccess({ cookieOnly: true });
+      const cookie = await probeWithRetry(() => probeGodAccess({ cookieOnly: true }));
+      if (stale()) return;
       if (cookie.kind === 'ok' && hasGodPet(cookie.access.actions)) {
         preferPasswordSession(true);
         applyGodAccess(cookie.access);
         return;
       }
+      // Cookie rejected: stop hiding the player bearer. Cookie route broken: ask with the bearer instead.
+      if (cookie.kind === 'denied') preferPasswordSession(false);
+      cookieFailed = cookie.kind === 'error';
     }
-    const probe = await probeGodAccess();
+    const probe = await probeWithRetry(() => probeGodAccess(cookieFailed ? { bearerOnly: true } : undefined));
+    if (stale()) return;
     if (probe.kind === 'denied') applyGodAccess(null);
-    else if (probe.kind === 'ok') applyGodAccess(probe.access);
+    else if (probe.kind === 'ok' && !(cookieFailed && hasGodPet(godActions) && !hasGodPet(probe.access.actions))) applyGodAccess(probe.access);
   }
 
   async function onVersionUnlock(): Promise<void> {
@@ -620,7 +641,12 @@
     <LineMergeSheet pending={linePending} onDone={(merged) => { linePending = null; if (merged) location.reload(); }} />
   {/if}
   {#if godUnlockSheet === 'login' || godUnlockSheet === 'offline'}
-    <GodLogin mode={godUnlockSheet} onSuccess={() => { godUnlockSheet = 'none'; void refreshGodAccess().then(() => { if (godRole) showGodBubble({ role: godRole, actions: godActions }); }); }} onClose={() => (godUnlockSheet = 'none')} />
+    <GodLogin mode={godUnlockSheet} onSuccess={(access) => {
+        godUnlockSheet = 'none';
+        // The login answer already carries role + actions: show the float now, then let /me confirm in the background.
+        if (access && hasGodPet(access.actions)) { godEpoch++; showGodBubble(access); }
+        void refreshGodAccess(true).then(() => { if (godRole && hasGodPet(godActions)) showGodBubble({ role: godRole, actions: godActions }); });
+      }} onClose={() => (godUnlockSheet = 'none')} />
   {/if}
   {#if browsing}
     <AssetBrowser />

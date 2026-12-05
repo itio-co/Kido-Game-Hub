@@ -1,3 +1,5 @@
+import { parseGodAccess, type GodAccess } from './accessParse.ts';
+
 export type GodLoginFailure = {
   ok: false;
   code: 'bad-password' | 'locked' | 'not-configured' | 'error';
@@ -5,7 +7,8 @@ export type GodLoginFailure = {
   retryAfterSec: number;
 };
 
-export type GodLoginResult = { ok: true } | GodLoginFailure;
+/** `access` is present when the server returned role + actions with the login, so the float can show at once. */
+export type GodLoginResult = { ok: true; access?: GodAccess } | GodLoginFailure;
 
 function readError(error: unknown): { code: string; data: Record<string, unknown> } | null {
   if (!error || typeof error !== 'object') return null;
@@ -31,9 +34,10 @@ export function classifyGodLoginError(error: unknown): GodLoginFailure {
 }
 
 /** Run one login attempt. `post` sends the password; this function does not keep it. */
-export async function settleLogin(post: () => Promise<void>): Promise<GodLoginResult> {
+export async function settleLogin(post: () => Promise<{ role?: unknown; actions?: unknown } | void>): Promise<GodLoginResult> {
   try {
-    await post();
+    const body = await post();
+    if (body && Array.isArray(body.actions)) return { ok: true, access: parseGodAccess(body) };
     return { ok: true };
   } catch (error) {
     return classifyGodLoginError(error);
