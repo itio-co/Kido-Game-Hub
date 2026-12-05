@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, COMPAT_KEY, gameCopy, HOST_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type CompatStatus, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, COMPAT_KEY, gameCopy, HOST_KEY, STATUS_BAR_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type CompatStatus, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
   import { readPlayerId } from '../../lib/playerId';
   import { currentRuleset } from '../../lib/rulesetCatalog';
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
@@ -30,6 +30,7 @@
   let lastSessionId = $state<string | null>(null);
   // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
   const compat = getContext<CompatStatus | undefined>(COMPAT_KEY);
   let blockedByCompat = false;
   let screen = $state<'menu' | 'song' | 'free'>('menu');
@@ -166,6 +167,21 @@
   }
 
   const metroOn = $derived(prefs.metronome && prefs.difficulty === 'easy' && !prefs.muted);
+
+  $effect(() => {
+    statusBar?.setBack(() => (screen === 'menu' ? onExit() : toMenu()));
+  });
+  $effect(() => {
+    statusBar?.setMetronome({
+      on: prefs.metronome,
+      toggle: toggleMetronome,
+      onLabel: c('metro.on'),
+      offLabel: c('metro.off'),
+    });
+  });
+  $effect(() => {
+    statusBar?.setDetail(`piano@${manifest.version}`);
+  });
 
   function scheduleMetro(t: number): void {
     if (!metroOn || screen !== 'song' || phase !== 'play') return;
@@ -401,6 +417,9 @@
   });
 
   onDestroy(() => {
+    statusBar?.setBack(null);
+    statusBar?.setMetronome(null);
+    statusBar?.setDetail(null);
     cancelAnimationFrame(raf);
     window.clearTimeout(msgTimer);
     window.clearTimeout(doneTimer);
@@ -484,11 +503,6 @@
   data-version={manifest.version}
 >
   <header class="top">
-    <button type="button" class="ib" data-testid="piano-exit" aria-label={screen === 'menu' ? c('exit') : c('back')} onclick={screen === 'menu' ? onExit : toMenu}>←</button>
-    <div class="ttl">
-      <h1>🎹 {c('title')}</h1>
-      <span class="ver">v{version} · piano@{manifest.version}</span>
-    </div>
     {#if screen === 'song'}
       <div class="stat" aria-live="off"><span>{c('score')} <b data-testid="piano-score">{score}</b></span><span>{c('combo')} <b data-testid="piano-combo">x{combo}</b></span></div>
     {/if}
@@ -534,9 +548,6 @@
             <button type="button" role="radio" aria-checked={prefs.difficulty === d} class="diff" class:on={prefs.difficulty === d} data-diff={d} onclick={() => pickDifficulty(d)}>{c(`diff.${d}`)}</button>
           {/each}
         </div>
-        {#if prefs.difficulty === 'easy'}
-          <button type="button" class="metro" class:on={prefs.metronome} role="switch" aria-checked={prefs.metronome} data-testid="piano-metronome" onclick={toggleMetronome}>{c(prefs.metronome ? 'metro.on' : 'metro.off')}</button>
-        {/if}
         <div class="plays">
           <button type="button" class="primary" data-testid="piano-start" onclick={startSong}>{c('menu.play')}</button>
           <button type="button" class="ghost" data-testid="piano-free" onclick={startFree}>{c('menu.free')}</button>
@@ -589,13 +600,13 @@
 
 <style>
   .pn {
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 9;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    padding: 6px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
     box-sizing: border-box;
     background: radial-gradient(120% 120% at 50% 0%, var(--surface) 0%, var(--surface) 70%);
     color: var(--text);

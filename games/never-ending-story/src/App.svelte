@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { t, setLocale, getLocale, type Locale } from './lib/i18n';
   import { localizedField, localizedList, localizedPair } from './lib/localized';
   import { showBagAndNotebook, showHouseMapHud } from './lib/hudIcons';
@@ -32,7 +32,7 @@
   import { pendingMerge } from './lib/lineAuth';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -191,6 +191,10 @@
     commit();
   });
 
+  const hideShellHud = $derived(
+    playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge
+    || ['crossword', 'jigsaw', 'slide'].includes(session.screen)
+  );
 
   function commit(): void {
     writeSave($state.snapshot(save));
@@ -321,6 +325,12 @@
     commit();
     showToast(enabled ? t('app.sound.enabled') : t('app.sound.disabled'));
   }
+
+  const minigameSettings: MinigameSettingsApi = {
+    get soundEnabled() { return save.player.soundEnabled; },
+    setSound,
+  };
+  setContext(MINIGAME_SETTINGS_KEY, minigameSettings);
 
   function setPlayerLocale(next: Locale): void {
     setLocale(next);
@@ -622,7 +632,7 @@
 </script>
 
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
-  <OfflineBadge />
+  {#if !hideShellHud}<OfflineBadge />{/if}
   {#if landingCode}
     <LandingView code={landingCode} onClose={() => dismissLanding(true)} onPlayed={() => dismissLanding(false)} />
   {/if}
@@ -764,6 +774,7 @@
       {/snippet}
     </DockLayout>
 
+    {#if !hideShellHud}
     <Hud
       title={session.screen === 'player-room' ? localizedField(room, 'title', getLocale()) : session.title}
       hintLabel={localizedField(room.hud, 'hintLabel', getLocale())}
@@ -772,15 +783,18 @@
       onHint={onHint}
       onSettings={() => { void openSettings(); }}
     />
+    {/if}
     {#if session.subtitle && session.screen !== 'case-board' && !session.talk && !(session.toastText && session.toastLow) && (session.showCaseUi || session.screen === 'cutscene' || session.screen === 'ending-comic' || session.screen === 'difficulty')}
       <p class="flow-sub">{session.subtitle}</p>
     {/if}
 
+    {#if !hideShellHud}
     <button type="button" class="back" aria-label={localizedField(room.hud, 'backLabel', getLocale())} onclick={onBack}>
       <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
         <path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </button>
+    {/if}
 
     {#if !dockWide && (showBagAndNotebook(session.showCaseUi, session.screen) || showHouseMapHud({ screen: session.screen, showHouseMapButton: session.showHouseMapButton, showCaseUi: session.showCaseUi, sceneHasMap: session.scene?.map === true }))}
       <div class="bottom-actions">

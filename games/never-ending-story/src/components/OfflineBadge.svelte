@@ -1,11 +1,13 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import { offlineState } from '../lib/offline.svelte';
+  let { inline = false }: { /** Sit in a flex row instead of the floating HUD slot. */ inline?: boolean } = $props();
 </script>
 
 {#if offlineState.offline}
   <span
     class="offline-badge"
+    class:inline
     role="status"
     data-testid="offline-badge"
     data-state="offline"
@@ -46,5 +48,14 @@
     background: var(--pill, var(--surface));
     color: var(--pill-ink, var(--ink));
     pointer-events: none;
+  }
+  .offline-badge.inline {
+    position: static;
+    z-index: auto;
+    top: auto;
+    right: auto;
+    width: 36px;
+    height: 36px;
+    flex: none;
   }
 </style>

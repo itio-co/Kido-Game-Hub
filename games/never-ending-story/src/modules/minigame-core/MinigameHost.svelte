@@ -8,10 +8,12 @@
   import { streakSettled } from '../../lib/cloudSync';
   import { beginRoundGate, endRoundGate, playHeldCelebrate } from '../../lib/streakGate';
   import { defaultReady, runNextRound, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
-  import { COMPAT_KEY, HOST_KEY, type CompatStatus, type MinigameHostApi } from './host';
+  import { COMPAT_KEY, HOST_KEY, STATUS_BAR_KEY, type CompatStatus, type MetroControl, type MinigameHostApi, type StatusBarApi } from './host';
   import { type CompatibilityProfile } from './compatibility';
   import { profileFor } from './define';
   import CompatibilityGate from './CompatibilityGate.svelte';
+  import GameStatusBar from './GameStatusBar.svelte';
+  import MinigameSettingsSheet from './MinigameSettingsSheet.svelte';
 
   let {
     game,
@@ -41,9 +43,24 @@
   let alive = true;
   let busy = false;
   let handoff: Record<string, string> = {};
+  let timer = $state<string | null>(null);
+  let metronome = $state<MetroControl | null>(null);
+  let detail = $state<string | null>(null);
+  let settingsOpen = $state(false);
+  let backOverride = $state<(() => void) | null>(null);
+  let titleOverride = $state<string | null>(null);
   onDestroy(() => {
     alive = false;
   });
+
+  const statusBar: StatusBarApi = {
+    setTimer(label) { timer = label; },
+    setMetronome(ctrl) { metronome = ctrl; },
+    setDetail(text) { detail = text; },
+    setBack(fn) { backOverride = fn; },
+    setTitle(text) { titleOverride = text; },
+  };
+  setContext(STATUS_BAR_KEY, statusBar);
 
   const api: MinigameHostApi = {
     get compatible() {
@@ -97,14 +114,28 @@
 </script>
 
 <div class="mg-host" data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
+  <GameStatusBar
+    title={titleOverride ?? label}
+    onBack={() => (backOverride ?? onExit)?.()}
+    timer={timer}
+    onSettings={() => (settingsOpen = true)}
+  />
+  <div class="mg-body">
   {#if mounted}
     {#key session}
       {@render children(session)}
     {/key}
   {/if}
+  </div>
   {#key session}
     <CompatibilityGate {profile} status={compat} {onExit} />
   {/key}
+  <MinigameSettingsSheet
+    open={settingsOpen}
+    {metronome}
+    {detail}
+    onClose={() => (settingsOpen = false)}
+  />
   {#if step}
     <div class="mg-splash" data-testid="minigame-splash" data-step={step} role="presentation">
       {#if step === 'splash'}
@@ -120,7 +151,22 @@
 </div>
 
 <style>
-  .mg-host { display: contents; }
+  .mg-host {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .mg-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
   .mg-splash {
     position: absolute;
     inset: 0;

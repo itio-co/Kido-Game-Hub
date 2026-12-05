@@ -328,13 +328,8 @@
 </script>
 
 <div class="ch" class:bad={flashBad} data-testid="challenge" data-ruleset={resolution.ok ? rulesetKey : ''}>
-  <div class="top">
-    <button type="button" class="x" aria-label={t('stirfry.exit')} onclick={exit}>✕</button>
-    <div class="mid">
-      <h1>{t('challenge.title')} · {t(`challenge.game.${run.game}`)}</h1>
-      <span class="ver">v{version} · {t(`challenge.diff.${run.difficulty}`)} · #{run.seed}</span>
-      <RulesetBanner ruleset={resolution.ok ? rulesetKey : params.ruleset ?? ''} />
-    </div>
+  <div class="top tools">
+    <span class="ver"> {t(`challenge.diff.${run.difficulty}`)} · #{run.seed}</span>
     <button type="button" class="x" aria-label={t('challenge.board')} onclick={onBoard}>🏆</button>
   </div>
 
@@ -437,7 +432,7 @@
 </div>
 
 <style>
-  .ch { position: absolute; inset: 0; z-index: 9; height: 100dvh; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden; transition: background 0.2s; }
+  .ch { position: absolute; inset: 0; z-index: 9; height: 100%; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 8px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden; transition: background 0.2s; }
   .ch.bad { background: var(--surface); }
   .top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; flex: none; }
   .mid { text-align: center; min-width: 0; }

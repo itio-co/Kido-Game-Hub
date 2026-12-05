@@ -12,10 +12,11 @@
   import { rhythmRuleset } from './ruleset';
   import { buildChart, chartId, isChartSeed, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty, type RhythmLink } from './chart';
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
-  import { bestKey, gameCopy, HOST_KEY, nextPhase, readBest, recordBestScore, RulesetBanner, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, nextPhase, readBest, recordBestScore, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
 
   let { pack, onExit, onShare, onRememberShare }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void } = $props();
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
   let run = $state<RhythmRun>(defaultRun());
   let lastSessionId = $state<string | null>(null);
   let link = $state<RhythmLink>({ difficulty: null, seed: null, ruleset: null, from: null });
@@ -117,6 +118,22 @@
   );
   const timeLabel = $derived(String(Math.max(0, Math.ceil(run.timeLeft))).padStart(2, '0'));
   const scoreLabel = $derived(String(Math.round(run.score)).padStart(4, '0'));
+
+  $effect(() => {
+    statusBar?.setTimer(run.phase === 'result' ? null : `${timeLabel}s`);
+  });
+  $effect(() => {
+    statusBar?.setMetronome({
+      on: metroPref,
+      toggle: toggleMetronome,
+      onLabel: c('metro.on'),
+      offLabel: c('metro.off'),
+    });
+  });
+  $effect(() => {
+    const key = resolution.ok ? rulesetKey : (link.ruleset ?? '');
+    statusBar?.setDetail(key || `${engineVersion}+${packVersion}`);
+  });
 
   function persist(): void {
     writeRun(pack.storageKey, run);
@@ -419,6 +436,9 @@
     window.clearTimeout(pulseTimer);
     cancelAnimationFrame(raf);
     disposeClick();
+    statusBar?.setTimer(null);
+    statusBar?.setMetronome(null);
+    statusBar?.setDetail(null);
     if (run.phase === 'play') persist();
   });
 
@@ -432,27 +452,6 @@
 </script>
 
 <div class="sf" data-pack={pack.id} data-edition={pack.id} data-ruleset={resolution.ok ? rulesetKey : ''} data-difficulty={run.difficulty} data-seed={run.seed} data-chart={chartId(chart)} data-cues={chart.length} style="--kitchen:url('{new URL(pack.theme.background, document.baseURI).href}')">
-  <header class="top">
-    <button type="button" class="sf-exit" aria-label={c('exit')} onclick={onExit}>←</button>
-    <div class="topmid">
-      <h1>{c('title')}</h1>
-      <span class="ver">v{version}</span>
-      <RulesetBanner ruleset={resolution.ok ? rulesetKey : link.ruleset ?? ''} />
-    </div>
-    <div class="topside">
-      <button
-        type="button"
-        class="metro"
-        class:on={metroPref}
-        role="switch"
-        aria-checked={metroPref}
-        aria-label={c(metroPref ? 'metro.on' : 'metro.off')}
-        data-testid="rhythm-metronome"
-        onclick={toggleMetronome}
-      >{c(metroPref ? 'metro.on' : 'metro.off')}</button>
-      <span class="time" aria-label="timer">{timeLabel}s</span>
-    </div>
-  </header>
 
   {#if !resolution.ok}
     <UnsupportedRuleset ruleset={resolution.requested} onPlayCurrent={playCurrent} {onExit} exitLabel={c('exit')} />
@@ -566,8 +565,8 @@
     position: absolute;
     inset: 0;
     z-index: 9;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: 100%;
+    max-height: 100%;
     background-color: var(--surface);
     background-size: cover;
     background-position: center;
@@ -575,65 +574,9 @@
     color: var(--text);
     display: flex;
     flex-direction: column;
-    padding: calc(8px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
     box-sizing: border-box;
     overflow: hidden;
-  }
-  .top {
-    display: grid;
-    grid-template-columns: 44px 1fr auto;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-    min-height: 48px;
-  }
-  .topside {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-  }
-  .metro {
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 999px;
-    border: 2px solid var(--border);
-    background: var(--chip);
-    color: var(--text);
-    font-weight: 800;
-    font-size: 11px;
-    line-height: 1;
-    white-space: nowrap;
-  }
-  .metro.on {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
-  }
-  .topmid { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-  .topmid h1 { margin: 0; font-size: calc(var(--fs) + 2px); line-height: 1.1; }
-  .ver { font-size: 11px; opacity: 0.75; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
-  .sf-exit {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 2px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1;
-    padding: 0;
-  }
-  .time {
-    width: 56px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    background: color-mix(in srgb, var(--scrim) 80%, transparent);
-    border-radius: 10px;
   }
   .play {
     flex: 1;
