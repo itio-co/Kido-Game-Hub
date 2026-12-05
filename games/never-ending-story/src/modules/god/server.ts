@@ -1,6 +1,7 @@
 import { normalizeAppBase } from '../../lib/deployment';
 import { atLeast, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role } from '../../lib/roles';
 import { actionsFor, canFor, ensurePolicyTables } from '../../lib/policyStore';
+import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
@@ -115,18 +116,22 @@ async function principalFromBearer(req: Request, env: GodEnv): Promise<Principal
   return null;
 }
 
+const PASSWORD_PRINCIPAL: Principal = { role: 'super_god', via: 'password', playerId: null };
+
 /** Who is calling: a player's bearer token (role from D1) first, else the God admin password session (super_god, no player). Null = nobody. */
 async function principalOf(req: Request, env: GodEnv): Promise<Principal | null> {
   const fromToken = await principalFromBearer(req, env);
   if (fromToken) return fromToken;
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
-  if (secret && (await sessionOk(req, secret, env))) return { role: 'super_god', via: 'password', playerId: null };
+  if (secret && (await sessionOk(req, secret, env))) return PASSWORD_PRINCIPAL;
   return null;
 }
 
 async function meResponse(env: GodEnv, who: Principal): Promise<Response> {
   const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
-  return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions: await actionsFor(env.DB, who) });
+  // Super god and the password session are all-allow by definition (evaluate), so no policy rows are needed: no D1 read, nothing to fail.
+  const actions = isSuperGodPrincipal(who) ? actionsFromPolicies(who, []) : await actionsFor(env.DB, who);
+  return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions });
 }
 
 /**
@@ -148,24 +153,36 @@ export async function requirePolicy(req: Request, env: GodEnv, action: string, r
   return (await canFor(env.DB, who, action, resource ?? null)) ? who : fail(403, 'forbidden');
 }
 
-const tablesReady = new WeakMap<object, Promise<void>>();
-const seedReady = new WeakMap<object, Promise<void>>();
+/**
+ * Per D1 binding: set only after the setup finished. Never store the in-flight Promise: a Workers isolate serves many
+ * requests, and awaiting a promise created by another request can throw "Cannot perform I/O on behalf of a different request".
+ * Two requests racing on a cold isolate each run the idempotent CREATE IF NOT EXISTS; that is cheap and safe.
+ */
+const tablesReady = new WeakSet<object>();
+const seedReady = new WeakSet<object>();
+
+const GOD_TABLES = ['god_login', 'god_meta', 'god_role_audit'];
+
+async function godTablesPresent(env: GodEnv): Promise<boolean> {
+  try {
+    const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('god_login','god_meta','god_role_audit')").all<{ name: string }>();
+    return GOD_TABLES.every((t) => results.some((r) => r.name === t));
+  } catch {
+    return false;
+  }
+}
 
 async function ensureTables(env: GodEnv): Promise<void> {
   const key = env.DB as object;
-  const hit = tablesReady.get(key);
-  if (hit) return hit;
-  const work = (async () => {
+  if (tablesReady.has(key)) return;
+  // One read tells a healthy database apart; the four CREATEs only run when something is missing.
+  if (!(await godTablesPresent(env))) {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_login (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS god_role_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, player_id TEXT NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, actor_id TEXT NOT NULL, via TEXT NOT NULL, reason TEXT NOT NULL)').run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS god_role_audit_at ON god_role_audit (at DESC, id DESC)').run();
-  })().catch((err: unknown) => {
-    tablesReady.delete(key);
-    throw err;
-  });
-  tablesReady.set(key, work);
-  return work;
+  }
+  tablesReady.add(key);
 }
 
 async function writeRoleAudit(env: GodEnv, row: { at: number; playerId: string; from: Role; to: Role; actorId: string; via: string; reason: string }): Promise<void> {
@@ -198,24 +215,22 @@ async function ensureSeedSuperGodOnce(env: GodEnv): Promise<void> {
 
 async function ensureSeedSuperGod(env: GodEnv): Promise<void> {
   const key = env.DB as object;
-  const hit = seedReady.get(key);
-  if (hit) return hit;
-  const work = ensureSeedSuperGodOnce(env).catch((err: unknown) => {
-    seedReady.delete(key);
-    throw err;
-  });
-  seedReady.set(key, work);
-  return work;
+  if (seedReady.has(key)) return;
+  await ensureSeedSuperGodOnce(env);
+  seedReady.add(key);
 }
 
 async function login(req: Request, env: GodEnv): Promise<Response> {
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (!secret) return fail(503, 'not-configured');
   await ensureTables(env);
-  await ensureSeedSuperGod(env);
   const ip = clientKey(req);
   const now = Date.now();
-  const row = await env.DB.prepare('SELECT fails, locked_until FROM god_login WHERE ip=?').bind(ip).first<{ fails: number; locked_until: number }>();
+  // Independent reads, so one D1 round trip of waiting instead of two.
+  const [, row] = await Promise.all([
+    ensureSeedSuperGod(env),
+    env.DB.prepare('SELECT fails, locked_until FROM god_login WHERE ip=?').bind(ip).first<{ fails: number; locked_until: number }>(),
+  ]);
   if (row && row.locked_until > now) return json({ ok: false, error: 'locked', retryAfterSec: Math.ceil((row.locked_until - now) / 1000) }, 429);
   let password = '';
   try { password = String(((await req.json()) as { password?: unknown }).password ?? ''); } catch { /* empty */ }
@@ -231,9 +246,10 @@ async function login(req: Request, env: GodEnv): Promise<Response> {
       .bind(ip, fails, lockedUntil, now).run();
     return json({ ok: false, error: lockedUntil ? 'locked' : 'bad-password', attemptsLeft: Math.max(0, MAX_FAILS - fails) }, lockedUntil ? 429 : 401);
   }
-  await env.DB.prepare('DELETE FROM god_login WHERE ip=?').bind(ip).run();
+  if (row) await env.DB.prepare('DELETE FROM god_login WHERE ip=?').bind(ip).run();
   const exp = String(now + SESSION_MS);
-  return json({ ok: true, expiresAt: Number(exp) }, 200, { 'set-cookie': cookie(`${exp}.${await hmac(secret, exp)}`, SESSION_MS / 1000, env) });
+  // role + actions ride along so the client can show the GOD float at once, without waiting for a second round trip.
+  return json({ ok: true, expiresAt: Number(exp), role: PASSWORD_PRINCIPAL.role, via: PASSWORD_PRINCIPAL.via, actions: actionsFromPolicies(PASSWORD_PRINCIPAL, []) }, 200, { 'set-cookie': cookie(`${exp}.${await hmac(secret, exp)}`, SESSION_MS / 1000, env) });
 }
 
 const safeJson = (s: unknown) => { try { return JSON.parse(String(s ?? 'null')); } catch { return null; } };
@@ -463,6 +479,9 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
       const fromToken = await principalFromBearer(req, env);
       if (fromToken) return meResponse(env, fromToken);
     }
+    // Password session cookie alone: answer without touching D1 (this is the call right after a God login).
+    const pw = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
+    if (pw && (await sessionOk(req, pw, env))) return meResponse(env, PASSWORD_PRINCIPAL);
   }
   const secret = await readWorkerSecret(env, 'GOD_ADMIN_PASSWORD');
   if (!secret) return fail(503, 'not-configured');

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { loginGod } from './login';
+  import type { GodAccess } from './accessParse';
 
   let {
     mode = 'login',
@@ -9,7 +10,7 @@
     onClose,
   }: {
     mode?: 'login' | 'offline';
-    onSuccess: () => void;
+    onSuccess: (access?: GodAccess) => void;
     onClose: () => void;
   } = $props();
 
@@ -37,7 +38,7 @@
     if (result.ok) {
       if (closed) return;
       closed = true;
-      onSuccess();
+      onSuccess(result.access);
       if (history.state && history.state[MARK]) history.back();
       return;
     }

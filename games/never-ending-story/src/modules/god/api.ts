@@ -19,13 +19,14 @@ export function hasPlayerSession(): boolean {
   return Boolean(playerAuthHeaders().authorization);
 }
 
-export type GodRequestInit = RequestInit & { cookieOnly?: boolean };
+/** cookieOnly: omit the player bearer. bearerOnly: send it even after a password login (fallback when the cookie route fails). */
+export type GodRequestInit = RequestInit & { cookieOnly?: boolean; bearerOnly?: boolean };
 
 export async function god<T = Record<string, unknown>>(path: string, init: GodRequestInit = {}): Promise<T> {
-  const { cookieOnly = false, ...rest } = init;
+  const { cookieOnly = false, bearerOnly = false, ...rest } = init;
   let res: Response;
   try {
-    const headers = godRequestHeaders(playerAuthHeaders(), cookieOnly || usingPasswordSession(), rest.headers);
+    const headers = godRequestHeaders(playerAuthHeaders(), !bearerOnly && (cookieOnly || usingPasswordSession()), rest.headers);
     res = await fetch(apiUrl() + path, { ...rest, credentials: 'same-origin', headers });
   } catch {
     throw new ApiError(0, 'network');

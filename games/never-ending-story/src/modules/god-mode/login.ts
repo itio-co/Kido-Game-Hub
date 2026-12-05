@@ -9,7 +9,7 @@ export { classifyGodLoginError } from './loginResult';
  * The server sets the existing HttpOnly session cookie.
  */
 export async function loginGod(password: string): Promise<GodLoginResult> {
-  const result = await settleLogin(() => god('login', { method: 'POST', body: JSON.stringify({ password }) }).then(() => undefined));
+  const result = await settleLogin(() => god('login', { method: 'POST', body: JSON.stringify({ password }) }));
   if (result.ok) preferPasswordSession(true);
   return result;
 }

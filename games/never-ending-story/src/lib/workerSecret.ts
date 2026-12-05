@@ -19,8 +19,8 @@ export type WorkerSecretEnv = {
   GOOGLE_BOOKS_API_KEY_STORE?: SecretStoreBinding;
 };
 
-/** One Secrets Store read per isolate per binding; the value is never logged. */
-const storeMemo = new WeakMap<object, Promise<string | undefined>>();
+/** One Secrets Store read per isolate per binding; the value is never logged. Holds the resolved value only: sharing a pending Promise across requests can fail in Workers. */
+const storeMemo = new WeakMap<object, string>();
 
 export async function readWorkerSecret(env: WorkerSecretEnv, name: WorkerSecretName): Promise<string | undefined> {
   const direct = env[name];
@@ -29,9 +29,10 @@ export async function readWorkerSecret(env: WorkerSecretEnv, name: WorkerSecretN
   if (store && typeof store.get === 'function') {
     const hit = storeMemo.get(store);
     if (hit) return hit;
-    const work = Promise.resolve(store.get()).then((value) => (typeof value === 'string' && value.length > 0 ? value : undefined));
-    storeMemo.set(store, work);
-    return work;
+    const value = await store.get();
+    if (typeof value !== 'string' || value.length === 0) return undefined;
+    storeMemo.set(store, value);
+    return value;
   }
   return undefined;
 }
