@@ -1,6 +1,7 @@
-// Connecting Star lab (GDP-0002): GOD opens it from the GOD float Lab menu and clears one constellation;
+// Connecting Star lab (GDP-0002, one-stroke rule): GOD opens it from the GOD float Lab menu and clears one constellation in one
+// stroke (drag across stars, taps, undo, start over; a reused line and a line from a star that is not the end star are refused);
 // the first clear grants first-clear:connecting-star and shows the shared achievement page. /api is mocked.
-// 412x915 (touch) and 1280x800. Not in `npm test` (needs a browser and a static or Vite server):
+// 412x915 (real touch events through CDP) and 1280x800 (mouse). Not in `npm test` (needs a browser and a static or Vite server):
 //   BASE=http://127.0.0.1:4391/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-connecting-star node tests/connectingStar.e2e.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -23,13 +24,32 @@ const seed = JSON.stringify({
   },
 });
 
+/** An Euler path through the edges (start at an odd star if there is one), as star indices. */
+function eulerTrail(edges) {
+  const deg = new Map();
+  for (const [a, b] of edges) { deg.set(a, (deg.get(a) ?? 0) + 1); deg.set(b, (deg.get(b) ?? 0) + 1); }
+  const odd = [...deg].filter(([, n]) => n % 2).map(([v]) => v);
+  const go = (at, left) => {
+    if (!left.length) return [at];
+    for (let i = 0; i < left.length; i++) {
+      const [a, b] = left[i];
+      if (a !== at && b !== at) continue;
+      const rest = go(a === at ? b : a, left.filter((_, j) => j !== i));
+      if (rest) return [at, ...rest];
+    }
+    return null;
+  };
+  for (const v of [...odd, ...deg.keys()]) { const t = go(v, edges); if (t) return t; }
+  throw new Error('no Euler path');
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 
 async function run(name, width, height, mobile) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', locale: 'th-TH' });
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => { errors.push(String(e)); if (process.env.DEBUG) console.error(String(e)); });
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
@@ -70,6 +90,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="cs-puzzle"]').inputValue(), 'house', 'lab opens on the easy house');
+  assert.match(await page.locator('[data-testid="cs-rule"]').innerText(), /เส้นเดียวต่อเนื่อง.*ครั้งเดียว/, 'intro explains the one-stroke rule');
   await shot('intro');
   await page.locator('[data-testid="cs-accept"]').click();
   await page.locator('[data-testid="cs-lie"]').waitFor();
@@ -88,36 +109,84 @@ async function run(name, width, height, mobile) {
   await shot('play-empty');
 
   const center = async (i) => { const b = await page.locator(`[data-star="${i}"] .dot`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  // 1) drag one line with the mouse
-  const [a, b] = P.edges[0];
-  const pa = await center(a); const pb = await center(b);
-  await page.mouse.move(pa[0], pa[1]); await page.mouse.down();
-  await page.mouse.move((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, { steps: 4 });
-  await page.mouse.move(pb[0] + 3, pb[1] - 2, { steps: 4 });
-  await page.mouse.up();
-  await page.locator('[data-testid="cs-line"]').first().waitFor();
-  assert.equal(await page.locator('[data-testid="cs-line"]').count(), 1, 'drag draws a line');
-  // 2) check too early: missing count
-  await page.locator('[data-testid="cs-check"]').click();
-  assert.match(await page.locator('[data-testid="cs-msg"]').innerText(), new RegExp(`ยังขาดอีก ${P.edges.length - 1} เส้น`));
-  // 3) one hint: draws... step 1 only blinks a star
+  const cdp = mobile ? await ctx.newCDPSession(page) : null;
+  /** Drag through the given star indices in one press: real touch on the phone run, mouse on desktop. */
+  const drag = async (stars) => {
+    const pts = [];
+    for (const i of stars) pts.push(await center(i));
+    const path = [pts[0]];
+    for (let k = 1; k < pts.length; k++) for (let j = 1; j <= 8; j++) path.push([pts[k - 1][0] + ((pts[k][0] - pts[k - 1][0]) * j) / 8, pts[k - 1][1] + ((pts[k][1] - pts[k - 1][1]) * j) / 8]);
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: path[0][0], y: path[0][1] }] });
+      for (const [x, y] of path.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await page.mouse.move(path[0][0], path[0][1]);
+      await page.mouse.down();
+      for (const [x, y] of path.slice(1)) await page.mouse.move(x, y);
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(120);
+  };
+  const tap = async (i) => { const l = page.locator(`[data-star="${i}"] .dot`); await (mobile ? l.tap() : l.click()); await page.waitForTimeout(120); };
+  const lineKeys = () => page.locator('[data-testid="cs-line"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-line')));
+  const endStar = () => page.locator('.star.picked').evaluateAll((els) => els.map((e) => e.getAttribute('data-star')));
+  const msgText = () => page.locator('[data-testid="cs-msg"]').innerText();
+
+  // house: edges 0-1 0-2 1-2 1-3 2-4 3-4, odd stars 1 and 2 -> a one-stroke path starts at 1 or 2
+  assert.match(await msgText(), /เส้นเดียว/, 'help line explains the one-stroke rule');
+  // 0) hint 1 blinks a valid start star (an odd one)
   await page.locator('[data-testid="cs-hint"]').click();
   assert.equal(await page.locator('.star.blink').count(), 1, 'hint 1 blinks a start star');
+  const blinkStar = Number(await page.locator('.star.blink').getAttribute('data-star'));
+  assert.ok([1, 2].includes(blinkStar), `hint 1 start is an odd star, got ${blinkStar}`);
   assert.match(await page.locator('[data-testid="cs-hint"]').innerText(), /\(2\)/);
   await shot('hint-blink');
-  // 4) a wrong line to a decoy, removed by tapping it
+  // 1) start at the blinking star 1 and drag to star 0 in one press
+  await drag([1, 0]);
+  assert.deepEqual(await lineKeys(), ['0-1'], 'drag draws a line');
+  assert.deepEqual(await endStar(), ['0'], 'the end star is lit');
+  assert.equal(await page.locator('.star.blink').count(), 0, 'blink stops once drawing starts');
+  await shot('first-line');
+  // 2) lifting the finger did not fail anything: the same line again is refused (shake + message), nothing drawn
+  await drag([0, 1]);
+  assert.match(await msgText(), /ลากไปแล้ว/, 'reused line: message');
+  assert.equal(await page.locator('.lines line.flash').count(), 1, 'reused line: the line flashes');
+  assert.deepEqual(await lineKeys(), ['0-1'], 'reused line draws nothing');
+  await shot('refused-reuse');
+  // tapping a star that would repeat the line is refused too
+  await tap(1);
+  assert.deepEqual(await lineKeys(), ['0-1'], 'tap on a repeat draws nothing');
+  // 3) a line that starts from a star that is not the end star is refused
+  await drag([3, 4]);
+  assert.match(await msgText(), /เริ่มจากดาวที่เรืองอยู่/, 'line from a non-end star: message');
+  assert.deepEqual(await lineKeys(), ['0-1'], 'line from a non-end star draws nothing');
+  assert.deepEqual(await endStar(), ['0'], 'end star unchanged');
+  await shot('refused-not-end');
+  // 4) too early: missing count
+  await page.locator('[data-testid="cs-check"]').click();
+  assert.match(await msgText(), new RegExp(`ยังขาดอีก ${P.edges.length - 1} เส้น`));
+  // 5) start over clears the stroke; any star starts again
+  await page.locator('[data-testid="cs-restart"]').click();
+  assert.deepEqual(await lineKeys(), [], 'start over clears the lines');
+  assert.deepEqual(await endStar(), [], 'start over clears the end star');
+  await tap(1);
+  assert.deepEqual(await endStar(), ['1'], 'a tap starts the stroke at any star');
+  // 6) tap star to star: 1-0, 0-2, 2-1
+  await tap(0); await tap(2); await tap(1);
+  assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2']);
+  // 7) a wrong line onto a decoy, then undo moves the end back
   const decoy = P.stars.length;
-  await page.locator(`[data-star="${P.edges[1][0]}"] .dot`).click();
-  await page.locator(`[data-star="${decoy}"] .dot`).click();
-  assert.equal(await page.locator('[data-testid="cs-line"]').count(), 2);
+  await tap(decoy);
+  assert.equal((await lineKeys()).length, 4);
+  assert.deepEqual(await endStar(), [String(decoy)]);
   await page.locator('[data-testid="cs-undo"]').click();
-  assert.equal(await page.locator('[data-testid="cs-line"]').count(), 1, 'undo removes the last line');
-  // 5) tap-tap the rest
-  for (const [x, y] of P.edges.slice(1)) {
-    await page.locator(`[data-star="${x}"] .dot`).click();
-    await page.locator(`[data-star="${y}"] .dot`).click();
-  }
-  assert.equal(await page.locator('[data-testid="cs-line"]').count(), P.edges.length);
+  assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2'], 'undo removes the last line');
+  assert.deepEqual(await endStar(), ['1'], 'undo moves the end back');
+  // 8) one continuous drag across stars: 1 -> 3 -> 4 -> 2
+  await drag([1, 3, 4, 2]);
+  assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2', '1-3', '3-4', '2-4'], 'one drag draws several lines');
+  await noOverflow('play');
   await shot('play-done');
   await page.locator('[data-testid="cs-check"]').click();
 
@@ -139,11 +208,12 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="cs-stage"][data-phase="play"][data-puzzle="fish"]').waitFor({ timeout: 5000 });
   await shot('next-fish');
 
-  // Second clear (fish, no hints) does not show the page again
-  for (const [x, y] of PUZZLES.fish.edges) {
-    await page.locator(`[data-star="${x}"] .dot`).click();
-    await page.locator(`[data-star="${y}"] .dot`).click();
-  }
+  // Second clear (fish, no hints, 0 odd stars so any star starts) in one stroke by taps; no first-clear page again
+  const trail = eulerTrail(PUZZLES.fish.edges);
+  assert.equal(trail.length, PUZZLES.fish.edges.length + 1);
+  await tap(trail[0]);
+  for (const s2 of trail.slice(1)) await tap(s2);
+  assert.equal((await lineKeys()).length, PUZZLES.fish.edges.length, 'every fish line drawn once');
   await page.locator('[data-testid="cs-check"]').click();
   await page.locator('[data-testid="cs-reveal"]').waitFor();
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 3);
@@ -151,7 +221,7 @@ async function run(name, width, height, mobile) {
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, drag + tap lines, check, hint, undo, win, first clear once`);
+  console.log(`ok ${name}: lab entry, one stroke by drag + taps, reused line and non-end start refused, undo, start over, hint, check, win, first clear once`);
   await ctx.close();
 }
 

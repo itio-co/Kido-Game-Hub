@@ -1,5 +1,7 @@
 /**
  * Connecting Star (GDP-0002): theme-agnostic puzzle logic. No DOM, no event names, no case data.
+ * One-stroke rule (0.2.0): the player draws the whole figure as one continuous path, every line once.
+ * A stroke is the list of star indices visited in order; the lines are the pairs of neighbours.
  * Board space is a 1000x1000 square; the view scales it to whatever box it gets.
  * A theme (themes.json) picks the puzzles, difficulty rules, copy and an optional fixed reveal.
  */
@@ -23,7 +25,7 @@ export type DifficultyRule = {
   snapPx: number;
   /** Extra background stars that are not part of the figure. */
   decoys: number;
-  /** true: lines that are not in the answer must be removed before the check passes. */
+  /** true: lines that are not in the answer must be undone before the check passes. */
   blockExtra: boolean;
   guide: Guide;
 };
@@ -126,21 +128,85 @@ export function nearestStar(board: Board, p: Point, radius: number): number | nu
 /** CSS px snap radius to board units for a board drawn `boardPx` wide. A finger never gets less than a 10px reach. */
 export const snapUnits = (snapPx: number, boardPx: number): number => (Math.max(10, snapPx) * BOARD) / Math.max(1, boardPx);
 
-/** Add a line a-b. Same star, an unknown star or a line that is already there changes nothing. */
-export function addLine(lines: readonly string[], a: number, b: number, starCount: number): string[] {
-  if (a === b || a < 0 || b < 0 || a >= starCount || b >= starCount) return [...lines];
-  const k = edgeKey(a, b);
-  return lines.includes(k) ? [...lines] : [...lines, k];
+/** What the player has drawn so far: star indices in drawing order. [] = nothing yet, [a] = started at a, no line yet. */
+export type Stroke = readonly number[];
+/** The lines of a stroke, in drawing order, as order-free edge keys. */
+export const strokeLines = (stroke: Stroke): string[] => stroke.slice(1).map((s, i) => edgeKey(stroke[i], s));
+
+export type StrokeMove =
+  | { ok: true; stroke: number[] }
+  | { ok: false; reason: 'same' | 'unknown' | 'reuse' | 'notEnd' };
+
+/**
+ * Draw one line from `from` to `to` (one-stroke rule). An empty stroke may start at any star; after that `from`
+ * must be the end star (`notEnd`), the line must not already be drawn (`reuse`), and it needs two different known stars.
+ */
+export function drawLine(stroke: Stroke, from: number, to: number, starCount: number): StrokeMove {
+  const known = (n: number) => Number.isInteger(n) && n >= 0 && n < starCount;
+  if (!known(from) || !known(to)) return { ok: false, reason: 'unknown' };
+  if (from === to) return { ok: false, reason: 'same' };
+  if (stroke.length && stroke[stroke.length - 1] !== from) return { ok: false, reason: 'notEnd' };
+  if (stroke.length && strokeLines(stroke).includes(edgeKey(from, to))) return { ok: false, reason: 'reuse' };
+  return { ok: true, stroke: stroke.length ? [...stroke, to] : [from, to] };
 }
-export const removeLine = (lines: readonly string[], key: string): string[] => lines.filter((k) => k !== key);
-export const undoLine = (lines: readonly string[]): string[] => lines.slice(0, -1);
+/** Begin a stroke at `star` (any star). Does nothing once a stroke exists or for an unknown star. */
+export const startStroke = (stroke: Stroke, star: number, starCount: number): number[] =>
+  stroke.length || !Number.isInteger(star) || star < 0 || star >= starCount ? [...stroke] : [star];
+/** Undo: drop the last star, so the end moves back one line (a lone start star is dropped too). */
+export const undoStroke = (stroke: Stroke): number[] => stroke.slice(0, -1);
+
+/** Stars with an odd number of lines. A figure can be drawn in one stroke only with 0 or 2 of them (and connected). */
+export function oddVertices(edges: readonly Edge[]): number[] {
+  const deg = new Map<number, number>();
+  for (const [a, b] of edges) { deg.set(a, (deg.get(a) ?? 0) + 1); deg.set(b, (deg.get(b) ?? 0) + 1); }
+  return [...deg].filter(([, n]) => n % 2 === 1).map(([v]) => v).sort((a, b) => a - b);
+}
+/** All lines in one piece. */
+export function isConnected(edges: readonly Edge[]): boolean {
+  if (!edges.length) return true;
+  const seen = new Set<number>([edges[0][0]]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [a, b] of edges) if (seen.has(a) !== seen.has(b)) { seen.add(a); seen.add(b); grew = true; }
+  }
+  return edges.every(([a, b]) => seen.has(a) && seen.has(b));
+}
+/** Euler path rule: one piece, 0 or 2 odd stars. */
+export const hasEulerPath = (edges: readonly Edge[]): boolean => isConnected(edges) && oddVertices(edges).length <= 2;
+
+/**
+ * A path through every edge not in `used`, each once, starting at `start` (null = any valid start, odd stars first).
+ * Returns the stars in order (first = start), or null. Figures are tiny, so a plain search is enough.
+ */
+export function eulerTrail(edges: readonly Edge[], start: number | null, used: readonly string[] = []): number[] | null {
+  const left = edges.map(([a, b]) => ({ a, b, k: edgeKey(a, b) })).filter((e) => !used.includes(e.k));
+  const search = (at: number, pool: typeof left): number[] | null => {
+    if (!pool.length) return [at];
+    for (let i = 0; i < pool.length; i++) {
+      const e = pool[i];
+      if (e.a !== at && e.b !== at) continue;
+      const rest = search(e.a === at ? e.b : e.a, pool.filter((_, j) => j !== i));
+      if (rest) return [at, ...rest];
+    }
+    return null;
+  };
+  if (!left.length) return start === null ? null : [start];
+  if (start !== null) return search(start, left);
+  const odd = oddVertices(left.map((e) => [e.a, e.b] as Edge));
+  const verts = [...new Set(left.flatMap((e) => [e.a, e.b]))].sort((a, b) => a - b);
+  for (const v of [...odd, ...verts.filter((x) => !odd.includes(x))]) {
+    const trail = search(v, left);
+    if (trail) return trail;
+  }
+  return null;
+}
 
 export type Check =
   | { status: 'solved'; extra: number }
   | { status: 'missing'; missing: number; extra: number }
   | { status: 'extra'; extra: number };
 
-/** Order-free check (GDP §6): every answer edge present; extra lines block only when the rule says so. */
+/** Check (GDP §6): every answer edge drawn; extra lines block only when the rule says so. One stroke already means each line once. */
 export function checkLines(board: Board, lines: readonly string[], rule: Pick<DifficultyRule, 'blockExtra'>): Check {
   const answer = new Set(board.edges.map(([a, b]) => edgeKey(a, b)));
   const have = new Set(lines);
@@ -152,22 +218,38 @@ export function checkLines(board: Board, lines: readonly string[], rule: Pick<Di
 }
 
 export type Hint =
-  | { step: 1; star: number }
-  | { step: 2; edge: string }
+  /** Blink `star`: where to start, or the end star to go on from. `undo`: the stroke so far cannot be finished, go back to `star`. */
+  | { step: 1; star: number; undo: boolean }
+  /** Show the next correct line `from`→`to` (`edge` key). `undo` as above: `from` is where the stroke is still right. */
+  | { step: 2; from: number; to: number; edge: string; undo: boolean }
   | { step: 3; outline: true }
   | null;
 
+/** Length (in stars) of the longest part of the stroke that is still right: only answer lines, and the rest can still be drawn in one path. */
+export function onTrackLength(board: Board, stroke: Stroke): number {
+  const answer = new Set(board.edges.map(([a, b]) => edgeKey(a, b)));
+  for (let k = stroke.length; k > 0; k--) {
+    const part = stroke.slice(0, k);
+    const lines = strokeLines(part);
+    if (lines.every((l) => answer.has(l)) && eulerTrail(board.edges, part[k - 1], lines)) return k;
+  }
+  return 0;
+}
+
 /**
- * Hint step n (1-based, GDP §7): 1 blinks the start star of a missing line, 2 draws one correct line,
- * 3 shows the whole figure faintly. null when nothing is missing (steps 1-2) or n is out of range.
+ * Hint step n (1-based, GDP §7, one-stroke): 1 blinks a valid start star (an odd star when there is one) or the end star to go on from,
+ * 2 shows the next correct line from there, 3 shows the whole figure faintly. null when the figure is already complete (steps 1-2) or n is out of range.
  */
-export function hintFor(board: Board, lines: readonly string[], step: number): Hint {
-  const missing = board.edges.map(([a, b]) => ({ a, b, k: edgeKey(a, b) })).filter((e) => !lines.includes(e.k));
+export function hintFor(board: Board, stroke: Stroke, step: number): Hint {
   if (step === 3) return { step: 3, outline: true };
-  if (!missing.length) return null;
-  if (step === 1) return { step: 1, star: missing[0].a };
-  if (step === 2) return { step: 2, edge: missing[0].k };
-  return null;
+  if (step !== 1 && step !== 2) return null;
+  const keep = onTrackLength(board, stroke);
+  const part = stroke.slice(0, keep);
+  const trail = eulerTrail(board.edges, keep ? part[keep - 1] : null, strokeLines(part));
+  if (!trail || trail.length < 2) return null;
+  const undo = keep < stroke.length;
+  if (step === 1) return { step: 1, star: trail[0], undo };
+  return { step: 2, from: trail[0], to: trail[1], edge: edgeKey(trail[0], trail[1]), undo };
 }
 
 /** Stars from hints, as in the other minigames (minigame-core starsFromHints): 0 → 3, 1 → 2, 2+ → 1. */
@@ -190,7 +272,7 @@ export function starResult(themeId: string, theme: StarTheme, run: { puzzle: str
 
 const MIN_STAR_GAP = 110;
 const MIN_STAR_FROM_LINE = 60;
-/** Problems with a puzzle (empty = valid): bounds, star spacing, edge refs, stars lying on other lines, connected figure. */
+/** Problems with a puzzle (empty = valid): bounds, star spacing, edge refs, stars lying on other lines, every star used, one-stroke (Euler path) rule. */
 export function puzzleErrors(id: string, p: Puzzle): string[] {
   const e: string[] = [];
   if (!Array.isArray(p.stars) || p.stars.length < 3) return [`${id}: needs 3+ stars`];
@@ -206,9 +288,13 @@ export function puzzleErrors(id: string, p: Puzzle): string[] {
     keys.add(k);
     p.stars.forEach((s, i) => { if (i !== a && i !== b && segmentDistance(s, p.stars[a], p.stars[b]) < MIN_STAR_FROM_LINE) e.push(`${id}: star ${i} sits on line ${k}`); });
   }
-  // every star belongs to at least one line (a figure may be two pieces, e.g. boat hull + sail)
+  // every star belongs to at least one line
   const used = new Set(p.edges.flat());
   p.stars.forEach((_, i) => { if (!used.has(i)) e.push(`${id}: star ${i} has no line`); });
+  // one-stroke rule: the whole figure must be drawable as one path with every line once (one piece, 0 or 2 odd stars)
+  if (!isConnected(p.edges)) e.push(`${id}: figure is in more than one piece (no one-stroke path)`);
+  const odd = oddVertices(p.edges);
+  if (odd.length > 2) e.push(`${id}: ${odd.length} stars with an odd number of lines (needs 0 or 2 for a one-stroke path)`);
   return e;
 }
 

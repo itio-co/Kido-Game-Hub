@@ -4,7 +4,7 @@
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
   import {
-    BOARD, DIFFICULTIES, GAME_ID, addLine, buildBoard, checkLines, edgeKey, hintFor, nearestStar, removeLine, segmentDistance, snapUnits, starResult, undoLine,
+    BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
   } from './puzzle';
   import { puzzleById, starTheme } from './themes';
@@ -24,25 +24,36 @@
   const rule = $derived(theme.rules[difficulty]);
   const board = $derived(buildBoard(puzzleId || theme.puzzles[0], puzzleById(puzzleId || theme.puzzles[0]), rule.decoys, theme.seed));
 
-  let lines = $state<string[]>([]);
-  let from = $state<number | null>(null);
+  /** One stroke: the stars visited in order. `lines` are its lines, `tip` the end star the next line starts from. */
+  let stroke = $state<number[]>([]);
+  const lines = $derived(strokeLines(stroke));
+  const tip = $derived(stroke.length ? stroke[stroke.length - 1] : null);
   let pointer = $state<Point | null>(null);
-  let dragging = false;
+  /** Finger or mouse is down. `live`: it started on the end star (or began the stroke), so crossing stars draws lines. */
+  let drag = $state<{ origin: number; live: boolean } | null>(null);
+  /** Star whose line was just refused; ignored until the pointer leaves every star so a hover does not nag. */
+  let refused: number | null = null;
   let hints = $state(0);
   let blink = $state<number | null>(null);
+  let guide = $state<[number, number] | null>(null);
   let outline = $state(false);
   let msg = $state('');
+  let flashLine = $state<string | null>(null);
+  let flashStar = $state<number | null>(null);
   let startedAt = 0;
   let result = $state<StarResult | null>(null);
   let svg = $state<SVGSVGElement | undefined>(undefined);
   let timer = 0;
+  let flashTimer = 0;
 
   const showOutline = $derived(outline || rule.guide === 'outline');
   const title = $derived(rule.guide === 'none' && phase !== 'reveal' ? t('connectingStar.mystery') : nameOf(board.puzzle));
-  const ends = (k: string) => k.split('-').map(Number) as [number, number];
 
+  const ends = (k: string) => k.split('-').map(Number) as [number, number];
+  function clearAids(): void { blink = null; guide = null; }
   function start(): void {
-    lines = []; from = null; pointer = null; hints = 0; blink = null; outline = false; msg = ''; result = null;
+    stroke = []; drag = null; refused = null; pointer = null; hints = 0; outline = false; msg = ''; result = null; flashLine = null; flashStar = null;
+    clearAids();
     phase = 'lie';
     window.clearTimeout(timer);
     timer = window.setTimeout(play, 900);
@@ -60,50 +71,76 @@
     if (!box.width) return null;
     return { p: [((e.clientX - box.left) / box.width) * BOARD, ((e.clientY - box.top) / box.height) * BOARD], r: snapUnits(rule.snapPx, box.width) };
   }
-  function link(a: number, b: number): void {
-    const next = addLine(lines, a, b, board.stars.length);
-    if (next.length !== lines.length) { lines = next; msg = ''; if (blink === a || blink === b) blink = null; }
+
+  /** Gentle "no": a short message, a flash on the line or star in question and a small shake of the sky. Nothing is drawn. */
+  function refuse(text: string, line: string | null, star: number | null): void {
+    msg = text; flashLine = line; flashStar = star;
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      svg?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'ease-out' });
+    }
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => { flashLine = null; flashStar = null; }, 700);
   }
+  /** Try one line from `from` to `to` under the one-stroke rule. */
+  function draw(from: number, to: number): boolean {
+    const move = drawLine(stroke, from, to, board.stars.length);
+    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; clearAids(); return true; }
+    if (move.reason === 'reuse') { refused = to; refuse(t('connectingStar.msg.reuse'), edgeKey(from, to), null); }
+    else if (move.reason === 'notEnd') { refused = to; refuse(t('connectingStar.msg.notEnd'), null, tip); }
+    return false;
+  }
+
   function down(e: PointerEvent): void {
     const hit = at(e);
-    if (!hit) return;
-    const star = nearestStar(board, hit.p, hit.r);
-    if (star === null) {
-      // tap on a line removes it (GDP §5)
-      const tap = Math.max(hit.r, 24);
-      const k = lines.find((key) => { const [a, b] = ends(key); return segmentDistance(hit.p, [board.stars[a].x, board.stars[a].y], [board.stars[b].x, board.stars[b].y]) <= tap; });
-      if (k) { lines = removeLine(lines, k); msg = ''; }
-      from = null;
-      return;
-    }
-    if (from !== null && from !== star) { link(from, star); from = null; return; }
-    from = star;
-    dragging = true;
+    const star = hit ? nearestStar(board, hit.p, hit.r) : null;
+    if (!hit || star === null) return;
+    if (!stroke.length) { stroke = startStroke(stroke, star, board.stars.length); msg = ''; clearAids(); }
+    drag = { origin: star, live: star === tip };
+    refused = null;
     pointer = hit.p;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   }
   function move(e: PointerEvent): void {
-    if (!dragging) return;
+    if (!drag) return;
     const hit = at(e);
-    if (hit) pointer = hit.p;
+    if (!hit) return;
+    pointer = hit.p;
+    // crossing a star while dragging: a little tighter than the release radius so passing by does not draw a line
+    const star = nearestStar(board, hit.p, hit.r * 0.6);
+    if (star === null) { refused = null; return; }
+    if (star === refused || star === drag.origin && !drag.live) return;
+    if (drag.live) { if (star !== tip && draw(tip!, star)) drag.origin = star; return; }
+    // the drag began on a star that is not the end star: a line must start at the end star
+    refused = star;
+    refuse(t('connectingStar.msg.notEnd'), null, tip);
+    drag = null; pointer = null;
   }
   function up(e: PointerEvent): void {
-    if (!dragging) return;
-    dragging = false;
+    if (!drag) return;
+    const was = drag;
+    drag = null;
     pointer = null;
     const hit = at(e);
     const target = hit ? nearestStar(board, hit.p, hit.r) : null;
-    if (from !== null && target !== null && target !== from) { link(from, target); from = null; }
-    else if (target !== from) from = null; // released on empty sky: cancel; released on the same star: it was a tap, keep it picked
+    if (target === null || target === refused) return;
+    // lifting is fine: the stroke stays, the end star stays lit, the next line goes on from it
+    if (was.live) { if (target !== tip) draw(tip!, target); return; }
+    // a tap on a star that is not the end star goes on from the end star
+    if (target === was.origin) draw(tip!, target);
   }
+  function cancel(): void { drag = null; pointer = null; }
+
+  function undo(): void { stroke = undoStroke(stroke); msg = ''; clearAids(); flashLine = null; flashStar = null; }
+  function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; }
 
   function hint(): void {
     if (hints >= theme.maxHints) return;
-    const h = hintFor(board, lines, hints + 1);
-    if (!h) return; // nothing missing: no hint spent
+    const h = hintFor(board, stroke, hints + 1);
+    if (!h) return; // already complete: no hint spent
     hints += 1;
-    if (h.step === 1) { blink = h.star; msg = t('connectingStar.msg.hint1'); }
-    else if (h.step === 2) { const [a, b] = ends(h.edge); link(a, b); msg = t('connectingStar.msg.hint2'); }
+    clearAids();
+    if (h.step === 1) { blink = h.star; msg = t(h.undo ? 'connectingStar.msg.hintBack' : stroke.length ? 'connectingStar.msg.hint1Go' : 'connectingStar.msg.hint1'); }
+    else if (h.step === 2) { blink = h.from; guide = [h.from, h.to]; msg = t(h.undo ? 'connectingStar.msg.hintBack' : 'connectingStar.msg.hint2'); }
     else { outline = true; msg = t('connectingStar.msg.hint3'); }
   }
 
@@ -116,7 +153,7 @@
     // First-clear rule: a solved sky is the win. While the module is tagged isLab the clear is stored but no menu lists it.
     recordClear(GAME_ID, res.won);
     onResult?.(res);
-    from = null; blink = null;
+    drag = null; clearAids();
     phase = 'reveal';
   }
 
@@ -140,16 +177,17 @@
     start();
   }
 
-  onDestroy(() => window.clearTimeout(timer));
+  onDestroy(() => { window.clearTimeout(timer); window.clearTimeout(flashTimer); });
 </script>
 
-<div class="cs" data-testid="cs-stage" data-phase={phase} data-theme={themeId} data-puzzle={board.puzzle} data-difficulty={difficulty}>
+<div class="cs" data-gameplay="minigame" data-testid="cs-stage" data-phase={phase} data-theme={themeId} data-puzzle={board.puzzle} data-difficulty={difficulty}>
   {#if phase === 'intro'}
     <section class="card" data-testid="cs-intro">
       <div class="bubble">
         <p>{line('invite1')}</p>
         <p>{line('invite2')}</p>
       </div>
+      <p class="rule" data-testid="cs-rule">{t('connectingStar.rule')}</p>
       <div class="diffs" role="radiogroup" aria-label={t('connectingStar.diffLabel')}>
         {#each DIFFICULTIES as d (d)}
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`connectingStar.diff.${d}`)}</button>
@@ -187,7 +225,7 @@
         onpointerdown={phase === 'play' ? down : undefined}
         onpointermove={phase === 'play' ? move : undefined}
         onpointerup={phase === 'play' ? up : undefined}
-        onpointercancel={() => { dragging = false; pointer = null; }}
+        onpointercancel={cancel}
       >
         {#if showOutline || phase === 'reveal'}
           <g class="outline" class:win={phase === 'reveal'} data-testid="cs-outline">
@@ -200,15 +238,18 @@
           <g class="lines">
             {#each lines as k (k)}
               {@const [a, b] = ends(k)}
-              <line data-testid="cs-line" data-line={k} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
+              <line data-testid="cs-line" data-line={k} class:flash={flashLine === k} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
             {/each}
-            {#if from !== null && pointer}
-              <line class="drag" x1={board.stars[from].x} y1={board.stars[from].y} x2={pointer[0]} y2={pointer[1]} />
+            {#if guide}
+              <line class="guide" data-testid="cs-guide" x1={board.stars[guide[0]].x} y1={board.stars[guide[0]].y} x2={board.stars[guide[1]].x} y2={board.stars[guide[1]].y} />
+            {/if}
+            {#if tip !== null && pointer && drag?.live}
+              <line class="drag" x1={board.stars[tip].x} y1={board.stars[tip].y} x2={pointer[0]} y2={pointer[1]} />
             {/if}
           </g>
         {/if}
         {#each board.stars as s, i (i)}
-          <g class="star" class:picked={from === i} class:blink={blink === i} class:fig={phase === 'reveal' && s.figure} data-star={i} data-testid="cs-star">
+          <g class="star" class:picked={tip === i} class:bad={flashStar === i} class:blink={blink === i} class:fig={phase === 'reveal' && s.figure} data-star={i} data-testid="cs-star">
             <circle class="halo" cx={s.x} cy={s.y} r="30" />
             <circle class="dot" cx={s.x} cy={s.y} r="13" />
           </g>
@@ -218,7 +259,8 @@
     {#if phase === 'play'}
       <p class="msg" data-testid="cs-msg" aria-live="polite">{msg || t('connectingStar.help')}</p>
       <div class="row">
-        <button type="button" class="ghost" data-testid="cs-undo" disabled={!lines.length} onclick={() => { lines = undoLine(lines); msg = ''; }}>{t('connectingStar.undo')}</button>
+        <button type="button" class="ghost" data-testid="cs-undo" disabled={!stroke.length} onclick={undo}>{t('connectingStar.undo')}</button>
+        <button type="button" class="ghost" data-testid="cs-restart" disabled={!stroke.length} onclick={restart}>{t('connectingStar.restart')}</button>
         <button type="button" class="primary" data-testid="cs-check" disabled={!lines.length} onclick={check}>{t('connectingStar.check')}</button>
       </div>
     {:else if result}
@@ -263,6 +305,7 @@
   .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
+  .rule { margin: 0; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
   .diffs { display: flex; gap: 8px; }
   .diff { flex: 1; border-radius: var(--radius-pill, 999px); padding: 8px 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; min-height: 40px; }
   .diff.on { background: var(--accent); color: var(--accent-ink); }
@@ -283,9 +326,12 @@
   .outline.win line { stroke: var(--cstar-line, var(--accent)); stroke-width: 9; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 0 10px var(--cstar-glow, var(--accent))); }
   .lines line { stroke: var(--cstar-line, var(--accent)); stroke-width: 8; stroke-linecap: round; }
   .lines line.drag { stroke-dasharray: 16 14; opacity: 0.8; }
+  .lines line.flash { stroke: var(--danger, var(--accent)); stroke-width: 11; }
+  .lines line.guide { stroke: var(--cstar-glow, var(--accent)); stroke-dasharray: 8 14; opacity: 0.9; animation: blink 0.8s ease-in-out infinite; }
   .star .halo { fill: var(--cstar-glow, var(--accent)); opacity: 0; transition: opacity 0.15s; }
   .star .dot { fill: var(--cstar-dot, var(--text)); }
-  .star.picked .halo { opacity: 0.45; }
+  .star.picked .halo { opacity: 0.6; }
+  .star.bad .halo { fill: var(--danger, var(--accent)); opacity: 0.8; }
   .star.blink .halo { animation: blink 0.8s ease-in-out infinite; }
   .star.fig .dot { fill: var(--cstar-line, var(--accent)); }
   @keyframes blink { 0%, 100% { opacity: 0; } 50% { opacity: 0.7; } }
@@ -302,5 +348,5 @@
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo { animation: none; } .star.blink .halo { opacity: 0.6; } }
+  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo, .lines line.guide { animation: none; } .star.blink .halo { opacity: 0.6; } }
 </style>
