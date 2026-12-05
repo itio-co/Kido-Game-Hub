@@ -29,3 +29,23 @@
   <SessionBoard code={$sessionBoardScreen.code} sessionId={$sessionBoardScreen.sessionId} onReplay={onExit} onClose={onExit} />
 {/if}
 <RhythmGame pack={stirfryPack} {onExit} {onShare} {onRememberShare} />
+
+<style>
+  /* Show the pack kitchen photo. RhythmGame still paints an opaque surface wash. */
+  :global(.sf[data-pack='stirfry']) {
+    background-color: var(--surface);
+    background-image: var(--kitchen);
+    background-size: cover;
+    background-position: center;
+  }
+  :global(.sf[data-pack='stirfry'] .meters) {
+    background: var(--hud);
+    border-radius: 12px;
+    padding: 8px 10px 10px;
+  }
+  :global(.sf[data-pack='stirfry'] .prompt) {
+    background: var(--hud);
+    border-radius: 12px;
+    padding: 6px 12px;
+  }
+</style>
