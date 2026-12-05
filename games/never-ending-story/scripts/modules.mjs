@@ -14,9 +14,19 @@ const walk = (dir) => fs.existsSync(dir)
   ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]))
   : [];
 
+/**
+ * Hub games that are Lab games but whose module.json is left alone (no version bump, so their leaderboards keep their keys).
+ * Their `tags.isLab` comes from core (src/lib/coreLabGames.json) and is merged into the manifest here.
+ */
+export const CORE_LAB_GAMES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/lib/coreLabGames.json'), 'utf8'));
+
 export function readManifests() {
   return fs.readdirSync(MODULES).filter((d) => fs.existsSync(path.join(MODULES, d, 'module.json')))
-    .map((d) => ({ dir: path.join(MODULES, d), ...JSON.parse(fs.readFileSync(path.join(MODULES, d, 'module.json'), 'utf8')) }));
+    .map((d) => {
+      const m = { dir: path.join(MODULES, d), ...JSON.parse(fs.readFileSync(path.join(MODULES, d, 'module.json'), 'utf8')) };
+      if (CORE_LAB_GAMES.includes(m.id) && (m.tags === undefined || (m.tags && typeof m.tags === 'object' && !Array.isArray(m.tags)))) m.tags = { ...m.tags, isLab: true };
+      return m;
+    });
 }
 
 /** Which module owns a file: the src/modules/<id>/ folder, else "core". */
@@ -180,6 +190,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (cmd === 'check') {
     const errors = checkBoundaries();
     for (const m of readManifests()) errors.push(...tagErrors(m));
+    for (const id of CORE_LAB_GAMES) if (!fs.existsSync(path.join(MODULES, id, 'module.json'))) errors.push(`src/lib/coreLabGames.json: unknown module ${id}`);
     const reg = buildRegistry();
     for (const m of reg.modules) if (!m.gddMarkdown) errors.push(`${m.id} has no GDD (set "gdd" in module.json and create the file; template: docs/gdd/TEMPLATE.md)`);
     for (const m of reg.modules) if (m.pack && !reg.modules.some((x) => x.id === m.pack.mechanism)) errors.push(`${m.id}: unknown mechanism ${m.pack.mechanism}`);

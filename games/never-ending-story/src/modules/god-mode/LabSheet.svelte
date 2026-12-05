@@ -33,7 +33,7 @@
   }
 </script>
 
-<div class="lab-layer" style="z-index:{GOD_FLOAT_Z_INDEX - 1}" data-wish-skip>
+<div class="lab-layer" style="z-index:{GOD_FLOAT_Z_INDEX - 1}" data-wish-skip data-overlay-host>
   {#if View}
     <View onClose={() => (View = null)} />
   {:else}

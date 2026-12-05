@@ -6,11 +6,15 @@
   let root = $state<HTMLDivElement | undefined>(undefined);
   let goBtn = $state<HTMLButtonElement | undefined>(undefined);
 
-  /** Render on `.phone`, outside any translated event view, matching WinResultDialog. */
+  /**
+   * Render on `.phone`, outside any translated event view, matching WinResultDialog.
+   * Inside an overlay that marks itself `data-overlay-host` (the GOD Lab layer sits above `.phone` content),
+   * stay in that overlay instead, or the page would open underneath it.
+   */
   $effect(() => {
     const node = root;
     if (!node) return;
-    const host = document.querySelector('.phone');
+    const host = node.parentElement?.closest('[data-overlay-host]') ?? document.querySelector('.phone');
     if (host && node.parentElement !== host) host.appendChild(node);
     goBtn?.focus();
     return () => {

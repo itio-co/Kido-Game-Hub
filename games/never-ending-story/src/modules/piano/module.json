@@ -14,8 +14,5 @@
     "minigame-core": "^1.6.0",
     "share": "^1.0.0"
   },
-  "gdd": "src/modules/piano/GDD.md",
-  "tags": {
-    "isLab": true
-  }
+  "gdd": "src/modules/piano/GDD.md"
 }
