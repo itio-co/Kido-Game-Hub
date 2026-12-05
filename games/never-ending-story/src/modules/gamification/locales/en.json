@@ -1,7 +1,10 @@
 {
   "gam.ach.streak-7-row.name": "Collect streak 7 days in a row",
   "gam.ach.streak-7-row.desc": "Keep your streak going 7 days in a row, starting any day. Every 7 days earns Streak Coins.",
+  "gam.ach.first-clear.name": "First clear",
+  "gam.ach.first-clear.desc": "Clear any minigame for the first time. That game unlocks in the minigame menu so you can replay it. Applies to every game.",
   "gam.toast.coins": "{name} done! +{n} Streak Coins",
+  "gam.toast.firstClear": "New achievement: cleared {game} for the first time! Replay it from the minigame menu.",
   "gam.bag.coinCount": "{n} coins",
   "gam.bag.offline": "Last loaded coin balance"
 }

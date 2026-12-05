@@ -2,8 +2,8 @@
   "id": "minigame-core",
   "name": "Minigame framework",
   "kind": "minigame-core",
-  "version": "1.10.4",
-  "description": "Shared minigame framework: run lifecycle, practice/story/challenge mode, ruleset key, share-link paths, run token, result submission, the ruleset HUD shells, the reusable win/result dialog with time or score bests plus replay, close and share, the daily-streak win report, a shared translucent top status bar in the 0.9.0 HUD style (back, centered title pill with ellipsis, offline, version chip with 8-tap God unlock, settings gear at the far right), a per-game header row below it for hint, timer, and optional trophy or practice chips (omitted when empty), the minigame host (each play is a self-contained session; play again tears it down, shows the streak screen if the win counted, then a splash/loading screen, then mounts a fresh session), and a generic compatibility profile each game can declare (orientation, optional device class, viewport and input) which the host enforces with an overlay, a pause signal, and a best-effort orientation lock. Orientation is enforced on mobile phones only; portrait is never locked in an installed PWA (so the device can still rotate); landscape locks must be released on leave. The overlay offers continue-in-this-orientation (for this session) and exit. Dialogs with a focused text input are kept inside the visual viewport when the software keyboard is open.",
+  "version": "1.11.0",
+  "description": "Shared minigame framework: the first-clear hook (recordClear, called from submitFinishedRun and reportWin) that grants the gamification first-clear achievement once per game and unlocks it in the minigame menu, run lifecycle, practice/story/challenge mode, ruleset key, share-link paths, run token, result submission, the ruleset HUD shells, the reusable win/result dialog with time or score bests plus replay, close and share, the daily-streak win report, a shared translucent top status bar in the 0.9.0 HUD style (back, centered title pill with ellipsis, offline, version chip with 8-tap God unlock, settings gear at the far right), a per-game header row below it for hint, timer, and optional trophy or practice chips (omitted when empty), the minigame host (each play is a self-contained session; play again tears it down, shows the streak screen if the win counted, then a splash/loading screen, then mounts a fresh session), and a generic compatibility profile each game can declare (orientation, optional device class, viewport and input) which the host enforces with an overlay, a pause signal, and a best-effort orientation lock. Orientation is enforced on mobile phones only; portrait is never locked in an installed PWA (so the device can still rotate); landscape locks must be released on leave. The overlay offers continue-in-this-orientation (for this session) and exit. Dialogs with a focused text input are kept inside the visual viewport when the software keyboard is open.",
   "entry": "src/modules/minigame-core/index.ts",
   "publicEntries": [
     "src/modules/minigame-core/index.ts",
@@ -12,6 +12,7 @@
     "src/modules/minigame-core/result.ts",
     "src/modules/minigame-core/WinResultDialog.svelte",
     "src/modules/minigame-core/report.ts",
+    "src/modules/minigame-core/firstClear.ts",
     "src/modules/minigame-core/MinigameHost.svelte",
     "src/modules/minigame-core/nextRound.ts",
     "src/modules/minigame-core/host.ts",
@@ -24,7 +25,8 @@
     "src/modules/minigame-core/MinigameSettingsSheet.svelte"
   ],
   "dependsOn": {
-    "core": ">=0.6.12"
+    "core": ">=0.6.12",
+    "gamification": "^1.1.0"
   },
   "gdd": "src/modules/minigame-core/GDD.md"
 }

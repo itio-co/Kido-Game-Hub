@@ -16,6 +16,11 @@ export const LAB_GAMES: LabGame[] = Object.entries(MODULE_TAGS)
   .map(([id, tags]) => ({ id, tags: normalizeTags(tags) }))
   .sort((a, b) => a.id.localeCompare(b.id));
 
+/** True while a game's module is tagged `isLab`: it never appears in the player's minigame menu. */
+export function isLabGame(id: string): boolean {
+  return LAB_GAMES.some((g) => g.id === id);
+}
+
 /** Lazy-load a lab view. Refuses unless the caller passed its GOD check (`god_pet:use`). */
 export async function loadLab(id: string, god: boolean): Promise<Component<{ onClose: () => void }>> {
   if (god !== true) throw new Error('lab games are GOD only');

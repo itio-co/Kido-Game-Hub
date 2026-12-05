@@ -59,6 +59,7 @@
   "event.lockedFromCase": "Still locked — unlocks from case {n}",
   "event.myRoom": "My room",
   "event.new": "New",
+  "event.firstClear": "Cleared",
   "event.notFoundCode": "{code} not found yet",
   "event.passPrevious": "Clear the previous level first",
   "event.passToUnlock": "Clear a level to unlock the next one",

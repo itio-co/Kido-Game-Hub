@@ -59,6 +59,7 @@
   "event.lockedFromCase": "ยังล็อก — ปลดล็อกจากคดี {n}",
   "event.myRoom": "ห้องของฉัน",
   "event.new": "ใหม่",
+  "event.firstClear": "ผ่านแล้วครั้งแรก",
   "event.notFoundCode": "{code} ยังไม่พบ",
   "event.passPrevious": "ผ่านด่านก่อนหน้าก่อนนะ",
   "event.passToUnlock": "ผ่านด่านเพื่อปลดล็อกด่านถัดไป",

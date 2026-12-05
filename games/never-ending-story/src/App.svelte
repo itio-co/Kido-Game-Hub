@@ -13,6 +13,7 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
+  import { ACHIEVEMENT_EVENT, type AchievementGrant } from './modules/gamification/firstClear';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -33,7 +34,7 @@
   import { shouldAskLine } from './lib/lineAsk';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -666,6 +667,13 @@
       }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
+    // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
+    setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
+    const onAchievement = (event: Event) => {
+      const grant = (event as CustomEvent<AchievementGrant>).detail;
+      if (grant?.kind === 'first-clear') showToast(t('gam.toast.firstClear', { game: session.gameTitle(grant.game) }));
+    };
+    window.addEventListener(ACHIEVEMENT_EVENT, onAchievement);
     const onWallet = () => { wallet = readWallet(); };
     window.addEventListener(WALLET_EVENT, onWallet);
     void fetchWallet().then((w) => {
@@ -692,6 +700,8 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
+      window.removeEventListener(ACHIEVEMENT_EVENT, onAchievement);
+      setFirstClearStore(null);
       window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
@@ -1049,6 +1059,10 @@
     {#if !placingPhoto && (session.toastText || toast)}
       <p class="toast" class:toast-low={session.context !== 'event' || session.toastLow} role="status">{session.toastText || toast}</p>
     {/if}
+  {/if}
+  {#if fullscreenGame && toast}
+    <!-- standalone minigames have no room view: the first-clear toast shows under the game header (see GamePlayHeader) -->
+    <p class="toast" role="status" data-testid="app-toast">{toast}</p>
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />

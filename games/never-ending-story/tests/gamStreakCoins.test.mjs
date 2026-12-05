@@ -1,4 +1,4 @@
-// 0.8.7 gamification (module 1.0.0): "Collect streak 7 days in a row" pays Streak Coins with full evidence.
+// 0.8.7 gamification (module 1.0.0, definitions 1.1.0 since the first-clear achievement): "Collect streak 7 days in a row" pays Streak Coins with full evidence.
 // Covers: migration 015a/015b on main's schema (re-run), award after 7 days, idempotent retries, >=5 win days,
 // second block, wallet API, append-only triggers, God void (reversal), God erase, LINE merge. node:sqlite, `npm test`.
 import assert from 'node:assert/strict';
@@ -123,7 +123,7 @@ assert.equal((await wallet(tokA)).balances['streak-coin'], 10);
 const comp = sqlite.prepare('SELECT * FROM player_achievements WHERE player_id=?').get(A);
 assert.equal(comp.period_start, '2026-12-01');
 assert.equal(comp.period_end, '2026-12-07');
-assert.equal(comp.def_version, '1.0.0');
+assert.equal(comp.def_version, '1.1.0', 'new awards pin the current definitions version (1.1.0 adds the client-held first-clear entry; the streak rule is identical to 1.0.0)');
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
 assert.equal(ev.length, 7);
 assert.equal(ev[6].role, 'trigger');

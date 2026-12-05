@@ -3,6 +3,14 @@
  * A theme (themes.json) supplies every visual, string prefix, chart seed, win rule and reveal;
  * the stage logic here never names an event, a case or a lock digit.
  */
+/**
+ * Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:stirfry-grandma`).
+ * Same as the module id, so it matches the module's `tags.isLab`: while that tag is set the clear is stored but the
+ * game is never listed in the player's minigame menu (lib/labGames `isLabGame`); GOD replays it from the Lab menu.
+ * Removing the tag and adding a practice card with this game id graduates it, and GOD saves with the clear arrive unlocked.
+ */
+export const GAME_ID = 'stirfry-grandma';
+
 export type StageDifficulty = 'easy' | 'normal' | 'hard';
 export const STAGE_DIFFICULTIES: StageDifficulty[] = ['easy', 'normal', 'hard'];
 

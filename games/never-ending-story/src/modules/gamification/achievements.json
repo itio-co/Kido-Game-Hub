@@ -15,5 +15,31 @@
         "reward": { "currency": "streak-coin", "amount": 10 }
       }
     ]
+  },
+  "1.1.0": {
+    "currencies": [
+      { "id": "streak-coin", "itemSlug": "streak-coin" }
+    ],
+    "achievements": [
+      {
+        "id": "streak-7-row",
+        "badge": "streak-7-row",
+        "kind": "streak-block",
+        "blockDays": 7,
+        "minWinDays": 5,
+        "repeatable": true,
+        "badgeOnce": true,
+        "reward": { "currency": "streak-coin", "amount": 10 }
+      },
+      {
+        "id": "first-clear",
+        "kind": "first-clear",
+        "authority": "client",
+        "badge": null,
+        "repeatable": false,
+        "perGame": true,
+        "reward": null
+      }
+    ]
   }
 }

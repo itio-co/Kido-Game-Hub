@@ -2,12 +2,13 @@
   "id": "gamification",
   "name": "Gamification",
   "kind": "feature",
-  "version": "1.0.0",
-  "description": "Achievements, badges and coins. 1.0.0: evidence-backed 'Collect streak 7 days in a row' (rolling 7-day streak blocks) paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle.",
+  "version": "1.1.0",
+  "description": "Achievements, badges and coins. 1.0.0: evidence-backed 'Collect streak 7 days in a row' (rolling 7-day streak blocks) paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle. 1.1.0: first-clear achievement for every minigame (client-held in the player's save, no coins) that unlocks the game in the minigame menu.",
   "entry": "src/modules/gamification/index.ts",
   "publicEntries": [
     "src/modules/gamification/index.ts",
     "src/modules/gamification/rules.ts",
+    "src/modules/gamification/firstClear.ts",
     "src/modules/gamification/server.ts",
     "src/modules/gamification/version.ts"
   ],

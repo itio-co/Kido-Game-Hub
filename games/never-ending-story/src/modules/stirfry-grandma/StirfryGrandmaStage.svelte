@@ -2,9 +2,10 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
+  import { recordClear } from '../minigame-core';
   import { RhythmGame, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
-  import { STAGE_DIFFICULTIES, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
+  import { GAME_ID, STAGE_DIFFICULTIES, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
   import { stageTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (lab only logs it). */
@@ -34,6 +35,8 @@
   function finished(run: RhythmStoryResult): void {
     const res = stageResult(themeId, theme, run);
     result = res;
+    // First-clear rule: the stage's own win rule decides. Lab gating: see stage.ts GAME_ID; the achievement is stored, the player menu never lists a Lab game.
+    recordClear(GAME_ID, res.won);
     onResult?.(res);
     if (!res.won) {
       phase = 'lose';
