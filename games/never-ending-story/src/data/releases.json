@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.9.1",
+      "date": "2026-12-05",
+      "title": {
+        "en": "Easier jigsaw, a tidier status bar, a better crossword, LINE login for new players, and GDP for God",
+        "th": "จิ๊กซอว์เล่นง่ายขึ้น แถบสถานะเรียบร้อยขึ้น ครอสเวิร์ดใหม่ ถามล็อกอิน LINE ตอนเข้าเกมครั้งแรก และระบบ GDP สำหรับ God"
+      },
+      "body": {
+        "en": "Jigsaw loose pieces now sit in a tray at 75% size. Stir-fry with Grandma has a clearer beat cue, a metronome and a top-down kitchen background. Hotspots show a white ring and trigger with one tap, and the case board shows suspect names and a clear selection highlight. The crossword opens directly from Uncle Mek, starts blank with shuffled letters, uses 3, 5 or 7 words by difficulty, a 6×2 letter tray, a toast for hints and cleaner clues. The status bar keeps a centred title, game controls sit in a row below it, the settings gear is at the far right and the hint button only shows where hints exist. New players are asked whether to log in with LINE right after the opening scenes. Behind the scenes, God gets the Game Design Proposals module with new seeds and a service token for the never-gdp account.",
+        "th": "ชิ้นจิ๊กซอว์ที่ยังไม่วางอยู่ในถาดขนาด 75% ผัดกับย่ามีสัญญาณบีตที่ชัดขึ้น เมโทรนอม และพื้นหลังครัวมองจากด้านบน จุดแตะในฉากเป็นวงแหวนสีขาวและกดครั้งเดียวก็ทำงาน กระดานคดีแสดงชื่อผู้ต้องสงสัยและไฮไลต์ตัวที่เลือกชัดเจน ครอสเวิร์ดเปิดจากลุงเมกได้โดยตรง เริ่มจากกระดานว่างพร้อมตัวอักษรสลับ มี 3, 5 หรือ 7 คำตามความยาก ถาดตัวอักษร 6×2 คำใบ้ขึ้นเป็น toast และแก้คำใบ้ให้อ่านลื่นขึ้น แถบสถานะมีชื่อหน้าอยู่กึ่งกลาง ปุ่มของเกมแยกเป็นแถวด้านล่าง ปุ่มเกียร์ตั้งค่าอยู่ขวาสุด และปุ่มคำใบ้ขึ้นเฉพาะหน้าที่มีคำใบ้ ผู้เล่นใหม่จะถูกถามว่าจะล็อกอินด้วย LINE หรือไม่หลังดูฉากเปิดเรื่อง ส่วนเบื้องหลัง God ได้โมดูล Game Design Proposals พร้อม seed ใหม่ และ service token สำหรับบัญชี never-gdp"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.9.1"
+    },
+    {
       "version": "0.8.8",
       "date": "2026-12-05",
       "title": {
