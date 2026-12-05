@@ -14,6 +14,8 @@ created: 2026-12-05T18:10:00+07:00
 seed_rev: 3
 uses: [GDP-0013]
 used_by: [GDP-0010, GDP-0013]
+pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/101
+kido_story: https://gitlab.com/itio-io/kido-brain/-/tree/never-ending-story/never-ending-story/202612/20261205163651_nes-090-gdp-catalog
 ---
 
 # GDP-0014: แถบไทม์ไลน์ (Timeline Bar)
