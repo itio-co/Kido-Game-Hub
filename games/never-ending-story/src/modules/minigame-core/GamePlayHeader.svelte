@@ -114,4 +114,8 @@
     font-size: var(--fs-sm);
     white-space: nowrap;
   }
+  /* Keep status toasts below the play header so they never cover the 6x2 tile tray. */
+  :global(.phone:has([data-testid="game-play-header"]) .toast:not(.toast-low)) {
+    top: calc(var(--app-status-h) + 8px);
+  }
 </style>

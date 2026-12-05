@@ -62,7 +62,10 @@
             class="cwc"
             class:sel={cross.sel === id}
             class:hl={activeIds.has(id)}
-            onclick={() => onPick(id)}
+            onclick={() => {
+              if (cross.sel === id && cross.fill[id]) onType('');
+              else onPick(id);
+            }}
           >
             {#if numbers[id]}<i>{numbers[id]}</i>{/if}
             {cross.fill[id] ?? ''}
@@ -94,7 +97,13 @@
 </div>
 <div class="keys" data-testid="crossword-keys">
   {#each cross.keys as letter, index (index)}
-    <button type="button" onclick={() => onType(letter)}>{letter}</button>
+    <button
+      type="button"
+      class:empty={!letter}
+      disabled={!letter}
+      aria-label={letter || 'empty'}
+      onclick={() => { if (letter) onType(letter); }}
+    >{letter}</button>
   {/each}
 </div>
 
@@ -150,10 +159,16 @@
   .clue.ok .txt { color: var(--text); }
   .mark { font-weight: 800; color: var(--accent); }
   .num { font-weight: 800; }
-  .keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+    gap: 6px;
+    width: min(100%, calc(6 * 44px + 5 * 6px));
+    margin: 0 auto 8px;
+  }
   .keys button {
-    width: 48px;
-    height: 48px;
+    width: 100%;
+    aspect-ratio: 1;
     min-width: 44px;
     min-height: 44px;
     font-size: calc(var(--fs) + 6px);
@@ -162,5 +177,12 @@
     background: var(--surface-2);
     color: var(--text);
     font-weight: 800;
+  }
+  .keys button.empty,
+  .keys button:disabled {
+    background: var(--surface);
+    color: transparent;
+    border-color: var(--border);
+    pointer-events: none;
   }
 </style>

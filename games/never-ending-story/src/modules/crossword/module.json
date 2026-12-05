@@ -2,8 +2,8 @@
   "id": "crossword",
   "name": "Crossword",
   "kind": "minigame",
-  "version": "1.1.0",
-  "description": "Thai crossword: empty start, seeded tile shuffle, and difficulty word counts.",
+  "version": "1.1.1",
+  "description": "Thai crossword: empty start, 6x2 consumed letter tray, and difficulty word counts.",
   "entry": "src/modules/crossword/index.ts",
   "publicEntries": [
     "src/modules/crossword/index.ts",

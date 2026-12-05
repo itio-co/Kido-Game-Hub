@@ -20,13 +20,20 @@ export type CrossPuzzle = {
   decoys: string[];
 };
 
+export const TRAY_SIZE = 12;
+
 export type CrossState = {
   fill: Record<string, string>;
   sel: string;
+  /** Always `TRAY_SIZE` slots; empty string means a consumed, unfilled slot. */
   keys: string[];
   puzzleId: string;
   seed: number;
   dir?: CrossDir;
+  /** Tiles that do not fit on the 6x2 tray yet (hard puzzles with more than 12 cells). */
+  bag: string[];
+  /** Maps a filled cell to the tray slot the tile was taken from. */
+  placed: Record<string, number>;
 };
 
 export const WORD_COUNTS: Record<CrossDiff, number> = { easy: 3, medium: 5, hard: 7 };
@@ -92,21 +99,21 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
   {
     id: 'medium-bloom',
     difficulty: 'medium',
-    rows: ['คาบ#ส', '##า#า', 'จาน#ว', 'มาด##'],
-    decoys: ['ล', 'ป'],
+    rows: ['คาบ#ส', '##า#า', 'จาน#ว', 'า####', 'ก####'],
+    decoys: [],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'คาบ', clueTh: 'ช่วงเวลาเรียนหนึ่งช่วง', clueEn: 'A class period' },
       { num: 2, dir: 'down', row: 0, col: 2, answer: 'บาน', clueTh: 'ดอกไม้ที่แย้ม หรือเปิดกว้าง', clueEn: 'A flower in bloom, or to open wide' },
       { num: 3, dir: 'down', row: 0, col: 4, answer: 'สาว', clueTh: 'ผู้หญิงวัยหนุ่ม', clueEn: 'A young woman' },
       { num: 4, dir: 'across', row: 2, col: 0, answer: 'จาน', clueTh: 'ภาชนะใส่อาหารทรงกลม', clueEn: 'A round plate for food' },
-      { num: 5, dir: 'across', row: 3, col: 0, answer: 'มาด', clueTh: 'ท่วงทีหรือท่าทาง', clueEn: 'Manner or bearing' },
+      { num: 5, dir: 'down', row: 2, col: 0, answer: 'จาก', clueTh: 'คำที่บอกแหล่งที่มา เช่น “มา ___ บ้าน”', clueEn: 'From, as in “come ___ home”' },
     ],
   },
   {
     id: 'hard-market',
     difficulty: 'hard',
     rows: ['ดาว#ปล', '##า#ลา', 'จาน#าบ', '###มาด', 'สาว###'],
-    decoys: ['ท', 'ค', 'ร', 'ข'],
+    decoys: [],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'ดาว', clueTh: 'สิ่งที่เห็นเป็นจุดส่องแสงบนท้องฟ้ายามค่ำคืน', clueEn: 'A point of light in the night sky' },
       { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้ใครช่วยทำสิ่งหนึ่ง', clueEn: 'To ask someone to do something' },
@@ -121,7 +128,7 @@ export const CROSS_PUZZLES: CrossPuzzle[] = [
     id: 'hard-class',
     difficulty: 'hard',
     rows: ['สาว#ปล', '##า#ลา', 'จาน#าบ', '###มาด', 'คาบ###'],
-    decoys: ['ท', 'ด', 'ร', 'ข'],
+    decoys: [],
     words: [
       { num: 1, dir: 'across', row: 0, col: 0, answer: 'สาว', clueTh: 'ผู้หญิงวัยหนุ่ม', clueEn: 'A young woman' },
       { num: 2, dir: 'down', row: 0, col: 2, answer: 'วาน', clueTh: 'ขอให้ใครช่วยทำสิ่งหนึ่ง', clueEn: 'To ask someone to do something' },
@@ -167,14 +174,83 @@ export function wordCells(word: CrossWord): string[] {
   );
 }
 
-export function letterBank(puzzle: CrossPuzzle): string[] {
+const DECOY_POOL = Array.from('กขคงจชดตนบปมยรลวสหอ');
+
+export function cellLetters(puzzle: CrossPuzzle): string[] {
   const filled: string[] = [];
   puzzle.rows.forEach((row) => {
     cells(row).forEach((ch) => {
       if (ch !== '#') filled.push(ch);
     });
   });
-  return [...filled, ...puzzle.decoys];
+  return filled;
+}
+
+/** One tile per unique grid cell, plus unused-letter distractors so the supply is at least `TRAY_SIZE`. */
+export function letterBank(puzzle: CrossPuzzle): string[] {
+  const filled = cellLetters(puzzle);
+  if (filled.length >= TRAY_SIZE) return filled;
+  const needed = new Set(filled);
+  const decoys: string[] = [];
+  for (const ch of [...puzzle.decoys, ...DECOY_POOL]) {
+    if (needed.has(ch) || decoys.includes(ch)) continue;
+    decoys.push(ch);
+    if (filled.length + decoys.length >= TRAY_SIZE) break;
+  }
+  return [...filled, ...decoys];
+}
+
+export function supplyOf(state: Pick<CrossState, 'keys' | 'bag'>): string[] {
+  return [...state.keys.filter((ch) => ch), ...(state.bag ?? [])];
+}
+
+function padTray(tiles: string[]): string[] {
+  const keys = tiles.slice(0, TRAY_SIZE);
+  while (keys.length < TRAY_SIZE) keys.push('');
+  return keys;
+}
+
+function takeTile(keys: string[], bag: string[], letter: string): { keys: string[]; bag: string[]; slot: number } | null {
+  const slot = keys.indexOf(letter);
+  if (slot >= 0) {
+    const nextKeys = keys.slice();
+    const nextBag = bag.slice();
+    nextKeys[slot] = nextBag.length ? nextBag.shift()! : '';
+    return { keys: nextKeys, bag: nextBag, slot };
+  }
+  const fromBag = bag.indexOf(letter);
+  if (fromBag < 0) return null;
+  const nextBag = bag.slice();
+  nextBag.splice(fromBag, 1);
+  return { keys: keys.slice(), bag: nextBag, slot: -1 };
+}
+
+function returnTile(keys: string[], bag: string[], letter: string, slot: number): { keys: string[]; bag: string[] } {
+  const nextKeys = keys.slice();
+  const nextBag = bag.slice();
+  if (slot >= 0 && slot < nextKeys.length && !nextKeys[slot]) {
+    nextKeys[slot] = letter;
+    return { keys: nextKeys, bag: nextBag };
+  }
+  const empty = nextKeys.findIndex((ch) => !ch);
+  if (empty >= 0) {
+    nextKeys[empty] = letter;
+    return { keys: nextKeys, bag: nextBag };
+  }
+  nextBag.unshift(letter);
+  return { keys: nextKeys, bag: nextBag };
+}
+
+export function clearCrossCell(state: CrossState, id = state.sel): CrossState {
+  const letter = state.fill[id];
+  if (!letter) return state;
+  const slot = state.placed[id] ?? -1;
+  const returned = returnTile(state.keys, state.bag ?? [], letter, slot);
+  const fill = { ...state.fill };
+  delete fill[id];
+  const placed = { ...state.placed };
+  delete placed[id];
+  return { ...state, fill, keys: returned.keys, bag: returned.bag, placed };
 }
 
 export function answerOrder(puzzle: CrossPuzzle): string[] {
@@ -243,10 +319,13 @@ function firstCell(puzzle: CrossPuzzle): string {
 export function startCross(difficulty: unknown = 'easy', seed = 1): CrossState {
   const diff = crossDiff(difficulty);
   const puzzle = pickPuzzle(diff, seed);
+  const shuffled = shuffleKeys(letterBank(puzzle), seed);
   return {
     fill: {},
     sel: firstCell(puzzle),
-    keys: shuffleKeys(letterBank(puzzle), seed),
+    keys: padTray(shuffled.slice(0, TRAY_SIZE)),
+    bag: shuffled.slice(TRAY_SIZE),
+    placed: {},
     puzzleId: puzzle.id,
     seed,
     dir: puzzle.words[0]?.dir,
@@ -290,16 +369,24 @@ export function pickCrossCell(state: CrossState, id: string, dir?: CrossDir): Cr
 }
 
 export function applyLetter(state: CrossState, letter: string): CrossState {
+  if (!letter) return clearCrossCell(state);
   const puzzle = puzzleOf(state);
-  const fill = { ...state.fill, [state.sel]: letter };
-  const word = activeWord({ ...state, fill }, puzzle);
-  let sel = state.sel;
+  const sol = solutionOf(puzzle);
+  if (!sol[state.sel]) return state;
+  let base = state;
+  if (state.fill[state.sel]) base = clearCrossCell(state);
+  const taken = takeTile(base.keys, base.bag ?? [], letter);
+  if (!taken) return state;
+  const fill = { ...base.fill, [base.sel]: letter };
+  const placed = { ...base.placed, [base.sel]: taken.slot };
+  const word = activeWord({ ...base, fill }, puzzle);
+  let sel = base.sel;
   if (word) {
     const list = wordCells(word);
-    const at = list.indexOf(state.sel);
+    const at = list.indexOf(base.sel);
     if (at >= 0 && at < list.length - 1) sel = list[at + 1];
   }
-  return { ...state, fill, sel };
+  return { ...base, fill, sel, keys: taken.keys, bag: taken.bag, placed };
 }
 
 function firstOpenCell(state: CrossState, puzzle: CrossPuzzle): string | undefined {
@@ -322,7 +409,15 @@ export function hintFill(state: CrossState): CrossState {
   const sol = solutionOf(puzzle);
   const id = firstOpenCell(state, puzzle);
   if (!id) return state;
-  return { ...pickCrossCell(state, id), fill: { ...state.fill, [id]: sol[id] } };
+  const letter = sol[id];
+  let base = pickCrossCell(state, id);
+  const available = supplyOf(base).includes(letter);
+  if (!available) {
+    const steal = Object.keys(base.fill).find((cell) => base.fill[cell] === letter && sol[cell] !== letter);
+    if (!steal) return state;
+    base = pickCrossCell(clearCrossCell(base, steal), id);
+  }
+  return applyLetter(base, letter);
 }
 
 export function cloneCross(state: CrossState): CrossState {
@@ -330,6 +425,8 @@ export function cloneCross(state: CrossState): CrossState {
     fill: { ...state.fill },
     sel: state.sel,
     keys: [...state.keys],
+    bag: [...(state.bag ?? [])],
+    placed: { ...state.placed },
     puzzleId: state.puzzleId,
     seed: state.seed,
     dir: state.dir,

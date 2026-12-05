@@ -359,7 +359,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
     if (screen === 'jigsaw') jig = startJigsaw(difficulty);
     if (screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
-    if (isPuzzleScreen(screen)) startPuzzleClock();
+    if (isPuzzleScreen(screen)) {
+      startPuzzleClock();
+      queueMicrotask(() => announceMinigameHud());
+    }
     queueMicrotask(() => armEventGuard());
   }
 
@@ -510,6 +513,30 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     toastTimer = window.setTimeout(() => {
       toastText = null;
     }, 2200);
+  }
+
+  function minigameHudLine(): string {
+    if (screen === 'jigsaw') {
+      const profile = isJigBoard(jig)
+        ? jigProfile(jig.profileId, jig.version)
+        : jigProfileForLabel(difficulty);
+      const n = isJigBoard(jig) ? jig.cols * jig.rows : profile.cols * profile.rows;
+      return t('jigsaw.hud', {
+        n,
+        rotation: t(`jigsaw.rotation.${profile.rotation}`),
+        hints,
+      });
+    }
+    if (screen === 'crossword' || screen === 'slide') {
+      const hud = locField(flow?.games.find((item) => item.game === (screen === 'slide' ? 'slide' : 'crossword')), 'hud');
+      return t('event.hudHints', { hud, n: hints });
+    }
+    return '';
+  }
+
+  function announceMinigameHud(): void {
+    const line = minigameHudLine();
+    if (line) showToast(line);
   }
 
   function has(code: string): boolean {
@@ -726,6 +753,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (runEnter) enter(next);
     persist();
     armEventGuard();
+    if (isPuzzleScreen(next)) announceMinigameHud();
     await wait(30);
     fading = false;
   }
@@ -1006,6 +1034,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   function puzzleHint(): void {
     hints += 1;
+    if (hints > 1) announceMinigameHud();
     if (hints === 1) {
       if (screen === 'crossword') showToast(t('event.hint.crossword'));
       else if (screen === 'jigsaw') showToast(t('event.hint.jigsaw'));
@@ -1059,20 +1088,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (screen === 'notebook') return t('hud.evidence', { n: countedEvidence(catalogCodes(flow), evidence).length, total: catalogCodes(flow).length || 4 });
     if (screen === 'case-board') return '';
     if (screen === 'crossword' || screen === 'jigsaw' || screen === 'slide') {
-      if (practice) return '';
-      if (screen === 'jigsaw') {
-        const profile = isJigBoard(jig)
-          ? jigProfile(jig.profileId, jig.version)
-          : jigProfileForLabel(difficulty);
-        const n = isJigBoard(jig) ? jig.cols * jig.rows : profile.cols * profile.rows;
-        return t('jigsaw.hud', {
-          n,
-          rotation: t(`jigsaw.rotation.${profile.rotation}`),
-          hints,
-        });
-      }
-      const hud = locField(flow?.games.find((item) => item.game === (screen === 'slide' ? 'slide' : 'crossword')), 'hud');
-      return t('event.hudHints', { hud, n: hints });
+      // Persistent footer pill became a short-lived toast (announceMinigameHud).
+      return '';
     }
     if (!scene || !flow) return '';
     if (screen === 'star-box' && solved) {
