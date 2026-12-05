@@ -266,19 +266,24 @@
       <div class="deduce-scroll">
       {#each session.flow?.questions ?? [] as question, index (question.id)}
         <section class:ok={session.marks[index] === 1} class:bad={session.marks[index] === -1}>
-          <h2>{locField(question, 'prompt')} {session.marks[index] === 1 ? t('event.correct') : ''}</h2>
+          <h2 id="case-q-{question.id}">{locField(question, 'prompt')} {session.marks[index] === 1 ? t('event.correct') : ''}</h2>
           {#if question.mode === 'portrait'}
-            <div class="row">
+            <div class="row portraits" role="radiogroup" aria-labelledby="case-q-{question.id}">
               {#each question.answers as answer (answer.id)}
-                <button type="button" class="por" class:sel={session.picks[index] === answer.value} style="background-image:url('{answer.image ? imageUrl(answer.image) : ''}')" onclick={() => session.pickAnswer(index, answer.value ?? '')}>
-                  <span>{locField(answer, 'title')}</span>
+                {@const selected = session.picks[index] === answer.value}
+                <button type="button" class="por" class:sel={selected} role="radio" aria-checked={selected} data-testid="case-suspect" onclick={() => session.pickAnswer(index, answer.value ?? '')}>
+                  <span class="por-face" style="background-image:url('{answer.image ? imageUrl(answer.image) : ''}')">
+                    {#if selected}<span class="por-check" aria-hidden="true">✓</span>{/if}
+                  </span>
+                  <span class="por-name">{locField(answer, 'title')}</span>
                 </button>
               {/each}
             </div>
           {:else if question.mode === 'chips'}
-            <div class="row">
+            <div class="row" role="radiogroup" aria-labelledby="case-q-{question.id}">
               {#each question.answers as answer (answer.id)}
-                <button type="button" class="ch" class:sel={session.picks[index] === answer.value} onclick={() => session.pickAnswer(index, answer.value ?? '')}>{locField(answer, 'title')}</button>
+                {@const selected = session.picks[index] === answer.value}
+                <button type="button" class="ch" class:sel={selected} role="radio" aria-checked={selected} data-testid="case-reason" onclick={() => session.pickAnswer(index, answer.value ?? '')}>{locField(answer, 'title')}</button>
               {/each}
             </div>
           {:else}
@@ -295,10 +300,10 @@
             </div>
             <p>{locField(question.answers.find((answer) => answer.value === session.picks[index]), 'title') || t('event.tapRoom')}</p>
           {/if}
-          <div class="row proof">
-            <span>{t('event.evidenceLabel')}</span>
+          <div class="row proof" role="radiogroup" aria-labelledby="case-proof-{question.id}">
+            <span id="case-proof-{question.id}">{t('event.evidenceLabel')}</span>
             {#each session.evidence as code (code)}
-              <button type="button" class="evc" class:sel={session.proof[index] === code} onclick={() => session.pickProof(index, code)}>{code}</button>
+              <button type="button" class="evc" class:sel={session.proof[index] === code} role="radio" aria-checked={session.proof[index] === code} data-testid="case-evidence" onclick={() => session.pickProof(index, code)}>{code}</button>
             {/each}
           </div>
         </section>
@@ -505,10 +510,75 @@
   .deduce section.ok { border-color: var(--success); }
   .deduce section.bad { border-color: var(--danger); }
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row.portraits { align-items: flex-start; justify-content: space-around; gap: 8px; margin: 2px 0 8px; }
   .ch, .evc { border: 2px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 10px; padding: 6px 8px; font-size: var(--fs-sm); }
-  .ch.sel, .evc.sel, .por.sel { border-color: var(--border); box-shadow: 0 0 8px var(--accent); }
-  .por { width: 72px; height: 72px; border-radius: 50%; background-size: cover; background-position: 50% 18%; border: 3px solid var(--border); color: var(--text); position: relative; }
-  .por span { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); background: var(--scrim); border-radius: 6px; padding: 0 4px; font-size: var(--fs-sm); white-space: nowrap; }
+  .ch.sel, .evc.sel {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+    color: var(--text);
+    font-weight: 800;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .por {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 104px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    position: relative;
+  }
+  .por-face {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background-color: var(--surface-2);
+    background-size: cover;
+    background-position: 50% 18%;
+    border: 3px solid var(--border);
+    box-sizing: border-box;
+  }
+  .por.sel .por-face {
+    border-width: 4px;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .por-check {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    border: 2px solid var(--surface);
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .por-name {
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .por.sel .por-name { font-weight: 800; color: var(--accent); }
   .mini { position: relative; width: 120px; aspect-ratio: 3 / 4; background-color: var(--surface-2); background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 6px; }
   .minis { display: flex; gap: 8px; }
   .mini .fl { position: absolute; left: 4px; top: 3px; z-index: 1; font-size: 11px; line-height: 1.4; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); pointer-events: none; }
