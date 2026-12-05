@@ -4,6 +4,10 @@
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import { bestFor, clearRun, defaultRun, readRun, recordBest, starsFor, writeRun, type RhythmRun } from './store';
   import type { Judgement, RhythmPack, StageProps } from './types';
+  import { APPROACH_BEATS, METRO_LOOKAHEAD_MS, approachMarks, metroAccent, nextMetroBeat, type ApproachMark } from './metro';
+  import { disposeClick, playMetroClick, resumeClick } from './click';
+  import { readRhythmPrefs, writeRhythmPrefs } from './prefs';
+  import { readSave } from '../../lib/save.ts';
   import manifest from './module.json';
   import { rhythmRuleset } from './ruleset';
   import { buildChart, chartId, isChartSeed, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty, type RhythmLink } from './chart';
@@ -33,15 +37,55 @@
   let nickname = $state('');
   let needNick = $state(false);
   let beatFlash = $state(false);
+  let beatPulse = $state(false);
   let ringGlow = $state(0); // 0..1 proximity to beat
+  let marks = $state<ApproachMark[]>([]);
+  let metroPref = $state(true);
   let msg = $state('');
   let raf = 0;
   let lastTs = 0;
   let nextBeatAt = 0;
   let nextIngAt = 0;
+  let nextMetro = 0;
+  let pulseTimer = 0;
   let shareNote = $state('');
   let onlineNote = $state('');
   let winResult = $state<WinResult | null>(null);
+
+  function soundEnabled(): boolean {
+    try {
+      return readSave().player.soundEnabled === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function toggleMetronome(): void {
+    metroPref = !metroPref;
+    writeRhythmPrefs({ metronome: metroPref });
+    if (metroPref && run.phase === 'play') {
+      resumeClick();
+      nextMetro = nextMetroBeat(performance.now() - playStart, P.beatMs);
+    }
+  }
+
+  function scheduleMetro(now: number): void {
+    if (!metroPref || !soundEnabled() || run.phase !== 'play' || !playStart) return;
+    // Clicks stay silent when the global player sound toggle is off.
+    const t = now - playStart;
+    const beatMs = P.beatMs;
+    while (nextMetro * beatMs <= t + METRO_LOOKAHEAD_MS) {
+      const delaySec = (nextMetro * beatMs - t) / 1000;
+      playMetroClick(metroAccent(nextMetro, 0), delaySec);
+      nextMetro += 1;
+    }
+  }
+
+  function pulseBeat(): void {
+    window.clearTimeout(pulseTimer);
+    beatPulse = true;
+    pulseTimer = window.setTimeout(() => (beatPulse = false), 140);
+  }
 
   const stageProps = $derived<StageProps>({
     progress: run.progress, pressure: run.heat, pressureZone: P.pressureZone, combo: run.combo,
@@ -85,7 +129,10 @@
     window.clearTimeout(msgTimer);
     msg = text;
     msgJudgement = judgement;
-    msgTimer = window.setTimeout(() => (msg = ''), 700);
+    msgTimer = window.setTimeout(() => {
+      msg = '';
+      msgJudgement = '';
+    }, 700);
   }
 
   /** Schedule the next chart cue (never sooner than `minGap` from now). */
@@ -118,6 +165,9 @@
     playStart = performance.now();
     nextBeatAt = playStart + P.beatMs;
     nextIngAt = playStart + (chart[0] ?? Infinity);
+    nextMetro = 0;
+    resumeClick();
+    scheduleMetro(playStart);
     persist();
     lastTs = 0;
   }
@@ -271,6 +321,7 @@
   function tick(ts: number): void {
     if (run.phase !== 'play') {
       ringGlow = 0;
+      marks = [];
       raf = requestAnimationFrame(tick);
       return;
     }
@@ -285,9 +336,12 @@
     const dist = Math.min(Math.abs(ts - nextBeatAt), P.beatMs - Math.abs(ts - nextBeatAt));
     ringGlow = Math.max(0, 1 - dist / (P.beatMs * 0.5));
     if (ts >= nextBeatAt) {
+      pulseBeat();
       nextBeatAt += P.beatMs;
       pack.hooks?.onBeat?.();
     }
+    marks = approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
+    scheduleMetro(ts);
 
     if (run.ingredientDue === null && ts >= nextIngAt) {
       run.ingredientDue = ts + P.extraLeadMs;
@@ -328,6 +382,7 @@
       const now = performance.now();
       playStart = now - (P.durationSec - run.timeLeft) * 1000;
       nextBeatAt = now + P.beatMs;
+      nextMetro = nextMetroBeat(now - playStart, P.beatMs);
       run.ingredientDue = null;
       scheduleCue(now, 1600);
     } else if (saved.phase === 'result') {
@@ -339,6 +394,7 @@
     } else {
       run = { ...defaultRun(), bestScore: saved.bestScore, bestStars: saved.bestStars, bests: saved.bests, difficulty: saved.difficulty, seed: newChartSeed() };
     }
+    metroPref = readRhythmPrefs().metronome;
     applyLink();
     addEventListener('hashchange', applyLink);
     readPlayerId();
@@ -360,7 +416,9 @@
   onDestroy(() => {
     removeEventListener('hashchange', applyLink);
     window.clearTimeout(msgTimer);
+    window.clearTimeout(pulseTimer);
     cancelAnimationFrame(raf);
+    disposeClick();
     if (run.phase === 'play') persist();
   });
 
@@ -381,7 +439,19 @@
       <span class="ver">v{version}</span>
       <RulesetBanner ruleset={resolution.ok ? rulesetKey : link.ruleset ?? ''} />
     </div>
-    <span class="time" aria-label="timer">{timeLabel}s</span>
+    <div class="topside">
+      <button
+        type="button"
+        class="metro"
+        class:on={metroPref}
+        role="switch"
+        aria-checked={metroPref}
+        aria-label={c(metroPref ? 'metro.on' : 'metro.off')}
+        data-testid="rhythm-metronome"
+        onclick={toggleMetronome}
+      >{c(metroPref ? 'metro.on' : 'metro.off')}</button>
+      <span class="time" aria-label="timer">{timeLabel}s</span>
+    </div>
   </header>
 
   {#if !resolution.ok}
@@ -426,13 +496,30 @@
           type="button"
           class="wok"
           class:flash={beatFlash}
+          class:pulse={beatPulse}
           class:due={run.ingredientDue !== null}
           style="--glow:{ringGlow}"
+          data-judgement={msg ? msgJudgement : ''}
           onclick={run.ingredientDue !== null ? onIngredient : onStir}
           aria-label={run.ingredientDue !== null ? c('add') : c('stir')}
         >
           <pack.Stage {...stageProps} />
-          <span class="ring"></span>
+          <span class="lane" aria-hidden="true">
+            {#each marks as mark (mark.id)}
+              <span
+                class="approach"
+                class:ing={mark.ingredient}
+                style="--p:{mark.p}"
+                data-testid="rhythm-approach"
+              ></span>
+            {/each}
+            <span
+              class="hit-zone"
+              class:pulse={beatPulse}
+              data-testid="rhythm-hit-zone"
+              data-judgement={msg ? msgJudgement : ''}
+            ></span>
+          </span>
         </button>
       </div>
 
@@ -494,11 +581,34 @@
   }
   .top {
     display: grid;
-    grid-template-columns: 44px 1fr 56px;
+    grid-template-columns: 44px 1fr auto;
     align-items: center;
     gap: 8px;
     flex: none;
     min-height: 48px;
+  }
+  .topside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .metro {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--chip);
+    color: var(--text);
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .metro.on {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
   }
   .topmid { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
   .topmid h1 { margin: 0; font-size: calc(var(--fs) + 2px); line-height: 1.1; }
@@ -559,11 +669,17 @@
   }
   .prompt.add { color: var(--success); }
   .msgslot {
-    min-height: 1.3em;
-    font-weight: 800;
+    min-height: 1.4em;
+    font-weight: 900;
+    font-size: calc(var(--fs) + 6px);
     color: var(--accent);
     text-align: center;
   }
+  .msgslot[data-judgement='perfect'],
+  .msgslot[data-judgement='extra-hit'] { color: var(--success); }
+  .msgslot[data-judgement='good'] { color: var(--accent); }
+  .msgslot[data-judgement='miss'],
+  .msgslot[data-judgement='extra-miss'] { color: var(--danger); }
   .wok {
     position: relative;
     width: min(86vw, 52dvh, 340px);
@@ -577,14 +693,53 @@
   }
   .wok.flash :global(.pan) { box-shadow: 0 0 0 4px var(--accent), 0 14px 30px var(--scrim); }
   .wok.due :global(.pan) { box-shadow: 0 0 0 4px var(--success), 0 14px 30px var(--scrim); }
-  .ring {
+  .lane {
     position: absolute;
-    inset: 4%;
-    border-radius: 50%;
-    border: 4px solid color-mix(in srgb, var(--accent) calc(10% + var(--glow) * 85%), transparent);
-    box-shadow: 0 0 calc(8px + var(--glow) * 22px) color-mix(in srgb, var(--accent) calc(var(--glow) * 90%), transparent);
+    inset: 0;
     pointer-events: none;
-    transition: border-color 40ms linear, box-shadow 40ms linear;
+  }
+  .approach {
+    position: absolute;
+    inset: calc(12% - (1 - var(--p)) * 30%);
+    border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--text) 55%, var(--accent));
+    opacity: calc(0.28 + var(--p) * 0.72);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+  .approach.ing {
+    border-color: var(--success);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--success) 55%, transparent);
+  }
+  .hit-zone {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    border: 6px solid var(--accent);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 6px color-mix(in srgb, var(--accent) 65%, transparent),
+      0 0 18px color-mix(in srgb, var(--accent) 50%, transparent);
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out, border-color 80ms ease-out;
+  }
+  .hit-zone.pulse,
+  .wok.pulse .hit-zone {
+    transform: scale(1.05);
+    box-shadow:
+      0 0 0 7px var(--accent),
+      0 0 28px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  .hit-zone[data-judgement='perfect'] {
+    border-color: var(--success);
+    box-shadow: 0 0 0 7px var(--success), 0 0 24px color-mix(in srgb, var(--success) 70%, transparent);
+  }
+  .hit-zone[data-judgement='good'] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 7px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .hit-zone[data-judgement='miss'],
+  .hit-zone[data-judgement='extra-miss'] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 7px var(--danger), 0 0 24px color-mix(in srgb, var(--danger) 70%, transparent);
   }
   .controls {
     display: grid;
