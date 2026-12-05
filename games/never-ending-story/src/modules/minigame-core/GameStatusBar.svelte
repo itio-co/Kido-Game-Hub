@@ -4,12 +4,14 @@
   import type { Snippet } from 'svelte';
 
   let {
+    title,
     onBack,
     backLabel,
     onSettings,
     settingsLabel,
     afterTitle,
   }: {
+    title: string;
     onBack?: () => void;
     backLabel?: string;
     onSettings?: () => void;
@@ -28,6 +30,8 @@
     {/if}
   </div>
   <span class="rule"></span>
+  <h1 class="place" data-testid="game-status-title">{title}</h1>
+  <span class="rule"></span>
   <div class="side right">
     <OfflineBadge inline />
     {#if onSettings}
@@ -43,7 +47,7 @@
 </header>
 
 <style>
-  /* Layout only. Visual skin lives on the shared .hud / .rule / .icon tokens in app.css. */
+  /* Layout only. Visual skin lives on the shared .hud / .place / .rule / .icon tokens in app.css. */
   .side {
     display: flex;
     align-items: center;

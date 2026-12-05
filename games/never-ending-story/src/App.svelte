@@ -685,6 +685,7 @@
 <div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
   {#if !editing && !browsing}
     <GameStatusBar
+      title={appBarTitle}
       onBack={appBarBack}
       onSettings={() => { void openSettings(); }}
     >
@@ -693,7 +694,6 @@
       {/snippet}
     </GameStatusBar>
     <GamePlayHeader
-      title={appBarTitle}
       timer={barTimer}
       showHint={showAppHint}
       hintLabel={appHintLabel}

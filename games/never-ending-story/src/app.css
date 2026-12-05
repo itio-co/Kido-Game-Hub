@@ -117,8 +117,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   user-select: none;
   --app-status-bar-h: 48px;
   --app-status-gap: 12px;
-  --app-play-h: 40px;
-  --app-status-h: calc(var(--app-status-bar-h) + var(--app-status-gap) + var(--app-play-h) + var(--app-status-gap) + env(safe-area-inset-top, 0px));
+  --app-play-h: 0px;
+  --app-play-gap: 0px;
+  --app-status-h: calc(var(--app-status-bar-h) + var(--app-status-gap) + var(--app-play-h) + var(--app-play-gap) + env(safe-area-inset-top, 0px));
 }
 
 /* Shared status bar reuses the 0.9.0 floating .hud inset (transparent, 10px sides). */

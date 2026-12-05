@@ -134,10 +134,11 @@
 <div class="mg-host" class:app-chrome={!ownsBar} data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
   {#if ownsBar}
     <GameStatusBar
+      title={titleOverride ?? label}
       onBack={() => (backOverride ?? onExit)?.()}
       onSettings={() => (settingsOpen = true)}
     />
-    <GamePlayHeader title={titleOverride ?? label} {timer} meta={playMeta} />
+    <GamePlayHeader {timer} meta={playMeta} />
   {/if}
   <div class="mg-body">
   {#if mounted}

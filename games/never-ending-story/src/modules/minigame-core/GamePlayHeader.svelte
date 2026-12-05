@@ -2,20 +2,20 @@
   import type { PlayMeta } from './host';
 
   let {
-    title,
     timer = null,
     showHint = false,
     hintLabel = '',
     onHint,
     meta = null,
   }: {
-    title: string;
     timer?: string | null;
     showHint?: boolean;
     hintLabel?: string;
     onHint?: () => void;
     meta?: PlayMeta | null;
   } = $props();
+
+  const hasItems = $derived(!!(showHint && onHint) || !!timer || !!meta?.best || !!meta?.practice);
 
   let root: HTMLElement | undefined = $state();
 
@@ -25,6 +25,7 @@
     if (!node || !phone) return;
     const apply = () => {
       phone.style.setProperty('--app-play-h', `${node.offsetHeight}px`);
+      phone.style.setProperty('--app-play-gap', 'var(--app-status-gap)');
     };
     const ro = new ResizeObserver(apply);
     ro.observe(node);
@@ -32,10 +33,12 @@
     return () => {
       ro.disconnect();
       phone.style.removeProperty('--app-play-h');
+      phone.style.removeProperty('--app-play-gap');
     };
   });
 </script>
 
+{#if hasItems}
 <header class="play" data-testid="game-play-header" bind:this={root}>
   <div class="lead">
     {#if showHint && onHint}
@@ -45,9 +48,6 @@
           <path d="M12 3a6 6 0 0 0-3.2 11.1c.4.4.7 1 .8 1.6h4.8c.1-.6.4-1.2.8-1.6A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.7" />
         </svg>
       </button>
-    {/if}
-    {#if title}
-      <h1 class="place">{title}</h1>
     {/if}
   </div>
   <div class="trail">
@@ -60,6 +60,7 @@
     {/if}
   </div>
 </header>
+{/if}
 
 <style>
   .play {
@@ -79,10 +80,6 @@
   }
   .lead { flex: 1 1 auto; }
   .trail { flex: 0 1 auto; justify-content: flex-end; flex-wrap: wrap; }
-  .place {
-    max-width: none;
-    pointer-events: none;
-  }
   .hint, .timer, .best, .prac { pointer-events: auto; }
   .timer {
     flex: none;
