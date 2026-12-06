@@ -280,5 +280,10 @@
   "toast.photoShown": "Grandma has the photo",
   "toast.photoStored": "Put Grandpa's photo away",
   "toast.posterTaken": "Poster kept — show it to Grandma",
-  "toast.stickerKept": "The sticker is in your bag"
+  "toast.stickerKept": "The sticker is in your bag",
+  "board.error": "Could not load the board",
+  "board.retry": "Try again",
+  "board.points": "pts",
+  "board.allNote": "Best score per player, across every rules version",
+  "board.pinned": "Your place"
 }

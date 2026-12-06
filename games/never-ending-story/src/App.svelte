@@ -58,6 +58,7 @@
     GodFloat,
     GodLogin,
     effectiveAccess,
+    hasAction,
     godButtonVisible,
     godFloatVisible,
     hasGodPet,
@@ -823,7 +824,7 @@
     {/key}
   {:else if showingBoard}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} />
-    <LeaderboardView onExit={toPractice} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
+    <LeaderboardView onExit={toPractice} useV2={hasAction(effective.actions, 'feature:leaderboard-v2')} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
   {:else if playingStirfry}
     <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
       {#snippet children()}

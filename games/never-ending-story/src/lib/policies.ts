@@ -13,9 +13,9 @@ import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
  * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
- * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. See src/modules/policy/GDD.md.
+ * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. challenge 1.3.7: `feature:leaderboard-v2` shows the redesigned leaderboard (one board per game, scores combined across ruleset versions); the old split UI is the fallback; players never have it. See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin'] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin', 'feature:leaderboard-v2'] as const;
 
 /**
  * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants

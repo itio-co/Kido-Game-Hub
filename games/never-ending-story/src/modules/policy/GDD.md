@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.1.0 (มากับเกม 0.10.1) |
+| เวอร์ชัน | 1.1.1 |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player < god < super_god < a_god), `nes-pbac` (ทำใน release ถัดไป) |
 
 ## 1. จุดประสงค์
@@ -58,5 +58,6 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
+| 1.1.1 | (รอ release) | flag `feature:leaderboard-v2` (God เห็น ผู้เล่นไม่เห็น) เปิดกระดานคะแนนแบบใหม่ของ challenge 1.3.7 |
 | 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กลุ่ม infra เฉพาะ a_god (สิทธิ์ทีม GitHub ของ nes-infra ไม่ใช่ GDP) (`nes-pbac`) · `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด · action `rules:configure` และ `minigame:configure` (super_god ขึ้นไป) flag `feature:rules-admin` |
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |

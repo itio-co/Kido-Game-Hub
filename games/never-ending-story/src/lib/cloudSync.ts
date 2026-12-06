@@ -12,6 +12,7 @@ import { currentTags, type ClientTags } from './scoreTags';
 import { isOffline, onConnectivity, requestHealthProbe } from './connectivity';
 import { clearInvite, inviteRegisterFields, notifyInviteGate } from './inviteStore';
 import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
+import { ALL_RULESETS } from './rulesetCatalog';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 const RUNQ_KEY = 'nesg.runQueue.v1';
@@ -357,6 +358,19 @@ export async function onlineTop(game: string, difficulty: string, limit = 20, ru
   const rows = ((await res.json()) as { rows: OnlineRow[] }).rows;
   cacheTop(game, difficulty, ruleset, rows);
   return rows;
+}
+
+export type OnlineMe = OnlineRow & { rank: number };
+export type OnlineBoard = { rows: OnlineRow[]; me: OnlineMe | null; ruleset: string };
+
+/** Combined board (`ruleset=all`) with optional `me` when this device has a player token. */
+export async function onlineBoard(game: string, difficulty: string, limit = 20, ruleset: string = ALL_RULESETS): Promise<OnlineBoard | null> {
+  const q = new URLSearchParams({ game, difficulty, limit: String(limit), ruleset });
+  const res = await call(`leaderboard?${q}`, {}, true);
+  if (!res?.ok) return null;
+  const body = (await res.json()) as { rows: OnlineRow[]; me?: OnlineMe | null; ruleset?: string };
+  cacheTop(game, difficulty, ruleset, body.rows);
+  return { rows: body.rows ?? [], me: body.me ?? null, ruleset: body.ruleset ?? ruleset };
 }
 
 export async function pushNickname(nickname: string): Promise<void> {

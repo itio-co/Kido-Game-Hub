@@ -139,7 +139,7 @@ export type BoardRow = { playerId: string; nickname: string; score: number; time
  * rows are re-sorted by score desc then time asc. Delivered runs are already in `server`, so nothing counts twice.
  */
 export function mergeBoard(server: BoardRow[], playerId: string, game: string, difficulty: string, ruleset: string | undefined, limit = 20): BoardRow[] {
-  const pend = pendingStats(playerId, 'run').filter((e) => e.game === game && e.difficulty === difficulty && (!ruleset || !e.ruleset || e.ruleset === ruleset) && (e.score ?? 0) > 0);
+  const pend = pendingStats(playerId, 'run').filter((e) => e.game === game && e.difficulty === difficulty && (!ruleset || ruleset === 'all' || !e.ruleset || e.ruleset === ruleset) && (e.score ?? 0) > 0);
   if (!pend.length) return server;
   const best = pend.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) || ((b.score ?? 0) === (a.score ?? 0) && (b.timeMs ?? 0) < (a.timeMs ?? 0)) ? b : a));
   const row: BoardRow = { playerId, nickname: best.nickname ?? '', score: best.score ?? 0, timeMs: best.timeMs ?? 0, pending: true };

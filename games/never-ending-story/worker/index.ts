@@ -8,7 +8,7 @@
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
-import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
+import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
@@ -492,17 +492,31 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const diff = u.searchParams.get('difficulty') ?? 'easy';
     if (!BOARD_GAMES[game]?.includes(diff)) return err(400, 'bad game/difficulty');
     const requested = u.searchParams.get('ruleset');
-    const ruleset = acceptRuleset(game, requested);
+    const across = requested === ALL_RULESETS;
+    const ruleset = across ? ALL_RULESETS : acceptRuleset(game, requested);
     if (!ruleset) return err(400, 'unsupported ruleset');
     const limit = Math.min(100, Math.max(1, Number(u.searchParams.get('limit')) || 20));
-    const { results } = await env.DB.prepare(
-      `SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts
+    const live = await liveRunFilter(env.DB as unknown as GamDb);
+    const rulesetClause = across ? '' : ' AND r.ruleset=?';
+    const rankedSql = `SELECT playerId, nickname, score, timeMs, seed, ts, rank FROM (
+       SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts,
+         RANK() OVER (ORDER BY x.score DESC, x.timeMs ASC) AS rank
        FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.playerId ORDER BY r.score DESC, r.timeMs ASC) AS rn
-             FROM runs r WHERE r.game=? AND r.difficulty=? AND r.ruleset=? AND r.verified=1${await liveRunFilter(env.DB as unknown as GamDb)}) x
+             FROM runs r WHERE r.game=? AND r.difficulty=?${rulesetClause} AND r.verified=1${live}) x
        LEFT JOIN players p ON p.playerId=x.playerId
-       WHERE x.rn=1 ORDER BY x.score DESC, x.timeMs ASC LIMIT ?`,
-    ).bind(game, diff, ruleset, limit).all();
-    return json({ ok: true, game, difficulty: diff, ruleset, rows: results });
+       WHERE x.rn=1
+     )`;
+    const binds = across ? [game, diff] : [game, diff, ruleset];
+    const { results } = await env.DB.prepare(`${rankedSql} ORDER BY score DESC, timeMs ASC LIMIT ?`).bind(...binds, limit).all();
+    type BoardHit = { playerId: string; nickname: string; score: number; timeMs: number; seed?: number; ts?: number; rank?: number };
+    const rows = (results as BoardHit[]).map(({ rank: _rank, ...row }) => row);
+    const meId = await playerFromToken(env, req);
+    let me: { playerId: string; nickname: string; score: number; timeMs: number; rank: number } | null | undefined;
+    if (meId) {
+      const hit = await env.DB.prepare(`${rankedSql} WHERE playerId=?`).bind(...binds, meId).first<BoardHit>();
+      me = hit ? { playerId: hit.playerId, nickname: hit.nickname, score: hit.score, timeMs: hit.timeMs, rank: Number(hit.rank) } : null;
+    }
+    return json({ ok: true, game, difficulty: diff, ruleset, rows, ...(me !== undefined ? { me } : {}) });
   }
 
   const share = await shareApi(req, env, path);
