@@ -3,6 +3,7 @@
  * A theme (themes.json) supplies every visual, string prefix, chart seed, win rule and reveal;
  * the stage logic here never names an event, a case or a lock digit.
  */
+import { stirfryStars } from './ruleSets.ts';
 /**
  * Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:stirfry-grandma`).
  * Same as the module id, so it matches the module's `tags.isLab`: while that tag is set the clear is stored but the
@@ -91,8 +92,10 @@ export function stageResult(
   theme: StageTheme,
   run: { difficulty: StageDifficulty; seed: number; score: number; stars: 1 | 2 | 3; progress: number },
 ): StageResult {
-  const won = run.stars >= theme.winStars;
-  return { theme: themeId, won, ...run, reveal: won ? theme.reveal : null };
+  // Star rule `stars:stirfry-grandma` (ruleSets.ts, God-tunable on the Rules page; default = the pack's own rule, same as the engine's).
+  const stars = stirfryStars(run.score, run.progress, run.difficulty);
+  const won = stars >= theme.winStars;
+  return { theme: themeId, won, ...run, stars, reveal: won ? theme.reveal : null };
 }
 
 const SEED_MAX = 2 ** 31;

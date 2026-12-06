@@ -38,7 +38,7 @@
 4. เมื่อเปิดถาวรแล้ว ลบ flag และเงื่อนไขทิ้ง
 5. ถ้า flag ต้องกัน API ด้วย ให้เช็กที่ Worker ผ่าน `canFor(...)` ด้วย ห้ามเชื่อแค่ `can()` ฝั่งหน้าจอ
 
-ตอนนี้มี flag 2 ตัว (`nes-pbac`) God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:groups` (เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`) และ `feature:github-link` (การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`)
+ตอนนี้มี flag 3 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`)
 
 นอกจากนั้นมี **flag แบบทั้งระบบ** ใน `GLOBAL_FEATURE_FLAGS` (`lib/policies.ts`) เก็บใน `god_meta` ที่คีย์ชื่อ flag ค่าเริ่มต้นเปิด (ไม่ผ่อนเกตตอน deploy) super_god / a_god เป็นคนสลับ รายการแรกคือ `feature:referral-waiting-list` (โมดูล `invite` 1.0.1): เปิด = ผู้เล่นใหม่ต้องมีรหัสและรออนุมัติ ปิด = เข้าเล่นได้ทันทีแต่ยังจดคนชวน ค่าเดิม `god_meta.invite_mode` และ Worker var `INVITE_MODE` ยังถูกอ่านถ้ายังไม่มีแถวใหม่
 

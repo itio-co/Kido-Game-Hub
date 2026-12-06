@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.10.1",
+      "date": "2026-12-06",
+      "title": {
+        "en": "NES 0.10.1: invite links for everyone, two new lab games, Stir-fry with Grandma update, God groups and tunable star rules",
+        "th": "NES 0.10.1: ลิงก์เชิญสำหรับทุกคน, เกมแล็บใหม่ 2 เกม, ผัดผักกับยายรุ่นใหม่, กลุ่มสิทธิ์ของ God และกติกาดาวที่ปรับได้"
+      },
+      "body": {
+        "en": "Every player keeps a personal invite link, and the waiting list is now a switch God can turn on or off. God's Lab gets two new games, Color Paths and Squirrel Go Nuts, and Stir-fry with Grandma follows its new design: a short how-to, no failing, and your best stars per difficulty. River Crossing now gives 3 stars for 3 trips or fewer, 2 for 4 and 1 for 5 or more. Behind the scenes, God gets permission groups with GitHub linking and a page to tune star rules per game; both stay off until they are switched on, and nothing changes for players' current stars.",
+        "th": "ผู้เล่นทุกคนยังมีลิงก์เชิญของตัวเอง และรายชื่อรอเป็นสวิตช์ที่ God เปิดหรือปิดได้ เมนูแล็บของ God มีเกมใหม่ 2 เกม คือ ทางใครทางมัน และกระรอกเก็บลูกไม้ ส่วนผัดผักกับยายเปลี่ยนตามแบบใหม่: มีวิธีเล่นสั้น ๆ ไม่มีแพ้ และเก็บดาวดีสุดของแต่ละระดับ ข้ามแม่น้ำให้ 3 ดาวเมื่อใช้ไม่เกิน 3 เที่ยว 4 เที่ยวได้ 2 ดาว ตั้งแต่ 5 เที่ยวได้ 1 ดาว เบื้องหลัง God มีกลุ่มสิทธิ์พร้อมเชื่อมบัญชี GitHub และหน้าปรับกติกาดาวของแต่ละเกม ทั้งสองอย่างยังปิดไว้จนกว่าจะเปิดใช้ และดาวของผู้เล่นตอนนี้ไม่เปลี่ยน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.10.1"
+    },
+    {
       "version": "0.10.0",
       "date": "2026-12-06",
       "title": {

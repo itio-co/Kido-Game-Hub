@@ -12,6 +12,10 @@ import { starsForHints as csHints, starResult } from '../src/modules/connecting-
 import { starsForHints as lsHints } from '../src/modules/lantern-shadow/puzzle.ts';
 import { starsFor as riverStars, thresholds as riverThresholds, STAR_ROUNDS } from '../src/modules/river-crossing/crossing.ts';
 import { RIVER_LEVELS } from '../src/modules/river-crossing/ruleSets.ts';
+import { starsFor as cpStars } from '../src/modules/color-paths/paths.ts';
+import { starsFor as nutsStarsFor } from '../src/modules/squirrel-go-nuts/nuts.ts';
+import { stirfryStars, STIRFRY_STARS_ID, STIRFRY_PACK_STARS } from '../src/modules/stirfry-grandma/ruleSets.ts';
+import { starsFor as packStars } from '../src/modules/rhythm/packBest.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL | string, enc?: 'utf8'): any; readdirSync(p: URL): string[]; existsSync(p: URL): boolean } };
 const fs = process.getBuiltinModule('node:fs');
 
@@ -149,6 +153,27 @@ test('convention: every module with a ruleSets.ts registers through the module A
   for (const id of ['hints', 'connecting-star', 'lantern-shadow', 'river-crossing']) ok(ids.includes(id), `${id} registered`);
   const code = fs.readFileSync(rootOf('../../src/modules/star-rules/api.ts'), 'utf8') as string;
   for (const game of ['river', 'connecting', 'lantern', 'knot', 'color', 'squirrel', 'stirfry']) ok(!new RegExp(`${game}`, 'i').test(code.replace(/\/\*[\s\S]*?\*\//g, '')), `no ${game} logic in star-rules`);
+});
+
+test('0.10.1 lab hooks: color-paths, squirrel-go-nuts and stirfry-grandma keep their stars by default and follow God overrides', () => {
+  const lvl = { fill: true, w: 2, h: 1 };
+  const full = { a: [0, 1] }; const part = { a: [0] };
+  for (const h of [0, 1, 2, 5]) {
+    ok(cpStars({ fill: false, w: 2, h: 1 }, part, h) === starsFromHints(h), `color-paths no-fill hints ${h}`);
+    ok(cpStars(lvl, full, h) === starsFromHints(h), `color-paths fill+covered hints ${h}`);
+    ok(cpStars(lvl, part, h) === Math.min(starsFromHints(h), 2), `color-paths fill not covered hints ${h}`);
+    ok(nutsStarsFor(h) === starsFromHints(h), `squirrel hints ${h}`);
+  }
+  const sfVersion = JSON.parse(fs.readFileSync(rootOf('../../src/modules/stirfry/module.json'), 'utf8')).version as string;
+  const P = JSON.parse(fs.readFileSync(rootOf('../../src/modules/stirfry/ruleset.json'), 'utf8'))[sfVersion].params.stars as { two: number; three: number };
+  ok(P.two === STIRFRY_PACK_STARS.two && P.three === STIRFRY_PACK_STARS.three, 'stirfry-grandma defaults equal the stirfry pack star params');
+  for (const [score, progress] of [[0, 0], [P.two, 50], [P.three, 99], [P.three, 100], [0, 100], [P.three - 1, 100]]) {
+    for (const d of ['easy', 'normal', 'hard']) ok(stirfryStars(score, progress, d) === packStars(score, progress, P), `stirfry ${score}/${progress}/${d}`);
+  }
+  setRuleOverrides({ 'stars:squirrel-go-nuts': buildStarRuleSet(HINT_STAR_RULE.metrics, { metrics: { hints: { three: 2, two: 3 } } }) });
+  ok(nutsStarsFor(2) === 3 && nutsStarsFor(3) === 2 && nutsStarsFor(4) === 1, 'squirrel follows a God override');
+  setRuleOverrides({ [STIRFRY_STARS_ID]: { rules: [{ when: { metric: 'score', op: '>=', value: 10 }, then: 3 }], otherwise: 1 } });
+  ok(stirfryStars(10, 0, 'easy') === 3 && stirfryStars(9, 100, 'easy') === 1, 'stirfry follows a God rule set');
 });
 
 if (failed) process.exitCode = 1;

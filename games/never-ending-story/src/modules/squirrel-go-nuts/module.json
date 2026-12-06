@@ -7,10 +7,12 @@
   "entry": "src/modules/squirrel-go-nuts/index.ts",
   "publicEntries": [
     "src/modules/squirrel-go-nuts/index.ts",
-    "src/modules/squirrel-go-nuts/lab.ts"
+    "src/modules/squirrel-go-nuts/lab.ts",
+    "src/modules/squirrel-go-nuts/ruleSets.ts"
   ],
   "dependsOn": {
-    "minigame-core": "^1.12.1"
+    "minigame-core": "^1.12.2",
+    "star-rules": "^0.1.0"
   },
   "tags": {
     "isLab": true,

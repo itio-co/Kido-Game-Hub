@@ -7,12 +7,14 @@
   "entry": "src/modules/stirfry-grandma/index.ts",
   "publicEntries": [
     "src/modules/stirfry-grandma/index.ts",
-    "src/modules/stirfry-grandma/lab.ts"
+    "src/modules/stirfry-grandma/lab.ts",
+    "src/modules/stirfry-grandma/ruleSets.ts"
   ],
   "dependsOn": {
     "minigame-core": "^1.12.0",
     "rhythm": "^1.4.0",
-    "stirfry": "^1.3.7"
+    "stirfry": "^1.3.7",
+    "rules": "^0.1.0"
   },
   "tags": {
     "isLab": true,

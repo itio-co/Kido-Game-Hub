@@ -5,7 +5,7 @@
  * always valid). Every pair joined = cleared. No fail, no timer. Stars come from hints (shared minigame rule) and,
  * on levels with `fill`, covering every cell is the bonus for the 3rd star (GDP §3 step 5, open question 2 default).
  */
-import { starsFromHints } from '../minigame-core/result.ts';
+import { colorPathsStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:color-paths`). Same as the module id. */
 export const GAME_ID = 'color-paths';
@@ -296,11 +296,9 @@ export function hintFor(level: Level, paths: Paths): Hint {
   return pick;
 }
 
-/** 3 stars with no hint, 2 with one, 1 with more (shared minigame rule); a `fill` level also needs every cell covered for the 3rd star. */
+/** Star rule `color-paths` (ruleSets.ts, God-tunable): default 3 stars with no hint, 2 with one, 1 with more; a `fill` level also needs every cell covered for the 3rd star. */
 export function starsFor(level: Pick<Level, 'fill' | 'w' | 'h'>, paths: Paths, hints: number): 1 | 2 | 3 {
-  const base = starsFromHints(hints);
-  const cap = level.fill && !filled(level, paths) ? 2 : 3;
-  return Math.min(base, cap) as 1 | 2 | 3;
+  return colorPathsStars.compute({ hints, fullCover: !level.fill || filled(level, paths) });
 }
 
 export function pathsResult(themeId: string, theme: PathsTheme, run: { level: string; def: Level; paths: Paths; hints: number; moves: number; ms: number }): PathsResult {

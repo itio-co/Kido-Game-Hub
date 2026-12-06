@@ -371,7 +371,8 @@
   .sq-controls { display: flex; flex-direction: column; gap: 6px; padding-right: 62px; }
   .sq-row { display: flex; gap: 8px; }
   .sq-row > * { flex: 1; }
-  .sq-win { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); }
+  /* right inset (72px = the 64px GOD bubble + its edge gap) keeps the bubble parked on the right edge off the result card and its close button, like stirfry-grandma */
+  .sq-win { margin-right: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); }
   .sq-say { margin: 0; font-weight: 800; text-align: center; }
   .sq-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .sq-stars .on { color: var(--coin, var(--accent)); }

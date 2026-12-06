@@ -8,7 +8,7 @@
  * a run that falls short just puts the squirrel back in the nest with the plan kept for editing (GDP §2 step 6).
  * Stars follow the shared minigame rule (hints only).
  */
-import { starsFromHints } from '../minigame-core/result.ts';
+import { nutsStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:squirrel-go-nuts`). Same as the module id. */
 export const GAME_ID = 'squirrel-go-nuts';
@@ -196,7 +196,7 @@ export function hintFor(level: Level, plan: Plan): Hint {
 }
 
 /** 3 stars with no hint, 2 with one, 1 with more (shared minigame rule). Nothing else changes the stars (GDP §5: no timer). */
-export const starsFor = (hints: number): 1 | 2 | 3 => starsFromHints(hints) as 1 | 2 | 3;
+export const starsFor = (hints: number): 1 | 2 | 3 => nutsStars.compute({ hints });
 
 export type StoryReveal = { kind: 'text'; key: string } | { kind: 'number'; value: number } | { kind: 'image'; src: string; altKey: string };
 export type NutsTheme = {
