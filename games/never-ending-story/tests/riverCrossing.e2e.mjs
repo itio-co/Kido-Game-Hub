@@ -31,7 +31,7 @@ async function run(name, width, height, mobile) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     return route.abort();
   });
   await page.addInitScript((s) => {
@@ -97,25 +97,20 @@ async function run(name, width, height, mobile) {
   const float = page.locator('[data-testid="god-float"]');
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
-  await float.click();
-  await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
-  const entry = page.locator('[data-testid="god-lab-river-crossing"]');
-  await entry.waitFor({ timeout: 5000 });
-  assert.match(await entry.innerText(), /ข้ามแม่น้ำ/);
-  await shot('lab-list');
-  await entry.click();
+  // No Lab button: the game opens from the practice list for a role with lab:view (here by its #/play route).
+  await page.evaluate(() => { window.location.hash = '#/play/river-crossing'; });
 
   // Intro: how-to (no story), level picker (level 1: 4 items, boat holds 2)
   await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
   const howto = await page.locator('[data-testid="rc-howto"]').innerText();
-  assert.match(howto, /รับได้ 2 ชิ้น/, 'intro how-to: capacity');
-  assert.match(howto, /คำใบ้ได้ 1 ดาว/, 'intro how-to: hint caps at 1 star');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.match(howto, /พาของทั้งหมดข้ามแม่น้ำด้วยเรือ/);
+  assert.match(howto, /เรือรับได้ 2 ชิ้น/);
+  assert.ok(!/น้ำหนัก/.test(howto), 'level 1 how-to has no weight line');
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('[data-testid="rc-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
-  assert.match(await page.locator('[data-testid="rc-intro"]').innerText(), /ใช้คำใบ้ได้ 1 ดาว/);
   await shot('intro');
   await page.locator('[data-testid="rc-accept"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"]').waitFor({ timeout: 5000 });
@@ -219,7 +214,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
+  await page.locator('.pgrid').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, overload, no-hint 3-star and 5-trip 2-star, first clear once, restart, hinted 1-star, L3 weight overload`);
   await ctx.close();

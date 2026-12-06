@@ -44,7 +44,7 @@ async function run(width, height) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     return route.abort();
   });
   await page.addInitScript((s) => {
@@ -64,18 +64,12 @@ async function run(width, height) {
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
   for (const [game, ready] of [['connecting-star', 'cs-intro'], ['stirfry-grandma', 'sfg-invite']]) {
-    await float.tap();
-    await page.locator('[data-testid="god-float-lab"]').tap({ timeout: 5000 });
-    await page.locator(`[data-testid="god-lab-${game}"]`).waitFor({ timeout: 5000 });
-    await clear(page, `${name} lab list`);
-    await page.locator(`[data-testid="god-lab-${game}"]`).tap();
+    await page.evaluate((id) => { window.location.hash = `#/play/${id}`; }, game);
     await page.locator(`[data-testid="${ready}"]`).waitFor({ timeout: 20000 });
     await clear(page, `${name} ${game}`);
     await shot(game);
     await page.locator('[data-testid="lab-close"]').tap();
     await page.waitForTimeout(300);
-    await page.keyboard.press('Escape');
-    await page.locator('[data-testid="god-lab-close"]').tap({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(300);
   }
   assert.deepEqual(errors, [], 'no page errors');

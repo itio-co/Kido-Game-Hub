@@ -52,7 +52,7 @@ async function run(name, width, height, mobile) {
   page.on('pageerror', (e) => { errors.push(String(e)); if (process.env.DEBUG) console.error(String(e)); });
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     return route.abort();
   });
   await page.addInitScript((s) => {
@@ -78,22 +78,17 @@ async function run(name, width, height, mobile) {
   const float = page.locator('[data-testid="god-float"]');
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
-  await float.click();
-  await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
-  const entry = page.locator('[data-testid="god-lab-connecting-star"]');
-  await entry.waitFor({ timeout: 5000 });
-  assert.match(await entry.innerText(), /โยงดาว/);
-  await shot('lab-list');
-  await entry.click();
+  // No Lab button: the game opens from the practice list for a role with lab:view (here by its #/play route).
+  await page.evaluate(() => { window.location.hash = '#/play/connecting-star'; });
 
   // Intro: how-to (no story), difficulty, constellation picker
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="cs-puzzle"]').inputValue(), 'house', 'lab opens on the easy house');
   const howto = await page.locator('[data-testid="cs-howto"]').innerText();
-  assert.match(howto, /เส้นเดียวต่อเนื่อง/, 'intro how-to: one stroke');
-  assert.match(howto, /3 ดาว/, 'intro how-to: stars');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.match(howto, /ลากเส้นผ่านดาวทุกดวงในครั้งเดียว/);
+  assert.match(howto, /ห้ามยกนิ้ว ห้ามลากทับเส้นเดิม/);
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('[data-testid="cs-accept"]').innerText(), 'เริ่มเล่น');
   await shot('intro');
   await page.locator('[data-testid="cs-accept"]').click();

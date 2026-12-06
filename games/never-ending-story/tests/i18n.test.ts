@@ -63,6 +63,7 @@ function localeFiles(): Array<{ locale: Locale; source: string; table: Record<st
 
 const OWNER: Record<string, string> = {
   share: 'share',
+  invite: 'invite',
   challenge: 'challenge',
   minigame: 'minigame-core',
   ruleset: 'minigame-core',

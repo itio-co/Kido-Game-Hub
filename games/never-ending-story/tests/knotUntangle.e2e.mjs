@@ -32,7 +32,7 @@ async function run(name, width, height, mobile) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     return route.abort();
   });
   await page.addInitScript((s) => {
@@ -108,13 +108,8 @@ async function run(name, width, height, mobile) {
   const float = page.locator('[data-testid="god-float"]');
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
-  await float.click();
-  await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
-  const entry = page.locator('[data-testid="god-lab-knot-untangle"]');
-  await entry.waitFor({ timeout: 5000 });
-  assert.match(await entry.innerText(), /คลายปมเชือก/);
-  await shot('lab-list');
-  await entry.click();
+  // No Lab button: the game opens from the practice list for a role with lab:view (here by its #/play route).
+  await page.evaluate(() => { window.location.hash = '#/play/knot-untangle'; });
 
   // Intro: how-to (no story), level picker (easy 6 points first), the level rule line
   await page.locator('[data-testid="ku-intro"]').waitFor({ timeout: 20000 });
@@ -122,8 +117,9 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="ku-level"]').inputValue(), 'easy6');
   assert.deepEqual(await page.locator('[data-testid="ku-level"] option').allInnerTexts(), ['ง่าย · 6 จุด', 'ปานกลาง · 9 จุด', 'ยาก · 13 จุด']);
   const howto = await page.locator('[data-testid="ku-howto"]').innerText();
-  assert.match(howto, /ไม่มีเส้นไหนทับกัน/, 'intro how-to: goal');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(howto.trim(), 'ลากจุดจนไม่มีเส้นไหนทับกัน');
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
+  assert.equal(await page.locator('.ku-note').count(), 0, 'no extra rule sentence under the level picker');
   assert.equal(await page.locator('[data-testid="ku-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');
@@ -226,7 +222,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
+  await page.locator('.pgrid').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, pin, drag + frame cost, hint, easy clear with hook, first clear once, rearrange, normal clear, hard view`);
   await ctx.close();

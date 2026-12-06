@@ -11,7 +11,10 @@ CREATE TABLE IF NOT EXISTS players (
   merged_into     TEXT,                           -- NEG-40: set when this player was merged into another (tombstone)
   merged_at       INTEGER,
   referred_by_share_code TEXT,                    -- 0.7.1 first-touch share code
-  share_hide_name INTEGER NOT NULL DEFAULT 0      -- 0.7.1 hide nickname on share links
+  share_hide_name INTEGER NOT NULL DEFAULT 0,     -- 0.7.1 hide nickname on share links
+  referred_by_player_id   TEXT,                   -- 0.10.0 (migration 022): the inviter, for a future Referrals Program
+  referred_by_invite_code TEXT,
+  referred_at             INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   sessionId          TEXT PRIMARY KEY,
@@ -191,9 +194,15 @@ CREATE TABLE IF NOT EXISTS player_merges (
   backup_id    TEXT,
   summary_json TEXT,
   started_at   INTEGER NOT NULL,
-  finished_at  INTEGER
+  finished_at  INTEGER,
+  actor_player_id TEXT,   -- 023: the admin who ran a kind='admin' merge
+  reason       TEXT       -- 023
 );
 CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id);
+-- 0.10.0 (migration 023): admin merge lookups and the duplicates list.
+CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id);
+CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId);
+CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub);
 
 -- 0.7.0 (migration 007): wins outside ranked runs with their score and device/input tags.
 -- 0.8.6 (migration 014): client_id is nullable; unique when set, so a retried /streak/win counts once.
@@ -436,8 +445,12 @@ CREATE TABLE IF NOT EXISTS player_achievements (
   trigger_event_id  INTEGER NOT NULL REFERENCES gam_events(id),   -- the event that completed it (7th day)
   audit_id          INTEGER REFERENCES gam_audit(id),             -- set for God/backfill completions
   completed_at      INTEGER NOT NULL,
+  scope_key         TEXT NOT NULL DEFAULT '',                     -- 0.9.3 (migration 020): e.g. a game id for scoped kinds
+  exclusive         INTEGER NOT NULL DEFAULT 0,                   -- 1: unique-winner grant, one holder per (achievement, scope key, window)
   UNIQUE (origin_player_id, achievement_id, tier, period_key)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS player_achievements_exclusive
+  ON player_achievements (achievement_id, tier, scope_key, period_key) WHERE exclusive = 1;
 CREATE INDEX IF NOT EXISTS player_achievements_player ON player_achievements (player_id, achievement_id, completed_at);
 CREATE INDEX IF NOT EXISTS player_achievements_trigger ON player_achievements (trigger_event_id);
 
@@ -795,3 +808,65 @@ CREATE TABLE IF NOT EXISTS gdp_comments (
   deleted_by  TEXT
 );
 CREATE INDEX IF NOT EXISTS gdp_comments_gdp ON gdp_comments (gdp_id, created_at, id);
+
+-- 0.9.3 achievements (same as migrations/020_achievements.sql): data-driven definitions, seeded below.
+CREATE TABLE IF NOT EXISTS achievement_defs (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  "key"          TEXT NOT NULL UNIQUE,            -- stable slug; player_achievements.achievement_id stores it ('streak-7-row')
+  kind           TEXT NOT NULL,                   -- trigger type: 'streak_days' today; a feature adds one by calling evaluate()
+  threshold      INTEGER NOT NULL DEFAULT 1 CHECK (threshold >= 1),   -- days / count the progress value must reach
+  scope          TEXT NOT NULL DEFAULT 'player' CHECK (scope IN ('player','global')),
+  scope_key      TEXT,                            -- NULL = any scope key the caller passes (e.g. each game); set = that key only
+  period         TEXT NOT NULL DEFAULT 'none' CHECK (period IN ('none','day','week','month')),   -- window, Asia/Bangkok
+  repeatable     INTEGER NOT NULL DEFAULT 0 CHECK (repeatable IN (0,1)),   -- 1: again each run (streak) or window; 0: once
+  unique_winner  INTEGER NOT NULL DEFAULT 0 CHECK (unique_winner IN (0,1)),-- 1: ONE player per (key, scope key, window)
+  reward_type    TEXT,                            -- 'streak_coin' first; NULL = no reward yet
+  reward_amount  INTEGER,
+  active         INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  sort           INTEGER NOT NULL DEFAULT 0,
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL,
+  metric_key     TEXT,                            -- 021: the metric this tier is a condition on (src/modules/gamification/metrics.ts)
+  operator       TEXT NOT NULL DEFAULT '>=' CHECK (operator IN ('>=')),
+  tier           INTEGER NOT NULL DEFAULT 1 CHECK (tier >= 1),   -- ordinal within the metric, unique per metric
+  created_by     TEXT,                            -- 021: admin actor label; NULL for seeded rows
+  updated_by     TEXT,
+  CHECK ((reward_type IS NULL AND reward_amount IS NULL) OR (reward_type IS NOT NULL AND reward_amount IS NOT NULL AND reward_amount >= 1)),
+  CHECK (unique_winner = 0 OR scope = 'global')
+);
+CREATE UNIQUE INDEX IF NOT EXISTS achievement_defs_metric_tier ON achievement_defs (metric_key, tier);
+INSERT OR IGNORE INTO achievement_defs ("key", kind, metric_key, tier, threshold, scope, scope_key, period, repeatable, unique_winner, reward_type, reward_amount, active, sort, created_at, updated_at)
+SELECT v.*, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000 FROM (VALUES
+  ('streak-7-row', 'streak_days', 'streak_in_a_row', 1, 7, 'player', NULL, 'none', 1, 0, 'streak_coin', 1, 1, 10),
+  ('streak-14-row', 'streak_days', 'streak_in_a_row', 2, 14, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 20),
+  ('streak-30-row', 'streak_days', 'streak_in_a_row', 3, 30, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 30),
+  ('streak-60-row', 'streak_days', 'streak_in_a_row', 4, 60, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 40),
+  ('streak-90-row', 'streak_days', 'streak_in_a_row', 5, 90, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 50)
+) AS v;
+
+-- 1.2.0 metrics (same as migrations/021_achievement_admin.sql): one number per player and metric; features only update these.
+CREATE TABLE IF NOT EXISTS player_metrics (
+  player_id   TEXT NOT NULL,
+  metric_key  TEXT NOT NULL,
+  value       INTEGER NOT NULL DEFAULT 0 CHECK (value >= 0),
+  run_key     TEXT NOT NULL DEFAULT '',
+  updated_at  INTEGER NOT NULL,
+  PRIMARY KEY (player_id, metric_key)
+);
+CREATE INDEX IF NOT EXISTS player_metrics_metric ON player_metrics (metric_key, value DESC);
+
+-- 0.10.0 Open Beta invites + waiting list (module `invite`, migrations/022_beta_invite.sql). The Worker also creates these on first use.
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'player', owner_player_id TEXT, max_uses INTEGER, uses INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER, revoked_at INTEGER, auto_approve INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_by TEXT, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invite_codes_owner ON invite_codes (owner_player_id, kind);
+CREATE TABLE IF NOT EXISTS invite_requests (
+  id TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL DEFAULT '', code TEXT NOT NULL, referrer_player_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', ticket_hash TEXT NOT NULL, ip_hash TEXT, created_at INTEGER NOT NULL,
+  decided_at INTEGER, decided_by TEXT, decision_note TEXT NOT NULL DEFAULT '', registered_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS invite_requests_status ON invite_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS invite_requests_referrer ON invite_requests (referrer_player_id, status);
+CREATE TABLE IF NOT EXISTS invite_attempts (key TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS invite_attempts_key ON invite_attempts (key, kind, at);

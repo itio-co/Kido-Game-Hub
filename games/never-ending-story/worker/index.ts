@@ -9,13 +9,14 @@ import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
-import { playerRoleByTokenHash } from '../src/lib/roles';
+import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
-import { liveRunFilter, walletOf, type GamDb } from '../src/modules/gamification/server';
+import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
+import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -32,6 +33,10 @@ interface Env extends AuthEnv {
   /** books 2.0.0 Google Books API key: secret_text, or Secrets Store binding GOOGLE_BOOKS_API_KEY_STORE. Never logged. */
   GOOGLE_BOOKS_API_KEY?: string;
   GOOGLE_BOOKS_API_KEY_STORE?: { get(): Promise<string | null | undefined> };
+  /** Open Beta gate default: `beta` (waiting list, also when unset) or `public`. The God admin setting in D1 wins. */
+  INVITE_MODE?: string;
+  /** Plain-text var (not a secret): comma-separated full player ids that resolve to role a_god (src/lib/roles.ts). Empty / unset = none. */
+  NES_A_GOD_IDS?: string;
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -291,6 +296,15 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
       return json({ ok: true, wallet: { balances: {}, recent: [] } });
     }
   }
+  if (path === '/achievements' && req.method === 'GET') {
+    // 0.9.3 achievements: active rules (D1 achievement_defs, else the built-in seed) with this player's progress and earn counts.
+    const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
+    try {
+      return json({ ok: true, rows: await playerAchievements(env.DB as unknown as GamDb, pid, { streak_in_a_row: streak?.view.clean ?? 0 }) });
+    } catch {
+      return json({ ok: true, rows: [] });
+    }
+  }
   if (path === '/state') return revDoc(req, env, pid, 'player_state', 'state_json');
   if (path === '/home') return revDoc(req, env, pid, 'player_home', 'room_json');
   if (path === '/events' && req.method === 'GET') {
@@ -342,6 +356,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   const now = Date.now();
 
+  if (path.startsWith('/invite/')) {
+    const out = await inviteApi(req, env, path, await playerFromToken(env, req));
+    if (out) return out;
+  }
+
   if (path === '/players/register' && req.method === 'POST') {
     const b = await body(req);
     const playerId = String(b.playerId ?? '');
@@ -350,6 +369,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
     if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
+    // Open Beta (module invite): a NEW player needs an approved waiting-list request, or in public mode just records the inviter.
+    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket }, now);
+    if (!gate.allow) return json({ ok: false, error: gate.error, status: gate.status }, 403);
     const token = newToken();
     const h = await sha256Hex(token);
     await env.DB.prepare(
@@ -358,13 +380,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
        WHERE players.token_hash IS NULL`,
     ).bind(playerId, nick, h, now, now).run();
     if (!(await tokenOk(env, playerId, token))) return err(409, 'already registered');
+    await applyReferrer(env, playerId, gate.referrer, now);
     return json({ ok: true, playerId, token });
   }
 
-  // The caller's own role, so the client can show God mode to god / super_god players. Read from D1, never from the client.
+  // The caller's own role, so the client can show God mode to god / super_god / a_god players. Read from D1 (+ NES_A_GOD_IDS), never from the client.
   if (path === '/players/me' && req.method === 'GET') {
     const t = bearer(req);
-    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t)) : null;
+    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
     if (!me) return err(401, 'unauthorized');
     const res = json({ ok: true, playerId: me.playerId, role: me.role });
     res.headers.set('x-nes-player-id', me.playerId);
@@ -413,8 +436,15 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (bad) return err(400, bad);
     const auth = bearer(req);
     let verified = 0;
+    // A device still holding a merged (tombstoned) player's id keeps playing: its token already resolves to the primary,
+    // so a verified run for the old id is stored under the primary (admin merge, 0.10.0).
+    let pid = run.playerId;
     if (auth) {
-      if (!(await tokenOk(env, run.playerId, auth))) return err(401, 'unauthorized');
+      if (!(await tokenOk(env, pid, auth))) {
+        const to = await mergedInto(env, pid);
+        if (!to || !(await tokenOk(env, to, auth))) return err(401, 'unauthorized');
+        pid = to;
+      }
       verified = 1;
     }
     const nick = cleanNick(run.nickname);
@@ -429,17 +459,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       `INSERT INTO players (playerId,nickname,token_hash,created_at,last_seen) VALUES (?,?,NULL,?,?)
        ON CONFLICT(playerId) DO UPDATE SET last_seen=CASE WHEN ?=1 THEN excluded.last_seen ELSE players.last_seen END,
          nickname=CASE WHEN players.nickname='' THEN excluded.nickname ELSE players.nickname END`,
-    ).bind(run.playerId, nick, now, now, verified).run();
+    ).bind(pid, nick, now, now, verified).run();
     // Idempotent by sessionId; a later verified submit upgrades an earlier unverified copy.
     const res = await env.DB.prepare(
       `INSERT INTO runs (sessionId,playerId,nickname,game,difficulty,seed,score,timeMs,version,ruleset,ts,challenger_session,integrity_ok,verified,created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)
        ON CONFLICT(sessionId) DO UPDATE SET verified=1 WHERE excluded.verified=1 AND runs.playerId=excluded.playerId`,
-    ).bind(run.sessionId, run.playerId, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
+    ).bind(run.sessionId, pid, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
       run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
-    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, run.playerId, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
+    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }
 

@@ -26,7 +26,7 @@
   "lanternShadow.group.picture": "รูปภาพ",
   "lanternShadow.help": "กำลังหมุนแผ่นที่ {n}/{total} ลากวนรอบโคมหรือกดปุ่มหมุน",
   "lanternShadow.hintLeft": "คำใบ้ ({n})",
-  "lanternShadow.howto": "หมุนแผ่นฉลุรอบโคมจนจุดแสงบนผนังเรียงเป็นรูป\nแตะวงแผ่นเพื่อเลือก แล้วลากวนเพื่อหมุน หรือใช้ปุ่มลูกศร\nไม่ใช้คำใบ้ได้ 3 ดาว ใช้ 1 ครั้งได้ 2 ดาว ใช้ 2 ครั้งขึ้นไปได้ 1 ดาว\nเล่นต่อได้เรื่อย ๆ ไม่มีแพ้",
+  "lanternShadow.howto": "แตะเลือกแผ่น แล้วลากเพื่อหมุน\nหมุนจนเงาบนผนังเป็นรูป",
   "lanternShadow.labMeta": "ผลล่าสุด: {theme} · {puzzle} · {won} · {diff} · {stars} ดาว",
   "lanternShadow.later": "ไว้ทีหลัง",
   "lanternShadow.lockedTag": "ล็อกแล้ว",

@@ -140,7 +140,7 @@ async function win(env, token, body, ua) {
   assert.deepEqual(cols(fresh, 'runs').sort(), cols(sqlite, 'runs').sort());
   assert.deepEqual(cols(fresh, 'win_reports'), cols(sqlite, 'win_reports'));
 
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: PASSWORD };
   const PID = 'tags-test-player-01';
   const tok = await register(env, PID);
 
@@ -191,7 +191,7 @@ async function win(env, token, body, ua) {
 if (pre) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(pre);
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: PASSWORD };
   const PID = 'tags-test-player-02';
   const tok = await register(env, PID);
   const s = await run(env, PID, tok, { tags: { device_type: 'mobile', platform: 'ios', display_mode: 'browser' } }, UA.iphone);

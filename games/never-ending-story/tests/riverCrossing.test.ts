@@ -39,10 +39,10 @@ function playByHints(l: Level): State {
   return s;
 }
 
-test('module: lab, GOD only, id is the first-clear game id, starts at 0.1.0', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.1 (short how-to)', () => {
   ok(mod.id === 'river-crossing' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0003', 'tags');
-  ok(mod.version === '0.1.0', 'version');
+  ok(mod.version === '0.1.1', 'version');
   ok(!!godTh['god.lab.game.river-crossing'], 'lab menu label');
 });
 
@@ -56,12 +56,12 @@ test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; 
   ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
   const howtoTh = th['riverCrossing.howto'].split('\n');
   const howtoEn = en['riverCrossing.howto'].split('\n');
-  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length && howtoTh[0].includes('{limit}'), 'howto lines');
-  ok(howtoTh.some((s) => s.includes('3 ดาว')) && howtoTh.some((s) => s.includes('คำใบ้ได้ 1 ดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers stricter stars and no-lose');
+  ok(howtoTh.length === 2 && howtoTh.length === howtoEn.length && howtoTh[0] === 'พาของทั้งหมดข้ามแม่น้ำด้วยเรือ' && howtoTh[1] === '{limit}', 'howto lines');
+  ok(!howtoTh.some((s) => /[123] ดาว|คำใบ้|ไม่มีแพ้/.test(s)), 'howto has no star, hint or no-lose line');
   for (const id of Object.keys(lab.items)) ok(!!th[`riverCrossing.item.${id}`] && !!en[`riverCrossing.item.${id}`], `item ${id}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
-  ok(th['riverCrossing.howtoLimit'].includes('{cap}') && th['riverCrossing.howtoLimitWeight'].includes('{wcap}') && th['riverCrossing.howtoLimitWeight'].includes('น้ำหนัก'), 'howto limit line says weight on later levels');
-  ok(en['riverCrossing.howtoLimitWeight'].includes('{wcap}') && en['riverCrossing.howtoLimitWeight'].includes('weight'), 'howto limit line (en)');
+  ok(th['riverCrossing.howtoLimit'].includes('{cap}') && th['riverCrossing.howtoLimitWeight'].includes('{wcap}') && th['riverCrossing.howtoLimitWeight'] === 'เรือรับได้ {cap} ชิ้น น้ำหนักรวมไม่เกิน {wcap}', 'howto limit line says weight on later levels');
+  ok(en['riverCrossing.howtoLimitWeight'] === 'The boat holds {cap} items, total weight at most {wcap}.', 'howto limit line (en)');
   ok(!th['riverCrossing.rule'] && !en['riverCrossing.rule'] && !th['riverCrossing.ruleWeight'], 'rule keys dropped (nothing references them)');
   ok(th['riverCrossing.theme.lab.river'] === 'แม่น้ำ' && en['riverCrossing.theme.lab.river'] === 'River', 'river label copy');
   ok(!!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');

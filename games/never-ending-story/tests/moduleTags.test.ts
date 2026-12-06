@@ -1,6 +1,5 @@
 // Module tags (tags.isLab) and the lab precache rule.
 import { isLab, moduleVisible, normalizeTags, visibleModules } from '../src/lib/moduleTags.ts';
-import { godLabVisible } from '../src/modules/god-mode/floatState.ts';
 declare const process: { exitCode?: number };
 let failed = 0;
 function test(name: string, fn: () => void): void {
@@ -33,12 +32,6 @@ test('players never see lab modules; GOD does', () => {
   ok(visibleModules(mods, false).map((m) => m.id).join() === 'crossword,old', 'player');
   ok(visibleModules(mods, true).length === 3, 'god');
   ok(!moduleVisible({ isLab: true }, false) && moduleVisible({ isLab: true }, true), 'single');
-});
-
-test('GOD float Lab entry needs god_pet:use and at least one lab game', () => {
-  ok(godLabVisible(['god_pet:use'], 1), 'god');
-  ok(!godLabVisible(['god_pet:use'], 0), 'no labs');
-  ok(!godLabVisible(['wishes:read'], 1) && !godLabVisible(null, 1) && !godLabVisible([], 1), 'player');
 });
 
 if (failed) process.exitCode = 1;

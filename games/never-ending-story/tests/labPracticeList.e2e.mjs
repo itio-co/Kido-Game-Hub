@@ -4,6 +4,10 @@
 //  - GOD acting as a player (GOD float menu, view-only): the Lab cards are gone, count back to «1/15», the float stays
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
+// role policy (lab:view, admin:access, inspect:use, wishes:*):
+//  - the God menu has no «แล็บ» button; «ดูในฐานะบทบาทอื่น ›» is ONE entry that opens a submenu of roles with a ✓ on the current one;
+//  - the «แล็บ» filter chip exists only with lab:view: a player and a God viewing as a player have no chip;
+//    selecting it keeps only the LAB cards; the chip row never overflows (412 and 1280); acting as a player while it is selected falls back to «ทั้งหมด».
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4611/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-lab-practice-list node tests/labPracticeList.e2e.mjs
 import assert from 'node:assert/strict';
@@ -50,7 +54,7 @@ async function open(width, height, role) {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/api/god/me')) {
       if (!role) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"unauthorized"}' });
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role, via: 'token', actions: ['god_pet:use', 'inspect:use', 'admin:access'] }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role, via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use', 'admin:access', 'wishes:create', 'wishes:read'] }) });
     }
     return route.abort();
   });
@@ -73,6 +77,17 @@ async function open(width, height, role) {
   return { ctx, page, errors, sent, shot, tag };
 }
 
+const labChip = (page) => page.locator('[data-testid="practice-chip-lab"]');
+const chipsFit = async (page, label) => {
+  await page.waitForTimeout(400); // let the list settle after a role switch
+  const row = await page.locator('[data-testid="practice-chips"]').evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right, vw: document.documentElement.clientWidth }));
+  assert.ok(row.sw <= row.cw + 1, `${label}: chip row has no horizontal overflow (${row.sw} <= ${row.cw})`);
+  assert.ok(row.right <= row.vw + 1, `${label}: chip row inside the viewport`);
+  for (const b of await page.locator('[data-testid="practice-chips"] button').all()) {
+    const box = await b.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= row.vw + 1, `${label}: every chip is on screen ${JSON.stringify(box)} vw=${row.vw}`);
+  }
+};
 const count = async (page) => (await page.locator('.punlock').innerText()).match(/(\d+)\/(\d+)/).slice(1, 3).join('/');
 const card = (page, id) => page.locator(`.gcardwrap[data-game="${id}"]`);
 async function assertNoLab(page, label) {
@@ -100,6 +115,9 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await s.page.waitForTimeout(1500);
     await assertNoLab(s.page, `player ${width}`);
     assert.equal(await s.page.locator('[data-testid="god-float"]').count(), 0, 'player: no GOD float');
+    assert.equal(await labChip(s.page).count(), 0, 'player: no Lab filter chip');
+    assert.equal(await s.page.locator('[data-testid="practice-chips"] button').count(), 5, 'player: only the five normal chips');
+    await chipsFit(s.page, `player ${width}`);
     assert.equal(await card(s.page, 'stirfry').count(), 1, 'player: the public hub games stay on the list');
     // a deep link to a lab game is refused and returns to the list
     await s.page.evaluate(() => { window.location.hash = '#/play/river-crossing'; });
@@ -117,6 +135,23 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
   await assertLabs(page, `god ${width}`);
   await god.shot('god-real-list');
+  // Lab filter chip: only for a role with lab:view; fits the row; selecting keeps only the LAB cards
+  assert.equal(await labChip(page).count(), 1, 'god: Lab filter chip');
+  assert.equal(await page.locator('[data-testid="practice-chips"] button').count(), 6, 'god: five normal chips plus Lab');
+  assert.equal((await labChip(page).innerText()).trim(), 'แล็บ', 'chip label');
+  await chipsFit(page, `god ${width}`);
+  await god.shot('lab-chip-unselected');
+  await tap(labChip(page));
+  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chip-lab"]')?.classList.contains('on'));
+  assert.equal(await page.locator('.gcardwrap').count(), LABS.length, 'Lab filter: only the lab cards');
+  assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, 'Lab filter: every remaining card has the LAB badge');
+  for (const l of LABS) assert.equal(await card(page, l.id).count(), 1, `Lab filter: ${l.id}`);
+  assert.equal(await card(page, 'stirfry').count(), 0, 'Lab filter: public hub games are not in it');
+  await chipsFit(page, `god ${width} lab selected`);
+  await god.shot('lab-chip-selected');
+  await tap(page.locator('[data-chip="all"]'));
+  await assertLabs(page, `god ${width} all again`);
+  console.log(`ok ${width} god: Lab filter chip shows only the LAB cards, row fits`);
   for (const lab of LABS) {
     const gc = card(page, lab.id).locator('.gcard');
     await gc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -135,12 +170,42 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
 
   // 3. GOD acts as a player: view only, float stays, chip shown
   const float = page.locator('[data-testid="god-float"]');
+  await god.shot('menu-closed');
   await tap(float);
+  // role policy: no Lab button; the menu entries come from admin:access / inspect:use / wishes:*; act-as is ONE submenu entry
+  await page.locator('[data-testid="god-float-menu"]').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('[data-testid="god-float-lab"]').count(), 0, 'no Lab button in the God menu');
+  for (const id of ['god-float-admin', 'god-float-inspect', 'god-float-wish']) assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 1, `menu has ${id}`);
+  assert.equal(await page.locator('[data-testid="god-float-act"]').count(), 1, 'one «view as another role» entry');
+  assert.equal(await page.locator('[data-testid="god-float-act-player"]').count(), 0, 'roles are not listed until the submenu opens');
+  assert.match(await page.locator('[data-testid="god-float-act"]').innerText(), /ดูในฐานะบทบาทอื่น\s*›/, 'entry with a chevron');
+  await god.shot('menu-main');
+  await tap(page.locator('[data-testid="god-float-act"]'));
+  await page.locator('[data-testid="god-float-act-menu"]').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('[data-testid="god-float-admin"]').count(), 0, 'submenu replaces the main entries');
   assert.equal(await page.locator('[data-testid="god-float-act-god"]').count(), 1, 'a super god may act as god');
-  assert.equal(await page.locator('[data-testid="god-float-act-super_god"]').count(), 0, 'never offered the real role or higher');
+  assert.equal(await page.locator('[data-testid="god-float-act-super_god"]').count(), 0, 'the real role row is the return row, not an acting role');
+  assert.equal(await page.locator('[data-testid="god-float-act-return"]').innerText().then((t) => /SUPER GOD/.test(t)), true, 'last row is the real role');
+  assert.equal(await page.locator('[data-testid="god-float-act-current"]').count(), 1, 'exactly one ✓ (the current role)');
+  assert.equal(await page.locator('[data-testid="god-float-act-return"] [data-testid="god-float-act-current"]').count(), 1, '✓ is on the real role while not acting');
+  assert.equal(await page.locator('[data-testid="god-float-act-menu"] [role="menuitemradio"][aria-checked="true"]').count(), 1, 'aria-checked marks the current role');
+  const subBox = await page.locator('[data-testid="god-float-menu"]').boundingBox();
+  assert.ok(subBox && subBox.x >= 0 && subBox.x + subBox.width <= width && subBox.y >= 0 && subBox.y + subBox.height <= height, 'submenu stays on screen');
+  await god.shot('menu-submenu');
+  // back row returns to the main menu; closing the menu resets the submenu
+  await tap(page.locator('[data-testid="god-float-act-back"]'));
+  await page.locator('[data-testid="god-float-admin"]').waitFor({ state: 'visible' });
+  await tap(page.locator('[data-testid="god-float-act"]'));
+  await page.locator('[data-testid="god-float-act-menu"]').waitFor({ state: 'visible' });
+  await tap(float);
+  await tap(float);
+  await page.locator('[data-testid="god-float-admin"]').waitFor({ state: 'visible' });
+  await tap(page.locator('[data-testid="god-float-act"]'));
   await god.shot('god-menu');
   await tap(page.locator('[data-testid="god-float-act-player"]'));
   await assertNoLab(page, `acting as player ${width}`);
+  assert.equal(await labChip(page).count(), 0, 'acting as player: no Lab filter chip');
+  await chipsFit(page, `acting as player ${width}`);
   await float.waitFor({ state: 'visible' });
   const chip = page.locator('[data-testid="god-float-acting"]');
   await chip.waitFor({ state: 'visible' });
@@ -150,6 +215,14 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   assert.equal(await page.evaluate(() => sessionStorage.getItem('nesg.god.actAs.v1')), 'player', 'kept in the session only');
   assert.equal(await page.evaluate(() => localStorage.getItem('nesg.god.actAs.v1')), null, 'never in local storage');
   await god.shot('god-acting-player-list');
+  await tap(float);
+  await page.locator('[data-testid="god-float-menu"]').waitFor({ state: 'visible' });
+  for (const id of ['god-float-admin', 'god-float-inspect', 'god-float-wish', 'god-float-lab']) assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 0, `acting as player: no ${id}`);
+  assert.equal(await page.locator('[data-testid="god-float-act"]').count(), 1, 'acting as player: the act-as entry stays so you can go back');
+  await tap(page.locator('[data-testid="god-float-act"]'));
+  assert.equal(await page.locator('[data-testid="god-float-act-player"] [data-testid="god-float-act-current"]').count(), 1, '✓ moved to player');
+  await god.shot('menu-submenu-acting-player');
+  await tap(float);
   // survives a reload in the same tab, deep link to a lab game is refused while acting
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.pgrid').waitFor({ timeout: 20000 });
@@ -164,8 +237,19 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   await assertLabs(page, `back to real role ${width}`);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('nesg.god.actAs.v1')), null, 'cleared on return');
   await god.shot('god-back-list');
+  // Lab filter selected, then view as player: the chip is gone and the list falls back to «ทั้งหมด»
+  await tap(labChip(page));
+  assert.equal(await page.locator('.gcardwrap').count(), LABS.length, 'lab filter on again');
+  await tap(float);
+  await tap(page.locator('[data-testid="god-float-act"]'));
+  await tap(page.locator('[data-testid="god-float-act-player"]'));
+  await assertNoLab(page, `lab filter then view as player ${width}`);
+  assert.equal(await page.locator('[data-chip="all"].on').count(), 1, 'back on «ทั้งหมด»');
+  await tap(page.locator('[data-testid="god-float-acting"]'));
+  await assertLabs(page, `back after lab filter ${width}`);
   // a god (not super) can only act as a player; acting as god from super god keeps the labs
   await tap(float);
+  await tap(page.locator('[data-testid="god-float-act"]'));
   await tap(page.locator('[data-testid="god-float-act-god"]'));
   await assertLabs(page, `super god acting as god ${width}`);
   await tap(page.locator('[data-testid="god-float-acting"]'));
@@ -181,6 +265,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await g.page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
     const tp = (loc) => (mobile ? loc.tap() : loc.click());
     await tp(g.page.locator('[data-testid="god-float"]'));
+    await tp(g.page.locator('[data-testid="god-float-act"]'));
     assert.equal(await g.page.locator('[data-testid="god-float-act-player"]').count(), 1, 'god: act as player');
     assert.equal(await g.page.locator('[data-testid="god-float-act-god"], [data-testid="god-float-act-super_god"]').count(), 0, 'god: nothing at or above own role');
     await g.ctx.close();

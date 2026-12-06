@@ -39,7 +39,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.route('**/api/**', async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+      if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
       return route.abort();
     });
     await page.addInitScript(([s, yy]) => {
@@ -53,9 +53,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
       const float = page.locator('[data-testid="god-float"]');
       await float.waitFor({ timeout: 20000 });
       await page.waitForTimeout(400);
-      await float.click();
-      await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
-      await page.locator(`[data-testid="god-lab-${g.id}"]`).click({ timeout: 5000 });
+      await page.evaluate((id) => { window.location.hash = `#/play/${id}`; }, g.id);
       const intro = page.locator(`[data-testid="${g.pre}-intro"]`);
       await intro.waitFor({ timeout: 8000 });
       await page.waitForTimeout(300);
@@ -63,7 +61,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
         assert.ok(!/น้ำหนัก/.test(await page.locator('[data-testid="rc-howto"]').innerText()), 'level 1 how-to has no weight line');
         await page.locator('[data-testid="rc-level"]').selectOption('l3');
         await page.waitForTimeout(150);
-        assert.match(await page.locator('[data-testid="rc-howto"]').innerText(), /ด่านหลังเรือจำกัดน้ำหนักด้วย รวมไม่เกิน 4/, 'later levels add the weight line');
+        assert.match(await page.locator('[data-testid="rc-howto"]').innerText(), /เรือรับได้ 3 ชิ้น น้ำหนักรวมไม่เกิน 4/, 'later levels name the weight cap');
       }
       const r = await page.evaluate((pre) => {
         const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };

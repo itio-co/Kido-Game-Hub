@@ -26,7 +26,7 @@
   "lanternShadow.group.picture": "Pictures",
   "lanternShadow.help": "Turning plate {n}/{total}. Drag round the lantern or use the turn buttons",
   "lanternShadow.hintLeft": "Hint ({n})",
-  "lanternShadow.howto": "Turn the stencil plates around the lantern until the light spots on the wall make a shape.\nTap a plate ring to select it, then drag around to turn it, or use the arrow buttons.\n3 stars with no hints, 2 stars with one hint, 1 star with two or more.\nYou can keep going. You cannot lose.",
+  "lanternShadow.howto": "Tap a plate to select it, then drag to turn it.\nTurn until the shadow on the wall makes a shape.",
   "lanternShadow.labMeta": "Last: {theme} · {puzzle} · {won} · {diff} · {stars} stars",
   "lanternShadow.later": "Later",
   "lanternShadow.lockedTag": "locked",

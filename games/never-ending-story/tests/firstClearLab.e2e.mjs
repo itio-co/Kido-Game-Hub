@@ -32,7 +32,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 await page.route('**/api/**', async (route) => {
   const url = new URL(route.request().url());
   if (url.pathname.endsWith('/api/god/me')) {
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
   }
   return route.abort();
 });
@@ -60,20 +60,28 @@ const tickUntil = async (loc, label, ms = 30000) => {
 };
 await tickUntil(float, 'GOD bubble');
 await page.clock.runFor(500);
-await float.tap();
-await page.locator('[data-testid="god-float-lab"]').tap();
-await page.locator('[data-testid="god-lab-stirfry-grandma"]').tap();
+// No Lab button: the game opens from the practice list for a role with lab:view (here by its #/play route).
+await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
 await tickUntil(page.locator('[data-testid="sfg-accept"]'), 'invite');
 await page.locator('[data-testid="sfg-accept"]').tap();
 const stage = page.locator('[data-testid="sfg-stage"]');
 await tickUntil(page.locator('[data-testid="sfg-stage"][data-phase="play"] .wok'), 'rhythm round');
 
-// Bot: the round starts on the click above; stir on every beat (an ingredient prompt is answered instead of the stir).
+// Bot: the round starts on the click above; stir on every beat. One input (0.2.0): when the ingredient ring opens the
+// same tap mashes, so the bot taps 18 times, 130 ms apart = exactly 3 beats, which keeps it on the beat grid afterwards.
 const wok = page.locator('.wok');
 let beats = 0;
 while ((await stage.getAttribute('data-phase')) === 'play' && beats < 120) {
   await page.clock.runFor(BEAT_MS);
   if ((await stage.getAttribute('data-phase')) !== 'play') break;
+  if (await page.locator('[data-testid="rhythm-mash"]').count()) {
+    for (let i = 0; i < 18 && (await page.locator('[data-testid="rhythm-mash"]').count()); i++) {
+      await wok.dispatchEvent('click');
+      await page.clock.runFor(130);
+    }
+    beats += 3;
+    continue;
+  }
   await wok.dispatchEvent('click');
   beats += 1;
 }
@@ -85,9 +93,9 @@ await tickUntil(page.locator('[data-testid="first-clear-page"]'), 'first-clear p
   throw new Error(`${e.message}; phase=${await stage.getAttribute('data-phase')} after ${beats} beats`);
 });
 assert.equal(await stage.getAttribute('data-phase'), 'reveal', 'the win is a real clear (recipe card shown)');
-// The page lives inside the Lab layer and is the top element at its centre (so a user can see and press it).
-const inLab = await page.evaluate(() => !!document.querySelector('[data-testid="first-clear-page"]')?.closest('.lab-layer[data-overlay-host]'));
-assert.ok(inLab, 'first-clear page is inside the Lab overlay host');
+// The page lives inside the lab layer of the practice list and is the top element at its centre (so a user can see and press it).
+const inLab = await page.evaluate(() => !!document.querySelector('[data-testid="first-clear-page"]')?.closest('[data-testid="practice-lab-host"][data-overlay-host]'));
+assert.ok(inLab, 'first-clear page is inside the lab overlay host');
 const topHit = await page.evaluate(() => {
   const page = document.querySelector('[data-testid="first-clear-page"]');
   const b = page.querySelector('[data-testid="first-clear-continue"]').getBoundingClientRect();
@@ -98,8 +106,8 @@ assert.ok(topHit, 'continue button is the topmost element (not covered by the La
 await shot('1-page');
 await page.locator('[data-testid="first-clear-continue"]').tap();
 await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 3000 });
-// «ปิด» ran its action after the page: the Lab returns to its game list.
-await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
+// «ปิด» ran its action after the page: the Lab returns to the practice list.
+await page.locator('.pgrid').waitFor({ timeout: 3000 });
 assert.equal(await page.locator('[data-testid="sfg-stage"]').count(), 0, 'the stage is closed after continue');
 await shot('2-after-continue');
 assert.deepEqual(errors, [], 'no page errors');

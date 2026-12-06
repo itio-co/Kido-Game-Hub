@@ -38,10 +38,10 @@ function solveByDrag(s: RopeSim, l: Level): void {
   });
 }
 
-test('module: lab, GOD only, id is the first-clear game id, starts at 0.1.0', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.1 (short how-to)', () => {
   ok(mod.id === 'knot-untangle' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0016', 'tags');
-  ok(mod.version === '0.1.0', 'version');
+  ok(mod.version === '0.1.1', 'version');
   ok(!!godTh['god.lab.game.knot-untangle'], 'lab menu label');
 });
 
@@ -53,8 +53,9 @@ test('themes and levels are valid; copy keys exist; th/en match', () => {
   ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
   const howtoTh = th['knotUntangle.howto'].split('\n');
   const howtoEn = en['knotUntangle.howto'].split('\n');
-  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length, 'howto lines');
-  ok(howtoTh.some((s) => s.includes('ทับกัน')) && howtoTh.some((s) => s.includes('ไม่มีดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers goal, no stars, no-lose');
+  ok(howtoTh.length === 1 && howtoTh.length === howtoEn.length, 'howto lines');
+  ok(howtoTh[0] === 'ลากจุดจนไม่มีเส้นไหนทับกัน', 'howto is the short Thai line');
+  ok(!howtoTh.some((s) => /[123] ดาว|คำใบ้|ไม่มีแพ้/.test(s)), 'howto has no star, hint or no-lose line');
   for (const d of ['easy', 'normal', 'hard']) ok(!!th[`knotUntangle.diff.${d}`] && !!th[`knotUntangle.rule.${d}`], `diff ${d}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
 });

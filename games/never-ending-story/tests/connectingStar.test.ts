@@ -39,10 +39,10 @@ function draw(b: ReturnType<typeof buildBoard>, stars: number[]): number[] {
   return s;
 }
 
-test('module: lab, GOD only, id is the first-clear game id, starts at 0.2.0 (one-stroke rule)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.2.1 (one-stroke rule; short how-to)', () => {
   ok(mod.id === 'connecting-star' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0002', 'tags');
-  ok(mod.version === '0.2.0', 'version');
+  ok(mod.version === '0.2.1', 'version');
   ok(!!godTh['god.lab.game.connecting-star'], 'lab menu label');
 });
 
@@ -75,8 +75,9 @@ test('themes are valid, ordered easy first, and have their lines', () => {
   ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
   const howtoTh = th['connectingStar.howto'].split('\n');
   const howtoEn = en['connectingStar.howto'].split('\n');
-  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length, 'howto lines');
-  ok(howtoTh.some((s) => s.includes('เส้นเดียว')) && howtoTh.some((s) => s.includes('3 ดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers stroke, stars, no-lose');
+  ok(howtoTh.length === 2 && howtoTh.length === howtoEn.length, 'howto lines');
+  ok(howtoTh[0] === 'ลากเส้นผ่านดาวทุกดวงในครั้งเดียว' && howtoTh[1] === 'ห้ามยกนิ้ว ห้ามลากทับเส้นเดิม', 'howto is the short Thai pair');
+  ok(!howtoTh.some((s) => /[123] ดาว|คำใบ้|ไม่มีแพ้/.test(s)), 'howto has no star, hint or no-lose line');
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(PUZZLES[lab.puzzles[0]].group === 'object', 'lab opens on an easy thing');
   ok(lab.rules.easy.snapPx === 24 && lab.rules.normal.snapPx === 16 && lab.rules.hard.snapPx === 12, 'GDP §6 snap radii');

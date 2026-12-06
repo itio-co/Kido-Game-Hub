@@ -31,7 +31,7 @@
   "connectingStar.help": "Drag from star to star in one go, or tap them one by one. Draw the shape in a single stroke; each line only once",
   "connectingStar.hint": "Hint",
   "connectingStar.hintLeft": "Hint ({n})",
-  "connectingStar.howto": "Draw the whole shape in one continuous stroke. Do not reuse a line.\nDrag or tap from star to star. Start at any star; the next line must leave from where the last one ended.\n3 stars with no hints, 2 stars with one hint, 1 star with two or more.\nYou can undo a line or start over. You cannot lose.",
+  "connectingStar.howto": "Draw a line through every star in one stroke.\nDon't lift your finger, and don't trace a line twice.",
   "connectingStar.labMeta": "Last: {theme} · {puzzle} · {won} · {diff} · {stars}★",
   "connectingStar.later": "Later",
   "connectingStar.lie": "Tap to start",
