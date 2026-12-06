@@ -100,6 +100,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 
   await q(page, 'piano-start').click();
   assert.equal(await rootAttr(page, 'data-screen'), 'song');
+  assert.equal(await rootAttr(page, 'data-lookahead'), '1', 'landscape keeps the original visual scale');
   assert.equal(await rootAttr(page, 'data-span'), '1', 'song mode shows one octave');
   assert.equal(await q(page, 'piano-oct-up').count(), 1, 'octave shift is available in song mode');
   assert.equal(await rootAttr(page, 'data-kb-octave'), '4', 'song auto-picks C4');
@@ -409,6 +410,7 @@ const PHONE_LAND = { width: 844, height: 390 };
     await page2.locator('[data-testid="minigame-compat-overlay"]').waitFor({ state: 'hidden', timeout: 8000 });
   }
   await q(page2, 'piano-start').click();
+  assert.equal(await page2.locator('[data-testid="piano"]').getAttribute('data-lookahead'), '2.25', 'portrait uses 2.25× lookahead');
   await page2.waitForFunction(() => typeof window.__pianoE2e?.setTime === 'function', null, { timeout: 8000 });
   await page2.evaluate(() => window.__pianoE2e.setTime(10000));
   const heights = await page2.evaluate(() => [...document.querySelectorAll('.fall .note')].map((el) => ({
@@ -417,8 +419,10 @@ const PHONE_LAND = { width: 844, height: 390 };
   })));
   const byBeats = Object.fromEntries(heights.map((n) => [n.beats, n.h]));
   assert.ok(byBeats[0.5] && byBeats[1] && byBeats[1.5] && byBeats[4], `expected mixed durations, got ${JSON.stringify(heights)}`);
-  assert.ok(byBeats[1] > byBeats[0.5] * 1.7 && byBeats[1] < byBeats[0.5] * 2.3, '1 beat is about twice 0.5');
+  assert.ok(byBeats[1] > byBeats[0.5] * 1.6 && byBeats[1] < byBeats[0.5] * 2.3, '1 beat is about twice 0.5 (min height may lift 0.5 a little)');
   assert.ok(byBeats[1.5] > byBeats[1] * 1.3 && byBeats[4] > byBeats[1] * 3, 'longer notes are taller');
+  assert.ok(byBeats[1] <= 90, `portrait 1-beat note should be shorter than the old ~153px, got ${byBeats[1]}`);
+  assert.ok(heights.length >= 5, `longer lookahead shows more notes at once (${heights.length})`);
   await shot(page2, '6f-portrait-412-duration-notes.png');
   assert.deepEqual(errors2, [], 'no page errors');
   await ctx2.close();

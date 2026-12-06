@@ -7,7 +7,7 @@
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
   import { clearPianoShare, pianoShareSetting, rememberPianoShare } from './share';
   import { PianoAudio } from './audio';
-  import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, type Run } from './engine';
+  import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, MIN_NOTE_PX, PORTRAIT_LOOKAHEAD, PORTRAIT_MIN_NOTE_PX, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, visualFallMs, type Run } from './engine';
   import { autoKeyboardOctave, clampKeyboardOctave, isPianoCode, keyboardRangeLabel, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
   import { buildKeys, clampOctave, noteName, octaveStart, songStartOctave, spanForWidth, type KeyDef } from './notes';
   import manifest from './module.json';
@@ -41,6 +41,8 @@
   /** Inner width of the keyboard row, used to pick how many octaves fit. */
   let boardW = $state(typeof window === 'undefined' ? 824 : Math.max(320, window.innerWidth - 24));
   let hostEl = $state<HTMLDivElement | undefined>(undefined);
+  const readPortrait = (): boolean => typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches;
+  let portrait = $state(readPortrait());
 
   const span = $derived(spanForWidth(boardW));
   const octave = $derived(
@@ -53,6 +55,8 @@
   const whites = $derived(layout.keys.filter((k) => !k.black));
   const blacks = $derived(layout.keys.filter((k) => k.black));
   const timing = $derived(rules.difficulties[prefs.difficulty]);
+  const visFall = $derived(visualFallMs(timing.fallMs, portrait ? PORTRAIT_LOOKAHEAD : 1));
+  const noteMinPx = $derived(portrait ? PORTRAIT_MIN_NOTE_PX : MIN_NOTE_PX);
   const song = $derived(songById(prefs.song));
 
   let pressed = $state<Record<number, number>>({});
@@ -151,6 +155,8 @@
   }
 
   function measureBoard(): void {
+    const nextPortrait = readPortrait();
+    if (nextPortrait !== portrait) portrait = nextPortrait;
     const el = hostEl;
     if (!el) return;
     const cs = getComputedStyle(el);
@@ -341,7 +347,7 @@
     tick = (tick + 1) % 1_000_000;
     if (isFinished(run) && !finishing) {
       finishing = true;
-      doneTimer = window.setTimeout(finishSong, Math.max(450, Math.round(timing.fallMs * HIT_LINE_FROM_BOTTOM + 250)));
+      doneTimer = window.setTimeout(finishSong, Math.max(450, Math.round(visFall * HIT_LINE_FROM_BOTTOM + 250)));
     }
   }
 
@@ -455,8 +461,8 @@
       const released = run.releaseStatus[note.id];
       const key = keyByMidi.get(note.midi);
       if (!key) continue;
-      const bottom = noteHeadY(t, note.at, timing.fallMs, fallH);
-      const h = noteHeight(note.durationMs, timing.fallMs, fallH, note.hold);
+      const bottom = noteHeadY(t, note.at, visFall, fallH);
+      const h = noteHeight(note.durationMs, visFall, fallH, note.hold, HIT_LINE_FROM_BOTTOM, noteMinPx);
       if (bottom < 0 || bottom - h > fallH) continue;
       const width = (100 / layout.whites) * 0.86;
       let look = status ?? 'wait';
@@ -509,6 +515,7 @@
   data-board={Math.round(boardW)}
   data-labels={labels ? 'on' : 'off'}
   data-version={manifest.version}
+  data-lookahead={portrait ? PORTRAIT_LOOKAHEAD : 1}
 >
   <header class="top">
     {#if screen === 'song'}
