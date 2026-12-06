@@ -1,20 +1,20 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import { MAX_BATTERIES, weekRow, type StreakView } from '../lib/streak';
-  import { AchievementList, type AchievementCatalog, type AchievementRowData } from '../modules/gamification';
+  import { type AchievementCatalog, type AchievementRowData } from '../modules/gamification';
 
   let {
     view,
-    achievements = [],
+    achievements: _achievements = [],
     achievementsSummary = null,
     onOpenAchievements,
     synced,
     onClose,
   }: {
     view: StreakView;
-    /** Achievement rows from the server list; progress of the streak tiers is the live clean-day count of `view`. */
+    /** Accepted for compatibility with App.svelte; the sheet no longer renders milestone rows. */
     achievements?: AchievementRowData[];
-    /** Flag feature:achievements-page on: the earned count of the Achievement page. The milestones then live there, not in this sheet. */
+    /** Flag feature:achievements-page on: show the Achievement page link with its earned count. When off, hide the link (do not fall back to listing milestones). */
     achievementsSummary?: AchievementCatalog | null;
     onOpenAchievements?: () => void;
     /** False when the board shows a local fallback (never reached the server). */
@@ -24,7 +24,6 @@
 
   const week = $derived(weekRow(view));
   const stateText = $derived(t(`streak.state.${view.state}`));
-  const tiers = $derived(achievements.filter((r) => r.metricKey === 'streak_in_a_row').map((r) => ({ ...r, value: view.clean ?? 0 })));
   const batteryList = $derived(Array.from({ length: view.maxBatteries || MAX_BATTERIES }, (_, i) => i < view.batteries));
 </script>
 
@@ -113,10 +112,6 @@
           </span>
           <span class="st-achv-go">{t('gam.page.open')} ›</span>
         </button>
-      {:else if tiers.length}
-        <section class="st-ach" data-testid="streak-milestones">
-          <AchievementList rows={tiers} metrics={['streak_in_a_row']} testid="streak-tiers" />
-        </section>
       {/if}
 
       <p class="st-refill" data-testid="streak-refill">
@@ -207,7 +202,6 @@
   }
   .st-card .st-k { font-size: var(--fs-sm); color: var(--text-muted); }
   .st-card .st-v { font-weight: 800; font-size: calc(var(--fs) + 3px); font-variant-numeric: tabular-nums; }
-  .st-ach { margin: 0 0 10px; text-align: left; }
   .st-achv {
     display: flex;
     align-items: center;
