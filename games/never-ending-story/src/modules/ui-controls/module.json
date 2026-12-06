@@ -1,0 +1,17 @@
+{
+  "id": "ui-controls",
+  "name": "Standard UI controls",
+  "kind": "shell",
+  "version": "0.1.0",
+  "description": "Shared, game-agnostic UI controls built on the theme tokens and shown in Storybook (npm run storybook). 0.1.0: SettingsPage, the standard master-detail settings control (Android style: category list, then a detail page with a back arrow on narrow screens; persistent left rail plus detail on wide screens; nested sub-pages; keyboard and screen-reader support; reduced motion). A consumer passes data (categories + a detail snippet); the control knows no game.",
+  "entry": "src/modules/ui-controls/index.ts",
+  "publicEntries": [
+    "src/modules/ui-controls/index.ts",
+    "src/modules/ui-controls/settingsNav.ts",
+    "src/modules/ui-controls/SettingsPage.svelte"
+  ],
+  "dependsOn": {
+    "core": ">=0.10.1"
+  },
+  "gdd": "src/modules/ui-controls/GDD.md"
+}

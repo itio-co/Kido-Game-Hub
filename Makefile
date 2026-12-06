@@ -5,11 +5,13 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GAME := games/never-ending-story
 NPM ?= npm
 
-.PHONY: help install dev preview check check-modules test test-game test-shared build build-packages build-web build-worker verify
+.PHONY: help install dev preview check check-modules storybook build-storybook test test-game test-shared build build-packages build-web build-worker verify
 help:
 	@printf '%s\n' \
 	  'make install        Install locked npm workspace dependencies (npm ci)' \
 	  'make dev            Run Never Ending Story development server' \
+	  'make storybook      Run Storybook (shared UI controls) on http://127.0.0.1:6006' \
+	  'make build-storybook Build Storybook into games/never-ending-story/storybook-static/ (local only)' \
 	  'make check          Typecheck, validate content, check module boundaries' \
 	  'make test           Run shared package and game tests' \
 	  'make build          Build packages, game/God assets, and Worker locally' \
@@ -24,6 +26,12 @@ install:
 
 dev:
 	cd "$(ROOT)" && $(NPM) run dev
+
+storybook:
+	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run storybook
+
+build-storybook:
+	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run build-storybook
 
 preview:
 	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run preview

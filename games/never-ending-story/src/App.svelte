@@ -145,6 +145,8 @@
   const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
   /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
   const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
+  /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
+  const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -1122,7 +1124,12 @@
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
   {/if}
-  {#if overlay === 'settings'}
+  {#if overlay === 'settings' && !settingsMenu}
+    {@render settingsPanel()}
+  {/if}
+</div>
+
+{#snippet settingsPanel()}
     <SettingsPanel
       textSize={save.player.textSize}
       soundEnabled={save.player.soundEnabled}
@@ -1144,9 +1151,16 @@
       onDockPreset={setDockPreset}
       metronome={barMetro}
       detail={barDetail}
+      menu={settingsMenu}
     />
-  {/if}
-</div>
+{/snippet}
+
+{#if overlay === 'settings' && settingsMenu}
+  <!-- The categorised menu needs the full window on wide screens, so it sits beside the phone frame (same theme tokens), not inside it. -->
+  <div class="phone settings-host" data-theme={activeTheme} data-text={save.player.textSize}>
+    {@render settingsPanel()}
+  </div>
+{/if}
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
@@ -1228,6 +1242,8 @@
   .placement-layer { position: absolute; inset: 0; z-index: 6; }
   .placement-layer :global(.skip) { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
   .phone.wide { width: 100vw; }
+  .phone.settings-host { position: fixed; inset: 0; z-index: 60; width: 100vw; background: transparent; pointer-events: none; }
+  .phone.settings-host :global(.settings-scrim) { pointer-events: auto; }
   .room-layer { position: absolute; inset: 0; }
   .room-layer.hidden { visibility: hidden; pointer-events: none; }
   .bottom-actions {

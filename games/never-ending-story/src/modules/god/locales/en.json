@@ -739,5 +739,6 @@
   "god.actionGroup.config": "Rules & minigame settings",
   "god.action.rules:configure": "Edit any rule set on the Rules page",
   "god.action.minigame:configure": "Change minigame settings such as star rules",
-  "god.action.feature:rules-admin": "Flag: Rules and Star rules pages"
+  "god.action.feature:rules-admin": "Flag: Rules and Star rules pages",
+  "god.action.feature:settings-menu": "Flag: categorised Settings menu (category list, then a detail page)"
 }
