@@ -17,7 +17,7 @@ const playerSave = JSON.stringify({
   caseState: { facts: {} },
   flow: {
     evidence: [], solved: false, deduced: false, reward: false, poster: false, caseDone: false, cleared: false, mapUnlocked: false,
-    difficulty: 'ง่าย', played: [], seen: [], levels: { cross: [], jig: [], slide: [] }, bag: [],
+    difficulty: 'ง่าย', played: ['flow/practice/piano'], achievements: ['first-clear:piano'], seen: [], levels: { cross: [], jig: [], slide: [] }, bag: [],
     nav: { screen: 'player-room', history: ['player-room'], slot: 'now', page: 0, talkSlug: null, context: 'hub', schema: 2, practice: false },
   },
 });
@@ -87,7 +87,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: PHONE_LAND });
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
-  assert.equal(await rootAttr(page, 'data-version'), '1.4.0');
+  assert.equal(await rootAttr(page, 'data-version'), '1.4.1');
   const box = await q(page, 'piano').boundingBox();
   assert.ok(box.width >= 843 && box.y + box.height >= 389, `fills the landscape screen under the status bar ${JSON.stringify(box)}`);
   assert.ok(box.width > box.height, 'landscape');
@@ -360,6 +360,70 @@ const PHONE_LAND = { width: 844, height: 390 };
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- portrait phone: shorter keys, control row fits, note length follows duration
+{
+  const { ctx, page, errors } = await open('#/play/piano', { viewport: { width: 412, height: 915 } });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'minigame-compat-continue').click();
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await page.locator('[data-song="jingle"]').click();
+  await q(page, 'piano-start').click();
+  await q(page, 'piano-keys').waitFor({ state: 'visible', timeout: 5000 });
+  const key = await page.locator('[data-testid="piano-keys"] .key.white').first().boundingBox();
+  const ratio = key.height / key.width;
+  assert.ok(ratio >= 3.4 && ratio <= 4.6, `portrait white key ratio ${ratio} (h=${key.height} w=${key.width})`);
+  const mute = await q(page, 'piano-mute').boundingBox();
+  assert.ok(mute.x >= 0 && mute.x + mute.width <= 412 + 1, `mute fits in 412px ${JSON.stringify(mute)}`);
+  const labels = await q(page, 'piano-labels').boundingBox();
+  const pause = await q(page, 'piano-pause').boundingBox();
+  assert.ok(labels.x + labels.width <= 412 + 1 && pause.x + pause.width <= 412 + 1, 'labels and pause fit');
+  await ctx.close();
+
+  const url = new URL(BASE);
+  url.searchParams.set('pianoE2e', '1');
+  url.hash = '#/play/piano';
+  const ctx2 = await browser.newContext({
+    viewport: { width: 412, height: 915 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+    userAgent: PHONE_UA,
+  });
+  const page2 = await ctx2.newPage();
+  const errors2 = [];
+  page2.on('pageerror', (e) => errors2.push(String(e)));
+  await page2.route('**/api/**', (route) => route.abort());
+  await page2.addInitScript(audioSpy);
+  await page2.addInitScript(([save, id]) => {
+    localStorage.setItem('nesg.player.v1', save);
+    localStorage.setItem('nesg.playerId.v1', id);
+    localStorage.setItem('nesg.piano.v1', JSON.stringify({ octave: 4, muted: true, metronome: false, difficulty: 'easy', song: 'jingle' }));
+    sessionStorage.setItem('seeded', '1');
+  }, [playerSave, playerId]);
+  await page2.goto(url.toString(), { waitUntil: 'domcontentloaded' });
+  await page2.waitForSelector('[data-testid="piano"]', { timeout: 15000 });
+  const ov = page2.locator('[data-testid="minigame-compat-continue"]');
+  if (await ov.count()) {
+    await ov.click();
+    await page2.locator('[data-testid="minigame-compat-overlay"]').waitFor({ state: 'hidden', timeout: 8000 });
+  }
+  await q(page2, 'piano-start').click();
+  await page2.waitForFunction(() => typeof window.__pianoE2e?.setTime === 'function', null, { timeout: 8000 });
+  await page2.evaluate(() => window.__pianoE2e.setTime(10000));
+  const heights = await page2.evaluate(() => [...document.querySelectorAll('.fall .note')].map((el) => ({
+    beats: Number(el.getAttribute('data-beats')),
+    h: Number(el.getAttribute('data-h')),
+  })));
+  const byBeats = Object.fromEntries(heights.map((n) => [n.beats, n.h]));
+  assert.ok(byBeats[0.5] && byBeats[1] && byBeats[1.5] && byBeats[4], `expected mixed durations, got ${JSON.stringify(heights)}`);
+  assert.ok(byBeats[1] > byBeats[0.5] * 1.7 && byBeats[1] < byBeats[0.5] * 2.3, '1 beat is about twice 0.5');
+  assert.ok(byBeats[1.5] > byBeats[1] * 1.3 && byBeats[4] > byBeats[1] * 3, 'longer notes are taller');
+  await shot(page2, '6f-portrait-412-duration-notes.png');
+  assert.deepEqual(errors2, [], 'no page errors');
+  await ctx2.close();
+}
+
 // ---------------------------------------------------------------- portrait overlay exit uses the same path as back
 {
   const { ctx, page, errors } = await open('#/play/piano', { viewport: { width: 390, height: 844 } });
@@ -403,7 +467,7 @@ const PHONE_LAND = { width: 844, height: 390 };
     const k0 = await page.locator('[data-testid="piano-keys"] .key.white').first().boundingBox();
     assert.ok(k0.width >= MIN_WHITE - 0.5, `${size.name} white key ${k0.width}px`);
     await shot(page, `free-${size.name}.png`);
-    await q(page, 'piano-exit').click();
+    await q(page, 'game-status-back').click();
     await q(page, 'piano-start').click();
     await page.waitForTimeout(80);
     assert.equal(await rootAttr(page, 'data-span'), String(size.span), `${size.name} song span`);
@@ -432,7 +496,7 @@ const PHONE_LAND = { width: 844, height: 390 };
 // ---------------------------------------------------------------- practice card opens the game; exiting returns to practice
 {
   const { ctx, page } = await open('#/play/piano', { viewport: PHONE_LAND });
-  await q(page, 'piano-exit').click();
+  await q(page, 'game-status-back').click();
   await page.waitForFunction(() => !document.querySelector('[data-testid="piano"]'));
   await page.waitForTimeout(400);
   // Practice is a portrait scene: a landscape phone shows the rotate overlay.

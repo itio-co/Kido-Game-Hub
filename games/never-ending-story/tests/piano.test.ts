@@ -1,5 +1,5 @@
 // Piano rules: pitch math, key layout, keyboard map, songs, chart, judging, scoring, prefs.
-import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, judgementCount, maxScore, noteHeadY, press, release, starsFor, sweep } from '../src/modules/piano/engine.ts';
+import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, judgementCount, maxScore, noteHeadY, noteHeight, press, release, starsFor, sweep } from '../src/modules/piano/engine.ts';
 import { autoKeyboardOctave, clampKeyboardOctave, keyboardRangeLabel, labelForMidi, midiForCode, isPianoCode, KEYBOARD_SPAN, BLACK_CODES, SHIFT_DOWN_CODES, SHIFT_UP_CODES, WHITE_CODES } from '../src/modules/piano/keymap.ts';
 import { buildKeys, clampOctave, clampSpan, isBlack, midiFreq, MIN_WHITE_PX, noteName, octaveStart, songStartOctave, spanForWidth, whitesForSpan } from '../src/modules/piano/notes.ts';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset } from '../src/modules/piano/ruleset.ts';
@@ -220,6 +220,24 @@ test('the note head meets the hit line at the press time', () => {
   ok(Math.abs(noteHeadY(1000, 1000, fallMs, laneH) - laneH * (1 - HIT_LINE_FROM_BOTTOM)) < 1e-9, 'head at line when due');
   ok(Math.abs(noteHeadY(1000 - fallMs, 1000, fallMs, laneH)) < 1e-9, 'head at the top when it enters');
   ok(HIT_LINE_FROM_BOTTOM >= 0.15 && HIT_LINE_FROM_BOTTOM <= 0.2, 'line is 15–20% up');
+});
+
+test('falling note height matches sound duration on the same scale as fall speed', () => {
+  const fallMs = 2400;
+  const laneH = 430;
+  const hitY = laneH * (1 - HIT_LINE_FROM_BOTTOM);
+  const px = (durationMs: number) => (durationMs / fallMs) * hitY;
+  ok(Math.abs(noteHeight(750, fallMs, laneH, false) - px(750)) < 1e-9, '1 beat');
+  ok(Math.abs(noteHeight(1500, fallMs, laneH, true) - 2 * noteHeight(750, fallMs, laneH, false)) < 1e-9, '2 beats are twice 1 beat');
+  ok(Math.abs(noteHeight(375, fallMs, laneH, false) - px(375)) < 1e-9, 'half beat stays above the floor');
+  const short = noteHeight(1, fallMs, laneH, false);
+  ok(short === 30, 'very short notes still have a minimum visible length');
+  ok(noteHeight(1, fallMs, laneH, true) < short, 'hold notes are not floored so the tail stays on time');
+  const at = 3000;
+  const durationMs = 1500;
+  const h = noteHeight(durationMs, fallMs, laneH, true);
+  const tailAtRelease = noteHeadY(at + durationMs, at, fallMs, laneH) - h;
+  ok(Math.abs(tailAtRelease - hitY) < 1e-9, 'tail meets the hit line when the sound ends');
 });
 
 test('short notes are press-only; a release does nothing', () => {
