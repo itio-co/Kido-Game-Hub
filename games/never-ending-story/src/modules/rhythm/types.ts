@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 import { rhythmRuleset, RHYTHM_VERSION, type RhythmRulesetParams } from './ruleset';
+import type { RhythmMash } from './mash';
 
 /** Tunable timing knobs. Every pack supplies its own values (see its ruleset registry). */
 export type RhythmParams = RhythmRulesetParams;
@@ -58,6 +59,12 @@ export type RhythmStory = {
   difficulty: 'easy' | 'normal' | 'hard';
   seed: number;
   onResult: (result: RhythmStoryResult) => void;
+  /**
+   * Optional mash beat (1.4.0). Present = single input: the two buttons are replaced by one tap target and a play helper,
+   * each ingredient cue opens a timed ring where tapping adds the ingredient, and the ingredient button is gone.
+   * Absent = the classic stir / add-ingredient buttons.
+   */
+  mash?: RhythmMash;
 };
 
 export type RhythmStoryResult = {

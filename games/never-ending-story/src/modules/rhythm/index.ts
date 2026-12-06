@@ -11,3 +11,5 @@ export { DEFAULT_PARAMS, type Judgement, type RhythmPack, type RhythmParams, typ
 export { rhythmRuleset, RHYTHM_RULESETS, RHYTHM_VERSION, type RhythmRuleset, type RhythmScoring } from './ruleset';
 export { buildChart, chartId, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty } from './chart';
 export { applyPackBest, bestFor, clearRun, defaultRun, parsePackBests, readRun, recordBest, starsFor, writeRun, type RhythmBests, type RhythmRun } from './store';
+export { mashPhase, tapAction, ringLeft, tapGain, type MashPhase, type RhythmMash } from './mash';
+export { playBlip, playNoise, resumeClick } from './click';

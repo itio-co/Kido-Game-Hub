@@ -6,6 +6,7 @@
   import type { Judgement, RhythmPack, RhythmStory, StageProps } from './types';
   import { APPROACH_BEATS, METRO_LOOKAHEAD_MS, approachMarks, metroAccent, nextMetroBeat, type ApproachMark } from './metro';
   import { disposeClick, playMetroClick, resumeClick } from './click';
+  import { mashPhase, ringLeft, tapAction, tapGain, type MashPhase } from './mash';
   import { readRhythmPrefs, writeRhythmPrefs } from './prefs';
   import { readSave } from '../../lib/save.ts';
   import manifest from './module.json';
@@ -53,6 +54,15 @@
   let onlineNote = $state('');
   let winResult = $state<WinResult | null>(null);
 
+  // Mash beat (story mode only, see mash.ts): one input, a timed ring per ingredient cue.
+  const mash = $derived(story?.mash);
+  let mashUntil = $state<number | null>(null);
+  let mashTaps = $state(0);
+  let mashGain = $state(0);
+  let mashLeft = $state(0);
+  let mashPh = $state<MashPhase>('stir');
+  let mashSoonFired = false;
+
   function soundEnabled(): boolean {
     try {
       return readSave().player.soundEnabled === true;
@@ -90,7 +100,7 @@
 
   const stageProps = $derived<StageProps>({
     progress: run.progress, pressure: run.heat, pressureZone: P.pressureZone, combo: run.combo,
-    beat: ringGlow, extraDue: run.ingredientDue !== null, last, pulse, packVersion,
+    beat: ringGlow, extraDue: run.ingredientDue !== null || mashUntil !== null, last, pulse, packVersion,
   });
 
   function judge(j: Judgement): void {
@@ -114,8 +124,9 @@
   }
 
   const prompt = $derived(
-    run.ingredientDue !== null ? c('prompt.add') : c('prompt.stir'),
+    mash ? (mashUntil !== null ? mash.labels.cue : c('prompt.stir')) : run.ingredientDue !== null ? c('prompt.add') : c('prompt.stir'),
   );
+  const adding = $derived(mash ? mashUntil !== null : run.ingredientDue !== null);
   const timeLabel = $derived(String(Math.max(0, Math.ceil(run.timeLeft))).padStart(2, '0'));
   const scoreLabel = $derived(String(Math.round(run.score)).padStart(4, '0'));
 
@@ -183,6 +194,11 @@
     nextBeatAt = playStart + P.beatMs;
     nextIngAt = playStart + (chart[0] ?? Infinity);
     nextMetro = 0;
+    mashUntil = null;
+    mashTaps = 0;
+    mashLeft = 0;
+    mashPh = 'stir';
+    mashSoonFired = false;
     resumeClick();
     scheduleMetro(playStart);
     persist();
@@ -318,6 +334,66 @@
     if (run.progress >= 100) finish('done');
   }
 
+  /** The single input of the mash mode: the current moment decides between stir and mash. */
+  function onAct(): void {
+    if (run.phase !== 'play' || !mash) return;
+    const phase = mashPhase(performance.now(), nextIngAt, mashUntil, mash.soonMs);
+    if (tapAction(phase) === 'mash') onMash();
+    else onStir();
+  }
+  function onActPointer(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    onAct();
+  }
+  /** Keyboard / assistive click on the wok button (a real pointer tap already ran on pointerdown). */
+  function onActKey(e: MouseEvent): void {
+    if (e.detail === 0) onAct();
+  }
+
+  function onMash(): void {
+    if (!mash || mashUntil === null) return;
+    const g = tapGain(mash, mashTaps);
+    mashTaps += 1;
+    mashGain += g.score;
+    run.score += g.score;
+    bumpProgress(S.extraProgress * g.progress);
+    run.heat = Math.max(0, run.heat - mash.coolPerTap);
+    judge('extra-hit');
+    mash.hooks?.onTap?.(mashTaps);
+    persist();
+    if (run.progress >= 100) finish('done');
+  }
+
+  function startMash(ts: number): void {
+    if (!mash) return;
+    mashUntil = ts + mash.durationMs;
+    mashTaps = 0;
+    mashGain = 0;
+    mashLeft = 1;
+    msg = '';
+    mash.hooks?.onStart?.();
+  }
+
+  function endMash(ts: number): void {
+    if (!mash) return;
+    const taps = mashTaps;
+    mashUntil = null;
+    mashSoonFired = false;
+    if (taps > 0) {
+      run.ingredientHits += 1;
+      flash(c('ingHit'), 'extra-hit');
+    } else {
+      run.ingredientMiss += 1;
+      run.combo = 0;
+      judge('extra-miss');
+      flash(c('ingMiss'), 'extra-miss');
+    }
+    run.cue += 1;
+    scheduleCue(ts, mash.restMs);
+    mash.hooks?.onEnd?.(taps);
+    persist();
+  }
+
   function onIngredient(): void {
     if (run.phase !== 'play' || run.ingredientDue === null) return;
     const now = performance.now();
@@ -362,13 +438,23 @@
       nextBeatAt += P.beatMs;
       pack.hooks?.onBeat?.();
     }
-    marks = approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
+    marks = mashUntil !== null ? [] : approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
     scheduleMetro(ts);
 
-    if (run.ingredientDue === null && ts >= nextIngAt) {
+    if (mash) {
+      if (mashUntil === null && ts >= nextIngAt) startMash(ts);
+      else if (mashUntil !== null) {
+        mashLeft = ringLeft(ts, mashUntil, mash.durationMs);
+        if (ts >= mashUntil) endMash(ts);
+      } else if (nextIngAt - ts <= mash.soonMs && !mashSoonFired) {
+        mashSoonFired = true;
+        mash.hooks?.onSoon?.();
+      }
+      mashPh = mashPhase(ts, nextIngAt, mashUntil, mash.soonMs);
+    } else if (run.ingredientDue === null && ts >= nextIngAt) {
       run.ingredientDue = ts + P.extraLeadMs;
     }
-    if (run.ingredientDue !== null && ts > run.ingredientDue + S.extraMissGraceMs) {
+    if (!mash && run.ingredientDue !== null && ts > run.ingredientDue + S.extraMissGraceMs) {
       run.ingredientMiss += 1;
       run.combo = 0;
       run.ingredientDue = null;
@@ -485,7 +571,8 @@
       <button type="button" class="primary" onclick={start}>{c('start')}</button>
     </div>
   {:else if run.phase === 'play'}
-    <div class="play">
+    <!-- svelte-ignore a11y_no_static_element_interactions -- single-input mode: tap anywhere; the wok button below is the keyboard path -->
+    <div class="play" class:single={!!mash} onpointerdown={mash ? onActPointer : undefined} data-testid={mash ? 'rhythm-play' : undefined} data-mash-phase={mash ? mashPh : undefined}>
       <div class="meters">
         <div class="meter">
           <div class="meter-label">
@@ -503,18 +590,19 @@
       </div>
 
       <div class="sf-stage">
-        <p class="prompt" class:add={run.ingredientDue !== null} role="status">{prompt}</p>
+        <p class="prompt" class:add={adding} role="status">{prompt}</p>
         <div class="msgslot" aria-live="polite" data-testid="rhythm-judgement" data-judgement={msg ? msgJudgement : ''}>{msg || '\u00a0'}</div>
         <button
           type="button"
           class="wok"
           class:flash={beatFlash}
           class:pulse={beatPulse}
-          class:due={run.ingredientDue !== null}
+          class:due={adding}
+          class:mashing={mash && mashUntil !== null}
           style="--glow:{ringGlow}"
           data-judgement={msg ? msgJudgement : ''}
-          onclick={run.ingredientDue !== null ? onIngredient : onStir}
-          aria-label={run.ingredientDue !== null ? c('add') : c('stir')}
+          onclick={mash ? onActKey : run.ingredientDue !== null ? onIngredient : onStir}
+          aria-label={mash ? (mashUntil !== null ? mash.labels.mash : mash.labels.stir) : run.ingredientDue !== null ? c('add') : c('stir')}
         >
           <pack.Stage {...stageProps} />
           <span class="lane" aria-hidden="true">
@@ -533,19 +621,36 @@
               data-judgement={msg ? msgJudgement : ''}
             ></span>
           </span>
+          {#if mash && mashUntil !== null}
+            <span class="mash" data-testid="rhythm-mash" data-taps={mashTaps} data-gain={mashGain} aria-hidden="true">
+              <svg viewBox="0 0 100 100">
+                <circle class="mash-track" cx="50" cy="50" r="43" />
+                <circle class="mash-band" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="{(mashLeft * 100).toFixed(2)} 100" data-testid="rhythm-mash-band" data-left={mashLeft.toFixed(3)} />
+              </svg>
+              {#key mashTaps}<b class="mash-count" data-testid="rhythm-mash-count">×{mashTaps}</b>{/key}
+              <span class="mash-gain" data-testid="rhythm-mash-gain">+{mashGain}</span>
+            </span>
+          {/if}
         </button>
       </div>
 
-      <div class="controls">
-        <button type="button" class="stir" onclick={onStir}>{c('stir')}</button>
-        <button
-          type="button"
-          class="ing"
-          class:due={run.ingredientDue !== null}
-          disabled={run.ingredientDue === null}
-          onclick={onIngredient}
-        >{c('add')}</button>
-      </div>
+      {#if mash}
+        <div class="assist" data-testid="rhythm-assist" data-phase={mashPh} role="status">
+          <span class="chip" class:on={mashPh === 'stir'} data-step="stir">{mash.labels.stir}</span>
+          <span class="chip chip-mash" class:on={mashPh !== 'stir'} class:go={mashPh === 'mash'} data-step="mash">{mashPh === 'soon' ? mash.labels.soon : mash.labels.mash}</span>
+        </div>
+      {:else}
+        <div class="controls">
+          <button type="button" class="stir" onclick={onStir}>{c('stir')}</button>
+          <button
+            type="button"
+            class="ing"
+            class:due={run.ingredientDue !== null}
+            disabled={run.ingredientDue === null}
+            onclick={onIngredient}
+          >{c('add')}</button>
+        </div>
+      {/if}
     </div>
   {:else if winResult}
     <WinResultDialog result={winResult} onReplay={retry} onClose={onExit} onEndSession={endSession} onShare={lastSessionId && onShare ? () => onShare(lastSessionId!) : undefined}>
@@ -716,6 +821,27 @@
     font-weight: 800;
     font-size: calc(var(--fs) + 2px);
   }
+  .play.single { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .wok { touch-action: manipulation; }
+  .wok.mashing .lane { opacity: 0; }
+  .wok.mashing :global(.pan) { box-shadow: 0 0 0 4px var(--success), 0 14px 30px var(--scrim); }
+  .mash { position: absolute; inset: -2%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .mash svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .mash-track, .mash-band { fill: none; stroke-width: 9; }
+  .mash-track { stroke: color-mix(in srgb, var(--surface) 70%, transparent); }
+  .mash-band { stroke: var(--success); stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--success) 70%, transparent)); }
+  .mash-count { position: relative; background: var(--hud); color: var(--text); border: 2px solid var(--success); border-radius: 999px; font-weight: 900; padding: 2px 16px; }
+  .mash-gain { position: relative; background: var(--hud); color: var(--success); border-radius: 999px; font-weight: 900; font-size: calc(var(--fs) + 2px); padding: 0 12px; font-variant-numeric: tabular-nums; }
+  .mash-count { font-size: calc(var(--fs) + 22px); font-variant-numeric: tabular-nums; line-height: 1.15; animation: mash-pop 120ms ease-out; }
+  @keyframes mash-pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+  .assist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 64px; padding-top: 4px; }
+  .chip { display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 16px; border: 2px solid var(--border); background: var(--surface); color: var(--text-muted); font-weight: 800; font-size: var(--fs); padding: 6px 10px; opacity: 0.6; }
+  .chip.on { opacity: 1; color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+  .chip-mash.on { background: var(--success); border-color: var(--success); color: var(--surface); }
+  .chip-mash.on:not(.go) { animation: chip-soon 420ms ease-in-out infinite alternate; }
+  .chip-mash.go { box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 35%, transparent); }
+  @keyframes chip-soon { from { transform: scale(1); } to { transform: scale(1.05); } }
+  @media (prefers-reduced-motion: reduce) { .mash-count, .chip-mash.on:not(.go) { animation: none; } }
   .stir { background: var(--accent) !important; color: var(--accent-ink) !important; border-color: var(--accent) !important; }
   .ing:disabled { opacity: 0.4; }
   .ing.due { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
