@@ -6,6 +6,9 @@
  * second mode with its own state, so nothing here assumes the boat is the only way across.
  */
 
+import { effectiveSettings } from '../star-rules/api.ts';
+import { RIVER_STAR_DEFAULTS, riverStars } from './ruleSets.ts';
+
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:river-crossing`). Same as the module id. */
 export const GAME_ID = 'river-crossing';
 
@@ -143,16 +146,16 @@ export function minTrips(level: Pick<Level, 'items' | 'capacity' | 'weightCap' |
 export function countTrips(items: number, capacity: number): number {
   return items <= 0 ? 0 : 2 * Math.ceil(items / capacity) - 1;
 }
-/** GDP-0003 rev 7: 3 stars at ≤3 rounds, 2 stars at 4, 1 star at ≥5. Same for every level. */
-export const STAR_ROUNDS = { three: 3, two: 4 } as const;
-export function thresholds(_level?: Level): { three: number; two: number } {
-  return { three: STAR_ROUNDS.three, two: STAR_ROUNDS.two };
+/** GDP-0003 rev 7 code default (3 stars at ≤3 rounds, 2 at 4, 1 from 5). God can change it through the star rule `river-crossing` (ruleSets.ts). */
+export const STAR_ROUNDS = RIVER_STAR_DEFAULTS;
+/** The limits in force for a level (God's stored rule, else the default). A missing limit is `Infinity`. */
+export function thresholds(_level?: Level, levelId?: string | null): { three: number; two: number } {
+  const t = effectiveSettings('river-crossing', levelId).settings?.metrics.trips ?? RIVER_STAR_DEFAULTS;
+  return { three: t.three ?? Infinity, two: t.two ?? Infinity };
 }
-/** Stars from trip count only. `hints` is kept on the signature so callers can still pass it; it does not cap stars. Never 0, never a fail. */
-export function starsFor(trips: number, _level?: Level, _hints = 0): 1 | 2 | 3 {
-  if (trips <= STAR_ROUNDS.three) return 3;
-  if (trips <= STAR_ROUNDS.two) return 2;
-  return 1;
+/** Stars from trip count only, through the star rule. `hints` is kept on the signature so callers can still pass it; it does not cap stars. Never 0, never a fail. */
+export function starsFor(trips: number, _level?: Level, _hints = 0, levelId?: string | null): 1 | 2 | 3 {
+  return riverStars.compute({ trips }, { level: levelId });
 }
 
 /** Items to take off (last in first) until the boat is under both caps. */
@@ -208,7 +211,7 @@ export function crossingResult(themeId: string, theme: RiverTheme, run: { level:
     won,
     trips: run.state.trips,
     par: minTrips(run.def),
-    stars: starsFor(run.state.trips, run.def, run.hints),
+    stars: starsFor(run.state.trips, run.def, run.hints, run.level),
     hints: run.hints,
     ms: Math.max(0, Math.round(run.ms)),
     reveal: won ? theme.reveal : null,

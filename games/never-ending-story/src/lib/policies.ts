@@ -11,9 +11,9 @@ import type { Principal } from './roles';
  * Feature flags for trunk-based work: an action named `feature:<name>`. List a flag here and it is a registered policy
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
- * and `god.actionGroup.features` to the God locales. No flag exists yet. See src/modules/policy/GDD.md.
+ * and `god.actionGroup.features` to the God locales. First flag: `feature:rules-admin` (rules + star-rules God pages and API). See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = [] as const;
+export const FEATURE_ACTIONS = ['feature:rules-admin'] as const;
 
 export const POLICY_ACTIONS = [
   'god_pet:use',
@@ -51,6 +51,8 @@ export const POLICY_ACTIONS = [
   'invites:read',
   'invites:moderate',
   'invites:manage',
+  'rules:configure',
+  'minigame:configure',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -66,6 +68,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
   { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
   { id: 'invites', actions: ['invites:read', 'invites:moderate', 'invites:manage'] },
+  { id: 'config', actions: ['rules:configure', 'minigame:configure'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
@@ -75,7 +78,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'rules:configure', 'minigame:configure', 'lab:view', ...FEATURE_ACTIONS].includes(a),
 );
 
 /**

@@ -1,4 +1,5 @@
 /** Shared minigame win-result helpers: time formatting and local best-time records. */
+import { starsFromHintCount } from '../star-rules/api.ts';
 
 export const BEST_STORAGE_KEY = 'nesg.minigame-best.v1';
 
@@ -52,11 +53,9 @@ export function formatScore(score: number): string {
   return String(Math.max(0, Math.round(score)));
 }
 
-/** Case-minigame stars: 3 with no hints, 2 with one, 1 with two or more. */
+/** Case-minigame stars: 3 with no hints, 2 with one, 1 with two or more. This is the shared star rule `hints` (module star-rules), which God can change. */
 export function starsFromHints(hints: number): number {
-  if (hints <= 0) return 3;
-  if (hints === 1) return 2;
-  return 1;
+  return starsFromHintCount(hints);
 }
 
 /** Map a Thai or English difficulty label to `easy` / `medium` / `hard`. */

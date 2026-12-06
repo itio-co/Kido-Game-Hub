@@ -11,6 +11,8 @@ import { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal } from
 import { shareGodApi } from '../share/server';
 import { inviteGodApi } from '../invite/server';
 import { gdpApi } from '../gdp/server';
+import { rulesGodApi, type RulesDb } from '../rules/server.ts';
+import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -524,6 +526,11 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   // 1.3.0 achievements: achievements:read / achievements:write are checked inside (same can() as above).
   const achievements = await achievementAdminApi(req, env.DB as unknown as GamDb, path, who, (action) => canFor(env.DB, who, action));
   if (achievements) return achievements;
+  // rules + star-rules (0.1.0): rules:configure / minigame:configure and the flag feature:rules-admin, checked inside.
+  const rulesDb = env.DB as unknown as RulesDb;
+  const rulesOut = await rulesGodApi(req, rulesDb, path, who, async (action) => (await canFor(env.DB, who, action)) && (await canFor(env.DB, who, STAR_FLAG)))
+    ?? await starRulesApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
+  if (rulesOut) return rulesOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

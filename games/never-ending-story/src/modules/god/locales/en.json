@@ -633,5 +633,12 @@
   "god.actionGroup.invites": "Beta invites",
   "god.action.invites:read": "View the waiting list",
   "god.action.invites:moderate": "Approve or reject new players",
-  "god.action.invites:manage": "Manage invite codes and the Beta mode"
+  "god.action.invites:manage": "Manage invite codes and the Beta mode",
+  "god.nav.stars": "Star rules",
+  "god.nav.rules": "Rules",
+  "god.actionGroup.config": "Rules & minigame settings",
+  "god.actionGroup.features": "Feature flags (unfinished work)",
+  "god.action.rules:configure": "Edit any rule set on the Rules page",
+  "god.action.minigame:configure": "Change minigame settings such as star rules",
+  "god.action.feature:rules-admin": "Flag: Rules and Star rules pages"
 }

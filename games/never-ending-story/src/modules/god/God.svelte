@@ -16,6 +16,8 @@
   import { InviteAdmin } from '../invite';
   import { GdpPanel } from '../gdp';
   import { AchievementAdmin } from '../gamification';
+  import { StarRulesPanel } from '../star-rules';
+  import { RulesAdmin } from '../rules';
   import '../../app.css';
   import { version } from '../../../package.json';
 
@@ -33,8 +35,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -69,15 +71,15 @@
     { id: 'overview', items: ['dashboard'] },
     { id: 'people', items: ['players', 'line', 'invites'] },
     { id: 'wishes', items: ['wishes'] },
-    { id: 'content', items: ['games', 'events', 'modules'] },
+    { id: 'content', items: ['games', 'events', 'modules', 'stars'] },
     { id: 'design', items: ['gdp'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -112,6 +114,8 @@
     wishes: 'wishes:read',
     gdp: 'gdp:read',
     achievements: 'achievements:read',
+    stars: 'minigame:configure',
+    rules: 'rules:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -119,7 +123,9 @@
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
-  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
+  /** Pages behind the feature flag `feature:rules-admin` need it as well as their action. */
+  const FLAGGED: Section[] = ['stars', 'rules'];
+  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!FLAGGED.includes(sec) || can('feature:rules-admin'))));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -272,6 +278,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
+      else if (section === 'stars' || section === 'rules') { /* the panels load their own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -569,6 +576,10 @@
         <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'achievements'}
         <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'stars'}
+        <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'rules'}
+        <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

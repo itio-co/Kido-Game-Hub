@@ -34,10 +34,10 @@ const wall = (id: string, plates: number, angles: number[]) => {
 const target = (id: string) => new Set(figureDots(FIGURES[id]).map(([x, y]) => key([CENTER + x, CENTER + y])));
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((k) => b.has(k));
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.1 (short how-to)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.2 (short how-to)', () => {
   ok(mod.id === 'lantern-shadow' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0005', 'tags');
-  ok(mod.version === '0.1.1', 'version');
+  ok(mod.version === '0.1.2', 'version');
   ok(!!godTh['god.lab.game.lantern-shadow'], 'lab menu label');
 });
 

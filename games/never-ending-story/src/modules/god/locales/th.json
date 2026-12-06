@@ -633,5 +633,12 @@
   "god.actionGroup.invites": "คำเชิญ Beta",
   "god.action.invites:read": "ดูรายชื่อรออนุมัติ",
   "god.action.invites:moderate": "อนุมัติหรือปฏิเสธผู้เล่นใหม่",
-  "god.action.invites:manage": "จัดการรหัสเชิญและโหมด Beta"
+  "god.action.invites:manage": "จัดการรหัสเชิญและโหมด Beta",
+  "god.nav.stars": "เงื่อนไขดาว",
+  "god.nav.rules": "กติกา (Rules)",
+  "god.actionGroup.config": "กติกาและการตั้งค่ามินิเกม",
+  "god.actionGroup.features": "ฟีเจอร์ที่ยังไม่เสร็จ (flag)",
+  "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
+  "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
+  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว"
 }

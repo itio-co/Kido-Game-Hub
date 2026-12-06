@@ -89,6 +89,8 @@ const OWNER: Record<string, string> = {
   storage: 'item-box',
   gam: 'gamification',
   gdp: 'gdp',
+  rules: 'rules',
+  stars: 'star-rules',
 };
 
 function ownerFromSource(source: string): string {
@@ -242,6 +244,10 @@ const SCAN_SKIP_FILE = [
   /share\/ogAtlas\.ts$/,
   /share\/ogFont\.ts$/,
   /gdp\/seeds\.generated\.ts$/,
+  // rule registrations carry their own {th,en} labels so a new game needs no locale change (docs: rules / star-rules GDD §8)
+  /\/ruleSets\.ts$/,
+  /rules\/describe\.ts$/,
+  /star-rules\/api\.ts$/,
 ];
 const QUOTED_THAI = /(['"`])((?:\\.|[\s\S])*?[\u0E00-\u0E7F](?:\\.|[\s\S])*?)\1/;
 

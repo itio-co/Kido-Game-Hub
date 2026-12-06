@@ -7,6 +7,7 @@ import { startConnectivity } from './lib/connectivity';
 import { hydrateStats } from './lib/offlineStats';
 import { handleCallback, isCallback } from './lib/lineAuth';
 import { captureInviteFromUrl } from './modules/invite';
+import { startRules } from './modules/rules/client.ts';
 import './app.css';
 import './modules/theme/themes.css';
 
@@ -25,6 +26,8 @@ if (isCallback()) {
   captureInviteFromUrl();
   // Circuit breaker first (it fast-fails API calls while the server is down), local stats ledger loaded in parallel.
   startConnectivity();
+  // Rule overrides God has set (star rules...): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
+  void startRules();
   void Promise.all([hydrateStats(), pullOnStartup()]).finally(() => {
     mount(App, { target });
     startBackgroundSync();

@@ -7,10 +7,12 @@
   "entry": "src/modules/river-crossing/index.ts",
   "publicEntries": [
     "src/modules/river-crossing/index.ts",
-    "src/modules/river-crossing/lab.ts"
+    "src/modules/river-crossing/lab.ts",
+    "src/modules/river-crossing/ruleSets.ts"
   ],
   "dependsOn": {
-    "minigame-core": "^1.12.1"
+    "minigame-core": "^1.12.1",
+    "star-rules": "^0.1.0"
   },
   "tags": {
     "isLab": true,
