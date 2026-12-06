@@ -16,6 +16,7 @@ import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
+import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -32,6 +33,8 @@ interface Env extends AuthEnv {
   /** books 2.0.0 Google Books API key: secret_text, or Secrets Store binding GOOGLE_BOOKS_API_KEY_STORE. Never logged. */
   GOOGLE_BOOKS_API_KEY?: string;
   GOOGLE_BOOKS_API_KEY_STORE?: { get(): Promise<string | null | undefined> };
+  /** Open Beta gate default: `beta` (waiting list, also when unset) or `public`. The God admin setting in D1 wins. */
+  INVITE_MODE?: string;
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -351,6 +354,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   const now = Date.now();
 
+  if (path.startsWith('/invite/')) {
+    const out = await inviteApi(req, env, path, await playerFromToken(env, req));
+    if (out) return out;
+  }
+
   if (path === '/players/register' && req.method === 'POST') {
     const b = await body(req);
     const playerId = String(b.playerId ?? '');
@@ -359,6 +367,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
     if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
+    // Open Beta (module invite): a NEW player needs an approved waiting-list request, or in public mode just records the inviter.
+    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket }, now);
+    if (!gate.allow) return json({ ok: false, error: gate.error, status: gate.status }, 403);
     const token = newToken();
     const h = await sha256Hex(token);
     await env.DB.prepare(
@@ -367,6 +378,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
        WHERE players.token_hash IS NULL`,
     ).bind(playerId, nick, h, now, now).run();
     if (!(await tokenOk(env, playerId, token))) return err(409, 'already registered');
+    await applyReferrer(env, playerId, gate.referrer, now);
     return json({ ok: true, playerId, token });
   }
 

@@ -624,5 +624,10 @@
   "god.merge.err.ambiguous-id": "id นี้ตรงกับผู้เล่นมากกว่าหนึ่งคน พิมพ์เพิ่ม",
   "god.merge.err.bad-id": "ใส่ id ผู้เล่นอย่างน้อย 8 ตัว",
   "god.merge.err.forbidden": "เฉพาะ super god เท่านั้นที่รวมผู้เล่นได้",
-  "god.merge.err.both-linked": "ทั้งสองคนผูก LINE แล้ว ต้องยกเลิกลิงก์ของคนหนึ่งก่อน"
+  "god.merge.err.both-linked": "ทั้งสองคนผูก LINE แล้ว ต้องยกเลิกลิงก์ของคนหนึ่งก่อน",
+  "god.nav.invites": "รายชื่อรออนุมัติ",
+  "god.actionGroup.invites": "คำเชิญ Beta",
+  "god.action.invites:read": "ดูรายชื่อรออนุมัติ",
+  "god.action.invites:moderate": "อนุมัติหรือปฏิเสธผู้เล่นใหม่",
+  "god.action.invites:manage": "จัดการรหัสเชิญและโหมด Beta"
 }

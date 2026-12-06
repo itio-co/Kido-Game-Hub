@@ -3,7 +3,7 @@
   "name": "God admin",
   "kind": "admin",
   "version": "2.18.0",
-  "description": "Admin console at /never/god and /never/api/god. A player token with admin:access opens the page without the password; the password stays behind a disclosure as break-glass. Player bearer wins over the admin cookie when both are present. GET /me returns actions for any authenticated player. User Management and the policy editor live in the user-admin module. Wish Request and Make a wish locale strings live here. The Modules page is a searchable card list with version history and a run-delete confirm sheet. The Design group in the menu drawer hosts the gdp module page (#/gdp). System-account tokens (nessa_\u2026) are RBAC principals; serviceApi still only exposes wish and GDP routes and evaluates can() against the account's role and policies. Module cards and the module page show a LAB badge for tags.isLab; the registry carries each module's tags. The Achievements page (#/achievements, group Games & content) manages achievement definitions and rewards through /api/god/achievements* (gamification admin API; needs achievements:read / achievements:write, super god by default).",
+  "description": "Admin console at /never/god and /never/api/god. A player token with admin:access opens the page without the password; the password stays behind a disclosure as break-glass. Player bearer wins over the admin cookie when both are present. GET /me returns actions for any authenticated player. User Management and the policy editor live in the user-admin module. Wish Request and Make a wish locale strings live here. The Modules page is a searchable card list with version history and a run-delete confirm sheet. The Design group in the menu drawer hosts the gdp module page (#/gdp). System-account tokens (nessa_…) are RBAC principals; serviceApi still only exposes wish and GDP routes and evaluates can() against the account's role and policies. Module cards and the module page show a LAB badge for tags.isLab; the registry carries each module's tags. The Achievements page (#/achievements, group Games & content) manages achievement definitions and rewards through /api/god/achievements* (gamification admin API; needs achievements:read / achievements:write, super god by default). The Invites page (#/invites) lists invite codes and the beta waiting list (invite module; invites:read / invites:moderate / invites:manage).",
   "entry": "src/modules/god/index.ts",
   "publicEntries": [
     "src/modules/god/index.ts",
@@ -17,6 +17,7 @@
     "character": "^1.0.0",
     "cutscene": "^1.0.0",
     "share": "^1.0.0",
+    "invite": "^1.0.0",
     "user-admin": "^1.1.3",
     "gdp": "^1.0.0"
   },

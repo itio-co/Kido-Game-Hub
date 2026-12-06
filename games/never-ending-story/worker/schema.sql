@@ -11,7 +11,10 @@ CREATE TABLE IF NOT EXISTS players (
   merged_into     TEXT,                           -- NEG-40: set when this player was merged into another (tombstone)
   merged_at       INTEGER,
   referred_by_share_code TEXT,                    -- 0.7.1 first-touch share code
-  share_hide_name INTEGER NOT NULL DEFAULT 0      -- 0.7.1 hide nickname on share links
+  share_hide_name INTEGER NOT NULL DEFAULT 0,     -- 0.7.1 hide nickname on share links
+  referred_by_player_id   TEXT,                   -- 0.10.0 (migration 022): the inviter, for a future Referrals Program
+  referred_by_invite_code TEXT,
+  referred_at             INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   sessionId          TEXT PRIMARY KEY,
@@ -851,3 +854,19 @@ CREATE TABLE IF NOT EXISTS player_metrics (
   PRIMARY KEY (player_id, metric_key)
 );
 CREATE INDEX IF NOT EXISTS player_metrics_metric ON player_metrics (metric_key, value DESC);
+
+-- 0.10.0 Open Beta invites + waiting list (module `invite`, migrations/022_beta_invite.sql). The Worker also creates these on first use.
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'player', owner_player_id TEXT, max_uses INTEGER, uses INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER, revoked_at INTEGER, auto_approve INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_by TEXT, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invite_codes_owner ON invite_codes (owner_player_id, kind);
+CREATE TABLE IF NOT EXISTS invite_requests (
+  id TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL DEFAULT '', code TEXT NOT NULL, referrer_player_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', ticket_hash TEXT NOT NULL, ip_hash TEXT, created_at INTEGER NOT NULL,
+  decided_at INTEGER, decided_by TEXT, decision_note TEXT NOT NULL DEFAULT '', registered_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS invite_requests_status ON invite_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS invite_requests_referrer ON invite_requests (referrer_player_id, status);
+CREATE TABLE IF NOT EXISTS invite_attempts (key TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS invite_attempts_key ON invite_attempts (key, kind, at);

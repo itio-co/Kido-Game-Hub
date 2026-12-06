@@ -105,7 +105,7 @@ assert.deepEqual(sqlite.prepare('SELECT "key", threshold, reward_type, reward_am
 assert.equal(sqlite.prepare('PRAGMA foreign_keys').get().foreign_keys, 1, 'FKs on like D1');
 
 const KV = { async getWithMetadata() { return { value: null, metadata: null }; }, async get() { return null; }, async put() {}, async delete() {} };
-const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: 'test-only-not-a-secret' };
+const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(sqlite), GOD_ADMIN_PASSWORD: 'test-only-not-a-secret' };
 const call = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), env);
 const JSON_H = { 'content-type': 'application/json' };
 const realNow = Date.now;
@@ -385,7 +385,7 @@ assert.equal(n("SELECT count(*) n FROM gam_audit WHERE action='erase-player' AND
 const bare = new DatabaseSync(':memory:');
 const full = readFileSync('worker/schema.sql', 'utf8');
 bare.exec(full.slice(0, full.indexOf('-- 0.8.7 gamification evidence')).replace(/voided_audit_id\s+INTEGER REFERENCES gam_audit\(id\)/, 'voided_audit_id INTEGER'));
-const envBare = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(bare) };
+const envBare = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(bare) };
 const callBare = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), envBare);
 const rb = await callBare('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: 'gam-test-bare-000001', nickname: 'bare' }) });
 const tb = (await rb.json()).token;

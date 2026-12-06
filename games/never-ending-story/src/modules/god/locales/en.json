@@ -624,5 +624,10 @@
   "god.merge.err.ambiguous-id": "That id matches more than one player. Type more characters.",
   "god.merge.err.bad-id": "Enter at least 8 characters of a player id.",
   "god.merge.err.forbidden": "Only a super god can merge players.",
-  "god.merge.err.both-linked": "Both players have a LINE link. Unlink one first."
+  "god.merge.err.both-linked": "Both players have a LINE link. Unlink one first.",
+  "god.nav.invites": "Waiting list",
+  "god.actionGroup.invites": "Beta invites",
+  "god.action.invites:read": "View the waiting list",
+  "god.action.invites:moderate": "Approve or reject new players",
+  "god.action.invites:manage": "Manage invite codes and the Beta mode"
 }

@@ -13,6 +13,7 @@
   import { isLab } from '../../lib/moduleTags';
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
+  import { InviteAdmin } from '../invite';
   import { GdpPanel } from '../gdp';
   import { AchievementAdmin } from '../gamification';
   import '../../app.css';
@@ -32,8 +33,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -66,7 +67,7 @@
   type NavGroup = { id: string; items: Section[] };
   const NAV_GROUPS: NavGroup[] = [
     { id: 'overview', items: ['dashboard'] },
-    { id: 'people', items: ['players', 'line'] },
+    { id: 'people', items: ['players', 'line', 'invites'] },
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules'] },
     { id: 'design', items: ['gdp'] },
@@ -76,7 +77,7 @@
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -107,6 +108,7 @@
     modules: 'modules:read',
     snapshots: 'snapshots:read',
     shares: 'shares:read',
+    invites: 'invites:read',
     wishes: 'wishes:read',
     gdp: 'gdp:read',
     achievements: 'achievements:read',
@@ -267,7 +269,7 @@
       else if (section === 'events') data = await god<Row>('events');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
-      else if (section === 'shares') data = { ok: true };
+      else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
@@ -561,6 +563,8 @@
         </table>
       {:else if section === 'shares'}
         <GodShares />
+      {:else if section === 'invites'}
+        <InviteAdmin request={god} canModerate={can('invites:moderate')} canManage={can('invites:manage')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'gdp'}
         <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'achievements'}

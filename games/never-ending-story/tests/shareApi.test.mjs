@@ -46,7 +46,7 @@ const KV = {
   },
   async get() { return null; }, async put() {}, async delete() {},
 };
-const envOf = (sqlite) => ({ DB: d1(sqlite), ASSETS_KV: KV, APP_BASE: '/never', GOD_ADMIN_PASSWORD: 'test-only-god-password' });
+const envOf = (sqlite) => ({ DB: d1(sqlite), ASSETS_KV: KV, APP_BASE: '/never', INVITE_MODE: 'public', GOD_ADMIN_PASSWORD: 'test-only-god-password' });
 const call = (env, path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), env);
 const page = (env, path, init = {}) => worker.fetch(new Request('https://games.itio.space/never' + path, init), env);
 const JSON_H = { 'content-type': 'application/json' };

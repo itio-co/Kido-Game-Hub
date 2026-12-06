@@ -90,6 +90,8 @@ function makeDb({ legacy = false } = {}) {
       },
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
+        // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
+        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) {
           meta.set(args[0], args[1]);
@@ -164,7 +166,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- The whole flow on a database that already has the columns.
 {
   const { db, players } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const A = 'role-test-player-a1', B = 'role-test-player-b1', C = 'role-test-player-c1';
   const tokA = await register(env, A);
   const tokB = await register(env, B);
@@ -310,7 +312,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- A database from before the feature heals itself and keeps working.
 {
   const { db, state } = makeDb({ legacy: true });
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const A = 'role-legacy-player-a1';
   const tok = await register(env, A);
   assert.equal(state.columns, false, 'registering does not need the columns');
@@ -327,14 +329,14 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- No password configured: token roles still gate, and the password path stays closed.
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db };
   assert.equal((await call(env, '/god/me')).status, 503, 'not configured');
 }
 
 // --- Bootstrap: a god may self-promote only while no super god exists.
 {
   const { db, audit } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const G = 'role-boot-god-0001', O = 'role-boot-god-0002';
   const tokG = await register(env, G);
   const tokO = await register(env, O);
@@ -365,7 +367,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Release seed appoints the unique 1eebd11c prefix once, and does not re-appoint later.
 {
   const { db, players, audit, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const id = '1eebd11c-seed-player-01';
   const tok = await register(env, id);
   assert.equal(await meRole(env, tok), 'player');
@@ -387,7 +389,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Two prefix matches: skip and never appoint either.
 {
   const { db, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok1 = await register(env, '1eebd11c-one-aaaaaaa1');
   await register(env, '1eebd11c-two-bbbbbbb2');
   assert.equal((await call(env, '/god/me')).status, 401);
@@ -398,7 +400,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- No prefix match: skip and do not appoint a later match.
 {
   const { db, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   assert.equal((await call(env, '/god/me')).status, 401);
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing', 'no prefix match is skipped, not retried');
   const tok = await register(env, '1eebd11c-late-player-01');
@@ -411,7 +413,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Last remaining super_god cannot be demoted (lockout guard).
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok = await register(env, 'p-last-super-00000001');
   const admin = { cookie: await adminCookie(env) };
   const id = 'p-last-super-00000001';
@@ -426,8 +428,8 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- A player bearer is enough for GET /god/me; the admin password secret is not required.
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db };
-  const tok = await register({ APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD }, 'role-me-token-only-01');
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db };
+  const tok = await register({ APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD }, 'role-me-token-only-01');
   const res = await call(env, '/god/me', { headers: bearer(tok) });
   assert.equal(res.status, 200, 'token /me does not need the admin password');
   const body = await res.json();
@@ -439,7 +441,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Warm GET /god/me is a token lookup (and maybe a super-god exists check), not table-heal.
 {
   const { db, state } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok = await register(env, 'role-me-perf-player01');
   const admin = { cookie: await adminCookie(env) };
   assert.equal((await roleCall(env, admin, 'role-me-perf-player01', { role: 'god' })).status, 200);

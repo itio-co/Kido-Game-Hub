@@ -44,6 +44,7 @@
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
+  import { InviteGate } from './modules/invite';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -781,6 +782,8 @@
   {/if}
   <ShareSheet />
   <PullRefresh />
+  <!-- Open Beta: covers the app while this device is not approved (renders nothing otherwise). -->
+  <InviteGate />
   {#if celebrate}
     <StreakCelebrateDialog
       view={celebrate.view}

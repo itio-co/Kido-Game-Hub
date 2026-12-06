@@ -48,6 +48,9 @@ export const POLICY_ACTIONS = [
   'gdp:comment',
   'achievements:read',
   'achievements:write',
+  'invites:read',
+  'invites:moderate',
+  'invites:manage',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -62,6 +65,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
   { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
+  { id: 'invites', actions: ['invites:read', 'invites:moderate', 'invites:manage'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
@@ -71,7 +75,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', ...FEATURE_ACTIONS].includes(a),
 );
 
 /**
@@ -88,6 +92,9 @@ export const BUILTIN_ACTIONS: { player: readonly PolicyAction[]; god: readonly P
 /** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
 export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
 
+/** 0.10.0 seed policy `pol_seed_god_invites`: a god reviews the Open Beta waiting list. Creating special codes and switching the mode (`invites:manage`) stays super_god unless a policy grants it. */
+export const GOD_INVITES_SEED_ACTIONS: PolicyAction[] = ['invites:read', 'invites:moderate'];
+
 /** Service role `wish_grant`: accepted wishes only, plus the grant-a-wish status moves. Not `wishes:read`. */
 export const WISH_GRANT_SEED_ACTIONS: PolicyAction[] = ['wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released'];
 
@@ -98,7 +105,7 @@ export const NEVER_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'
 export function defaultActionsFor(role: string | null | undefined): PolicyAction[] {
   if (role === 'super_god') return [...POLICY_ACTIONS];
   const out = new Set<PolicyAction>(BUILTIN_ACTIONS.player);
-  if (role === 'god') for (const a of [...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS, ...BUILTIN_ACTIONS.god]) out.add(a);
+  if (role === 'god') for (const a of [...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS, ...GOD_INVITES_SEED_ACTIONS, ...BUILTIN_ACTIONS.god]) out.add(a);
   return POLICY_ACTIONS.filter((a) => out.has(a));
 }
 
