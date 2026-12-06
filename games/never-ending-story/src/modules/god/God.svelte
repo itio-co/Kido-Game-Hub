@@ -113,6 +113,7 @@
   };
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
+  const canMerge = $derived(can('users:merge'));
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -464,7 +465,7 @@
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies'}
-        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}

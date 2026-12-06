@@ -139,7 +139,7 @@ await test('seed actions match the 0.8.2 god access matrix', () => {
     'games:read', 'events:read', 'modules:read', 'runs:delete',
     'snapshots:read', 'snapshots:write', 'shares:read',
   ];
-  const denied = ['users:set_role', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage'];
+  const denied = ['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage'];
   const got = actionsFor(god, seed);
   eq(got.slice().sort(), allowed.slice().sort(), 'god actions');
   for (const a of denied) eq(can(god, a, null, seed), false, `deny ${a}`);

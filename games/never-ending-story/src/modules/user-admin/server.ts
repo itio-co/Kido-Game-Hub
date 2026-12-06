@@ -1,5 +1,6 @@
 import { atLeast, checkRoleChange, normalizeRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
+import { adminMerge, listDuplicates, previewMerge } from '../../lib/playerMerge';
 import { ACTION_GROUPS, POLICY_ACTIONS, actionsFor as actionsFromPolicies, effectiveMatrix } from '../../lib/policies';
 import {
   PLAYER_RANK_ROLES,
@@ -312,6 +313,28 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
     const blocked = await unlessCan(env, who, 'users:read');
     if (blocked) return blocked;
     return playerList(env, new URL(req.url));
+  }
+  if (path === '/player-merge/duplicates' && req.method === 'GET') {
+    const blocked = await unlessCan(env, who, 'users:merge');
+    if (blocked) return blocked;
+    return json({ ok: true, ...(await listDuplicates({ DB: env.DB as unknown as LineDb })) });
+  }
+  if (path === '/player-merge/preview' && req.method === 'GET') {
+    const blocked = await unlessCan(env, who, 'users:merge');
+    if (blocked) return blocked;
+    const q = new URL(req.url).searchParams;
+    const r = await previewMerge({ DB: env.DB as unknown as LineDb }, q.get('primary') ?? '', q.get('source') ?? '');
+    return r.ok ? json({ ok: true, ...r.preview }) : fail(r.status, r.error);
+  }
+  if (path === '/player-merge' && req.method === 'POST') {
+    const blocked = await unlessCan(env, who, 'users:merge');
+    if (blocked) return blocked;
+    let body: Record<string, unknown> = {};
+    try { body = (await req.json()) as Record<string, unknown>; } catch { return fail(400, 'bad-json'); }
+    const r = await adminMerge({ DB: env.DB as unknown as LineDb }, { role: who.role, via: who.via, playerId: who.playerId }, {
+      primary: String(body.primary ?? ''), source: String(body.source ?? ''), confirm: body.confirm === true, nickname: String(body.nickname ?? ''), reason: String(body.reason ?? ''),
+    });
+    return r.ok ? json({ ok: true, mergeId: r.mergeId, noop: r.noop, primaryId: r.primaryId, sourceId: r.sourceId }) : fail(r.status, r.error);
   }
   if (path === '/line' && req.method === 'GET') {
     const blocked = await unlessCan(env, who, 'users:read');

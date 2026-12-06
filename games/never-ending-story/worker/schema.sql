@@ -191,9 +191,15 @@ CREATE TABLE IF NOT EXISTS player_merges (
   backup_id    TEXT,
   summary_json TEXT,
   started_at   INTEGER NOT NULL,
-  finished_at  INTEGER
+  finished_at  INTEGER,
+  actor_player_id TEXT,   -- 023: the admin who ran a kind='admin' merge
+  reason       TEXT       -- 023
 );
 CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id);
+-- 0.10.0 (migration 023): admin merge lookups and the duplicates list.
+CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id);
+CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId);
+CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub);
 
 -- 0.7.0 (migration 007): wins outside ranked runs with their score and device/input tags.
 -- 0.8.6 (migration 014): client_id is nullable; unique when set, so a retried /streak/win counts once.

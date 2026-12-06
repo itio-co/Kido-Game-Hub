@@ -4,6 +4,7 @@
   import { PLAYER_FILTERS, type PlayerFilter } from './playerQuery';
   import { relAge } from '../../lib/relTime';
   import PoliciesPage from './PoliciesPage.svelte';
+  import PlayerMerge from './PlayerMerge.svelte';
 
   type Row = Record<string, any>;
   type RoleName = 'player' | 'god' | 'super_god';
@@ -14,6 +15,7 @@
     playerId,
     wide,
     canManageRoles,
+    canMerge = false,
     onFlash,
     onAuthError,
   }: {
@@ -21,6 +23,7 @@
     playerId: string | null;
     wide: boolean;
     canManageRoles: boolean;
+    canMerge?: boolean;
     onFlash: (msg: string) => void;
     onAuthError: () => void;
   } = $props();
@@ -183,6 +186,7 @@
 {#if loadError}
   <p class="gerr">{loadError}</p>
 {:else if section === 'players' && !playerId}
+        {#if canMerge}<PlayerMerge {onFlash} {onAuthError} onDone={() => void load()} />{/if}
         <form class="search" onsubmit={(e) => { e.preventDefault(); playerPage = 1; void load(); }}>
           <input type="search" placeholder={t('god.player.search')} bind:value={query} />
           <button type="submit">{t('god.player.searchBtn')}</button>
@@ -276,6 +280,7 @@
             <table data-testid="god-player-wins"><tbody>{#each detail.wins ?? [] as w (w.id)}<tr><td>{gameName(w.game)}{w.difficulty ? ` · ${diffName(w.difficulty)}` : ''}</td><td>{w.score ?? '–'}</td><td>{@render scoreTags(w)}</td><td>{fmtDate(w.ts)}</td></tr>{:else}<tr><td>{t('god.empty')}</td></tr>{/each}</tbody></table>
           </section>
         </div>
+        {#if canMerge && !detail.player.merged_into}<PlayerMerge source={String(detail.player.playerId)} {onFlash} {onAuthError} onDone={() => void load()} />{/if}
         <section class="admin">
           <h2>{t('god.player.manage')}</h2>
           <form class="search" onsubmit={(e) => { e.preventDefault(); void rename(); }}>
