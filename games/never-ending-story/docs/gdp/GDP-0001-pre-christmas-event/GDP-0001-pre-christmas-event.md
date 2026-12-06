@@ -2,7 +2,7 @@
 id: GDP-0001
 title: อีเวนต์ก่อนคริสต์มาส สู่รุ่น 1.0.0
 title_en: Pre-Christmas to 1.0
-type: plan
+type: event
 status: proposed
 superseded_by:
 modules: [event-core, event-01, gamification, item-box]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version: 1.0.0
 author: Grok Bot (revision: first-clear unlocks minigame for replay)
 created: 2026-12-05T14:35:00+07:00
-seed_rev: 5
+seed_rev: 6
 uses: [GDP-0010]
 used_by: []
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/88
