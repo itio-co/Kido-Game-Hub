@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | minigame-core |
-| เวอร์ชัน | 1.12.1 |
+| เวอร์ชัน | 1.13.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -58,6 +58,8 @@
 เมื่อผู้เล่นโฟกัสช่องข้อความในไดอะล็อก (`role="dialog"` / `<dialog>` / `data-keyboard-dialog`) ตัวช่วย `installDialogKeyboard` จะจัดตำแหน่งไดอะล็อกให้อยู่ใน visual viewport ถ้าคีย์บอร์ดบนจอหรือการย่อจอทำให้บัง ฟัง `visualViewport` เหตุการณ์ resize/scroll แล้วเลื่อนไดอะล็อกขึ้นเหนือคีย์บอร์ด (ไม่ล็อกทิศจอ ไม่ย่อ layout viewport ทั้งหน้า จึงไม่กระทบ PWA ที่ติดตั้งแล้วหรือแนวนอน) ช่องที่โฟกัสถูก `scrollIntoView` โมดูลแชร์ติดตั้งตัวช่วยนี้ตอนโหลด จึงใช้ได้กับไดอะล็อกอื่นที่มีช่องพิมพ์ด้วย (เช่น ตั้งชื่อในตั้งค่า) โดยไม่ต้องแก้ไฟล์ของ core
 
 `MinigameHost` (`data-testid="minigame-host"`, `data-session`, `data-step`, `data-compatible`) ห่อมินิเกมที่เล่นอิสระ ปุ่มเล่นอีกครั้งใน `WinResultDialog` เรียก `host.replay(onEndSession)` แทน `onReplay` ลำดับ: ถอดเกมเดิมออก → `onEndSession` ล้างรอบที่เก็บไว้ (ถ้ามี) → รอผลนับสตรีคที่ค้าง ≤ 2.5 วินาที → หน้าฉลองสตรีคที่ถูกกันไว้ (ครั้งเดียว) → หน้า splash/โหลดเกม (`data-testid="minigame-splash"` วงหมุน แสดงอย่างน้อย 700 ms และรอ `ready`) → `session += 1` แล้ว mount เกมใหม่ด้วย key ใหม่ เกมอ่าน `host.relaunch` ตอน mount เพื่อเริ่มรอบเองด้วยค่าที่เลือกไว้ ลำดับเขียนเป็นฟังก์ชันล้วนใน `nextRound.ts` (`runNextRound`) เพื่อทดสอบได้ รายละเอียดฝั่งผู้เล่นและหลัก session จบในตัวอยู่ใน `docs/gdd/core.md` §9.3
+
+`StartCountdown` (`data-testid="mgc-countdown"`, `data-step` เป็น `3` `2` `1` หรือ `go`) เป็นตัวนับถอยหลังกลางที่เกมนำไปวางทับหน้าเล่นก่อนเริ่มรอบ: 3 2 1 แล้วคำขึ้นต้นสั้นที่แปลได้ (`minigame.countdown.go` เช่น «เริ่ม!») ประมาณวินาทีละขั้น คลาส `mgc-cd-*` ใช้โทเคนธีมเท่านั้น หยุดนับเมื่อแท็บซ่อนหรือ `COMPAT_KEY.ok` เป็นเท็จ มีเสียงติ๊กเบาเมื่อผู้เล่นเปิดเสียง และใช้เฟดแทนสเกลเมื่อ `prefers-reduced-motion` นาฬิกาเกมต้องไม่เดินจนกว่า `onDone`
 
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 ฟิลด์ protobuf เดิม (ดู `proto/challenge_run.proto`) รวม `ruleset` ช่อง 15 คอลัมน์ D1 ไม่เปลี่ยน

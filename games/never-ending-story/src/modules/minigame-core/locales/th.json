@@ -35,5 +35,6 @@
   "ruleset.unsupported": "ลิงก์นี้ใช้กติกา {ruleset} ซึ่งเกมเวอร์ชันนี้เล่นไม่ได้",
   "minigame.bar.back": "ออก",
   "minigame.bar.settings": "ตั้งค่า",
-  "minigame.bar.metro": "เสียงเคาะจังหวะ"
+  "minigame.bar.metro": "เสียงเคาะจังหวะ",
+  "minigame.countdown.go": "เริ่ม!"
 }

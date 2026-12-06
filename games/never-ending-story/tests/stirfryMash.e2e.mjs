@@ -123,6 +123,8 @@ async function run(width, height, { touch, video = false }) {
   };
   await shot('intro');
   await press(page.locator('[data-testid="sfg-accept"]'), touch);
+  await page.locator('[data-testid="mgc-countdown"]').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="mgc-countdown"]').waitFor({ state: 'detached', timeout: 15000 });
   await page.locator('[data-testid="rhythm-play"]').waitFor({ timeout: 10000 });
 
   // One input: no stir / add-ingredient button pair, a play helper instead, a single wok target.
@@ -253,6 +255,8 @@ async function run(width, height, { touch, video = false }) {
 async function silence() {
   const { ctx, page } = await open(412, 915, { sound: false, touch: true, video: false });
   await press(page.locator('[data-testid="sfg-accept"]'), true);
+  await page.locator('[data-testid="mgc-countdown"]').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="mgc-countdown"]').waitFor({ state: 'detached', timeout: 15000 });
   const ring = page.locator('[data-testid="rhythm-mash"]');
   await ring.waitFor({ timeout: 15000 });
   for (let n = 0; n < 6; n++) { await page.touchscreen.tap(206, 400); await page.waitForTimeout(50); }

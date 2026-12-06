@@ -3,6 +3,7 @@
  * A theme (themes.json) supplies every visual, string prefix, chart seed, win rule and reveal;
  * the stage logic here never names an event, a case or a lock digit.
  */
+import { appStorage } from '../../lib/deployment.ts';
 import { stirfryStars } from './ruleSets.ts';
 /**
  * Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:stirfry-grandma`).
@@ -120,4 +121,41 @@ export function themeErrors(id: string, theme: StageTheme): string[] {
   else if (r.kind === 'number' && !Number.isInteger(r.value)) errors.push(`${id}.reveal.value must be an integer`);
   else if (r.kind === 'image' && (!r.src || !r.altKey)) errors.push(`${id}.reveal.src/altKey missing`);
   return errors;
+}
+
+export type RunStorage = {
+  getItem(key: string): string | null;
+  removeItem(key: string): void;
+};
+
+/** True when there is no in-progress run to resume (missing, empty, or already a fresh ready run). */
+export function isFreshRunPayload(raw: string | null): boolean {
+  if (!raw) return true;
+  try {
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    if (!data || typeof data !== 'object') return true;
+    const num = (k: string) => (typeof data[k] === 'number' ? (data[k] as number) : 0);
+    return (
+      (data.phase === 'ready' || data.phase == null) &&
+      num('score') === 0 &&
+      num('combo') === 0 &&
+      num('progress') === 0 &&
+      num('ingredientHits') === 0 &&
+      num('ingredientMiss') === 0 &&
+      num('cue') === 0 &&
+      num('stirBeat') === 0 &&
+      data.ingredientDue == null &&
+      data.startedAt == null
+    );
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Drop the theme's in-progress run (score, combo, timers, ingredients, phase, resume snapshot).
+ * Keeps `<storageKey>.bests` (local best stars) and first-clear / server rewards, which are not stored on this key.
+ */
+export function resetRunState(theme: StageTheme, storage: RunStorage = appStorage): void {
+  storage.removeItem(theme.storageKey);
 }
