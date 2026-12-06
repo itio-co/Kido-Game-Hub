@@ -5,6 +5,7 @@
   let {
     kind,
     rules,
+    changed = [],
     showClose = false,
     startLabel = '',
     laterLabel = '',
@@ -17,6 +18,7 @@
   }: {
     kind: HowToCardKind;
     rules: HowToRule[];
+    changed?: HowToRule[];
     showClose?: boolean;
     startLabel?: string;
     laterLabel?: string;
@@ -49,7 +51,7 @@
   </header>
   <ul class="mg-howto-list" data-testid={listTestId}>
     {#each rules as rule (rule.id)}
-      <li class="mg-howto-item" data-testid="mg-howto-rule" data-rule={rule.id}>
+      <li class="mg-howto-item" data-testid="mg-howto-rule" data-rule={rule.id} data-tone="new">
         {#if rule.icon}<span class="mg-howto-icon" aria-hidden="true">{rule.icon}</span>{/if}
         <div class="mg-howto-body">
           <p class="mg-howto-text">{ruleLine(rule, locale)}</p>
@@ -58,6 +60,20 @@
               {#each Array.from({ length: rule.slots }) as _, i (i)}<i class="mg-howto-slot"></i>{/each}
             </span>
           {/if}
+        </div>
+      </li>
+    {/each}
+    {#each changed as rule (rule.id)}
+      <li class="mg-howto-item" data-testid="mg-howto-rule" data-rule={rule.id} data-tone="changed">
+        {#if rule.icon}<span class="mg-howto-icon" aria-hidden="true">{rule.icon}</span>{/if}
+        <div class="mg-howto-body">
+          <p class="mg-howto-text">{ruleLine(rule, locale)}</p>
+          {#if rule.slots && rule.slots > 0 && rule.slots <= 8}
+            <span class="mg-howto-slots" aria-hidden="true">
+              {#each Array.from({ length: rule.slots }) as _, i (i)}<i class="mg-howto-slot"></i>{/each}
+            </span>
+          {/if}
+          <p class="mg-howto-note" data-testid="mg-howto-changed-note">{t('minigame.howto.changed')}</p>
         </div>
       </li>
     {/each}
@@ -139,6 +155,7 @@
   }
   .mg-howto-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .mg-howto-text { margin: 0; font-size: var(--fs-sm, 13px); line-height: 1.45; }
+  .mg-howto-note { margin: 0; font-size: 11px; line-height: 1.3; font-weight: 700; color: var(--text-muted); }
   .mg-howto-slots { display: flex; gap: 6px; }
   .mg-howto-slot {
     width: 22px;

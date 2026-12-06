@@ -255,6 +255,28 @@ async function run(name, width, height, mobile) {
   if (name === '412x915') {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'l3-weight-overload.png') });
   }
+
+  // L4 has the same rules as L3 (skip). L5 changes capacity back to 2 and tightens the weight cap.
+  await page.evaluate(() => window.__rcPreviewResult(5));
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="rc-again"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l4"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-intro"]').count(), 0, 'l4 skips the how-to card');
+  await page.evaluate(() => window.__rcPreviewResult(7));
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="rc-again"]').click();
+  const l5Card = page.locator('[data-testid="mg-howto"][data-kind="new"]');
+  await l5Card.waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-stage"]').getAttribute('data-level'), 'l5');
+  const l5Text = await page.locator('[data-testid="rc-howto"]').innerText();
+  assert.match(l5Text, /น้ำหนักรวมบนเรือไม่เกิน 3/);
+  assert.match(l5Text, /เรือรับได้ 2 ชิ้น/);
+  assert.match(l5Text, /เปลี่ยนจากด่านก่อน/);
+  assert.equal(await page.locator('[data-testid="mg-howto-rule"][data-rule="weight-cap-3"]').getAttribute('data-tone'), 'new');
+  assert.equal(await page.locator('[data-testid="mg-howto-rule"][data-rule="boat-capacity-2"]').getAttribute('data-tone'), 'changed');
+  await shot('l5-changed');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '05-l5-changed.png') });
+
   await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');

@@ -82,17 +82,24 @@
   function rulesOf(id: string): string[] {
     return [...(RIVER_HOWTO_LEVELS[id] ?? [])];
   }
-  function cardOf(id: string): HowToCardModel {
-    return howtoCard(rulesOf(id), readSeenRules(GAME_ID), RIVER_HOWTO.catalog);
+  function cardOf(id: string, previousId = ''): HowToCardModel {
+    return howtoCard(
+      rulesOf(id),
+      readSeenRules(GAME_ID),
+      RIVER_HOWTO.catalog,
+      previousId ? rulesOf(previousId) : undefined,
+      RIVER_HOWTO.families,
+    );
   }
   function acceptHowto(): void {
     rememberSeenRules(GAME_ID, rulesOf(lid));
     start();
   }
   function beginLevel(id: string): void {
+    const from = lid;
     levelId = id;
     overlayRules = null;
-    const next = cardOf(id);
+    const next = cardOf(id, from);
     if (next.kind === 'skip') start();
     else { card = next; phase = 'intro'; }
   }
@@ -221,6 +228,7 @@
       <HowToCard
         kind={card.kind}
         rules={card.rules}
+        changed={card.kind === 'new' ? card.changed : []}
         startLabel={line('accept')}
         laterLabel={t('riverCrossing.later')}
         listTestId="rc-howto"

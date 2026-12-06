@@ -5,6 +5,7 @@ import {
   howtoCard,
   newRuleIds,
   registerHowTo,
+  ruleFamily,
   rememberRuleIds,
   resetHowToRegistry,
   resolveRules,
@@ -47,6 +48,7 @@ test('a new rule shows only that rule on a กติกาใหม่ card', ()
   const card = howtoCard(['alpha', 'beta', 'gamma'], seen, catalog);
   ok(card.kind === 'new', card.kind);
   eq(card.kind === 'new' ? card.rules.map((r) => r.id) : [], ['gamma'], 'only new');
+  eq(card.kind === 'new' ? card.changed.map((r) => r.id) : [], [], 'no changed');
 });
 
 test('reopen is the full current-level list, even after some rules were seen', () => {
@@ -80,16 +82,34 @@ test('river-crossing declares tags per level; l2 matches l1; l3 and l5 add weigh
   eq(RIVER_HOWTO_LEVELS.l3, RIVER_HOWTO_LEVELS.l4, 'l4 same as l3');
   const l1 = RIVER_HOWTO_LEVELS.l1;
   ok(l1.includes('boat-capacity-2') && !l1.includes('weight-cap-4'), 'l1 no weight');
+  const families = RIVER_HOWTO.families ?? [];
+  eq(ruleFamily('boat-capacity-2', families), 'boat-capacity', 'cap family');
+  eq(ruleFamily('weight-cap-3', families), 'weight-cap', 'weight family');
   const seen = rememberRuleIds([], l1);
-  eq(howtoCard(RIVER_HOWTO_LEVELS.l2, seen, RIVER_HOWTO.catalog), { kind: 'skip' }, 'l2 skip');
-  const l3 = howtoCard(RIVER_HOWTO_LEVELS.l3, seen, RIVER_HOWTO.catalog);
+  eq(howtoCard(RIVER_HOWTO_LEVELS.l2, seen, RIVER_HOWTO.catalog, l1, families), { kind: 'skip' }, 'l2 skip');
+  const l3 = howtoCard(RIVER_HOWTO_LEVELS.l3, seen, RIVER_HOWTO.catalog, l1, families);
   ok(l3.kind === 'new', 'l3 new');
   eq(l3.kind === 'new' ? l3.rules.map((r) => r.id) : [], ['boat-capacity-3', 'weight-cap-4', 'item-weight'], 'l3 only new');
+  eq(l3.kind === 'new' ? l3.changed.map((r) => r.id) : [], [], 'l3 no reminder');
   const afterL3 = rememberRuleIds(seen, RIVER_HOWTO_LEVELS.l3);
-  eq(howtoCard(RIVER_HOWTO_LEVELS.l4, afterL3, RIVER_HOWTO.catalog), { kind: 'skip' }, 'l4 skip');
-  const l5 = howtoCard(RIVER_HOWTO_LEVELS.l5, afterL3, RIVER_HOWTO.catalog);
+  eq(howtoCard(RIVER_HOWTO_LEVELS.l4, afterL3, RIVER_HOWTO.catalog, RIVER_HOWTO_LEVELS.l3, families), { kind: 'skip' }, 'l4 skip');
+  const l5 = howtoCard(RIVER_HOWTO_LEVELS.l5, afterL3, RIVER_HOWTO.catalog, RIVER_HOWTO_LEVELS.l4, families);
   ok(l5.kind === 'new', 'l5 new');
-  eq(l5.kind === 'new' ? l5.rules.map((r) => r.id) : [], ['weight-cap-3'], 'l5 only the new weight cap');
+  eq(l5.kind === 'new' ? l5.rules.map((r) => r.id) : [], ['weight-cap-3'], 'l5 new weight cap');
+  eq(l5.kind === 'new' ? l5.changed.map((r) => r.id) : [], ['boat-capacity-2'], 'l5 capacity change-back reminder');
+});
+
+test('a family value that changes back is a reminder, not skipped, even if already seen', () => {
+  const cap2: HowToRule = { id: 'boat-capacity-2', text: { th: 'สอง', en: 'two' } };
+  const cap3: HowToRule = { id: 'boat-capacity-3', text: { th: 'สาม', en: 'three' } };
+  const cat = { 'boat-capacity-2': cap2, 'boat-capacity-3': cap3 };
+  const families = ['boat-capacity'];
+  const seen = rememberRuleIds([], ['boat-capacity-2', 'boat-capacity-3']);
+  const card = howtoCard(['boat-capacity-2'], seen, cat, ['boat-capacity-3'], families);
+  ok(card.kind === 'new', card.kind);
+  eq(card.kind === 'new' ? card.rules.map((r) => r.id) : [], [], 'already seen is not new');
+  eq(card.kind === 'new' ? card.changed.map((r) => r.id) : [], ['boat-capacity-2'], 'changed back');
+  eq(howtoCard(['boat-capacity-3'], seen, cat, ['boat-capacity-3'], families), { kind: 'skip' }, 'same as previous skips');
 });
 
 test('river rule copy is how-to only: no story, stars, hints or no-lose line', () => {

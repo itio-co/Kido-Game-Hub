@@ -66,6 +66,7 @@ export const RIVER_HOWTO = registerHowTo('river-crossing', {
     [weight3.id]: weight3,
     [itemWeight.id]: itemWeight,
   },
+  families: ['boat-capacity', 'weight-cap'],
   levels: {
     l1: [...BASE, 'boat-capacity-2'],
     l2: [...BASE, 'boat-capacity-2'],

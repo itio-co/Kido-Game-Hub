@@ -3,8 +3,11 @@
  *
  * A game declares a catalog of rule ids and a list of ids per level. Before a level starts:
  * - the first level the player plays (seen set empty) → a full how-to card
- * - later levels with unseen ids → a «กติกาใหม่» card with only those ids
- * - nothing new → skip the card
+ * - later levels whose rules differ from the previous level → a «กติกาใหม่» card:
+ *   never-seen ids as new, already-seen ids that changed (including a mutually
+ *   exclusive family such as boat-capacity-* or weight-cap-* going back to an
+ *   earlier value) as a «เปลี่ยนจากด่านก่อน» reminder
+ * - the same rules as the previous level → skip the card
  *
  * Consumers register in their own `howto.ts`. This file has no UI, no i18n runtime, and
  * does not import any game.
@@ -25,13 +28,15 @@ export type HowToSpec = {
   catalog: Record<string, HowToRule>;
   /** Level id → rule ids, in display order. */
   levels: Record<string, readonly string[]>;
+  /** Mutually exclusive families, e.g. `boat-capacity` and `weight-cap`. */
+  families?: readonly string[];
 };
 
 export type HowToCardKind = 'full' | 'new' | 'skip';
 
 export type HowToCard =
   | { kind: 'full'; rules: HowToRule[] }
-  | { kind: 'new'; rules: HowToRule[] }
+  | { kind: 'new'; rules: HowToRule[]; changed: HowToRule[] }
   | { kind: 'skip' };
 
 const ID = /^[a-z][a-z0-9-]*$/;
@@ -70,16 +75,42 @@ export function resolveRules(ids: readonly string[], catalog: Record<string, How
   return out;
 }
 
+/** True when both lists name the same ids, ignoring order and duplicates. */
+export function sameRuleIds(a: readonly string[], b: readonly string[]): boolean {
+  const left = uniqueRuleIds(a);
+  const right = uniqueRuleIds(b);
+  if (left.length !== right.length) return false;
+  const set = new Set(right);
+  return left.every((id) => set.has(id));
+}
+
+/**
+ * Family of a rule id: a declared prefix, or a trailing `-<number>`
+ * (`boat-capacity-2` → `boat-capacity`). Not game-specific.
+ */
+export function ruleFamily(id: string, families: readonly string[] = []): string | null {
+  const declared = [...families].sort((a, b) => b.length - a.length);
+  for (const fam of declared) {
+    if (id === fam || id.startsWith(`${fam}-`)) return fam;
+  }
+  const m = /^(.*)-(\d+)$/.exec(id);
+  return m ? m[1] : null;
+}
+
 /**
  * Pick the card for a level.
  * `seen` empty → full how-to (the first level this player plays).
- * Some seen, some new → «กติกาใหม่» with only the new rules.
- * Nothing new → skip.
+ * When `previousRules` is given, the same ids as that level skip the card; a
+ * different set shows «กติกาใหม่»: never-seen ids as new, already-seen ids that
+ * are not on the previous level (including a family value that changed back)
+ * as a reminder. Without `previousRules`, only never-seen ids are shown.
  */
 export function howtoCard(
   levelRules: readonly string[],
   seen: Iterable<string>,
   catalog: Record<string, HowToRule>,
+  previousRules?: readonly string[],
+  families: readonly string[] = [],
 ): HowToCard {
   const ids = uniqueRuleIds(levelRules);
   const known = seen instanceof Set ? seen : new Set(uniqueRuleIds([...seen]));
@@ -87,10 +118,28 @@ export function howtoCard(
     const rules = resolveRules(ids, catalog);
     return rules.length ? { kind: 'full', rules } : { kind: 'skip' };
   }
+  if (previousRules != null && sameRuleIds(ids, previousRules)) return { kind: 'skip' };
   const fresh = newRuleIds(ids, known);
-  if (!fresh.length) return { kind: 'skip' };
+  const changedIds: string[] = [];
+  if (previousRules != null) {
+    const prev = uniqueRuleIds(previousRules);
+    const prevSet = new Set(prev);
+    const prevFamily = new Map<string, string>();
+    for (const id of prev) {
+      const fam = ruleFamily(id, families);
+      if (fam) prevFamily.set(fam, id);
+    }
+    for (const id of ids) {
+      if (!known.has(id) || prevSet.has(id)) continue;
+      const fam = ruleFamily(id, families);
+      // A return of an already-seen id, or a family slot that moved (cap 3 → 2).
+      if (!fam || prevFamily.get(fam) !== id) changedIds.push(id);
+    }
+  }
   const rules = resolveRules(fresh, catalog);
-  return rules.length ? { kind: 'new', rules } : { kind: 'skip' };
+  const changed = resolveRules(changedIds, catalog);
+  if (!rules.length && !changed.length) return { kind: 'skip' };
+  return { kind: 'new', rules, changed };
 }
 
 const registry = new Map<string, HowToSpec>();
@@ -109,7 +158,8 @@ export function registerHowTo(gameId: string, spec: HowToSpec): HowToSpec {
     if (!ID.test(level) || !Array.isArray(ids)) continue;
     levels[level] = uniqueRuleIds(ids);
   }
-  const clean = { catalog, levels };
+  const families = [...new Set((spec.families ?? []).filter((id) => ID.test(id)))];
+  const clean: HowToSpec = { catalog, levels, ...(families.length ? { families } : {}) };
   registry.set(gameId, clean);
   return clean;
 }
@@ -122,10 +172,16 @@ export function rulesForLevel(gameId: string, levelId: string): string[] {
   return [...(registry.get(gameId)?.levels[levelId] ?? [])];
 }
 
-export function cardForLevel(gameId: string, levelId: string, seen: Iterable<string>): HowToCard {
+export function cardForLevel(gameId: string, levelId: string, seen: Iterable<string>, previousLevelId?: string): HowToCard {
   const spec = registry.get(gameId);
   if (!spec) return { kind: 'skip' };
-  return howtoCard(spec.levels[levelId] ?? [], seen, spec.catalog);
+  return howtoCard(
+    spec.levels[levelId] ?? [],
+    seen,
+    spec.catalog,
+    previousLevelId != null ? spec.levels[previousLevelId] : undefined,
+    spec.families,
+  );
 }
 
 /** Full current-level list, for the header `?` button. */

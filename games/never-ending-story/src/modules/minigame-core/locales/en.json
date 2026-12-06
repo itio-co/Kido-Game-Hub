@@ -43,5 +43,6 @@
   "minigame.howto.close": "Close",
   "minigame.howto.help": "How to play",
   "minigame.howto.later": "Later",
-  "minigame.bar.howto": "How to play"
+  "minigame.bar.howto": "How to play",
+  "minigame.howto.changed": "Changed from the previous level"
 }
