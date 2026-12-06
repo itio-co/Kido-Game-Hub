@@ -15,6 +15,7 @@ const GAMES = [
   { id: 'river-crossing', pre: 'rc' },
   { id: 'knot-untangle', pre: 'ku' },
   { id: 'color-paths', pre: 'cp' },
+  { id: 'squirrel-go-nuts', pre: 'sq' },
 ];
 const seed = JSON.stringify({
   version: 1,

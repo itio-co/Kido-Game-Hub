@@ -24,6 +24,7 @@ const LABS = [
   { id: 'river-crossing', pre: 'rc', invite: 'rc-intro' },
   { id: 'knot-untangle', pre: 'ku', invite: 'ku-intro' },
   { id: 'color-paths', pre: 'cp', invite: 'cp-intro' },
+  { id: 'squirrel-go-nuts', pre: 'sq', invite: 'sq-intro' },
 ];
 
 const seed = JSON.stringify({
