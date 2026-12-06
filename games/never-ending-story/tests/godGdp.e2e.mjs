@@ -4,19 +4,18 @@
 // Not in `npm test` (needs a browser). Example:
 //   BASE=http://127.0.0.1:4191/ CHROME=/usr/bin/google-chrome-stable SHOTS=/tmp/gdp-shots node tests/godGdp.e2e.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { rolldown } from 'rolldown';
-import { seedOf } from '../scripts/gdp-seeds.mjs';
+import { listProposalFiles, seedOf } from '../scripts/gdp-seeds.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
 const SHOTS = process.env.SHOTS ?? '';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome-stable';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SEEDS = readdirSync(join(ROOT, 'docs/gdp')).filter((f) => /^GDP-\d{4}-.+\.md$/.test(f)).sort()
-  .map((f) => seedOf(f, readFileSync(join(ROOT, 'docs/gdp', f), 'utf8')));
+const SEEDS = listProposalFiles().map((f) => seedOf(f, readFileSync(f, 'utf8')));
 const ACTIONS = ['admin:access', 'dashboard:read', 'users:read', 'wishes:read', 'games:read', 'modules:read', 'gdp:read', 'gdp:write', 'gdp:comment'];
 const VIEWPORTS = [
   { name: '412x915', width: 412, height: 915, mobile: true },

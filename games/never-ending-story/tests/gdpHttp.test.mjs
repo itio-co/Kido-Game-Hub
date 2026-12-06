@@ -13,6 +13,8 @@ async function load(input) {
   return import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
 }
 const { default: worker } = await load('worker/index.ts');
+const { GDP_SEEDS } = await load('src/modules/gdp/seeds.generated.ts');
+const seedIdsDesc = [...GDP_SEEDS].map((s) => s.id).sort().reverse();
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const sqlite = new DatabaseSync(':memory:');
@@ -78,9 +80,9 @@ assert.equal(sqlite.prepare("SELECT value FROM god_meta WHERE key='seed_policies
 // ---- list: seeds from docs/gdp, status filter, counts
 let r = await call('/gdp', 'god');
 assert.equal(r.status, 200);
-assert.deepEqual(r.body.gdps.map((g) => g.id), ['GDP-0009', 'GDP-0008', 'GDP-0007', 'GDP-0006', 'GDP-0005', 'GDP-0004', 'GDP-0003', 'GDP-0002', 'GDP-0001']);
-assert.equal(r.body.total, 9);
-assert.equal(r.body.counts.proposed, 9);
+assert.deepEqual(r.body.gdps.map((g) => g.id), seedIdsDesc);
+assert.equal(r.body.total, seedIdsDesc.length);
+assert.equal(r.body.counts.proposed, GDP_SEEDS.filter((s) => s.status === 'proposed').length);
 assert.equal(r.body.gdps[0].body, undefined, 'list omits the body');
 assert.equal(r.headers.get('cache-control'), 'no-store');
 assert.equal((await call('/gdp?status=bogus', 'god')).status, 400);
