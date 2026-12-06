@@ -197,6 +197,10 @@
   async function copyToken() {
     try { await navigator.clipboard.writeText(saToken); flash(t('god.accounts.copied')); } catch { flash(errText(new Error('copy'))); }
   }
+  async function copyId(id: string) {
+    try { await navigator.clipboard.writeText(id); flash(t('god.accounts.copied')); } catch { flash(errText(new Error('copy'))); }
+  }
+  const lineLabel = (p: Row) => t(p.line_linked ? 'god.player.filter.line' : 'god.player.filter.unlinked');
 
   $effect(() => {
     void section;
@@ -224,7 +228,10 @@
 {#if loadError}
   <p class="gerr">{loadError}</p>
 {:else if section === 'players' && !playerId}
-        {#if canMerge}<PlayerMerge {onFlash} {onAuthError} onDone={() => void load()} />{/if}
+        <div class="ua-head">
+          <h2 class="ua-title">{t('god.nav.players')}</h2>
+          {#if canMerge}<PlayerMerge {onFlash} {onAuthError} onDone={() => void load()} />{/if}
+        </div>
         <form class="search" onsubmit={(e) => { e.preventDefault(); playerPage = 1; void load(); }}>
           <input type="search" placeholder={t('god.player.search')} bind:value={query} />
           <button type="submit">{t('god.player.searchBtn')}</button>
@@ -245,19 +252,19 @@
         </div>
         {#if data}
           {#if wide}
-            <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
+            <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.player.filter.line')}</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
               <tbody>{#each data.players as p (p.playerId)}
-                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}{#if originWhen(p)}<div class="origin" data-testid="player-origin">{originWhen(p)}</div>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canActOn(p.role) && p.registered}{@const move = visibleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canActOn(p.role)}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
-              {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
+                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}{#if originWhen(p)}<div class="origin" data-testid="player-origin">{originWhen(p)}</div>{/if}</td><td><span class="ua-id"><code title={p.playerId}>{short(p.playerId)}</code><button type="button" class="sm ua-copy" data-testid="player-id-copy" title={p.playerId} onclick={() => void copyId(String(p.playerId))}><svg class="ua-copy-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="4" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="2" width="8" height="10" rx="1.5" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg></button></span></td><td><span class="tag" class:off={!p.line_linked} data-testid="player-line">{lineLabel(p)}</span></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canActOn(p.role) && p.registered}{@const move = visibleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canActOn(p.role)}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
+              {:else}<tr><td colspan="9">{t('god.empty')}</td></tr>{/each}</tbody></table>
           {:else}
             {#if canManageRoles || canToggleBeta}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
             <ul class="pcards" data-testid="player-cards">
               {#each data.players as p (p.playerId)}
-                <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
-                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code>{#if originWhen(p)}<small class="origin" data-testid="player-origin">{originWhen(p)}</small>{/if}</div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
+                <li><article class="pcard" data-testid="player-card">
+                  <div class="head"><a class="pcard-main" href="#/players/{encodeURIComponent(p.playerId)}"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><span class="ua-id"><code title={p.playerId}>{short(p.playerId)}</code></span>{#if originWhen(p)}<small class="origin" data-testid="player-origin">{originWhen(p)}</small>{/if}</div></a><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span><button type="button" class="sm ua-copy" data-testid="player-id-copy" title={p.playerId} onclick={() => void copyId(String(p.playerId))}><svg class="ua-copy-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="4" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="2" width="8" height="10" rx="1.5" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
                   <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div><div data-testid="player-joined">{t('god.col.created')}<b>{fmtDate(p.created_at)}</b></div></div>
-                  {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
-                </a></li>
+                  <div class="tags"><span class="tag" class:off={!p.line_linked} data-testid="player-line">{lineLabel(p)}</span>{#if p.events}{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}{/if}</div>
+                </article></li>
               {:else}<li class="empty">{t('god.empty')}</li>{/each}
             </ul>
           {/if}
@@ -508,8 +515,15 @@
   .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--accent); font-weight: 700; flex: none; }
   .empty { padding: 10px 12px; color: var(--text-muted); list-style: none; }
   .when { all: unset; cursor: pointer; color: inherit; font-size: inherit; text-decoration: underline dotted color-mix(in srgb, var(--text-muted) 60%, transparent); text-underline-offset: 3px; }
+  .ua-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .ua-title { flex: 1; min-width: 0; margin: 0; font-size: 1.1em; }
+  .ua-id { display: inline-flex; align-items: center; gap: 6px; }
+  .ua-copy { min-height: 32px; min-width: 32px; padding: 4px 8px; display: inline-grid; place-items: center; }
+  .ua-copy-ic { display: block; }
+  .tag.off { opacity: 0.65; }
   .pcard { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); color: var(--text); text-decoration: none; }
   .pcard .head { display: flex; align-items: center; gap: 10px; }
+  .pcard-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
   .pcard .head .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 12px; color: var(--text-muted); }
   .kv b { display: block; font-size: 14px; color: var(--text); }

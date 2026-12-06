@@ -34,7 +34,10 @@ async function run(label, viewport, mobile) {
     const path = url.pathname.replace(/^.*\/api\/god\//, '');
     const actions = ['god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename', 'users:delete', ...(canMerge ? ['users:set_role', 'users:merge'] : [])];
     if (path === 'me') return json(route, { ok: true, role: canMerge ? 'super_god' : 'god', via: 'password', actions });
-    if (path === 'players') return json(route, { ok: true, players: [], total: 0, page: 1, pageSize: 20 });
+    if (path === 'players') return json(route, { ok: true, players: [
+      { playerId: 'e2e-new-aaaa0001', nickname: 'มะลิ', created_at: 1, last_seen: 2, registered: 1, role: 'player', runs: 3, best: 2100, events: null, line_linked: 1 },
+      { playerId: 'e2e-old-cccc0003', nickname: 'ลุงเมฆ', created_at: 1, last_seen: 1, registered: 1, role: 'player', runs: 30, best: 9000, events: null, line_linked: 0 },
+    ], total: 2, page: 1, pageSize: 20, filter: 'all', sort: 'last_seen' });
     if (path === 'player-merge/duplicates') return json(route, { ok: true, groups: dupes });
     if (path === 'player-merge/preview') {
       const p = url.searchParams.get('primary'), s = url.searchParams.get('source');
@@ -47,6 +50,25 @@ async function run(label, viewport, mobile) {
     return json(route, { ok: false, error: 'no-such-endpoint' }, 404);
   });
   await page.goto(new URL('god.html#/players', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="merge-open"]').waitFor({ timeout: 20000 });
+  const listSel = label === 'mobile' ? '[data-testid="player-card"]' : 'table.wide tbody tr';
+  await page.locator(listSel).first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-testid="merge-card"]').count(), 0, `${label}: merge panel is not open`);
+  const listView = await page.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top < window.innerHeight && r.bottom > 0 && r.height > 0;
+  }, listSel);
+  assert.ok(listView, `${label}: player list is on the first screen`);
+  if (label === 'mobile') {
+    assert.match(await page.locator('[data-testid="player-line"]').first().innerText(), /ผูก LINE/, 'LINE status on a card');
+    assert.ok(await page.locator('[data-testid="player-id-copy"]').count() >= 1, 'copy id on a card');
+  } else {
+    assert.match(await page.locator('[data-testid="player-line"]').first().innerText(), /ผูก LINE/, 'LINE status in the table');
+    assert.ok(await page.locator('[data-testid="player-id-copy"]').count() >= 1, 'copy id in the table');
+  }
+  await page.click('[data-testid="merge-open"]');
   await page.locator('[data-testid="merge-card"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="merge-dupes"] li').count(), 1, `${label}: one duplicate group`);
   assert.match(await page.locator('[data-testid="merge-dupes"]').innerText(), /Ucab…c3d/, 'masked LINE id');
@@ -106,6 +128,7 @@ async function run(label, viewport, mobile) {
   await p2.goto(new URL('god.html#/players', BASE).href, { waitUntil: 'domcontentloaded' });
   await p2.waitForSelector('input[type="search"]', { timeout: 20000 });
   assert.equal(await p2.locator('[data-testid="merge-card"]').count(), 0, `${label}: no card without users:merge`);
+  assert.equal(await p2.locator('[data-testid="merge-open"]').count(), 0, `${label}: no merge button without users:merge`);
   await ctx2.close();
   console.log('ok -', label);
 }
