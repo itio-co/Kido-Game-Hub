@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | shell |
-| เวอร์ชัน | 0.1.0 (หลัง 0.10.1) |
+| เวอร์ชัน | 0.1.0 (มากับเกม 0.11.0) |
 | อ้างอิง | `docs/modules.md` · `module-driven-development` (Storybook: `npm run storybook`) |
 
 ## 1. จุดประสงค์ / Pitch
@@ -58,4 +58,4 @@ Storybook (ใช้ในเครื่อง ไม่ deploy): `npm run stor
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 0.1.0 | (หลัง 0.10.1) | โมดูลใหม่: `SettingsPage` (master-detail แบบ Android: รายการหมวด → หน้ารายละเอียด + ลูกศรย้อนกลับ บนจอกว้างเป็นแถบซ้าย + รายละเอียดขวา, หน้าย่อยซ้อน, คีย์บอร์ด/SR, reduced motion) · Storybook (`.storybook/`, `stories/`) · ตั้งค่าผู้เล่นย้ายเข้าคอนโทรลหลัง flag `feature:settings-menu` (God เท่านั้น) |
+| 0.1.0 | 0.11.0 | โมดูลใหม่: `SettingsPage` (master-detail แบบ Android: รายการหมวด → หน้ารายละเอียด + ลูกศรย้อนกลับ บนจอกว้างเป็นแถบซ้าย + รายละเอียดขวา, หน้าย่อยซ้อน, คีย์บอร์ด/SR, reduced motion) · Storybook (`.storybook/`, `stories/`) · ตั้งค่าผู้เล่นย้ายเข้าคอนโทรลหลัง flag `feature:settings-menu` (God เท่านั้น) |

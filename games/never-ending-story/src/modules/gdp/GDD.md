@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.2.1 |
+| เวอร์ชัน | 1.2.1 (มากับเกม 0.11.0) |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md`, [itio-co/nes-gdp](https://github.com/itio-co/nes-gdp) |
 
@@ -115,7 +115,7 @@ API ใต้ `/never/api/god` (ผ่านการยืนยันตัว
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 1.2.1 | next | รีซิงก์ seed_rev ของ GAME-0001…0009 จาก nes-gdp-game · `applySeed` ไม่ทับ `status`/`superseded_by` · heal ครั้งเดียว (`god_meta.gdp_game_null_seed_rev_heal_v1`) ตั้ง `seed_rev=0` ให้แถว GAME ที่ถูกเคลียร์ (God เปลี่ยนสถานะ หรือ PUT ผ่าน never-gdp) เพื่อให้ seed ชุดใหม่เข้าตอน deploy โดยไม่ย้อนสถานะที่รับแล้ว |
+| 1.2.1 | 0.11.0 | รีซิงก์ seed_rev ของ GAME-0001…0009 จาก nes-gdp-game · `applySeed` ไม่ทับ `status`/`superseded_by` · heal ครั้งเดียว (`god_meta.gdp_game_null_seed_rev_heal_v1`) ตั้ง `seed_rev=0` ให้แถว GAME ที่ถูกเคลียร์ (God เปลี่ยนสถานะ หรือ PUT ผ่าน never-gdp) เพื่อให้ seed ชุดใหม่เข้าตอน deploy โดยไม่ย้อนสถานะที่รับแล้ว |
 | 1.2.0 | 0.10.1 | แยก GDP เป็น 3 repo: รหัส `GAME-/EVENT-/FEATURE-NNNN` (เลขเท่าเลข PR) พร้อม `legacy_id` และ migration `024_pbac.sql` (สร้างตารางใหม่ ย้าย id ใน events/comments ย้ายแถว EVENT จากเลขชุดแรกไปเลขตามเนื้อเรื่อง) · API กรองสิทธิ์ต่อประเภทและต่อแถว (`kind` `kinds` `access`) · `gdp:edit` `gdp:status` `gdp:moderate` `gdp:secret_read` (`gdp:write` ยังเป็นนามแฝง) · ส่วนลับใน body · PR ผูกด้วยเลข PR ใน repo ของประเภท · `scripts/gdp-sync.sh` ดึง 3 repo (ไม่รวม `nes-infra`) (repo ส่วนตัวใช้ `GDP_GITHUB_TOKEN` ผ่านชื่อ env เท่านั้น) seed ที่ commit มีเฉพาะ GAME · หน้า GDP มีตัวกรองประเภท ป้ายประเภท รหัสเดิม และปุ่มตามสิทธิ์ของแต่ละ GDP |
 | 1.1.0 | 0.9.2 | หน้า GDP แสดงความเห็นจาก Pull Request ของ GDP นั้นบน GitHub (`GET /gdp/:id/pr-comments`, ดึงแบบอ่านอย่างเดียว แคช 5 นาที ล้มเหลวแล้วแสดงข้อความพร้อมลิงก์ PR) ป้าย «PR #n» บนรายการ (`GET /gdp/pr-links`) ความเห็นเดิมใน D1 ย้ายเป็นส่วนเล็ก «ความเห็นเดิมในระบบ» Token อ่านอย่างเดียวเป็นทางเลือก (`GDP_GITHUB_TOKEN`) ไม่มี migration ใหม่ |
 | 1.0.2 | 0.9.2 | หน้ารายการแสดงป้ายประเภทแทนโมดูลที่เกี่ยวข้อง ประเภทมี `minigame` `event` `episode` `mode` `system` (ป้ายไทย: มินิเกม อีเวนต์ ตอน โหมด ระบบ) โมดูลที่เกี่ยวข้องยังอยู่ในหน้ารายละเอียด เพิ่มคอลัมน์ `type` (migration 019) และ seed GDP-0001…0009 |

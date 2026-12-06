@@ -2,7 +2,7 @@
   "id": "user-admin",
   "name": "User Management",
   "kind": "admin",
-  "version": "1.5.0",
+  "version": "1.4.0",
   "description": "God admin User Management: players, LINE links, role changes, system accounts, the role audit, and the PBAC policy editor. A system account is an RBAC principal (role such as wish_grant or never_gdp, or a per-account policy). Omitted role and scopes still default to wish_grant so existing wish bots do not gain GDP write.",
   "entry": "src/modules/user-admin/index.ts",
   "publicEntries": [

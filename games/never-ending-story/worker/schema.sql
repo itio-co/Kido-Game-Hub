@@ -205,7 +205,7 @@ CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id);
 CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId);
 CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub);
 
--- 0.10.2 (migration 026): pending LINE signup while the player enters a display name.
+-- 0.11.0 (migration 026_line_signup_pending): pending LINE signup while the player enters a display name.
 CREATE TABLE IF NOT EXISTS line_signup_pending (
   ticket_hash     TEXT PRIMARY KEY,
   line_subject    TEXT NOT NULL,

@@ -376,7 +376,7 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
 }
 
 
-/** Cached: picture_url exists only after migration 026 / ensureLineTables. */
+/** Cached: picture_url exists only after migration 027_line_picture / ensureLineTables. */
 let linePictureCol: boolean | null = null;
 async function linePictureJoin(db: { prepare: (q: string) => { first: () => Promise<unknown> } }): Promise<{ select: string; join: string }> {
   if (linePictureCol === null) {

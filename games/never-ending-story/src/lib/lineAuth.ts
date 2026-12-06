@@ -8,7 +8,6 @@ import { callbackReturnPath } from './lineReturn';
 import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
 import { notifyInviteGate, readInviteCode } from './inviteStore';
 import { pathAfterLogin, shouldAdoptPlayer } from './freshLogin';
-import { readPlayerId } from './playerId';
 import { hasProgress } from './lineMerge';
 import { acceptedNickname } from './nickname';
 import { readPlayerId } from './playerId';

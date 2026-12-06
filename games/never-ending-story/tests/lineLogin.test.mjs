@@ -53,7 +53,7 @@ if (preLine) {
     '012_books.sql', '013_policies.sql', '014_win_client_id.sql', '015a_gam_evidence.sql', '015b_gam_runs_void.sql',
     '016_wish_images.sql', '017_gdp.sql', '018_service_rbac.sql', '019_gdp_type.sql', '020_achievements.sql',
     '021_achievement_admin.sql', '022_beta_invite.sql', '023_player_merge_admin.sql', '024_pbac.sql',
-    '025_beta_player.sql', '026_line_signup_pending.sql',
+    '025_beta_player.sql', '026_line_signup_pending.sql', '027_line_picture.sql',
   ]) sqlite.exec(readFileSync('worker/migrations/' + f, 'utf8'));
 } else {
   sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
