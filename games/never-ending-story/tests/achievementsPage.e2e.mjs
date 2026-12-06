@@ -1,8 +1,8 @@
-// Achievement page (gamification 1.3.0) in the browser, API mocked (nothing reaches a server). Phone 412x915 and desktop.
-//  - player (flag off): no My Room button; the streak sheet lists the milestones with NO coin row and no x-count; no coin dot on the bag
+// Achievement page (gamification 1.3.1) in the browser, API mocked (nothing reaches a server). Phone 412x915 and desktop.
+//  - player (flag off): no My Room button; the streak sheet has NO milestone rows and no Achievement link; no coin row or coin dot on the bag
 //  - God, flag on: trophy button in My Room; the page lists every achievement (streak tiers + first clear per visible game, lab games for God)
-//    with earned / locked icons and the earned count; the streak sheet shows the link instead of the milestone list; close is inside the screen
-//  - God without the flag (or «view as player»): no button
+//    with earned / locked icons and the earned count; the streak sheet shows the link and no milestone list; close is inside the screen
+//  - God without the flag (or «view as player»): no button, and the streak sheet still has no milestone list
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-achievements-page/shots node tests/achievementsPage.e2e.mjs
 import assert from 'node:assert/strict';
@@ -81,7 +81,7 @@ const noOverflow = async (page, id, label) => {
 };
 
 for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['1280x800', { width: 1280, height: 800 }]]) {
-  // 1. Player: flag off. Streak sheet without coins; milestones still listed there; no trophy button.
+  // 1. Player: flag off. Streak sheet without coins, without milestone rows, without the Achievement link; no trophy button.
   {
     const { ctx, page } = await open(viewport, { god: false });
     await page.waitForTimeout(1500);
@@ -89,12 +89,15 @@ for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['128
     assert.equal(await page.locator('[data-testid="room-bag-coins"]').count(), 0, 'no coin dot on the bag');
     await page.locator('[data-testid="streak-btn"]').click();
     await page.locator('[data-testid="streak-panel"]').waitFor({ timeout: 5000 });
-    await page.locator('[data-testid="ach-row"]').first().waitFor({ timeout: 5000 });
     assert.equal(await page.locator('[data-testid="streak-coin-row"], [data-testid="streak-coins"], [data-testid="streak-coin-next"], [data-testid="ach-reward"]').count(), 0, 'no coin row, count, hint or reward chip');
     const panel = await text(page, 'streak-panel');
     assert.ok(!panel.includes('เหรียญ') && !/×\d/.test(panel), `no coin text in the streak sheet: ${panel}`);
-    assert.equal(await page.locator('[data-testid="ach-row"]').count(), 5, 'flag off: the five milestones stay in the streak sheet');
+    assert.equal(await page.locator('[data-testid="ach-row"], [data-testid="streak-milestones"]').count(), 0, 'flag off: no milestone rows on the streak sheet');
     assert.equal(await page.locator('[data-testid="streak-achv-link"]').count(), 0, 'flag off: no link');
+    assert.ok(await page.locator('[data-testid="streak-week"]').count() === 1, 'week dots stay');
+    assert.ok(await page.locator('[data-testid="streak-best"]').count() === 1, 'best streak stays');
+    assert.ok(await page.locator('[data-testid="streak-wins"]').count() === 1, 'total wins stay');
+    assert.ok(await page.locator('[data-testid="streak-close"]').count() === 1, 'close stays');
     assert.ok(panel.includes('8') && panel.includes('80') && panel.includes('ถ่าน'), 'streak days, wins and the charcoal text stay');
     await page.waitForTimeout(600);
     await shot(page, `streak-sheet-player-${label}.png`);
@@ -178,10 +181,14 @@ for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['128
     const { ctx, page } = await open(viewport, { god: true, actions: ['god_pet:use', 'lab:view', 'inspect:use'] });
     await page.waitForTimeout(2000);
     assert.equal(await page.locator('[data-testid="room-achv-btn"]').count(), 0, 'flag denied: no button');
+    await page.locator('[data-testid="streak-btn"]').click();
+    await page.locator('[data-testid="streak-panel"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('[data-testid="ach-row"], [data-testid="streak-milestones"]').count(), 0, 'flag denied: no milestone fallback');
+    assert.equal(await page.locator('[data-testid="streak-achv-link"]').count(), 0, 'flag denied: no link');
     await ctx.close();
   }
 }
 
 assert.deepEqual(errors, [], 'no page errors');
 await browser.close();
-console.log('achievements page e2e: player (no coin, milestones in the streak sheet, no button), God (button, page, link, icons, count), flag denied');
+console.log('achievements page e2e: player (no coin, no milestones, no link, no button), God (button, page, link, icons, count), flag denied (no milestone fallback)');
