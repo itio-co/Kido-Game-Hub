@@ -281,6 +281,8 @@ export type FlowProgress = {
   reward: boolean;
   difficulty: string;
   played: string[];
+  /** Gamification 1.1.0 first-clear achievements ('first-clear:<game>'). Permanent: kept across a replay, union-merged on a LINE merge. */
+  achievements?: string[];
   seen: string[];
   levels: { cross: number[]; jig: number[]; slide: number[] };
   /** Player picked up the postcard/poster from the album. */

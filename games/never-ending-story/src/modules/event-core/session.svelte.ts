@@ -43,7 +43,7 @@ import { replayEventRun } from './replay';
 import { t, getLocale } from '../../lib/i18n';
 import { localizedField } from '../../lib/localized';
 import { flowDifficulty } from '../../lib/flowDifficulty';
-import { practiceGroup, type PracticeGroup } from './types';
+import { practiceGroup, type PracticeFilter } from './types';
 import {
   CASE_KEY_ID,
   CASE_PHOTO_ID,
@@ -76,6 +76,9 @@ import { endingIdFor, primaryEventId } from './story';
 import { playModeFromContext, type PlayMode } from '../minigame-core/framework';
 import { bestKey, readBest, recordBest, type WinResult } from '../minigame-core/result';
 import { reportWin } from '../minigame-core/report';
+import { cleanAchievements, hasFirstClear, withFirstClear, type AchievementGrant } from '../gamification/firstClear';
+import { cardListed, cardUnlocked as cardIsUnlocked, isGodOnlyLab, lockKind } from './practiceUnlock';
+import { isLabGame } from '../../lib/labGames';
 import {
   isEventRunActive,
   isEventRunScreen,
@@ -144,6 +147,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let eggReveal = $state(false);
   let difficulty = $state('medium');
   let played = $state<string[]>([]);
+  /** Permanent first-clear achievements (gamification 1.1.0), e.g. 'first-clear:cross'. Survive a replay like `played`. */
+  let achievements = $state<string[]>([]);
   let seen = $state<string[]>([]);
   let levels = $state<FlowProgress['levels']>({ cross: [], jig: [], slide: [] });
   let practice = $state(false);
@@ -152,7 +157,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let context = $state<NavContext>('hub');
   let lvGame = $state<PuzzleKey>('cross');
   let lvN = $state(1);
-  let category = $state<PracticeGroup>('all');
+  let category = $state<PracticeFilter>('all');
   let page = $state(0);
   let hints = $state(0);
   let hintTier = $state(0);
@@ -286,6 +291,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     reward = saved?.reward ?? false;
     difficulty = flowDifficulty(saved?.difficulty);
     played = [...(saved?.played ?? [])];
+    achievements = cleanAchievements(saved?.achievements);
     seen = [...(saved?.seen ?? [])];
     levels = {
       cross: [...(saved?.levels.cross ?? [])],
@@ -378,6 +384,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       reward,
       difficulty,
       played: [...played],
+      achievements: [...achievements],
       seen: [...seen],
       levels: { cross: [...levels.cross], jig: [...levels.jig], slide: [...levels.slide] },
       poster,
@@ -594,8 +601,45 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     announceBottom(text);
   }
 
-  function practiceOf(game: PuzzleKey) {
-    return flow?.practice.find((item) => item.game === game && !item.future);
+  /** True while GOD is active (the shell sets it from the GOD float's own condition). Lab cards list and open only then. */
+  let labAccess = $state(false);
+  const unlockState = () => ({ played, achievements, god: labAccess });
+
+  /** Practice menu: a first clear opens the card; saves from before 0.9.2 keep their `played` unlocks. */
+  function cardUnlocked(card: { game: string; slug: string; future: boolean }): boolean {
+    return cardIsUnlocked(card, unlockState(), isLabGame);
+  }
+
+  function cardVisible(card: { game: string; slug: string; future: boolean }): boolean {
+    return cardListed(card, unlockState(), isLabGame);
+  }
+
+  /** The LAB badge: a GOD-only lab card, shown only to GOD. */
+  function cardIsLab(card: { game: string }): boolean {
+    return labAccess && isGodOnlyLab(card.game, isLabGame);
+  }
+
+  /**
+   * Store a first-clear achievement from the minigame-core hook. Idempotent. A story puzzle also opens its first
+   * practice level (level 1 two stars) exactly as entering it used to.
+   */
+  function addFirstClear(grant: AchievementGrant): void {
+    // Before the saved flow is loaded persist() would overwrite the save with empty progress; the caller retries on the next clear.
+    if (!ready) throw new Error('flow not ready');
+    const next = withFirstClear(achievements, grant.game);
+    if (!next.granted) return;
+    achievements = next.achievements;
+    if (grant.game === 'cross' || grant.game === 'jig' || grant.game === 'slide') {
+      const row = levels[grant.game].slice();
+      row[0] = Math.max(row[0] ?? 0, 2);
+      levels = { ...levels, [grant.game]: row };
+    }
+    persist();
+  }
+
+  function gameTitle(game: string): string {
+    const card = flow?.practice.find((item) => item.game === game);
+    return (card ? localizedField(card, 'title', getLocale()) : '') || game;
   }
 
   function progressStage(): CaseStage {
@@ -816,15 +860,6 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'minigame') {
       hints = 0;
-      const key: PuzzleKey = action.screen === 'crossword' ? 'cross' : action.screen === 'jigsaw' ? 'jig' : 'slide';
-      const card = practiceOf(key);
-      if (!practice && card && !played.includes(card.slug)) {
-        played = [...played, card.slug];
-        const row = levels[key].slice();
-        row[0] = Math.max(row[0] ?? 0, 2);
-        levels = { ...levels, [key]: row };
-        persist();
-      }
       if (action.screen === 'jigsaw') ensureJigBoard();
       if (action.screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
       jigCompleting = false;
@@ -1256,6 +1291,14 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     get eggReveal() { return eggReveal; },
     get difficulty() { return difficulty; },
     get played() { return played; },
+    get achievements() { return achievements; },
+    cardUnlocked,
+    cardVisible,
+    cardIsLab,
+    get labAccess() { return labAccess; },
+    setLabAccess(next: boolean) { labAccess = next; },
+    addFirstClear,
+    gameTitle,
     get seen() { return seen; },
     get levels() { return levels; },
     get practice() { return practice; },
@@ -1447,26 +1490,26 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       history = ['player-room', 'event-select'];
       void go('living-room', true, false);
     },
-    setCategory(next: PracticeGroup | string) { category = practiceGroup(next); },
+    setCategory(next: PracticeFilter | string) { category = next === 'lab' ? 'lab' : practiceGroup(next); },
     async openPractice(slug: string) {
       const card = flow?.practice.find((item) => item.slug === slug);
       if (!card) return;
+      if (card.future || card.game === 'ex' || card.game === 'fan' || card.game === 'photobox' || !cardUnlocked(card)) {
+        showToast(card.future || card.caseNo === 'soon'
+          ? t('event.comingSoonDash', { title: locField(card, 'title') })
+          : lockKind(card) === 'challenge'
+            ? t('event.lockedFromChallenge')
+            : t('event.lockedFromCase', { n: card.caseNo }));
+        return;
+      }
       context = 'practice';
       practiceRun = true;
-      if (card.game === 'stirfry' || card.game === 'piano' || card.game === 'typing' || card.game === 'typist') {
-        seen = seen.includes(slug) ? seen : [...seen, slug];
-        if (!played.includes(slug)) played = [...played, slug];
+      seen = seen.includes(slug) ? seen : [...seen, slug];
+      if (card.game === 'stirfry' || card.game === 'piano' || card.game === 'typing' || card.game === 'typist' || card.game === 'stirfry-grandma' || card.route) {
         persist();
         window.location.hash = card.route ?? `#/play/${card.game}`;
         return;
       }
-      if (card.future || card.game === 'ex' || card.game === 'fan' || card.game === 'photobox' || !played.includes(slug)) {
-        showToast(card.future || card.caseNo === 'soon'
-          ? t('event.comingSoonDash', { title: locField(card, 'title') })
-          : t('event.lockedFromCase', { n: card.caseNo }));
-        return;
-      }
-      seen = seen.includes(slug) ? seen : [...seen, slug];
       if (card.game === 'cross' || card.game === 'jig' || card.game === 'slide') lvGame = card.game;
       persist();
       await go('level-map');

@@ -1,6 +1,7 @@
 ---
 id: GDP-0007
 title: หลอดไฟกะพริบ — หมุนปุ่มให้จังหวะไฟตรงกัน
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, blinking-bulb]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (story nes-090-gdp-0007-bulb)
 created: 2026-12-05T15:42:00+07:00
-seed_rev: 1
+seed_rev: 2
 ---
 
 # GDP-0007: หลอดไฟกะพริบ (`blinking-bulb`)

@@ -1,0 +1,11 @@
+{
+  "lab": {
+    "copy": "knotUntangle.theme.lab",
+    "levels": [
+      "easy6",
+      "normal9",
+      "hard13"
+    ],
+    "reveal": null
+  }
+}
