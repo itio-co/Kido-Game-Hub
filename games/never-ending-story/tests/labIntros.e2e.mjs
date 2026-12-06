@@ -61,7 +61,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
         assert.ok(!/น้ำหนัก/.test(await page.locator('[data-testid="rc-howto"]').innerText()), 'level 1 how-to has no weight line');
         await page.locator('[data-testid="rc-level"]').selectOption('l3');
         await page.waitForTimeout(150);
-        assert.match(await page.locator('[data-testid="rc-howto"]').innerText(), /ด่านหลังเรือจำกัดน้ำหนักด้วย รวมไม่เกิน 4/, 'later levels add the weight line');
+        assert.match(await page.locator('[data-testid="rc-howto"]').innerText(), /เรือรับได้ 3 ชิ้น น้ำหนักรวมไม่เกิน 4/, 'later levels name the weight cap');
       }
       const r = await page.evaluate((pre) => {
         const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };

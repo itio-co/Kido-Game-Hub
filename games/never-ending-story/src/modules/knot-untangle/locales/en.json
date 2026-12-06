@@ -9,7 +9,7 @@
   "knotUntangle.help": "Drag the points so no rope crosses another. Pinned points stay put",
   "knotUntangle.hint": "Hint",
   "knotUntangle.hintLeft": "Hint ({n} left)",
-  "knotUntangle.howto": "Drag the points until no rope crosses another.\nPinned points stay put. The rope sags under its weight and goes taut only at full length.\nOn some levels, drag a rope end onto the hook once nothing crosses.\nNo stars, no failing, and no timer.",
+  "knotUntangle.howto": "Drag the points until no lines overlap.",
   "knotUntangle.labMeta": "Last result: {theme} · {level} · {won} · {moves} moves · {hints} hints",
   "knotUntangle.later": "Later",
   "knotUntangle.levelLabel": "Level",

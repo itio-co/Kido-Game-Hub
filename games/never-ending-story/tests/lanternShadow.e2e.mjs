@@ -92,8 +92,10 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="ls-puzzle"]').inputValue(), 'heart', 'lab opens on the heart');
   const howto = await page.locator('[data-testid="ls-howto"]').innerText();
-  assert.match(howto, /หมุนแผ่นฉลุ/, 'intro how-to: goal');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.match(howto, /แตะเลือกแผ่น แล้วลากเพื่อหมุน/);
+  assert.match(howto, /หมุนจนเงาบนผนังเป็นรูป/);
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
+  assert.equal(await page.locator('.ls-note').count(), 0, 'no extra plates-note under the picker');
   assert.equal(await page.locator('[data-testid="ls-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');

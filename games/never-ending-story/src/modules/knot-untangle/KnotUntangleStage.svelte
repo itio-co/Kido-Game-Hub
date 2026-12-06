@@ -250,7 +250,6 @@
           </select>
         </label>
       {/if}
-      <p class="ku-note">{t(`knotUntangle.rule.${level.difficulty}`)}</p>
       <button type="button" class="ku-primary" data-testid="ku-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ku-ghost" onclick={onExit}>{t('knotUntangle.later')}</button>
     </section>
