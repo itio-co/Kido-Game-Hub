@@ -2,15 +2,20 @@
   "id": "gamification",
   "name": "Gamification",
   "kind": "feature",
-  "version": "1.1.0",
-  "description": "Achievements, badges and coins. 1.0.0: evidence-backed 'Collect streak 7 days in a row' (rolling 7-day streak blocks) paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle. 1.1.0: first-clear achievement for every minigame (client-held in the player's save, no coins) that unlocks the game in the minigame menu.",
+  "version": "1.3.0",
+  "description": "Achievements, badges and coins. 1.0.0: evidence-backed streak achievement paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle. 1.1.0: first-clear achievement for every minigame (client-held in the player's save, no coins). 1.2.0: general, table-driven achievements (D1 achievement_defs: kind, threshold, scope, period, repeatable, unique winner, reward type/amount, active) with `evaluate(db, player, kind, progress)` for any feature; first consumer is the streak: '7 Streak in a Row' pays 1 Streak Coin per 7 won days with no battery used, tiers 14/30/60/90 have no reward yet; reusable AchievementList rows. 1.3.0: metrics layer (registry in metrics.ts, per-player values in player_metrics via setMetric / incrementMetric; the streak is the first metric, streak_in_a_row) under the achievements layer (conditions metric >= threshold per tier, each tier granted once per run with its reward); admin API (God achievements:read / achievements:write: list, create, change, deactivate, reward types, metrics, metric values per player, grant stats; validated against the table constraints; gam_audit rows) with the AchievementAdmin page, migration 021 (player_metrics, metric_key / operator / tier, created_by / updated_by), and a short-lived rules cache that every admin write clears.",
   "entry": "src/modules/gamification/index.ts",
   "publicEntries": [
     "src/modules/gamification/index.ts",
     "src/modules/gamification/rules.ts",
+    "src/modules/gamification/metrics.ts",
     "src/modules/gamification/firstClear.ts",
     "src/modules/gamification/server.ts",
-    "src/modules/gamification/version.ts"
+    "src/modules/gamification/version.ts",
+    "src/modules/gamification/AchievementList.svelte",
+    "src/modules/gamification/admin.ts",
+    "src/modules/gamification/adminApi.ts",
+    "src/modules/gamification/AchievementAdmin.svelte"
   ],
   "dependsOn": {
     "core": ">=0.8.6",

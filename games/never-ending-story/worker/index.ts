@@ -12,7 +12,7 @@ import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolve
 import { playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
-import { liveRunFilter, walletOf, type GamDb } from '../src/modules/gamification/server';
+import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
@@ -289,6 +289,15 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
       return json({ ok: true, wallet: await walletOf(env.DB as unknown as GamDb, pid) });
     } catch {
       return json({ ok: true, wallet: { balances: {}, recent: [] } });
+    }
+  }
+  if (path === '/achievements' && req.method === 'GET') {
+    // 0.9.3 achievements: active rules (D1 achievement_defs, else the built-in seed) with this player's progress and earn counts.
+    const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
+    try {
+      return json({ ok: true, rows: await playerAchievements(env.DB as unknown as GamDb, pid, { streak_in_a_row: streak?.view.clean ?? 0 }) });
+    } catch {
+      return json({ ok: true, rows: [] });
     }
   }
   if (path === '/state') return revDoc(req, env, pid, 'player_state', 'state_json');

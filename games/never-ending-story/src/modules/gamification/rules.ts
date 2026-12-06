@@ -1,9 +1,14 @@
 /**
  * Pure gamification rules shared by the Worker (authoritative) and tests. No I/O here.
  * 1.0.0: "Collect streak 7 days in a row" pays once per completed 7-day block of one streak run.
+ * 1.2.0: "N Streak in a Row" tiers (7, 14, 30, 60, 90) over the clean run (won days in a row with no battery used).
+ * 1.3.0: achievements are conditions on a metric (`metric_key >= threshold`, one row per tier), see metrics.ts.
+ * Tier rows live in D1 (`achievement_defs`, migrations 020 + 021); the newest entry in achievements.json is the seed / fallback.
  */
 import defsDoc from './achievements.json';
+import { bangkokDay, dayLabel, mondayIndex } from '../../lib/streak';
 import { GAM_VERSION } from './version';
+import { meets, type Operator } from './metrics';
 
 export type DayKind = 'win' | 'saved';
 
@@ -31,12 +36,43 @@ export type FirstClearDef = {
 
 export type AchievementDef = StreakBlockDef | FirstClearDef;
 
+/**
+ * 1.2.0: a data-driven achievement rule (one row of D1 `achievement_defs`, migration 020). The seed below is what the
+ * migration inserts and what the Worker falls back to before it ran. See GDD §14 for the generic API.
+ */
+export type AchievementRule = {
+  key: string;
+  /** The metric this tier is a condition on (registry in metrics.ts). A feature reports it with `setMetric(db, pid, metricKey, value, ...)`. */
+  metricKey: string;
+  /** Comparison of the metric against `threshold`. Only '>=' exists. */
+  operator: Operator;
+  threshold: number;
+  /** Ordinal of this tier within its metric (1 = first). Unique per metric; the achievement list is shown in tier order. */
+  tier: number;
+  /** 'player': progress and grants belong to one player. 'global': one shared board (use with uniqueWinner). */
+  scope: 'player' | 'global';
+  /** Null = applies to any scope key the caller passes (e.g. every game); set = only that key (e.g. one game id). */
+  scopeKey: string | null;
+  /** Window of the grant: 'none' | 'day' | 'week' (Monday start) | 'month', all Asia/Bangkok. */
+  period: 'none' | 'day' | 'week' | 'month';
+  /** True: can be earned again each run (streak) / each window; false: once ever (or once per window when period is set). */
+  repeatable: boolean;
+  /** True: only ONE player can hold it per (key, scope key, window). Race-safe through a unique index. */
+  uniqueWinner: boolean;
+  /** `type` is a REWARD_CURRENCY key (streak_coin first). Null = no reward yet. */
+  reward: { type: string; amount: number } | null;
+  active: boolean;
+  sort: number;
+};
+
 export type GamDefinitions = {
   currencies: { id: string; itemSlug: string }[];
   achievements: AchievementDef[];
+  /** 1.2.0+: the seed of `achievement_defs`. */
+  rules?: AchievementRule[];
 };
 
-const DEFS = defsDoc as Record<string, GamDefinitions>;
+const DEFS = defsDoc as unknown as Record<string, GamDefinitions>; // 1.2.0 stored `kind` rules; only the running version's `rules` are read
 
 /** Definitions for a module version (default: this build). Throws on an unknown version: awards must never guess rules. */
 export function definitionsFor(version: string = GAM_VERSION): GamDefinitions {
@@ -57,7 +93,7 @@ export function streakBlockDef(version: string = GAM_VERSION): StreakBlockDef {
 }
 
 /** Minimal record shape (src/lib/streak.ts StreakRecord). `count` = win days of the live run; saved days bridge gaps. */
-export type RunRecord = { count: number; lastDay: number | null; days: { day: number; kind: DayKind }[] };
+export type RunRecord = { count: number; lastDay: number | null; days: { day: number; kind: DayKind }[]; /** StreakRecord.clean (1.2.0); absent = 0. */ clean?: number };
 
 /**
  * Calendar days of the live streak run that the record still remembers (history keeps 14 days), oldest first:
@@ -109,4 +145,42 @@ export function provenBlocks(runStart: number, position: number, known: Readonly
 /** Period key of a block: '<run start YYYY-MM-DD>#<block number>'. Unique per player and achievement. */
 export function blockPeriodKey(runStartLabel: string, index: number): string {
   return `${runStartLabel}#${index}`;
+}
+
+/** Reward type to wallet currency. Add a row here (and an item in items.json) to introduce a reward type. */
+export const REWARD_CURRENCY: Readonly<Record<string, string>> = { streak_coin: 'streak-coin' };
+
+export function rewardCurrency(type: string): string | null {
+  return REWARD_CURRENCY[type] ?? null;
+}
+
+/** Seed rules for a module version (1.2.0+), active or not, in display order. */
+export function seedRules(version: string = GAM_VERSION): AchievementRule[] {
+  return [...(definitionsFor(version).rules ?? [])].sort((a, b) => a.sort - b.sort || a.tier - b.tier || a.threshold - b.threshold);
+}
+
+/** Rules that react to `metricKey` for this scope key (inactive rules never match). Whether the value reaches them is `reached`. */
+export function rulesFor(rules: readonly AchievementRule[], metricKey: string, scopeKey?: string): AchievementRule[] {
+  return rules.filter((r) => r.active && r.metricKey === metricKey && (r.scopeKey === null || r.scopeKey === (scopeKey ?? null)));
+}
+
+/** Does the metric value satisfy this tier's condition? */
+export const reached = (rule: AchievementRule, value: number): boolean => meets(rule.operator, value, rule.threshold);
+
+/** Start label (YYYY-MM-DD, Bangkok) of the day / Monday-week / month containing `ms`; '' for 'none'. */
+export function windowKey(period: AchievementRule['period'], ms: number): string {
+  if (period === 'none') return '';
+  const day = bangkokDay(ms);
+  if (period === 'day') return dayLabel(day);
+  if (period === 'week') return dayLabel(day - mondayIndex(day));
+  return dayLabel(day).slice(0, 7);
+}
+
+/**
+ * The idempotency key of one grant (player_achievements.period_key): the window (or the run, for a repeatable rule
+ * without a period), prefixed by the scope key when there is one. A rule with no period that is not repeatable has ''.
+ */
+export function grantKey(rule: AchievementRule, ctx: { runKey?: string; scopeKey?: string; now: number }): string {
+  const window = rule.period !== 'none' ? windowKey(rule.period, ctx.now) : rule.repeatable ? (ctx.runKey ?? '') : '';
+  return ctx.scopeKey ? `${ctx.scopeKey}@${window}` : window;
 }

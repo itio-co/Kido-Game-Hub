@@ -45,6 +45,8 @@ export const POLICY_ACTIONS = [
   'gdp:read',
   'gdp:write',
   'gdp:comment',
+  'achievements:read',
+  'achievements:write',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -58,13 +60,17 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
+  { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
 
-/** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy. */
+/**
+ * Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy.
+ * `achievements:*` (gamification 1.3.0) are in no seed: only super_god and the password session have them until a policy grants them.
+ */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'lab:view', ...FEATURE_ACTIONS].includes(a),
 );
 
 /**
