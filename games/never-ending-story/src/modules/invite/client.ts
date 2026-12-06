@@ -67,9 +67,9 @@ export async function checkGate(): Promise<GateState> {
   const res = await apiCall('invite/gate', {}, false);
   const data = await json<{ ok?: boolean; waitingList?: boolean; mode?: string; canPlay?: boolean; role?: string; status?: string }>(res);
   const on = data?.waitingList === true || (data?.waitingList !== false && data?.mode === 'beta');
-  if (!res?.ok || !data?.ok || !on) {
-    return missingName ? { kind: 'name', via: 'register' } : { kind: 'open' };
-  }
+  // Unreachable gate (offline, static host, aborted /api/): never block; the Worker still refuses registration.
+  if (!res?.ok || !data?.ok) return { kind: 'open' };
+  if (!on) return missingName ? { kind: 'name', via: 'register' } : { kind: 'open' };
   if (hasToken()) {
     if (data.canPlay === true || hasBetaAccess(data.role) || hasBetaAccess(await fetchMyRole())) return { kind: 'open' };
     return readInviteTicket() ? pollStatus() : { kind: 'waiting', requestedAt: null, approved: false };

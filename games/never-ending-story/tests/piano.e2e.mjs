@@ -166,6 +166,9 @@ const PHONE_LAND = { width: 844, height: 390 };
   await q(page, 'minigame-compat-overlay').waitFor({ state: 'hidden', timeout: 8000 });
   assert.ok(await q(page, 'minigame-win-dialog').isVisible(), 'summary still open after rotating back');
   await q(page, 'minigame-win-close').click();
+  // minigame-core 1.12: the first clear of a song shows the full-screen first-clear page before the menu.
+  if (await q(page, 'first-clear-page').isVisible().catch(() => false)) await q(page, 'first-clear-continue').click();
+  else await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 1500 }).then(() => q(page, 'first-clear-continue').click(), () => {});
   assert.equal(await rootAttr(page, 'data-screen'), 'menu');
   assert.ok((await page.locator('button[data-song="twinkle"] i').innerText()).includes('★'), 'menu shows earned stars');
   assert.deepEqual(errors, [], 'no page errors');

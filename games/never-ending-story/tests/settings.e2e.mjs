@@ -80,6 +80,8 @@ async function newCtx(vp, st, seedStr = seed) {
   await ctx.addInitScript((s) => {
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('nesg.player.v1', s);
+    // A named device: the 0.11.0 invite gate asks a nameless new device for a name first.
+    localStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: 'e2e-settings-module', nickname: 'Tester' }));
     localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.92, y: 0.5 }));
     sessionStorage.setItem('seeded', '1');
   }, seedStr);
@@ -197,9 +199,10 @@ for (const vp of VIEWPORTS) {
   const playRiver = async (expectStars, label) => {
     await openApp(page);
     await page.evaluate(() => { window.location.hash = '#/play/river-crossing'; });
-    await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
-    await page.locator('[data-testid="rc-accept"]').click();
+    // river-crossing 0.2.1 how-to cards: a level whose rules were already seen opens straight into play.
     const stage = page.locator('[data-testid="rc-stage"]');
+    await page.locator('[data-testid="rc-intro"], [data-testid="rc-stage"]').first().waitFor({ timeout: 20000 });
+    if (await page.locator('[data-testid="rc-intro"]').isVisible()) await page.locator('[data-testid="rc-accept"]').click();
     await stage.waitFor();
     const item = (id) => page.locator(`[data-testid="rc-item"][data-item="${id}"]`);
     const cross = page.locator('[data-testid="rc-cross"]');
@@ -284,13 +287,11 @@ for (const vp of VIEWPORTS) {
   await tap(1);
   await tap(P.stars.length);
   assert.ok((await page.locator('[data-testid="cs-line"]').count()) >= 1, `${vp.name}: drew a line onto a decoy`);
-  await page.locator('[data-testid="cs-check"]').click();
-  assert.match(await page.locator('[data-testid="cs-msg"]').innerText(), /เส้นเกิน|ยังขาด/);
-  assert.ok(await page.locator('[data-testid="cs-line"][data-wrong="1"]').count() >= 1, `${vp.name}: wrong line marked`);
-  assert.equal(await page.locator('[data-testid="cs-outline"]').count(), 0, `${vp.name}: check does not reveal the outline`);
-  await shot(page, '9-hard-wrong-lines');
+  // connecting-star 0.3.0 auto-checks (no Check button): a decoy line keeps the figure in play and reveals no outline.
+  assert.equal(await page.locator('[data-testid="cs-stage"]').getAttribute('data-phase'), 'play', `${vp.name}: still in play after a decoy line`);
+  assert.equal(await page.locator('[data-testid="cs-outline"]').count(), 0, `${vp.name}: a decoy does not reveal the outline`);
+  await shot(page, '9-hard-decoy-line');
   await page.locator('[data-testid="cs-undo"]').click();
-  assert.equal(await page.locator('[data-testid="cs-line"][data-wrong="1"]').count(), 0, `${vp.name}: undo clears the red mark`);
 
   // practice-list gear opens the same per-game sheet
   const practiceSeed = (() => { const o = JSON.parse(seed); o.flow.nav.screen = 'practice'; o.flow.nav.practice = true; return JSON.stringify(o); })();
