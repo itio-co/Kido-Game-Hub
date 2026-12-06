@@ -1738,7 +1738,7 @@
     {
       "id": "a4c0e001-0000-4000-8000-0000000000c3",
       "kind": "practice-game",
-      "title": "ผัดกับย่า (แล็บ)",
+      "title": "ผัดกับย่า",
       "slug": "flow/practice/stirfry-grandma",
       "game": "stirfry-grandma",
       "icon": "🍳",
@@ -1746,7 +1746,7 @@
       "caseNo": "lab",
       "future": false,
       "route": "#/play/stirfry-grandma",
-      "titleEn": "Stir-Fry with Grandma (lab)",
+      "titleEn": "Stir-Fry with Grandma",
       "groupEn": "Skill"
     },
     {

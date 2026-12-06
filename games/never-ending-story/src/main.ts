@@ -8,6 +8,7 @@ import { hydrateStats } from './lib/offlineStats';
 import { handleCallback, isCallback } from './lib/lineAuth';
 import { captureInviteFromUrl } from './modules/invite';
 import { startRules } from './modules/rules/client.ts';
+import { startSettings } from './modules/settings/client.ts';
 import './app.css';
 import './modules/theme/themes.css';
 
@@ -28,6 +29,7 @@ if (isCallback()) {
   startConnectivity();
   // Rule overrides God has set (star rules...): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
   void startRules();
+  void startSettings();
   void Promise.all([hydrateStats(), pullOnStartup()]).finally(() => {
     mount(App, { target });
     startBackgroundSync();

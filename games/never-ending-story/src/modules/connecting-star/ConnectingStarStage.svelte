@@ -4,10 +4,11 @@
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
   import {
-    BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
+    BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, wrongLines, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
   } from './puzzle';
   import { puzzleById, starTheme } from './themes';
+  import { connectingStarSettings } from './settings.ts';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
   let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StarResult) => void; onExit: () => void } = $props();
@@ -25,7 +26,11 @@
 
   type Phase = 'intro' | 'lie' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
-  let difficulty = $state<Difficulty>('easy');
+  /** God settings (module settings, `lab:connecting-star`): read once per mount. Code defaults = what the game did before. */
+  const cfg = connectingStarSettings.get();
+  let difficulty = $state<Difficulty>(cfg.startDifficulty);
+  /** Hint steps: the theme's count, capped by the setting. */
+  const maxHints = $derived(Math.min(theme.maxHints, cfg.maxHints));
   let puzzleId = $state('');
   $effect.pre(() => { if (!puzzleId || !theme.puzzles.includes(puzzleId)) puzzleId = theme.puzzles[0]; });
   const rule = $derived(theme.rules[difficulty]);
@@ -52,6 +57,8 @@
   let svg = $state<SVGSVGElement | undefined>(undefined);
   let timer = 0;
   let flashTimer = 0;
+  /** Extra lines marked after a failing «ตรวจ». Cleared on undo, restart, or a new draw. */
+  let wrongKeys = $state<string[]>([]);
 
   const showOutline = $derived(outline || rule.guide === 'outline');
   const title = $derived(rule.guide === 'none' && phase !== 'reveal' ? t('connectingStar.mystery') : nameOf(board.puzzle));
@@ -59,7 +66,7 @@
   const ends = (k: string) => k.split('-').map(Number) as [number, number];
   function clearAids(): void { blink = null; guide = null; }
   function start(): void {
-    stroke = []; drag = null; refused = null; pointer = null; hints = 0; outline = false; msg = ''; result = null; flashLine = null; flashStar = null;
+    stroke = []; drag = null; refused = null; pointer = null; hints = 0; outline = false; msg = ''; result = null; flashLine = null; flashStar = null; wrongKeys = [];
     clearAids();
     phase = 'lie';
     window.clearTimeout(timer);
@@ -91,7 +98,7 @@
   /** Try one line from `from` to `to` under the one-stroke rule. */
   function draw(from: number, to: number): boolean {
     const move = drawLine(stroke, from, to, board.stars.length);
-    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; clearAids(); return true; }
+    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; wrongKeys = []; clearAids(); return true; }
     if (move.reason === 'reuse') { refused = to; refuse(t('connectingStar.msg.reuse'), edgeKey(from, to), null); }
     else if (move.reason === 'notEnd') { refused = to; refuse(t('connectingStar.msg.notEnd'), null, tip); }
     return false;
@@ -101,7 +108,7 @@
     const hit = at(e);
     const star = hit ? nearestStar(board, hit.p, hit.r) : null;
     if (!hit || star === null) return;
-    if (!stroke.length) { stroke = startStroke(stroke, star, board.stars.length); msg = ''; clearAids(); }
+    if (!stroke.length) { stroke = startStroke(stroke, star, board.stars.length); msg = ''; wrongKeys = []; clearAids(); }
     drag = { origin: star, live: star === tip };
     refused = null;
     pointer = hit.p;
@@ -137,11 +144,11 @@
   }
   function cancel(): void { drag = null; pointer = null; }
 
-  function undo(): void { stroke = undoStroke(stroke); msg = ''; clearAids(); flashLine = null; flashStar = null; }
-  function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; }
+  function undo(): void { stroke = undoStroke(stroke); msg = ''; clearAids(); flashLine = null; flashStar = null; wrongKeys = []; }
+  function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; wrongKeys = []; }
 
   function hint(): void {
-    if (hints >= theme.maxHints) return;
+    if (hints >= maxHints) return;
     const h = hintFor(board, stroke, hints + 1);
     if (!h) return; // already complete: no hint spent
     hints += 1;
@@ -153,6 +160,7 @@
 
   function check(): void {
     const c = checkLines(board, lines, rule);
+    wrongKeys = c.status === 'solved' ? [] : wrongLines(board, lines);
     if (c.status === 'missing') { msg = t('connectingStar.msg.missing', { n: c.missing }); return; }
     if (c.status === 'extra') { msg = t('connectingStar.msg.extra', { n: c.extra }); return; }
     const res = starResult(themeId, theme, { puzzle: board.puzzle, difficulty, hints, ms: performance.now() - startedAt, check: c });
@@ -219,8 +227,8 @@
   {:else}
     <div class="bar">
       <b class="name" data-testid="cs-name">{title}</b>
-      {#if phase === 'play' && theme.maxHints > 0}
-        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= theme.maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: theme.maxHints - hints })}</button>
+      {#if phase === 'play' && maxHints > 0}
+        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: maxHints - hints })}</button>
       {/if}
     </div>
     <div class="sky-wrap">
@@ -248,7 +256,7 @@
           <g class="lines">
             {#each lines as k (k)}
               {@const [a, b] = ends(k)}
-              <line data-testid="cs-line" data-line={k} class:flash={flashLine === k} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
+              <line data-testid="cs-line" data-line={k} class:flash={flashLine === k} class:wrong={wrongKeys.includes(k)} data-wrong={wrongKeys.includes(k) ? '1' : undefined} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
             {/each}
             {#if guide}
               <line class="guide" data-testid="cs-guide" x1={board.stars[guide[0]].x} y1={board.stars[guide[0]].y} x2={board.stars[guide[1]].x} y2={board.stars[guide[1]].y} />
@@ -339,6 +347,8 @@
   .lines line { stroke: var(--cstar-line, var(--accent)); stroke-width: 8; stroke-linecap: round; }
   .lines line.drag { stroke-dasharray: 16 14; opacity: 0.8; }
   .lines line.flash { stroke: var(--danger, var(--accent)); stroke-width: 11; }
+  .lines line.wrong { stroke: var(--danger, var(--accent)); stroke-width: 11; animation: wrongFlash 0.55s ease-in-out 2; }
+  @keyframes wrongFlash { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
   .lines line.guide { stroke: var(--cstar-glow, var(--accent)); stroke-dasharray: 8 14; opacity: 0.9; animation: blink 0.8s ease-in-out infinite; }
   .star .halo { fill: var(--cstar-glow, var(--accent)); opacity: 0; transition: opacity 0.15s; }
   .star .dot { fill: var(--cstar-dot, var(--text)); }
@@ -360,5 +370,5 @@
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo, .lines line.guide { animation: none; } .star.blink .halo { opacity: 0.6; } }
+  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo, .lines line.guide, .lines line.wrong { animation: none; } .star.blink .halo { opacity: 0.6; } }
 </style>

@@ -749,5 +749,8 @@
   "god.col.origin": "ที่มา",
   "god.player.viaLine": "เข้าสู่ระบบด้วย LINE",
   "god.player.viaChallenge": "ลิงก์แข่งขัน{who}",
-  "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}"
+  "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}",
+  "god.nav.settings": "ตั้งค่าเกม",
+  "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
+  "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)"
 }

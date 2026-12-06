@@ -17,6 +17,7 @@
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { LAB_GAMES, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
+  import { GameSettingsSheet, setGodSettingsCtx, listSettingsFor, godCall, settingsErrorCode } from './modules/settings';
   import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -138,6 +139,7 @@
   const cachedAccess = readCachedGodAccess();
   let godRole = $state<Role | null>(cachedAccess?.role ?? null);
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
+  let settingsOwner = $state<string | null>(null);
   const godReady = $derived(hasGodPet(godActions));
   // "Act as another role": a view-only preview of a LOWER role on this page. Session-only, never sent to a server,
   // and dropped the moment it is not below the real role. The GOD float and the Settings control stay on the real access.
@@ -146,6 +148,19 @@
   const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
   /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
   const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
+  const godSettings = $state({
+    visible: false,
+    canWrite: false,
+    request: godCall,
+    open: (owner: string) => { settingsOwner = owner; },
+    onFlash: (msg: string) => showToast(msg),
+    errorCode: settingsErrorCode,
+  });
+  setGodSettingsCtx(godSettings);
+  $effect(() => {
+    godSettings.visible = can(effective.role, 'feature:settings-admin', effective.actions) && can(effective.role, 'settings:configure', effective.actions);
+    godSettings.canWrite = can(effective.role, 'settings:configure', effective.actions);
+  });
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -902,7 +917,7 @@
         {/if}
       </div>
       {#if session.ready && (session.screen !== 'player-room' || session.overlay === 'trip-summary' || session.overlay === 'storage' || session.overlay === 'bag')}
-        <FlowView {session} />
+        <FlowView {session} godSettings={godSettings.visible ? { show: (id: string) => listSettingsFor(id).length > 0, open: godSettings.open } : null} />
       {/if}
       {#if placingPhoto}
         <div class="placement-layer" data-testid="photo-placement" data-item={GRANDPA_PHOTO_SLUG} aria-label={albumPhotoItem ? itemCopy(albumPhotoItem, getLocale()).title : t('photo.title')}>
@@ -1118,6 +1133,9 @@
     {/if}
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
+    {#if settingsOwner}
+      <GameSettingsSheet owner={settingsOwner} request={godCall} canWrite={godSettings.canWrite} onFlash={(msg) => showToast(msg)} errorCode={settingsErrorCode} onClose={() => (settingsOwner = null)} />
+    {/if}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} {actingAs} onActAs={setActingAs} />
   {/if}
   {#if session.loading}

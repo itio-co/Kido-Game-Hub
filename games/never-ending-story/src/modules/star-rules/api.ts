@@ -11,6 +11,8 @@
 import { labelOf, type Cond, type Labels, type MetricSpec, type RuleSet } from '../rules/engine.ts';
 import { evaluateRuleSet, registerRuleSet, overrideFor, type RuleSetDef } from '../rules/registry.ts';
 import { describeSet } from '../rules/describe.ts';
+import { registerSettings } from '../settings/registry.ts';
+import type { TierSpec } from '../settings/schema.ts';
 
 export type Stars = 1 | 2 | 3;
 export type StarMetric = Omit<MetricSpec, 'type' | 'better'> & { better: 'lower' | 'higher' };
@@ -37,6 +39,9 @@ export const GAME_ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const STAR_LIMIT_MAX = 1_000_000;
 const STAR_OUTCOMES = [3, 2, 1] as const;
 const starLabel = (n: number | string | boolean, locale: 'th' | 'en') => (locale === 'th' ? `${n} ดาว` : `${n} star${n === 1 ? '' : 's'}`);
+
+/** Tier view for the generic settings form: columns "3-star limit", "2-star limit", otherwise 1; yes/no conditions belong to 3 stars. */
+export const STAR_TIERS: TierSpec = { outcomes: [3, 2], otherwise: 1, flagsAt: 3, label: (o, locale) => (locale === 'th' ? `เกณฑ์ ${o} ดาว` : `${o}-star limit`) };
 
 const leaf = (m: StarMetric, value: number): Cond => ({ metric: m.id, op: m.better === 'lower' ? '<=' : '>=', value });
 
@@ -115,6 +120,14 @@ export function registerStarRule(gameId: string, def: StarRuleDef) {
     defaults: (scope) => buildStarRuleSet(def.metrics, settingsFor(def, scope)),
   });
   games.set(gameId, { gameId, def, set });
+  // settings 0.1.0: the same rule as a generic setting (one `rules` field, tier view), so the God Settings form edits it. Storage stays rules:stars:<gameId>.
+  registerSettings({
+    ns: 'stars', id: gameId, group: 'stars', owner: gameId === 'hints' ? 'shared' : gameId, label: def.label, scopes: def.scopes,
+    fields: [{ id: 'rule', type: 'rules', ruleSet: set.id, label: { th: 'เงื่อนไขดาว', en: 'Star rule' }, tiers: STAR_TIERS }],
+    defaults: (scope?: string) => ({ rule: buildStarRuleSet(def.metrics, settingsFor(def, scope)) }),
+    preview: (v, _scope, locale) => describeStarRule(gameId, v.rule as RuleSet, locale),
+    note: 'stars.appliesNew',
+  });
   return { id: set.id, gameId, compute: (result: Record<string, number | boolean | null | undefined>, ctx: StarContext = {}) => computeStars(gameId, result, ctx) };
 }
 

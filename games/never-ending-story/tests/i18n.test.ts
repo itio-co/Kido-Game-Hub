@@ -93,6 +93,7 @@ const OWNER: Record<string, string> = {
   gdp: 'gdp',
   rules: 'rules',
   stars: 'star-rules',
+  cfg: 'settings',
 };
 
 function ownerFromSource(source: string): string {

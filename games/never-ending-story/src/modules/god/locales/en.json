@@ -749,5 +749,8 @@
   "god.col.origin": "Joined via",
   "god.player.viaLine": "Signed in with LINE",
   "god.player.viaChallenge": "Challenge link{who}",
-  "god.player.viaInvite": "Invited by {name} · code {code}"
+  "god.player.viaInvite": "Invited by {name} · code {code}",
+  "god.nav.settings": "Game settings",
+  "god.action.settings:configure": "Edit the values games expose on the Game settings page",
+  "god.action.feature:settings-admin": "Flag: generic Game settings page (settings)"
 }
