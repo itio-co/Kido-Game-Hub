@@ -14,6 +14,13 @@
 
   const theme = $derived(starTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
+  /** Theme copy, or empty when the theme (the default lab) has no such line. Event themes may still supply invite text. */
+  const spoken = (key: string, vars?: Record<string, string | number>) => {
+    const s = line(key, vars);
+    return s === `${theme.copy}.${key}` ? '' : s;
+  };
+  const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
+  const howto = $derived(t('connectingStar.howto').split('\n').map((s) => s.trim()).filter(Boolean));
   const nameOf = (id: string) => t(`connectingStar.c.${id}`);
 
   type Phase = 'intro' | 'lie' | 'play' | 'reveal';
@@ -183,11 +190,14 @@
 <div class="cs" data-gameplay="minigame" data-testid="cs-stage" data-phase={phase} data-theme={themeId} data-puzzle={board.puzzle} data-difficulty={difficulty}>
   {#if phase === 'intro'}
     <section class="card" data-testid="cs-intro">
-      <div class="bubble">
-        <p>{line('invite1')}</p>
-        <p>{line('invite2')}</p>
-      </div>
-      <p class="rule" data-testid="cs-rule">{t('connectingStar.rule')}</p>
+      {#if invite.length}
+        <div class="bubble">
+          {#each invite as row, i (i)}<p>{row}</p>{/each}
+        </div>
+      {/if}
+      <ul class="howto" data-testid="cs-howto">
+        {#each howto as row, i (i)}<li>{row}</li>{/each}
+      </ul>
       <div class="diffs" role="radiogroup" aria-label={t('connectingStar.diffLabel')}>
         {#each DIFFICULTIES as d (d)}
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`connectingStar.diff.${d}`)}</button>
@@ -305,7 +315,8 @@
   .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
-  .rule { margin: 0; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .howto li { margin: 4px 0; }
   .diffs { display: flex; gap: 8px; }
   .diff { flex: 1; border-radius: var(--radius-pill, 999px); padding: 8px 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; min-height: 40px; }
   .diff.on { background: var(--accent); color: var(--accent-ink); }

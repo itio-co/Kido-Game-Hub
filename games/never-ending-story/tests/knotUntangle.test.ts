@@ -48,7 +48,13 @@ test('module: lab, GOD only, id is the first-clear game id, starts at 0.1.0', ()
 test('themes and levels are valid; copy keys exist; th/en match', () => {
   for (const [id, t] of Object.entries(THEMES)) ok(themeErrors(id, t, LEVELS).length === 0, themeErrors(id, t, LEVELS).join('; '));
   for (const [id, l] of Object.entries(LEVELS)) ok(levelErrors(id, l).length === 0, levelErrors(id, l).join('; '));
-  for (const k of ['invite1', 'invite2', 'accept', 'win', 'hook']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
+  for (const k of ['accept', 'win', 'hook']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
+  ok(!th[`${lab.copy}.invite1`] && !en[`${lab.copy}.invite1`] && !th[`${lab.copy}.invite2`] && !en[`${lab.copy}.invite2`], 'lab has no story invite');
+  ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
+  const howtoTh = th['knotUntangle.howto'].split('\n');
+  const howtoEn = en['knotUntangle.howto'].split('\n');
+  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length, 'howto lines');
+  ok(howtoTh.some((s) => s.includes('ทับกัน')) && howtoTh.some((s) => s.includes('ไม่มีดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers goal, no stars, no-lose');
   for (const d of ['easy', 'normal', 'hard']) ok(!!th[`knotUntangle.diff.${d}`] && !!th[`knotUntangle.rule.${d}`], `diff ${d}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
 });

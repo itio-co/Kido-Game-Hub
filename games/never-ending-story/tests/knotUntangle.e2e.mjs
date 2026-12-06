@@ -116,11 +116,15 @@ async function run(name, width, height, mobile) {
   await shot('lab-list');
   await entry.click();
 
-  // Intro: invite, level picker (easy 6 points first), the rule line
+  // Intro: how-to (no story), level picker (easy 6 points first), the level rule line
   await page.locator('[data-testid="ku-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="ku-level"]').inputValue(), 'easy6');
   assert.deepEqual(await page.locator('[data-testid="ku-level"] option').allInnerTexts(), ['ง่าย · 6 จุด', 'ปานกลาง · 9 จุด', 'ยาก · 13 จุด']);
+  const howto = await page.locator('[data-testid="ku-howto"]').innerText();
+  assert.match(howto, /ไม่มีเส้นไหนทับกัน/, 'intro how-to: goal');
+  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(await page.locator('[data-testid="ku-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');
   await page.locator('[data-testid="ku-accept"]').click();

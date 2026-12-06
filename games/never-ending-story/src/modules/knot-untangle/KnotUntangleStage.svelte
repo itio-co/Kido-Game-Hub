@@ -11,6 +11,12 @@
 
   const theme = $derived(knotTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
+  const spoken = (key: string, vars?: Record<string, string | number>) => {
+    const s = line(key, vars);
+    return s === `${theme.copy}.${key}` ? '' : s;
+  };
+  const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
+  const howto = $derived(t('knotUntangle.howto').split('\n').map((s) => s.trim()).filter(Boolean));
 
   type Phase = 'intro' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
@@ -228,10 +234,14 @@
 <div class="ku" data-testid="ku-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-difficulty={level.difficulty} data-seed={seed} data-crossings={crossings} data-moves={moves} data-hooked={hooked} data-frame-ms={frameMs.toFixed(3)} data-frames={frames}>
   {#if phase === 'intro'}
     <section class="ku-card" data-testid="ku-intro">
-      <div class="ku-bubble">
-        <p>{line('invite1')}</p>
-        <p>{line('invite2')}</p>
-      </div>
+      {#if invite.length}
+        <div class="ku-bubble">
+          {#each invite as row, i (i)}<p>{row}</p>{/each}
+        </div>
+      {/if}
+      <ul class="ku-howto" data-testid="ku-howto">
+        {#each howto as row, i (i)}<li>{row}</li>{/each}
+      </ul>
       {#if theme.levels.length > 1}
         <label class="ku-pick">
           <span>{t('knotUntangle.levelLabel')}</span>
@@ -348,6 +358,8 @@
   .ku-card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .ku-bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .ku-bubble p { margin: 4px 0; line-height: 1.45; }
+  .ku-howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .ku-howto li { margin: 4px 0; }
   .ku-note { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .ku-pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .ku-pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }

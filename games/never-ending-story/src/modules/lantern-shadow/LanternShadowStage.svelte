@@ -14,6 +14,12 @@
 
   const theme = $derived(lanternTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
+  const spoken = (key: string, vars?: Record<string, string | number>) => {
+    const s = line(key, vars);
+    return s === `${theme.copy}.${key}` ? '' : s;
+  };
+  const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
+  const howto = $derived(t('lanternShadow.howto').split('\n').map((s) => s.trim()).filter(Boolean));
   const nameOf = (id: string) => t(`lanternShadow.f.${id}`);
 
   type Phase = 'intro' | 'light' | 'play' | 'reveal';
@@ -173,10 +179,14 @@
 <div class="ls" data-testid="ls-stage" data-phase={phase} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
   {#if phase === 'intro'}
     <section class="card" data-testid="ls-intro">
-      <div class="bubble">
-        <p>{line('invite1')}</p>
-        <p>{line('invite2')}</p>
-      </div>
+      {#if invite.length}
+        <div class="bubble">
+          {#each invite as row, i (i)}<p>{row}</p>{/each}
+        </div>
+      {/if}
+      <ul class="howto" data-testid="ls-howto">
+        {#each howto as row, i (i)}<li>{row}</li>{/each}
+      </ul>
       <div class="diffs" role="radiogroup" aria-label={t('lanternShadow.diffLabel')}>
         {#each DIFFICULTIES as d (d)}
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`lanternShadow.diff.${d}`)}</button>
@@ -324,6 +334,8 @@
   .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
+  .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .howto li { margin: 4px 0; }
   .ls-note { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .diffs { display: flex; gap: 8px; }
   .diff { flex: 1; border-radius: var(--radius-pill, 999px); padding: 8px 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; min-height: 40px; }

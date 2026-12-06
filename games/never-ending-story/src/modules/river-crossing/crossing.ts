@@ -37,7 +37,7 @@ export type StoryReveal =
   | { kind: 'image'; src: string; altKey: string };
 
 export type RiverTheme = {
-  /** i18n prefix for theme lines: invite1, invite2, accept, near, far, win. */
+  /** i18n prefix for theme lines: accept, near, far, win, and optional invite1/invite2 (event themes). */
   copy: string;
   /** Level ids in play order; the first one is the default. */
   levels: string[];

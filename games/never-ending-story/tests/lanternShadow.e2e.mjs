@@ -92,10 +92,14 @@ async function run(name, width, height, mobile) {
   await shot('lab-list');
   await entry.click();
 
-  // Intro: invite, difficulty (plate count), figure picker
+  // Intro: how-to (no story), difficulty (plate count), figure picker
   await page.locator('[data-testid="ls-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="ls-puzzle"]').inputValue(), 'heart', 'lab opens on the heart');
+  const howto = await page.locator('[data-testid="ls-howto"]').innerText();
+  assert.match(howto, /หมุนแผ่นฉลุ/, 'intro how-to: goal');
+  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(await page.locator('[data-testid="ls-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');
   await page.locator('[data-testid="ls-accept"]').click();

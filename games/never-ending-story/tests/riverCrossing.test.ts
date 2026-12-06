@@ -51,11 +51,19 @@ test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; 
   ok(minTrips(L1) === 3 && countTrips(4, 2) === 3 && lab.levels[0] === 'l1', 'par 3');
   const e = themeErrors('lab', lab, LEVELS);
   ok(!e.length, e.join('; '));
-  for (const k of ['invite1', 'invite2', 'accept', 'near', 'far', 'win']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
+  for (const k of ['accept', 'near', 'far', 'win']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
+  ok(!th[`${lab.copy}.invite1`] && !en[`${lab.copy}.invite1`] && !th[`${lab.copy}.invite2`] && !en[`${lab.copy}.invite2`], 'lab has no story invite');
+  ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
+  const howtoTh = th['riverCrossing.howto'].split('\n');
+  const howtoEn = en['riverCrossing.howto'].split('\n');
+  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length && howtoTh[0].includes('{limit}'), 'howto lines');
+  ok(howtoTh.some((s) => s.includes('3 ดาว')) && howtoTh.some((s) => s.includes('คำใบ้ได้ 1 ดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers stricter stars and no-lose');
   for (const id of Object.keys(lab.items)) ok(!!th[`riverCrossing.item.${id}`] && !!en[`riverCrossing.item.${id}`], `item ${id}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
-  ok(th['riverCrossing.rule'].includes('ใช้คำใบ้ได้ 1 ดาว') && en['riverCrossing.rule'].includes('any hint for 1 star'), 'rule mentions hint cost');
-  ok(!!th['riverCrossing.ruleWeight'] && !!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');
+  ok(th['riverCrossing.howtoLimit'].includes('{cap}') && th['riverCrossing.howtoLimitWeight'].includes('{wcap}') && th['riverCrossing.howtoLimitWeight'].includes('น้ำหนัก'), 'howto limit line says weight on later levels');
+  ok(en['riverCrossing.howtoLimitWeight'].includes('{wcap}') && en['riverCrossing.howtoLimitWeight'].includes('weight'), 'howto limit line (en)');
+  ok(!th['riverCrossing.rule'] && !en['riverCrossing.rule'] && !th['riverCrossing.ruleWeight'], 'rule keys dropped (nothing references them)');
+  ok(!!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');
 });
 
 test('validators: bridge mode not built yet, bad capacity, unknown item, too easy, bad stars', () => {

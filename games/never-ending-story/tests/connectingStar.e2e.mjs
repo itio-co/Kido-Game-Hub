@@ -86,11 +86,15 @@ async function run(name, width, height, mobile) {
   await shot('lab-list');
   await entry.click();
 
-  // Intro: invite, difficulty, constellation picker
+  // Intro: how-to (no story), difficulty, constellation picker
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="cs-puzzle"]').inputValue(), 'house', 'lab opens on the easy house');
-  assert.match(await page.locator('[data-testid="cs-rule"]').innerText(), /เส้นเดียวต่อเนื่อง.*ครั้งเดียว/, 'intro explains the one-stroke rule');
+  const howto = await page.locator('[data-testid="cs-howto"]').innerText();
+  assert.match(howto, /เส้นเดียวต่อเนื่อง/, 'intro how-to: one stroke');
+  assert.match(howto, /3 ดาว/, 'intro how-to: stars');
+  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(await page.locator('[data-testid="cs-accept"]').innerText(), 'เริ่มเล่น');
   await shot('intro');
   await page.locator('[data-testid="cs-accept"]').click();
   await page.locator('[data-testid="cs-lie"]').waitFor();

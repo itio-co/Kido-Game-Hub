@@ -25,7 +25,7 @@ function test(name: string, fn: () => void): void {
 function ok(c: boolean, msg: string): void { if (!c) throw new Error(msg); }
 
 const lab = THEMES.lab;
-const LINES = ['invite1', 'invite2', 'accept', 'light', 'win', 'cardTitle'];
+const LINES = ['accept', 'light', 'win', 'cardTitle'];
 const key = ([x, y]: [number, number]) => `${Math.round(x)},${Math.round(y)}`;
 const wall = (id: string, plates: number, angles: number[]) => {
   const l = buildLantern(id, FIGURES[id], plates, lab.seed);
@@ -63,6 +63,12 @@ test('lab theme: valid, every figure, copy in th and en, keys match', () => {
   ok(lab.rules.hard.decoy && !lab.rules.easy.decoy, 'decoy on hard only');
   ok(lab.rules.easy.hints[0] === 'ghost', 'easy shows the target first (GDP §6)');
   for (const l of LINES) ok(!!th[`${lab.copy}.${l}`] && !!en[`${lab.copy}.${l}`], `copy ${l}`);
+  ok(!th[`${lab.copy}.invite1`] && !en[`${lab.copy}.invite1`] && !th[`${lab.copy}.invite2`] && !en[`${lab.copy}.invite2`], 'lab has no story invite');
+  ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
+  const howtoTh = th['lanternShadow.howto'].split('\n');
+  const howtoEn = en['lanternShadow.howto'].split('\n');
+  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length, 'howto lines');
+  ok(howtoTh.some((s) => s.includes('หมุนแผ่น')) && howtoTh.some((s) => s.includes('3 ดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers goal, stars, no-lose');
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(themeErrors('x', { ...lab, rules: { ...lab.rules, easy: { ...lab.rules.easy, plates: 1 } } }, FIGURES).some((m) => m.includes('d8')), 'one plate cannot carry 8');
   ok(themeErrors('x', { ...lab, lit: 'x' as never, maxHints: 4 }, FIGURES).length >= 2, 'bad lit / hints');

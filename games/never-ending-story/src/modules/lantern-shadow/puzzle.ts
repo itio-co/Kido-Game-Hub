@@ -41,7 +41,7 @@ export type StoryReveal =
   | { kind: 'image'; src: string; altKey: string };
 
 export type LanternTheme = {
-  /** i18n prefix for theme lines: invite1, invite2, accept, light, win, cardTitle. */
+  /** i18n prefix for theme lines: accept, light, win, cardTitle, and optional invite1/invite2 (event themes). */
   copy: string;
   /** Figure ids in play order; the first one is the default. */
   puzzles: string[];

@@ -3,7 +3,7 @@
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
-  import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, minTrips, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
+  import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
   import { levelById, riverTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
@@ -11,6 +11,10 @@
 
   const theme = $derived(riverTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
+  const spoken = (key: string, vars?: Record<string, string | number>) => {
+    const s = line(key, vars);
+    return s === `${theme.copy}.${key}` ? '' : s;
+  };
   const nameOf = (id: string) => t(`riverCrossing.item.${id}`);
   const iconOf = (id: string) => theme.items[id]?.icon ?? '•';
 
@@ -21,6 +25,10 @@
   const lid = $derived(levelId || theme.levels[0]);
   const level = $derived(levelById(lid));
   const levelNo = $derived(theme.levels.indexOf(lid) + 1);
+  const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
+  // line 1 says what limits the boat: items only on early levels, items and weight on later ones
+  const limitText = $derived(level.weightCap != null ? t('riverCrossing.howtoLimitWeight', { cap: level.capacity, wcap: level.weightCap }) : t('riverCrossing.howtoLimit', { cap: level.capacity }));
+  const howto = $derived(t('riverCrossing.howto', { limit: limitText }).split('\n').map((s) => s.trim()).filter(Boolean));
 
   let s = $state<State>({ near: [], far: [], boat: [], side: 'near', trips: 0 });
   let hints = $state(0);
@@ -156,10 +164,14 @@
 <div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
   {#if phase === 'intro'}
     <section class="card" data-testid="rc-intro">
-      <div class="bubble">
-        <p>{line('invite1')}</p>
-        <p>{line('invite2')}</p>
-      </div>
+      {#if invite.length}
+        <div class="bubble">
+          {#each invite as row, i (i)}<p>{row}</p>{/each}
+        </div>
+      {/if}
+      <ul class="howto" data-testid="rc-howto">
+        {#each howto as row, i (i)}<li>{row}</li>{/each}
+      </ul>
       {#if theme.levels.length > 1}
         <label class="pick">
           <span>{t('riverCrossing.levelLabel')}</span>
@@ -168,7 +180,6 @@
           </select>
         </label>
       {/if}
-      <p class="rc-note">{weighed ? t('riverCrossing.ruleWeight', { cap: level.capacity, wcap: level.weightCap!, par: minTrips(level) }) : t('riverCrossing.rule', { cap: level.capacity, par: minTrips(level) })}</p>
       <button type="button" class="primary" data-testid="rc-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ghost" onclick={onExit}>{t('riverCrossing.later')}</button>
     </section>
@@ -258,7 +269,8 @@
   .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
-  .rc-note { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .howto li { margin: 4px 0; }
   .pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
   .primary, .ghost { min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }

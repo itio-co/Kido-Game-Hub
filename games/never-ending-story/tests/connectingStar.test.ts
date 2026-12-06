@@ -25,7 +25,7 @@ function test(name: string, fn: () => void): void {
 function ok(c: boolean, msg: string): void { if (!c) throw new Error(msg); }
 
 const GDP_SET = ['cat', 'bird', 'fish', 'house', 'teapot', 'boat', 'ladle', 'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
-const LINES = ['invite1', 'invite2', 'accept', 'win', 'cardTitle'];
+const LINES = ['accept', 'win', 'cardTitle'];
 const lab = THEMES.lab;
 const solve = (b: ReturnType<typeof buildBoard>) => b.edges.map(([a, c]) => edgeKey(a, c));
 /** Draw a stroke star by star with the rule; throws if a line is refused. */
@@ -71,6 +71,13 @@ test('themes are valid, ordered easy first, and have their lines', () => {
     ok(e.length === 0, e.join('; '));
     for (const k of LINES) ok(!!th[`${theme.copy}.${k}`] && !!en[`${theme.copy}.${k}`], `${id} ${k}`);
   }
+  ok(!th[`${lab.copy}.invite1`] && !en[`${lab.copy}.invite1`] && !th[`${lab.copy}.invite2`] && !en[`${lab.copy}.invite2`], 'lab has no story invite');
+  ok(th[`${lab.copy}.accept`] === 'เริ่มเล่น' && en[`${lab.copy}.accept`] === 'Play', 'neutral start');
+  const howtoTh = th['connectingStar.howto'].split('\n');
+  const howtoEn = en['connectingStar.howto'].split('\n');
+  ok(howtoTh.length === 4 && howtoTh.length === howtoEn.length, 'howto lines');
+  ok(howtoTh.some((s) => s.includes('เส้นเดียว')) && howtoTh.some((s) => s.includes('3 ดาว')) && howtoTh.some((s) => s.includes('ไม่มีแพ้')), 'howto covers stroke, stars, no-lose');
+  ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(PUZZLES[lab.puzzles[0]].group === 'object', 'lab opens on an easy thing');
   ok(lab.rules.easy.snapPx === 24 && lab.rules.normal.snapPx === 16 && lab.rules.hard.snapPx === 12, 'GDP §6 snap radii');
   ok(!lab.rules.easy.blockExtra && lab.rules.normal.blockExtra && lab.rules.hard.blockExtra, 'GDP §6 extra-line rule');

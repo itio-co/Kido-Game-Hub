@@ -92,10 +92,15 @@ async function run(name, width, height, mobile) {
   await shot('lab-list');
   await entry.click();
 
-  // Intro: invite, level picker (level 1: 4 items, boat holds 2), the rule line
+  // Intro: how-to (no story), level picker (level 1: 4 items, boat holds 2)
   await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
+  const howto = await page.locator('[data-testid="rc-howto"]').innerText();
+  assert.match(howto, /รับได้ 2 ชิ้น/, 'intro how-to: capacity');
+  assert.match(howto, /คำใบ้ได้ 1 ดาว/, 'intro how-to: hint caps at 1 star');
+  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(await page.locator('[data-testid="rc-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   assert.match(await page.locator('[data-testid="rc-intro"]').innerText(), /ใช้คำใบ้ได้ 1 ดาว/);
   await shot('intro');
