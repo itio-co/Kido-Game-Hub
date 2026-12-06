@@ -15,6 +15,16 @@ import type { Principal } from './roles';
  */
 export const FEATURE_ACTIONS = [] as const;
 
+/**
+ * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants
+ * for unfinished work), these change behaviour for every player. Super_god / a_god toggle them in God admin.
+ * When no row exists the flag defaults to ON, so a deploy does not loosen a gate. The first flag is
+ * `feature:referral-waiting-list` (invite 1.0.1): ON = new players need a code and wait for approval;
+ * OFF = anyone joins, and a link still records the referrer. Legacy `god_meta.invite_mode` and the Worker
+ * var INVITE_MODE (`beta` = on, `public` = off) are still read if the new key is unset.
+ */
+export const GLOBAL_FEATURE_FLAGS = ['feature:referral-waiting-list'] as const;
+
 export const POLICY_ACTIONS = [
   'god_pet:use',
   'lab:view',
@@ -92,7 +102,7 @@ export const BUILTIN_ACTIONS: { player: readonly PolicyAction[]; god: readonly P
 /** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
 export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
 
-/** 0.10.0 seed policy `pol_seed_god_invites`: a god reviews the Open Beta waiting list. Creating special codes and switching the mode (`invites:manage`) stays super_god unless a policy grants it. */
+/** 0.10.0 seed policy `pol_seed_god_invites`: a god reviews the invite waiting list. Creating special codes and toggling `feature:referral-waiting-list` (`invites:manage`) stays super_god unless a policy grants it. */
 export const GOD_INVITES_SEED_ACTIONS: PolicyAction[] = ['invites:read', 'invites:moderate'];
 
 /** Service role `wish_grant`: accepted wishes only, plus the grant-a-wish status moves. Not `wishes:read`. */

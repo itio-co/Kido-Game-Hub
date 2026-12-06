@@ -1,7 +1,7 @@
 // Role policy: one vocabulary (the policy actions of lib/policies.ts), built-in grants in code, and the client can(). Run by `npm test`.
 import { can } from '../src/modules/policy/permissions.ts';
 import { effectiveAccess } from '../src/modules/god-mode/actAs.ts';
-import { BUILTIN_ACTIONS, FEATURE_ACTIONS, POLICY_ACTIONS, actionsFor, defaultActionsFor, evaluate, type Policy } from '../src/lib/policies.ts';
+import { BUILTIN_ACTIONS, FEATURE_ACTIONS, GLOBAL_FEATURE_FLAGS, POLICY_ACTIONS, actionsFor, defaultActionsFor, evaluate, type Policy } from '../src/lib/policies.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -57,6 +57,11 @@ test('built-ins: players get none yet, no feature flag exists yet, and a god def
   ok(BUILTIN_ACTIONS.player.length === 0, 'nothing is public yet');
   ok(FEATURE_ACTIONS.length === 0, 'no flags defined');
   for (const flag of FEATURE_ACTIONS) ok(BUILTIN_ACTIONS.god.includes(flag) && defaultActionsFor('god').includes(flag), `${flag} on for god`);
+});
+
+test('global feature flags: waiting list is first, and is not a per-role FEATURE_ACTION', () => {
+  ok(GLOBAL_FEATURE_FLAGS.includes('feature:referral-waiting-list'), 'waiting list flag is registered');
+  ok(!(FEATURE_ACTIONS as readonly string[]).includes('feature:referral-waiting-list'), 'not a per-role grant');
 });
 
 test('view as player hides everything God-only; viewing as god keeps it; the real role keeps its own', () => {

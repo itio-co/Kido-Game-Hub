@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.0.0 (มากับเกม 0.10.0) |
+| เวอร์ชัน | 1.0.1 (มากับเกม 0.10.1) |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player < god < super_god < a_god), `nes-pbac` (ทำใน release ถัดไป) |
 
 ## 1. จุดประสงค์
@@ -38,7 +38,9 @@
 4. เมื่อเปิดถาวรแล้ว ลบ flag และเงื่อนไขทิ้ง
 5. ถ้า flag ต้องกัน API ด้วย ให้เช็กที่ Worker ผ่าน `canFor(...)` ด้วย ห้ามเชื่อแค่ `can()` ฝั่งหน้าจอ
 
-ตอนนี้ **ยังไม่มี flag ใด** (`FEATURE_ACTIONS` ว่าง)
+ตอนนี้ **ยังไม่มี flag แบบต่อบทบาท** (`FEATURE_ACTIONS` ว่าง)
+
+นอกจากนั้นมี **flag แบบทั้งระบบ** ใน `GLOBAL_FEATURE_FLAGS` (`lib/policies.ts`) เก็บใน `god_meta` ที่คีย์ชื่อ flag ค่าเริ่มต้นเปิด (ไม่ผ่อนเกตตอน deploy) super_god / a_god เป็นคนสลับ รายการแรกคือ `feature:referral-waiting-list` (โมดูล `invite` 1.0.1): เปิด = ผู้เล่นใหม่ต้องมีรหัสและรออนุมัติ ปิด = เข้าเล่นได้ทันทีแต่ยังจดคนชวน ค่าเดิม `god_meta.invite_mode` และ Worker var `INVITE_MODE` ยังถูกอ่านถ้ายังไม่มีแถวใหม่
 
 ## 5. ขอบเขตที่ไม่ทำ
 
@@ -48,4 +50,5 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
+| 1.0.1 | 0.10.1 | `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด |
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |

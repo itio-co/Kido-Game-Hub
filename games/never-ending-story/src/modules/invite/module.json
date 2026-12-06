@@ -2,8 +2,8 @@
   "id": "invite",
   "name": "Invites & waiting list",
   "kind": "feature",
-  "version": "1.0.0",
-  "description": "Open Beta access. Every player has a personal invite link (Challenge Code bound to the inviter). While the beta gate is on, a new player who arrives with a code joins a waiting list and a God approves or rejects them in the God admin; in public mode the code only records the referrer. God (super god) can also mint special codes with max uses, expiry, a note and optional auto-approve, revoke them, and switch the mode. The referrer is stored on the new player (referred_by_player_id, referred_by_invite_code, referred_at) for a future Referrals Program. D1 tables invite_codes, invite_requests, invite_attempts from migration 022_beta_invite.sql.",
+  "version": "1.0.1",
+  "description": "Personal invite link per player. Flag feature:referral-waiting-list (default ON): new players join a waiting list a God approves or rejects; when OFF the link only records the referrer. God (super god) can mint special codes (max uses, expiry, note, auto-approve, revoke) and toggle the flag. Referrer saved on the player for a future Referrals Program.",
   "entry": "src/modules/invite/index.ts",
   "publicEntries": [
     "src/modules/invite/index.ts",

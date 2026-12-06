@@ -7,7 +7,7 @@
   import { checkGate, pollStatus, submitCode, type GateState, type JoinError } from './client';
   import { formatCode, normalizeCode } from './rules';
 
-  /** Full-screen Open Beta screen. Renders nothing while the device is allowed in (or we cannot tell yet). */
+  /** Full-screen invite / waiting-list screen. Renders nothing while the device is allowed in (or we cannot tell yet). */
   let gate = $state<GateState>({ kind: 'open' });
   let code = $state(readInviteCode() ? formatCode(readInviteCode() as string) : '');
   let nick = $state(readPlayerId().nickname ?? '');
