@@ -753,5 +753,7 @@
   "god.nav.settings": "ตั้งค่าเกม",
   "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
   "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)",
-  "god.action.feature:achievements-page": "Flag: หน้าความสำเร็จ (Achievement) และปุ่มในห้อง"
+  "god.action.feature:achievements-page": "Flag: หน้าความสำเร็จ (Achievement) และปุ่มในห้อง",
+  "god.action.feature:settings-menu": "Flag: เมนูตั้งค่าแบบหมวด (รายการหมวด แล้วเข้าหน้าย่อย)",
+  "god.action.feature:first-run-login": "Flag: หน้าเข้าสู่ระบบตอนเริ่มเล่น (LINE หรือเริ่มใหม่)"
 }

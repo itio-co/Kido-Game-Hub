@@ -36,6 +36,7 @@
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
   import { shouldAskLine } from './lib/lineAsk';
+  import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
@@ -86,7 +87,18 @@
   import type { CalendarEntity, PlayerRoom, SaveV1, TextSize } from './lib/types';
 
   let room = $state<PlayerRoom | null>(null);
-  let save = $state<SaveV1>(readSave());
+  const initialSave = readSave();
+  const freshLogin = consumeFreshLogin(appStorage);
+  const resumeLogin = consumeResumeLogin(appStorage);
+  // Identity change or post-logout resume: open the room, not a leftover event/minigame stage.
+  if (freshLogin || resumeLogin) {
+    applyFreshLoginNav(initialSave);
+    writeSave(initialSave);
+    if (!isHomeHash(window.location.hash)) {
+      history.replaceState(null, '', `${location.pathname}${location.search}#/`);
+    }
+  }
+  let save = $state<SaveV1>(initialSave);
   setLocale(save.player.locale ?? 'th');
   $effect(() => {
     const _ = getLocale();
@@ -157,6 +169,10 @@
   });
   /** Achievement page: behind `feature:achievements-page` (on for God, off for players), judged for the role this page acts as. */
   const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
+  /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
+  const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
+  /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
+  const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -168,11 +184,14 @@
   let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
+  // After logout (nes-logout resumeLogin) or a fresh identity switch, open the first-run / room path.
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
-  let showPrologue = $state(homeEntry && !save.player.prologueSeen);
+  let showPrologue = $state(homeEntry && (!save.player.prologueSeen || resumeLogin));
   let prologueKey = $state(0);
   // First run only: a replay from Settings never asks about LINE (Settings -> Connect covers it).
-  let askLine = $state(showPrologue && shouldAskLine());
+  // feature:first-run-login and post-logout resume always offer the LINE landing before the name step.
+  let askLine = $state(showPrologue && (shouldAskLine() || resumeLogin || firstRunLogin));
+  const startAtLine = resumeLogin && (shouldAskLine() || resumeLogin);
   /** Leaving for LINE sign-in from the prologue: keep it marked seen so a bound (not adopted) save does not replay it. */
   function markPrologueSeen(): void {
     save.player.prologueSeen = true;
@@ -785,7 +804,7 @@
     <GameStatusBar
       title={appBarTitle}
       onBack={appBarBack}
-      onSettings={() => { void openSettings(); }}
+      onSettings={showPrologue ? undefined : () => { void openSettings(); }}
     >
       {#snippet afterTitle()}
         <VersionBadge inline onUnlock={onVersionUnlock} />
@@ -1141,9 +1160,15 @@
       <Onboarding steps={room.onboarding.map((step) => localizedPair(step, getLocale()))} index={tutorIndex} onNext={finishTutor} />
     {/if}
 
-    {#if showPrologue && session.screen === 'player-room'}
+    {#if showPrologue}
       {#key prologueKey}
-        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} onLineStart={markPrologueSeen} />
+        <Prologue
+          onDone={finishPrologue}
+          askLine={askLine && prologueKey === 0}
+          startAtLine={startAtLine && prologueKey === 0}
+          loginPage={(resumeLogin || firstRunLogin) && askLine && prologueKey === 0}
+          onLineStart={markPrologueSeen}
+        />
       {/key}
     {/if}
 
@@ -1160,7 +1185,12 @@
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
   {/if}
-  {#if overlay === 'settings'}
+  {#if overlay === 'settings' && !settingsMenu}
+    {@render settingsPanel()}
+  {/if}
+</div>
+
+{#snippet settingsPanel()}
     <SettingsPanel
       textSize={save.player.textSize}
       soundEnabled={save.player.soundEnabled}
@@ -1182,9 +1212,16 @@
       onDockPreset={setDockPreset}
       metronome={barMetro}
       detail={barDetail}
+      menu={settingsMenu}
     />
-  {/if}
-</div>
+{/snippet}
+
+{#if overlay === 'settings' && settingsMenu}
+  <!-- The categorised menu needs the full window on wide screens, so it sits beside the phone frame (same theme tokens), not inside it. -->
+  <div class="phone settings-host" data-theme={activeTheme} data-text={save.player.textSize}>
+    {@render settingsPanel()}
+  </div>
+{/if}
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
@@ -1255,6 +1292,8 @@
   .placement-layer { position: absolute; inset: 0; z-index: 6; }
   .placement-layer :global(.skip) { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
   .phone.wide { width: 100vw; }
+  .phone.settings-host { position: fixed; inset: 0; z-index: 60; width: 100vw; background: transparent; pointer-events: none; }
+  .phone.settings-host :global(.settings-scrim) { pointer-events: auto; }
   .room-layer { position: absolute; inset: 0; }
   .room-layer.hidden { visibility: hidden; pointer-events: none; }
   .bottom-actions {

@@ -6,6 +6,8 @@
   import LineMark from './LineMark.svelte';
   import { lineStatus, localHasProgress, startLineLogin, takeNotice, unlinkLine, type LineNotice, type LineStatus } from '../lib/lineAuth';
 
+  let { onStatus }: { onStatus?: (status: LineStatus | null | undefined) => void } = $props();
+
   // Collapsible "Connect" section. Default: collapsed once linked, open otherwise; a tap is remembered on this device.
   const OPEN_KEY = 'nesg.settings.connectOpen';
   const LINKED_KEY = 'nesg.settings.lineLinked';
@@ -14,6 +16,7 @@
 
   // undefined = checking, null = offline / API unavailable.
   let status = $state<LineStatus | null | undefined>(undefined);
+  $effect(() => { onStatus?.(status); });
   // Success notices (bound, same, adopted, merged) are not shown: the linked card already says so.
   const first = takeNotice();
   let notice = $state<LineNotice | 'unlinked' | 'offline' | null>(first === 'error' || first === 'cancelled' ? first : null);

@@ -6,6 +6,7 @@ import { appStorage, appBase } from './deployment';
  * See docs/online-leaderboard.md.
  */
 import { readPlayerId } from './playerId';
+import { clearForeignProgress, markFreshLogin } from './freshLogin';
 import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, emptyRecord, shouldShowCelebrate, viewOf, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
@@ -107,21 +108,26 @@ function resetSyncMeta(): void {
 export function switchPlayer(playerId: string, token: string | null, nickname: string | null): void {
   appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId, nickname: nickname?.trim() || null }));
   if (token) appStorage.setItem(TOKEN_KEY, token);
+  // Drop the previous player's save, nav and queues so they cannot appear as this player's stage.
+  try {
+    if (typeof localStorage !== 'undefined') clearForeignProgress(localStorage);
+    if (typeof sessionStorage !== 'undefined') clearForeignProgress(sessionStorage);
+  } catch { /* private mode */ }
+  markFreshLogin(appStorage);
   resetSyncMeta();
 }
 
 /** A merged (tombstoned) player's token now authenticates as the primary: follow it so this device loads that save. */
+let following = false;
 function followPlayer(serverId: string | null): void {
   if (!serverId) return;
   const me = readPlayerId();
   if (serverId === me.playerId) return;
+  if (following) return;
+  following = true;
   switchPlayer(serverId, null, null);
-  void (async () => {
-    const res = await call(`players/${encodeURIComponent(serverId)}`, {}, false);
-    if (!res?.ok) return;
-    const nick = ((await res.json()) as { player?: { nickname?: string } }).player?.nickname;
-    if (nick) appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: serverId, nickname: nick }));
-  })();
+  // Reload so the next boot pulls the primary save and consumeFreshLogin opens the room.
+  if (typeof location !== 'undefined' && typeof location.reload === 'function') location.reload();
 }
 
 /** This device's role from the server (GET /players/me). Null when offline, not registered, or the token is rejected. */

@@ -170,6 +170,11 @@
   "pull.refreshing": "Refreshing…",
   "pull.release": "Release to refresh",
   "room.floor": "Room floor",
+  "settings.cat.about": "About",
+  "settings.cat.account": "Account",
+  "settings.cat.language": "Language",
+  "settings.cat.look": "Appearance",
+  "settings.cat.sound": "Sound",
   "settings.close": "Close",
   "settings.connect": "Connect",
   "settings.connect.notLinked": "Not connected",
@@ -196,6 +201,8 @@
   "settings.line.unlink": "Unlink",
   "settings.line.unlinkNote": "Unlink works only for accounts that never merged saves.",
   "settings.line.unlinked": "Unlinked.",
+  "settings.menu.back": "Back",
+  "settings.menu.nav": "Settings categories",
   "settings.name": "Display name",
   "settings.name.cancel": "Cancel",
   "settings.name.edit": "Change name",
@@ -280,5 +287,11 @@
   "toast.photoShown": "Grandma has the photo",
   "toast.photoStored": "Put Grandpa's photo away",
   "toast.posterTaken": "Poster kept — show it to Grandma",
-  "toast.stickerKept": "The sticker is in your bag"
+  "toast.stickerKept": "The sticker is in your bag",
+  "settings.playerId": "Player ID",
+  "settings.playerId.copy": "Copy",
+  "settings.playerId.copied": "Copied",
+  "prologue.line.startFresh": "Start fresh",
+  "prologue.line.titleLogin": "Sign in",
+  "prologue.line.bodyLogin": "Sign in with LINE to continue in your own room, or start fresh and pick a name."
 }

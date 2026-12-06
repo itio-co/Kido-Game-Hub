@@ -6,3 +6,4 @@ dist
 
 # Shallow clone of itio-co/nes-gdp for seed generation (no submodule)
 .gdp-src
+storybook-static

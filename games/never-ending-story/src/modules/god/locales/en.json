@@ -753,5 +753,7 @@
   "god.nav.settings": "Game settings",
   "god.action.settings:configure": "Edit the values games expose on the Game settings page",
   "god.action.feature:settings-admin": "Flag: generic Game settings page (settings)",
-  "god.action.feature:achievements-page": "Flag: Achievement page and its My Room button"
+  "god.action.feature:achievements-page": "Flag: Achievement page and its My Room button",
+  "god.action.feature:settings-menu": "Flag: categorised Settings menu (category list, then a detail page)",
+  "god.action.feature:first-run-login": "Flag: first-run sign-in screen (LINE or start fresh)"
 }

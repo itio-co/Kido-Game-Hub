@@ -55,7 +55,7 @@ test('with the resolved actions, only what is in the list counts (a deny narrows
 
 test('built-ins: players get none yet, nes-pbac + rules-admin + settings-admin flags exist, and a god default includes every flag', () => {
   ok(BUILTIN_ACTIONS.player.length === 0, 'nothing is public yet');
-  ok(FEATURE_ACTIONS.join() === 'feature:groups,feature:github-link,feature:rules-admin,feature:settings-admin,feature:achievements-page', 'feature flags of the 0.11.0 release');
+  ok(FEATURE_ACTIONS.join() === 'feature:groups,feature:github-link,feature:rules-admin,feature:settings-admin,feature:achievements-page,feature:settings-menu,feature:first-run-login', 'feature flags of the 0.11.0 release');
   for (const flag of FEATURE_ACTIONS) ok(!BUILTIN_ACTIONS.player.includes(flag), `${flag} is off for players`);
   ok(!defaultActionsFor('god').includes('rules:configure') && !defaultActionsFor('god').includes('minigame:configure') && !defaultActionsFor('god').includes('settings:configure'), 'configure actions are super_god only by default');
   ok(defaultActionsFor('super_god').includes('settings:configure') && defaultActionsFor('a_god').includes('settings:configure'), 'super_god and a_god configure settings');
