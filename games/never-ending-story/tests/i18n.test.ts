@@ -73,6 +73,7 @@ const OWNER: Record<string, string> = {
   lanternShadow: 'lantern-shadow',
   riverCrossing: 'river-crossing',
   knotUntangle: 'knot-untangle',
+  squirrelNuts: 'squirrel-go-nuts',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

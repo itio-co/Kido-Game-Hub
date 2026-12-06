@@ -14,6 +14,7 @@ const GAMES = [
   { id: 'lantern-shadow', pre: 'ls' },
   { id: 'river-crossing', pre: 'rc' },
   { id: 'knot-untangle', pre: 'ku' },
+  { id: 'squirrel-go-nuts', pre: 'sq' },
 ];
 const seed = JSON.stringify({
   version: 1,
@@ -85,5 +86,5 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
     await ctx.close();
   }
 }
-console.log(`lab intros OK: 4 games x 6 float heights x 2 phone sizes, ${checks} checks (bubble never covers the card, how-to, button or title)`);
+console.log(`lab intros OK: ${GAMES.length} games x 6 float heights x 2 phone sizes, ${checks} checks (bubble never covers the card, how-to, button or title)`);
 await browser.close();
