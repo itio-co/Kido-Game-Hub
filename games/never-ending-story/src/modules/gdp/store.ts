@@ -1,6 +1,6 @@
 /**
- * Game Design Proposals (GDP): validation and D1 storage. D1 is the source of truth; repo files under docs/gdp/
- * only seed rows (see seeds.generated.ts). A seeded row is refreshed from a newer seed_rev until someone edits it
+ * Game Design Proposals (GDP): validation and D1 storage. D1 is the source of truth; markdown in itio-co/nes-gdp
+ * is compiled into seeds.generated.ts and only seeds rows. A seeded row is refreshed from a newer seed_rev until someone edits it
  * in God (an edit or status change clears seed_rev). Tables come from migrations/017_gdp.sql; ensureGdpTables also
  * creates them so a Worker deployed before the SQL still works.
  */

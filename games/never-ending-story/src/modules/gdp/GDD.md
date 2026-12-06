@@ -5,7 +5,7 @@
 | kind | admin |
 | เวอร์ชัน | 1.1.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
-| อ้างอิง | `docs/modules.md`, `docs/gdp/README.md` |
+| อ้างอิง | `docs/modules.md`, [itio-co/nes-gdp](https://github.com/itio-co/nes-gdp) |
 
 ## 1. จุดประสงค์ / Pitch
 เก็บข้อเสนอออกแบบเกม (Game Design Proposal, GDP) และการตัดสินใจไว้เป็นรายการของตัวเอง แยกจาก GDD ของแต่ละโมดูล GDD บอกว่าโมดูลทำอะไรอยู่ตอนนี้ ส่วน GDP บอกว่าเสนอจะเปลี่ยนอะไร ตัดสินใจว่าอย่างไร และเปลี่ยน GDD ไหน คล้าย ADR แต่ใช้กับการออกแบบเกม
@@ -26,7 +26,7 @@
 - `superseded` ต้องมี `superseded_by` เป็น GDP อื่นที่มีอยู่จริง และแทนที่ตัวเองไม่ได้ เปลี่ยนเป็นสถานะอื่นจะล้าง `superseded_by`
 - `gddModules` (GDD ที่จะเปลี่ยน) แสดงเป็นลิงก์ไปหน้า GDD ของโมดูลเมื่อสถานะเป็น `accepted` หรือ `implemented` สถานะอื่นแสดงเป็นป้ายจาง
 - `sourceWishIds` เก็บแค่ wish id แสดงเป็นรหัสล้วน ไม่ดึงข้อมูลผู้เล่นหรือเนื้อหา wish มาแสดง โมดูลนี้ไม่แก้ตารางของ wish
-- D1 เป็นแหล่งจริง ไฟล์ `docs/gdp/GDP-NNNN-*.md` ใช้ seed เท่านั้น seed ใส่แถวใหม่ หรืออัปเดตแถวที่ยังตรงกับไฟล์เมื่อ `seed_rev` ใหม่กว่า แถวที่ถูกแก้หรือเปลี่ยนสถานะใน God แล้ว (`seed_rev` เป็น NULL) จะไม่ถูกทับ
+- D1 เป็นแหล่งจริง ไฟล์ GDP ใน repo สาธารณะ [itio-co/nes-gdp](https://github.com/itio-co/nes-gdp) (`gdp/GDP-NNNN-slug/GDP-NNNN-slug.md`) ถูกคอมไพล์เป็น `seeds.generated.ts` ด้วย `scripts/gdp-sync.sh` แล้วใช้ seed เท่านั้น seed ใส่แถวใหม่ หรืออัปเดตแถวที่ยังตรงกับไฟล์เมื่อ `seed_rev` ใหม่กว่า แถวที่ถูกแก้หรือเปลี่ยนสถานะใน God แล้ว (`seed_rev` เป็น NULL) จะไม่ถูกทับ ไฟล์ `seeds.generated.ts` คอมมิตไว้ในเกมเพื่อให้ build ออฟไลน์ได้
 - ความเห็นลบแบบ soft delete (`deleted_at`) เจ้าของความเห็นลบของตัวเองได้ ผู้มี `gdp:write` ลบได้ทุกความเห็น
 - รหัสผู้เล่นเก็บในคอลัมน์ audit (`created_by`, `updated_by`, `author_id`) แต่ API ส่งกลับแค่บทบาท (`god`, `super_god`, `password`, `seed`, `service`) และชื่อที่แสดง บัญชีระบบเก็บผู้เขียนเป็น `service:<ชื่อบัญชี>`
 - Markdown แปลงด้วย `src/lib/markdown.ts` ซึ่ง escape HTML ก่อนเสมอ
@@ -49,8 +49,27 @@
 ไม่มี
 
 ## 8. Content / config surface
-- เพิ่มหรือแก้ GDP จากไฟล์: เขียน `docs/gdp/GDP-NNNN-<slug>.md` (frontmatter ตาม `docs/gdp/README.md`) แล้วรัน `node scripts/gdp-seeds.mjs` เพื่อสร้าง `seeds.generated.ts` ใหม่ ถ้าแก้ไฟล์เดิมต้องเพิ่ม `seed_rev`
-- `npm test` ตรวจว่า `seeds.generated.ts` ตรงกับไฟล์ใน `docs/gdp/`
+- เพิ่มหรือแก้ GDP จากไฟล์ใน [itio-co/nes-gdp](https://github.com/itio-co/nes-gdp) เลย์เอาต์คือ `gdp/GDP-NNNN-<slug>/GDP-NNNN-<slug>.md` วางไฟล์ประกอบไว้ข้างกันได้ สคริปต์อ่านเฉพาะไฟล์ข้อเสนอที่รหัสตรงกับชื่อโฟลเดอร์ แล้วรัน `scripts/gdp-sync.sh` (shallow clone ลง `.gdp-src/` ที่ gitignore ไว้ แล้วสร้าง `seeds.generated.ts`) ถ้าแก้ไฟล์เดิมต้องเพิ่ม `seed_rev` ถ้าคลอนว่าง สคริปต์จะไม่ทับไฟล์ seed ที่คอมมิตไว้
+- Frontmatter ของไฟล์ข้อเสนอ:
+
+```yaml
+---
+id: GDP-0002
+title: ชื่อข้อเสนอ
+type: minigame              # minigame | event | episode | mode | system (optional)
+status: proposed            # proposed | accepted | rejected | implemented | superseded
+superseded_by:              # GDP-NNNN, required when status is superseded
+modules: [event-core]       # related modules
+gdd_modules: []             # GDDs an accepted proposal changes
+source_wish_ids: []         # wish ids this came from (ids only)
+target_version: 1.0.0
+author: ชื่อผู้เขียน
+created: 2026-12-05T14:35:00+07:00
+seed_rev: 1
+---
+```
+
+- `npm test` ตรวจว่า `seeds.generated.ts` ที่คอมมิตไว้ยังใช้ได้ และทดสอบสคริปต์ด้วยโฟลเดอร์ fixture (ไม่ต้องมีคลอน nes-gdp)
 - Seed: GDP-0001 อีเวนต์ก่อนคริสต์มาสสู่ 1.0.0, GDP-0002 Connecting Star (seed_rev 3, บังคับในคดี 02), GDP-0003 River Crossing, GDP-0004 Squirrel Go Nuts, GDP-0005 Lantern Shadow (เกมเงาโคม), GDP-0006 ผัดกับย่าด่านกลางคืน, GDP-0007 หลอดไฟกะพริบ (ยังไม่ผูกอีเวนต์), GDP-0008 บ้านปริศนาของปู่ (ตอนอีเวนต์ โถงประตู ขั้นป้ายกุญแจ และทางใครทางมันเล่นได้ 1–6 คน, seed_rev 5, ยังไม่ผูกวันปล่อย), GDP-0009 ช่วยกันเล่น ช่วยกันจำ (โหมดเล่นหลายคน ลดจำนวนคนได้, seed_rev 2, ยังไม่ผูกเวอร์ชัน)
 
 ## 9. UX / หน้าจอ

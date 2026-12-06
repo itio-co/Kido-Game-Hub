@@ -1,6 +1,6 @@
 -- 0.9.0 gdp module 1.0.0: Game Design Proposals (GDP-0001 …). Apply to prod D1 only at release.
 -- Idempotent. The Worker also creates these on first /api/god/gdp request (src/modules/gdp/store.ts) and seeds
--- docs/gdp/*.md rows there; this SQL creates the empty tables only. Policy seed pol_seed_god_gdp for god
+-- seeds.generated.ts rows there (compiled from itio-co/nes-gdp); this SQL creates the empty tables only. Policy seed pol_seed_god_gdp for god
 -- (gdp:read + gdp:comment) is applied by ensurePolicyTables (god_meta seed_policies_gdp_v1), not here.
 CREATE TABLE IF NOT EXISTS gdp_proposals (
   id                   TEXT PRIMARY KEY,           -- GDP-0001
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS gdp_proposals (
   updated_at           INTEGER NOT NULL,
   created_by           TEXT NOT NULL,              -- 'seed' | 'password' | '<role>:<playerId>' (never returned whole)
   updated_by           TEXT NOT NULL,
-  seed_rev             INTEGER                     -- set while the row still mirrors docs/gdp; NULL after an edit in God
+  seed_rev             INTEGER                     -- set while the row still mirrors the nes-gdp seed; NULL after an edit in God
 );
 CREATE INDEX IF NOT EXISTS gdp_proposals_status ON gdp_proposals (status, id);
 CREATE TABLE IF NOT EXISTS gdp_events (

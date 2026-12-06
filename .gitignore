@@ -16,3 +16,6 @@ games/never-ending-story/.wrangler/
 
 games/never-ending-story/.dev.vars
 games/never-ending-story/wrangler.local.jsonc
+
+# Shallow clone of itio-co/nes-gdp for seed generation (no submodule)
+games/never-ending-story/.gdp-src/

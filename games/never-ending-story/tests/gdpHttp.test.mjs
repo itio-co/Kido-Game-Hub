@@ -77,7 +77,7 @@ for (const a of ['gdp:read', 'gdp:write', 'gdp:comment']) assert.ok(meSuper.body
 assert.ok(!(await call('/me', 'player')).body.actions.includes('gdp:read'));
 assert.equal(sqlite.prepare("SELECT value FROM god_meta WHERE key='seed_policies_gdp_v1'").get().value, '1');
 
-// ---- list: seeds from docs/gdp, status filter, counts
+// ---- list: seeds from seeds.generated.ts, status filter, counts
 let r = await call('/gdp', 'god');
 assert.equal(r.status, 200);
 assert.deepEqual(r.body.gdps.map((g) => g.id), seedIdsDesc);
