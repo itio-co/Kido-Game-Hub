@@ -1,5 +1,5 @@
 /**
- * Achievement admin API (gamification 1.3.0): God routes under /api/god/achievements*, mounted by the god module.
+ * Achievement admin API (gamification 1.2.0): God routes under /api/god/achievements*, mounted by the god module.
  * The caller passes the principal and a `can(action)` that goes through the same PBAC as every other God tool:
  *   GET    /achievements              achievements:read   tiers + metrics + reward types + migration state
  *   GET    /achievements/metrics      achievements:read   the metric registry

@@ -67,7 +67,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
 
 /**
  * Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy.
- * `achievements:*` (gamification 1.3.0) are in no seed: only super_god and the password session have them until a policy grants them.
+ * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
   !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'lab:view', ...FEATURE_ACTIONS].includes(a),

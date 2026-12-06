@@ -1,4 +1,4 @@
-// Achievement admin (gamification 1.3.0), unit level: checkRule validation (every error code), the metrics registry,
+// Achievement admin (gamification 1.2.0), unit level: checkRule validation (every error code), the metrics registry,
 // setMetric / incrementMetric, the rules cache with admin-write invalidation, and the 503 path before migration 021.
 // node:sqlite stands in for D1. Run by `npm test`.
 import assert from 'node:assert/strict';

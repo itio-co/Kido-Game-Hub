@@ -1,4 +1,4 @@
-// "7 Streak in a Row" (gamification 1.3.0): the streak card shows the Streak Coin row, the next-coin hint and the
+// "7 Streak in a Row" (gamification 1.2.0): the streak card shows the Streak Coin row, the next-coin hint and the
 // progress of every tier (7/14/30/60/90 days), and a coin earned shows a toast. /api is mocked; nothing reaches a server.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-streak-coin node tests/streakCoin.e2e.mjs

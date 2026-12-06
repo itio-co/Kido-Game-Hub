@@ -1,4 +1,4 @@
--- 0.9.3 achievements (gamification 1.2.0): data-driven definitions + room for scoped / unique-winner grants.
+-- 0.10.0 achievements (gamification 1.2.0), part 1: data-driven definitions + room for scoped / unique-winner grants.
 -- Apply to prod D1 only at release. NOT re-runnable (ALTER TABLE ADD COLUMN), like 014 and 015b.
 -- Streak tiers 7/14/30/60/90 days; only the 7-day tier pays (1 Streak Coin). Existing players start with 0 clean days.
 
@@ -28,7 +28,7 @@ ALTER TABLE player_achievements ADD COLUMN exclusive INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS player_achievements_exclusive
   ON player_achievements (achievement_id, tier, scope_key, period_key) WHERE exclusive = 1;
 
--- Seed (same rows as src/modules/gamification/achievements.json "1.2.0".rules). OR IGNORE keeps later admin edits.
+-- Seed (the 020 shape of src/modules/gamification/achievements.json "1.2.0".rules; 021 adds metric_key / tier). OR IGNORE keeps later admin edits.
 INSERT OR IGNORE INTO achievement_defs ("key", kind, threshold, scope, scope_key, period, repeatable, unique_winner, reward_type, reward_amount, active, sort, created_at, updated_at)
 SELECT v.*, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000 FROM (VALUES
   ('streak-7-row', 'streak_days', 7, 'player', NULL, 'none', 1, 0, 'streak_coin', 1, 1, 10),

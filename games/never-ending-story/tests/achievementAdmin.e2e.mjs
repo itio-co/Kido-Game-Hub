@@ -1,4 +1,4 @@
-// God "Achievements & rewards" page (gamification 1.3.0) on a phone and on desktop: tiers per metric with condition, reward,
+// God "Achievements & rewards" page (gamification 1.2.0) on a phone and on desktop: tiers per metric with condition, reward,
 // grants and an active switch; edit sheet (client validation, close button rightmost); new tier; API errors; metric values
 // per player; read-only role; migration-missing banner; no horizontal overflow. /api is mocked in the page (no Worker, no D1).
 // Not in `npm test` (needs a browser). Example:

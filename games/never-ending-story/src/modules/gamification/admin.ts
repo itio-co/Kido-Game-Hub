@@ -1,5 +1,5 @@
 /**
- * Validation for the achievement admin API (gamification 1.3.0). Pure: no I/O, shared by the Worker and the tests.
+ * Validation for the achievement admin API (gamification 1.2.0). Pure: no I/O, shared by the Worker and the tests.
  * It mirrors the CHECK constraints of `achievement_defs` (migration 020) so a bad request gets a clear field error
  * instead of a database failure: reward type and amount both set or both empty, unique winner only for the global scope,
  * threshold >= 1, tier >= 1, period / scope from their lists, and a known metric, operator and reward type.

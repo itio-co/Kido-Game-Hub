@@ -1,4 +1,4 @@
-// Gamification (module 1.3.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
+// Gamification (module 1.2.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
 // Covers: migrations 015a/015b/020 on main's schema, award after 7 clean days, idempotent retries, a battery resets progress,
 // a broken streak earns again, tier 14 with no reward, table-driven edits, unique-winner grants (race-safe), list API,
 // wallet API, append-only triggers, God void (reversal), God erase, LINE merge, pre-020 fallback. node:sqlite, `npm test`.
@@ -152,7 +152,7 @@ assert.equal((await wallet(tokA)).balances['streak-coin'], 1);
 const comp = sqlite.prepare('SELECT * FROM player_achievements WHERE player_id=?').get(A);
 assert.equal(comp.period_start, '2026-12-01');
 assert.equal(comp.period_end, '2026-12-07');
-assert.equal(comp.def_version, '1.3.0', 'new awards pin the current definitions version');
+assert.equal(comp.def_version, '1.2.0', 'new awards pin the current definitions version');
 assert.equal(comp.scope_key, '');
 assert.equal(comp.exclusive, 0);
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
@@ -268,7 +268,7 @@ const P1 = 'gam-test-player-pppp09', P2 = 'gam-test-player-qqqq10';
 await register(P1); await register(P2);
 const mkWin = (pid, id) => sqlite.prepare(`INSERT INTO win_reports (playerId, game, difficulty, score, client_id, created_at) VALUES (?,?,?,?,?,?) RETURNING id`).get(pid, 'cross', 'easy', 1, id, 1).id;
 const evEvent = async (pid, wr) => {
-  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.3.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
+  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.2.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
   return sqlite.prepare('SELECT id FROM gam_events WHERE idem_key=?').get(`t:${wr}`).id;
 };
 const claim = async (pid, wr, scopeKey, now) => gam.evaluate(env.DB, pid, 'test_first', { value: 1, scopeKey, now, proofFor: () => ({ ids: [wr] }) });

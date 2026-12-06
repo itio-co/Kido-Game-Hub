@@ -1,8 +1,8 @@
 /**
  * Pure gamification rules shared by the Worker (authoritative) and tests. No I/O here.
  * 1.0.0: "Collect streak 7 days in a row" pays once per completed 7-day block of one streak run.
- * 1.2.0: "N Streak in a Row" tiers (7, 14, 30, 60, 90) over the clean run (won days in a row with no battery used).
- * 1.3.0: achievements are conditions on a metric (`metric_key >= threshold`, one row per tier), see metrics.ts.
+ * 1.2.0: "N Streak in a Row" tiers (7, 14, 30, 60, 90) over the clean run (won days in a row with no battery used);
+ *   achievements are conditions on a metric (`metric_key >= threshold`, one row per tier), see metrics.ts.
  * Tier rows live in D1 (`achievement_defs`, migrations 020 + 021); the newest entry in achievements.json is the seed / fallback.
  */
 import defsDoc from './achievements.json';

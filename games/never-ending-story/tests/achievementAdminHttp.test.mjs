@@ -170,7 +170,7 @@ assert.equal((await call('/achievements/metrics/values?metric=streak_in_a_row&pl
 assert.equal((await call('/achievements/metrics/values?metric=streak_in_a_row', 'player')).status, 403);
 // a grant row, inserted directly (the evidence chain is covered by gamStreakCoins.test.mjs)
 sqlite.exec('PRAGMA foreign_keys=OFF');
-sqlite.prepare("INSERT INTO player_achievements (player_id, origin_player_id, achievement_id, tier, period_key, def_version, trigger_event_id, completed_at) VALUES (?,?,?,?,?,?,?,?)").run(IDS.player, IDS.player, 'streak-7-row', 1, '2026-11-24', '1.3.0', 1, 5);
+sqlite.prepare("INSERT INTO player_achievements (player_id, origin_player_id, achievement_id, tier, period_key, def_version, trigger_event_id, completed_at) VALUES (?,?,?,?,?,?,?,?)").run(IDS.player, IDS.player, 'streak-7-row', 1, '2026-11-24', '1.2.0', 1, 5);
 sqlite.exec('PRAGMA foreign_keys=ON');
 r = await call('/achievements/stats', 'god');
 assert.deepEqual(r.body.stats.find((s) => s.key === 'streak-7-row'), { key: 'streak-7-row', grants: 1, players: 1, reversed: 0, lastAt: 5, defined: true });

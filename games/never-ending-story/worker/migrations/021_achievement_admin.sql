@@ -1,4 +1,4 @@
--- gamification 1.3.0: metrics layer + achievement admin. Additive. Apply to prod D1 only at release, AFTER 020_achievements.sql.
+-- gamification 1.2.0 (0.10.0), part 2: metrics layer + achievement admin. Additive. Apply to prod D1 only at release, AFTER 020_achievements.sql.
 -- NOT re-runnable (ALTER TABLE ADD COLUMN), like 014, 015b and 020.
 --
 -- 1. player_metrics: one number per player and metric (registry: src/modules/gamification/metrics.ts). Features only update

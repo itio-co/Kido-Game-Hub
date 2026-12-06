@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.3.0 |
+| เวอร์ชัน | 1.2.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | GDD หลัก `docs/design/never-ending-story-game-spec-v0.4-th.md` · การออกแบบที่อนุมัติแล้ว DESIGN.md / SCHEMA.md (3 ธ.ค. 2569) |
 
@@ -40,13 +40,13 @@
 ไม่กระทบคะแนนเกม จำนวนเหรียญและเงื่อนไขของสตรีคอยู่ในตาราง `achievement_defs` (ชุดตั้งต้นใน `achievements.json` คีย์ตามเวอร์ชันโมดูล)
 
 ## 7. Progression
-- ความสำเร็จ `streak-7-row` «สตรีค 7 วันติด» ทำซ้ำได้ทุกรอบสะอาด ได้เหรียญสตรีค 1 เหรียญ · `streak-14-row`, `streak-30-row`, `streak-60-row`, `streak-90-row` ไต่ต่อในรอบเดียวกัน รางวัลว่าง (`null`) รอเจ้าของกำหนด (God ตั้งในหน้า «รางวัลและความสำเร็จ» ได้เองโดยไม่ deploy ดู §14.6) · ตั้งแต่ 1.3.0 ความสำเร็จเหล่านี้คือเงื่อนไขบน metric `streak_in_a_row` (ดู §14)
+- ความสำเร็จ `streak-7-row` «สตรีค 7 วันติด» ทำซ้ำได้ทุกรอบสะอาด ได้เหรียญสตรีค 1 เหรียญ · `streak-14-row`, `streak-30-row`, `streak-60-row`, `streak-90-row` ไต่ต่อในรอบเดียวกัน รางวัลว่าง (`null`) รอเจ้าของกำหนด (God ตั้งในหน้า «รางวัลและความสำเร็จ» ได้เองโดยไม่ deploy ดู §14.6) · ตั้งแต่ 1.2.0 ความสำเร็จเหล่านี้คือเงื่อนไขบน metric `streak_in_a_row` (ดู §14)
 - ความสำเร็จ `first-clear:<เกม>` ได้ครั้งเดียวต่อเกม ปลดล็อกเกมนั้นในเมนูมินิเกม (หน้าเต็มจอ «ความสำเร็จใหม่!» หลังไดอะล็อกผลชนะ ไม่ใช้โทสต์)
 - เหรียญตราของแต่ละขั้น (badge id = `key` ของความสำเร็จ) ได้ครั้งแรกครั้งเดียวต่อขั้น (ถ้าถูก revoke ได้ใหม่ในรอบถัดไป)
 
 ## 8. Content / config surface
 - `metrics.ts` — ทะเบียน metric (`METRICS`: key, label, description, unit) metric แรกคือ `streak_in_a_row` เพิ่ม metric = เพิ่มแถวที่นี่ + ข้อความ `gam.metric.<key>.label/.desc` + ให้ฟีเจอร์เรียก `setMetric`/`incrementMetric`
-- `achievements.json` — นิยามตามเวอร์ชันโมดูล เวอร์ชัน `1.3.0` (และ `1.2.0`) มี `rules` = ชุดตั้งต้นของตาราง `achievement_defs` (migration 020 ใส่แถวเดียวกัน) รันจริงอ่านจากตาราง ถ้าไม่มีตารางใช้ชุดตั้งต้น คีย์เก่า `1.0.0`/`1.1.0` ไม่แก้
+- `achievements.json` — นิยามตามเวอร์ชันโมดูล เวอร์ชัน `1.2.0` มี `rules` = ชุดตั้งต้นของตาราง `achievement_defs` (migration 020 ใส่แถวเดียวกัน 021 เติม metric และขั้น) รันจริงอ่านจากตาราง ถ้าไม่มีตารางใช้ชุดตั้งต้น คีย์เก่า `1.0.0`/`1.1.0` ไม่แก้
 - `items.json` — ชนิดไอเทม `coin` (`stackable: true`) และไอเทม `streak-coin` (ภาพ `public/img/items/streak-coin.png`)
 - `locales/{th,en}.json` — ชื่อ/คำอธิบายความสำเร็จ toast ข้อความกระเป๋า
 
@@ -77,7 +77,7 @@ D1 migration `015a_gam_evidence.sql` (15 ตาราง + ทริกเกอ
 - **[backlog]** ย้าย Leaderboard และ แข่งขัน (Challenge) เข้าโมดูลนี้ (0.9.0 move-only)
 - **[open]** ความสำเร็จผ่านเกมครั้งแรกเก็บฝั่งไคลเอนต์ (ในเซฟ) ยังไม่มีหลักฐานฝั่งเซิร์ฟเวอร์ ถ้าต้องกันโกงหรือให้รางวัลต้องเพิ่มตาราง/migration และเชื่อมกับ `runs`
 - **[backlog]** เหรียญตราและหน้ารวมความสำเร็จ (0.9.2) · แลกของรางวัล (0.10.0)
-- **[done 1.3.0]** หน้า admin และ API จัดการความสำเร็จ/รางวัล และชั้น metric (story `nes-achievement-admin`)
+- **[done 1.2.0]** หน้า admin และ API จัดการความสำเร็จ/รางวัล และชั้น metric (story `nes-achievement-admin`)
 - **[open]** เจ้าของยังไม่กำหนดรางวัลของขั้น 14/30/60/90 (ว่างอยู่ ตั้งในหน้า admin) และยังไม่ได้ตัดสินสิทธิ์ `achievements:*` ให้บทบาท god (ตอนนี้เฉพาะ super_god และ session รหัสผ่าน)
 - **[open]** metric ของสตรีคอัปเดตเมื่อผู้เล่นชนะครั้งถัดไป สตรีคที่ขาดแล้วในหน้า admin จะยังเห็นค่าเก่าจนกว่าจะชนะอีกครั้ง (การอ่านไม่เขียนข้อมูล)
 - **[backlog]** เหรียญสตรีคใช้แลกของยังไม่เปิด (ยอดเก็บอย่างเดียว มีที่ให้ต่อ: `rewards`, `reward_redemptions`) · metric อื่นยังไม่สร้าง ดู §14.4
@@ -86,12 +86,11 @@ D1 migration `015a_gam_evidence.sql` (15 ตาราง + ทริกเกอ
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 1.3.0 | 0.9.4 (ยังไม่ปล่อย) | ชั้น **metrics → achievements → rewards**: ทะเบียน metric (`metrics.ts`) + ตาราง `player_metrics` (migration 021) ฟีเจอร์แค่อัปเดต metric (`setMetric`/`incrementMetric`) สตรีคเป็น metric `streak_in_a_row` ความสำเร็จเป็นเงื่อนไข `metric >= threshold` ต่อขั้น (`metric_key`, `operator`, `tier` แทน `kind`) ผ่านขั้นไหนได้รางวัลขั้นนั้นหนึ่งครั้งต่อรอบ (`run_key`) ชุดตั้งต้น 7/14/30/60/90 (7 ได้ 1 เหรียญ ที่เหลือไม่มีรางวัล) · API และหน้า God จัดการความสำเร็จ/รางวัล (`achievements:read`/`achievements:write`, audit ใน `gam_audit`, `created_by`/`updated_by`) · แคชกฎ 10 วินาที ล้างทันทีเมื่อ admin บันทึก |
-| 1.2.0 | 0.9.3 | ระบบความสำเร็จแบบทั่วไป ขับด้วยตาราง `achievement_defs` (migration 020: `key`, `kind`, `threshold`, `scope`, `scope_key`, `period`, `repeatable`, `unique_winner`, `reward_type`, `reward_amount`, `active`) และ `evaluate(db, player, kind, progress)` ให้ส่วนอื่นของเกมเรียกได้ · ผู้ใช้รายแรก: **สตรีค 7 วันติด** (7 Streak in a Row) เหรียญสตรีค 1 เหรียญต่อ 7 วันชนะติดกันโดยไม่ใช้ถ่าน ขั้น 14/30/60/90 วันยังไม่มีรางวัล ใช้ถ่านหรือขาดวันเริ่มนับใหม่ (`StreakRecord.clean`) แทนกติกา 1.1.0 เดิม (ช่วง 7 วันของ streak ≥5 วันชนะ 10 เหรียญ) ที่ได้ไปแล้วคงอยู่ใน ledger · `GET /players/me/achievements` · `AchievementList.svelte` ใช้ซ้ำได้ · แถวเหรียญสตรีคและความคืบหน้าทุกขั้นในการ์ดสตรีค · `achievements.json` เพิ่มคีย์ `1.2.0` |
+| 1.2.0 | 0.10.0 | ระบบความสำเร็จแบบทั่วไป ขับด้วยตาราง `achievement_defs` (migration 020: `key`, `kind`, `threshold`, `scope`, `scope_key`, `period`, `repeatable`, `unique_winner`, `reward_type`, `reward_amount`, `active`) และ `evaluate(db, player, kind, progress)` ให้ส่วนอื่นของเกมเรียกได้ · ผู้ใช้รายแรก: **สตรีค 7 วันติด** (7 Streak in a Row) เหรียญสตรีค 1 เหรียญต่อ 7 วันชนะติดกันโดยไม่ใช้ถ่าน ขั้น 14/30/60/90 วันยังไม่มีรางวัล ใช้ถ่านหรือขาดวันเริ่มนับใหม่ (`StreakRecord.clean`) แทนกติกา 1.1.0 เดิม (ช่วง 7 วันของ streak ≥5 วันชนะ 10 เหรียญ) ที่ได้ไปแล้วคงอยู่ใน ledger · `GET /players/me/achievements` · `AchievementList.svelte` ใช้ซ้ำได้ · แถวเหรียญสตรีคและความคืบหน้าทุกขั้นในการ์ดสตรีค · `achievements.json` เพิ่มคีย์ `1.2.0` · ชั้น **metrics → achievements → rewards**: ทะเบียน metric (`metrics.ts`) + ตาราง `player_metrics` (migration 021) ฟีเจอร์แค่อัปเดต metric (`setMetric`/`incrementMetric`) สตรีคเป็น metric `streak_in_a_row` ความสำเร็จเป็นเงื่อนไข `metric >= threshold` ต่อขั้น (`metric_key`, `operator`, `tier` แทน `kind`) ผ่านขั้นไหนได้รางวัลขั้นนั้นหนึ่งครั้งต่อรอบ (`run_key`) ชุดตั้งต้น 7/14/30/60/90 (7 ได้ 1 เหรียญ ที่เหลือไม่มีรางวัล) · API และหน้า God จัดการความสำเร็จ/รางวัล (`achievements:read`/`achievements:write`, audit ใน `gam_audit`, `created_by`/`updated_by`) · แคชกฎ 10 วินาที ล้างทันทีเมื่อ admin บันทึก |
 | 1.1.0 | 0.9.2 | ความสำเร็จ «ผ่านเกมครั้งแรก» (`first-clear`) ใช้กับทุกมินิเกม ปลดล็อกเกมในเมนูมินิเกม เก็บใน `flow.achievements` ของเซฟ (ไม่มีเหรียญ ไม่แตะ ledger) `achievements.json` เพิ่มคีย์ `1.1.0` (คีย์ `1.0.0` ไม่แก้) |
 | 1.0.0 | 0.8.7 | โมดูลใหม่ ความสำเร็จ "เก็บ streak 7 วันติดกัน" (ช่วง 7 วันของ streak ≥5 วันชนะ) จ่ายเหรียญ Streak 10 เหรียญ/ช่วง + เหรียญตราครั้งแรก หลักฐาน append-only ครบ (migration 015a/015b) กระเป๋าเหรียญ `GET /players/me/wallet` ปุ่มกระเป๋าในห้อง วงจรชีวิต erase / merge / void |
 
-## 14. Metrics → Achievements → Rewards (1.3.0)
+## 14. Metrics → Achievements → Rewards (1.2.0)
 สามชั้น แต่ละชั้นรู้จักแค่ชั้นถัดไป:
 1. **Metric** = ตัวเลขต่อผู้เล่น (`player_metrics`) ที่ **ฟีเจอร์เป็นผู้อัปเดต** เช่น `streak_in_a_row` = จำนวนวันที่ชนะติดกันโดยไม่ใช้ถ่าน นับต่อเรื่อยๆ ตราบที่ยังไม่ขาด ถ้าใช้ถ่านหรือขาดวัน การนับรอบนั้นจบและกลับเป็น 0 แล้วชนะครั้งถัดไปเริ่มรอบใหม่ที่ 1 ฟีเจอร์ไม่รู้จักความสำเร็จหรือรางวัล เรียกแค่ `setMetric` / `incrementMetric`
 2. **Achievement** = เงื่อนไขบน metric เป็นขั้นๆ (`metric_key`, `operator` `>=`, `threshold`, `tier`) ไม่มีโค้ดเฉพาะฟีเจอร์ เพิ่มขั้นใหม่ได้ในหน้า admin
@@ -132,7 +131,7 @@ D1 migration `015a_gam_evidence.sql` (15 ตาราง + ทริกเกอ
 | `active` | 0 = ปิด ไม่ให้ได้เพิ่ม (ของที่ได้ไปแล้วคงอยู่) นี่คือ «ลบ» แบบ soft delete |
 | `sort`, `created_at`, `updated_at`, `created_by`, `updated_by` (021) | ลำดับแสดง เวลา (ms) และผู้แก้ (`บทบาท:รหัสผู้เล่น 8 ตัว` ไม่เก็บ token) |
 
-ชุดตั้งต้น (ตรงกับ `achievements.json` คีย์ `1.3.0` → `rules` และ `schema.sql`): metric `streak_in_a_row` เงื่อนไข `>=` ขั้น 1..5 = 7/14/30/60/90 วัน · `streak-7-row` ได้ `streak_coin` ×1 · อีกสี่ขั้น **รางวัลว่าง ไม่ได้ตั้งจำนวนให้** เจ้าของจะตัดสินและตั้งเองในหน้า admin · ทั้งหมด `repeatable` `active` ใส่ด้วย `INSERT OR IGNORE` จึงไม่ทับสิ่งที่ admin แก้ migration 021 แปลงแถวของ 020 (`kind = streak_days`) เป็น `metric_key = streak_in_a_row` และเรียง `tier` ตาม threshold (รันซ้ำไม่ได้ เหมือน 014/015b/020)
+ชุดตั้งต้น (ตรงกับ `achievements.json` คีย์ `1.2.0` → `rules` และ `schema.sql`): metric `streak_in_a_row` เงื่อนไข `>=` ขั้น 1..5 = 7/14/30/60/90 วัน · `streak-7-row` ได้ `streak_coin` ×1 · อีกสี่ขั้น **รางวัลว่าง ไม่ได้ตั้งจำนวนให้** เจ้าของจะตัดสินและตั้งเองในหน้า admin · ทั้งหมด `repeatable` `active` ใส่ด้วย `INSERT OR IGNORE` จึงไม่ทับสิ่งที่ admin แก้ migration 021 แปลงแถวของ 020 (`kind = streak_days`) เป็น `metric_key = streak_in_a_row` และเรียง `tier` ตาม threshold (รันซ้ำไม่ได้ เหมือน 014/015b/020)
 
 การได้ความสำเร็จ = แถวใน `player_achievements` (เพิ่ม `scope_key`, `exclusive` จาก 020 + ดัชนี UNIQUE บางส่วน `player_achievements_exclusive` ให้ unique winner ปลอดภัยเมื่อแข่งกัน) ใช้ `tier = 1` ในแถวที่ได้เสมอ (`tier` ของนิยามเป็นแค่ลำดับใน metric)
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * God page "Achievements" (gamification 1.3.0): metrics -> achievements (tiers) -> rewards.
+   * God page "Achievements" (gamification 1.2.0): metrics -> achievements (tiers) -> rewards.
    * Tab 1 lists the achievement tiers of every metric (condition, reward, grants, active switch) and edits them;
    * tab 2 shows stored metric values per player. All calls go through `request` (the God shell client, same auth as every
    * admin call); the server enforces achievements:read / achievements:write, `canWrite` only hides the buttons.

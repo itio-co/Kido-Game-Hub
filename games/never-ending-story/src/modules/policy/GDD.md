@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.0.0 (มากับเกม 0.9.4) |
+| เวอร์ชัน | 1.0.0 (มากับเกม 0.10.0) |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player < god < super_god), `nes-pbac` (ทำใน release ถัดไป) |
 
 ## 1. จุดประสงค์
@@ -48,4 +48,4 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
-| 1.0.0 | 0.9.4 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` |
+| 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` |

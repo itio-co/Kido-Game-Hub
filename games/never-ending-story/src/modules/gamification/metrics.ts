@@ -1,5 +1,5 @@
 /**
- * Metrics (gamification 1.3.0): the numeric layer under achievements. A metric is one number per player
+ * Metrics (gamification 1.2.0): the numeric layer under achievements. A metric is one number per player
  * (`player_metrics`: value + run_key). Features only UPDATE metrics (`setMetric` / `incrementMetric` in server.ts);
  * achievements are conditions on a metric (`metric >= threshold`, one row per tier) with a reward, and the engine
  * evaluates a metric's tiers whenever it changes. This file is the registry: add a row to introduce a metric.

@@ -115,7 +115,7 @@ export async function recordStreakEvidence(
     ).bind(payload, await sha256Hex(payload), GAM_VERSION, appVersion, source === 'live' ? 'server' : 'backfill', now, pid, label).run();
   }
   // Tiers count over the clean run (won days since the last battery use or reset), not the whole streak run.
-  // 1.3.0: the streak code only updates the metric `streak_in_a_row`; setMetric evaluates its tiers.
+  // 1.2.0: the streak code only updates the metric `streak_in_a_row`; setMetric evaluates its tiers.
   const clean = Math.min(Math.max(0, Math.floor(rec.clean ?? 0)), today - start + 1);
   return streakMetric(db, pid, today - clean + 1, clean, now);
 }

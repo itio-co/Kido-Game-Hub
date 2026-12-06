@@ -835,7 +835,7 @@ SELECT v.*, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','no
   ('streak-90-row', 'streak_days', 'streak_in_a_row', 5, 90, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 50)
 ) AS v;
 
--- 1.3.0 metrics (same as migrations/021_achievement_admin.sql): one number per player and metric; features only update these.
+-- 1.2.0 metrics (same as migrations/021_achievement_admin.sql): one number per player and metric; features only update these.
 CREATE TABLE IF NOT EXISTS player_metrics (
   player_id   TEXT NOT NULL,
   metric_key  TEXT NOT NULL,
