@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LockWheel, nearestIndex, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import {
-    BOARD, CENTER, DIFFICULTIES, GAME_ID, buildLantern, checkPlates, figureDots, hintFor, norm, settle, shadowResult, snapRule, spot, stepTurn,
+    BOARD, CENTER, DIFFICULTIES, GAME_ID, STEP_DEG, buildLantern, checkPlates, figureDots, hintFor, norm, settle, shadowResult, snapRule, spot,
     type Difficulty, type ShadowResult,
   } from './puzzle';
   import { figureById, lanternTheme } from './themes';
@@ -44,13 +43,12 @@
   let msg = $state('');
   let startedAt = 0;
   let result = $state<ShadowResult | null>(null);
-  let wallSvg = $state<SVGSVGElement | undefined>(undefined);
-  let dialSvg = $state<SVGSVGElement | undefined>(undefined);
 
   /** Dial: plate k is a ring around the lantern body, inner plate first. */
   const DIAL = 400;
   const ringR = (k: number) => (lantern.plates === 1 ? 150 : 92 + (k * 92) / (lantern.plates - 1));
   const title = $derived(phase === 'reveal' ? nameOf(figId) : t('lanternShadow.mystery'));
+  const wheelClicks = 360 / STEP_DEG;
 
   function start(): void {
     angles = [...lantern.start];
@@ -77,47 +75,9 @@
     if (c.status === 'decoy') { msg = t('lanternShadow.msg.decoy'); return; }
     msg = norm(angles[k]) === 0 ? t('lanternShadow.msg.click', { n: k + 1 }) : '';
   }
-  function step(dir: 1 | -1): void {
-    if (phase !== 'play') return;
-    if (locked[sel]) { msg = t('lanternShadow.msg.locked'); return; }
-    turnTo(sel, stepTurn(angles[sel], dir, snap));
-    settleAndCheck(sel);
-  }
   function pick(k: number): void {
     sel = k;
     msg = locked[k] ? t('lanternShadow.msg.locked') : '';
-  }
-
-  /** Dragging round the lantern (dial) or round the wall centre turns the picked plate. */
-  let drag: { box: DOMRect; cx: number; cy: number; from: number; base: number } | null = null;
-  const deg = (dx: number, dy: number) => (Math.atan2(dy, dx) * 180) / Math.PI;
-  function down(e: PointerEvent, on: 'dial' | 'wall'): void {
-    const el = on === 'dial' ? dialSvg : wallSvg;
-    if (!el) return;
-    const box = el.getBoundingClientRect();
-    if (!box.width) return;
-    const size = on === 'dial' ? DIAL : BOARD;
-    const ux = ((e.clientX - box.left) / box.width) * size - size / 2;
-    const uy = ((e.clientY - box.top) / box.height) * size - size / 2;
-    if (on === 'dial') {
-      const r = Math.hypot(ux, uy);
-      let best = -1;
-      for (let k = 0; k < lantern.plates; k++) if (Math.abs(r - ringR(k)) <= 24 && (best < 0 || Math.abs(r - ringR(k)) < Math.abs(r - ringR(best)))) best = k;
-      if (best >= 0) pick(best);
-      else if (r < 60) return;
-    }
-    if (locked[sel]) { msg = t('lanternShadow.msg.locked'); return; }
-    drag = { box, cx: box.left + box.width / 2, cy: box.top + box.height / 2, from: deg(ux, uy), base: angles[sel] };
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-  }
-  function move(e: PointerEvent): void {
-    if (!drag) return;
-    turnTo(sel, drag.base + norm(deg(e.clientX - drag.cx, e.clientY - drag.cy) - drag.from));
-  }
-  function up(): void {
-    if (!drag) return;
-    drag = null;
-    settleAndCheck(sel);
   }
 
   function hint(): void {
@@ -143,7 +103,7 @@
     // First-clear rule: a readable shadow is the win. While the module is tagged isLab the clear is stored but no menu lists it.
     recordClear(GAME_ID, res.won);
     onResult?.(res);
-    drag = null; blink = null; ghost = false; msg = '';
+    blink = null; ghost = false; msg = '';
     phase = 'reveal';
   }
 
@@ -166,14 +126,6 @@
     puzzleId = theme.puzzles[(i + 1) % theme.puzzles.length];
     start();
   }
-  function onKey(e: KeyboardEvent): void {
-    if (phase !== 'play') return;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); pick((sel + (e.key === 'ArrowDown' ? 1 : lantern.plates - 1)) % lantern.plates); }
-  }
-
-  onDestroy(() => { drag = null; });
 </script>
 
 <div class="ls" data-testid="ls-stage" data-phase={phase} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
@@ -221,17 +173,12 @@
     </div>
     <div class="wall-wrap">
       <svg
-        bind:this={wallSvg}
         class="wall"
         class:done={phase === 'reveal'}
         viewBox="0 0 {BOARD} {BOARD}"
-        role="application"
+        role="img"
         aria-label={t('lanternShadow.wall')}
         data-testid="ls-wall"
-        onpointerdown={phase === 'play' ? (e) => down(e, 'wall') : undefined}
-        onpointermove={phase === 'play' ? move : undefined}
-        onpointerup={phase === 'play' ? up : undefined}
-        onpointercancel={up}
       >
         <circle class="pool" cx={CENTER} cy={CENTER} r="460" />
         {#if ghost && phase === 'play'}
@@ -247,47 +194,23 @@
       </svg>
     </div>
     {#if phase === 'play'}
-      <div class="ls-controls">
-        <button type="button" class="turn" data-testid="ls-left" aria-label={t('lanternShadow.turnLeft')} onclick={() => step(-1)}>⟲</button>
-        <svg
-          bind:this={dialSvg}
-          class="dial"
-          viewBox="0 0 {DIAL} {DIAL}"
-          role="slider"
-          aria-label={t('lanternShadow.dial')}
-          aria-valuemin={-180}
-          aria-valuemax={180}
-          aria-valuenow={norm(angles[sel] ?? 0)}
-          aria-valuetext={t('lanternShadow.plate', { n: sel + 1 })}
-          data-testid="ls-dial"
-          tabindex="0"
-          onkeydown={onKey}
-          onpointerdown={(e) => down(e, 'dial')}
-          onpointermove={move}
-          onpointerup={up}
-          onpointercancel={up}
-        >
-          {#each Array.from({ length: lantern.plates }, (_, k) => k) as k (k)}
-            <g class="plate" class:sel={k === sel} class:blink={blink === k} class:locked={locked[k]} data-ring={k}>
-              <circle class="ls-ring" cx={DIAL / 2} cy={DIAL / 2} r={ringR(k)} />
-              {#each lantern.dots as [x, y], i (i)}
-                {#if lantern.plateOf[i] === k && (x || y)}
-                  {@const a = Math.atan2(y, x) + ((angles[k] ?? 0) * Math.PI) / 180}
-                  <circle class="hole" cx={DIAL / 2 + ringR(k) * Math.cos(a)} cy={DIAL / 2 + ringR(k) * Math.sin(a)} r="7" />
-                {/if}
-              {/each}
-            </g>
-          {/each}
-          <circle class="body" cx={DIAL / 2} cy={DIAL / 2} r="56" />
-          <circle class="flame" cx={DIAL / 2} cy={DIAL / 2} r="22" />
-        </svg>
-        <button type="button" class="turn" data-testid="ls-right" aria-label={t('lanternShadow.turnRight')} onclick={() => step(1)}>⟳</button>
-      </div>
-      <div class="plates" role="radiogroup" aria-label={t('lanternShadow.platesLabel')}>
+      <div class="ls-wheels" role="group" aria-label={t('lanternShadow.dial')}>
         {#each angles as a, k (k)}
-          <button type="button" role="radio" aria-checked={k === sel} class="plate-chip" class:on={k === sel} class:blink={blink === k} data-testid="ls-plate" data-plate={k} data-angle={norm(a)} data-locked={locked[k] ? 'true' : 'false'} onclick={() => pick(k)}>
-            {t('lanternShadow.plate', { n: k + 1 })}{#if locked[k]} · {t('lanternShadow.lockedTag')}{/if}
-          </button>
+          <LockWheel
+            value={a}
+            detents={wheelClicks}
+            step={STEP_DEG}
+            disabled={locked[k]}
+            highlight={blink === k}
+            label={locked[k] ? `${t('lanternShadow.plate', { n: k + 1 })} · ${t('lanternShadow.lockedTag')}` : t('lanternShadow.plate', { n: k + 1 })}
+            valueText={t('lanternShadow.wheelValue', { n: k + 1, pos: nearestIndex(a, wheelClicks, STEP_DEG) + 1, total: wheelClicks })}
+            testId="ls-plate"
+            data-plate={k}
+            data-angle={norm(a)}
+            data-locked={locked[k] ? 'true' : 'false'}
+            onPreview={(v) => { pick(k); if (!locked[k]) turnTo(k, norm(v)); }}
+            onSettle={(v) => { pick(k); if (!locked[k]) { turnTo(k, v); settleAndCheck(k); } }}
+          />
         {/each}
       </div>
       <p class="msg" data-testid="ls-msg" aria-live="polite">{msg || t('lanternShadow.help', { n: sel + 1, total: lantern.plates })}</p>
@@ -355,7 +278,7 @@
   .name { flex: 1; min-width: 0; font-size: calc(var(--fs, 16px) + 1px); overflow-wrap: anywhere; }
   .chip { min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--border); background: var(--chip); color: var(--chip-ink); font-weight: 800; }
   .wall-wrap { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
-  .wall { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 16px; }
+  .wall { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); user-select: none; border-radius: 16px; }
   .pool { fill: var(--lshadow-glow, var(--accent)); opacity: 0.08; }
   .ghostfig circle { fill: none; stroke: var(--lshadow-ghost, var(--text-muted)); stroke-width: 5; stroke-dasharray: 6 8; opacity: 0.8; }
   .ls-spot { fill: var(--lshadow-spot, var(--accent)); opacity: 0.82; transition: opacity 0.15s; }
@@ -363,21 +286,10 @@
   .ls-spot.blink { animation: blink 0.8s ease-in-out infinite; }
   .done .ls-spot { opacity: 1; filter: drop-shadow(0 0 12px var(--lshadow-glow, var(--accent))); }
   @keyframes blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-  .ls-controls { display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .turn { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--border); background: var(--chip); color: var(--chip-ink); font-size: 24px; font-weight: 800; }
-  .dial { width: 132px; height: 132px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .ls-wheels { display: flex; align-items: flex-start; justify-content: center; gap: 8px; padding: 0 70px; box-sizing: border-box; }
   .ls-ring { fill: none; stroke: var(--lshadow-plate, var(--text-muted)); stroke-width: 26; opacity: 0.55; }
-  .plate.sel .ls-ring { stroke: var(--lshadow-plate-on, var(--accent)); opacity: 0.95; }
-  .plate.locked .ls-ring { stroke-dasharray: 10 8; }
-  .plate.blink .ls-ring { animation: blink 0.8s ease-in-out infinite; }
-  .hole { fill: var(--lshadow-spot, var(--accent)); }
   .body { fill: var(--lshadow-wood, var(--surface-2)); }
-  .flame { fill: var(--lshadow-glow, var(--accent)); filter: drop-shadow(0 0 10px var(--lshadow-glow, var(--accent))); }
   .dial.dark .ls-ring { opacity: 0.3; }
-  .plates { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-  .plate-chip { min-height: 40px; padding: 0 12px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--border); background: var(--hud); color: var(--text); font-weight: 700; }
-  .plate-chip.on { background: var(--accent); color: var(--accent-ink); }
-  .plate-chip.blink { animation: blink 0.8s ease-in-out infinite; }
   .msg { margin: 0; min-height: 1.4em; text-align: center; font-size: var(--fs-sm, 13px); color: var(--lshadow-ink-muted, var(--text-muted)); }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
@@ -391,5 +303,5 @@
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .wick .wickdot, .ls-spot.blink, .plate.blink .ls-ring, .plate-chip.blink { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .wick .wickdot, .ls-spot.blink { animation: none; } }
 </style>

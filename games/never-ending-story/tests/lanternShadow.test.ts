@@ -68,7 +68,7 @@ test('lab theme: valid, every figure, copy in th and en, keys match', () => {
   const howtoTh = th['lanternShadow.howto'].split('\n');
   const howtoEn = en['lanternShadow.howto'].split('\n');
   ok(howtoTh.length === 2 && howtoTh.length === howtoEn.length, 'howto lines');
-  ok(howtoTh[0] === 'แตะเลือกแผ่น แล้วลากเพื่อหมุน' && howtoTh[1] === 'หมุนจนเงาบนผนังเป็นรูป', 'howto is the short Thai pair');
+  ok(howtoTh[0] === 'ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น' && howtoTh[1] === 'หมุนจนเงาบนผนังเป็นรูป', 'howto is the short Thai pair');
   ok(!howtoTh.some((s) => /[123] ดาว|คำใบ้|ไม่มีแพ้/.test(s)), 'howto has no star, hint or no-lose line');
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(themeErrors('x', { ...lab, rules: { ...lab.rules, easy: { ...lab.rules.easy, plates: 1 } } }, FIGURES).some((m) => m.includes('d8')), 'one plate cannot carry 8');

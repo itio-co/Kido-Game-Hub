@@ -1,7 +1,7 @@
 {
   "lanternShadow.again": "เล่นอีกครั้ง",
   "lanternShadow.close": "ปิด",
-  "lanternShadow.dial": "โคมและแผ่นฉลุ แตะวงแผ่นเพื่อเลือก ลากวนเพื่อหมุน ปุ่มลูกศรซ้ายขวาหมุน ขึ้นลงเปลี่ยนแผ่น",
+  "lanternShadow.dial": "วงล้อแผ่นฉลุ ปัดขึ้นลงหรือแตะครึ่งบนครึ่งล่างเพื่อหมุนทีละช่อง ลูกศรขึ้นลงหมุนได้",
   "lanternShadow.diff.easy": "ง่าย",
   "lanternShadow.diff.hard": "ยาก",
   "lanternShadow.diff.normal": "ปกติ",
@@ -24,9 +24,9 @@
   "lanternShadow.group.digit": "ตัวเลข",
   "lanternShadow.group.event": "ของอีเวนต์",
   "lanternShadow.group.picture": "รูปภาพ",
-  "lanternShadow.help": "กำลังหมุนแผ่นที่ {n}/{total} ลากวนรอบโคมหรือกดปุ่มหมุน",
+  "lanternShadow.help": "กำลังหมุนแผ่นที่ {n}/{total} ปัดวงล้อขึ้นลงหรือแตะครึ่งบนครึ่งล่าง",
   "lanternShadow.hintLeft": "คำใบ้ ({n})",
-  "lanternShadow.howto": "แตะเลือกแผ่น แล้วลากเพื่อหมุน\nหมุนจนเงาบนผนังเป็นรูป",
+  "lanternShadow.howto": "ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น\nหมุนจนเงาบนผนังเป็นรูป",
   "lanternShadow.labMeta": "ผลล่าสุด: {theme} · {puzzle} · {won} · {diff} · {stars} ดาว",
   "lanternShadow.later": "ไว้ทีหลัง",
   "lanternShadow.lockedTag": "ล็อกแล้ว",
@@ -51,5 +51,6 @@
   "lanternShadow.title": "เงาโคม",
   "lanternShadow.turnLeft": "หมุนทวนเข็ม",
   "lanternShadow.turnRight": "หมุนตามเข็ม",
-  "lanternShadow.wall": "ผนังเงา ลากวนรอบกลางผนังเพื่อหมุนแผ่นที่เลือก"
+  "lanternShadow.wall": "ผนังเงา จุดแสงของแผ่นฉลุ",
+  "lanternShadow.wheelValue": "แผ่น {n} ช่องที่ {pos} จาก {total}"
 }
