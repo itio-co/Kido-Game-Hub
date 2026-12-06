@@ -1,7 +1,7 @@
 {
   "lanternShadow.again": "Play again",
   "lanternShadow.close": "Close",
-  "lanternShadow.dial": "Lantern and plates. Tap a ring to pick it, drag round to turn it; Left/Right turn, Up/Down change plate",
+  "lanternShadow.dial": "Stencil-plate wheels. Swipe up or down, or tap the top or bottom half, to roll one click; Up and Down arrows also turn",
   "lanternShadow.diff.easy": "Easy",
   "lanternShadow.diff.hard": "Hard",
   "lanternShadow.diff.normal": "Normal",
@@ -24,9 +24,9 @@
   "lanternShadow.group.digit": "Digits",
   "lanternShadow.group.event": "Event",
   "lanternShadow.group.picture": "Pictures",
-  "lanternShadow.help": "Turning plate {n}/{total}. Drag round the lantern or use the turn buttons",
+  "lanternShadow.help": "Turning plate {n}/{total}. Swipe the wheel up or down, or tap the top or bottom half",
   "lanternShadow.hintLeft": "Hint ({n})",
-  "lanternShadow.howto": "Tap a plate to select it, then drag to turn it.\nTurn until the shadow on the wall makes a shape.",
+  "lanternShadow.howto": "Swipe a wheel up or down to turn a plate.\nTurn until the shadow on the wall makes a shape.",
   "lanternShadow.labMeta": "Last: {theme} · {puzzle} · {won} · {diff} · {stars} stars",
   "lanternShadow.later": "Later",
   "lanternShadow.lockedTag": "locked",
@@ -51,5 +51,6 @@
   "lanternShadow.title": "Lantern Shadow (lab)",
   "lanternShadow.turnLeft": "Turn anticlockwise",
   "lanternShadow.turnRight": "Turn clockwise",
-  "lanternShadow.wall": "Shadow wall. Drag round the middle to turn the picked plate"
+  "lanternShadow.wall": "Shadow wall. Light spots from the stencil plates",
+  "lanternShadow.wheelValue": "Plate {n}, click {pos} of {total}"
 }

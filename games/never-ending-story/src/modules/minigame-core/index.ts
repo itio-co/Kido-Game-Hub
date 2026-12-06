@@ -26,6 +26,22 @@ export { default as MinigameHost } from './MinigameHost.svelte';
 export { default as GameStatusBar } from './GameStatusBar.svelte';
 export { default as GamePlayHeader } from './GamePlayHeader.svelte';
 export { default as MinigameSettingsSheet } from './MinigameSettingsSheet.svelte';
+export { default as LockWheel } from './LockWheel.svelte';
+export {
+  DEFAULT_DETENT_PX,
+  DEFAULT_FRICTION,
+  DEFAULT_MAX_COAST,
+  wrapIndex,
+  wrapPosition,
+  nearestIndex,
+  indexToValue,
+  stepIndex,
+  dragPosition,
+  snapIndex,
+  settleFromFlick,
+  shortestDelta,
+  type SettleOpts,
+} from './lockWheel';
 export { default as CompatibilityGate } from './CompatibilityGate.svelte';
 export { HOST_KEY, COMPAT_KEY, STATUS_BAR_KEY, MINIGAME_SETTINGS_KEY, type MinigameHostApi, type CompatStatus, type StatusBarApi, type PlayMeta, type MetroControl, type MinigameSettingsApi } from './host';
 export { runNextRound, SPLASH_MIN_MS, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
