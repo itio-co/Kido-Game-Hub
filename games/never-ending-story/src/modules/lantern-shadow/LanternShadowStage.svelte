@@ -331,7 +331,8 @@
     color: var(--lshadow-ink, var(--text));
     overflow: hidden;
   }
-  .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
+  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
   .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

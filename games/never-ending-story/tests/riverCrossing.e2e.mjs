@@ -60,6 +60,19 @@ async function run(name, width, height, mobile) {
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
   };
+  /** The «แม่น้ำ» label sits top-left of the river band; the boat (either bank) never covers it. */
+  const riverLabel = async (label) => {
+    const r = await page.evaluate(() => {
+      const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      const lab = document.querySelector('[data-testid="rc-river-name"]');
+      const band = document.querySelector('[data-testid="rc-river"]');
+      return lab ? { text: lab.textContent.trim(), lab: box(lab), band: box(band), boat: box(document.querySelector('[data-testid="rc-boat"]')) } : null;
+    });
+    assert.ok(r && r.text === 'แม่น้ำ', `${name} ${label}: river label missing ${JSON.stringify(r)}`);
+    const { lab, band, boat } = r;
+    assert.ok(lab.l >= band.l && lab.t >= band.t && lab.r <= band.r && lab.b <= band.b, `${name} ${label}: label outside the river band`);
+    assert.ok(!(lab.l < boat.r && lab.r > boat.l && lab.t < boat.b && lab.b > boat.t), `${name} ${label}: boat covers the river label ${JSON.stringify(r)}`);
+  };
   const stage = page.locator('[data-testid="rc-stage"]');
   const trips = async () => Number(await stage.getAttribute('data-trips'));
   const item = (id) => page.locator(`[data-testid="rc-item"][data-item="${id}"]`);
@@ -110,6 +123,7 @@ async function run(name, width, height, mobile) {
   assert.match(await page.locator('[data-testid="rc-status"]').innerText(), /ขนแล้ว 0\/4[\s\S]*บนเรือ 0\/2[\s\S]*รอบ 0/);
   await noOverflow('play');
   await shot('play-start');
+  await riverLabel('play-start (boat on this bank)');
 
   // Overload: three on a boat for two will not leave, and costs no trip
   for (const id of ['basket', 'pot', 'box']) await item(id).click();
@@ -123,6 +137,7 @@ async function run(name, width, height, mobile) {
   await sail();
   assert.equal(await stage.getAttribute('data-side'), 'far');
   assert.equal(await page.locator('[data-testid="rc-item"][data-where="far"]').count(), 2, 'cargo landed');
+  await riverLabel('boat on the far bank');
   await shot('crossed');
   await sail(); // row back empty
   await item('box').click();
@@ -195,6 +210,7 @@ async function run(name, width, height, mobile) {
   assert.equal(await trips(), 0, 'no trip when over weight');
   assert.match(await page.locator('[data-testid="rc-msg"]').innerText(), /น้ำหนักได้แค่ 4/);
   await noOverflow('weight-overload');
+  await riverLabel('level 3');
   await shot('weight-overload');
   if (name === '412x915') {
     mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });

@@ -63,6 +63,7 @@ test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; 
   ok(th['riverCrossing.howtoLimit'].includes('{cap}') && th['riverCrossing.howtoLimitWeight'].includes('{wcap}') && th['riverCrossing.howtoLimitWeight'].includes('น้ำหนัก'), 'howto limit line says weight on later levels');
   ok(en['riverCrossing.howtoLimitWeight'].includes('{wcap}') && en['riverCrossing.howtoLimitWeight'].includes('weight'), 'howto limit line (en)');
   ok(!th['riverCrossing.rule'] && !en['riverCrossing.rule'] && !th['riverCrossing.ruleWeight'], 'rule keys dropped (nothing references them)');
+  ok(th['riverCrossing.theme.lab.river'] === 'แม่น้ำ' && en['riverCrossing.theme.lab.river'] === 'River', 'river label copy');
   ok(!!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');
 });
 

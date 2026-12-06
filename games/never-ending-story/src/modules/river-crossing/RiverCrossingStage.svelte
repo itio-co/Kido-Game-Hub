@@ -25,6 +25,7 @@
   const lid = $derived(levelId || theme.levels[0]);
   const level = $derived(levelById(lid));
   const levelNo = $derived(theme.levels.indexOf(lid) + 1);
+  const riverName = $derived(spoken('river'));
   const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
   // line 1 says what limits the boat: items only on early levels, items and weight on later ones
   const limitText = $derived(level.weightCap != null ? t('riverCrossing.howtoLimitWeight', { cap: level.capacity, wcap: level.weightCap }) : t('riverCrossing.howtoLimit', { cap: level.capacity }));
@@ -205,7 +206,8 @@
           {/each}
         </div>
       </section>
-      <div class="river">
+      <div class="river" data-testid="rc-river">
+        {#if riverName}<small class="river-name" data-testid="rc-river-name">{riverName}</small>{/if}
         <div class="boat" class:at-far={s.side === 'far'} class:over class:wobble data-testid="rc-boat" data-load={s.boat.length} data-weight={boatW}>
           <div class="slots">
             {#each s.boat as id (id)}
@@ -266,7 +268,8 @@
     color: var(--river-ink, var(--text));
     overflow: hidden;
   }
-  .card { margin: auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
+  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
   .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
@@ -288,6 +291,8 @@
   .bank.near { background: var(--river-bank, var(--surface-2)); justify-content: flex-end; }
   .bank.here { box-shadow: inset 0 0 0 3px var(--river-boat, var(--accent)); }
   .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
+  /* same look as the bank labels; top-left of the band, where the centred boat never reaches */
+  .river-name { position: absolute; top: 6px; left: 8px; font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); pointer-events: none; }
   .items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
   .item { position: relative; display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
   .rc-weight { display: inline-block; min-width: 16px; padding: 0 5px; margin-top: 1px; border-radius: var(--radius-pill, 999px); background: var(--chip, var(--surface-2)); color: var(--chip-ink, var(--text)); border: 1px solid var(--border); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 16px; }
