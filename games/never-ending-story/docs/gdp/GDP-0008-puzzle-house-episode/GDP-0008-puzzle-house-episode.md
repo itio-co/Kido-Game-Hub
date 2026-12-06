@@ -2,7 +2,7 @@
 id: GDP-0008
 title: บ้านปริศนาของปู่ — ตอนเดินผ่านห้องให้ทันเวลา
 title_en: Grandpa's Puzzle House
-type: event
+type: episode
 status: proposed
 superseded_by:
 modules: [event-core, minigame-core, rhythm, blinking-bulb, puzzle-house]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (story nes-090-gdp-0008-episode)
 created: 2026-12-05T15:51:00+07:00
-seed_rev: 6
+seed_rev: 7
 uses: [GDP-0007, GDP-0011, GDP-0009]
 used_by: []
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/95
