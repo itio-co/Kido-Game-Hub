@@ -405,7 +405,7 @@ assert.deepEqual(await gam.eraseStatements(envBare.DB, 'x', { role: 'god', via: 
     .replace(/CREATE UNIQUE INDEX IF NOT EXISTS player_achievements_exclusive\n[^\n]*\n/, '');
   assert.ok(!sql.includes('achievement_defs') && !sql.includes('exclusive'), 'schema cut to pre-020');
   pre.exec(sql);
-  const envPre = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(pre), GOD_ADMIN_PASSWORD: 'test-only-not-a-secret' };
+  const envPre = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(pre), GOD_ADMIN_PASSWORD: 'test-only-not-a-secret' };
   const callPre = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), envPre);
   const rp = await callPre('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: 'gam-test-pre020-0001', nickname: 'pre' }) });
   const tp = (await rp.json()).token;
