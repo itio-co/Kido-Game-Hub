@@ -484,28 +484,44 @@ export async function eraseStatements(db: GamDb, pid: string, actor: Actor, now 
 }
 
 /**
- * LINE merge: move every gamification row from source to primary (origin_player_id stays the earner), rebuild the
- * primary's wallet from its ledger, and leave a 'merge' audit row linked to player_merges. Run after player_merges exists.
+ * Merge: the statements that move every gamification row from source to primary (origin_player_id stays the earner),
+ * rebuild the primary's wallet from its ledger and its counters from counter_deltas, and leave a 'merge' audit row linked
+ * to player_merges. Empty before 015a. The player_merges row (source -> primary) must exist before the batch runs
+ * (the append-only triggers check it). `actor`/`reason` default to the server and the LINE merge text (1.2.0: admin merge).
  */
-export async function mergeGamification(db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now()): Promise<void> {
-  if (!(await gamReady(db))) return;
+export async function mergeGamificationStatements(
+  db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now(),
+  actor: Actor = { role: 'server', via: 'server', playerId: null }, reason = `LINE merge of ${sourceId.slice(0, 8)}`,
+): Promise<Stmt[]> {
+  if (!(await gamReady(db))) return [];
   const before = (await db.prepare('SELECT player_id, currency, balance FROM player_wallet WHERE player_id IN (?,?)').bind(primaryId, sourceId).all()).results;
   const moved: Record<string, number> = {};
   for (const t of OWNED) {
     const r = await db.prepare(`SELECT count(*) AS n FROM ${t} WHERE player_id=?`).bind(sourceId).first<{ n: number }>();
     moved[t] = Number(r?.n ?? 0);
   }
-  const stmts: Stmt[] = [auditInsert(db, { role: 'server', via: 'server', playerId: null }, 'merge', primaryId, `LINE merge of ${sourceId.slice(0, 8)}`, { wallets: before }, { moved, sourceId }, now, mergeId)];
+  const stmts: Stmt[] = [auditInsert(db, actor, 'merge', primaryId, reason, { wallets: before }, { moved, sourceId }, now, mergeId)];
   for (const t of OWNED) stmts.push(db.prepare(`UPDATE ${t} SET player_id=? WHERE player_id=?`).bind(primaryId, sourceId));
   stmts.push(db.prepare('DELETE FROM player_wallet WHERE player_id IN (?,?)').bind(sourceId, primaryId));
-  stmts.push(db.prepare('DELETE FROM player_counters WHERE player_id=?').bind(sourceId));
+  stmts.push(db.prepare('DELETE FROM player_counters WHERE player_id IN (?,?)').bind(sourceId, primaryId));
   // A metric is derived from the player's own play (the streak record is merged elsewhere): the source's values are dropped, the primary's kept.
   if (await hasMetricsTable(db)) stmts.push(db.prepare('DELETE FROM player_metrics WHERE player_id=?').bind(sourceId));
   stmts.push(db.prepare(
     `INSERT INTO player_wallet (player_id, currency, balance, last_ledger_id, updated_at)
      SELECT ?, currency, SUM(delta), MAX(id), ? FROM coin_ledger WHERE player_id=? GROUP BY currency`,
   ).bind(primaryId, now, primaryId));
-  await db.batch(stmts);
+  // 1.2.0: counters are rebuilt from the (moved) deltas instead of dropped.
+  stmts.push(db.prepare(
+    `INSERT INTO player_counters (player_id, counter, value, last_delta_id, updated_at)
+     SELECT ?, counter, SUM(delta), MAX(id), ? FROM counter_deltas WHERE player_id=? GROUP BY counter`,
+  ).bind(primaryId, now, primaryId));
+  return stmts;
+}
+
+/** Same statements, run as their own batch (the LINE merge: a failure there is logged by the caller and never blocks the merge). */
+export async function mergeGamification(db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now()): Promise<void> {
+  const stmts = await mergeGamificationStatements(db, primaryId, sourceId, mergeId, now);
+  if (stmts.length) await db.batch(stmts);
 }
 
 /** Does any evidence point at this run? Then it must be voided, not deleted (the FK would refuse). */

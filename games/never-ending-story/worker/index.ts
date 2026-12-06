@@ -422,8 +422,15 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (bad) return err(400, bad);
     const auth = bearer(req);
     let verified = 0;
+    // A device still holding a merged (tombstoned) player's id keeps playing: its token already resolves to the primary,
+    // so a verified run for the old id is stored under the primary (admin merge, 0.10.0).
+    let pid = run.playerId;
     if (auth) {
-      if (!(await tokenOk(env, run.playerId, auth))) return err(401, 'unauthorized');
+      if (!(await tokenOk(env, pid, auth))) {
+        const to = await mergedInto(env, pid);
+        if (!to || !(await tokenOk(env, to, auth))) return err(401, 'unauthorized');
+        pid = to;
+      }
       verified = 1;
     }
     const nick = cleanNick(run.nickname);
@@ -438,17 +445,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       `INSERT INTO players (playerId,nickname,token_hash,created_at,last_seen) VALUES (?,?,NULL,?,?)
        ON CONFLICT(playerId) DO UPDATE SET last_seen=CASE WHEN ?=1 THEN excluded.last_seen ELSE players.last_seen END,
          nickname=CASE WHEN players.nickname='' THEN excluded.nickname ELSE players.nickname END`,
-    ).bind(run.playerId, nick, now, now, verified).run();
+    ).bind(pid, nick, now, now, verified).run();
     // Idempotent by sessionId; a later verified submit upgrades an earlier unverified copy.
     const res = await env.DB.prepare(
       `INSERT INTO runs (sessionId,playerId,nickname,game,difficulty,seed,score,timeMs,version,ruleset,ts,challenger_session,integrity_ok,verified,created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)
        ON CONFLICT(sessionId) DO UPDATE SET verified=1 WHERE excluded.verified=1 AND runs.playerId=excluded.playerId`,
-    ).bind(run.sessionId, run.playerId, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
+    ).bind(run.sessionId, pid, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
       run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
-    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, run.playerId, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
+    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }
 

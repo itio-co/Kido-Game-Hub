@@ -25,6 +25,7 @@ export const POLICY_ACTIONS = [
   'users:rename',
   'users:delete',
   'users:set_role',
+  'users:merge',
   'audit:read',
   'accounts:manage',
   'rbac:manage',
@@ -55,7 +56,7 @@ export type PolicyAction = (typeof POLICY_ACTIONS)[number];
 export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'pet', actions: ['god_pet:use', 'lab:view'] },
   { id: 'admin', actions: ['admin:access', 'inspect:use', 'dashboard:read'] },
-  { id: 'users', actions: ['users:read', 'users:rename', 'users:delete', 'users:set_role'] },
+  { id: 'users', actions: ['users:read', 'users:rename', 'users:delete', 'users:set_role', 'users:merge'] },
   { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:read_accepted', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
   { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
@@ -70,7 +71,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'lab:view', ...FEATURE_ACTIONS].includes(a),
 );
 
 /**
