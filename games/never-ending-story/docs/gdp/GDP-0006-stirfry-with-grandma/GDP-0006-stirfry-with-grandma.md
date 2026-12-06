@@ -2,7 +2,7 @@
 id: GDP-0006
 title: ผัดกับย่า — ด่านเนื้อเรื่องบนจังหวะเดิม
 title_en: Stir-Fry with Grandma
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, stirfry, rhythm]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version: 0.9.0
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T15:17:00+07:00
-seed_rev: 4
+seed_rev: 5
 uses: []
 used_by: [GDP-0010]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/93
