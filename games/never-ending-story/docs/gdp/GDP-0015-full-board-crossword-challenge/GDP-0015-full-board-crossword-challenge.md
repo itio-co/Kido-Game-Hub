@@ -2,7 +2,7 @@
 id: GDP-0015
 title: ครอสเวิร์ดกระดานเต็ม — Crossword Duel
 title_en: Crossword Duel
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [crossword-challenge]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (revision: ENABLE DAWG binary snapshot)
 created: 2026-12-05T18:45:00+07:00
-seed_rev: 11
+seed_rev: 12
 uses: []
 used_by: []
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/102
