@@ -141,6 +141,7 @@
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const settingsOwner = $derived(section === 'settings' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
   const navGroups = $derived(NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => navSections.includes(s)) })).filter((g) => g.items.length));
@@ -590,14 +591,14 @@
         <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'stars'}
         {#if genericSettings}
-          <SettingsAdmin request={god} group="stars" title={t('stars.title')} intro={t('stars.intro')} note={t('stars.appliesNew')} canWrite={can('minigame:configure') && can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+          <SettingsAdmin request={god} group="stars" title={t('stars.title')} intro={t('stars.intro')} canWrite={can('minigame:configure') && can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
         {:else}
           <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
         {/if}
       {:else if section === 'rules'}
         <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'settings'}
-        <SettingsAdmin request={god} canWrite={can('settings:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+        <SettingsAdmin request={god} canWrite={can('settings:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={settingsOwner} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

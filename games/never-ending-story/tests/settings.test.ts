@@ -2,7 +2,7 @@
 // cross-field validation, tier view of rule sets (build / parse / order), the star-rules consumer (star settings mirror the rule
 // set and keep rules:stars:<game> storage), the Connecting Star example (defaults unchanged), form draft round trip and the
 // "new module needs no change" convention (every settings.ts registers through the module API).
-import { registerSettings, resolveSettings, setSettingOverrides, settingsDef, listSettings, validateValues, wireSchema, isStored, storedScopes } from '../src/modules/settings/registry.ts';
+import { registerSettings, resolveSettings, setSettingOverrides, settingsDef, listSettings, listOwners, listSettingsFor, ownerOf, SHARED_OWNER, validateValues, wireSchema, isStored, storedScopes } from '../src/modules/settings/registry.ts';
 import { fieldErrors, wireSchemaErrors, type Problem } from '../src/modules/settings/schema.ts';
 import { buildTiers, parseTiers, tierErrors, type TierValue } from '../src/modules/settings/tiers.ts';
 import { toDraft, fromDraft, draftProblems, problemText, type TierDraft } from '../src/modules/settings/form.ts';
@@ -181,6 +181,20 @@ test('server check: unknown fields, missing values, tier shape', () => {
   ok(checkValues(w, { ...good, grade: { rules: [{ when: { any: [] }, then: 'gold' }], otherwise: 'bronze' } }).some((p) => p.code === 'tierShape' || p.code === 'rules'), 'tier shape');
   ok(wireSchemaErrors({ fields: [{ id: 'x', type: 'text', pattern: 'a'.repeat(101) }] }).length === 1, 'long pattern refused');
   ok(wireSchemaErrors({ fields: [{ id: 'x', type: 'colour' }] }).length === 1, 'unknown type refused');
+});
+
+test('owners group by owner (default id) so a new game needs no settings-module edit; hints live under shared', () => {
+  ok(ownerOf(settingsDef('stars', 'hints')!) === SHARED_OWNER, 'hints owner is shared');
+  ok(ownerOf(settingsDef('stars', 'river-crossing')!) === 'river-crossing', 'star rule owner is the game');
+  ok(ownerOf(settingsDef('lab', 'connecting-star')!) === 'connecting-star', 'lab settings owner is the game id');
+  const owners = listOwners();
+  ok(owners.includes('connecting-star') && owners.includes('river-crossing') && owners.includes(SHARED_OWNER), `owners ${owners}`);
+  ok(owners.at(-1) === SHARED_OWNER, 'shared is last on the directory');
+  const cs = listSettingsFor('connecting-star').map((d) => `${d.ns}:${d.id}`);
+  ok(cs.includes('lab:connecting-star') && cs.includes('stars:connecting-star'), `connecting-star has general + stars (${cs})`);
+  const shared = listSettingsFor(SHARED_OWNER).map((d) => `${d.ns}:${d.id}`);
+  ok(shared.includes('stars:hints') && shared.length === 1, `shared is just hints (${shared})`);
+  ok(!listSettingsFor('connecting-star').some((d) => ownerOf(d) !== 'connecting-star'), 'listSettingsFor is exact');
 });
 
 test('convention: every module settings.ts registers through the settings API and has a GDD line', () => {

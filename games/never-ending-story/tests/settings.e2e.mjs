@@ -1,12 +1,13 @@
 // God settings (module settings) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
-// the Star rules page is the generic settings form when feature:settings-admin is on (same screen as before: scope picker,
-// 3-star / 2-star columns, example, "3-star must be stricter" line, reset, save); a save writes the rule set the game then
-// follows (5 trips = 3 stars), reset goes back; the Game settings page shows the non-star example (Connecting Star: max hint
-// steps + starting difficulty) and the game follows it; without the flag the old Star rules panel and no Game settings page.
+// main entry is the God-only gear on the game (lab header, close rightmost) and on the practice-list card; the per-game
+// sheet lists that game's settings together (general + star rules). #/settings is a thin index. Star rules lists shared
+// first then per-game links, still the generic form. A river save writes the rule set the game then follows (5 trips = 3
+// stars). Connecting Star follows its lab settings. Hard mode: after «ตรวจ», wrong lines flash red, no outline. Without
+// the flag: old Star rules panel, no Game settings page, no in-game gear.
 // Not in `npm test` (needs a browser and a static or Vite server). Example:
 //   BASE=http://127.0.0.1:4431/ SHOTS=/workspace/nes-settings-module/after node tests/settings.e2e.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -19,6 +20,7 @@ const VIEWPORTS = [
   { name: '412x915', width: 412, height: 915, mobile: true },
   { name: 'desktop-1280x800', width: 1280, height: 800, mobile: false },
 ];
+const PUZZLES = JSON.parse(readFileSync(new URL('../src/modules/connecting-star/constellations.json', import.meta.url), 'utf8'));
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const seed = JSON.stringify({
   version: 1,
@@ -72,7 +74,7 @@ function store(actions) {
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-async function newCtx(vp, st) {
+async function newCtx(vp, st, seedStr = seed) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2, hasTouch: vp.mobile, isMobile: vp.mobile, serviceWorkers: 'block', locale: 'th-TH' });
   await ctx.route('**/api/**', st.handler);
   await ctx.addInitScript((s) => {
@@ -80,7 +82,7 @@ async function newCtx(vp, st) {
     localStorage.setItem('nesg.player.v1', s);
     localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.92, y: 0.5 }));
     sessionStorage.setItem('seeded', '1');
-  }, seed);
+  }, seedStr);
   return ctx;
 }
 const noOverflow = async (page, label) => {
@@ -117,6 +119,16 @@ async function openApp(page) {
   await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(500);
 }
+const ownerBtn = (page, id) => page.locator(`[data-testid="stg-owner"][data-owner="${id}"]`);
+async function labCloseRightmost(page, label) {
+  const head = await page.locator('[data-testid="lab-header"]').evaluate((el) => {
+    const acts = el.querySelector('.labh-actions');
+    const kids = [...(acts ? acts.children : el.children)].map((c) => ({ testid: c.getAttribute('data-testid'), right: c.getBoundingClientRect().right }));
+    return kids;
+  });
+  assert.equal(head.at(-1).testid, 'lab-close', `${label}: close is the last action`);
+  assert.ok(head.at(-1).right >= Math.max(...head.map((h) => h.right)) - 0.5, `${label}: close is rightmost ${JSON.stringify(head)}`);
+}
 
 for (const vp of VIEWPORTS) {
   const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(200); await page.screenshot({ path: join(SHOTS, `${vp.name}-${name}.png`) }); } };
@@ -126,17 +138,22 @@ for (const vp of VIEWPORTS) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  // ---- Star rules page = the generic settings page, group stars
+  // ---- Star rules page: shared first, then per-game links; generic form inside the game sheet
   await openSection(page, vp, 'stars');
   await page.locator('[data-testid="god-settings"][data-group="stars"]').waitFor({ timeout: 10000 });
   assert.equal(await page.locator('[data-testid="god-star-rules"]').count(), 0, `${vp.name}: old panel not shown with the flag`);
+  const starOwners = await page.locator('[data-testid="stg-owner"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-owner')));
+  assert.equal(starOwners[0], 'shared', `${vp.name}: shared/common is first on Star rules (${starOwners})`);
+  for (const g of ['connecting-star', 'lantern-shadow', 'river-crossing']) assert.ok(starOwners.includes(g), `${vp.name}: ${g} listed (${starOwners})`);
+  await noOverflow(page, `${vp.name} star index`);
+  await shot(page, '1-star-rules-index');
+  await ownerBtn(page, 'river-crossing').click();
+  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"]').waitFor();
   const keys = await page.locator('[data-testid="stg-def"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
-  for (const g of ['hints', 'connecting-star', 'lantern-shadow', 'river-crossing']) assert.ok(keys.includes(`stars:${g}`), `${vp.name}: ${g} listed (${keys})`);
-  assert.ok(!keys.some((k) => !k.startsWith('stars:')), `${vp.name}: only star settings on the Star rules page`);
+  assert.ok(keys.includes('stars:river-crossing'), `${vp.name}: river star rule on its sheet (${keys})`);
   const riverLines = await card(page, 'stars:river-crossing').locator('[data-testid="stg-current"] li').allInnerTexts();
   assert.match(riverLines.join('|'), /ไม่เกิน 3 เที่ยว = 3 ดาว\|.*ไม่เกิน 4 เที่ยว = 2 ดาว\|นอกนั้น = 1 ดาว/);
-  await noOverflow(page, `${vp.name} star list`);
-  await shot(page, '1-star-rules-generic');
+  await shot(page, '1b-river-sheet');
 
   // ---- edit River Crossing through the generic form: scope picker, two tier columns, live check, nothing sent while invalid
   await card(page, 'stars:river-crossing').locator('[data-testid="stg-edit"]').click();
@@ -173,7 +190,6 @@ for (const vp of VIEWPORTS) {
   assert.deepEqual(st.rules['stars:river-crossing'], { rules: [{ when: { all: [{ metric: 'trips', op: '<=', value: 5 }] }, then: 3 }, { when: { all: [{ metric: 'trips', op: '<=', value: 7 }] }, then: 2 }], otherwise: 1 }, 'same rule set the star panel wrote');
   assert.equal(st.log[0].body.schema.fields[0].ruleSet, 'stars:river-crossing');
   assert.equal(await card(page, 'stars:river-crossing').getAttribute('data-changed'), 'true');
-  assert.equal(await card(page, 'stars:hints').getAttribute('data-changed'), 'false', `${vp.name}: other games untouched`);
   assert.equal(await page.locator('[data-testid="stg-audit-row"]').count(), 1);
   await shot(page, '4-star-rules-changed');
 
@@ -196,6 +212,8 @@ for (const vp of VIEWPORTS) {
   };
   await playRiver(3, 'custom rule: 5 trips = 3 stars');
   await openSection(page, vp, 'stars');
+  await ownerBtn(page, 'river-crossing').click();
+  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"]').waitFor();
   await card(page, 'stars:river-crossing').locator('[data-testid="stg-edit"]').click();
   await page.locator('[data-testid="stg-reset"]').click();
   await page.locator('[data-testid="stg-sheet"]').waitFor({ state: 'detached' });
@@ -204,13 +222,20 @@ for (const vp of VIEWPORTS) {
   assert.equal(await card(page, 'stars:river-crossing').getAttribute('data-changed'), 'false');
   await playRiver(1, 'default again: 5 trips = 1 star');
 
-  // ---- Game settings page: the non-star example (Connecting Star): number + enum, defaults = what the game did before
+  // ---- thin #/settings index, then that game's sheet (general + stars together)
   await openSection(page, vp, 'settings');
   await page.locator('[data-testid="god-settings"][data-group=""]').waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('[data-testid="stg-def"]').count(), 0, `${vp.name}: index is not a lumped list of schemas`);
+  const indexOwners = await page.locator('[data-testid="stg-owner"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-owner')));
+  assert.ok(indexOwners.includes('connecting-star') && indexOwners.includes('shared'), `${vp.name}: index owners ${indexOwners}`);
+  assert.equal(indexOwners.at(-1), 'shared', `${vp.name}: shared last on the directory`);
+  await shot(page, '5-settings-index');
+  await ownerBtn(page, 'connecting-star').click();
+  await page.locator('[data-testid="god-game-settings"][data-owner="connecting-star"]').waitFor();
   const lab = card(page, 'lab:connecting-star');
   assert.match(await lab.locator('[data-testid="stg-current"]').innerText(), /คำใบ้สูงสุด: 3[\s\S]*ระดับที่เลือกไว้ตอนเริ่ม: ง่าย/);
-  assert.ok(await card(page, 'stars:river-crossing').count() === 1, 'all groups listed on the Game settings page');
-  await shot(page, '5-game-settings');
+  assert.equal(await card(page, 'stars:connecting-star').count(), 1, `${vp.name}: star rules sit on the same game sheet`);
+  await shot(page, '5b-connecting-star-sheet');
   await lab.locator('[data-testid="stg-edit"]').click();
   await sheetChecks(page, vp);
   const hints = page.locator('[data-testid="stg-field"][data-field="maxHints"] [data-testid="stg-input"]');
@@ -229,16 +254,59 @@ for (const vp of VIEWPORTS) {
   assert.equal(await lab.getAttribute('data-changed'), 'true');
   await noOverflow(page, `${vp.name} game settings`);
 
-  // the game follows it: opens on hard, one hint step
+  // the game follows it: opens on hard, one hint step; God gear is in the lab header, close stays rightmost
   await openApp(page);
   await page.waitForTimeout(500); // GET /api/settings applied
   await page.evaluate(() => { window.location.hash = '#/play/connecting-star'; });
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="cs-stage"]').getAttribute('data-difficulty'), 'hard', `${vp.name}: starting difficulty from the setting`);
+  await labCloseRightmost(page, `${vp.name} connecting-star header`);
+  assert.equal(await page.locator('[data-testid="lab-settings"]').count(), 1, `${vp.name}: God settings gear on the game`);
+  await shot(page, '8-in-game-gear');
+  await page.locator('[data-testid="lab-settings"]').click();
+  await page.locator('[data-testid="god-game-settings"][data-owner="connecting-star"]').waitFor();
+  assert.equal(await card(page, 'lab:connecting-star').count(), 1);
+  assert.equal(await card(page, 'stars:connecting-star').count(), 1);
+  const ownerHead = await page.locator('[data-testid="god-game-settings"] .stg-shead').first().evaluate((el) => [...el.children].map((c) => ({ tag: c.tagName, testid: c.getAttribute('data-testid'), right: c.getBoundingClientRect().right })));
+  assert.equal(ownerHead.at(-1).testid, 'stg-owner-close', `${vp.name}: game-sheet close is last`);
+  await shot(page, '8b-in-game-sheet');
+  await page.locator('[data-testid="stg-owner-close"]').click();
+  await page.locator('[data-testid="god-game-settings"]').waitFor({ state: 'detached' });
   await page.locator('[data-testid="cs-accept"]').click();
   await page.locator('[data-testid="cs-stage"][data-phase="play"]').waitFor({ timeout: 8000 });
   assert.match(await page.locator('[data-testid="cs-hint"]').innerText(), /1/, `${vp.name}: one hint step`);
-  await shot(page, '8-connecting-star-follows');
+  assert.equal(await page.locator('[data-testid="cs-outline"]').count(), 0, `${vp.name}: hard has no dashed outline`);
+  await shot(page, '8c-connecting-star-follows');
+
+  // hard-mode wrong lines: a decoy stroke, «ตรวจ» marks it red, keeps the count message, does not reveal the outline
+  const P = PUZZLES.house;
+  const tap = async (i) => { const l = page.locator(`[data-star="${i}"] .dot`); await (vp.mobile ? l.tap() : l.click()); await page.waitForTimeout(120); };
+  await tap(1);
+  await tap(P.stars.length);
+  assert.ok((await page.locator('[data-testid="cs-line"]').count()) >= 1, `${vp.name}: drew a line onto a decoy`);
+  await page.locator('[data-testid="cs-check"]').click();
+  assert.match(await page.locator('[data-testid="cs-msg"]').innerText(), /เส้นเกิน|ยังขาด/);
+  assert.ok(await page.locator('[data-testid="cs-line"][data-wrong="1"]').count() >= 1, `${vp.name}: wrong line marked`);
+  assert.equal(await page.locator('[data-testid="cs-outline"]').count(), 0, `${vp.name}: check does not reveal the outline`);
+  await shot(page, '9-hard-wrong-lines');
+  await page.locator('[data-testid="cs-undo"]').click();
+  assert.equal(await page.locator('[data-testid="cs-line"][data-wrong="1"]').count(), 0, `${vp.name}: undo clears the red mark`);
+
+  // practice-list gear opens the same per-game sheet
+  const practiceSeed = (() => { const o = JSON.parse(seed); o.flow.nav.screen = 'practice'; o.flow.nav.practice = true; return JSON.stringify(o); })();
+  const pctx = await newCtx(vp, st, practiceSeed);
+  const ppage = await pctx.newPage();
+  ppage.on('pageerror', (e) => errors.push(String(e)));
+  await ppage.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await ppage.locator('[data-testid="practice-chips"]').waitFor({ timeout: 20000 });
+  if (await ppage.locator('[data-testid="practice-chip-lab"]').count()) await ppage.locator('[data-testid="practice-chip-lab"]').click();
+  const gear = ppage.locator('[data-game="connecting-star"] [data-testid="gcard-settings"]');
+  await gear.waitFor({ timeout: 10000 });
+  await shot(ppage, '10-practice-gear');
+  await gear.click();
+  await ppage.locator('[data-testid="god-game-settings"][data-owner="connecting-star"]').waitFor();
+  await pctx.close();
+
   assert.deepEqual(errors, [], `${vp.name}: page errors`);
   await ctx.close();
 
@@ -250,6 +318,10 @@ for (const vp of VIEWPORTS) {
   await nfPage.locator('[data-testid="god-star-rules"]').waitFor({ timeout: 10000 });
   assert.equal(await nfPage.locator('[data-testid="god-settings"]').count(), 0, `${vp.name}: flag off = old panel`);
   await openSection(nfPage, vp, 'settings', false);
+  await openApp(nfPage);
+  await nfPage.evaluate(() => { window.location.hash = '#/play/connecting-star'; });
+  await nfPage.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
+  assert.equal(await nfPage.locator('[data-testid="lab-settings"]').count(), 0, `${vp.name}: no in-game gear without the flag`);
   await nfCtx.close();
   const na = store(WRITE.filter((a) => a !== 'settings:configure'));
   const naCtx = await newCtx(vp, na);

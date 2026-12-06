@@ -44,5 +44,13 @@
   "cfg.err.invalid-settings": "The server did not accept these values",
   "cfg.err.forbidden": "You may not change these settings",
   "cfg.err.network": "No connection, try again",
-  "cfg.err.generic": "Something went wrong ({code})"
+  "cfg.err.generic": "Something went wrong ({code})",
+  "cfg.indexIntro": "Open settings from the game itself (the gear on the game screen). This page is only a directory.",
+  "cfg.shared": "Shared rules",
+  "cfg.gameTitle": "{name} settings",
+  "cfg.settings": "Game settings",
+  "cfg.count": "{n} items",
+  "cfg.group.lab": "General",
+  "cfg.group.stars": "Star rules",
+  "cfg.group.general": "General"
 }

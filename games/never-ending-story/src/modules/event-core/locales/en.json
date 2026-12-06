@@ -100,5 +100,6 @@
   "note.flipHint": "Tap the note to flip it over",
   "trip.body": "These items will be stored in the Items Storage in your room.",
   "trip.continue": "Put away",
-  "trip.title": "Items from this trip"
+  "trip.title": "Items from this trip",
+  "event.gameSettings": "Game settings"
 }

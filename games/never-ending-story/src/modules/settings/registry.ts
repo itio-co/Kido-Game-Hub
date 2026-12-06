@@ -16,6 +16,7 @@ let stored: Record<string, Values> = {};
 
 export const defsKey = (ns: string, id: string): string => `${ns}:${id}`;
 
+
 function rulesDefOf(f: Extract<Field, { type: 'rules' }>): RuleSetDef {
   const d = ruleSetDef(f.ruleSet);
   if (!d) throw new Error(`settings field "${f.id}": rule set "${f.ruleSet}" is not registered`);
@@ -89,6 +90,17 @@ export function registerSettings<V extends Values>(def: SettingsDef<V>) {
 
 export const settingsDef = (ns: string, id: string): AnyDef | undefined => defs.get(defsKey(ns, id));
 export const listSettings = (group?: string): AnyDef[] => [...defs.values()].filter((d) => group === undefined || d.group === group);
+
+/** Shared / common bucket for settings not owned by one game (e.g. the shared hint star rule). */
+export const SHARED_OWNER = 'shared';
+/** The game or module this schema belongs to. Defaults to `id`; `owner: 'shared'` stays shared. */
+export const ownerOf = (def: AnyDef): string => def.owner || def.id;
+export const listOwners = (): string[] => {
+  const ids = new Set(listSettings().map(ownerOf));
+  return [...ids].sort((a, b) => (a === SHARED_OWNER ? 1 : b === SHARED_OWNER ? -1 : a.localeCompare(b)));
+};
+export const listSettingsFor = (owner: string): AnyDef[] => listSettings().filter((d) => ownerOf(d) === owner);
+
 
 /** Replace every stored value set (GET /api/settings or the God page). Keys `ns:id[@scope]` -> values. Non-objects are dropped. */
 export function setSettingOverrides(map: Record<string, unknown> | null | undefined): void {

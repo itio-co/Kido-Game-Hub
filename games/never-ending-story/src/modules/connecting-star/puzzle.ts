@@ -219,6 +219,12 @@ export function checkLines(board: Board, lines: readonly string[], rule: Pick<Di
   return { status: 'solved', extra };
 }
 
+/** Player-drawn line keys that are not in the answer. Used after «ตรวจ» to mark wrong strokes without revealing the outline. */
+export function wrongLines(board: Board, lines: readonly string[]): string[] {
+  const answer = new Set(board.edges.map(([a, b]) => edgeKey(a, b)));
+  return lines.filter((k) => !answer.has(k));
+}
+
 export type Hint =
   /** Blink `star`: where to start, or the end star to go on from. `undo`: the stroke so far cannot be finished, go back to `star`. */
   | { step: 1; star: number; undo: boolean }

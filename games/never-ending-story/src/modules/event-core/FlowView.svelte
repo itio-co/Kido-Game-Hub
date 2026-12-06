@@ -27,7 +27,11 @@
   import NoteInspect from './NoteInspect.svelte';
   import Minigames from './Minigames.svelte';
 
-  let { session }: { session: FlowSession } = $props();
+  let { session, godSettings }: {
+    session: FlowSession;
+    /** God-only: a settings gear on each practice card that has registered game settings. */
+    godSettings?: { show: (moduleId: string) => boolean; open: (moduleId: string) => void } | null;
+  } = $props();
 
   const storyId = $derived(primaryEventId(session.flow));
   const introPages = $derived(session.flow?.pages.filter((item) => item.eventId === storyId) ?? []);
@@ -227,6 +231,9 @@
               </div>
             {:else if unlocked && !labCard}
               <button type="button" class="share" onclick={() => session.copyPracticeLink(game.slug)}>{t('practice.share')}</button>
+            {/if}
+            {#if godSettings?.show(game.game)}
+              <button type="button" class="share" data-testid="gcard-settings" aria-label={t('event.gameSettings')} onclick={() => godSettings?.open(game.game)}>{t('event.gameSettings')}</button>
             {/if}
           </div>
         {/each}

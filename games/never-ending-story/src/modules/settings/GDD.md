@@ -17,7 +17,7 @@
 ## 3. Core loop
 1. โมดูลประกาศใน `src/modules/<module>/settings.ts`: `const s = registerSettings({ ns, id, fields, defaults, scopes?, validate?, preview? })` (หรือชั้นอย่าง star-rules ประกาศแทนทุกเกม)
 2. เกมอ่านค่าด้วย `s.get(scope?)` หรือ `s.value('field', scope?)`
-3. God เปิด God › ระบบ › ตั้งค่าเกม (หรือหน้าเงื่อนไขดาว = group `stars`) แก้แล้วบันทึก ไคลเอนต์ดึง `GET /api/settings` มาใช้ครั้งต่อไป
+3. God เปิดตั้งค่าจากหน้าเกมนั้นเอง (ปุ่มเฟืองในหัวแล็บหรือในการ์ดมุมฝึกเล่น) หรือจากหน้ารายชื่อบาง `#/settings` / หน้าเงื่อนไขดาว แก้แล้วบันทึก ไคลเอนต์ดึง `GET /api/settings` มาใช้ครั้งต่อไป
 
 ## 4. กฎและ invariants
 - ชนิดฟิลด์: `number` (min max step integer `better` lower/higher เป็นแค่คำใบ้ในฟอร์ม unit nullable) · `enum` (options) · `boolean` · `text` (maxLength ≤ 200, pattern ≤ 100 ตัวอักษร) · `rules` (ชุดกติกาของโมดูล rules; มี `tiers` = ตารางเกณฑ์ตัวชี้วัด x ระดับ ไม่มี = ตัวแก้กติกาเต็ม)
@@ -42,9 +42,10 @@
 - สิทธิ์: `settings:configure` (super_god / a_god โดยค่าตั้งต้น) + flag `feature:settings-admin` ฟิลด์ rules ต้องมี `rules:configure` เพิ่ม
 
 ## 9. UX / หน้าจอ
-- God › ระบบ › ตั้งค่าเกม (`#/settings`): การ์ดต่อ schema (ชื่อ `ns:id` ป้าย แก้แล้ว / แยกตามด่าน ค่าที่ใช้อยู่) แผ่นแก้ไขตามข้อ 5 และ "การเปลี่ยนแปลงล่าสุด"
-- God › เนื้อหา › เงื่อนไขดาว: เมื่อมี flag `feature:settings-admin` ใช้ `SettingsAdmin group="stars"` (ฟอร์มกลาง) ไม่มี flag ใช้ `StarRulesPanel` เดิม
-- คลาส CSS `stg-*` ใช้ theme token เท่านั้น
+- จุดเข้าหลัก: ปุ่มเฟืองของ God ในหน้าเกมนั้น (`LabHeader` / `GameSettingsButton` และปุ่มในการ์ดมุมฝึกเล่น) เห็นเมื่อมีทั้ง `feature:settings-admin` และ `settings:configure` ซ่อนจากผู้เล่น ปุ่มปิดอยู่ขวาสุด เปิด `GameSettingsSheet` รวมค่าทั้งหมดของเกมนั้น (ค่าทั่วไป + เงื่อนไขดาว + อื่น ๆ) จัดกลุ่มตาม `group` ของ schema ที่โมดูลนั้นประกาศ (`owner` เริ่มเป็น `id`) เกมใหม่แค่ประกาศ schema และใช้ `LabHeader` ไม่ต้องแก้โมดูลนี้
+- God › ระบบ › ตั้งค่าเกม (`#/settings`): รายชื่อบาง ลิงก์เข้าตั้งค่าของแต่ละเกม (`#/settings/<moduleId>`) มีรายการกติกากลาง (`owner: shared` เช่น `stars:hints`)
+- God › เนื้อหา › เงื่อนไขดาว: เมื่อมี flag `feature:settings-admin` ใช้ `SettingsAdmin group="stars"` (กติกากลางขึ้นก่อน แล้วลิงก์รายเกม) ไม่มี flag ใช้ `StarRulesPanel` เดิม
+- คลาส CSS `stg-*` / `labh-*` ใช้ theme token เท่านั้น
 
 ## 10. Data & telemetry (ฟิลด์บนเซิร์ฟเวอร์)
 - `GET /api/settings` สาธารณะ `{ ok, settings: { 'ns:id[@scope]': values } }` เฉพาะแถว public แคช 30 วินาที ไคลเอนต์เก็บ `nesg.settings.v1` ใช้ได้ตอนออฟไลน์
@@ -62,4 +63,4 @@ core >=0.9.3 · rules ^0.1.0
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 0.1.0 | (หลัง 0.10.1) | โมดูลใหม่: schema registry ฟิลด์ 5 ชนิด tiers ที่เก็บและ API (`settings:configure` + `feature:settings-admin`) แคชไคลเอนต์ หน้า God ตั้งค่าเกม ฟอร์มกลาง; star rules และ Connecting Star เป็นผู้ใช้แรก |
+| 0.1.0 | (หลัง 0.10.1) | โมดูลใหม่: schema registry ฟิลด์ 5 ชนิด tiers ที่เก็บและ API (`settings:configure` + `feature:settings-admin`) แคชไคลเอนต์ ฟอร์มกลาง; จุดเข้าหลักคือปุ่มเฟืองในหน้าเกม (`LabHeader`) หน้า `#/settings` เป็นรายชื่อบาง; จัดกลุ่มตาม `owner`; star rules และ Connecting Star เป็นผู้ใช้แรก |

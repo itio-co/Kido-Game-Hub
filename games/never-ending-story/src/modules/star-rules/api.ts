@@ -122,7 +122,7 @@ export function registerStarRule(gameId: string, def: StarRuleDef) {
   games.set(gameId, { gameId, def, set });
   // settings 0.1.0: the same rule as a generic setting (one `rules` field, tier view), so the God Settings form edits it. Storage stays rules:stars:<gameId>.
   registerSettings({
-    ns: 'stars', id: gameId, group: 'stars', label: def.label, scopes: def.scopes,
+    ns: 'stars', id: gameId, group: 'stars', owner: gameId === 'hints' ? 'shared' : gameId, label: def.label, scopes: def.scopes,
     fields: [{ id: 'rule', type: 'rules', ruleSet: set.id, label: { th: 'เงื่อนไขดาว', en: 'Star rule' }, tiers: STAR_TIERS }],
     defaults: (scope?: string) => ({ rule: buildStarRuleSet(def.metrics, settingsFor(def, scope)) }),
     preview: (v, _scope, locale) => describeStarRule(gameId, v.rule as RuleSet, locale),

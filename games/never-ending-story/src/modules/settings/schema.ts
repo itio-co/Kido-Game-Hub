@@ -30,6 +30,8 @@ export type SettingsDef<V extends Values = Values> = {
   label?: Text;
   /** God page section / filter (e.g. `stars`, `lab`). Free text. */
   group?: string;
+  /** Owning game / module id. Defaults to `id`. Use `shared` for a rule not owned by one game (e.g. stars:hints). */
+  owner?: string;
   fields: readonly Field[];
   defaults: V | ((scope?: string) => V);
   /** Scope ids God can set separately ("per level"). '' in the picker = all scopes (the default). */
