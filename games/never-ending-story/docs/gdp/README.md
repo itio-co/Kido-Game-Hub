@@ -4,7 +4,10 @@ A GDP is a proposal or decision about game design (like an ADR, but for design).
 `GDD.md`: the GDD describes what a module does now; a GDP proposes a change and records the decision.
 
 - Source of truth: the D1 table `gdp_proposals` (module `gdp`, God admin `#/gdp`, migration `017_gdp.sql`).
-- Files here seed D1. One file per proposal: `GDP-NNNN-<slug>.md` with frontmatter, then the Thai markdown body.
+- Files here seed D1. One proposal per id, in either layout:
+  - flat: `GDP-NNNN-<slug>.md` in this directory, or
+  - folder: `GDP-NNNN-<slug>/GDP-NNNN-<slug>.md`, with companion files (for example `storyboard-case-02.md`) beside it.
+  The seed script reads only the `GDP-NNNN-*.md` proposal whose id matches the folder name and ignores companions. Duplicate ids are an error.
 - After editing a file, run `node scripts/gdp-seeds.mjs` (writes `src/modules/gdp/seeds.generated.ts`) and bump
   `seed_rev`. A newer `seed_rev` refreshes the D1 row only while nobody has edited it or changed its status in God.
 
