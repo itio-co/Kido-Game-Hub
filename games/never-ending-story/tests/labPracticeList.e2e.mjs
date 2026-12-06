@@ -1,6 +1,6 @@
 // Practice list x Lab games x "Act as another role". /api is mocked; nothing here reaches a real server.
 //  - a normal player: no Lab card, no LAB badge, count «1/15» (Lab games are not counted);
-//  - GOD: the six GOD-only lab games show with a LAB badge and open and play, count «10/21»;
+//  - GOD: the seven GOD-only lab games show with a LAB badge and open and play, count «11/22»;
 //  - GOD acting as a player (GOD float menu, view-only): the Lab cards are gone, count back to «1/15», the float stays
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
@@ -104,7 +104,7 @@ async function assertLabs(page, label) {
     assert.equal(await card(page, l.id).locator('.gic').innerText() !== '🔒', true, `${label}: ${l.id} is not locked`);
   }
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, `${label}: exactly the lab cards carry LAB`);
-  assert.equal(await count(page), '10/21', `${label}: count includes the lab games and the four hub games`);
+  assert.equal(await count(page), '11/22', `${label}: count includes the lab games and the four hub games`);
 }
 
 for (const [width, height] of [[412, 915], [1280, 800]]) {
@@ -168,7 +168,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await page.locator('.pgrid').waitFor({ timeout: 5000 });
     await assertLabs(page, `god ${width} after ${lab.id}`);
   }
-  console.log(`ok ${width} god: six lab cards with LAB, each opens and plays, count 10/21`);
+  console.log(`ok ${width} god: seven lab cards with LAB, each opens and plays, count 11/22`);
 
   // 3. GOD acts as a player: view only, float stays, chip shown
   const float = page.locator('[data-testid="god-float"]');
