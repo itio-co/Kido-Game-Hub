@@ -2,7 +2,7 @@
   "id": "event-core",
   "name": "Event framework",
   "kind": "event-core",
-  "version": "1.4.11",
+  "version": "1.8.0",
   "description": "Shared event framework: lifecycle, cutscenes, stage map, case notebook, event HUD, and the D1 progress document. Story packs such as event-01 supply the content.",
   "entry": "src/modules/event-core/index.ts",
   "publicEntries": [
@@ -10,11 +10,13 @@
     "src/modules/event-core/progress.ts",
     "src/modules/event-core/NotebookPanel.svelte",
     "src/modules/event-core/HelperPanel.svelte",
-    "src/modules/event-core/MapPanel.svelte"
+    "src/modules/event-core/MapPanel.svelte",
+    "src/modules/event-core/practiceUnlock.ts"
   ],
   "dependsOn": {
     "core": ">=0.6.24",
     "minigame-core": "^1.2.0",
+    "gamification": "^1.1.0",
     "character": "^1.0.0",
     "cutscene": "^1.0.0",
     "crossword": "^1.0.0",

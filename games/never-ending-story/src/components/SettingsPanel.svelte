@@ -4,6 +4,7 @@
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
+  import { InviteCard } from '../modules/invite';
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
@@ -165,6 +166,8 @@
     </section>
 
     <LineAccount />
+
+    <InviteCard />
 
     <section class="share-priv" data-testid="settings-share-name">
       <p>{t('settings.shareName')}</p>

@@ -1,15 +1,22 @@
 /**
  * GDP API under /never/api/god/gdp*. The God shell (godApi) authenticates and delegates here.
  * Every route checks an RBAC action on the server:
- *   gdp:read     list, detail, comments
+ *   gdp:read     list, detail, comments, PR discussion (GitHub, read-only, cached)
  *   gdp:write    create, edit, status, delete anyone's comment
  *   gdp:comment  post a comment, delete your own
  * Super god and the admin password session pass automatically (src/lib/policies.ts).
  */
 import type { Principal } from '../../lib/roles';
+import { loadPrDiscussion, prLinksFor, gdpNumber, type CacheLike } from './pr';
 import { addGdpComment, createGdp, deleteGdpComment, listGdpComments, listGdps, readGdp, setGdpStatus, updateGdp, type GdpDb, type GdpResult } from './store';
 
-export interface GdpEnv { DB: GdpDb }
+/** GDP_GITHUB_TOKEN: optional read-only GitHub token (Worker secret, referenced by name only). The repo is public, so it is not required. */
+export interface GdpEnv { DB: GdpDb; GDP_GITHUB_TOKEN?: string }
+
+const prDeps = (env: GdpEnv) => ({
+  cache: ((globalThis as { caches?: { default?: CacheLike } }).caches?.default ?? null) as CacheLike | null,
+  token: env.GDP_GITHUB_TOKEN?.trim() || null,
+});
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } });
@@ -51,6 +58,13 @@ export async function gdpApi(req: Request, env: GdpEnv, path: string, who: Princ
     if (req.method === 'POST') return (await need('gdp:write')) ?? withBody((v) => createGdp(env.DB, v, actor));
     return fail(405, 'method-not-allowed');
   }
+  if (path === '/gdp/pr-links') {
+    if (req.method !== 'GET') return fail(405, 'method-not-allowed');
+    const blocked = await need('gdp:read');
+    if (blocked) return blocked;
+    const ids = (new URL(req.url).searchParams.get('ids') ?? '').split(',').filter((x) => gdpNumber(x)).slice(0, 100);
+    return json({ ok: true, links: await prLinksFor(ids, prDeps(env)) });
+  }
   const one = /^\/gdp\/([^/]+)$/.exec(path);
   if (one) {
     const id = decodeURIComponent(one[1]);
@@ -74,6 +88,15 @@ export async function gdpApi(req: Request, env: GdpEnv, path: string, who: Princ
       return withBody((v) => addGdpComment(env.DB, id, v, { actor, name }));
     }
     return fail(405, 'method-not-allowed');
+  }
+  const prc = /^\/gdp\/([^/]+)\/pr-comments$/.exec(path);
+  if (prc) {
+    if (req.method !== 'GET') return fail(405, 'method-not-allowed');
+    const blocked = await need('gdp:read');
+    if (blocked) return blocked;
+    const id = decodeURIComponent(prc[1]).toUpperCase();
+    if (!gdpNumber(id)) return fail(400, 'bad-id');
+    return json(await loadPrDiscussion(id, prDeps(env)));
   }
   const oneComment = /^\/gdp\/([^/]+)\/comments\/(\d{1,12})$/.exec(path);
   if (oneComment && req.method === 'DELETE') {
