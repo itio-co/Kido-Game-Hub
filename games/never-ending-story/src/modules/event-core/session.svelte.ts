@@ -77,7 +77,7 @@ import { playModeFromContext, type PlayMode } from '../minigame-core/framework';
 import { bestKey, readBest, recordBest, type WinResult } from '../minigame-core/result';
 import { reportWin } from '../minigame-core/report';
 import { cleanAchievements, hasFirstClear, withFirstClear, type AchievementGrant } from '../gamification/firstClear';
-import { cardListed, cardUnlocked as cardIsUnlocked, lockKind } from './practiceUnlock';
+import { cardListed, cardUnlocked as cardIsUnlocked, isGodOnlyLab, lockKind } from './practiceUnlock';
 import { isLabGame } from '../../lib/labGames';
 import {
   isEventRunActive,
@@ -601,15 +601,22 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     announceBottom(text);
   }
 
-  const unlockState = () => ({ played, achievements });
+  /** True while GOD is active (the shell sets it from the GOD float's own condition). Lab cards list and open only then. */
+  let labAccess = $state(false);
+  const unlockState = () => ({ played, achievements, god: labAccess });
 
   /** Practice menu: a first clear opens the card; saves from before 0.9.2 keep their `played` unlocks. */
   function cardUnlocked(card: { game: string; slug: string; future: boolean }): boolean {
-    return cardIsUnlocked(card, unlockState());
+    return cardIsUnlocked(card, unlockState(), isLabGame);
   }
 
   function cardVisible(card: { game: string; slug: string; future: boolean }): boolean {
     return cardListed(card, unlockState(), isLabGame);
+  }
+
+  /** The LAB badge: a GOD-only lab card, shown only to GOD. */
+  function cardIsLab(card: { game: string }): boolean {
+    return labAccess && isGodOnlyLab(card.game, isLabGame);
   }
 
   /**
@@ -1287,6 +1294,9 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     get achievements() { return achievements; },
     cardUnlocked,
     cardVisible,
+    cardIsLab,
+    get labAccess() { return labAccess; },
+    setLabAccess(next: boolean) { labAccess = next; },
     addFirstClear,
     gameTitle,
     get seen() { return seen; },

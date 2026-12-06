@@ -1,7 +1,9 @@
 /**
- * Minigame-menu unlocks (event-core 1.6.0). A card opens on a first clear or an older save's `played` slug.
+ * Minigame-menu unlocks (event-core 1.7.0). A card opens on a first clear or an older save's `played` slug.
  * Hub games (stirfry, piano, typing, typist) are tagged isLab: they stay on the menu as locked cards until then.
- * Other lab games (stirfry-grandma) stay hidden until that unlock. Challenge and event entry are not gated here.
+ * Every other lab game (stirfry-grandma, connecting-star, lantern-shadow, river-crossing, knot-untangle) is GOD only:
+ * hidden from players, and while GOD is active (`state.god`) listed with a LAB badge and open whatever its lock state.
+ * Challenge and event entry are not gated here.
  */
 import { hasFirstClear } from '../gamification/firstClear.ts';
 
@@ -15,21 +17,30 @@ export function isHubLabGame(game: string): boolean {
 
 export type PracticeCard = { game: string; slug: string; future: boolean };
 
-export type UnlockState = { played: readonly string[]; achievements: readonly string[] };
+export type UnlockState = { played: readonly string[]; achievements: readonly string[]; god?: boolean };
 
-/** A first clear of this game, or a pre-0.9.2 `played` slug, opens the card. Future placeholders stay closed. */
-export function cardUnlocked(card: PracticeCard, state: UnlockState): boolean {
+/** A GOD-only lab game: tagged isLab and not a hub game that players already had on the menu. */
+export function isGodOnlyLab(game: string, isLab: (id: string) => boolean): boolean {
+  return isLab(game) && !isHubLabGame(game);
+}
+
+/**
+ * A first clear of this game, or a pre-0.9.2 `played` slug, opens the card. Future placeholders stay closed.
+ * While GOD is active every lab game (pass `isLab`) is open whatever its lock state.
+ */
+export function cardUnlocked(card: PracticeCard, state: UnlockState, isLab?: (id: string) => boolean): boolean {
   if (card.future) return false;
+  if (state.god === true && isLab?.(card.game)) return true;
   return state.played.includes(card.slug) || hasFirstClear(state.achievements, card.game);
 }
 
 /**
  * Whether the practice menu lists this card. Hub lab games stay visible (locked) so players know to
- * clear them in a challenge or event. Other lab games stay hidden until unlocked.
+ * clear them in a challenge or event. Every other lab game is listed only while GOD is active.
  */
 export function cardListed(card: PracticeCard, state: UnlockState, isLab: (id: string) => boolean): boolean {
   if (card.future) return true;
-  if (isLab(card.game) && !isHubLabGame(card.game) && !cardUnlocked(card, state)) return false;
+  if (isGodOnlyLab(card.game, isLab)) return state.god === true;
   return true;
 }
 

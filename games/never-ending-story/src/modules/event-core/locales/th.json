@@ -89,6 +89,8 @@
   "event.timePower": "พลังย้อนเวลา",
   "event.unlockFromCase": "ปลดล็อกจากคดี {n}",
   "event.unlockFromChallenge": "เล่นผ่านในโหมดท้าดวล หรือรออีเวนต์",
+  "event.labBadge": "LAB",
+  "event.labGame": "เกมทดลอง · เห็นเฉพาะ GOD",
   "event.unlockedCount": "ปลดล็อกแล้ว {unlocked}/{total} · เกมใหม่ปลดล็อกจากคดี",
   "event.who.mali": "ย่ามะลิ",
   "evidence.got": "ได้หลักฐาน {code}",

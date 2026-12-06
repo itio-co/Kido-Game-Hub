@@ -11,6 +11,7 @@
   import LabSheet from './LabSheet.svelte';
   import { LAB_GAMES } from '../../lib/labGames';
   import type { Role } from '../../lib/roles';
+  import { actAsOptions } from './actAs';
   import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godLabVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
   import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
@@ -21,6 +22,8 @@
     onPrefs,
     role = 'super_god',
     actions = null as string[] | null,
+    actingAs = null as Role | null,
+    onActAs = undefined as ((next: Role | null) => void) | undefined,
   }: {
     page: InspectPage;
     prefs: FloatPrefs;
@@ -29,7 +32,17 @@
     role?: Role | null;
     /** Actions from GET /api/god/me. Menu entries hide when a listed action is missing. */
     actions?: string[] | null;
+    /** View-only preview role (below `role`), or null for the real role. Never sent to a server. */
+    actingAs?: Role | null;
+    onActAs?: (next: Role | null) => void;
   } = $props();
+
+  const actOptions = $derived(actAsOptions(role));
+  const roleName = (value: Role) => t(`god.role.${value}`);
+  function actAs(next: Role | null): void {
+    onActAs?.(next);
+    menu = false;
+  }
 
   let menu = $state(false);
   let inspect = $state(false);
@@ -53,7 +66,7 @@
   function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
     const stage = root?.offsetParent as HTMLElement | null;
     if (!stage) return null;
-    const header = stage.querySelector('.sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    const header = stage.querySelector('[data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
     if (!header) return null;
     const s = stage.getBoundingClientRect();
     const h = header.getBoundingClientRect();
@@ -401,6 +414,15 @@
       {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
       {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
       {#if godLabVisible(actions, LAB_GAMES.length)}<button type="button" data-testid="god-float-lab" onpointerdown={onMenuPointerDown} onclick={choose(openLab)}>{t('god.float.lab')}</button>{/if}
+      {#if onActAs && role && (actOptions.length > 0 || actingAs)}
+        <div class="gfact" data-testid="god-float-act" role="group" aria-label={t('god.float.actAs')}>
+          <small>{t('god.float.actAs')}</small>
+          {#each actOptions as option (option)}
+            <button type="button" class:on={actingAs === option} aria-pressed={actingAs === option} data-testid="god-float-act-{option}" onpointerdown={onMenuPointerDown} onclick={choose(() => actAs(option))}>{roleName(option)}</button>
+          {/each}
+          {#if actingAs}<button type="button" data-testid="god-float-act-return" onpointerdown={onMenuPointerDown} onclick={choose(() => actAs(null))}>{t('god.float.actReturn', { role: roleName(role) })}</button>{/if}
+        </div>
+      {/if}
       {#if offlineState.offline}<p class="menu-offline" data-testid="god-float-offline">{t('offline.needsServer')}</p>{/if}
     </div>
   {/if}
@@ -419,6 +441,9 @@
     onpointercancel={onUp}
     oncontextmenu={onBubbleContextMenu}
   >{t('god.float.toggle')}</button>
+  {/if}
+  {#if actingAs && role && onActAs && !captureMode}
+    <button type="button" class="gfacting" class:lefty={viewX < 0.5} data-testid="god-float-acting" onclick={() => actAs(null)}>{t('god.float.acting', { role: roleName(actingAs) })} · {t('god.float.actBack')}</button>
   {/if}
 </div>
 
@@ -514,6 +539,11 @@
     bottom: auto;
     transform: none;
   }
+  .gfact { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--cyan, var(--border)); }
+  .gfact small { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
+  .gfact button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .gfacting { position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 800; box-shadow: 0 4px 10px var(--scrim); }
+  .gfacting.lefty { right: auto; left: 0; }
   .menu-offline { margin: 4px 6px 2px; font-size: var(--fs-sm); opacity: 0.85; max-width: 220px; }
   .menu button:disabled { opacity: 0.45; }
   .menu button, .inspect header button {

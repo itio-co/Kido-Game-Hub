@@ -1,7 +1,7 @@
 // First-clear rule: the first win of any game grants `first-clear:<game>` once, and the player's save keeps it.
 import { ACHIEVEMENT_EVENT, cleanAchievements, cleanGameId, firstClearId, gameOfAchievement, hasFirstClear, isFirstClearId, withFirstClear } from '../src/modules/gamification/firstClear.ts';
 import { peekFirstClearPage, recordClear, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
-import { cardListed, cardUnlocked, isHubLabGame, lockKind } from '../src/modules/event-core/practiceUnlock.ts';
+import { cardListed, cardUnlocked, isGodOnlyLab, isHubLabGame, lockKind } from '../src/modules/event-core/practiceUnlock.ts';
 declare const process: { exitCode?: number };
 
 let failed = 0;
@@ -125,7 +125,7 @@ test('hook: queues a one-shot achievement page, then consumes it', () => {
   ok(peekFirstClearPage() === null, 'store reset clears the queue');
 });
 
-test('practice menu: hub lab games list locked until first clear; grandma stays hidden; played is honoured', () => {
+test('practice menu: hub lab games list locked until first clear; GOD-only lab games are hidden from players; played is honoured', () => {
   const stir = { game: 'stirfry', slug: 'flow/practice/stirfry', future: false, caseNo: 'hub' };
   const jig = { game: 'jig', slug: 'flow/practice/jig-1', future: false, caseNo: '01' };
   const grandma = { game: 'stirfry-grandma', slug: 'flow/practice/stirfry-grandma', future: false, caseNo: 'lab' };
@@ -134,12 +134,32 @@ test('practice menu: hub lab games list locked until first clear; grandma stays 
   ok(isHubLabGame('stirfry') && !isHubLabGame('jig'), 'hub set');
   ok(cardListed(stir, empty, lab) && !cardUnlocked(stir, empty), 'stirfry listed, locked');
   ok(cardListed(jig, empty, lab) && !cardUnlocked(jig, empty), 'jig listed, locked');
-  ok(!cardListed(grandma, empty, lab), 'grandma hidden until clear');
+  ok(!cardListed(grandma, empty, lab), 'grandma hidden from players');
   ok(lockKind(stir) === 'challenge' && lockKind(jig) === 'case', 'lock captions');
   const cleared = { played: [], achievements: ['first-clear:stirfry', 'first-clear:stirfry-grandma'] };
-  ok(cardUnlocked(stir, cleared) && cardListed(grandma, cleared, lab) && cardUnlocked(grandma, cleared), 'first clear opens both');
+  ok(cardUnlocked(stir, cleared) && cardUnlocked(grandma, cleared), 'first clear opens both');
+  ok(!cardListed(grandma, cleared, lab), 'a player who cleared a lab game still does not see it (GOD only)');
   const legacy = { played: ['flow/practice/stirfry', 'flow/practice/jig-1'], achievements: [] };
   ok(cardUnlocked(stir, legacy) && cardUnlocked(jig, legacy), 'older played slugs still unlock');
+});
+
+test('practice menu: while GOD is active the lab games list and open whatever their lock state', () => {
+  const ids = ['stirfry-grandma', 'connecting-star', 'lantern-shadow', 'river-crossing', 'knot-untangle'];
+  const labIds = ['stirfry', 'piano', 'typing', 'typist', ...ids];
+  const lab = (id: string) => labIds.includes(id);
+  const card = (game: string) => ({ game, slug: `flow/practice/${game}`, future: false, caseNo: 'lab' });
+  const player = { played: [], achievements: [] };
+  const god = { played: [], achievements: [], god: true };
+  for (const id of ids) {
+    ok(isGodOnlyLab(id, lab), `${id} is GOD-only`);
+    ok(!cardListed(card(id), player, lab) && !cardUnlocked(card(id), player, lab), `${id} hidden and closed for a player`);
+    ok(cardListed(card(id), god, lab) && cardUnlocked(card(id), god, lab), `${id} listed and open for GOD, no clear needed`);
+  }
+  ok(!isGodOnlyLab('stirfry', lab) && !isGodOnlyLab('jig', lab), 'hub games and story puzzles are not GOD-only');
+  ok(cardListed(card('stirfry'), player, lab) && !cardUnlocked(card('stirfry'), player, lab), 'hub game still listed locked for a player');
+  ok(cardUnlocked(card('stirfry'), god, lab), 'GOD opens a hub game too');
+  ok(!cardUnlocked(card('jig'), god, lab), 'GOD does not open a story puzzle (not a lab game)');
+  ok(!cardUnlocked({ ...card('connecting-star'), future: true }, god, lab), 'a future placeholder stays closed');
 });
 
 process.exitCode = failed ? 1 : 0;

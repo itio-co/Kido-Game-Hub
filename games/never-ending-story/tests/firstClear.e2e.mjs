@@ -1,6 +1,6 @@
 // First-clear rule in a real browser at 412 wide:
 //  1. The practice menu lists hub lab games (stirfry, piano, typing, typist) locked until a first clear;
-//     stirfry-grandma stays hidden until then. Challenge/play routes still open without a first clear.
+//     stirfry-grandma stays hidden from players (GOD only since event-core 1.7.0). Challenge/play routes still open without a first clear.
 //  2. typing (submitFinishedRun): a 0-star run grants nothing; the first clear shows the win dialog, then
 //     the full-screen achievement page after the player taps a win-dialog button; a repeat does not.
 //  3. story jigsaw (reportWin): same page after «ต่อไป»; the menu then shows the unlocked card with a 🏅.
@@ -85,7 +85,7 @@ async function expectAchievementPage(page, gameName) {
   for (const name of ['ผัดกับย่า', 'เปียโน', 'พิมพ์ดีด', 'คำคมโปรแกรมมิ่ง', 'ครอสเวิร์ด', 'จิ๊กซอว์แผนผัง']) {
     assert.ok((await card(page, name).getAttribute('class')).includes('off'), `${name} starts locked`);
   }
-  assert.equal(await card(page, 'แล็บ').count(), 0, 'stirfry-grandma stays hidden until a first clear');
+  assert.equal(await card(page, 'แล็บ').count(), 0, 'stirfry-grandma stays hidden from players');
   assert.ok((await card(page, 'ผัดกับย่า').innerText()).includes('ท้าดวล'), 'hub lock caption names a challenge');
   await shot(page, '00-menu-locked-412.png');
   assert.deepEqual(errors, [], 'no page errors on locked menu');
@@ -229,7 +229,7 @@ let afterWin;
   console.log('ok menu: cleared jigsaw unlocked with a medal and replayable; hub games stay locked');
 }
 
-// ---- 3. Lab grandma: hidden until first clear, then listed ---------------------------------
+// ---- 3. Lab grandma: GOD only, so hidden from players even after a first clear ---------------------------------
 {
   const hidden = save({ achievements: ['first-clear:jig'] }, { screen: 'practice', context: 'practice' });
   const { ctx, page } = await open({ seed: hidden });
@@ -243,13 +243,9 @@ let afterWin;
   const { ctx, page } = await open({ seed: shown });
   await page.waitForSelector('.pgrid', { timeout: 20000 });
   await page.waitForTimeout(400);
-  assert.equal(await card(page, 'ผัดกับย่า (แล็บ)').count(), 1, 'grandma appears after its first clear');
-  assert.equal(await card(page, 'ผัดกับย่า (แล็บ)').getAttribute('class').then((c) => c.includes('off')), false, 'and is unlocked');
-  await card(page, 'ผัดกับย่า (แล็บ)').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(200);
-  await shot(page, '08-menu-grandma-unlocked-412.png');
+  assert.equal(await card(page, 'ผัดกับย่า (แล็บ)').count(), 0, 'lab games are GOD only: a player stays without the card even after its first clear (event-core 1.7.0)');
   await ctx.close();
-  console.log('ok lab gate: grandma hidden until first-clear, then listed unlocked');
+  console.log('ok lab gate: grandma stays hidden from players, first clear or not (GOD only; labPracticeList.e2e covers GOD)');
 }
 
 await browser.close();
