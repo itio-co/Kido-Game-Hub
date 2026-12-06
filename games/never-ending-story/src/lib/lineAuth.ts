@@ -6,6 +6,8 @@
 import { appBase, appStorage } from './deployment';
 import { callbackReturnPath } from './lineReturn';
 import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
+import { pathAfterLogin, shouldAdoptPlayer } from './freshLogin';
+import { readPlayerId } from './playerId';
 import { hasProgress } from './lineMerge';
 
 const STATE_KEY = 'nesg.auth.state';
@@ -84,7 +86,10 @@ export async function handleCallback(href = location.href): Promise<string> {
   const saved = readJson<{ state: string; at: number; hash: string; returnTo?: string }>(STATE_KEY);
   appStorage.removeItem(STATE_KEY);
   const back = callbackReturnPath(saved, appBase());
-  const done = (notice: LineNotice) => { writeJson(NOTICE_KEY, { notice, at: Date.now() }); return back; };
+  const done = (notice: LineNotice, home = false) => {
+    writeJson(NOTICE_KEY, { notice, at: Date.now() });
+    return pathAfterLogin(back, appBase(), home);
+  };
   if (url.searchParams.get('error')) return done('cancelled');
   if (!code || !state || !saved || saved.state !== state || Date.now() - saved.at > STATE_TTL_MS) return done('error');
   const res = await apiCall('auth/line/session', { method: 'POST', body: JSON.stringify({ code }) });
@@ -92,13 +97,18 @@ export async function handleCallback(href = location.href): Promise<string> {
   const data = (await res.json()) as SessionReply;
   if (data.status === 'adopted' && data.playerId && data.token) {
     switchPlayer(data.playerId, data.token, data.nickname ?? null);
-    return done('adopted');
+    return done('adopted', true);
   }
   if (data.status === 'merge-needed' && data.ticket && data.preview) {
     writeJson(PENDING_KEY, { ticket: data.ticket, preview: data.preview, at: Date.now() } satisfies PendingMerge);
     return back;
   }
-  return done(data.status === 'same' ? 'same' : 'bound');
+  // 'same' / 'bound' still include the primary playerId. A tombstoned local id must switch
+  // (the token already authenticates as the primary, so the Worker reports 'same').
+  const localId = readPlayerId().playerId;
+  const changed = shouldAdoptPlayer(localId, data.playerId);
+  if (changed && data.playerId) switchPlayer(data.playerId, data.token ?? null, data.nickname ?? null);
+  return done(data.status === 'same' ? 'same' : 'bound', changed);
 }
 
 export function pendingMerge(): PendingMerge | null {

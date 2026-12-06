@@ -75,7 +75,7 @@ for (const [label, access] of [['god without flag', GOD], ['player', null]]) {
   assert.equal(await summary('look'), 'จอคู่ในบ้าน · มาตรฐาน · กลาง');
   assert.equal(await summary('sound'), 'ปิดอยู่');
   assert.equal(await summary('language'), 'ไทย');
-  assert.equal(await summary('account'), 'นักสืบ100');
+  assert.match(await summary('account'), /^นักสืบ100( · .+)?$/);
   assert.match(await summary('about'), /^v\d+\.\d+\.\d+$/);
   inViewport(await box(page.locator('.snm-sheet')), vp, 'sheet');
   // the old long sheet is gone; only one dialog; close is the rightmost control of the header
@@ -127,6 +127,11 @@ for (const [label, access] of [['god without flag', GOD], ['player', null]]) {
 
   await page.locator('[data-testid="settings-menu-item-account"]').click();
   await page.waitForSelector('[data-testid="settings-name"]');
+  const idRow = page.locator('[data-testid="settings-player-id"]');
+  assert.equal(await idRow.count(), 1, 'player id in Account');
+  const shown = (await page.locator('[data-testid="settings-player-id-value"]').innerText()).trim();
+  assert.ok(shown.length > 0, 'id visible');
+  assert.equal(await page.locator('[data-testid="settings-player-id-copy"]').count(), 1, 'copy button');
   await page.locator('[data-testid="settings-name-edit"]').click();
   await page.locator('[data-testid="settings-name-input"]').fill('นักสืบเมนู');
   await page.locator('[data-testid="settings-name-save"]').click();
@@ -142,7 +147,7 @@ for (const [label, access] of [['god without flag', GOD], ['player', null]]) {
   assert.equal(await page.locator('[data-testid="settings-name-input"]').count(), 1, 'Escape in a text field is the field own');
   await page.locator('[data-testid="settings-name-cancel"]').click();
   await page.locator('[data-testid="settings-menu-back"]').click();
-  assert.equal(await summary('account'), 'นักสืบเมนู');
+  assert.match(await summary('account'), /^นักสืบเมนู( · .+)?$/);
 
   await page.locator('[data-testid="settings-menu-item-language"]').click();
   await page.locator('[data-testid="settings-lang-en"]').click();

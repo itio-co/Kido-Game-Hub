@@ -740,5 +740,6 @@
   "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
   "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
   "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว",
-  "god.action.feature:settings-menu": "Flag: เมนูตั้งค่าแบบหมวด (รายการหมวด แล้วเข้าหน้าย่อย)"
+  "god.action.feature:settings-menu": "Flag: เมนูตั้งค่าแบบหมวด (รายการหมวด แล้วเข้าหน้าย่อย)",
+  "god.action.feature:first-run-login": "Flag: หน้าเข้าสู่ระบบตอนเริ่มเล่น (LINE หรือเริ่มใหม่)"
 }

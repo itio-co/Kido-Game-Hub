@@ -287,5 +287,11 @@
   "toast.photoShown": "ย่าได้รับรูปแล้ว",
   "toast.photoStored": "เก็บรูปปู่แล้ว",
   "toast.posterTaken": "เก็บโปสเตอร์แล้ว — เอาไปโชว์ย่าสิ",
-  "toast.stickerKept": "เก็บสติกเกอร์ใส่กระเป๋าแล้ว"
+  "toast.stickerKept": "เก็บสติกเกอร์ใส่กระเป๋าแล้ว",
+  "settings.playerId": "รหัสผู้เล่น",
+  "settings.playerId.copy": "คัดลอก",
+  "settings.playerId.copied": "คัดลอกแล้ว",
+  "prologue.line.startFresh": "เริ่มใหม่",
+  "prologue.line.titleLogin": "เข้าสู่ระบบ",
+  "prologue.line.bodyLogin": "เข้าด้วยบัญชี LINE เพื่อเล่นต่อในห้องของตัวเอง หรือเริ่มใหม่แล้วตั้งชื่อ"
 }

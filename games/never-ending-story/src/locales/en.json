@@ -287,5 +287,11 @@
   "toast.photoShown": "Grandma has the photo",
   "toast.photoStored": "Put Grandpa's photo away",
   "toast.posterTaken": "Poster kept — show it to Grandma",
-  "toast.stickerKept": "The sticker is in your bag"
+  "toast.stickerKept": "The sticker is in your bag",
+  "settings.playerId": "Player ID",
+  "settings.playerId.copy": "Copy",
+  "settings.playerId.copied": "Copied",
+  "prologue.line.startFresh": "Start fresh",
+  "prologue.line.titleLogin": "Sign in",
+  "prologue.line.bodyLogin": "Sign in with LINE to continue in your own room, or start fresh and pick a name."
 }

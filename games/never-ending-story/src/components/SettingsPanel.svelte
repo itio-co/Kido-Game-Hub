@@ -3,7 +3,9 @@
   import { t, getLocale, setLocale, type Locale } from '../lib/i18n';
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
+  import { shortPlayerId } from '../lib/freshLogin';
   import LineAccount from './LineAccount.svelte';
+  import type { LineStatus } from '../lib/lineAuth';
   import { InviteCard } from '../modules/invite';
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
@@ -75,7 +77,12 @@
     onLocale?.(next);
   }
 
-  let name = $state(readPlayerId().nickname ?? '');
+  const profile = readPlayerId();
+  let name = $state(profile.nickname ?? '');
+  const playerId = profile.playerId;
+  let idOpen = $state(false);
+  let idCopied = $state(false);
+  let lineState = $state<LineStatus | null | undefined>(undefined);
   let editing = $state(false);
   let draft = $state('');
   let touched = $state(false);
@@ -90,7 +97,7 @@
     { id: 'look', icon: 'palette', title: t('settings.cat.look'), summary: [t(`theme.name.${uiTheme}`), t(`dock.preset.${dockPrefs.preset}`), sizes.find((s) => s.id === textSize)?.label].filter(Boolean).join(' · ') },
     { id: 'sound', icon: 'volume', title: t('settings.cat.sound'), summary: soundEnabled ? t('settings.sound.on') : t('settings.sound.off') },
     { id: 'language', icon: 'globe', title: t('settings.cat.language'), summary: t(`settings.lang.${currentLocale}`) },
-    { id: 'account', icon: 'user', title: t('settings.cat.account'), summary: name || t('settings.name.empty') },
+    { id: 'account', icon: 'user', title: t('settings.cat.account'), summary: [name || t('settings.name.empty'), lineState === undefined ? '' : lineState?.linked ? t('settings.line.linked') : lineState === null ? t('settings.connect.offline') : t('settings.connect.notLinked')].filter(Boolean).join(' · ') },
     { id: 'about', icon: 'info', title: t('settings.cat.about'), summary: 'v' + version },
   ]);
 
@@ -120,6 +127,14 @@
   function toggleHideName(): void {
     hideName = !hideName;
     void syncHideName(hideName);
+  }
+
+  async function copyPlayerId(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(playerId);
+      idCopied = true;
+      setTimeout(() => (idCopied = false), 2000);
+    } catch { /* clipboard blocked */ }
   }
 </script>
 
@@ -183,8 +198,25 @@
   </section>
 {/snippet}
 
+{#snippet idBlock()}
+  <section class="spid" data-testid="settings-player-id">
+    <p>{t('settings.playerId')}</p>
+    <div class="spid-row">
+      <button
+        type="button"
+        class="spid-id"
+        data-testid="settings-player-id-value"
+        title={playerId}
+        aria-label={t('settings.playerId')}
+        onclick={() => (idOpen = !idOpen)}
+      ><code class="spid-code">{shortPlayerId(playerId, idOpen)}</code></button>
+      <button type="button" class="toggle" data-testid="settings-player-id-copy" onclick={() => void copyPlayerId()}>{idCopied ? t('settings.playerId.copied') : t('settings.playerId.copy')}</button>
+    </div>
+  </section>
+{/snippet}
+
 {#snippet connectBlock()}
-  <LineAccount />
+  <LineAccount onStatus={(s) => (lineState = s)} />
 
   <InviteCard />
 {/snippet}
@@ -287,6 +319,7 @@
     {@render langBlock()}
   {:else if cat.id === 'account'}
     {@render nameBlock()}
+    {@render idBlock()}
     {@render connectBlock()}
     {@render shareBlock()}
   {:else if cat.id === 'about'}
@@ -328,6 +361,7 @@
     {@render dockBlock()}
     {@render langBlock()}
     {@render nameBlock()}
+    {@render idBlock()}
     {@render connectBlock()}
     {@render shareBlock()}
     {@render sizeBlock()}
@@ -413,6 +447,28 @@
   .lang-row .row { margin: 0; flex: 1; }
   /* Footer layout lives in app.css (.sheet.settings-sheet) so global .sheet .close
      (position: sticky) cannot win on specificity/order and paint over the last controls. */
+  .spid { margin: 0 0 14px; }
+  .spid p { margin: 0 0 6px; }
+  .spid-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spid-id {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    text-align: left;
+    border-radius: 12px;
+    border: 1px solid var(--line, var(--border));
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  .spid-code {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
   .version-notes {
     display: block;
     width: 100%;

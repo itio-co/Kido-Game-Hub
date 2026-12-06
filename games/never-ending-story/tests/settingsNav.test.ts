@@ -91,4 +91,10 @@ test('flag feature:settings-menu: registered, on for god, off for players', () =
   eq((BUILTIN_ACTIONS.player as readonly string[]).includes('feature:settings-menu'), false, 'player');
 });
 
+test('flag feature:first-run-login: registered, on for god, off for players', () => {
+  eq((FEATURE_ACTIONS as readonly string[]).includes('feature:first-run-login'), true, 'registered');
+  eq((BUILTIN_ACTIONS.god as readonly string[]).includes('feature:first-run-login'), true, 'god');
+  eq((BUILTIN_ACTIONS.player as readonly string[]).includes('feature:first-run-login'), false, 'player');
+});
+
 process.exitCode = failed ? 1 : 0;

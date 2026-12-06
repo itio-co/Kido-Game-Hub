@@ -29,9 +29,11 @@
       <button type="button" class="icon bar-back" data-testid="game-status-back" aria-label={backText} onclick={onBack}>←</button>
     {/if}
   </div>
-  <span class="rule"></span>
-  {#if title}<h1 class="place" data-testid="game-status-title">{title}</h1>{/if}
-  <span class="rule"></span>
+  {#if title}
+    <span class="rule"></span>
+    <h1 class="place" data-testid="game-status-title">{title}</h1>
+    <span class="rule"></span>
+  {/if}
   <div class="side right">
     <OfflineBadge inline />
     {#if afterTitle}{@render afterTitle()}{/if}
