@@ -34,7 +34,7 @@ sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
 assert.throws(() => sqlite.exec(readFileSync('worker/migrations/014_win_client_id.sql', 'utf8')), /duplicate column/);
 
 const KV = { async getWithMetadata() { return { value: null, metadata: null }; }, async get() { return null; }, async put() {}, async delete() {} };
-const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: d1(sqlite) };
+const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: d1(sqlite) };
 const call = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), env);
 const JSON_H = { 'content-type': 'application/json' };
 

@@ -5,7 +5,7 @@
  * the real identity from the bearer token / admin cookie every time. Kept in sessionStorage, so a closed tab drops it.
  */
 import { ROLES, atLeast, isRole, type Role } from '../../lib/roles.ts';
-import { GOD_GDP_SEED_ACTIONS, GOD_SEED_ACTIONS } from '../../lib/policies.ts';
+import { GOD_GDP_SEED_ACTIONS, GOD_INVITES_SEED_ACTIONS, GOD_SEED_ACTIONS } from '../../lib/policies.ts';
 
 export const ACT_AS_KEY = 'nesg.god.actAs.v1';
 
@@ -32,7 +32,7 @@ export function effectiveAccess(
   const role = validActAs(acting, real.role);
   if (!role) return { role: real.role, actions: [...real.actions] };
   if (role === 'player') return { role, actions: [] };
-  const seeded = new Set<string>([...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS]);
+  const seeded = new Set<string>([...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS, ...GOD_INVITES_SEED_ACTIONS]);
   return { role, actions: real.actions.filter((action) => seeded.has(action)) };
 }
 

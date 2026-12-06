@@ -8,6 +8,7 @@ import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal } from '../user-admin/server';
 import { shareGodApi } from '../share/server';
+import { inviteGodApi } from '../invite/server';
 import { gdpApi } from '../gdp/server';
 import { readWorkerSecret } from '../../lib/workerSecret';
 /**
@@ -553,6 +554,10 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     const blocked = await deny('shares:read');
     if (blocked) return blocked;
     const out = await shareGodApi(req, env, path);
+    if (out) return out;
+  }
+  if (path === '/invites' || path.startsWith('/invites/')) {
+    const out = await inviteGodApi(req, env, path, { playerId: who.playerId, label: who.via === 'password' ? 'password' : 'token' }, (action) => deny(action));
     if (out) return out;
   }
   if (path === '/wishes/mark-read' && req.method === 'POST') {

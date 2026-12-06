@@ -538,5 +538,10 @@
   "god.lab.game.stirfry": "ผัดกับย่า",
   "god.lab.game.piano": "เปียโน",
   "god.lab.game.typing": "พิมพ์ดีด",
-  "god.lab.game.typist": "คำคมโปรแกรมมิ่ง"
+  "god.lab.game.typist": "คำคมโปรแกรมมิ่ง",
+  "god.nav.invites": "รายชื่อรออนุมัติ",
+  "god.actionGroup.invites": "คำเชิญ Beta",
+  "god.action.invites:read": "ดูรายชื่อรออนุมัติ",
+  "god.action.invites:moderate": "อนุมัติหรือปฏิเสธผู้เล่นใหม่",
+  "god.action.invites:manage": "จัดการรหัสเชิญและโหมด Beta"
 }
