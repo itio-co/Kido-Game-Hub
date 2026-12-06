@@ -12,6 +12,11 @@ import { definitionsFor, seedRules } from './rules';
 export { GAM_VERSION } from './version';
 export { definitionsFor, streakBlockDef, type StreakBlockDef } from './rules';
 export { default as AchievementList } from './AchievementList.svelte';
+export { default as AchievementsPage } from './AchievementsPage.svelte';
+export { default as AchievementIcon } from './AchievementIcon.svelte';
+export { buildCatalog, type AchievementCatalog, type AchievementEntry, type AchievementGroup, type AchievementInput } from './catalog';
+export { registerAchievementIcon, achievementIconIds, glyphFor, tierIconId, firstClearIconId } from './icons';
+export { ACHIEVEMENTS_PAGE_FLAG } from './flag';
 export { default as AchievementAdmin } from './AchievementAdmin.svelte';
 
 registerKinds(catalog.kinds as ItemKindRecord[]);

@@ -752,5 +752,6 @@
   "god.player.viaInvite": "Invited by {name} · code {code}",
   "god.nav.settings": "Game settings",
   "god.action.settings:configure": "Edit the values games expose on the Game settings page",
-  "god.action.feature:settings-admin": "Flag: generic Game settings page (settings)"
+  "god.action.feature:settings-admin": "Flag: generic Game settings page (settings)",
+  "god.action.feature:achievements-page": "Flag: Achievement page and its My Room button"
 }

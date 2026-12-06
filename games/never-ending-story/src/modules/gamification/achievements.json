@@ -64,5 +64,104 @@
       {"key": "streak-60-row", "metricKey": "streak_in_a_row", "operator": ">=", "threshold": 60, "tier": 4, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 40},
       {"key": "streak-90-row", "metricKey": "streak_in_a_row", "operator": ">=", "threshold": 90, "tier": 5, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 50}
     ]
+  },
+  "1.3.0": {
+    "currencies": [
+      {
+        "id": "streak-coin",
+        "itemSlug": "streak-coin"
+      }
+    ],
+    "achievements": [
+      {
+        "id": "first-clear",
+        "kind": "first-clear",
+        "authority": "client",
+        "badge": null,
+        "repeatable": false,
+        "perGame": true,
+        "reward": null
+      }
+    ],
+    "rules": [
+      {
+        "key": "streak-7-row",
+        "metricKey": "streak_in_a_row",
+        "operator": ">=",
+        "threshold": 7,
+        "tier": 1,
+        "scope": "player",
+        "scopeKey": null,
+        "period": "none",
+        "repeatable": true,
+        "uniqueWinner": false,
+        "reward": {
+          "type": "streak_coin",
+          "amount": 1
+        },
+        "active": true,
+        "sort": 10
+      },
+      {
+        "key": "streak-14-row",
+        "metricKey": "streak_in_a_row",
+        "operator": ">=",
+        "threshold": 14,
+        "tier": 2,
+        "scope": "player",
+        "scopeKey": null,
+        "period": "none",
+        "repeatable": true,
+        "uniqueWinner": false,
+        "reward": null,
+        "active": true,
+        "sort": 20
+      },
+      {
+        "key": "streak-30-row",
+        "metricKey": "streak_in_a_row",
+        "operator": ">=",
+        "threshold": 30,
+        "tier": 3,
+        "scope": "player",
+        "scopeKey": null,
+        "period": "none",
+        "repeatable": true,
+        "uniqueWinner": false,
+        "reward": null,
+        "active": true,
+        "sort": 30
+      },
+      {
+        "key": "streak-60-row",
+        "metricKey": "streak_in_a_row",
+        "operator": ">=",
+        "threshold": 60,
+        "tier": 4,
+        "scope": "player",
+        "scopeKey": null,
+        "period": "none",
+        "repeatable": true,
+        "uniqueWinner": false,
+        "reward": null,
+        "active": true,
+        "sort": 40
+      },
+      {
+        "key": "streak-90-row",
+        "metricKey": "streak_in_a_row",
+        "operator": ">=",
+        "threshold": 90,
+        "tier": 5,
+        "scope": "player",
+        "scopeKey": null,
+        "period": "none",
+        "repeatable": true,
+        "uniqueWinner": false,
+        "reward": null,
+        "active": true,
+        "sort": 50
+      }
+    ]
   }
 }

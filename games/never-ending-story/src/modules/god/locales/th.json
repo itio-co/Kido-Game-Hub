@@ -752,5 +752,6 @@
   "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}",
   "god.nav.settings": "ตั้งค่าเกม",
   "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
-  "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)"
+  "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)",
+  "god.action.feature:achievements-page": "Flag: หน้าความสำเร็จ (Achievement) และปุ่มในห้อง"
 }
