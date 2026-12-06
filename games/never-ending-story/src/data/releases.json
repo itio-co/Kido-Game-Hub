@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "version": "0.9.3",
+      "date": "2026-12-06",
+      "title": {
+        "en": "Four new Lab games, short how-to intros, Labs on the practice list for God, and an Act as another role switch",
+        "th": "เกมแล็บใหม่ 4 เกม วิธีเล่นสั้นๆ การ์ดแล็บในมุมฝึกเล่นสำหรับ God และปุ่มดูในฐานะบทบาทอื่น"
+      },
+      "body": {
+        "en": "God can now open four new Lab games from the Lab menu: Connecting Star (draw each constellation in one stroke, without lifting or reusing a line), Lantern Shadow (turn stencil plates until the light spots read as a picture), River Crossing (ferry everything across; a no-hint best-trip clear is 3 stars, more trips is 2, any hint is 1 star, never a fail; later levels also have a weight cap, and the river band is labelled «แม่น้ำ»), and Knot Untangle (drag the rope points until nothing crosses, then hook the free end). Each Lab opens with a short how-to and a Play button, with no story text, because the story will be told in the event. The GOD bubble stays clear of Lab titles and of the how-to card on the right. On the practice list, Lab games appear only for God, each with a LAB badge; the GOD pet can switch to “Act as another role” (lower privileges only, view-only on this device) without closing the pet. Stir-fry mash and streak-coin work are not in this release.",
+        "th": "God เปิดเกมแล็บใหม่ได้ 4 เกมจากเมนูแล็บ: โยงดาว (วาดรูปดาวเป็นเส้นเดียว ไม่ยกปากกาและไม่ลากซ้ำเส้นเดิม) เงาโคม (หมุนแผ่นแสงจนจุดบนผนังอ่านเป็นรูป) ข้ามแม่น้ำ (ขนของครบอีกฝั่ง ไม่ใช้คำใบ้ครบในรอบน้อยสุดได้ 3 ดาว รอบมากกว่านั้นได้ 2 ดาว ใช้คำใบ้ได้ 1 ดาว ไม่มีแพ้ ด่านหลังเรือจำกัดน้ำหนักด้วย และมีป้าย «แม่น้ำ» บนแถบแม่น้ำ) และคลายปมเชือก (ลากจุดเชือกจนไม่ตัดกัน แล้วเกี่ยวปลายเชือก) หน้าแนะนำเป็นวิธีเล่นสั้นๆ ปุ่ม «เริ่มเล่น» ไม่มีบทเรื่อง เพราะเรื่องจะไปเล่าในอีเวนต์ ปุ่ม GOD ไม่บังชื่อหัวแล็บและไม่บังการ์ดวิธีเล่นทางขวา ในมุมฝึกเล่น การ์ดเกมแล็บเห็นเฉพาะ God พร้อมป้าย LAB และไอคอนลอยเปลี่ยนเป็น «ดูในฐานะบทบาทอื่น» ได้ (เฉพาะสิทธิที่ต่ำกว่า ดูอย่างเดียวฝั่งเครื่อง) โดยไม่ต้องปิดไอคอน ส่วนงานผัดกับย่าจังหวะใส่เครื่อง และเหรียญสตรีค ยังไม่รวมในรุ่นนี้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.9.3"
+    },
+    {
+      "version": "0.9.2",
+      "date": "2026-12-06",
+      "title": {
+        "en": "First-clear achievement page, Stir-fry with Grandma lab, full-height wide screen, GDP type tags, GDP comments from the PR and a clearer blue theme",
+        "th": "หน้าความสำเร็จผ่านครั้งแรก แล็บผัดกับย่า จอกว้างสูงเต็มจอ แท็กประเภทในรายการ GDP ความเห็น GDP จาก PR และธีมน้ำเงินอ่านง่ายขึ้น"
+      },
+      "body": {
+        "en": "Clearing a minigame for the first time now opens a full-screen achievement page instead of a toast, and unlocks that game in the minigame menu. Lab games (stir-fry, piano, typing, typist and the new Stir-fry with Grandma) stay locked or hidden for players until their first clear from a challenge or event; God opens them from the Lab menu, and a first clear inside the Lab now shows the achievement page on top of the Lab so it can be dismissed. On wide screens the game frame now uses the full height and takes its width from the 9:16 art ratio, with no fixed width. In God, the GDP list shows a type tag (minigame, event, episode, mode or system) instead of related modules, plus a PR chip when the GDP has a pull request. Each GDP page now shows the discussion from its GitHub pull request (read-only, refreshed about every 5 minutes) with a button to reply in the PR; older in-app comments stay in a smaller section. The blue fallback theme has darker backgrounds, softer secondary text and dark text on light-blue chips for better contrast.",
+        "th": "ผ่านมินิเกมครั้งแรกจะเปิดหน้าความสำเร็จเต็มจอแทน toast และปลดล็อกเกมนั้นในเมนูมินิเกม เกมแล็บ (ผัด เปียโน พิมพ์ดีด คำคม และผัดกับย่าเกมใหม่) จะล็อกหรือซ่อนไว้สำหรับผู้เล่นจนกว่าจะผ่านครั้งแรกจากโหมดท้าดวลหรืออีเวนต์ ส่วน God เปิดได้จากเมนูแล็บ และถ้าผ่านครั้งแรกในแล็บ หน้าความสำเร็จจะขึ้นเหนือหน้าแล็บและกดต่อได้ บนจอกว้าง กรอบเกมสูงเต็มจอและกว้างตามสัดส่วนภาพ 9:16 ไม่จำกัดความกว้างตายตัว ในหน้า God รายการ GDP แสดงแท็กประเภท (มินิเกม อีเวนต์ ตอน โหมด ระบบ) แทนโมดูลที่เกี่ยวข้อง และมีชิป PR เมื่อ GDP นั้นมี pull request หน้า GDP แต่ละอันแสดงความเห็นจาก pull request บน GitHub (อ่านอย่างเดียว อัปเดตราวทุก 5 นาที) พร้อมปุ่มไปตอบใน PR ส่วนความเห็นเดิมในระบบเก็บไว้เป็นส่วนเล็กด้านล่าง ธีมน้ำเงินสำรองมีพื้นเข้มขึ้น ตัวหนังสือรองนุ่มขึ้น และชิปพื้นฟ้าใช้ตัวหนังสือเข้มเพื่อให้อ่านง่ายขึ้น"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.9.2"
+    },
+    {
       "version": "0.9.1.1",
       "date": "2026-12-05",
       "title": {

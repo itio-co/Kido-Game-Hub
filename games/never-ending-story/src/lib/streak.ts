@@ -28,6 +28,11 @@ export type StreakRecord = {
   winsDay: number | null;
   winsToday: number;
   days: DayMark[];
+  /**
+   * Consecutive played-and-won streak days since the last battery use (or streak reset). Feeds the
+   * "7 Streak in a Row" achievement (gamification 1.2.0). Records saved before it existed read as 0.
+   */
+  clean: number;
 };
 
 export type StreakState = 'new' | 'done' | 'open' | 'reset';
@@ -43,11 +48,13 @@ export type StreakView = {
   state: StreakState;
   /** 1 when the next counted streak day will grant a battery; 0 when full or there is no live streak. */
   refillIn: number;
+  /** Clean days so far: won days in a row with no battery used (0 after a battery). Absent in views cached by older builds. */
+  clean?: number;
   days: { date: string; kind: DayKind }[];
 };
 
 export function emptyRecord(): StreakRecord {
-  return { count: 0, best: 0, batteries: MAX_BATTERIES, lastDay: null, totalWins: 0, winsDay: null, winsToday: 0, days: [] };
+  return { count: 0, best: 0, batteries: MAX_BATTERIES, lastDay: null, totalWins: 0, winsDay: null, winsToday: 0, days: [], clean: 0 };
 }
 
 /** Bangkok calendar day number (days since 1970-01-01 in UTC+7). */
@@ -92,9 +99,9 @@ export function settle(rec: StreakRecord, today: number): StreakRecord {
   if (missed <= rec.batteries) {
     const saved: DayMark[] = [];
     for (let d = rec.lastDay + 1; d < today; d++) saved.push({ day: d, kind: 'saved' });
-    return { ...rec, batteries: rec.batteries - missed, lastDay: today - 1, days: trimDays([...rec.days, ...saved], today) };
+    return { ...rec, batteries: rec.batteries - missed, clean: 0, lastDay: today - 1, days: trimDays([...rec.days, ...saved], today) };
   }
-  return { ...rec, count: 0, batteries: 0, lastDay: null, days: trimDays(rec.days, today) };
+  return { ...rec, count: 0, clean: 0, batteries: 0, lastDay: null, days: trimDays(rec.days, today) };
 }
 
 export type WinOutcome = {
@@ -134,6 +141,7 @@ export function applyWin(rec: StreakRecord, today: number): WinOutcome {
     record: {
       ...next,
       count,
+      clean: restarted ? 1 : base.clean + 1,
       best: Math.max(base.best, count),
       batteries,
       lastDay: today,
@@ -161,6 +169,7 @@ export function viewOf(rec: StreakRecord, today: number): StreakView {
     today: dayLabel(today),
     state,
     refillIn,
+    clean: s.count > 0 ? s.clean : 0,
     days: s.days.map((m) => ({ date: dayLabel(m.day), kind: m.kind })),
   };
 }
@@ -192,6 +201,7 @@ export function readRecord(raw: unknown): StreakRecord {
     winsDay: typeof r.winsDay === 'number' && Number.isInteger(r.winsDay) ? r.winsDay : null,
     winsToday: int(r.winsToday, 0, 1e6, 0),
     days,
+    clean: Math.min(int(r.count, 0, 1e6, 0), int(r.clean, 0, 1e6, 0)),
   };
 }
 
