@@ -39,8 +39,8 @@ function d1(db) {
 }
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
-// Migration 021 (achievement admin, another branch) adds player_metrics; the merge must handle it when present.
-sqlite.exec('CREATE TABLE player_metrics (player_id TEXT NOT NULL, metric_key TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, run_key TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (player_id, metric_key))');
+// schema.sql carries player_metrics (migration 021, achievement admin); the merge must handle it.
+sqlite.exec('CREATE TABLE IF NOT EXISTS player_metrics (player_id TEXT NOT NULL, metric_key TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, run_key TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (player_id, metric_key))');
 const DB = d1(sqlite);
 const ENV = { DB, ASSETS_KV: { get: async () => null, put: async () => {}, delete: async () => {} }, GOD_ADMIN_PASSWORD: 'test-only-password' };
 const ORIGIN = 'https://games.itio.space';
