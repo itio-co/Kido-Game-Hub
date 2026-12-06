@@ -1,7 +1,7 @@
-// River Crossing lab (GDP-0003 rev 6): GOD opens it from the GOD float Lab menu and ferries everything across;
+// River Crossing lab (GDP-0003 rev 7): GOD opens it from the practice list and ferries everything across;
 // the first clear grants first-clear:river-crossing and shows the shared achievement page. /api is mocked.
 // 412x915 (touch) and 1280x800. Not in `npm test` (needs a browser and a static or Vite server):
-//   BASE=http://127.0.0.1:4393/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-river-crossing node tests/riverCrossing.e2e.mjs
+//   BASE=http://127.0.0.1:4393/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-river-crossing-stars node tests/riverCrossing.e2e.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -144,8 +144,9 @@ async function run(name, width, height, mobile) {
   assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 รอบ · 3/);
   await noOverflow('reveal');
   await shot('win');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, 'result-3star.png') });
 
-  // First clear once, then retry level 1 for a no-hint 5-trip (2 stars)
+  // First clear once, then retry level 1 for a no-hint 5-trip (1 star under the GDP table)
   await page.locator('[data-testid="rc-retry"]').click();
   await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 5000 });
   const saved = await page.evaluate(() => localStorage.getItem('nesg.player.v1'));
@@ -164,9 +165,28 @@ async function run(name, width, height, mobile) {
   await crossBtn.click();
   await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await trips(), 5, 'level 1 slower clear is 5 trips');
-  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 2, '5 trips, no hint -> 2 stars');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 1, '5 trips, no hint -> 1 star');
+  await noOverflow('l1-1star');
+  await shot('l1-1star');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, 'result-1star.png') });
+
+  // 4 rounds is 2 stars; a real clear always ends on an odd trip, so preview the result UI
+  await page.evaluate(() => window.__rcPreviewResult(4));
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 2, '4 trips -> 2 stars');
+  assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ได้ 2 ดาว · ใช้ 4 รอบ/);
   await noOverflow('l1-2star');
   await shot('l1-2star');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, 'result-2star.png') });
+
+  // hinted best-trip clear on L1 is still 3 stars
+  await page.locator('[data-testid="rc-retry"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l1"]').waitFor({ timeout: 5000 });
+  await playByHints();
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await trips(), 3, 'hinted L1 still 3 trips');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, 'hinted 3-trip clear stays 3 stars');
+  await shot('l1-hint-3star');
 
   // Next: level 2, restart after a wasted trip, then clear by hints only (1 star)
   await page.locator('[data-testid="rc-again"]').click();
@@ -181,13 +201,12 @@ async function run(name, width, height, mobile) {
   await playByHints();
   await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await trips(), 5, 'level 2 best is 5 trips');
-  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 1, 'hinted clear -> 1 star');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 1, 'L2 par is 5 trips -> 1 star (hints do not change that)');
   assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ได้ 1 ดาว/);
   await noOverflow('level2-hint-win');
   await shot('level2-hint-win');
   if (name === '412x915') {
-    mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });
-    await page.screenshot({ path: '/workspace/nes-labs-integration/shots/river-1star-hint.png' });
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'result-l2-1star.png') });
   }
 
   // Level 3 adds a weight cap: pot (3) + basket (2) is 5, over the cap of 4, but only 2 items (count cap 3)
@@ -208,15 +227,14 @@ async function run(name, width, height, mobile) {
   await riverLabel('level 3');
   await shot('weight-overload');
   if (name === '412x915') {
-    mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });
-    await page.screenshot({ path: '/workspace/nes-labs-integration/shots/river-weight.png' });
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'l3-weight-overload.png') });
   }
   await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   await page.locator('.pgrid').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, overload, no-hint 3-star and 5-trip 2-star, first clear once, restart, hinted 1-star, L3 weight overload`);
+  console.log(`ok ${name}: lab entry, overload, no-hint 3-star, 5-trip 1-star, 4-trip 2-star preview, hinted 3-star, first clear once, restart, L2 par 1-star, L3 weight overload`);
   await ctx.close();
 }
 

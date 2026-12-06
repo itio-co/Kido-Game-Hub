@@ -2,7 +2,7 @@
  * River Crossing (GDP-0003 seed_rev 7): theme-agnostic boat logic. No DOM, no event names, no case data.
  * Items start on the near bank; one boat carries up to `capacity` items per trip, and on later levels also up to
  * `weightCap`. Every crossing (there or back) is one trip. Cargo is unloaded on the bank the boat reaches. All items on the far bank = cleared. No fail state:
- * trips and hints decide the stars. A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
+ * trips decide the stars (GDP-0003 rev 7 table). A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
  * second mode with its own state, so nothing here assumes the boat is the only way across.
  */
 
@@ -23,8 +23,6 @@ export type Level = {
   weightCap?: number;
   /** Item id → positive weight. Required on every item when `weightCap` is set. */
   weights?: Record<string, number>;
-  /** Optional 3-star trip count; default is the fewest trips (`minTrips`). 2 stars is any slower no-hint clear; 1 star is any hint. */
-  stars?: { three: number };
 };
 
 export type Side = 'near' | 'far';
@@ -43,7 +41,7 @@ export type RiverTheme = {
   levels: string[];
   /** Item id → icon (a short glyph). Names live in locales under `riverCrossing.item.<id>`. */
   items: Record<string, { icon: string }>;
-  /** Show the hint button (GDP §4: a hint on the loading order). Hints are unlimited; any hint makes the run 1 star. */
+  /** Show the hint button (GDP §4: a hint on the loading order). Hints are unlimited and do not change the star count. */
   hints: boolean;
   reveal: StoryReveal | null;
 };
@@ -145,13 +143,16 @@ export function minTrips(level: Pick<Level, 'items' | 'capacity' | 'weightCap' |
 export function countTrips(items: number, capacity: number): number {
   return items <= 0 ? 0 : 2 * Math.ceil(items / capacity) - 1;
 }
-export function thresholds(level: Level): { three: number } {
-  return { three: level.stars?.three ?? minTrips(level) };
+/** GDP-0003 rev 7: 3 stars at ≤3 rounds, 2 stars at 4, 1 star at ≥5. Same for every level. */
+export const STAR_ROUNDS = { three: 3, two: 4 } as const;
+export function thresholds(_level?: Level): { three: number; two: number } {
+  return { three: STAR_ROUNDS.three, two: STAR_ROUNDS.two };
 }
-/** Owner rule: no hint and trips = best → 3; no hint and trips > best → 2; any hint → 1. Never 0, never a fail. */
-export function starsFor(trips: number, level: Level, hints = 0): 1 | 2 | 3 {
-  if (hints > 0) return 1;
-  return trips <= thresholds(level).three ? 3 : 2;
+/** Stars from trip count only. `hints` is kept on the signature so callers can still pass it; it does not cap stars. Never 0, never a fail. */
+export function starsFor(trips: number, _level?: Level, _hints = 0): 1 | 2 | 3 {
+  if (trips <= STAR_ROUNDS.three) return 3;
+  if (trips <= STAR_ROUNDS.two) return 2;
+  return 1;
 }
 
 /** Items to take off (last in first) until the boat is under both caps. */
@@ -237,10 +238,6 @@ export function levelErrors(id: string, l: Level, items: Record<string, unknown>
       const total = cargoWeight(l.items ?? [], l);
       if (total <= l.weightCap) e.push(`${id}: weight cap never binds`);
     }
-  }
-  if (l.stars) {
-    const par = minTrips(l);
-    if (!(l.stars.three >= par)) e.push(`${id}: stars.three must be at least par`);
   }
   return e;
 }

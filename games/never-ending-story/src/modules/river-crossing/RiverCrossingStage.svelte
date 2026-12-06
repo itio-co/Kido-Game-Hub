@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
@@ -68,7 +68,7 @@
     startedAt = performance.now();
   }
   function restart(): void {
-    // a fresh try at more stars (GDP §2.6); hints used so far stay counted (and still cost 1 star)
+    // a fresh try at more stars (GDP §2.6); hints used so far stay counted in the result but do not cap stars
     window.clearTimeout(timer);
     s = initState(level);
     hint = null; moving = false; wobble = false;
@@ -158,6 +158,24 @@
     levelId = theme.levels[(i + 1) % theme.levels.length];
     start();
   }
+
+
+  /** e2e / result shots: show a win screen for a given trip count without playing. Does not record a first clear. */
+  function previewResult(trips: number, hintCount = 0): void {
+    window.clearTimeout(timer);
+    s = { near: [], far: [...level.items], boat: [], side: 'far', trips };
+    hints = hintCount;
+    const res = crossingResult(themeId, theme, { level: lid, def: level, state: s, hints, ms: 0 });
+    result = res;
+    onResult?.(res);
+    hint = null; msg = ''; moving = false; wobble = false;
+    phase = 'reveal';
+  }
+  onMount(() => {
+    const w = window as Window & { __rcPreviewResult?: typeof previewResult };
+    w.__rcPreviewResult = previewResult;
+    return () => { if (w.__rcPreviewResult === previewResult) delete w.__rcPreviewResult; };
+  });
 
   onDestroy(() => window.clearTimeout(timer));
 </script>
