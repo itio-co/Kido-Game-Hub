@@ -6,6 +6,7 @@
 import type { Principal } from './roles';
 import {
   GOD_GDP_SEED_ACTIONS,
+  GOD_INVITES_SEED_ACTIONS,
   GOD_SEED_ACTIONS,
   NEVER_GDP_SEED_ACTIONS,
   POLICY_ACTIONS,
@@ -36,6 +37,7 @@ export interface PolicyDb {
 export const SEED_POLICIES_META = 'seed_policies_v1';
 /** 0.9.0: god gets gdp:read + gdp:comment on databases seeded before the gdp module existed (and on fresh ones). */
 export const SEED_POLICIES_GDP_META = 'seed_policies_gdp_v1';
+export const SEED_POLICIES_INVITES_META = 'seed_policies_invites_v1';
 /** 0.9.1: service-account roles wish_grant / never_gdp and their seed policies. */
 export const SEED_POLICIES_SERVICE_META = 'seed_policies_service_v1';
 export const POLICY_CACHE_MS = 15_000;
@@ -76,12 +78,14 @@ const BUILTIN_ROLES: { id: string; name: string }[] = [
   { id: 'player', name: 'Player' },
   { id: 'god', name: 'God' },
   { id: 'super_god', name: 'Super God' },
+  // 0.10.0: catalog row only, so the policy table shows it. Nobody is assigned a_god in D1; the Worker reads NES_A_GOD_IDS.
+  { id: 'a_god', name: 'A God' },
   { id: 'wish_grant', name: 'Wish grant' },
   { id: 'never_gdp', name: 'NEVER GDP' },
 ];
 
 /** Player-rank ids must not be assigned to a service account (and vice versa). */
-export const PLAYER_RANK_ROLES = ['player', 'god', 'super_god'] as const;
+export const PLAYER_RANK_ROLES = ['player', 'god', 'super_god', 'a_god'] as const;
 export const SERVICE_SEED_ROLES = ['wish_grant', 'never_gdp'] as const;
 
 export type PolicyRole = { id: string; name: string; builtin: boolean };
@@ -115,10 +119,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Seed flags are written last, so '1' on all of them means the tables exist and the defaults were seeded. */
 async function policyTablesSeeded(db: PolicyDb): Promise<boolean> {
   try {
-    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?,?)')
-      .bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META, SEED_POLICIES_SERVICE_META).all<{ key: string; value: string }>();
+    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?,?,?)')
+      .bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META, SEED_POLICIES_SERVICE_META, SEED_POLICIES_INVITES_META).all<{ key: string; value: string }>();
     const done = new Set((results ?? []).filter((r) => r.value === '1').map((r) => r.key));
-    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META) && done.has(SEED_POLICIES_SERVICE_META);
+    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META) && done.has(SEED_POLICIES_SERVICE_META) && done.has(SEED_POLICIES_INVITES_META);
   } catch {
     return false;
   }
@@ -149,6 +153,22 @@ async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void
   if (gdpMeta?.value !== '1') {
     await seedGdpPolicy(db, nowMs);
     await setSeedFlag(db, SEED_POLICIES_GDP_META, nowMs);
+  }
+  const invMeta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_INVITES_META).first<{ value: string }>();
+  if (invMeta?.value !== '1') {
+    await insertSeedPolicy(db, {
+      id: 'pol_seed_god_invites',
+      name: 'God reviews the Open Beta waiting list',
+      effect: 'allow',
+      subjects: [{ type: 'role', id: 'god' }],
+      actions: GOD_INVITES_SEED_ACTIONS,
+      conditions: null,
+      enabled: true,
+      created_at: nowMs,
+      updated_at: nowMs,
+      updated_by: 'seed',
+    });
+    await setSeedFlag(db, SEED_POLICIES_INVITES_META, nowMs);
   }
   const svcMeta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_SERVICE_META).first<{ value: string }>();
   if (svcMeta?.value !== '1') {
