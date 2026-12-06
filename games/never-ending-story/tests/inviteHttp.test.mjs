@@ -1,6 +1,6 @@
-// Open Beta invites + waiting list over HTTP against a real SQLite D1 stand-in (schema.sql, which includes migration 030).
-// Gate on/off, valid / invalid / expired / exhausted / revoked codes, throttle, pending -> approve / reject, referrer saved,
-// existing players unaffected, God permissions. Test-only tokens; nothing real is read or printed.
+// Invite waiting-list gate over HTTP against a real SQLite D1 stand-in (schema.sql includes 025_beta_player).
+// Flag on: only beta_player / God may play; invite or challenge grants beta_player; others must log in and wait.
+// Heal of existing registered players, God approve, flag off. Test-only tokens; nothing real is read or printed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -62,16 +62,25 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(gate0.waitingList, true, 'default flag is ON');
   assert.equal(gate0.mode, 'beta', 'legacy mode alias');
   assert.equal(gate0.flag, 'feature:referral-waiting-list');
+  assert.equal(gate0.canPlay, false);
+  assert.equal(gate0.status, 'login-required');
 
-  // Existing players are unaffected: their token still works, and re-registering their id is the old 409.
+  // Existing registered players are healed to beta_player and stay in the game. Re-registering their id is the old 409.
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(3)).role, 'beta_player', 'heal');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(1)).role, 'super_god', 'gods left alone');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(2)).role, 'god', 'gods left alone');
   assert.equal((await get(env, '/players/me', SPONSOR)).status, 200);
+  assert.equal((await json(await get(env, '/invite/gate', SPONSOR))).canPlay, true);
+  assert.equal((await json(await get(env, '/invite/gate', SPONSOR))).role, 'beta_player');
+  assert.equal((await json(await get(env, '/invite/gate', GOD))).canPlay, true);
+  assert.equal((await json(await get(env, '/invite/gate', GOD))).role, 'god');
   assert.equal((await post(env, '/players/register', { playerId: ID(3) })).status, 409);
 
-  // A brand-new player without an invite cannot register.
+  // A brand-new player without an invite cannot register (must log in).
   let res = await post(env, '/players/register', { playerId: ID(10), nickname: 'New' });
   assert.equal(res.status, 403);
-  assert.equal((await json(res)).error, 'invite-required');
-  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM players WHERE playerId=?').get(ID(10)).n, 0, 'no players row without approval');
+  assert.equal((await json(res)).error, 'login-required');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM players WHERE playerId=?').get(ID(10)).n, 0, 'no players row without an origin');
 
   // Personal code: stable, well-formed, with zeroed stats.
   const mine = await json(await get(env, '/invite/me', SPONSOR));
@@ -87,31 +96,41 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   res = await post(env, '/invite/join', { playerId: ID(10), code: mine.display.toLowerCase().replace('-', ' - '), nickname: ' New\u0001 ' });
   assert.equal(res.status, 200);
   const joined = await json(res);
-  assert.equal(joined.status, 'pending');
-  assert.ok(joined.ticket && joined.ticket.length >= 32);
-  assert.equal(sqlite.prepare('SELECT nickname FROM invite_requests WHERE player_id=?').get(ID(10)).nickname, 'New');
-  const stored = sqlite.prepare('SELECT * FROM invite_requests WHERE player_id=?').get(ID(10));
-  assert.equal(stored.ticket_hash, sha(joined.ticket), 'ticket stored only as a hash');
-  assert.ok(!JSON.stringify(stored).includes(joined.ticket));
-  assert.equal(stored.referrer_player_id, ID(3));
+  assert.equal(joined.status, 'open', 'a valid invite does not wait');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM invite_requests WHERE player_id=?').get(ID(10)).n, 0, 'join does not open a request');
+  assert.equal(sqlite.prepare('SELECT uses FROM invite_codes WHERE code=?').get(mine.code).uses, 0, 'join does not consume a use');
+
+  // Register with that invite is allowed immediately and grants beta_player. The use is taken then.
+  res = await post(env, '/players/register', { playerId: ID(10), nickname: 'New', invite: mine.code });
+  assert.equal(res.status, 200, await res.clone().text());
+  const reg = await json(res);
+  assert.ok(reg.token);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(10)).role, 'beta_player');
+  const p = sqlite.prepare('SELECT referred_by_player_id, referred_by_invite_code, referred_at FROM players WHERE playerId=?').get(ID(10));
+  assert.equal(p.referred_by_player_id, ID(3));
+  assert.equal(p.referred_by_invite_code, mine.code);
+  assert.ok(p.referred_at > 0);
   assert.equal(sqlite.prepare('SELECT uses FROM invite_codes WHERE code=?').get(mine.code).uses, 1);
+  assert.equal((await get(env, '/players/me', reg.token)).status, 200);
+  assert.equal((await json(await get(env, '/invite/gate', reg.token))).canPlay, true);
+  const after = await json(await get(env, '/invite/me', SPONSOR));
+  assert.equal(after.stats.joined, 1);
+  assert.equal(after.stats.used, 1);
 
-  // Status needs the ticket; the same device can ask again.
-  assert.equal((await post(env, '/invite/status', { playerId: ID(10), ticket: 'wrong' })).status, 404);
-  assert.equal((await json(await post(env, '/invite/status', { playerId: ID(10), ticket: joined.ticket }))).status, 'pending');
-  // Joining again: with the ticket returns the status (no new ticket), without it is refused.
-  const again = await json(await post(env, '/invite/join', { playerId: ID(10), code: mine.code, ticket: joined.ticket }));
-  assert.equal(again.status, 'pending');
-  assert.equal(again.ticket, undefined);
-  assert.equal((await post(env, '/invite/join', { playerId: ID(10), code: mine.code })).status, 409);
-  assert.equal(sqlite.prepare('SELECT uses FROM invite_codes WHERE code=?').get(mine.code).uses, 1, 'no double count');
+  // You cannot invite yourself.
+  res = await post(env, '/invite/join', { playerId: ID(3), code: mine.code });
+  assert.ok([400, 409].includes(res.status));
 
-  // Pending: still cannot register, with or without the ticket.
-  res = await post(env, '/players/register', { playerId: ID(10), ticket: joined.ticket });
-  assert.equal(res.status, 403);
-  assert.equal((await json(res)).error, 'waiting');
-  assert.equal((await post(env, '/players/register', { playerId: ID(10) })).status, 403);
-  assert.equal((await json(await post(env, '/players/register', { playerId: ID(10), ticket: 'nope' }))).error, 'invite-required');
+  // LINE waiter (no invite): stays a plain player after the one-shot heal has already run, lands on the waiting list.
+  const WAITER = ID(12);
+  const WAIT_TOK = 'tok-line-waiter';
+  addPlayer(sqlite, WAITER, WAIT_TOK, 'player', 'Waiter');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(WAITER).role, 'player', 'heal already ran; later waiters stay player');
+  assert.equal((await json(await get(env, '/invite/gate', WAIT_TOK))).canPlay, false);
+  const now = Date.now();
+  const ticket = 'ticket-line-waiter-0000000000000001';
+  sqlite.prepare("INSERT INTO invite_requests (id, player_id, nickname, code, referrer_player_id, status, ticket_hash, ip_hash, created_at, decided_at, decided_by, decision_note) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,'')")
+    .run('iv_line_1', WAITER, 'Waiter', 'LINE', '', 'pending', sha(ticket), null, now);
 
   // God admin: a player cannot, a god can read and moderate, only super god manages codes and the mode.
   assert.equal((await get(env, '/god/invites/requests', SPONSOR)).status, 403);
@@ -119,16 +138,8 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   const list = await json(await get(env, '/god/invites/requests?status=pending', GOD));
   assert.equal(list.requests.length, 1);
   assert.equal(list.counts.pending, 1);
-  assert.equal(list.requests[0].referrer.playerId, ID(3));
-  assert.equal(list.requests[0].referrer.nickname, 'Sponsor');
+  assert.equal(list.requests[0].code, 'LINE');
   assert.ok(!JSON.stringify(list).includes('ticket'), 'no ticket in the admin list');
-  const byRef = await json(await get(env, `/god/invites/requests?referrer=${ID(3)}`, GOD));
-  assert.equal(byRef.total, 1);
-  assert.equal((await json(await get(env, `/god/invites/requests?referrer=${ID(99)}`, GOD))).total, 0);
-  assert.equal((await json(await get(env, '/god/invites/requests?referrer=none', GOD))).total, 0);
-  const refs = await json(await get(env, '/god/invites/referrers', GOD));
-  assert.equal(refs.referrers[0].playerId, ID(3));
-  assert.equal(refs.referrers[0].pending, 1);
   assert.equal((await post(env, '/god/invites/codes', { maxUses: 1 }, GOD)).status, 403, 'god cannot mint codes');
   assert.equal((await put(env, '/god/invites/settings', { waitingList: false }, GOD)).status, 403, 'god cannot toggle the flag');
   assert.equal((await json(await get(env, '/god/invites/settings', GOD))).waitingList, true);
@@ -137,42 +148,37 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal((await post(env, `/god/invites/requests/${reqId}/approve`, {}, SPONSOR)).status, 403);
   assert.equal((await json(await post(env, `/god/invites/requests/${reqId}/approve`, { note: 'ok' }, GOD))).status, 'approved');
   assert.equal((await post(env, '/god/invites/requests/iv_missing/approve', {}, GOD)).status, 404);
-  assert.equal((await json(await post(env, '/invite/status', { playerId: ID(10), ticket: joined.ticket }))).status, 'approved');
-
-  // Approved: register succeeds once, referrer is stored on the new player, request marked registered.
-  res = await post(env, '/players/register', { playerId: ID(10), nickname: 'New', ticket: joined.ticket });
-  assert.equal(res.status, 200, await res.clone().text());
-  const reg = await json(res);
-  assert.ok(reg.token);
-  const p = sqlite.prepare('SELECT referred_by_player_id, referred_by_invite_code, referred_at FROM players WHERE playerId=?').get(ID(10));
-  assert.equal(p.referred_by_player_id, ID(3));
-  assert.equal(p.referred_by_invite_code, mine.code);
-  assert.ok(p.referred_at > 0);
-  assert.ok(sqlite.prepare('SELECT registered_at FROM invite_requests WHERE player_id=?').get(ID(10)).registered_at > 0);
-  assert.equal((await get(env, '/players/me', reg.token)).status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(WAITER).role, 'beta_player', 'approve grants beta');
+  assert.ok(sqlite.prepare('SELECT registered_at FROM invite_requests WHERE id=?').get(reqId).registered_at > 0, 'already-registered token holder is closed');
+  assert.equal((await json(await get(env, '/invite/gate', WAIT_TOK))).canPlay, true);
   assert.equal((await post(env, `/god/invites/requests/${reqId}/reject`, {}, GOD)).status, 409, 'registered requests are final');
-  const after = await json(await get(env, '/invite/me', SPONSOR));
-  assert.equal(after.stats.joined, 1);
-  assert.equal(after.stats.approved, 1);
-  assert.equal(after.stats.pending, 0);
-  assert.equal((await json(await post(env, '/invite/status', { playerId: ID(10), ticket: joined.ticket }))).registered, true);
 
-  // Reject flow.
-  const j2 = await json(await post(env, '/invite/join', { playerId: ID(11), code: mine.code, nickname: 'Nope' }));
+  // Reject flow still works for a pending ticket (pre-register request).
+  const RJ = ID(13);
+  const rjTicket = 'ticket-reject-00000000000000000001';
+  sqlite.prepare("INSERT INTO invite_requests (id, player_id, nickname, code, referrer_player_id, status, ticket_hash, ip_hash, created_at, decided_at, decided_by, decision_note) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,'')")
+    .run('iv_rej_1', RJ, 'Nope', mine.code, ID(3), 'pending', sha(rjTicket), null, Date.now());
   const l2 = await json(await get(env, '/god/invites/requests?status=pending', GOD));
   assert.equal((await json(await post(env, `/god/invites/requests/${l2.requests[0].id}/reject`, { note: 'full' }, GOD))).status, 'rejected');
-  assert.equal((await json(await post(env, '/invite/status', { playerId: ID(11), ticket: j2.ticket }))).status, 'rejected');
-  res = await post(env, '/players/register', { playerId: ID(11), ticket: j2.ticket });
+  assert.equal((await json(await post(env, '/invite/status', { playerId: RJ, ticket: rjTicket }))).status, 'rejected');
+  res = await post(env, '/players/register', { playerId: RJ, ticket: rjTicket });
   assert.equal(res.status, 403);
   assert.equal((await json(res)).error, 'rejected');
-  // A rejected request can be approved again by a God (not yet registered).
+  // A rejected request can be approved again; register then grants beta_player.
   assert.equal((await json(await post(env, `/god/invites/requests/${l2.requests[0].id}/approve`, {}, GOD))).status, 'approved');
-  assert.equal((await post(env, '/players/register', { playerId: ID(11), ticket: j2.ticket })).status, 200);
+  assert.equal((await post(env, '/players/register', { playerId: RJ, ticket: rjTicket, nickname: 'Nope' })).status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(RJ).role, 'beta_player');
   assert.equal((await json(await get(env, '/god/invites/requests?status=rejected', GOD))).total, 0);
 
-  // You cannot invite yourself.
-  res = await post(env, '/invite/join', { playerId: ID(3), code: mine.code });
-  assert.ok([400, 409].includes(res.status));
+  // God can also grant or revoke beta_player by hand in user-admin.
+  const HAND = ID(14);
+  addPlayer(sqlite, HAND, 'tok-hand-player', 'player', 'Handy');
+  const roleUrl = `/god/players/${HAND}/role`;
+  assert.equal((await post(env, roleUrl, { role: 'beta_player' }, GOD)).status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(HAND).role, 'beta_player');
+  assert.equal((await post(env, roleUrl, { role: 'player' }, GOD)).status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(HAND).role, 'player');
+  assert.equal((await post(env, roleUrl, { role: 'god' }, GOD)).status, 403, 'god cannot promote to god');
 }
 
 // ---------------------------------------------------------------- special codes: limits, expiry, revoke, auto-approve, mode
@@ -190,10 +196,14 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(codes.codes[0].note, 'press');
   assert.equal(codes.codes[0].ownerPlayerId, ID(1));
 
-  assert.equal((await post(env, '/invite/join', { playerId: ID(20), code: one.code })).status, 200);
-  let res = await post(env, '/invite/join', { playerId: ID(21), code: one.code });
-  assert.equal(res.status, 409);
-  assert.equal((await json(res)).error, 'code-exhausted');
+  assert.equal((await json(await post(env, '/invite/join', { playerId: ID(20), code: one.code }))).status, 'open');
+  assert.equal((await json(await post(env, '/invite/join', { playerId: ID(21), code: one.code }))).status, 'open', 'join does not consume a use');
+  let res = await post(env, '/players/register', { playerId: ID(20), invite: one.code });
+  assert.equal(res.status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(20)).role, 'beta_player');
+  res = await post(env, '/players/register', { playerId: ID(21), invite: one.code });
+  assert.equal(res.status, 403, 'second register finds the code exhausted');
+  assert.equal((await json(res)).error, 'login-required');
   assert.equal(sqlite.prepare('SELECT uses FROM invite_codes WHERE code=?').get(one.code).uses, 1);
 
   // Revoked.
@@ -211,9 +221,10 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   // Auto-approve: straight to approved, referrer is the God who made it.
   const auto = await json(await post(env, '/god/invites/codes', { autoApprove: true, note: 'vip' }, SUPER));
   const aj = await json(await post(env, '/invite/join', { playerId: ID(24), code: auto.code, nickname: 'Vip' }));
-  assert.equal(aj.status, 'approved');
-  res = await post(env, '/players/register', { playerId: ID(24), ticket: aj.ticket });
+  assert.equal(aj.status, 'open');
+  res = await post(env, '/players/register', { playerId: ID(24), invite: auto.code, nickname: 'Vip' });
   assert.equal(res.status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(24)).role, 'beta_player');
   assert.equal(sqlite.prepare('SELECT referred_by_player_id FROM players WHERE playerId=?').get(ID(24)).referred_by_player_id, ID(1));
 
   // Guess throttle: 8 failures per window per IP, then 429 even for a valid code; another IP is unaffected.
@@ -238,13 +249,15 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(sqlite.prepare('SELECT uses FROM invite_codes WHERE code=?').get(pub.code).uses, 1);
   assert.equal((await post(env, '/players/register', { playerId: ID(41), invite: 'ZZZZZZZZ' })).status, 200);
   assert.equal((await post(env, '/players/register', { playerId: ID(42) })).status, 200);
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(40)).role, 'beta_player');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(42)).role, 'beta_player', 'flag-off joiners still get beta so a later flag-on does not lock them out');
   assert.equal(sqlite.prepare('SELECT referred_at FROM players WHERE playerId=?').get(ID(42)).referred_at, null);
   assert.equal((await json(await post(env, '/invite/join', { playerId: ID(43), code: pub.code }))).status, 'open');
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM invite_requests WHERE player_id=?').get(ID(43)).n, 0);
   // Back on: the same endpoint gates again. Legacy `{ mode: 'beta' }` also still writes the new key.
   await put(env, '/god/invites/settings', { mode: 'beta' }, SUPER);
   assert.equal((await json(await get(env, '/invite/gate'))).waitingList, true);
-  assert.equal((await post(env, '/players/register', { playerId: ID(44) })).status, 403);
+  assert.equal((await json(await post(env, '/players/register', { playerId: ID(44) }))).error, 'login-required');
 }
 
 // ---------------------------------------------------------------- INVITE_MODE var is the fallback; the God setting wins
@@ -257,7 +270,8 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal((await post(env, '/players/register', { playerId: ID(50) })).status, 200);
   await put(env, '/god/invites/settings', { waitingList: true }, SUPER);
   assert.equal((await json(await get(env, '/invite/gate'))).source, 'god');
-  assert.equal((await post(env, '/players/register', { playerId: ID(51) })).status, 403, 'D1 flag beats the env var');
+  assert.equal((await json(await post(env, '/players/register', { playerId: ID(51) }))).error, 'login-required', 'D1 flag beats the env var');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(50)).role, 'beta_player');
 }
 
 // ---------------------------------------------------------------- leftover god_meta.invite_mode is honored until the new flag key is written
@@ -273,7 +287,8 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   await put(env, '/god/invites/settings', { waitingList: true }, SUPER);
   assert.equal((await json(await get(env, '/invite/gate'))).waitingList, true);
   assert.equal((await json(await get(env, '/invite/gate'))).source, 'god');
-  assert.equal((await post(env, '/players/register', { playerId: ID(71) })).status, 403, 'new flag key beats leftover invite_mode');
+  assert.equal((await json(await post(env, '/players/register', { playerId: ID(71) }))).error, 'login-required', 'new flag key beats leftover invite_mode');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(70)).role, 'beta_player');
   assert.equal(sqlite.prepare("SELECT value FROM god_meta WHERE key='invite_mode'").get().value, 'public', 'legacy row is left in place');
 }
 
@@ -291,5 +306,35 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(res.status, 200, await res.clone().text());
   assert.equal(sqlite.prepare('SELECT referred_by_player_id FROM players WHERE playerId=?').get(ID(60)).referred_by_player_id, ID(1));
 }
+
+// ---------------------------------------------------------------- challenge / share link grants beta_player; unclaimed rows are not healed
+{
+  const { sqlite, env } = setup();
+  addPlayer(sqlite, ID(1), SUPER, 'super_god', 'Boss');
+  addPlayer(sqlite, ID(3), SPONSOR, 'player', 'Sponsor');
+  await get(env, '/invite/gate'); // heal runs
+  const SHARE = 'ABCDEFGHJK';
+  sqlite.prepare("INSERT INTO shares (code, player_id, session_id, root_share_code, module, module_version, setting_json, stats_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(SHARE, ID(3), 'sess-chal-1', SHARE, 'piano', '1', '{}', '{}', Date.now());
+  let res = await post(env, '/players/register', { playerId: ID(80), nickname: 'Challenger', referredBy: SHARE });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(ID(80)).role, 'beta_player');
+  const row = sqlite.prepare('SELECT referred_by_player_id, referred_by_share_code, referred_by_invite_code FROM players WHERE playerId=?').get(ID(80));
+  assert.equal(row.referred_by_player_id, ID(3), 'share referrer recorded');
+  // Self-challenge does not admit.
+  res = await post(env, '/players/register', { playerId: ID(3), referredBy: SHARE });
+  assert.equal(res.status, 409, 'already registered');
+  // A fresh share of a new player cannot be used by that new id at register (they are not yet the owner). A made-up code does not admit.
+  res = await post(env, '/players/register', { playerId: ID(81), referredBy: 'ZZZZZZZZZZ' });
+  assert.equal(res.status, 403);
+  assert.equal((await json(res)).error, 'login-required');
+
+  // Unclaimed (no token) players are not healed.
+  const UNCLAIMED = ID(82);
+  sqlite.prepare("INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,NULL,?,?, 'player')").run(UNCLAIMED, 'Ghost', Date.now(), Date.now());
+  await get(env, '/invite/gate');
+  assert.equal(sqlite.prepare('SELECT role FROM players WHERE playerId=?').get(UNCLAIMED).role, 'player');
+}
+
 
 console.log('inviteHttp ok');

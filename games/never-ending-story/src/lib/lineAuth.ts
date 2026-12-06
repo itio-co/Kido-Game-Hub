@@ -6,6 +6,7 @@
 import { appBase, appStorage } from './deployment';
 import { callbackReturnPath } from './lineReturn';
 import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
+import { notifyInviteGate } from './inviteStore';
 import { hasProgress } from './lineMerge';
 
 const STATE_KEY = 'nesg.auth.state';
@@ -92,12 +93,14 @@ export async function handleCallback(href = location.href): Promise<string> {
   const data = (await res.json()) as SessionReply;
   if (data.status === 'adopted' && data.playerId && data.token) {
     switchPlayer(data.playerId, data.token, data.nickname ?? null);
+    notifyInviteGate();
     return done('adopted');
   }
   if (data.status === 'merge-needed' && data.ticket && data.preview) {
     writeJson(PENDING_KEY, { ticket: data.ticket, preview: data.preview, at: Date.now() } satisfies PendingMerge);
     return back;
   }
+  notifyInviteGate();
   return done(data.status === 'same' ? 'same' : 'bound');
 }
 

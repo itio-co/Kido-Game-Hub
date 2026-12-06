@@ -70,6 +70,7 @@
     readCachedGodAccess,
     readStayOut,
     writeCachedGodAccess,
+    parseGodAccess,
     saveFloatPrefs,
     validActAs,
     writeActAs,
@@ -575,7 +576,7 @@
   function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
     godRole = access?.role ?? null;
     godActions = access?.actions ?? [];
-    writeCachedGodAccess(access);
+    writeCachedGodAccess(access ? parseGodAccess(access) : null);
   }
 
   function showGodBubble(access: { role: Role; actions: string[] }): void {

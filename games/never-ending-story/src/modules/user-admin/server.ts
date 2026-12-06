@@ -1,4 +1,4 @@
-import { atLeast, checkRoleChange, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { atLeast, checkRoleChange, isPlayerLike, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { groupsApi, type GroupsEnv } from './groupsApi';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { adminMerge, listDuplicates, previewMerge } from '../../lib/playerMerge';
@@ -141,7 +141,7 @@ async function setRole(req: Request, env: UserAdminEnv, who: Principal, id: stri
   if (!verdict.changed) return json({ ok: true, playerId: id, role: current, changed: false });
   const now = Date.now();
   const actorId = actorOf(who);
-  const reason = verdict.bootstrap ? 'bootstrap' : (atLeast(verdict.next, current) && verdict.next !== current && !(current === 'super_god') ? 'promote' : 'demote');
+  const reason = verdict.bootstrap ? 'bootstrap' : (current === 'player' && verdict.next === 'beta_player') ? 'promote' : (current === 'beta_player' && verdict.next === 'player') ? 'demote' : (atLeast(verdict.next, current) && verdict.next !== current && current !== 'super_god' ? 'promote' : 'demote');
   const res = verdict.bootstrap
     ? await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=? AND NOT EXISTS (SELECT 1 FROM players WHERE role=?)')
       .bind(verdict.next, now, actorId, id, current, 'super_god').run()
@@ -299,9 +299,19 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
   if (rolePath && req.method === 'POST') {
     const id = decodeURIComponent(rolePath[1]);
     if (!ID_RE.test(id)) return fail(400, 'bad-id');
-    const blocked = await unlessCan(env, who, 'users:set_role');
-    if (blocked) return blocked;
-    return setRole(req, env, who, id);
+    let body: { role?: unknown; confirmSuperGod?: unknown };
+    try { body = (await req.json()) as { role?: unknown; confirmSuperGod?: unknown }; } catch { return fail(400, 'bad-json'); }
+    const row = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT role FROM players WHERE playerId=?').bind(id).first<{ role: unknown }>());
+    if (!row) return fail(404, 'not-found');
+    const current = resolveRole(row.role, id, parseAGodIds(env.NES_A_GOD_IDS));
+    const betaToggle = isPlayerLike(current) && (body.role === 'player' || body.role === 'beta_player');
+    if (betaToggle) {
+      if (!atLeast(who.role, 'god')) return fail(403, 'not-allowed');
+    } else {
+      const blocked = await unlessCan(env, who, 'users:set_role');
+      if (blocked) return blocked;
+    }
+    return setRole(req, env, who, id, body);
   }
   if (path === '/bootstrap-super' && req.method === 'POST') {
     if (!who.playerId) return fail(403, 'not-allowed');

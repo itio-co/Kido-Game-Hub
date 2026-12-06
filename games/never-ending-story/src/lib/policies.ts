@@ -5,7 +5,7 @@
  * grantable. No eval, no expression language, no nested condition trees.
  */
 
-import type { Principal } from './roles';
+import { isPlayerLike, type Principal } from './roles.ts';
 import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
 
 /**
@@ -183,7 +183,7 @@ export function principalId(principal: Principal): string | undefined {
 export function subjectMatches(subjects: PolicySubject[], principal: Principal, resource: PolicyResource = null): boolean {
   for (const s of subjects) {
     if (s.type === 'group' && principal.groups?.some((g) => g.id === s.id && scopeCovers(g.scope, resource as GroupResource))) return true;
-    if (s.type === 'role' && s.id === principal.role) return true;
+    if (s.type === 'role' && (s.id === principal.role || (s.id === 'player' && isPlayerLike(principal.role)))) return true;
     if (s.type === 'user' && principal.playerId && s.id === principal.playerId) return true;
     if (s.type === 'service' && principal.serviceName && (s.id === principal.serviceName || s.id === `service:${principal.serviceName}`)) return true;
   }

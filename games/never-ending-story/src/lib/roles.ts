@@ -1,5 +1,5 @@
 /**
- * Player roles: player < god < super_god < a_god. Pure policy plus the D1 helpers shared by the Worker and the
+ * Player roles: player = beta_player < god < super_god < a_god. Pure policy plus the D1 helpers shared by the Worker and the
  * God admin API. The Worker never trusts a role sent by a client; it reads `players.role` from D1.
  * `a_god` (0.10.0) is never stored: the Worker reads the plain-text env var NES_A_GOD_IDS (comma-separated full player
  * ids) and a listed player resolves to a_god on top of whatever D1 says. No UI or API can grant it.
@@ -9,13 +9,19 @@
 
 import type { PrincipalGroup } from './groups';
 
-export const ROLES = ['player', 'god', 'super_god', 'a_god'] as const;
+export const ROLES = ['player', 'beta_player', 'god', 'super_god', 'a_god'] as const;
 export type Role = (typeof ROLES)[number];
 /** Roles that may live in `players.role` and be assigned through the role API. a_god is not one of them. */
-export const STORED_ROLES = ['player', 'god', 'super_god'] as const;
+export const STORED_ROLES = ['player', 'beta_player', 'god', 'super_god'] as const;
 export type StoredRole = (typeof STORED_ROLES)[number];
 
-const RANK: Record<Role, number> = { player: 0, god: 1, super_god: 2, a_god: 3 };
+const RANK: Record<Role, number> = { player: 0, beta_player: 0, god: 1, super_god: 2, a_god: 3 };
+
+/** Ordinary play roles (not God). `beta_player` has the same permissions as `player`. */
+export function isPlayerLike(role: string | null | undefined): boolean {
+  return role === 'player' || role === 'beta_player';
+}
+
 
 export function isRole(value: unknown): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
@@ -56,6 +62,11 @@ export function resolveRole(stored: unknown, playerId: string | null | undefined
 export function atLeast(have: string, need: Role): boolean {
   if (!isRole(have)) return false;
   return RANK[have] >= RANK[need];
+}
+
+/** When the waiting-list flag is on, only a beta player or a God role may play. */
+export function hasBetaAccess(role: string | null | undefined): boolean {
+  return role === 'beta_player' || (typeof role === 'string' && atLeast(role, 'god'));
 }
 
 /** Who is acting: a God admin password session (no player) or a player's bearer token. System accounts set `serviceName`. */
@@ -116,6 +127,12 @@ export function checkRoleChange(input: RoleChangeInput): { ok: true; next: Role;
     && target.registered
   ) {
     return { ok: true, next, changed: true, bootstrap: true };
+  }
+  // A god may grant or revoke beta_player on a registered non-God player (waiting-list access). Promotions still need super_god / a_god.
+  if (actor.role === 'god' && target.registered && isPlayerLike(target.role) && (next === 'player' || next === 'beta_player')) {
+    if (actor.playerId && actor.playerId === target.playerId) return { ok: false, error: 'self-change' };
+    if (next === target.role) return { ok: true, next, changed: false };
+    return { ok: true, next, changed: true };
   }
   if (!atLeast(actor.role, 'super_god')) return { ok: false, error: 'not-allowed' };
   if (actor.playerId && actor.playerId === target.playerId) return { ok: false, error: 'self-change' };

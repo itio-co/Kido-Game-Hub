@@ -1,14 +1,16 @@
 /** Browser side of invites: capture `?invite=`, ask the Worker whether this device may enter, join the waiting list. */
-import { apiCall, ensureToken } from '../../lib/cloudSync';
+import { apiCall, ensureToken, fetchMyRole } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { readPlayerId } from '../../lib/playerId';
-import { clearInvite, readInviteTicket, writeInviteCode, writeInviteTicket } from '../../lib/inviteStore';
+import { clearInvite, readInviteCode, readInviteTicket, writeInviteCode, writeInviteTicket } from '../../lib/inviteStore';
+import { hasBetaAccess } from '../../lib/roles';
 import { codeFromSearch, normalizeCode } from './rules';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 
 export type GateState =
   | { kind: 'open' }
+  | { kind: 'login' }
   | { kind: 'enter' }
   | { kind: 'waiting'; requestedAt: number | null; approved: boolean }
   | { kind: 'rejected' };
@@ -53,14 +55,22 @@ export async function pollStatus(): Promise<GateState> {
   return { kind: 'waiting', requestedAt: data.requestedAt ?? null, approved: false };
 }
 
-/** Does this device need the invite screen? Offline or a static host never blocks: the Worker still refuses registration. */
+/** Does this device need the invite / login / waiting screen? Offline or a static host never blocks: the Worker still refuses registration. */
 export async function checkGate(): Promise<GateState> {
-  if (hasToken()) return { kind: 'open' };
   const res = await apiCall('invite/gate', {}, false);
-  const data = await json<{ ok?: boolean; waitingList?: boolean; mode?: string }>(res);
+  const data = await json<{ ok?: boolean; waitingList?: boolean; mode?: string; canPlay?: boolean; role?: string; status?: string }>(res);
   const on = data?.waitingList === true || (data?.waitingList !== false && data?.mode === 'beta');
   if (!res?.ok || !data?.ok || !on) return { kind: 'open' };
-  return readInviteTicket() ? pollStatus() : { kind: 'enter' };
+  if (hasToken()) {
+    if (data.canPlay === true || hasBetaAccess(data.role) || hasBetaAccess(await fetchMyRole())) return { kind: 'open' };
+    return readInviteTicket() ? pollStatus() : { kind: 'waiting', requestedAt: null, approved: false };
+  }
+  // Invite or challenge on this device: try to register (the Worker grants beta_player).
+  if (readInviteCode() || appStorage.getItem('nesg.share.from')) {
+    if (await ensureToken()) return { kind: 'open' };
+  }
+  if (readInviteTicket()) return pollStatus();
+  return { kind: 'login' };
 }
 
 /** Put this device on the waiting list with an invite code. */
@@ -72,9 +82,12 @@ export async function submitCode(rawCode: string, nickname?: string): Promise<{ 
   const data = await json<{ ok?: boolean; error?: string; status?: string; ticket?: string; requestedAt?: number }>(res);
   if (!res || !data) return { ok: false, error: 'offline' };
   if (!data.ok) return { ok: false, error: (data.error as JoinError) ?? 'invalid-code' };
-  if (data.status === 'open') return { ok: true, state: { kind: 'open' } };
-  if (data.ticket) writeInviteTicket(data.ticket);
   writeInviteCode(code);
+  if (data.status === 'open') {
+    if (await ensureToken()) return { ok: true, state: { kind: 'open' } };
+    return { ok: false, error: 'offline' };
+  }
+  if (data.ticket) writeInviteTicket(data.ticket);
   return { ok: true, state: await pollStatus() };
 }
 

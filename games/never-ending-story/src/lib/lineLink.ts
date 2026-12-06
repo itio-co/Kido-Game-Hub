@@ -7,6 +7,7 @@ import { bangkokDay, readRecord, tokenClaim } from './streak';
 import { mergeGamification, mergeGamificationStatements, type Actor, type GamDb } from '../modules/gamification/server';
 import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
+import { openWaitingRequest, type InviteEnv } from '../modules/invite/server';
 
 /** Structural D1 shapes (the app tsconfig has no Workers types). */
 export interface LineStatement {
@@ -160,7 +161,7 @@ export function summaryOf(s: Snap) {
 
 export type SessionResult =
   | { status: 'bound' | 'same'; playerId: string }
-  | { status: 'adopted'; playerId: string; token: string; nickname: string }
+  | { status: 'adopted'; playerId: string; token: string; nickname: string; waiting?: boolean }
   | { status: 'merge-needed'; ticket: string; preview: MergePreview }
   | { status: 'error'; error: string; httpStatus: number };
 
@@ -187,7 +188,20 @@ export async function lineSession(env: LineEnv, subject: string, kidoSub: string
   await ensureLineTables(db);
   const link = await linkFor(db, subject);
   if (!link) {
-    if (!local) return { status: 'error', error: 'no-player', httpStatus: 409 };
+    if (!local) {
+      // Waiting-list flag: a LINE login with no invite still creates an account, as a plain player, and waits for beta_player.
+      const playerId = crypto.randomUUID();
+      const token = newToken();
+      await db.prepare(
+        "INSERT INTO players (playerId, nickname, token_hash, role, created_at, last_seen, role_updated_at, role_updated_by) VALUES (?,?,?, 'player',?,?,?,?)",
+      ).bind(playerId, '', await sha256Hex(token), now, now, now, 'line-waiting').run();
+      await db.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at) VALUES (?,?,?,?,?) ON CONFLICT(line_subject) DO NOTHING')
+        .bind(subject, playerId, kidoSub, now, now).run();
+      const after = await linkFor(db, subject);
+      if (after?.playerId !== playerId) return lineSession(env, subject, kidoSub, local, now);
+      await openWaitingRequest(env as unknown as InviteEnv, playerId, '', now);
+      return { status: 'adopted', playerId, token, nickname: '', waiting: true };
+    }
     const other = await linkOfPlayer(db, local);
     if (other) return { status: 'error', error: 'linked-to-other-line', httpStatus: 409 };
     await db.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at) VALUES (?,?,?,?,?) ON CONFLICT(line_subject) DO NOTHING')

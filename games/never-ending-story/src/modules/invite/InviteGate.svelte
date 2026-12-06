@@ -4,7 +4,7 @@
   import { INVITE_GATE_EVENT, readInviteCode } from '../../lib/inviteStore';
   import { startLineLogin } from '../../lib/lineAuth';
   import { readPlayerId } from '../../lib/playerId';
-  import { checkGate, pollStatus, submitCode, type GateState, type JoinError } from './client';
+  import { checkGate, submitCode, type GateState, type JoinError } from './client';
   import { formatCode, normalizeCode } from './rules';
 
   /** Full-screen invite / waiting-list screen. Renders nothing while the device is allowed in (or we cannot tell yet). */
@@ -32,7 +32,7 @@
 
   async function check(): Promise<void> {
     busy = true;
-    gate = await pollStatus();
+    gate = await checkGate();
     checkedAt = Date.now();
     busy = false;
   }
@@ -57,7 +57,33 @@
 {#if gate.kind !== 'open'}
   <div class="inv-scrim" data-testid="invite-gate" data-state={gate.kind}>
     <div class="inv-card" role="dialog" aria-modal="true" aria-labelledby="inv-title">
-      {#if gate.kind === 'enter'}
+      {#if gate.kind === 'login'}
+        <span class="inv-badge">{t('invite.badge')}</span>
+        <h1 id="inv-title">{t('invite.login.title')}</h1>
+        <p class="inv-body">{t('invite.login.body')}</p>
+        <button type="button" class="inv-go" data-testid="invite-login-line" disabled={busy} onclick={line}>{t('invite.login.line')}</button>
+        <div class="inv-line">
+          <p>{t('invite.login.orCode')}</p>
+        </div>
+        <form onsubmit={join}>
+          <label class="inv-field">
+            <span>{t('invite.gate.code')}</span>
+            <input
+              class="inv-input inv-code"
+              data-testid="invite-code-input"
+              bind:value={code}
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              maxlength="12"
+              placeholder="XXXX-XXXX"
+              aria-invalid={error ? 'true' : 'false'}
+            />
+          </label>
+          {#if error}<p class="inv-error" role="alert" data-testid="invite-error">{t(`invite.error.${error}`)}</p>{/if}
+          <button type="submit" class="inv-go" data-testid="invite-submit" disabled={busy}>{t('invite.gate.submit')}</button>
+        </form>
+      {:else if gate.kind === 'enter'}
         <span class="inv-badge">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.gate.title')}</h1>
         <p class="inv-body">{t('invite.gate.body')}</p>
@@ -104,7 +130,7 @@
         {#if gate.requestedAt}<p class="inv-meta" data-testid="invite-requested">{t('invite.waiting.since', { when: when(gate.requestedAt) })}</p>{/if}
         <button type="button" class="inv-go" data-testid="invite-check" disabled={busy} onclick={check}>{busy ? t('invite.waiting.checking') : t('invite.waiting.check')}</button>
         {#if checkedAt}<p class="inv-meta" data-testid="invite-checked">{t('invite.waiting.checked', { when: when(checkedAt) })}</p>{/if}
-      {:else}
+      {:else if gate.kind === 'rejected'}
         <span class="inv-badge bad">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.rejected.title')}</h1>
         <p class="inv-body">{t('invite.rejected.body')}</p>

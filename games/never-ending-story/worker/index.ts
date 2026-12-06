@@ -17,9 +17,9 @@ import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from '
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
-import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
+import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
-import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
+import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
   /** Workers Static Assets (free, unlimited reads). Optional until every Worker is switched over. */
@@ -382,8 +382,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
     if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
-    // Open Beta (module invite): a NEW player needs an approved waiting-list request, or in public mode just records the inviter.
-    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket }, now);
+    // Waiting-list flag (module invite): a NEW player needs beta_player, granted on invite/challenge (or after God approval).
+    const challenge = await findShareReferrer(env, b.referredBy);
+    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket, challenge }, now);
     if (!gate.allow) return json({ ok: false, error: gate.error, status: gate.status }, 403);
     const token = newToken();
     const h = await sha256Hex(token);
@@ -393,7 +394,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
        WHERE players.token_hash IS NULL`,
     ).bind(playerId, nick, h, now, now).run();
     if (!(await tokenOk(env, playerId, token))) return err(409, 'already registered');
+    if (gate.grantBeta) await grantBetaPlayer(env.DB, playerId, now, 'invite');
     await applyReferrer(env, playerId, gate.referrer, now);
+    await setReferredByOnRegister(env, playerId, b.referredBy);
     return json({ ok: true, playerId, token });
   }
 

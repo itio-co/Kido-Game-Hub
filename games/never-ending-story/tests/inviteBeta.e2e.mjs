@@ -1,7 +1,7 @@
-// Open Beta invite gate (module `invite`), /api mocked. Not in `npm test` (needs a browser).
-// Covers 412x915 and 1280x800: invite-only screen (bad code, good code), waiting list, approved, rejected,
-// the personal invite card in Settings, and the God waiting-list page (filter, approve, reject, special codes).
-//   BASE=http://127.0.0.1:4311/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-referral-flag node tests/inviteBeta.e2e.mjs
+// Invite waiting-list gate (module `invite`), /api mocked. Not in `npm test` (needs a browser).
+// Covers 412x915 and 1280x800: login-required (bad code, good invite registers), waiting list for a logged-in
+// player without beta_player, rejected, the personal invite card in Settings, and the God waiting-list page.
+//   BASE=http://127.0.0.1:4311/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-waitlist-invite-only node tests/inviteBeta.e2e.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -35,15 +35,26 @@ async function playerPage(vp, { token, waitingList = true, state }) {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace(/^.*\/api\//, '');
     calls.push(`${req.method()} ${path}`);
-    if (path === 'invite/gate') return json(route, { ok: true, waitingList, mode: waitingList ? 'beta' : 'public' });
+    if (path === 'invite/gate') {
+      if (!waitingList) return json(route, { ok: true, waitingList: false, mode: 'public', canPlay: true });
+      if (token) {
+        const canPlay = state.canPlay !== false && state.status !== 'waiting';
+        return json(route, { ok: true, waitingList: true, mode: 'beta', canPlay, role: canPlay ? 'beta_player' : 'player' });
+      }
+      return json(route, { ok: true, waitingList: true, mode: 'beta', canPlay: false, status: 'login-required' });
+    }
     if (path === 'invite/join') {
       const b = JSON.parse(req.postData() || '{}');
       if (b.code !== GOOD) return json(route, { ok: false, error: 'invalid-code' }, 400);
-      state.status = 'pending'; state.nickname = b.nickname;
-      return json(route, { ok: true, status: 'pending', ticket: 'e2e-ticket', requestedAt: Date.now() });
+      state.status = 'open';
+      return json(route, { ok: true, status: 'open' });
     }
     if (path === 'invite/status') return json(route, { ok: true, status: state.status, requestedAt: state.at ?? Date.now() - 3_600_000 });
-    if (path === 'players/register') return state.status === 'approved' ? json(route, { ok: true, token: 'e2e-new-token' }) : json(route, { ok: false, error: 'waiting' }, 403);
+    if (path === 'players/register') {
+      const b = JSON.parse(req.postData() || '{}');
+      if (b.invite === GOOD || state.status === 'open' || state.status === 'approved') return json(route, { ok: true, token: 'e2e-new-token' });
+      return json(route, { ok: false, error: 'login-required' }, 403);
+    }
     if (path === 'invite/me') return json(route, { ok: true, waitingList, code: GOOD, display: 'ABCD-2345', stats: { used: 5, pending: 2, approved: 2, rejected: 1, joined: 2 } });
     return json(route, { ok: false }, 404);
   });
@@ -61,39 +72,45 @@ async function playerPage(vp, { token, waitingList = true, state }) {
 
 for (const vp of VIEWPORTS) {
   const tag = vp.name;
-  // 1. A new device without a code sees the invite-only screen; a wrong code is refused; a right code joins the waiting list.
+  // 1. A new device without a code sees the login-required screen; a wrong code is refused; a right code registers and plays.
   {
-    const state = { status: 'pending' };
+    const state = { status: 'none' };
     const { ctx, page, calls } = await playerPage(vp, { state });
     await page.goto(BASE + '?invite=', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('invite-gate').waitFor({ timeout: 20000 });
-    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'enter');
-    await noOverflow(page, `${tag} enter`);
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'login');
+    await page.getByTestId('invite-login-line').waitFor();
+    await noOverflow(page, `${tag} login`);
     await page.waitForTimeout(300);
-    await shot(page, `${tag}-1-invite-only`);
+    await shot(page, `${tag}-1-login-required`);
     await page.getByTestId('invite-code-input').fill('zzzz 9999');
     await page.getByTestId('invite-submit').click();
     await page.getByTestId('invite-error').waitFor();
     await shot(page, `${tag}-2-invite-bad-code`);
     await page.getByTestId('invite-code-input').fill('abcd-2345');
-    await page.getByTestId('invite-nick-input').fill('นักสืบมือใหม่');
     await page.getByTestId('invite-submit').click();
-    await page.getByTestId('invite-check').waitFor();
+    await page.getByTestId('invite-gate').waitFor({ state: 'detached', timeout: 10000 });
+    assert.ok(calls.includes('POST players/register'), 'registered with the invite');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.playerToken.v1')), 'e2e-new-token');
+    await ctx.close();
+  }
+  // 1b. A logged-in player without beta_player lands on the waiting list until a God grants the role.
+  {
+    const state = { status: 'waiting', canPlay: false };
+    const { ctx, page } = await playerPage(vp, { token: 'e2e-wait-token', state });
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('invite-gate').waitFor({ timeout: 20000 });
     assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'waiting');
-    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.invite.ticket')) !== null, true, 'ticket kept on the device');
     await noOverflow(page, `${tag} waiting`);
     await page.waitForTimeout(300);
     await shot(page, `${tag}-3-waiting-list`);
-    // still pending: the check button keeps the waiting screen
     await page.getByTestId('invite-check').click();
     await page.getByTestId('invite-checked').waitFor();
     assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'waiting');
-    // God approves: the next check lets the player in (registers, gate goes away)
+    state.canPlay = true;
     state.status = 'approved';
     await page.getByTestId('invite-check').click();
     await page.getByTestId('invite-gate').waitFor({ state: 'detached', timeout: 10000 });
-    assert.ok(calls.includes('POST players/register'), 'registered after approval');
-    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.playerToken.v1')), 'e2e-new-token');
     await ctx.close();
   }
   // 2. Rejected request shows the friendly rejected screen.
