@@ -89,7 +89,7 @@
 ไม่มี ไม่เขียน D1 ไม่ส่งคะแนนออนไลน์ ความสำเร็จผ่านครั้งแรกอยู่ในเซฟของผู้เล่น (ทาง minigame-core / gamification)
 
 ## 11. Dependencies + เวอร์ชัน
-minigame-core ^1.12.1 (`recordClear`, `FirstClearPage` ที่เปิดในชั้นแล็บได้, กติกาดาวจากคำใบ้) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame ไม่ต้องเพิ่มแคตตาล็อก) · theme 1.3.3 (`--cstar-*`) · เปิดจาก god-mode ^1.10.3 (เมนูแล็บ ชั้น `data-overlay-host`) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.16.4 (`god.lab.game.connecting-star`)
+minigame-core ^1.12.1 (`recordClear`, `FirstClearPage` ที่เปิดในชั้นแล็บได้, กติกาดาวจากคำใบ้) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame ไม่ต้องเพิ่มแคตตาล็อก) · theme 1.3.3 (`--cstar-*`) · เปิดจาก god-mode ^1.11.0 (เมนูแล็บ ชั้น `data-overlay-host`) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.17.0 (`god.lab.game.connecting-star`)
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - **[เลือกแบบง่ายไว้ก่อน]** แผนที่ดาวจริงหรือจัดวางให้อ่านง่าย (GDP §10.2): จัดวางเองให้อ่านง่ายบนมือถือ อิงรูปทรงจริงแบบหลวม ๆ

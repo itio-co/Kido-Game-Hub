@@ -106,8 +106,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 2.17.0 | 0.9.3 | ข้อความ «ดูในฐานะบทบาทอื่น» ของไอคอนลอย GOD (`god.float.actAs` `god.float.actReturn` `god.float.acting` `god.float.actBack`) ใช้ชื่อบทบาทจาก `god.role.*` |
-| 2.16.4 | 0.9.3 | เมนูแล็บมีชื่อเกม «โยงดาว» «เงาโคม» «ข้ามแม่น้ำ» «คลายปมเชือก» (`god.lab.game.connecting-star` `lantern-shadow` `river-crossing` `knot-untangle`) สำหรับโมดูลแล็บ `connecting-star` (GDP-0002) `lantern-shadow` (GDP-0005) `river-crossing` (GDP-0003) `knot-untangle` (GDP-0016) |
+| 2.17.0 | 0.9.3 | ข้อความ «ดูในฐานะบทบาทอื่น» ของไอคอนลอย GOD (`god.float.actAs` `god.float.actReturn` `god.float.acting` `god.float.actBack`) ใช้ชื่อบทบาทจาก `god.role.*` · เมนูแล็บมีชื่อเกม «โยงดาว» «เงาโคม» «ข้ามแม่น้ำ» «คลายปมเชือก» (`god.lab.game.connecting-star` `lantern-shadow` `river-crossing` `knot-untangle`) สำหรับโมดูลแล็บ `connecting-star` (GDP-0002) `lantern-shadow` (GDP-0005) `river-crossing` (GDP-0003) `knot-untangle` (GDP-0016) |
 | 2.16.3 | 0.9.2 | ชิปที่เลือก (`.chip.on`) ใช้ `--accent-ink` บนพื้น `--cyan` / `--accent` แทน `--text` เพื่อให้อ่านได้ตาม WCAG AA |
 | 2.16.2 | 0.9.2 | เมนูแล็บเพิ่มผัด เปียโน พิมพ์ดีด คำคม และปรับข้อความว่าผู้เล่นเห็นการ์ดเมนูเมื่อผ่านครั้งแรกจากโหมดท้าดวลหรืออีเวนต์ |
 | 2.16.1 | 0.9.2 | ชื่อเกมแล็บ «ผัดกับย่า» ในเมนูแล็บ (`god.lab.game.stirfry-grandma`) |

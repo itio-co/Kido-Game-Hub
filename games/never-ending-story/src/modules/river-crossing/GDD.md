@@ -89,7 +89,7 @@
 ไม่มี ไม่เขียน D1 ไม่ส่งคะแนนออนไลน์ ความสำเร็จผ่านครั้งแรกอยู่ในเซฟของผู้เล่น
 
 ## 11. Dependencies + เวอร์ชัน
-minigame-core ^1.12.1 (`recordClear`, `FirstClearPage`) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame) · theme 1.3.3 (`--river-*`) · เปิดจาก god-mode ^1.10.3 (เมนูแล็บ) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.16.4 (`god.lab.game.river-crossing`)
+minigame-core ^1.12.1 (`recordClear`, `FirstClearPage`) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame) · theme 1.3.3 (`--river-*`) · เปิดจาก god-mode ^1.11.0 (เมนูแล็บ) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.17.0 (`god.lab.game.river-crossing`)
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - **[ค่าเริ่มตาม GDP]** ด่านแรก 4 ชิ้น เรือรับ 2 (GDP §6.5 เสนอ 4 แทน 3)

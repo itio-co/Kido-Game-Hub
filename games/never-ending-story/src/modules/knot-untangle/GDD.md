@@ -86,7 +86,7 @@
 ไม่มี ไม่เขียน D1 ไม่ส่งคะแนนออนไลน์ ความสำเร็จผ่านครั้งแรกอยู่ในเซฟของผู้เล่น
 
 ## 11. Dependencies + เวอร์ชัน
-minigame-core ^1.12.1 (`recordClear`, `FirstClearPage`) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame) · theme 1.3.3 (`--knot-*`) · เปิดจาก god-mode ^1.10.3 (เมนูแล็บ) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.16.4 (`god.lab.game.knot-untangle`) · ไม่ใช้ไลบรารีฟิสิกส์ (Matter.js ไม่จำเป็น) ไม่ใช้ Three.js
+minigame-core ^1.12.1 (`recordClear`, `FirstClearPage`) · gamification 1.1.0 (`first-clear:<เกม>` แบบ perGame) · theme 1.3.3 (`--knot-*`) · เปิดจาก god-mode ^1.11.0 (เมนูแล็บ) ผ่าน `src/lib/labGames.ts` · ชื่อในเมนูอยู่ที่ god 2.17.0 (`god.lab.game.knot-untangle`) · ไม่ใช้ไลบรารีฟิสิกส์ (Matter.js ไม่จำเป็น) ไม่ใช้ Three.js
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - **[ค่าเริ่มตาม GDP]** ตารางระดับ §6: ง่าย 6 จุด ทับ 2–3 หมุดปลายโคม ไฮไลต์ คำใบ้ไม่จำกัด · ปานกลาง 9 จุด ทับ 5–7 หมุดสองปลาย ไฮไลต์ คำใบ้ 2 (GDP เสนอ 1–2) · ยาก 13 จุด (GDP เสนอ 12–15) บ่วงกับเชือก ทับ 10–20 หมุด 4 ไม่ไฮไลต์ ไม่มีคำใบ้
