@@ -2,8 +2,8 @@
   "id": "star-rules",
   "name": "Star rules",
   "kind": "feature",
-  "version": "0.1.0",
-  "description": "General star conditions for any minigame, built on the rules module. A game declares its metrics (trips, hints, score, steps…, plus optional yes/no conditions such as full cover) and default thresholds with registerStarRule(gameId, …) in its own ruleSets.ts and calls computeStars(gameId, result, { level, difficulty }); the rule set `stars:<gameId>` gives 3 stars when every metric is at its 3-star limit (and required conditions hold), 2 stars at the 2-star limit, otherwise 1 (never 0). Includes the shared hint rule (0 hints 3, 1 hint 2, more 1) that hint games inherit, the Worker API under /api/god/star-rules (minigame:configure + feature:rules-admin, validated: sane numbers, monotonic limits, audit) and the God Star rules page that lists every registered game automatically (current vs default, preview text, per level, reset). No game-specific code; a new game needs no change here.",
+  "version": "0.1.1",
+  "description": "General star conditions for any minigame, built on the rules module. A game declares its metrics (trips, hints, score, steps…, plus optional yes/no conditions such as full cover) and default thresholds with registerStarRule(gameId, …) in its own ruleSets.ts and calls computeStars(gameId, result, { level, difficulty }); the rule set `stars:<gameId>` gives 3 stars when every metric is at its 3-star limit (and required conditions hold), 2 stars at the 2-star limit, otherwise 1 (never 0). Includes the shared hint rule (0 hints 3, 1 hint 2, more 1) that hint games inherit, the Worker API under /api/god/star-rules (minigame:configure + feature:rules-admin, validated: sane numbers, monotonic limits, audit) and the God Star rules page that lists every registered game automatically (current vs default, preview text, per level, reset). No game-specific code; a new game needs no change here. 0.1.1: registerStarRule also registers the generic setting `stars:<gameId>` (one rules field, tier view 3/2, otherwise 1), so the God settings form edits star rules; storage stays rules:stars:<gameId>[@scope].",
   "entry": "src/modules/star-rules/index.ts",
   "publicEntries": [
     "src/modules/star-rules/index.ts",
@@ -13,7 +13,8 @@
   ],
   "dependsOn": {
     "core": ">=0.9.3",
-    "rules": "^0.1.0"
+    "rules": "^0.1.0",
+    "settings": "^0.1.0"
   },
   "gdd": "src/modules/star-rules/GDD.md"
 }

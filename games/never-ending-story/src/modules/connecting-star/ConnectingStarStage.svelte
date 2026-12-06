@@ -8,6 +8,7 @@
     type Difficulty, type Point, type StarResult,
   } from './puzzle';
   import { puzzleById, starTheme } from './themes';
+  import { connectingStarSettings } from './settings.ts';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
   let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StarResult) => void; onExit: () => void } = $props();
@@ -25,7 +26,11 @@
 
   type Phase = 'intro' | 'lie' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
-  let difficulty = $state<Difficulty>('easy');
+  /** God settings (module settings, `lab:connecting-star`): read once per mount. Code defaults = what the game did before. */
+  const cfg = connectingStarSettings.get();
+  let difficulty = $state<Difficulty>(cfg.startDifficulty);
+  /** Hint steps: the theme's count, capped by the setting. */
+  const maxHints = $derived(Math.min(theme.maxHints, cfg.maxHints));
   let puzzleId = $state('');
   $effect.pre(() => { if (!puzzleId || !theme.puzzles.includes(puzzleId)) puzzleId = theme.puzzles[0]; });
   const rule = $derived(theme.rules[difficulty]);
@@ -141,7 +146,7 @@
   function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; }
 
   function hint(): void {
-    if (hints >= theme.maxHints) return;
+    if (hints >= maxHints) return;
     const h = hintFor(board, stroke, hints + 1);
     if (!h) return; // already complete: no hint spent
     hints += 1;
@@ -219,8 +224,8 @@
   {:else}
     <div class="bar">
       <b class="name" data-testid="cs-name">{title}</b>
-      {#if phase === 'play' && theme.maxHints > 0}
-        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= theme.maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: theme.maxHints - hints })}</button>
+      {#if phase === 'play' && maxHints > 0}
+        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: maxHints - hints })}</button>
       {/if}
     </div>
     <div class="sky-wrap">

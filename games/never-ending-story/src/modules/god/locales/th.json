@@ -739,5 +739,8 @@
   "god.actionGroup.config": "กติกาและการตั้งค่ามินิเกม",
   "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
   "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
-  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว"
+  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว",
+  "god.nav.settings": "ตั้งค่าเกม",
+  "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
+  "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)"
 }
