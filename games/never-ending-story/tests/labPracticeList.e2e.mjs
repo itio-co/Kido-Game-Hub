@@ -18,7 +18,7 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4611/';
 const SHOTS = process.env.SHOTS ?? '';
 const LABS = [
-  { id: 'stirfry-grandma', pre: 'sfg', invite: 'sfg-invite' },
+  { id: 'stirfry-grandma', pre: 'sfg', invite: 'sfg-intro' },
   { id: 'connecting-star', pre: 'cs', invite: 'cs-intro' },
   { id: 'lantern-shadow', pre: 'ls', invite: 'ls-intro' },
   { id: 'river-crossing', pre: 'rc', invite: 'rc-intro' },

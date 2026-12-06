@@ -3,9 +3,10 @@
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
-  import { RhythmGame, type RhythmPack, type RhythmStoryResult } from '../rhythm';
+  import { appStorage } from '../../lib/deployment';
+  import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
-  import { GAME_ID, STAGE_DIFFICULTIES, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
+  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
   import { stageTheme } from './themes';
   import { mashConfig } from './mash';
   import { mashSounds, stirSound } from './sfx';
@@ -16,12 +17,28 @@
   const theme = $derived(stageTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
 
-  type Phase = 'invite' | 'play' | 'rim' | 'reveal' | 'lose';
-  let phase = $state<Phase>('invite');
+  type Phase = 'intro' | 'play' | 'rim' | 'reveal' | 'lose';
+  let phase = $state<Phase>('intro');
   let difficulty = $state<StageDifficulty>('easy');
   let result = $state<StageResult | null>(null);
   let rimTap = $state(0);
   let timer = 0;
+  // Lab rule: the intro is a short how-to; Grandma's story lines only come from an event theme (`invite`).
+  const invite = $derived(inviteKeys(theme).map((k) => t(k)));
+  // Separate star record per difficulty, never the practice board (GDP-0006 §7). The stage keeps its own copy next to the
+  // theme's run store: the engine's story-mode teardown rewrites its run store with the pre-finish state (bestsKey in stage.ts).
+  function readBests(): RhythmBests {
+    try {
+      return parsePackBests(JSON.parse(appStorage.getItem(bestsKey(theme)) ?? 'null'));
+    } catch {
+      return {};
+    }
+  }
+  let bests = $state<RhythmBests>({});
+  $effect(() => {
+    if (phase === 'intro' || phase === 'lose') bests = readBests();
+  });
+  const starRow = (n: number): string => '★'.repeat(n) + '☆'.repeat(3 - n);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -65,6 +82,8 @@
   function finished(run: RhythmStoryResult): void {
     const res = stageResult(themeId, theme, run);
     result = res;
+    const next = applyPackBest(readBests(), res.difficulty, res.score, res.stars).bests;
+    appStorage.setItem(bestsKey(theme), JSON.stringify(next));
     // First-clear rule: the stage's own win rule decides. Lab gating: see stage.ts GAME_ID; the achievement is stored, the player menu never lists a Lab game.
     recordClear(GAME_ID, res.won);
     onResult?.(res);
@@ -92,60 +111,73 @@
   onDestroy(() => window.clearTimeout(timer));
 </script>
 
-<div class="sfg" data-testid="sfg-stage" data-phase={phase} data-theme={themeId} style="--sfg-bg:url('{bgHref}')">
-  {#if phase === 'invite' || phase === 'lose'}
-    <section class="card invite" data-testid="sfg-invite">
-      <img class="portrait" src={imageUrl(theme.portrait)} alt={t('stirfryGrandma.grandma')} />
-      <div class="bubble">
-        <p class="who">{t('stirfryGrandma.grandma')}</p>
-        {#if phase === 'lose'}
-          <p data-testid="sfg-lose">{line('lose')}</p>
-        {:else}
-          <p>{line('invite1')}</p>
-          <p>{line('invite2')}</p>
-        {/if}
-      </div>
-      <div class="diffs" role="radiogroup" aria-label={t('stirfryGrandma.diffLabel')}>
+<div class="sfg" data-gameplay="minigame" data-testid="sfg-stage" data-phase={phase} data-theme={themeId} style="--sfg-bg:url('{bgHref}')">
+  {#if phase === 'intro' || phase === 'lose'}
+    <section class="sfg-card" data-testid="sfg-intro">
+      {#if phase === 'lose' || invite.length}
+        <div class="sfg-who">
+          <img class="sfg-portrait" src={imageUrl(theme.portrait)} alt={t('stirfryGrandma.grandma')} />
+          <div class="sfg-bubble">
+            <p class="sfg-name">{t('stirfryGrandma.grandma')}</p>
+            {#if phase === 'lose'}
+              <p data-testid="sfg-lose">{line('lose')}</p>
+            {:else}
+              {#each invite as row, i (i)}<p>{row}</p>{/each}
+            {/if}
+          </div>
+        </div>
+      {/if}
+      <ul class="sfg-howto" data-testid="sfg-howto">
+        {#each HOWTO_LINES as key (key)}<li>{line(key)}</li>{/each}
+      </ul>
+      <div class="sfg-diffs" role="radiogroup" aria-label={t('stirfryGrandma.diffLabel')}>
         {#each STAGE_DIFFICULTIES as d (d)}
-          <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`stirfryGrandma.diff.${d}`)}</button>
+          {@const best = bestFor(bests, d).bestStars}
+          <button type="button" role="radio" aria-checked={difficulty === d} class="sfg-diff" class:on={difficulty === d} data-diff={d} data-best={best} onclick={() => (difficulty = d)}>
+            <span>{t(`stirfryGrandma.diff.${d}`)}</span>
+            <small class="sfg-best" aria-label={t('stirfryGrandma.best', { stars: best })}>{starRow(best)}</small>
+          </button>
         {/each}
       </div>
-      <p class="meta" data-testid="sfg-seed">{t('stirfryGrandma.chart', { seed: seedFor(theme, difficulty) })}</p>
-      <button type="button" class="primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
-      <button type="button" class="ghost" onclick={onExit}>{t('stirfryGrandma.later')}</button>
+      <p class="sfg-meta" data-testid="sfg-seed">{t('stirfryGrandma.chart', { seed: seedFor(theme, difficulty) })}</p>
+      <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
+      <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
     </section>
   {:else if phase === 'play'}
-    <div class="play">
+    <div class="sfg-play">
       {#key `${difficulty}:${story.seed}:${result ? 1 : 0}`}
-        <RhythmGame {pack} {story} onExit={() => (phase = 'invite')} />
+        <RhythmGame {pack} {story} onExit={() => (phase = 'intro')} />
       {/key}
     </div>
   {:else}
-    <section class="card reveal" data-testid="sfg-reveal">
-      <div class="wok" class:tap={phase === 'rim'} data-taps={rimTap}>
+    <section class="sfg-card sfg-reveal" data-testid="sfg-reveal">
+      <div class="sfg-wok" class:tap={phase === 'rim'} data-taps={rimTap}>
         {#key rimTap}<img src={imageUrl(theme.dish)} alt="" />{/key}
       </div>
-      <p class="say">{phase === 'rim' ? line('rim') : line('win')}</p>
+      <p class="sfg-say">{phase === 'rim' ? line('rim') : line('win')}</p>
       {#if phase === 'reveal' && result?.reveal}
-        <div class="recipe" data-testid="sfg-card" data-reveal-kind={result.reveal.kind}>
-          <div class="flip">
-            <div class="face back" aria-hidden="true"></div>
-            <div class="face front">
-              <p class="card-title">{line('cardTitle')}</p>
+        <div class="sfg-recipe" data-testid="sfg-card" data-reveal-kind={result.reveal.kind}>
+          <div class="sfg-flip">
+            <div class="sfg-face sfg-back" aria-hidden="true"></div>
+            <div class="sfg-face sfg-front">
+              <p class="sfg-card-title">{line('cardTitle')}</p>
               {#if result.reveal.kind === 'text'}
-                <p class="value text" data-testid="sfg-reveal-value">{t(result.reveal.key)}</p>
+                <p class="sfg-value text" data-testid="sfg-reveal-value">{t(result.reveal.key)}</p>
               {:else if result.reveal.kind === 'number'}
-                <p class="value num" data-testid="sfg-reveal-value">{result.reveal.value}</p>
+                <p class="sfg-value num" data-testid="sfg-reveal-value">{result.reveal.value}</p>
               {:else}
-                <img class="value" data-testid="sfg-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />
+                <img class="sfg-value" data-testid="sfg-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />
               {/if}
             </div>
           </div>
         </div>
-        <p class="meta" data-testid="sfg-result">{t('stirfryGrandma.resultLine', { stars: result.stars, score: result.score })}</p>
-        <div class="row">
-          <button type="button" class="primary" onclick={() => afterWin(() => (phase = 'invite'))}>{t('stirfryGrandma.again')}</button>
-          <button type="button" class="ghost" onclick={() => afterWin(onExit)}>{t('stirfryGrandma.close')}</button>
+        <p class="sfg-stars" data-testid="sfg-stars" data-stars={result.stars} aria-label={t('stirfryGrandma.starsLabel', { stars: result.stars })}>
+          {#each [1, 2, 3] as n (n)}<span class:on={n <= result.stars}>★</span>{/each}
+        </p>
+        <p class="sfg-meta" data-testid="sfg-result">{t('stirfryGrandma.resultLine', { stars: result.stars, score: result.score })}</p>
+        <div class="sfg-row">
+          <button type="button" class="sfg-primary" data-testid="sfg-again" onclick={() => afterWin(() => (phase = 'intro'))}>{t('stirfryGrandma.again')}</button>
+          <button type="button" class="sfg-ghost" data-testid="sfg-close" onclick={() => afterWin(onExit)}>{t('stirfryGrandma.close')}</button>
         </div>
       {/if}
     </section>
@@ -168,11 +200,12 @@
     color: var(--text);
     overflow: hidden;
   }
-  .play { position: relative; flex: 1; min-height: 0; }
-  .play :global(.sf.sf) { background-color: transparent; background-image: none; }
-  .play :global(.sf.sf .meters), .play :global(.sf.sf .prompt) { background: var(--hud); border-radius: 12px; padding: 6px 10px; }
-  .card {
-    margin: auto 12px;
+  .sfg-play { position: relative; flex: 1; min-height: 0; }
+  .sfg-play :global(.sf.sf) { background-color: transparent; background-image: none; }
+  .sfg-play :global(.sf.sf .meters), .sfg-play :global(.sf.sf .prompt) { background: var(--hud); border-radius: 12px; padding: 6px 10px; }
+  /* right inset (72px = the 64px GOD bubble + its edge gap) keeps the bubble parked on the right edge off the cards and their buttons, like the other labs */
+  .sfg-card {
+    margin: auto 72px auto 10px;
     padding: 14px;
     border-radius: 18px;
     background: var(--hud);
@@ -181,35 +214,45 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
   }
-  .portrait { width: 112px; height: 112px; object-fit: cover; object-position: center 20%; border-radius: 50%; border: 3px solid var(--accent); }
-  .bubble { align-self: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
-  .bubble p { margin: 4px 0; line-height: 1.45; }
-  .who { font-weight: 800; color: var(--accent); }
-  .diffs { display: flex; gap: 8px; align-self: stretch; }
-  .diff { flex: 1; border-radius: var(--radius-pill, 999px); padding: 8px 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; }
-  .diff.on { background: var(--accent); color: var(--accent-ink); }
-  .meta { margin: 0; font-size: var(--fs-sm, 13px); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .primary, .ghost { align-self: stretch; min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }
-  .primary { background: var(--accent); color: var(--accent-ink); }
-  .ghost { background: transparent; color: var(--text); }
-  .row { display: flex; gap: 8px; align-self: stretch; }
-  .row > * { flex: 1; }
-  .wok { width: 180px; height: 180px; }
-  .wok img { width: 100%; height: 100%; object-fit: contain; }
-  .wok.tap img { animation: rim 0.36s ease-out; }
-  @keyframes rim { 0% { transform: rotate(0); } 30% { transform: rotate(-5deg) scale(1.03); } 60% { transform: rotate(3deg); } 100% { transform: rotate(0); } }
-  .say { margin: 0; font-weight: 800; text-align: center; }
-  .recipe { perspective: 700px; width: 200px; height: 150px; }
-  .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: flip 0.7s ease-out forwards; }
-  @keyframes flip { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
-  .face { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; border: 2px solid var(--border); }
-  .back { transform: rotateY(180deg); background: repeating-linear-gradient(45deg, var(--accent), var(--accent) 8px, var(--chip) 8px, var(--chip) 16px); }
-  .front { background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
-  .card-title { margin: 0; font-size: var(--fs-sm, 13px); color: var(--text-muted); font-weight: 700; }
-  .value { margin: 0; font-weight: 900; text-align: center; }
-  .value.text { font-size: calc(var(--fs, 16px) + 2px); }
-  .value.num { font-size: 56px; color: var(--accent); line-height: 1; }
-  img.value { max-width: 90%; max-height: 90px; }
-  @media (prefers-reduced-motion: reduce) { .flip, .wok.tap img { animation: none; } }
+  .sfg-who { display: flex; align-items: center; gap: 10px; align-self: stretch; }
+  .sfg-portrait { width: 72px; height: 72px; flex: none; object-fit: cover; object-position: center 20%; border-radius: 50%; border: 3px solid var(--accent); }
+  .sfg-bubble { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 6px 10px; }
+  .sfg-bubble p { margin: 3px 0; line-height: 1.45; }
+  .sfg-name { font-weight: 800; color: var(--accent); }
+  .sfg-howto { align-self: stretch; margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
+  .sfg-howto li { margin: 4px 0; }
+  .sfg-diffs { display: flex; gap: 8px; align-self: stretch; }
+  .sfg-diff { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; border-radius: 14px; padding: 6px 4px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; min-height: 48px; }
+  .sfg-diff.on { background: var(--accent); color: var(--accent-ink); }
+  .sfg-best { font-size: 12px; letter-spacing: 1px; color: var(--coin, var(--accent)); line-height: 1; }
+  .sfg-diff.on .sfg-best { color: var(--accent-ink); }
+  .sfg-meta { margin: 0; font-size: var(--fs-sm, 13px); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .sfg-primary, .sfg-ghost { align-self: stretch; min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }
+  .sfg-primary { background: var(--accent); color: var(--accent-ink); }
+  .sfg-ghost { background: transparent; color: var(--text); }
+  .sfg-row { display: flex; gap: 8px; align-self: stretch; }
+  .sfg-row > * { flex: 1; }
+  .sfg-wok { width: 160px; height: 160px; flex: none; }
+  .sfg-wok img { width: 100%; height: 100%; object-fit: contain; }
+  .sfg-wok.tap img { animation: sfg-rim 0.36s ease-out; }
+  @keyframes sfg-rim { 0% { transform: rotate(0); } 30% { transform: rotate(-5deg) scale(1.03); } 60% { transform: rotate(3deg); } 100% { transform: rotate(0); } }
+  .sfg-say { margin: 0; font-weight: 800; text-align: center; }
+  .sfg-recipe { perspective: 700px; width: 200px; height: 140px; flex: none; }
+  .sfg-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: sfg-flip 0.7s ease-out forwards; }
+  @keyframes sfg-flip { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
+  .sfg-face { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; border: 2px solid var(--border); }
+  .sfg-back { transform: rotateY(180deg); background: repeating-linear-gradient(45deg, var(--accent), var(--accent) 8px, var(--chip) 8px, var(--chip) 16px); }
+  .sfg-front { background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+  .sfg-card-title { margin: 0; font-size: var(--fs-sm, 13px); color: var(--text-muted); font-weight: 700; }
+  .sfg-value { margin: 0; font-weight: 900; text-align: center; }
+  .sfg-value.text { font-size: calc(var(--fs, 16px) + 2px); }
+  .sfg-value.num { font-size: 56px; color: var(--accent); line-height: 1; }
+  img.sfg-value { max-width: 90%; max-height: 90px; }
+  .sfg-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); line-height: 1; }
+  .sfg-stars .on { color: var(--coin, var(--accent)); }
+  @media (prefers-reduced-motion: reduce) { .sfg-flip, .sfg-wok.tap img { animation: none; } }
 </style>
