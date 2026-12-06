@@ -1,6 +1,6 @@
 // Piano rules: pitch math, key layout, keyboard map, songs, chart, judging, scoring, prefs.
 import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, judgementCount, maxScore, noteHeadY, press, release, starsFor, sweep } from '../src/modules/piano/engine.ts';
-import { labelForMidi, midiForCode, isPianoCode, LOWER_CODES, UPPER_CODES } from '../src/modules/piano/keymap.ts';
+import { autoKeyboardOctave, clampKeyboardOctave, keyboardRangeLabel, labelForMidi, midiForCode, isPianoCode, KEYBOARD_SPAN, BLACK_CODES, SHIFT_DOWN_CODES, SHIFT_UP_CODES, WHITE_CODES } from '../src/modules/piano/keymap.ts';
 import { buildKeys, clampOctave, clampSpan, isBlack, midiFreq, MIN_WHITE_PX, noteName, octaveStart, songStartOctave, spanForWidth, whitesForSpan } from '../src/modules/piano/notes.ts';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset } from '../src/modules/piano/ruleset.ts';
 import { degreeSemitones, SONGS } from '../src/modules/piano/songs.ts';
@@ -78,16 +78,38 @@ test('songStartOctave keeps C4–C5 in view and centres it when the span allows'
   ok(songStartOctave(4, 4) === 2, 'four octaves fill C2–C6 and still include C4–C5');
 });
 
-test('keyboard map: two rows, one octave each, I is the top C', () => {
-  ok(LOWER_CODES.length === 12 && UPPER_CODES.length === 12, 'twelve each');
-  ok(midiForCode('KeyZ', C4) === 60 && midiForCode('KeyS', C4) === 61 && midiForCode('KeyM', C4) === 71, 'lower row');
-  ok(midiForCode('KeyQ', C4) === 72 && midiForCode('Digit2', C4) === 73 && midiForCode('KeyU', C4) === 83, 'upper row');
-  ok(midiForCode('KeyI', C4) === 84, 'I');
-  ok(midiForCode('KeyP', C4) === null && !isPianoCode('KeyP') && isPianoCode('ArrowUp') && isPianoCode('Comma'), 'unmapped');
-  ok(isBlack(midiForCode('KeyG', C4)!) && isBlack(midiForCode('Digit5', C4)!), 'black key positions');
-  ok(labelForMidi(60, C4) === 'Z' && labelForMidi(72, C4) === 'Q' && labelForMidi(84, C4) === 'I' && labelForMidi(85, C4) === null, 'labels');
-  const seen = new Set([...LOWER_CODES, ...UPPER_CODES]);
-  ok(seen.size === 24, 'no duplicate keys');
+test('keyboard map: Musical Typing home-row whites, upper-row blacks, V/N shift, no Z/X', () => {
+  ok(WHITE_CODES.length === 11 && BLACK_CODES.length === 7, 'eleven whites and seven blacks');
+  ok(midiForCode('KeyA', C4) === 60 && midiForCode('KeyS', C4) === 62 && midiForCode('KeyD', C4) === 64, 'A S D are C D E');
+  ok(midiForCode('KeyF', C4) === 65 && midiForCode('KeyG', C4) === 67 && midiForCode('KeyH', C4) === 69 && midiForCode('KeyJ', C4) === 71, 'F G H J are F G A B');
+  ok(midiForCode('KeyK', C4) === 72 && midiForCode('KeyL', C4) === 74 && midiForCode('Semicolon', C4) === 76 && midiForCode('Quote', C4) === 77, 'K L ; \' are C D E F above');
+  ok(midiForCode('KeyW', C4) === 61 && midiForCode('KeyE', C4) === 63, 'W E are C# D#');
+  ok(midiForCode('KeyT', C4) === 66 && midiForCode('KeyY', C4) === 68 && midiForCode('KeyU', C4) === 70, 'T Y U are F# G# A#');
+  ok(midiForCode('KeyO', C4) === 73 && midiForCode('KeyP', C4) === 75, 'O P are C# D# above');
+  ok(midiForCode('KeyR', C4) === null && midiForCode('KeyI', C4) === null, 'R and I have no note');
+  ok(midiForCode('KeyZ', C4) === null && midiForCode('KeyX', C4) === null && !isPianoCode('KeyZ') && !isPianoCode('KeyX'), 'Z and X are unbound');
+  ok(!isPianoCode('ArrowUp') && !isPianoCode('Comma') && isPianoCode('KeyV') && isPianoCode('KeyN'), 'only V/N shift');
+  ok(SHIFT_DOWN_CODES.includes('KeyV') && SHIFT_UP_CODES.includes('KeyN'), 'shift codes');
+  ok(isBlack(midiForCode('KeyW', C4)!) && isBlack(midiForCode('KeyT', C4)!) && !isBlack(midiForCode('KeyA', C4)!), 'black key positions');
+  ok(labelForMidi(60, C4) === 'A' && labelForMidi(61, C4) === 'W' && labelForMidi(72, C4) === 'K', 'labels');
+  ok(labelForMidi(76, C4) === ';' && labelForMidi(77, C4) === "'" && labelForMidi(78, C4) === null, 'top of the map');
+  const seen = new Set([...WHITE_CODES, ...BLACK_CODES]);
+  ok(seen.size === 18, 'no duplicate keys');
+  ok(KEYBOARD_SPAN === 17 && keyboardRangeLabel(4) === 'C4–F5', 'mapped range');
+});
+
+test('autoKeyboardOctave picks a start C that covers the song notes', () => {
+  ok(autoKeyboardOctave([60, 64, 67, 72]) === 4, 'C4–C5 starts at C4');
+  ok(autoKeyboardOctave([48, 52, 55, 60]) === 3, 'C3–C4 starts at C3');
+  ok(autoKeyboardOctave([55, 64]) === 3, 'G3–E4 fits in C3–F4');
+  ok(autoKeyboardOctave([]) === 4 && autoKeyboardOctave([Number.NaN]) === 4, 'empty falls back to C4');
+  ok(clampKeyboardOctave(0) === 2 && clampKeyboardOctave(99) === 5, 'keyboard octave clamps to C2..C5');
+  // Wider than 17 semitones: cover as many as possible, prefer the lowest notes.
+  const wide = [36, 48, 60, 72, 84]; // C2, C3, C4, C5, C6
+  const oct = autoKeyboardOctave(wide);
+  ok(oct === 2 || oct === 3, `wide range prefers the low end (${oct})`);
+  const start = (oct + 1) * 12;
+  ok(36 >= start && 36 <= start + 17, 'lowest note is covered');
 });
 
 test('songs stay inside one octave and have no overlapping notes (one hand, no chords)', () => {

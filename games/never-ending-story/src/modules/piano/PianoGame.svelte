@@ -8,7 +8,7 @@
   import { clearPianoShare, pianoShareSetting, rememberPianoShare } from './share';
   import { PianoAudio } from './audio';
   import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, type Run } from './engine';
-  import { isPianoCode, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
+  import { autoKeyboardOctave, clampKeyboardOctave, isPianoCode, keyboardRangeLabel, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
   import { buildKeys, clampOctave, noteName, octaveStart, songStartOctave, spanForWidth, type KeyDef } from './notes';
   import manifest from './module.json';
   import { PIANO_DIFFICULTIES, pianoRuleset, type PianoDifficulty } from './ruleset';
@@ -27,6 +27,7 @@
   const finePointer = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   let prefs = $state<PianoPrefs>(readPrefs());
+  let kbOctave = $state(clampKeyboardOctave(prefs.octave));
   let lastSessionId = $state<string | null>(null);
   // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
@@ -46,10 +47,11 @@
     screen === 'song' ? songStartOctave(SONG_OCTAVE, span) : clampOctave(prefs.octave, span),
   );
   const viewStart = $derived(octaveStart(octave));
+  const kbStart = $derived(octaveStart(kbOctave));
+  const kbRangeLabel = $derived(keyboardRangeLabel(kbOctave));
   const layout = $derived(buildKeys(viewStart, span));
   const whites = $derived(layout.keys.filter((k) => !k.black));
   const blacks = $derived(layout.keys.filter((k) => k.black));
-  const rangeLabel = $derived(`${noteName(viewStart)}–${noteName(viewStart + 12 * span)}`);
   const timing = $derived(rules.difficulties[prefs.difficulty]);
   const song = $derived(songById(prefs.song));
 
@@ -138,11 +140,14 @@
   }
 
   function shiftOctave(delta: number): void {
-    if (screen !== 'free') return;
-    const next = clampOctave(prefs.octave + delta, span);
-    if (next === octave) return;
-    prefs = { ...prefs, octave: next };
-    writePrefs(prefs);
+    if (screen === 'menu') return;
+    const next = clampKeyboardOctave(kbOctave + delta);
+    if (next === kbOctave) return;
+    kbOctave = next;
+    if (screen === 'free') {
+      prefs = { ...prefs, octave: clampOctave(next, span) };
+      writePrefs(prefs);
+    }
   }
 
   function measureBoard(): void {
@@ -212,6 +217,7 @@
     rememberPianoShare({ song: song.id, level: prefs.difficulty });
     const chart = buildChart(song, timing, rules.leadInBeats, octaveStart(SONG_OCTAVE));
     run = createRun(chart);
+    kbOctave = autoKeyboardOctave(chart.notes.map((n) => n.midi));
     heldNote.clear();
     score = 0;
     combo = 0;
@@ -236,6 +242,7 @@
     screen = 'free';
     phase = 'play';
     msg = '';
+    kbOctave = clampKeyboardOctave(prefs.octave);
   }
 
   async function sharePiano(): Promise<void> {
@@ -355,7 +362,7 @@
       kbUsed = true;
       labels = true;
     }
-    const midi = midiForCode(e.code, viewStart);
+    const midi = midiForCode(e.code, kbStart);
     if (midi !== null) noteDown(`kb:${e.code}`, midi);
   }
   function onKeyUp(e: KeyboardEvent): void {
@@ -475,7 +482,7 @@
   }
 
   function keyLabel(k: KeyDef): string | null {
-    return labels ? labelForMidi(k.midi, viewStart) : null;
+    return labels ? labelForMidi(k.midi, kbStart) : null;
   }
   const showNames = $derived(screen === 'song' && timing.names);
 
@@ -498,6 +505,7 @@
   data-song={prefs.song}
   data-span={span}
   data-octave={octave}
+  data-kb-octave={kbOctave}
   data-board={Math.round(boardW)}
   data-labels={labels ? 'on' : 'off'}
   data-version={manifest.version}
@@ -507,11 +515,11 @@
       <div class="stat" aria-live="off"><span>{c('score')} <b data-testid="piano-score">{score}</b></span><span>{c('combo')} <b data-testid="piano-combo">x{combo}</b></span></div>
     {/if}
     <div class="tools">
-      {#if screen === 'free'}
-        <div class="oct" role="group" aria-label={c('range', { range: rangeLabel })}>
-          <button type="button" class="ib" data-testid="piano-oct-down" aria-label={c('octaveDown')} disabled={octave <= clampOctave(0, span)} onclick={() => shiftOctave(-1)}>◀</button>
-          <b class="rng" data-testid="piano-range">{rangeLabel}</b>
-          <button type="button" class="ib" data-testid="piano-oct-up" aria-label={c('octaveUp')} disabled={octave >= clampOctave(99, span)} onclick={() => shiftOctave(1)}>▶</button>
+      {#if screen !== 'menu'}
+        <div class="oct" role="group" aria-label={c('range', { range: kbRangeLabel })}>
+          <button type="button" class="ib" data-testid="piano-oct-down" aria-label={c('octaveDown')} disabled={kbOctave <= clampKeyboardOctave(0)} onclick={() => shiftOctave(-1)}>◀</button>
+          <b class="rng" data-testid="piano-range">{kbRangeLabel}</b>
+          <button type="button" class="ib" data-testid="piano-oct-up" aria-label={c('octaveUp')} disabled={kbOctave >= clampKeyboardOctave(99)} onclick={() => shiftOctave(1)}>▶</button>
         </div>
       {/if}
       {#if screen !== 'menu'}
