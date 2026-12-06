@@ -9,7 +9,9 @@
   import { offlineState } from '../../lib/offline.svelte';
   import WishList from './WishList.svelte';
   import type { Role } from '../../lib/roles';
-  import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
+  import { can, type Permission } from '../policy';
+  import { actAsOptions, effectiveAccess } from './actAs';
+  import { avoidOverlappingBox, floatDragged, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
   import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
 
@@ -19,6 +21,8 @@
     onPrefs,
     role = 'super_god',
     actions = null as string[] | null,
+    actingAs = null as Role | null,
+    onActAs = undefined as ((next: Role | null) => void) | undefined,
   }: {
     page: InspectPage;
     prefs: FloatPrefs;
@@ -27,7 +31,25 @@
     role?: Role | null;
     /** Actions from GET /api/god/me. Menu entries hide when a listed action is missing. */
     actions?: string[] | null;
+    /** View-only preview role (below `role`), or null for the real role. Never sent to a server. */
+    actingAs?: Role | null;
+    onActAs?: (next: Role | null) => void;
   } = $props();
+
+  const actOptions = $derived(actAsOptions(role));
+  /** What this page shows: the acting role and its actions (view as player gives a player with none), never the real ones. */
+  const eff = $derived(effectiveAccess({ role: role ?? null, actions: actions ?? [] }, actingAs));
+  const may = (perm: Permission): boolean => can(eff.role, perm, eff.actions);
+  /** Role rows of the «view as another role» submenu, lowest first; the real role is last and means "no acting". */
+  const roleRows = $derived(role ? [...actOptions, role] : []);
+  const currentRole = $derived(actingAs ?? role);
+  let actSub = $state(false);
+  const roleName = (value: Role) => t(`god.role.${value}`);
+  function actAs(next: Role | null): void {
+    onActAs?.(next);
+    menu = false;
+    actSub = false;
+  }
 
   let menu = $state(false);
   let inspect = $state(false);
@@ -50,7 +72,7 @@
   function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
     const stage = root?.offsetParent as HTMLElement | null;
     if (!stage) return null;
-    const header = stage.querySelector('.sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    const header = stage.querySelector('[data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
     if (!header) return null;
     const s = stage.getBoundingClientRect();
     const h = header.getBoundingClientRect();
@@ -141,6 +163,7 @@
   $effect(() => {
     if (!menu) {
       menuBox = null;
+      actSub = false;
       return;
     }
     void x;
@@ -389,9 +412,30 @@
         ? `left:${menuBox.left}px;top:${menuBox.top}px;${menuBox.maxHeight != null ? `max-height:${menuBox.maxHeight}px;overflow-y:auto;` : ''}`
         : ''}
     >
-      {#if godAdminLinkVisible(actions)}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
-      {#if godInspectVisible(actions)}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
-      {#if godWishListVisible(actions) || godWishVisible(actions)}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+      {#if actSub && role}
+        <div class="gf-sub" data-testid="god-float-act-menu" role="menu" aria-label={t('god.float.actAs')}>
+          <button type="button" class="gf-back" data-testid="god-float-act-back" onpointerdown={onMenuPointerDown} onclick={choose(() => (actSub = false))}><span class="gf-chev" aria-hidden="true">‹</span>{t('god.float.actMenuBack')}</button>
+          {#each roleRows as option (option)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={currentRole === option}
+              class="gf-role"
+              class:on={currentRole === option}
+              data-testid={option === role ? 'god-float-act-return' : `god-float-act-${option}`}
+              onpointerdown={onMenuPointerDown}
+              onclick={choose(() => actAs(option === role ? null : option))}
+            ><span>{roleName(option)}</span>{#if currentRole === option}<span class="gf-check" data-testid="god-float-act-current" aria-hidden="true">✓</span>{/if}</button>
+          {/each}
+        </div>
+      {:else}
+        {#if may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
+        {#if may('inspect:use')}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
+        {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+        {#if onActAs && role && (actOptions.length > 0 || actingAs)}
+          <button type="button" class="gf-item-sub" data-testid="god-float-act" aria-haspopup="menu" aria-expanded="false" onpointerdown={onMenuPointerDown} onclick={choose(() => (actSub = true))}><span>{t('god.float.actAs')}</span><span class="gf-chev" aria-hidden="true">›</span></button>
+        {/if}
+      {/if}
       {#if offlineState.offline}<p class="menu-offline" data-testid="god-float-offline">{t('offline.needsServer')}</p>{/if}
     </div>
   {/if}
@@ -411,10 +455,13 @@
     oncontextmenu={onBubbleContextMenu}
   >{t('god.float.toggle')}</button>
   {/if}
+  {#if actingAs && role && onActAs && !captureMode}
+    <button type="button" class="gfacting" class:lefty={viewX < 0.5} data-testid="god-float-acting" onclick={() => actAs(null)}>{t('god.float.acting', { role: roleName(actingAs) })} · {t('god.float.actBack')}</button>
+  {/if}
 </div>
 
 {#if listOpen && !draft && !captureMode && !capturing}
-  <WishList onClose={closeList} onMakeWish={godWishVisible(actions) ? openWish : undefined} />
+  <WishList onClose={closeList} onMakeWish={may('wishes:create') ? openWish : undefined} />
 {/if}
 
 {#if draft && !captureMode && !capturing}
@@ -501,6 +548,14 @@
     bottom: auto;
     transform: none;
   }
+  .gf-sub { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--cyan, var(--border)); }
+  .menu .gf-item-sub, .menu .gf-back, .menu .gf-role { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; text-align: left; }
+  .menu .gf-back { justify-content: flex-start; gap: 6px; color: var(--text-muted); font-size: var(--fs-sm); }
+  .gf-chev { font-size: 1.2em; line-height: 1; color: var(--text-muted); }
+  .menu .gf-role.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .gf-check { font-weight: 800; }
+  .gfacting { position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 800; box-shadow: 0 4px 10px var(--scrim); }
+  .gfacting.lefty { right: auto; left: 0; }
   .menu-offline { margin: 4px 6px 2px; font-size: var(--fs-sm); opacity: 0.85; max-width: 220px; }
   .menu button:disabled { opacity: 0.45; }
   .menu button, .inspect header button {

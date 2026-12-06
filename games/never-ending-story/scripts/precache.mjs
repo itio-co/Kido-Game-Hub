@@ -123,12 +123,19 @@ async function fromCacheOrNetwork(request) {
 `;
 }
 
+/** Lab chunks (`lab-*.js` from src/modules/<id>/lab.ts) and `.wasm` files are not precached. */
+export function precacheIncludes(base) {
+  return !/^lab-[A-Za-z0-9_-]+\.(js|css)$/.test(base) && !base.endsWith('.wasm');
+}
+
 export async function generatePrecache(outDir) {
   const files = (await walk(outDir)).filter((file) => {
     const base = path.basename(file);
     // Exclude the web manifest so Chrome's WebAPK update is never served from the SW cache.
     // The admin app (god.html and its entry chunk/css) is online-only and never served from the cache.
     if (/^god-[A-Za-z0-9_-]+\.(js|css)$/.test(base)) return false;
+    // GOD-only lab games (module tags.isLab): their lab chunk and wasm load on demand, never for players.
+    if (!precacheIncludes(base)) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
   }).sort();
   const hash = createHash('sha256');

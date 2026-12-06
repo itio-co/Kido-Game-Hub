@@ -10,9 +10,12 @@
   import { GROUP_ICON, MOD_GROUPS, depsBad, filterModules, groupOf, newIn } from './modulesView';
   import SnapshotPage from './SnapshotPage.svelte';
   import { relAge } from '../../lib/relTime';
+  import { isLab } from '../../lib/moduleTags';
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
+  import { InviteAdmin } from '../invite';
   import { GdpPanel } from '../gdp';
+  import { AchievementAdmin } from '../gamification';
   import '../../app.css';
   import { version } from '../../../package.json';
 
@@ -30,8 +33,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'gdp' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'gdp', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -64,16 +67,17 @@
   type NavGroup = { id: string; items: Section[] };
   const NAV_GROUPS: NavGroup[] = [
     { id: 'overview', items: ['dashboard'] },
-    { id: 'people', items: ['players', 'line'] },
+    { id: 'people', items: ['players', 'line', 'invites'] },
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules'] },
     { id: 'design', items: ['gdp'] },
+    { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
     { id: 'system', items: ['accounts', 'roles', 'policies'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -104,14 +108,17 @@
     modules: 'modules:read',
     snapshots: 'snapshots:read',
     shares: 'shares:read',
+    invites: 'invites:read',
     wishes: 'wishes:read',
     gdp: 'gdp:read',
+    achievements: 'achievements:read',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
   };
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
+  const canMerge = $derived(can('users:merge'));
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -139,7 +146,7 @@
     const a = relAge(typeof ms === 'string' ? Date.parse(ms) : ms, nowMs);
     return a ? t(`god.rel.${a.unit}`, { n: a.n }) : null;
   }
-  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
+  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' || r === 'a_god' ? r : 'player'}`);
 
   // Win reports (0.7.0) also name unranked games (typing, typist, piano...): fall back to the game's own title.
   const gameName = (g: string) => {
@@ -166,7 +173,7 @@
   }
 
   function readSession(data: Record<string, unknown>): Session {
-    const role = data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
+    const role = data.role === 'a_god' || data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
     const actions = Array.isArray(data.actions) ? data.actions.filter((a): a is string => typeof a === 'string') : [];
     return {
       role,
@@ -262,8 +269,9 @@
       else if (section === 'events') data = await god<Row>('events');
       else if (section === 'modules') data = ((await god<Row>('modules')) as Row).registry;
       else if (section === 'snapshots') data = await god<Row>('snapshots');
-      else if (section === 'shares') data = { ok: true };
+      else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
+      else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -463,7 +471,7 @@
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies'}
-        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
@@ -522,6 +530,7 @@
                       <span class="mt"><b>{m.name}</b><code>{m.id} · {kindName(m.kind)}</code></span>
                       <span class="ver">v{m.version}</span>
                       <span class="mtags">
+                        {#if isLab(m.tags)}<span class="mtag lab" data-testid="mod-lab-{m.id}">LAB</span>{/if}
                         {#if newIn(m, String(data.appVersion))}<span class="mtag new">{t('god.mod.f.new', { v: data.appVersion })}</span>{/if}
                         {#if depsBad(m)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
                         {#if m.lastCommit}<span class="mtag">{t('god.mod.changed', { when: rel(m.lastCommit.date) ?? fmtDate(Date.parse(m.lastCommit.date)) })}</span>{/if}
@@ -554,8 +563,12 @@
         </table>
       {:else if section === 'shares'}
         <GodShares />
+      {:else if section === 'invites'}
+        <InviteAdmin request={god} canModerate={can('invites:moderate')} canManage={can('invites:manage')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'gdp'}
         <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'achievements'}
+        <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">
@@ -665,7 +678,7 @@
   .tag.kind { background: var(--chip); color: var(--cyan); margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
   .chip { border-radius: 999px; padding: 6px 14px; background: transparent; font-weight: 600; }
-  .chip.on { background: var(--cyan); color: var(--text); }
+  .chip.on { background: var(--cyan); color: var(--accent-ink); }
   .chip small { opacity: 0.75; margin-left: 4px; }
   .tag { margin-left: 6px; font-size: 0.75em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--accent); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 0.9em; }
@@ -829,6 +842,7 @@
   .mtag.new { background: var(--cyan); color: var(--accent-ink); font-weight: 700; }
   .mtag.ok { color: var(--success); }
   .mtag.bad { color: var(--danger); }
+  .mtag.lab { background: var(--accent); color: var(--accent-ink); font-weight: 800; letter-spacing: 0.06em; }
   .mods.has-detail .mlist { display: none; }
   @media (min-width: 1100px) {
     .mods.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
