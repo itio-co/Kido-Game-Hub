@@ -1,6 +1,7 @@
 ---
 id: GDP-0002
 title: Connecting Star — นอนดูดาวลากเส้นโยงกลุ่มดาว
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, connecting-star]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version: 0.9.0
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T14:41:00+07:00
-seed_rev: 3
+seed_rev: 4
 ---
 
 # GDP-0002: Connecting Star

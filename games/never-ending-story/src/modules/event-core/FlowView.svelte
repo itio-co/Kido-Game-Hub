@@ -12,6 +12,7 @@
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
   import { readEggs } from '../../lib/eggs';
+  import { hasFirstClear } from '../gamification/firstClear';
   import { readStirFry } from '../stirfry';
   import { readPianoStars } from '../piano';
   import { readTypingStars } from '../typing';
@@ -169,28 +170,45 @@
     {@const pianoStars = readPianoStars()}
     {@const typingStars = readTypingStars()}
     {@const typistStars = readTypistStars()}
-    {@const unlockedCount = (session.flow?.practice ?? []).filter((game) => game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || (!game.future && session.played.includes(game.slug))).length}
-    {@const totalCount = session.flow?.practice.length ?? 0}
+    {@const menu = (session.flow?.practice ?? []).filter((game) => session.cardVisible(game))}
+    {@const unlockedCount = menu.filter((game) => session.cardUnlocked(game)).length}
+    {@const totalCount = menu.length}
+    {@const labChip = session.labAccess}
+    {@const category = session.category === 'lab' && !labChip ? 'all' : session.category}
     <div class="pgrid">
       <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
-      <div class="chips">
+      <div class="chips" data-testid="practice-chips">
         {#each groups as group (group)}
-          <button type="button" class:on={session.category === group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
+          <button type="button" class:on={category === group} data-chip={group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
         {/each}
+        {#if labChip}<button type="button" class:on={category === 'lab'} data-chip="lab" data-testid="practice-chip-lab" onclick={() => session.setCategory('lab')}>{t('event.group.lab')}</button>{/if}
       </div>
       <div class="cards">
-        {#each (session.flow?.practice ?? []).filter((game) => session.category === 'all' || practiceGroup(game.group) === session.category) as game (game.id)}
-          {@const unlocked = game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || (!game.future && session.played.includes(game.slug))}
+        {#each menu.filter((game) => category === 'all' || (category === 'lab' ? session.cardIsLab(game) : practiceGroup(game.group) === category)) as game (game.id)}
+          {@const unlocked = session.cardUnlocked(game)}
+          {@const cleared = hasFirstClear(session.achievements, game.game)}
+          {@const labCard = session.cardIsLab(game)}
           {@const row = game.game === 'cross' || game.game === 'jig' || game.game === 'slide' ? session.levels[game.game] : []}
           {@const total = row.reduce((sum, value) => sum + (value || 0), 0)}
-          <div class="gcardwrap">
+          <div class="gcardwrap" data-game={game.game}>
             <button type="button" class="gcard" class:off={!unlocked} onclick={() => session.openPractice(game.slug)}>
               {#if unlocked && !session.seen.includes(game.slug)}<i class="new">{t('event.new')}</i>{/if}
+              {#if cleared}<i class="medal" data-testid="gcard-cleared" title={t('event.firstClear')} aria-label={t('event.firstClear')}>🏅</i>{/if}
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
               <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
-              <small>{t(`event.group.${practiceGroup(game.group)}`)}</small>
-              {#if game.game === 'stirfry'}
+              <small>{t(`event.group.${practiceGroup(game.group)}`)}{#if labCard} <span class="fvlab-badge" data-testid="gcard-lab">{t('event.labBadge')}</span>{/if}</small>
+              {#if !unlocked}
+                {#if game.caseNo === 'soon' || game.future}
+                  <small>{t('practice.comingSoon')}</small>
+                {:else if game.caseNo === 'hub' || game.caseNo === 'lab' || game.game === 'stirfry' || game.game === 'piano' || game.game === 'typing' || game.game === 'typist' || game.game === 'stirfry-grandma'}
+                  <small>{t('event.unlockFromChallenge')}</small>
+                {:else}
+                  <small>{t('event.unlockFromCase', { n: game.caseNo })}</small>
+                {/if}
+              {:else if labCard}
+                <small>{t('event.labGame')}</small>
+              {:else if game.game === 'stirfry'}
                 <small>⭐ {stirBest.bestStars}/3 · {Math.round(stirBest.bestScore)}</small>
               {:else if game.game === 'piano'}
                 <small>⭐ {pianoStars.stars}/{pianoStars.max}</small>
@@ -198,12 +216,8 @@
                 <small>⭐ {typingStars.stars}/{typingStars.max}</small>
               {:else if game.game === 'typist'}
                 <small>⭐ {typistStars.stars}</small>
-              {:else if unlocked}
-                <small>⭐ {total}/{3 * LEVEL_COUNT}</small>
-              {:else if game.caseNo === 'soon' || game.future}
-                <small>{t('practice.comingSoon')}</small>
               {:else}
-                <small>{t('event.unlockFromCase', { n: game.caseNo })}</small>
+                <small>⭐ {total}/{3 * LEVEL_COUNT}</small>
               {/if}
             </button>
             {#if unlocked && (game.game === 'cross' || game.game === 'jig' || game.game === 'slide')}
@@ -211,7 +225,7 @@
                 <button type="button" class="mode" onclick={() => session.openPractice(game.slug)}>{t('practice.modePractice')}</button>
                 <button type="button" class="mode ch" onclick={() => (window.location.hash = `#/challenge/${game.game}`)}>⚔️ {t('practice.modeChallenge')}</button>
               </div>
-            {:else if unlocked}
+            {:else if unlocked && !labCard}
               <button type="button" class="share" onclick={() => session.copyPracticeLink(game.slug)}>{t('practice.share')}</button>
             {/if}
           </div>
@@ -470,8 +484,10 @@
   .gcardwrap { display: flex; flex-direction: column; gap: 4px; }
   .gcardwrap .share { min-height: 36px; font-size: var(--fs-sm); border-radius: 10px; border: 1px dashed var(--border); background: var(--chip); color: var(--text); font-weight: 700; }
   .gcard { position: relative; background: var(--surface-2); color: var(--text); border: 0; border-radius: 14px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; width: 100%; }
+  .fvlab-badge { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: var(--radius-pill, 999px); padding: 0 7px; font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.06em; }
   .gcard.off { background: var(--surface-2); color: var(--text-muted); }
   .gic { font-size: calc(var(--fs) + 16px); }
+  .medal { position: absolute; top: 6px; left: 6px; font-style: normal; font-size: var(--fs-sm); line-height: 1; }
   .new { position: absolute; top: 6px; right: 6px; background: var(--danger); color: var(--text); font-style: normal; font-size: var(--fs-sm); border-radius: 8px; padding: 1px 6px; }
   .lvwrap { color: var(--text); }
   .lvboard { position: relative; }

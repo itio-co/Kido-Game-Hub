@@ -78,7 +78,7 @@
   }
 
   function roleLabel(role: string | null): string {
-    if (role === 'god' || role === 'super_god' || role === 'player') return t(`god.role.${role}`);
+    if (role === 'god' || role === 'super_god' || role === 'a_god' || role === 'player') return t(`god.role.${role}`);
     return '';
   }
 
@@ -314,7 +314,7 @@
   .badge.fresh { background: var(--surface); color: var(--accent); }
   .preview { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
   .role { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; background: var(--surface); color: var(--accent); }
-  .role[data-role="super_god"] { background: var(--surface); color: var(--text); }
+  .role[data-role="super_god"], .role[data-role="a_god"] { background: var(--surface); color: var(--text); }
   .detail { display: flex; flex-direction: column; gap: 10px; overflow: auto; flex: 1; min-height: 0; }
   .shot.big { padding: 0; background: transparent; border: 0; align-self: flex-start; }
   .shot.big img { width: 120px; }

@@ -53,6 +53,8 @@ function makeDb() {
       },
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
+        // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
+        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) { meta.set(args[0], args[1]); return { meta: { changes: 1 } }; }
         if (s.startsWith('INSERT INTO god_role_audit')) return { meta: { changes: 1 } };
@@ -107,7 +109,7 @@ function assertNoSecrets(value, token) {
 
 {
   const { db, players } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const P = 'sso-test-player-0001';
   const G = 'sso-test-god-0000002';
   const tokP = await register(env, P);

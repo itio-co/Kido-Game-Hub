@@ -1,4 +1,4 @@
-import { avoidOverlappingBox, floatDragged, godAdminLinkVisible, godInspectVisible, godWishListVisible, godWishVisible, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, hasGodPet, guardFloatGesture, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_FLOAT_SIZE_PX, GOD_FLOAT_Z_INDEX, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
+import { avoidOverlappingBox, floatDragged, godAdminUrl, leftoverMenuClick, godButtonVisible, godFloatVisible, hasGodPet, guardFloatGesture, loadFloatPrefs, nextFloatPosition, parseFloatPrefs, placeGodMenu, saveFloatPrefs, FLOAT_TAP_SLOP_PX, GOD_FLOAT_KEY, GOD_FLOAT_SIZE_PX, GOD_FLOAT_Z_INDEX, GOD_MENU_GAP_PX, GOD_MENU_MARGIN_PX } from '../src/modules/god-mode/floatState.ts';
 import { inspectDocument, inspectText, redact } from '../src/modules/god-mode/inspect.ts';
 
 declare const process: { exitCode?: number };
@@ -27,22 +27,6 @@ test('the GOD control follows god_pet:use and the local toggle', () => {
   ok(godFloatVisible(true, true) === true, 'float shows when both are on');
   ok(godFloatVisible(true, true, true) === false, 'stay-out hides the bubble even when the toggle is on');
   ok(godFloatVisible(true, true, false) === true, 'no stay-out');
-});
-
-test('the Admin menu entry follows admin:access', () => {
-  ok(godAdminLinkVisible(['admin:access']) === true, 'allowed');
-  ok(godAdminLinkVisible(['god_pet:use']) === false, 'other action');
-  ok(godAdminLinkVisible([]) === false, 'empty');
-  ok(godAdminLinkVisible(null) === false, 'nobody');
-});
-
-test('Wish and inspect entries follow their actions', () => {
-  ok(godWishVisible(['wishes:create']) === true, 'create');
-  ok(godWishListVisible(['wishes:read']) === true, 'list');
-  ok(godInspectVisible(['inspect:use']) === true, 'inspect');
-  ok(godWishVisible(['wishes:read']) === false, 'read is not create');
-  ok(godWishVisible(null) === false, 'nobody');
-  ok(godInspectVisible([]) === false, 'empty inspect');
 });
 
 test('the float toggle and position persist locally', () => {

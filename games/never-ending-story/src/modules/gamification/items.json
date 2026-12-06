@@ -14,12 +14,12 @@
     {
       "id": "b84e5a2d-7c19-4f3e-a6d0-5e9b1c27f483",
       "kind": "coin",
-      "title": "เหรียญ Streak",
+      "title": "เหรียญสตรีค",
       "titleEn": "Streak Coin",
       "slug": "streak-coin",
       "image": "items/streak-coin.png",
-      "description": "ได้จากการเก็บ streak ครบ 7 วันติดกัน เก็บไว้แลกของรางวัลได้ในอนาคต",
-      "descriptionEn": "Earned by keeping your streak 7 days in a row. Save them for rewards later."
+      "description": "ได้จากสตรีค 7 วันติด: ชนะมินิเกมครบ 7 วันติดกันโดยไม่ใช้ถ่าน เก็บไว้แลกของรางวัลได้ในอนาคต",
+      "descriptionEn": "Earned by the 7 Streak in a Row achievement: win 7 days in a row without using a battery. Save them for rewards later."
     }
   ]
 }

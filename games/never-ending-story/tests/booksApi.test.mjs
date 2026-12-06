@@ -43,7 +43,7 @@ sqlite.exec(readFileSync('worker/migrations/012_books.sql', 'utf8')); // idempot
 const DB = d1(sqlite);
 const KV = { async getWithMetadata() { return { value: null, metadata: null }; }, async get() { return null; }, async put() {}, async delete() {} };
 const FAKE_KEY = 'fake-test-key-not-real';
-let env = { APP_BASE: '/never', ASSETS_KV: KV, DB, GOOGLE_BOOKS_API_KEY: FAKE_KEY };
+let env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB, GOOGLE_BOOKS_API_KEY: FAKE_KEY };
 const JSON_H = { 'content-type': 'application/json' };
 let ipSeq = 0;
 const call = (path, init = {}, tok) => worker.fetch(new Request('https://games.itio.space/never/api' + path, {
