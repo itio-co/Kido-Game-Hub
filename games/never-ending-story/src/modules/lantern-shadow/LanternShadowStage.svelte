@@ -192,7 +192,6 @@
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`lanternShadow.diff.${d}`)}</button>
         {/each}
       </div>
-      <p class="ls-note">{t('lanternShadow.platesNote', { n: rule.plates })}</p>
       {#if theme.puzzles.length > 1}
         <label class="pick">
           <span>{t('lanternShadow.puzzleLabel')}</span>

@@ -110,12 +110,12 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
   const howto = await page.locator('[data-testid="rc-howto"]').innerText();
-  assert.match(howto, /รับได้ 2 ชิ้น/, 'intro how-to: capacity');
-  assert.match(howto, /คำใบ้ได้ 1 ดาว/, 'intro how-to: hint caps at 1 star');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.match(howto, /พาของทั้งหมดข้ามแม่น้ำด้วยเรือ/);
+  assert.match(howto, /เรือรับได้ 2 ชิ้น/);
+  assert.ok(!/น้ำหนัก/.test(howto), 'level 1 how-to has no weight line');
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('[data-testid="rc-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
-  assert.match(await page.locator('[data-testid="rc-intro"]').innerText(), /ใช้คำใบ้ได้ 1 ดาว/);
   await shot('intro');
   await page.locator('[data-testid="rc-accept"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"]').waitFor({ timeout: 5000 });

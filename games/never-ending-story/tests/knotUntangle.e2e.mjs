@@ -122,8 +122,9 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="ku-level"]').inputValue(), 'easy6');
   assert.deepEqual(await page.locator('[data-testid="ku-level"] option').allInnerTexts(), ['ง่าย · 6 จุด', 'ปานกลาง · 9 จุด', 'ยาก · 13 จุด']);
   const howto = await page.locator('[data-testid="ku-howto"]').innerText();
-  assert.match(howto, /ไม่มีเส้นไหนทับกัน/, 'intro how-to: goal');
-  assert.match(howto, /ไม่มีแพ้/, 'intro how-to: no lose');
+  assert.equal(howto.trim(), 'ลากจุดจนไม่มีเส้นไหนทับกัน');
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
+  assert.equal(await page.locator('.ku-note').count(), 0, 'no extra rule sentence under the level picker');
   assert.equal(await page.locator('[data-testid="ku-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');
