@@ -4,11 +4,12 @@
   import { PLAYER_FILTERS, PLAYER_SORTS, type PlayerFilter, type PlayerSort } from './playerQuery';
   import { relAge } from '../../lib/relTime';
   import PoliciesPage from './PoliciesPage.svelte';
+  import GroupsPage from './GroupsPage.svelte';
   import PlayerMerge from './PlayerMerge.svelte';
 
   type Row = Record<string, any>;
   type RoleName = 'player' | 'god' | 'super_god';
-  type Section = 'players' | 'line' | 'accounts' | 'roles' | 'policies';
+  type Section = 'players' | 'line' | 'accounts' | 'roles' | 'policies' | 'groups';
 
   let {
     section,
@@ -16,6 +17,10 @@
     wide,
     canManageRoles,
     canMerge = false,
+    canLink = false,
+    isSuper = false,
+    githubCallback = null,
+    onCallbackDone,
     onFlash,
     onAuthError,
   }: {
@@ -24,6 +29,10 @@
     wide: boolean;
     canManageRoles: boolean;
     canMerge?: boolean;
+    canLink?: boolean;
+    isSuper?: boolean;
+    githubCallback?: { code: string | null; state: string | null; error: string | null } | null;
+    onCallbackDone?: () => void;
     onFlash: (msg: string) => void;
     onAuthError: () => void;
   } = $props();
@@ -75,7 +84,7 @@
       } else if (section === 'line') data = await god<Row>('line');
       else if (section === 'accounts') data = await god<Row>('service-accounts');
       else if (section === 'roles') data = await god<Row>('roles/audit?limit=100');
-      else if (section === 'policies') { /* PoliciesPage loads this */ }
+      else if (section === 'policies' || section === 'groups') { /* PoliciesPage and GroupsPage load themselves */ }
     } catch (e) { loadError = errText(e); }
   }
 
@@ -395,6 +404,8 @@
         </table>
 {:else if section === 'policies'}
   <PoliciesPage {wide} {onFlash} {onAuthError} />
+{:else if section === 'groups'}
+  <GroupsPage {wide} {canLink} {isSuper} {githubCallback} {onCallbackDone} {onFlash} {onAuthError} />
 {:else if !loadError}
         <p class="center">{t('god.loading')}</p>
 {/if}

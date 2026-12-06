@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 1.2.0 |
+| เวอร์ชัน | 1.3.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `src/modules/god/GDD.md` |
 
@@ -48,6 +48,10 @@
 
 ## 8. Content / config surface
 ไม่มีคอนฟิกแยก รหัสผ่านแอดมินเป็น secret ของ Worker ในโมดูล god
+- **กลุ่มสิทธิ์ (nes-pbac, หลัง flag `feature:groups`)**: 4 โดเมน (game/event/feature/infra) × 3 ระดับ (read/write/admin) แต่ละกลุ่มตรงกับทีม GitHub ชื่อ `<โดเมน>-<ระดับ>` X GOD = admin ของโดเมน ให้/ถอนสิทธิ์อ่านและเขียนในโดเมนของตนได้ (admin ให้ได้เฉพาะ super_god) GOD of X = เขียนแบบจำกัดแท็กหรือ GDP เดียว ให้ได้เฉพาะ God ที่ลงทะเบียนแล้ว **infra ให้และถือได้เฉพาะบัญชี a_god** (X GOD และ super_god ให้ไม่ได้ และเมนูไม่แสดง infra) ทุกการให้/ถอนบันทึกใน `rbac_group_audit`
+- **เชื่อมบัญชี GitHub (หลัง flag `feature:github-link`)**: OAuth ขอ scope `read:user` (PKCE, state ครั้งเดียว 10 นาที) เก็บแค่เลขไอดีและชื่อผู้ใช้ GitHub ไม่เก็บโทเคน บัญชี GitHub หนึ่งผูกได้กับผู้เล่นหนึ่งคน สิทธิ์เขียน/แอดมินของ repo ต้องเชื่อมก่อน ไม่เชื่อมจะอ่านได้อย่างเดียวและสถานะเป็น `pending-link`
+- **ซิงก์ทีม GitHub**: ทางเดียว NES → GitHub ผ่าน GitHub App ขององค์กร เปิดด้วยตัวแปร Worker `GITHUB_TEAM_SYNC=1` (ปิดไว้จนกว่าจะตั้ง secret) ไม่ทำอะไรเมื่อยังไม่ตั้งค่า ทำงานเมื่อกลุ่มหรือการเชื่อมเปลี่ยน ตามเวลา (cron) และปุ่ม «ซิงก์ตอนนี้» (super_god) super_god และ a_god ไม่ถูกเพิ่มเข้าทีมอัตโนมัติ
+- ตัวแก้นโยบายรับ subject ชนิด `group` (ถ้าไม่ใส่ จะทำให้แก้นโยบาย seed ของกลุ่มแล้วสูญเสีย subject)
 
 ## 9. UX / หน้าจอ
 คอมโพเนนต์ `UserAdminPanel` ถูกประกอบใน `God.svelte`
@@ -57,6 +61,7 @@
 - `#/line` การผูกบัญชี LINE, tombstone, บันทึกการรวม ดูอย่างเดียว ไม่ส่ง subject เต็มในตารางรวม (หน้าผู้เล่นแสดงของคนนั้น)
 - `#/accounts` บัญชีระบบ สร้าง/หมุน/เพิกถอน เลือกและเปลี่ยนบทบาท แสดงสิทธิ์ที่ได้จริงจากนโยบาย โทเคนโชว์ครั้งเดียว มีลิงก์ไปหน้า `#/policies`
 - `#/roles` บันทึกการเปลี่ยนบทบาท
+- `#/groups` (ต้องมี `feature:groups`) การ์ดเชื่อม GitHub (เชื่อมแล้ว/ยังไม่เชื่อม) กลุ่มและตำแหน่งของฉัน (X GOD, GOD of X) แบบฟอร์มให้สิทธิ์ แคตตาล็อก 4 โดเมน พร้อมสมาชิกและปุ่มถอน สถานะซิงก์ทีม (super_god) และบันทึกการเปลี่ยนแปลง GitHub ส่ง `?code&state` กลับมาที่ `/never/god/github` เปลือก god อ่านค่าครั้งเดียวแล้วล้าง URL
 - `#/policies` รายการนโยบาย แก้ไข สร้าง เปิด/ปิด ลบ (ต้องยืนยัน) กำหนด subject เป็นบทบาท ผู้เล่น หรือบัญชีระบบ พร้อมตารางสิทธิ์ที่ได้จริงต่อบทบาท (แถว super god ล็อกว่าได้ทุกอย่าง)
 
 ลิงก์ลึก `/never/god/players/<id>` ถูกแปลงเป็นแฮชโดยเปลือก god เหมือนเดิม
@@ -92,6 +97,7 @@
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.3.0 | 0.10.1 | กลุ่มสิทธิ์ 4 โดเมน × 3 ระดับ (`/groups`, `/groups/grant`, `/groups/revoke`, หน้า `#/groups` หลัง `feature:groups`) · เชื่อมบัญชี GitHub (`/github/me|start|link|unlink`, หลัง `feature:github-link`) · ซิงก์ทีม GitHub (`/github/sync`) · ตัวแก้นโยบายรับ subject `group` · migration `024_pbac.sql` (`player_groups` `rbac_groups` `rbac_group_audit` `player_github_links` `github_link_pending` `github_sync_log`) |
 | 1.2.0 | 0.10.0 | ชิปกรอง «ผู้เล่นใหม่ (7 วัน)» จาก `players.created_at` ที่มีอยู่แล้ว (ไม่มี migration) · แถบชิปเลื่อนแนวนอน หน้าไม่ล้นจอ 412×915 · เรียงลำดับฝั่งเซิร์ฟเวอร์ เห็นล่าสุด (ค่าเริ่มต้น) / สมัครล่าสุด / จำนวนรอบ / คะแนนสูงสุด (`sort=`) รวมกับค้นหา ชิป และหน้า · การ์ดแสดงวันที่สมัคร · รวมผู้เล่น (`users:merge` เฉพาะ super_god): การ์ด «รวมผู้เล่น» ในหน้า `#/players` และในหน้ารายละเอียดผู้เล่น (`PlayerMerge.svelte`) รายการผู้เล่นที่อาจซ้ำจาก LINE เดียวกัน (ซ่อนบางส่วนของ LINE id) กับฟอร์มรวมด้วย id สองช่อง (ใส่ 8 ตัวแรกได้) แล้วแผ่นดูตัวอย่างสองฝั่ง (คนที่เก็บ / คนที่รวมเข้ามา) พร้อมช่องติ๊กรับทราบว่าไม่มีปุ่มย้อนกลับ API ใหม่ `GET /api/god/player-merge/duplicates` `GET /api/god/player-merge/preview?primary=&source=` `POST /api/god/player-merge` (`confirm:true`, `nickname`, `reason`) ใช้เอนจินรวมตัวเดิม (`mergePlayers` ชนิด `admin`): God เลือกคนหลัก id ของคนหลักคงเดิม ถ้าคนหลักยังไม่มีความคืบหน้าและอีกคนมี เซฟ/บ้านของอีกคนเป็นฐาน ลิงก์ LINE ย้ายมา ย้าย `win_reports` `shares` `share_visits` `share_conversions` `god_wishes` `books_api_calls` และ `player_metrics` (ถ้ามีตาราง) เก็บ `created_at` ที่เก่าสุด ชื่อที่แสดงใช้ของคนหลัก (เลือกใช้ของอีกคนได้) tombstone เก่าที่ชี้คนที่ถูกรวมจะชี้มาคนหลักโดยตรง ทั้งหมดอยู่ใน batch เดียวกับแถวเกมิฟิเคชัน (ทำพร้อมกันหรือไม่ทำเลย) บันทึก `player_merges` ชนิด `admin` พร้อม `actor_player_id`/`reason` (migration `023_player_merge_admin.sql`) และแถว `gam_audit` ชนิด `merge` ไม่มีปุ่มย้อนกลับ มีสำเนาสำรองใน `player_merge_backups` ห้ามรวมถ้าทั้งสองคนผูก LINE (ต้องยกเลิกลิงก์ก่อน) หรือคนใดคนหนึ่งถูกรวมไปแล้ว เตือนถ้าคนที่รวมเข้ามาเพิ่งเล่นใน 15 นาที ฝั่งโมดูล gamification ไม่ได้ขึ้นเวอร์ชัน (ชุดนิยามความสำเร็จคงเดิม): `mergeGamificationStatements` คืนคำสั่งให้เรียกใน batch เดียวกัน และ `player_counters` ถูกสร้างใหม่จาก `counter_deltas` แทนการลบทิ้ง (ใช้กับการรวมด้วย LINE ด้วย) · บทบาท `a_god`: รายชื่อและหน้าผู้เล่นแสดงบทบาทที่แปลงจาก `NES_A_GOD_IDS` · เมื่อมี a_god แล้ว การให้/ถอน god และ super_god ทำได้แค่ a_god (`a-god-only` 403) บทบาทของ a_god เปลี่ยนไม่ได้ (`a-god-locked` 403) ไม่มีปุ่มเปลี่ยนบทบาทของ a_god · ตารางนโยบายมีแถว A GOD (อนุญาตทุกอย่าง ล็อก) |
 | 1.1.3 | 0.9.1 | บัญชีระบบเข้าระบบ RBAC: สร้าง/เปลี่ยนบทบาท (`wish_grant`, `never_gdp` หรือบทบาทกำหนดเอง) ตัวแก้นโยบายรับ subject ชนิด `service` หน้า `#/accounts` แสดงและแก้บทบาทได้ · นโยบายตั้งต้น `pol_seed_wish_grant` และ `pol_seed_never_gdp` · ย้ายบัญชีเดิมที่ role เป็น `system` ตาม `scopes_json` (migration `018_service_rbac.sql`) · ค่าเริ่มต้นตอนสร้างยังเป็น `wish_grant` |
 | 1.1.2 | 0.9.1 | เพิ่ม scope ของบัญชีระบบ `gdp:read` `gdp:comment` `gdp:write` ค่าเริ่มต้นตอนสร้างโดยไม่ระบุ scope ยังเป็นชุดคำขอพร |
