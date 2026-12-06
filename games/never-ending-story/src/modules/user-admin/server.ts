@@ -15,7 +15,7 @@ import {
   updatePolicy,
   type PolicyInput,
 } from '../../lib/policyStore';
-import { playerFilterSql, playerPageParams } from './playerQuery';
+import { playerFilterBinds, playerFilterSql, playerOrderSql, playerPageParams } from './playerQuery';
 import { eraseStatements, type GamDb } from '../gamification/server';
 import { SERVICE_SCOPES, createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, servicePrincipal, setServiceAccountRole, type ServiceScope } from './serviceAccount';
 export { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal, type ServiceScope };
@@ -78,10 +78,11 @@ async function listRoleAudit(env: UserAdminEnv, url: URL): Promise<Response> {
 }
 
 async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
-  const { q, page, pageSize, filter } = playerPageParams(url);
+  const { q, page, pageSize, filter, sort } = playerPageParams(url);
   const like = `%${q.replace(/[%_]/g, '')}%`;
   const where = `(?='' OR p.nickname LIKE ? OR p.playerId LIKE ?)${playerFilterSql(filter)}`;
-  const totalRow = await env.DB.prepare(`SELECT count(*) AS n FROM players p WHERE ${where}`).bind(q, like, like).first<{ n: number }>();
+  const extra = playerFilterBinds(filter);
+  const totalRow = await env.DB.prepare(`SELECT count(*) AS n FROM players p WHERE ${where}`).bind(q, like, like, ...extra).first<{ n: number }>();
   const total = Number(totalRow?.n ?? 0);
   const offset = (page - 1) * pageSize;
   const { results } = await withRoleColumns(env.DB, () => env.DB.prepare(
@@ -91,9 +92,9 @@ async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
        (SELECT group_concat(e.eventId || ':' || e.status) FROM player_events e WHERE e.playerId=p.playerId) AS events,
        EXISTS(SELECT 1 FROM player_state s WHERE s.playerId=p.playerId) AS hasState,
        EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome
-     FROM players p WHERE ${where} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`,
-  ).bind(q, like, like, pageSize, offset).all());
-  return json({ ok: true, players: results.map((p) => ({ ...p, role: normalizeRole(p.role) })), total, page, pageSize, filter });
+     FROM players p WHERE ${where} ORDER BY ${playerOrderSql(sort)} LIMIT ? OFFSET ?`,
+  ).bind(q, like, like, ...extra, pageSize, offset).all());
+  return json({ ok: true, players: results.map((p) => ({ ...p, role: normalizeRole(p.role) })), total, page, pageSize, filter, sort });
 }
 
 const ROLE_STATUS: Record<RoleChangeError, number> = {

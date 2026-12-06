@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import { ApiError, fmtDate, fmtTime, god, short } from '../god/api';
-  import { PLAYER_FILTERS, type PlayerFilter } from './playerQuery';
+  import { PLAYER_FILTERS, PLAYER_SORTS, type PlayerFilter, type PlayerSort } from './playerQuery';
   import { relAge } from '../../lib/relTime';
   import PoliciesPage from './PoliciesPage.svelte';
 
@@ -31,6 +31,7 @@
   let query = $state('');
   let playerPage = $state(1);
   let playerFilter = $state<PlayerFilter>('all');
+  let playerSort = $state<PlayerSort>('last_seen');
   let renameTo = $state('');
   let confirmText = $state('');
   let roleAsk = $state<{ id: string; nick: string; from: RoleName; to: RoleName } | null>(null);
@@ -63,7 +64,10 @@
           renameTo = String(detail.player?.nickname ?? '');
           confirmText = '';
         } else {
-          data = await god<Row>(`players?q=${encodeURIComponent(query)}&page=${playerPage}${playerFilter === 'all' ? '' : `&filter=${playerFilter}`}`);
+          const params = new URLSearchParams({ q: query, page: String(playerPage) });
+          if (playerFilter !== 'all') params.set('filter', playerFilter);
+          if (playerSort !== 'last_seen') params.set('sort', playerSort);
+          data = await god<Row>(`players?${params}`);
         }
       } else if (section === 'line') data = await god<Row>('line');
       else if (section === 'accounts') data = await god<Row>('service-accounts');
@@ -192,6 +196,15 @@
             <button type="button" class="chip" class:on={playerFilter === f} aria-pressed={playerFilter === f} data-testid="player-filter-{f}" onclick={() => { playerFilter = f; playerPage = 1; void load(); }}>{t(`god.player.filter.${f}`)}</button>
           {/each}
         </div>
+        <div class="ua-sort">
+          <label for="ua-player-sort">{t('god.player.sort.label')}
+            <select id="ua-player-sort" data-testid="player-sort" bind:value={playerSort} onchange={() => { playerPage = 1; void load(); }}>
+              {#each PLAYER_SORTS as s (s)}
+                <option value={s}>{t(`god.player.sort.${s}`)}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
         {#if data}
           {#if wide}
             <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
@@ -204,7 +217,7 @@
               {#each data.players as p (p.playerId)}
                 <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
                   <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code></div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
-                  <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div></div>
+                  <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div><div data-testid="player-joined">{t('god.col.created')}<b>{fmtDate(p.created_at)}</b></div></div>
                   {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
                 </a></li>
               {:else}<li class="empty">{t('god.empty')}</li>{/each}
@@ -436,9 +449,12 @@
   .tag { margin-left: 6px; font-size: 0.75em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--accent); }
   .tag.warn { background: var(--surface); }
   .tags.none { opacity: 0.5; font-size: 11px; }
-  .chips { display: flex; flex-wrap: nowrap; gap: 8px; margin: 8px 0 16px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .chips { display: flex; flex-wrap: nowrap; gap: 8px; margin: 8px 0 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding-bottom: 4px; max-width: 100%; min-width: 0; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   .chip { flex: none; border-radius: 999px; padding: 6px 12px; border: 1px solid var(--cyan); background: var(--surface); color: var(--foam); font-weight: 700; }
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .ua-sort { display: grid; gap: 6px; margin: 0 0 16px; max-width: 100%; min-width: 0; }
+  .ua-sort label { display: grid; gap: 6px; font-size: 0.9em; color: var(--text-muted); }
+  .ua-sort select { width: 100%; max-width: 100%; min-height: 44px; }
   .token-once { border: 2px solid var(--cyan); background: var(--hud); border-radius: 12px; padding: 12px; margin: 0 0 16px; display: grid; gap: 8px; }
   .token-once code { word-break: break-all; color: var(--cyan); }
   .sa-create { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 0 0 16px; }
@@ -451,7 +467,7 @@
   .pcard { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); color: var(--text); text-decoration: none; }
   .pcard .head { display: flex; align-items: center; gap: 10px; }
   .pcard .head .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
-  .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 12px; color: var(--text-muted); }
   .kv b { display: block; font-size: 14px; color: var(--text); }
   .pcard .tags { margin-top: 2px; }
   .pcard .tag { margin: 0; background: var(--chip); color: var(--chip-ink); }

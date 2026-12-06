@@ -241,10 +241,17 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   // 0.8.2: no Wish table yet -> the nav badge count is null, not an error.
   assert.equal((await (await call(env, '/god/dashboard', { headers: admin })).json()).unreadWishes, null, 'dashboard unreadWishes without a wish table');
   // 0.8.2: player filters echo back; unknown filters fall back to all.
-  for (const [q, want] of [['god', 'god'], ['line', 'line'], ['unlinked', 'unlinked'], ['evil', 'all']]) {
+  for (const [q, want] of [['god', 'god'], ['line', 'line'], ['unlinked', 'unlinked'], ['new', 'new'], ['evil', 'all']]) {
     const res = await call(env, `/god/players?filter=${q}`, { headers: admin });
     assert.equal(res.status, 200, `filter ${q}`);
     assert.equal((await res.json()).filter, want, `filter ${q} echo`);
+  }
+  const sortDefault = await (await call(env, '/god/players', { headers: admin })).json();
+  assert.equal(sortDefault.sort, 'last_seen', 'default sort');
+  for (const [q, want] of [['created', 'created'], ['runs', 'runs'], ['best', 'best'], ['last_seen', 'last_seen'], ['evil', 'last_seen']]) {
+    const res = await call(env, `/god/players?sort=${q}`, { headers: admin });
+    assert.equal(res.status, 200, `sort ${q}`);
+    assert.equal((await res.json()).sort, want, `sort ${q} echo`);
   }
   assert.equal((await roleCall(env, bearer(tokA), B, { role: 'god' })).status, 403, 'god cannot promote others');
   assert.equal((await call(env, '/god/roles/audit', { headers: bearer(tokA) })).status, 403, 'god cannot read the audit');
