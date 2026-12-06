@@ -16,6 +16,7 @@
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { LAB_GAMES, loadLab } from './lib/labGames';
+  import { can } from './modules/policy';
   import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -136,7 +137,8 @@
   const actStore = { getItem: sessionRead, setItem: sessionWrite, removeItem: sessionRemove };
   let actingAs = $state<Role | null>(readActAs(actStore, cachedAccess?.role ?? null));
   const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
-  const effectiveReady = $derived(hasGodPet(effective.actions));
+  /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
+  const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -272,8 +274,8 @@
     }, 2200);
   }
 
-  /** The practice list shows lab cards only while the GOD float shows: same condition (permission, local toggle, not signed out). */
-  const labListed = $derived(godFloatVisible(effectiveReady, floatPrefs.on, stayOut));
+  /** The practice list shows lab cards while the role has lab:view and the GOD float shows (local toggle on, not signed out). No Lab button: the list is the only door. */
+  const labListed = $derived(labAllowed && floatPrefs.on && !stayOut);
   $effect(() => session.setLabAccess(labListed));
 
   let LabView = $state<Component<{ onClose: () => void }> | null>(null);
@@ -284,7 +286,7 @@
       return;
     }
     // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
-    if (!effectiveReady) {
+    if (!labAllowed) {
       showToast(t('event.lockedFromChallenge'));
       toPractice();
       return;
@@ -838,8 +840,8 @@
     </MinigameHost>
   {:else if playingLab}
     {#if LabView}
-      <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. -->
-      <div class="applab" data-testid="practice-lab-host"><LabView onClose={toPractice} /></div>
+      <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host><LabView onClose={toPractice} /></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>

@@ -26,7 +26,7 @@ export function isLabGame(id: string): boolean {
   return LAB_GAMES.some((g) => g.id === id);
 }
 
-/** Lazy-load a lab.ts view. Refuses unless the caller passed its GOD check (`god_pet:use`) or an explicit allow. */
+/** Lazy-load a lab.ts view. Refuses unless the caller passed its role-policy check (`can(role, 'lab:view')`). */
 export async function loadLab(id: string, allowed: boolean): Promise<Component<{ onClose: () => void }>> {
   if (allowed !== true) throw new Error('lab games are GOD only');
   const load = VIEWS[`../modules/${id}/lab.ts`];

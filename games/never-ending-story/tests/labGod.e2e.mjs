@@ -33,7 +33,7 @@ async function run(width, height, god) {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/api/god/me')) {
       if (!god) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"error":"unauthorized"}' });
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     }
     return route.abort();
   });
@@ -54,6 +54,9 @@ async function run(width, height, god) {
     await page.waitForTimeout(4000);
     assert.equal(await page.locator('[data-testid="god-float"]').count(), 0, 'player: no GOD bubble');
     assert.equal(await page.locator('[data-testid="god-float-lab"], [data-testid="god-lab"]').count(), 0, 'player: no lab entry');
+    await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator('[data-testid="sfg-invite"]').count(), 0, 'player: the lab deep link is refused');
     await shot('room');
     assert.deepEqual(lazy, [], 'player: no lab chunk or wasm downloaded');
     await ctx.close();
@@ -64,13 +67,13 @@ async function run(width, height, god) {
   await page.waitForTimeout(400);
   assert.deepEqual(lazy, [], 'god: nothing lab-related before opening the lab');
   await float.tap();
-  await page.locator('[data-testid="god-float-lab"]').waitFor({ state: 'visible', timeout: 3000 });
+  await page.locator('[data-testid="god-float-menu"]').waitFor({ state: 'visible', timeout: 3000 });
+  assert.equal(await page.locator('[data-testid="god-float-lab"]').count(), 0, 'god: no Lab button in the menu');
   await shot('1-menu');
-  await page.locator('[data-testid="god-float-lab"]').tap();
-  await page.locator('[data-testid="god-lab-stirfry-grandma"]').waitFor({ timeout: 3000 });
-  assert.deepEqual(lazy, [], 'god: the lab list alone loads nothing');
-  await shot('2-list');
-  await page.locator('[data-testid="god-lab-stirfry-grandma"]').tap();
+  await float.tap();
+  assert.deepEqual(lazy, [], 'god: nothing lab-related until a lab game opens');
+  // The practice list (lab:view) is the door; here the #/play route it links to.
+  await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
   await page.locator('[data-testid="sfg-invite"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.ok(lazy.some((p) => /\/lab-/.test(p)), `god: lab chunk loads on open (${lazy})`);

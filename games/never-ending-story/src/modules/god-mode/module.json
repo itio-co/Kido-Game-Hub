@@ -2,8 +2,8 @@
   "id": "god-mode",
   "name": "God Mode",
   "kind": "feature",
-  "version": "1.11.0",
-  "description": "In-game GOD float: the bubble shows when GET /me actions include god_pet:use, unless the player turned it off. Settings toggle, draggable bubble that stays above every dialog (z-index 200), Admin, Inspect and a single Make a wish menu that stays inside the viewport, and a redacted JSON view of the current page. Make a wish opens a near-fullscreen Wish Request that starts with a Post-It overall note; + captures the screen afterwards (pins and comments use the bottom box, no per-pin bubble) and lists the player's wishes in two groups. A Lab entry (god_pet:use) lists GOD-only lab games from module tags.isLab and lazy-loads one only after that check.",
+  "version": "1.12.0",
+  "description": "In-game GOD float: the bubble shows when GET /me actions include god_pet:use, unless the player turned it off. Settings toggle, draggable bubble that stays above every dialog (z-index 200), Admin, Inspect and a single Make a wish menu that stays inside the viewport, and a redacted JSON view of the current page. Make a wish opens a near-fullscreen Wish Request that starts with a Post-It overall note; + captures the screen afterwards (pins and comments use the bottom box, no per-pin bubble) and lists the player's wishes in two groups. Menu entries follow the role policy (policy module: admin.view, inspect.view, wish.make, wish.view) for the role the page acts as; there is no Lab button (Lab games are on the practice list for roles with lab.view). View as another role is a submenu.",
   "entry": "src/modules/god-mode/index.ts",
   "publicEntries": [
     "src/modules/god-mode/index.ts",
@@ -11,7 +11,8 @@
   ],
   "dependsOn": {
     "core": ">=0.6.39",
-    "god": "^2.17.0"
+    "god": "^2.17.0",
+    "policy": "^1.0.0"
   },
   "gdd": "src/modules/god-mode/GDD.md"
 }

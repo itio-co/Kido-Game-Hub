@@ -131,7 +131,7 @@ async function openSheet(page) {
   await page.locator('[data-testid="god-float"]').click();
   const menu = page.locator('[data-testid="god-float-menu"]');
   await menu.waitFor();
-  assert.equal(await menu.locator('button').count(), 3, 'Admin, Inspect, Make a wish');
+  assert.equal(await menu.locator('[data-testid="god-float-admin"], [data-testid="god-float-inspect"], [data-testid="god-float-wish"]').count(), 3, 'Admin, Inspect, Make a wish');
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();

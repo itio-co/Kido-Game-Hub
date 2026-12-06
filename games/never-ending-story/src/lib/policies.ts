@@ -7,8 +7,17 @@
 
 import type { Principal } from './roles';
 
+/**
+ * Feature flags for trunk-based work: an action named `feature:<name>`. List a flag here and it is a registered policy
+ * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
+ * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
+ * and `god.actionGroup.features` to the God locales. No flag exists yet. See src/modules/policy/GDD.md.
+ */
+export const FEATURE_ACTIONS = [] as const;
+
 export const POLICY_ACTIONS = [
   'god_pet:use',
+  'lab:view',
   'admin:access',
   'inspect:use',
   'dashboard:read',
@@ -36,12 +45,13 @@ export const POLICY_ACTIONS = [
   'gdp:read',
   'gdp:write',
   'gdp:comment',
+  ...FEATURE_ACTIONS,
 ] as const;
 
 export type PolicyAction = (typeof POLICY_ACTIONS)[number];
 
 export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
-  { id: 'pet', actions: ['god_pet:use'] },
+  { id: 'pet', actions: ['god_pet:use', 'lab:view'] },
   { id: 'admin', actions: ['admin:access', 'inspect:use', 'dashboard:read'] },
   { id: 'users', actions: ['users:read', 'users:rename', 'users:delete', 'users:set_role'] },
   { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:read_accepted', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
@@ -49,12 +59,24 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
+  ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
 
 /** Actions a 0.8.2 god could perform (seed must match code, not the stale GDD). Later actions get their own seed policy. */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment'].includes(a),
+  !['users:set_role', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'lab:view', ...FEATURE_ACTIONS].includes(a),
 );
+
+/**
+ * Built-in grants written in code, not in D1 (no migration, no seed row): the simple role→permission layer.
+ * `player` entries apply to everyone (including players who never sign in to God); `god` entries to a god on top of the D1 policies.
+ * A matching deny policy still wins, and a policy can grant these to other roles. Super god always has everything.
+ * `lab:view` is the only built-in so far: God sees the Lab games on the practice list.
+ */
+export const BUILTIN_ACTIONS: { player: readonly PolicyAction[]; god: readonly PolicyAction[] } = {
+  player: [],
+  god: ['lab:view', ...FEATURE_ACTIONS],
+};
 
 /** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
 export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
@@ -64,6 +86,14 @@ export const WISH_GRANT_SEED_ACTIONS: PolicyAction[] = ['wishes:read_accepted', 
 
 /** Service role `never_gdp`: full GDP access for the NEVER GDP bot. */
 export const NEVER_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment', 'gdp:write'];
+
+/** What a role has by default, as the page can know it without asking the server: seeded policies plus BUILTIN_ACTIONS. */
+export function defaultActionsFor(role: string | null | undefined): PolicyAction[] {
+  if (role === 'super_god') return [...POLICY_ACTIONS];
+  const out = new Set<PolicyAction>(BUILTIN_ACTIONS.player);
+  if (role === 'god') for (const a of [...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS, ...BUILTIN_ACTIONS.god]) out.add(a);
+  return POLICY_ACTIONS.filter((a) => out.has(a));
+}
 
 export const UNGRANTABLE_ACTIONS: PolicyAction[] = ['rbac:manage'];
 
@@ -265,7 +295,9 @@ export function evaluate(
     if (p.effect === 'deny') return false;
     if (p.effect === 'allow') allow = true;
   }
-  return allow;
+  if (allow) return true;
+  if (principal.serviceName) return false;
+  return (BUILTIN_ACTIONS.player as readonly string[]).includes(action) || (principal.role === 'god' && (BUILTIN_ACTIONS.god as readonly string[]).includes(action));
 }
 
 /** Feature gate. Pass the loaded policy list; the store layer adds D1 + cache. */

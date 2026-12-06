@@ -85,29 +85,6 @@ export function hasAction(actions: readonly string[] | null | undefined, action:
   return !!actions?.includes(action);
 }
 
-/** The «Admin» entry opens /never/god when the caller has `admin:access`. */
-export function godAdminLinkVisible(actions: readonly string[] | null | undefined): boolean {
-  return hasAction(actions, 'admin:access');
-}
-
-/** Wish list uses `wishes:read`; the create entry uses `wishes:create`. */
-export function godWishListVisible(actions: readonly string[] | null | undefined): boolean {
-  return hasAction(actions, 'wishes:read');
-}
-export function godWishVisible(actions: readonly string[] | null | undefined): boolean {
-  return hasAction(actions, 'wishes:create');
-}
-
-/** Inspect the current scene when the caller has `inspect:use`. */
-export function godInspectVisible(actions: readonly string[] | null | undefined): boolean {
-  return hasAction(actions, 'inspect:use');
-}
-
-/** The «Lab» entry lists GOD-only lab games (module `tags.isLab`): same gate as the bubble. */
-export function godLabVisible(actions: readonly string[] | null | undefined, labCount: number): boolean {
-  return labCount > 0 && hasAction(actions, 'god_pet:use');
-}
-
 /** Settings shows the GOD control when the caller has `god_pet:use`. */
 export function hasGodPet(actions: readonly string[] | null | undefined): boolean {
   return hasAction(actions, 'god_pet:use');
