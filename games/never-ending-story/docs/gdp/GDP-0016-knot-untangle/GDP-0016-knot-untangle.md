@@ -2,7 +2,7 @@
 id: GDP-0016
 title: เกมคลายปมเชือก — ลากจุดให้เส้นไม่ทับกัน
 title_en: Knot Untangle
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, cutscene, knot-untangle]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (revision: difficulty table; rope physics and 2D renderer decided)
 created: 2026-12-05T20:29:00+07:00
-seed_rev: 3
+seed_rev: 4
 uses: []
 used_by: [GDP-0010]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/103
