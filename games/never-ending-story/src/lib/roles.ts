@@ -7,6 +7,8 @@
  * See docs/online-leaderboard.md.
  */
 
+import type { PrincipalGroup } from './groups';
+
 export const ROLES = ['player', 'god', 'super_god', 'a_god'] as const;
 export type Role = (typeof ROLES)[number];
 /** Roles that may live in `players.role` and be assigned through the role API. a_god is not one of them. */
@@ -57,7 +59,15 @@ export function atLeast(have: string, need: Role): boolean {
 }
 
 /** Who is acting: a God admin password session (no player) or a player's bearer token. System accounts set `serviceName`. */
-export type Principal = { role: string; via: 'password' | 'token'; playerId: string | null; serviceName?: string };
+export type Principal = {
+  role: string;
+  via: 'password' | 'token';
+  playerId: string | null;
+  serviceName?: string;
+  /** Domain groups in effect (nes-pbac): write/admin only when the player has a linked GitHub account. Loaded by the God API, never sent by a client. */
+  groups?: readonly PrincipalGroup[];
+  githubLinked?: boolean;
+};
 
 export type RoleChangeError = 'bad-role' | 'not-allowed' | 'password-required' | 'self-change' | 'not-registered' | 'confirm-required' | 'last-super-god' | 'a-god-only' | 'a-god-locked';
 

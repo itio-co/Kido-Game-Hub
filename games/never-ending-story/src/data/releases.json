@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "version": "0.10.1",
+      "date": "2026-12-06",
+      "title": {
+        "en": "NES 0.10.1: invite links for everyone, two new lab games, Stir-fry with Grandma update, God groups and tunable star rules",
+        "th": "NES 0.10.1: ลิงก์เชิญสำหรับทุกคน, เกมแล็บใหม่ 2 เกม, ผัดผักกับยายรุ่นใหม่, กลุ่มสิทธิ์ของ God และกติกาดาวที่ปรับได้"
+      },
+      "body": {
+        "en": "Every player keeps a personal invite link, and the waiting list is now a switch God can turn on or off. God's Lab gets two new games, Color Paths and Squirrel Go Nuts, and Stir-fry with Grandma follows its new design: a short how-to, no failing, and your best stars per difficulty. River Crossing now gives 3 stars for 3 trips or fewer, 2 for 4 and 1 for 5 or more. Behind the scenes, God gets permission groups with GitHub linking and a page to tune star rules per game; both stay off until they are switched on, and nothing changes for players' current stars.",
+        "th": "ผู้เล่นทุกคนยังมีลิงก์เชิญของตัวเอง และรายชื่อรอเป็นสวิตช์ที่ God เปิดหรือปิดได้ เมนูแล็บของ God มีเกมใหม่ 2 เกม คือ ทางใครทางมัน และกระรอกเก็บลูกไม้ ส่วนผัดผักกับยายเปลี่ยนตามแบบใหม่: มีวิธีเล่นสั้น ๆ ไม่มีแพ้ และเก็บดาวดีสุดของแต่ละระดับ ข้ามแม่น้ำให้ 3 ดาวเมื่อใช้ไม่เกิน 3 เที่ยว 4 เที่ยวได้ 2 ดาว ตั้งแต่ 5 เที่ยวได้ 1 ดาว เบื้องหลัง God มีกลุ่มสิทธิ์พร้อมเชื่อมบัญชี GitHub และหน้าปรับกติกาดาวของแต่ละเกม ทั้งสองอย่างยังปิดไว้จนกว่าจะเปิดใช้ และดาวของผู้เล่นตอนนี้ไม่เปลี่ยน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.10.1"
+    },
+    {
+      "version": "0.10.0",
+      "date": "2026-12-06",
+      "title": {
+        "en": "NES 0.10.0 Beta: invites & waiting list, player merge, role policy + a_god, achievement admin, player filter, wish wizard, stirfry mash",
+        "th": "NES 0.10.0 Beta: ระบบเชิญและ Waiting list, รวมบัญชีผู้เล่น, นโยบายบทบาท + a_god, จัดการ achievement, กรองผู้เล่น, วิซาร์ดคำขอ, วงบดผัดผัก"
+      },
+      "body": {
+        "en": "This is the 0.10.0 Beta release (1.0.0 stays the later public release). New players need an invite code and wait on a God waiting list; every player has a personal invite link, and the referrer is stored. God can merge two player accounts (LINE duplicates, chosen primary). Role policy decides who can view Lab (the Lab button is gone; act-as is a submenu). A God is the top role, set by a server ENV of user IDs, and is the only one who can promote or demote Super God and God. God also gets an achievements admin page, a new-player (7-day) filter on the players list, and a 3-step Make-a-wish wizard. Stir-fry has a mash ring, and Lab how-tos are two short lines. The invite gate is on (beta). The stir-fry challenge leaderboard starts a new board, and streak rewards change from 10 coins per 7-day block to 1 coin per 7 clean days (tiers 14–90 have no reward, adjustable later in achievement admin).",
+        "th": "นี่คือรุ่น Beta 0.10.0 (ส่วน 1.0.0 เก็บไว้เป็น Public release). คนใหม่ต้องใส่โค้ดเชิญแล้วรออยู่ใน Waiting list จนกว่า God จะอนุมัติ ผู้เล่นทุกคนมีลิงก์เชิญของตัวเอง และระบบบันทึกผู้ชวนไว้ God รวมบัญชีผู้เล่นได้ (เลือกบัญชีหลัก จากบัญชี LINE เดียวกัน). นโยบายบทบาทกำหนดว่าใครดู Lab ได้ (เอาปุ่ม Lab ออก ดูในฐานะบทบาทอื่นเป็นเมนูย่อย). A God เป็นระดับบนสุด กำหนดจาก ENV บน server ว่า user ID ไหนเป็น a_god และเป็นคนเดียวที่เลื่อนหรือลดขั้น Super God กับ God ได้ God ยังมีหน้าจัดการ achievement, กรองผู้เล่นใหม่ (7 วัน), และวิซาร์ดคำขอ 3 ขั้น ผัดผักมีวงบด และคำอธิบาย Lab สั้น 2 บรรทัด. เกตระบบเชิญเปิดอยู่ในโหมด beta. Leaderboard ของผัดผักกับยายเริ่มกระดานใหม่ และรางวัล streak เปลี่ยนจาก 10 เหรียญต่อ 7 วัน เป็น 1 เหรียญต่อ 7 วัน (tier 14 ถึง 90 ยังไม่มีรางวัล ปรับได้ภายหลังในหน้า achievement admin)."
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.10.0"
+    },
+    {
       "version": "0.9.3",
       "date": "2026-12-06",
       "title": {

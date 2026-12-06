@@ -4,13 +4,13 @@
   import { renderMarkdown } from '../../lib/markdown';
   import { GDD_LINK_STATUSES, GDP_STATUSES, type GdpStatus } from './statuses';
   import { GDP_TYPES } from './types';
+  import { GDP_KINDS, type GdpKind } from './ids';
 
   type Row = Record<string, any>;
   type Request = <T = Row>(path: string, init?: RequestInit) => Promise<T>;
   let {
     request,
     gdpId = null,
-    canWrite = false,
     canComment = false,
     onFlash,
     errorCode,
@@ -19,8 +19,7 @@
     request: Request;
     /** Route part after #/gdp/ ("GDP-0001" or "new"). */
     gdpId?: string | null;
-    canWrite?: boolean;
-    /** gdp:comment: post comments and delete your own (gdp:write deletes any). */
+    /** gdp:comment: post comments and delete your own (the server decides per GDP; moderators delete any). */
     canComment?: boolean;
     onFlash: (msg: string) => void;
     /** Map an API error to its code, or null when the shell already handled it (401). */
@@ -28,6 +27,11 @@
   } = $props();
 
   let filter = $state<'' | GdpStatus>('');
+  /** Kind filter (nes-pbac): '' = every kind the caller can read. */
+  let kindFilter = $state<'' | GdpKind>('');
+  /** Kind of a new GDP and the optional explicit id (EVENT-0006: the number is the PR number). */
+  let newKind = $state<GdpKind>('game');
+  let newId = $state('');
   let list = $state<Row | null>(null);
   let detail = $state<Row | null>(null);
   let loadErr = $state('');
@@ -49,6 +53,14 @@
   let prLinks = $state<Record<string, Row>>({});
 
   const creating = $derived(gdpId === 'new');
+  /** Per-GDP rights come from the server (kind, tags and group grants); the UI only mirrors them. */
+  const acc = $derived((detail?.access ?? {}) as Record<string, boolean>);
+  const canEdit = $derived(!!acc.edit);
+  const canStatus = $derived(!!acc.status);
+  const canModerate = $derived(!!acc.moderate);
+  const canCommentHere = $derived(!!acc.comment);
+  const createKinds = $derived(GDP_KINDS.filter((k) => !!list?.access?.[k]?.create));
+  const kindName = (k: string) => t(`gdp.kind.${k}`);
   const fmt = (ms: unknown) => (typeof ms === 'number' && ms > 0 ? new Date(ms).toLocaleString(getLocale() === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' }) : '–');
   const errMsg = (e: unknown) => {
     const code = errorCode(e);
@@ -64,7 +76,11 @@
 
   async function loadList() {
     loadErr = '';
-    try { list = await request(`gdp${filter ? `?status=${filter}` : ''}`); } catch (e) { loadErr = errMsg(e); return; }
+    const q = new URLSearchParams();
+    if (filter) q.set('status', filter);
+    if (kindFilter) q.set('kind', kindFilter);
+    try { list = await request(`gdp${q.toString() ? `?${q}` : ''}`); } catch (e) { loadErr = errMsg(e); return; }
+    if (!createKinds.includes(newKind) && createKinds.length) newKind = createKinds[0];
     void loadPrLinks();
   }
   async function loadPrLinks() {
@@ -142,6 +158,7 @@
     const payload: Row = { ...form };
     try {
       if (creating) {
+        if (newId.trim()) payload.id = newId.trim().toUpperCase(); else payload.kind = newKind;
         const out = await request<Row>('gdp', { method: 'POST', body: JSON.stringify(payload) });
         onFlash(t('gdp.created', { id: out.gdp.id }));
         form = null;
@@ -171,7 +188,7 @@
     const id = gdpId;
     untrack(() => {
       form = null; formErr = '';
-      if (id === 'new') { detail = null; openForm(null); }
+      if (id === 'new') { detail = null; newId = ''; openForm(null); void loadList(); }
       else if (id) void loadDetail(id);
       else void loadList();
     });
@@ -185,6 +202,17 @@
 {#snippet editForm()}
   {#if form}
     <form class="form" onsubmit={save} data-testid="gdp-form">
+      {#if creating}
+        <div class="grid2">
+          <label>{t('gdp.field.kind')}
+            <select bind:value={newKind} disabled={!!newId.trim()} data-testid="gdp-form-kind">
+              {#each createKinds as k (k)}<option value={k}>{kindName(k)}</option>{/each}
+            </select>
+          </label>
+          <label>{t('gdp.field.id')}<input bind:value={newId} placeholder={t('gdp.idHint')} autocapitalize="characters" autocomplete="off" data-testid="gdp-form-id" /></label>
+        </div>
+        {#if !createKinds.length && list}<p class="err" role="alert" data-testid="gdp-no-create">{t('gdp.err.forbidden')}</p>{/if}
+      {/if}
       <label>{t('gdp.field.title')}<input required maxlength="200" bind:value={form.title} data-testid="gdp-form-title" /></label>
       <div class="grid2">
         <label>{t('gdp.field.target')}<input bind:value={form.targetVersion} placeholder={t('gdp.versionHint')} inputmode="decimal" data-testid="gdp-form-target" /></label>
@@ -220,7 +248,7 @@
     {#if detail?.gdp}
       {@const g = detail.gdp}
       <header class="dhead" data-testid="gdp-detail">
-        <div class="idrow"><code class="gid">{g.id}</code>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}</div>
+        <div class="idrow"><code class="gid">{g.id}</code><span class="tag kind-{g.kind}" data-testid="gdp-kind">{kindName(g.kind)}</span>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}{#if g.legacyId}<small class="muted legacy" data-testid="gdp-legacy-id">{t('gdp.legacyId', { id: g.legacyId })}</small>{/if}</div>
         <h2 data-testid="gdp-detail-title">{g.title}</h2>
       </header>
       {#if form}
@@ -244,23 +272,25 @@
           <dt>{t('gdp.field.created')}</dt><dd>{fmt(g.createdAt)}</dd>
           <dt>{t('gdp.field.updated')}</dt><dd>{fmt(g.updatedAt)} · {g.updatedBy}{#if g.seeded}{' · '}<small class="muted">{t('gdp.seeded')}</small>{/if}</dd>
         </dl>
-        {#if canWrite}
+        {#if detail?.redacted}<p class="notice" role="status" data-testid="gdp-redacted">{t('gdp.secretRedacted')}</p>{/if}
+        {#if canEdit}
           <div class="actions"><button type="button" class="ghost" data-testid="gdp-edit" onclick={() => openForm(g)}>{t('gdp.edit')}</button></div>
+        {/if}
+        {#if canStatus}
           <form class="gdp-status" onsubmit={changeStatus} data-testid="gdp-status-form">
             <strong>{t('gdp.statusChange')}</strong>
             <div class="gdp-srow">
               <select bind:value={nextStatus} data-testid="gdp-status-select">
                 {#each GDP_STATUSES as s (s)}<option value={s} disabled={s === g.status && s !== 'superseded'}>{statusName(s)}</option>{/each}
               </select>
-              {#if nextStatus === 'superseded'}<input bind:value={supersededBy} placeholder="GDP-0002" autocapitalize="characters" data-testid="gdp-superseded-by" />{/if}
+              {#if nextStatus === 'superseded'}<input bind:value={supersededBy} placeholder="GAME-0002" autocapitalize="characters" data-testid="gdp-superseded-by" />{/if}
             </div>
             <input bind:value={statusNote} maxlength="500" placeholder={t('gdp.statusNote')} data-testid="gdp-status-note" />
             <button type="submit" class="pri" disabled={busy} data-testid="gdp-status-apply">{t('gdp.statusApply')}</button>
           </form>
           {#if formErr}<p class="err" role="alert" data-testid="gdp-status-error">{formErr}</p>{/if}
-        {:else}
-          <p class="muted">{t('gdp.readOnly')}</p>
         {/if}
+        {#if !canEdit && !canStatus}<p class="muted" data-testid="gdp-readonly">{t('gdp.readOnly')}</p>{/if}
         <article class="md" data-testid="gdp-body">{@html renderMarkdown(g.body ?? '')}</article>
         <section class="thread prthread" data-testid="gdp-pr-comments" aria-label={t('gdp.pr.title')}>
           <div class="prhead">
@@ -307,7 +337,7 @@
             {#each comments ?? [] as c (c.id)}
               <li class="comment" data-testid="gdp-comment">
                 <div class="chead"><b>{c.authorName}</b><small class="muted">{c.authorRole} · {fmt(c.createdAt)}</small>
-                  {#if (c.mine && canComment) || canWrite}<button type="button" class="link" data-testid="gdp-comment-delete" onclick={() => removeComment(c)}>{t('gdp.commentDelete')}</button>{/if}
+                  {#if (c.mine && canCommentHere) || canModerate}<button type="button" class="link" data-testid="gdp-comment-delete" onclick={() => removeComment(c)}>{t('gdp.commentDelete')}</button>{/if}
                 </div>
                 <div class="cbody">{@html renderMarkdown(c.body)}</div>
               </li>
@@ -315,7 +345,7 @@
               <li class="muted">{t('gdp.commentsEmpty')}</li>
             {/each}
           </ul>
-          {#if canComment}
+          {#if canCommentHere && canComment}
             <form class="cform" onsubmit={postComment} data-testid="gdp-comment-form">
               <textarea rows="3" maxlength="4000" bind:value={commentDraft} placeholder={t('gdp.commentPlaceholder')} aria-label={t('gdp.commentPlaceholder')} data-testid="gdp-comment-input"></textarea>
               <button type="submit" class="pri" disabled={busy || !commentDraft.trim()} data-testid="gdp-comment-send">{t('gdp.commentSend')}</button>
@@ -340,7 +370,7 @@
   {:else}
     <div class="lhead">
       <div class="grow"><h2>{t('gdp.title')}</h2><p class="muted">{t('gdp.intro')}</p></div>
-      {#if canWrite}<a class="pri new" href="#/gdp/new" data-testid="gdp-new">{t('gdp.new')}</a>{/if}
+      {#if createKinds.length}<a class="pri new" href="#/gdp/new" data-testid="gdp-new">{t('gdp.new')}</a>{/if}
     </div>
     <div class="filters" data-testid="gdp-filters">
       <button type="button" class="chip" class:on={!filter} data-testid="gdp-filter-all" onclick={() => { filter = ''; void loadList(); }}>{t('gdp.filter.all')} {list?.total ?? ''}</button>
@@ -348,13 +378,19 @@
         <button type="button" class="chip" class:on={filter === s} data-testid="gdp-filter-{s}" onclick={() => { filter = s; void loadList(); }}>{statusName(s)} {list?.counts?.[s] ?? ''}</button>
       {/each}
     </div>
+    <div class="filters" data-testid="gdp-kind-filters">
+      <button type="button" class="chip" class:on={!kindFilter} data-testid="gdp-kind-all" onclick={() => { kindFilter = ''; void loadList(); }}>{t('gdp.kind.all')}</button>
+      {#each GDP_KINDS.filter((k) => (list?.kinds?.[k] ?? 0) > 0 || kindFilter === k) as k (k)}
+        <button type="button" class="chip kindchip kind-{k}" class:on={kindFilter === k} data-testid="gdp-kind-{k}" onclick={() => { kindFilter = k; void loadList(); }}>{kindName(k)} {list?.kinds?.[k] ?? ''}</button>
+      {/each}
+    </div>
     {#if loadErr}<p class="err">{loadErr}</p>{/if}
     {#if list}
       <ul class="cards" data-testid="gdp-list">
         {#each list.gdps ?? [] as g (g.id)}
           <li class="cardli">
-            <a class="card" class:haspr={!!prLinks[g.id]} href="#/gdp/{encodeURIComponent(g.id)}" data-testid="gdp-row" data-status={g.status}>
-              <div class="idrow"><code class="gid">{g.id}</code>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}</div>
+            <a class="card" class:haspr={!!prLinks[g.id]} href="#/gdp/{encodeURIComponent(g.id)}" data-testid="gdp-row" data-status={g.status} data-kind={g.kind} data-can-edit={g.access?.edit ? '1' : '0'}>
+              <div class="idrow"><code class="gid">{g.id}</code><span class="tag kind-{g.kind}" data-testid="gdp-row-kind">{kindName(g.kind)}</span>{@render statusTag(g.status)}{#if g.targetVersion}<span class="tag ver">v{g.targetVersion}</span>{/if}</div>
               <b class="ttl">{g.title}</b>
               <div class="foot">
                 {#if g.type}<span class="tag ty-{g.type}" data-testid="gdp-type">{typeName(g.type)}</span>{/if}
@@ -388,6 +424,9 @@
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .chip.off { opacity: 0.6; cursor: default; }
   dd .chip { min-height: 28px; margin: 0 6px 6px 0; }
+  .tag.kind-event { border-color: var(--accent); color: var(--accent); }
+  .tag.kind-feature { border-color: var(--cyan); color: var(--cyan); }
+  .legacy { font-size: var(--fs-sm, 0.85em); }
   .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-sm, 0.85em); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
   .st-proposed { border-color: var(--cyan); color: var(--cyan); }
   .st-accepted { border-color: var(--success); color: var(--success); }

@@ -16,6 +16,8 @@
   import { InviteAdmin } from '../invite';
   import { GdpPanel } from '../gdp';
   import { AchievementAdmin } from '../gamification';
+  import { StarRulesPanel } from '../star-rules';
+  import { RulesAdmin } from '../rules';
   import '../../app.css';
   import { version } from '../../../package.json';
 
@@ -33,8 +35,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'accounts' | 'roles' | 'policies' | 'groups';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'accounts', 'roles', 'policies', 'groups'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -53,6 +55,13 @@
   const snapshotPath = /\/snapshot\/([^/]+)$/.exec(location.pathname);
   const snapshotId = snapshotPath ? decodeURIComponent(snapshotPath[1]) : null;
   const snapshotToken = new URLSearchParams(location.search).get('t') ?? '';
+  // GitHub OAuth returns to /never/god/github?code&state. Read it once, then drop it from the URL (no code in history or Referer).
+  let githubCallback = $state<{ code: string | null; state: string | null; error: string | null } | null>(null);
+  if (/\/god\/github\/?$/.test(location.pathname) && !snapshotId) {
+    const q = new URLSearchParams(location.search);
+    githubCallback = { code: q.get('code'), state: q.get('state'), error: q.get('error') };
+    history.replaceState(null, '', `${location.pathname.slice(0, location.pathname.indexOf('/god/'))}/god#/groups`);
+  }
   const deep = /\/god\/(.+)$/.exec(location.pathname);
   if (deep && !snapshotId && !location.hash) history.replaceState(null, '', `${location.pathname.slice(0, location.pathname.indexOf('/god/'))}/god#/${deep[1]}`);
   let route = $state(location.hash);
@@ -67,17 +76,17 @@
   type NavGroup = { id: string; items: Section[] };
   const NAV_GROUPS: NavGroup[] = [
     { id: 'overview', items: ['dashboard'] },
-    { id: 'people', items: ['players', 'line', 'invites'] },
+    { id: 'people', items: ['players', 'line', 'invites', 'groups'] },
     { id: 'wishes', items: ['wishes'] },
-    { id: 'content', items: ['games', 'events', 'modules'] },
+    { id: 'content', items: ['games', 'events', 'modules', 'stars'] },
     { id: 'design', items: ['gdp'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -112,14 +121,19 @@
     wishes: 'wishes:read',
     gdp: 'gdp:read',
     achievements: 'achievements:read',
+    stars: 'minigame:configure',
+    rules: 'rules:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
+    groups: 'feature:groups',
   };
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
-  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec])));
+  /** Pages behind the feature flag `feature:rules-admin` need it as well as their action. */
+  const FLAGGED: Section[] = ['stars', 'rules'];
+  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!FLAGGED.includes(sec) || can('feature:rules-admin'))));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -263,7 +277,7 @@
         data = await god<Row>('dashboard');
         if (typeof data.unreadWishes === 'number') unreadWishes = data.unreadWishes;
       }
-      else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies') { /* UserAdminPanel loads these */ }
+      else if (section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies' || section === 'groups') { /* UserAdminPanel loads these */ }
       else if (subId && section !== 'modules') { data = null; }
       else if (section === 'games') { data = await god<Row>('games'); await loadBoard(); }
       else if (section === 'events') data = await god<Row>('events');
@@ -272,6 +286,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
+      else if (section === 'stars' || section === 'rules') { /* the panels load their own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -470,8 +485,8 @@
           </section>
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
-      {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies'}
-        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+      {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies' || section === 'groups'}
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
@@ -566,9 +581,13 @@
       {:else if section === 'invites'}
         <InviteAdmin request={god} canModerate={can('invites:moderate')} canManage={can('invites:manage')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'gdp'}
-        <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
+        <GdpPanel request={god} {gdpId} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'achievements'}
         <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'stars'}
+        <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'rules'}
+        <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

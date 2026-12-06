@@ -1,6 +1,7 @@
 import { normalizeAppBase } from '../../lib/deployment';
 import { atLeast, parseAGodIds, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role } from '../../lib/roles';
-import { actionsFor, canFor, ensurePolicyTables } from '../../lib/policyStore';
+import { actionsFor, canFor, checkerFor, ensurePolicyTables, withGroups } from '../../lib/policyStore';
+import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
@@ -11,6 +12,8 @@ import { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal } from
 import { shareGodApi } from '../share/server';
 import { inviteGodApi } from '../invite/server';
 import { gdpApi } from '../gdp/server';
+import { rulesGodApi, type RulesDb } from '../rules/server.ts';
+import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -53,6 +56,15 @@ export interface GodEnv {
   APP_BASE?: string;
   /** Comma-separated full player ids that act as a_god (plain-text var, never stored in D1). */
   NES_A_GOD_IDS?: string;
+  /** nes-pbac: all names only, set as Worker vars/secrets (see docs). Unset = the GitHub features are a safe no-op. */
+  GDP_GITHUB_TOKEN?: string;
+  GITHUB_OAUTH_CLIENT_ID?: string;
+  GITHUB_OAUTH_CLIENT_SECRET?: string;
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
+  GITHUB_ORG?: string;
+  GITHUB_TEAM_SYNC?: string;
+  GITHUB_SYNC_ENFORCE?: string;
 }
 
 const cookieName = (env: GodEnv) => env.APP_BASE && env.APP_BASE !== '/never' ? `nes_god_${normalizeAppBase(env.APP_BASE).slice(1).replaceAll('/', '_')}` : 'nes_god';
@@ -136,7 +148,10 @@ async function meResponse(env: GodEnv, who: Principal): Promise<Response> {
   const bootstrapEligible = who.role === 'god' && who.via === 'token' && !(await superGodExists(env.DB));
   // Super god and the password session are all-allow by definition (evaluate), so no policy rows are needed: no D1 read, nothing to fail.
   const actions = isSuperGodPrincipal(who) ? actionsFromPolicies(who, []) : await actionsFor(env.DB, who);
-  return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions });
+  // nes-pbac: groups in effect (write/admin only with a linked GitHub account) and the titles they give: "<Domain> GOD" / "GOD of <scope>".
+  const withG = who.role === 'player' ? who : await withGroups(env.DB, who);
+  const groups = (withG.groups ?? []).map((g) => ({ id: g.id, scope: g.scope }));
+  return json({ ok: true, role: who.role, via: who.via, playerId: who.playerId, bootstrapEligible, actions, groups, titles: godTitles(withG.groups ?? []), githubLinked: withG.githubLinked ?? false });
 }
 
 /**
@@ -467,7 +482,7 @@ async function serviceApi(req: Request, env: GodEnv, path: string, token: string
     return send(await setWishStatus(env.DB, decodeURIComponent(move[1]), move[2] as WishAction, input, `service:${acct.name}`, Date.now(), b));
   }
   if (path === '/gdp' || path.startsWith('/gdp/')) {
-    const gdp = await gdpApi(req, env, path, who, allowed);
+    const gdp = await gdpApi(req, env, path, who, await checkerFor(env.DB, who));
     return gdp ?? fail(404, 'no-such-endpoint');
   }
   return fail(403, 'forbidden');
@@ -519,11 +534,16 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/me' && req.method === 'GET') return meResponse(env, who);
   const owned = await userAdminApi(req, env, path, who);
   if (owned) return owned;
-  const gdp = await gdpApi(req, env, path, who, (action) => canFor(env.DB, who, action));
+  const gdp = (path === '/gdp' || path.startsWith('/gdp/')) ? await gdpApi(req, env, path, who, await checkerFor(env.DB, who)) : null;
   if (gdp) return gdp;
   // 1.3.0 achievements: achievements:read / achievements:write are checked inside (same can() as above).
   const achievements = await achievementAdminApi(req, env.DB as unknown as GamDb, path, who, (action) => canFor(env.DB, who, action));
   if (achievements) return achievements;
+  // rules + star-rules (0.1.0): rules:configure / minigame:configure and the flag feature:rules-admin, checked inside.
+  const rulesDb = env.DB as unknown as RulesDb;
+  const rulesOut = await rulesGodApi(req, rulesDb, path, who, async (action) => (await canFor(env.DB, who, action)) && (await canFor(env.DB, who, STAR_FLAG)))
+    ?? await starRulesApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
+  if (rulesOut) return rulesOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

@@ -1,21 +1,31 @@
 /**
- * Pure rules for Open Beta invite codes and the waiting list. No I/O: the Worker (server.ts) and the client share them.
+ * Pure rules for invite codes and the waiting list. No I/O: the Worker (server.ts) and the client share them.
  * Code format: 8 characters from an alphabet with no look-alikes (no 0/O, 1/I/L), shown as XXXX-XXXX, case-insensitive.
  */
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 8;
 const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 
+/** @deprecated 0.10.0 `god_meta.invite_mode` / INVITE_MODE values. `beta` = waiting list on, `public` = off. */
 export type InviteMode = 'beta' | 'public';
 export type RequestStatus = 'pending' | 'approved' | 'rejected';
 export type CodeKind = 'player' | 'special';
 export type CodeProblem = 'invalid-code' | 'code-revoked' | 'code-expired' | 'code-exhausted';
+
+export const WAITING_LIST_FLAG = 'feature:referral-waiting-list';
 
 export const REQUEST_STATUSES: readonly RequestStatus[] = ['pending', 'approved', 'rejected'];
 export const isRequestStatus = (v: unknown): v is RequestStatus => typeof v === 'string' && (REQUEST_STATUSES as readonly string[]).includes(v);
 
 export function parseMode(v: unknown): InviteMode | null {
   return v === 'beta' || v === 'public' ? v : null;
+}
+
+/** true/false for the waiting-list flag; also accepts legacy `beta`/`public` and on/off/1/0. */
+export function parseWaitingList(v: unknown): boolean | null {
+  if (v === true || v === 'on' || v === 'true' || v === '1' || v === 'beta') return true;
+  if (v === false || v === 'off' || v === 'false' || v === '0' || v === 'public') return false;
+  return null;
 }
 
 /** Upper-case, drop spaces and dashes. Returns null unless the result is a well-formed code. */

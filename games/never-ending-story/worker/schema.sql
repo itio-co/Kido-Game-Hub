@@ -767,10 +767,12 @@ BEGIN SELECT RAISE(ABORT, 'player_book_events is append-only (only player_id may
 
 -- 0.9.0 gdp module: Game Design Proposals. migrations/017_gdp.sql; the Worker also creates these (src/modules/gdp/store.ts).
 CREATE TABLE IF NOT EXISTS gdp_proposals (
-  id                   TEXT PRIMARY KEY,           -- GDP-0001
+  id                   TEXT PRIMARY KEY,           -- GAME-0001 | EVENT-0001 | FEATURE-0001 (prefix + PR number in that repo; nes-pbac)
   title                TEXT NOT NULL,
   status               TEXT NOT NULL DEFAULT 'proposed', -- proposed | accepted | rejected | implemented | superseded
   type                 TEXT NOT NULL DEFAULT '',   -- minigame | event | episode | mode | system (optional)
+  kind                 TEXT NOT NULL DEFAULT 'game', -- game | event | feature: from the id prefix, the PBAC resource kind
+  legacy_id            TEXT,                       -- GDP-NNNN before the repo split, still accepted by every lookup
   superseded_by        TEXT,                       -- GDP id when status = superseded
   modules_json         TEXT NOT NULL DEFAULT '[]', -- related module ids
   gdd_modules_json     TEXT NOT NULL DEFAULT '[]', -- module GDDs an accepted proposal changes
@@ -785,6 +787,8 @@ CREATE TABLE IF NOT EXISTS gdp_proposals (
   seed_rev             INTEGER                     -- set while the row still mirrors the nes-gdp seed; NULL after an edit in God
 );
 CREATE INDEX IF NOT EXISTS gdp_proposals_status ON gdp_proposals (status, id);
+CREATE INDEX IF NOT EXISTS gdp_proposals_kind ON gdp_proposals (kind, id);
+CREATE INDEX IF NOT EXISTS gdp_proposals_legacy ON gdp_proposals (legacy_id);
 CREATE TABLE IF NOT EXISTS gdp_events (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   gdp_id      TEXT NOT NULL,
@@ -870,3 +874,72 @@ CREATE INDEX IF NOT EXISTS invite_requests_status ON invite_requests (status, cr
 CREATE INDEX IF NOT EXISTS invite_requests_referrer ON invite_requests (referrer_player_id, status);
 CREATE TABLE IF NOT EXISTS invite_attempts (key TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS invite_attempts_key ON invite_attempts (key, kind, at);
+
+-- 0.10.1 nes-pbac (same as migrations/024_pbac.sql step 3): PBAC groups, GitHub account links, team-sync log.
+CREATE TABLE IF NOT EXISTS rbac_groups (
+  id               TEXT PRIMARY KEY,
+  domain           TEXT NOT NULL,
+  level            TEXT NOT NULL,
+  repo             TEXT NOT NULL,
+  github_team_slug TEXT NOT NULL,
+  created_at       INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS player_groups (
+  player_id  TEXT NOT NULL,
+  group_id   TEXT NOT NULL,
+  scope      TEXT NOT NULL DEFAULT '',
+  granted_by TEXT NOT NULL,
+  granted_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, group_id, scope)
+);
+CREATE INDEX IF NOT EXISTS player_groups_group ON player_groups (group_id);
+CREATE TABLE IF NOT EXISTS rbac_group_audit (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  at        INTEGER NOT NULL,
+  player_id TEXT NOT NULL,
+  group_id  TEXT NOT NULL,
+  scope     TEXT NOT NULL DEFAULT '',
+  action    TEXT NOT NULL,
+  actor_id  TEXT NOT NULL,
+  via       TEXT NOT NULL,
+  reason    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS rbac_group_audit_at ON rbac_group_audit (at DESC, id DESC);
+CREATE TABLE IF NOT EXISTS player_github_links (
+  player_id        TEXT PRIMARY KEY,
+  github_user_id   INTEGER NOT NULL UNIQUE,
+  login            TEXT NOT NULL,
+  linked_at        INTEGER NOT NULL,
+  last_verified_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS github_link_pending (
+  state_hash TEXT PRIMARY KEY,
+  player_id  TEXT NOT NULL,
+  verifier   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS github_link_pending_player ON github_link_pending (player_id);
+CREATE TABLE IF NOT EXISTS github_sync_log (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     INTEGER NOT NULL,
+  team   TEXT NOT NULL,
+  login  TEXT NOT NULL,
+  action TEXT NOT NULL,
+  ok     INTEGER NOT NULL,
+  note   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS github_sync_log_at ON github_sync_log (at DESC, id DESC);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('game:read', 'game', 'read', 'itio-co/nes-gdp-game', 'game-read', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('game:write', 'game', 'write', 'itio-co/nes-gdp-game', 'game-write', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('game:admin', 'game', 'admin', 'itio-co/nes-gdp-game', 'game-admin', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('event:read', 'event', 'read', 'itio-co/nes-gdp-event', 'event-read', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('event:write', 'event', 'write', 'itio-co/nes-gdp-event', 'event-write', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('event:admin', 'event', 'admin', 'itio-co/nes-gdp-event', 'event-admin', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('feature:read', 'feature', 'read', 'itio-co/nes-gdp-feature', 'feature-read', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('feature:write', 'feature', 'write', 'itio-co/nes-gdp-feature', 'feature-write', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('feature:admin', 'feature', 'admin', 'itio-co/nes-gdp-feature', 'feature-admin', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('infra:read', 'infra', 'read', 'itio-co/nes-infra', 'infra-read', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('infra:write', 'infra', 'write', 'itio-co/nes-infra', 'infra-write', CAST(strftime('%s','now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('infra:admin', 'infra', 'admin', 'itio-co/nes-infra', 'infra-admin', CAST(strftime('%s','now') AS INTEGER) * 1000);
+

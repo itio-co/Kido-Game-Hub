@@ -58,7 +58,7 @@ async function open(width, height, { sound, touch, video }) {
   await page.waitForTimeout(400);
   // No Lab button (policy 1.0.0): a role with lab:view opens the Lab game from the practice list, here by its #/play route.
   await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
-  await page.locator('[data-testid="sfg-invite"]').waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="sfg-intro"]').waitFor({ timeout: 20000 });
   return { ctx, page };
 }
 

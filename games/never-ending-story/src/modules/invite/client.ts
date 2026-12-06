@@ -1,4 +1,4 @@
-/** Browser side of Open Beta invites: capture `?invite=`, ask the Worker whether this device may enter, join the waiting list. */
+/** Browser side of invites: capture `?invite=`, ask the Worker whether this device may enter, join the waiting list. */
 import { apiCall, ensureToken } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { readPlayerId } from '../../lib/playerId';
@@ -57,8 +57,9 @@ export async function pollStatus(): Promise<GateState> {
 export async function checkGate(): Promise<GateState> {
   if (hasToken()) return { kind: 'open' };
   const res = await apiCall('invite/gate', {}, false);
-  const data = await json<{ ok?: boolean; mode?: string }>(res);
-  if (!res?.ok || !data?.ok || data.mode !== 'beta') return { kind: 'open' };
+  const data = await json<{ ok?: boolean; waitingList?: boolean; mode?: string }>(res);
+  const on = data?.waitingList === true || (data?.waitingList !== false && data?.mode === 'beta');
+  if (!res?.ok || !data?.ok || !on) return { kind: 'open' };
   return readInviteTicket() ? pollStatus() : { kind: 'enter' };
 }
 
@@ -77,7 +78,7 @@ export async function submitCode(rawCode: string, nickname?: string): Promise<{ 
   return { ok: true, state: await pollStatus() };
 }
 
-export type MyInvite = { mode: 'beta' | 'public'; code: string; display: string; stats: { used: number; pending: number; approved: number; rejected: number; joined: number } };
+export type MyInvite = { waitingList: boolean; code: string; display: string; stats: { used: number; pending: number; approved: number; rejected: number; joined: number } };
 
 export async function fetchMyInvite(): Promise<MyInvite | null> {
   if (!(await ensureToken())) return null;

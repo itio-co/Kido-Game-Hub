@@ -6,14 +6,26 @@
  */
 
 import type { Principal } from './roles';
+import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
 
 /**
  * Feature flags for trunk-based work: an action named `feature:<name>`. List a flag here and it is a registered policy
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
- * and `god.actionGroup.features` to the God locales. No flag exists yet. See src/modules/policy/GDD.md.
+ * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
+ * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = [] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin'] as const;
+
+/**
+ * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants
+ * for unfinished work), these change behaviour for every player. Super_god / a_god toggle them in God admin.
+ * When no row exists the flag defaults to ON, so a deploy does not loosen a gate. The first flag is
+ * `feature:referral-waiting-list` (invite 1.0.1): ON = new players need a code and wait for approval;
+ * OFF = anyone joins, and a link still records the referrer. Legacy `god_meta.invite_mode` and the Worker
+ * var INVITE_MODE (`beta` = on, `public` = off) are still read if the new key is unset.
+ */
+export const GLOBAL_FEATURE_FLAGS = ['feature:referral-waiting-list'] as const;
 
 export const POLICY_ACTIONS = [
   'god_pet:use',
@@ -46,11 +58,18 @@ export const POLICY_ACTIONS = [
   'gdp:read',
   'gdp:write',
   'gdp:comment',
+  'gdp:edit',
+  'gdp:status',
+  'gdp:moderate',
+  'gdp:secret_read',
+  'release:run',
   'achievements:read',
   'achievements:write',
   'invites:read',
   'invites:moderate',
   'invites:manage',
+  'rules:configure',
+  'minigame:configure',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -63,9 +82,10 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'wishes', actions: ['wishes:create', 'wishes:read', 'wishes:read_accepted', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released'] },
   { id: 'content', actions: ['games:read', 'events:read', 'modules:read', 'runs:delete'] },
   { id: 'sharing', actions: ['snapshots:read', 'snapshots:write', 'shares:read'] },
-  { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:write'] },
+  { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'gdp:write', 'release:run'] },
   { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
   { id: 'invites', actions: ['invites:read', 'invites:moderate', 'invites:manage'] },
+  { id: 'config', actions: ['rules:configure', 'minigame:configure'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
@@ -75,7 +95,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', 'rules:configure', 'minigame:configure'].includes(a),
 );
 
 /**
@@ -91,8 +111,10 @@ export const BUILTIN_ACTIONS: { player: readonly PolicyAction[]; god: readonly P
 
 /** 0.9.0 seed policy `pol_seed_god_gdp`: a god can read and comment on Game Design Proposals. Writing stays super_god unless a policy grants it. */
 export const GOD_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'];
+/** nes-pbac: kinds of GDP a plain god reads by default. `event` is deliberately absent; only event-group members read event GDPs. */
+export const GOD_GDP_SEED_KINDS = ['game', 'feature'] as const;
 
-/** 0.10.0 seed policy `pol_seed_god_invites`: a god reviews the Open Beta waiting list. Creating special codes and switching the mode (`invites:manage`) stays super_god unless a policy grants it. */
+/** 0.10.0 seed policy `pol_seed_god_invites`: a god reviews the invite waiting list. Creating special codes and toggling `feature:referral-waiting-list` (`invites:manage`) stays super_god unless a policy grants it. */
 export const GOD_INVITES_SEED_ACTIONS: PolicyAction[] = ['invites:read', 'invites:moderate'];
 
 /** Service role `wish_grant`: accepted wishes only, plus the grant-a-wish status moves. Not `wishes:read`. */
@@ -118,8 +140,9 @@ export function isPolicyAction(value: unknown): value is PolicyAction {
 }
 
 export type PolicyEffect = 'allow' | 'deny';
-export type PolicySubject = { type: 'role' | 'user' | 'service'; id: string };
-export type PolicyAttr = 'principal.id' | 'principal.role' | 'resource.owner' | 'resource.room' | 'time.hour';
+/** `group` ids are `<domain>:<level>` (src/lib/groups.ts); a scoped grant only matches resources its scope covers. */
+export type PolicySubject = { type: 'role' | 'user' | 'service' | 'group'; id: string };
+export type PolicyAttr = 'principal.id' | 'principal.role' | 'resource.owner' | 'resource.room' | 'resource.kind' | 'resource.id' | 'resource.tag' | 'time.hour';
 export type PolicyOp = 'eq' | 'neq' | 'in' | 'not_in' | 'gte' | 'lte';
 export type PolicyValue = string | number | Array<string | number>;
 export type PolicyClause = { attr: PolicyAttr; op: PolicyOp; value: PolicyValue };
@@ -138,9 +161,10 @@ export type Policy = {
   updated_by: string;
 };
 
-export type PolicyResource = { owner?: string | null; room?: string | null } | null;
+/** `kind`/`id`/`tags` describe a GDP (nes-pbac); owner/room the older per-player resources. */
+export type PolicyResource = { owner?: string | null; room?: string | null; kind?: string | null; id?: string | null; legacyId?: string | null; tags?: readonly string[] | null } | null;
 
-const ATTRS: readonly PolicyAttr[] = ['principal.id', 'principal.role', 'resource.owner', 'resource.room', 'time.hour'];
+const ATTRS: readonly PolicyAttr[] = ['principal.id', 'principal.role', 'resource.owner', 'resource.room', 'resource.kind', 'resource.id', 'resource.tag', 'time.hour'];
 const OPS: readonly PolicyOp[] = ['eq', 'neq', 'in', 'not_in', 'gte', 'lte'];
 const ATTR_SET = new Set<string>(ATTRS);
 const OP_SET = new Set<string>(OPS);
@@ -156,8 +180,9 @@ export function principalId(principal: Principal): string | undefined {
   return principal.playerId ?? undefined;
 }
 
-export function subjectMatches(subjects: PolicySubject[], principal: Principal): boolean {
+export function subjectMatches(subjects: PolicySubject[], principal: Principal, resource: PolicyResource = null): boolean {
   for (const s of subjects) {
+    if (s.type === 'group' && principal.groups?.some((g) => g.id === s.id && scopeCovers(g.scope, resource as GroupResource))) return true;
     if (s.type === 'role' && s.id === principal.role) return true;
     if (s.type === 'user' && principal.playerId && s.id === principal.playerId) return true;
     if (s.type === 'service' && principal.serviceName && (s.id === principal.serviceName || s.id === `service:${principal.serviceName}`)) return true;
@@ -183,6 +208,8 @@ function attrValue(attr: PolicyAttr, principal: Principal, resource: PolicyResou
   if (attr === 'principal.role') return principal.role;
   if (attr === 'resource.owner') return resource?.owner ?? undefined;
   if (attr === 'resource.room') return resource?.room ?? undefined;
+  if (attr === 'resource.kind') return resource?.kind ?? undefined;
+  if (attr === 'resource.id') return resource?.id ?? undefined;
   if (attr === 'time.hour') return new Date(nowMs).getUTCHours();
   return undefined;
 }
@@ -221,6 +248,14 @@ export function conditionsMatch(
   const clauses = 'all' in parsed.condition ? parsed.condition.all : parsed.condition.any;
   const requireAll = 'all' in parsed.condition;
   const results = clauses.map((clause) => {
+    // Capability probe (resource null): a kind/id/tag clause holds, so "can they do this on some GDP?" is answerable without a row.
+    if (resource === null && (clause.attr === 'resource.kind' || clause.attr === 'resource.id' || clause.attr === 'resource.tag')) return true;
+    if (clause.attr === 'resource.tag') {
+      const tags = resource?.tags ?? [];
+      const want = Array.isArray(clause.value) ? clause.value : [clause.value];
+      const hit = want.some((w) => tags.includes(String(w)));
+      return clause.op === 'neq' || clause.op === 'not_in' ? !hit : hit;
+    }
     const left = attrValue(clause.attr, principal, resource, nowMs);
     if (left === undefined) return false;
     return compare(clause.op, left, resolveValue(clause.value, principal));
@@ -269,9 +304,10 @@ export function parseSubjects(raw: unknown): PolicySubject[] | null {
     if (!item || typeof item !== 'object') return null;
     const type = (item as { type?: unknown }).type;
     const id = (item as { id?: unknown }).id;
-    if ((type !== 'role' && type !== 'user' && type !== 'service') || typeof id !== 'string') return null;
+    if ((type !== 'role' && type !== 'user' && type !== 'service' && type !== 'group') || typeof id !== 'string') return null;
     const trimmed = id.trim();
     if (!trimmed || trimmed.length > 64) return null;
+    if (type === 'group' && !isGroupId(trimmed)) return null;
     out.push({ type, id: trimmed });
   }
   return out;
@@ -291,6 +327,9 @@ export function parseActions(raw: unknown): PolicyAction[] | null {
   return out.length ? out : null;
 }
 
+/** `gdp:write` (0.9.0) stays grantable and means edit + status + moderate, so existing policies and the never_gdp account keep working. */
+const GDP_WRITE_ALIAS: readonly string[] = ['gdp:edit', 'gdp:status', 'gdp:moderate'];
+
 export function evaluate(
   policies: readonly Policy[],
   principal: Principal,
@@ -303,8 +342,8 @@ export function evaluate(
   let allow = false;
   for (const p of policies) {
     if (!p.enabled) continue;
-    if (!p.actions.includes(action as PolicyAction) && !p.actions.includes(action as never)) continue;
-    if (!subjectMatches(p.subjects, principal)) continue;
+    if (!p.actions.includes(action as PolicyAction) && !p.actions.includes(action as never) && !(GDP_WRITE_ALIAS.includes(action) && p.actions.includes('gdp:write'))) continue;
+    if (!subjectMatches(p.subjects, principal, resource)) continue;
     if (!conditionsMatch(p.conditions, principal, resource, nowMs)) continue;
     if (p.effect === 'deny') return false;
     if (p.effect === 'allow') allow = true;

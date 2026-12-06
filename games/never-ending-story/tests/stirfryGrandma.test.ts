@@ -1,13 +1,14 @@
-// stirfry-grandma (GDP-0006 lab): themes are valid, the reveal is fixed, a loss reveals nothing.
+// stirfry-grandma (GDP-0006 lab): themes are valid, every difficulty has a fixed chart that can be finished,
+// the lab theme never fails (winStars 1), a theme with a higher bar can lose and then reveals nothing, the reveal is fixed.
 import { MASH_BASE, MASH_COOL_PER_TAP, MASH_DURATION_MS, MASH_FACTOR, MASH_FULL_TAPS, MASH_REST_MS, MASH_SOON_MS, MASH_TAP_CAP, mashConfig, mashProgress, mashScore, tapFreq } from '../src/modules/stirfry-grandma/mash.ts';
-import { STAGE_DIFFICULTIES, pickTheme, seedFor, stageResult, themeErrors, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
+import { HOWTO_LINES, STAGE_DIFFICULTIES, inviteKeys, pickTheme, seedFor, stageResult, themeErrors, themeKeys, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
 const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 // compiled to .test-out/tests/, so paths go up two levels
 const themes = read('../../src/modules/stirfry-grandma/themes.json') as Record<string, StageTheme>;
 const th = read('../../src/modules/stirfry-grandma/locales/th.json') as Record<string, string>;
-const LINES = ['invite1', 'invite2', 'accept', 'lose', 'rim', 'win', 'cardTitle'];
+const en = read('../../src/modules/stirfry-grandma/locales/en.json') as Record<string, string>;
 
 let failed = 0;
 function test(name: string, fn: () => void): void {
@@ -23,29 +24,48 @@ function ok(c: boolean, msg: string): void {
   if (!c) throw new Error(msg);
 }
 
-test('every theme is valid and has its lines', () => {
+test('every theme is valid and has its lines in th and en', () => {
   for (const [id, theme] of Object.entries(themes)) {
     const errors = themeErrors(id, theme);
     ok(errors.length === 0, errors.join('; '));
-    for (const key of LINES) ok(!!th[`${theme.copy}.${key}`], `${id} missing ${theme.copy}.${key}`);
-    if (theme.reveal.kind === 'text') ok(!!th[theme.reveal.key], `${id} missing reveal text`);
+    for (const key of themeKeys(theme)) ok(!!th[key] && !!en[key], `${id} missing ${key}`);
   }
+});
+
+test('lab intro is a how-to only: three how-to lines, no story lines', () => {
+  const lab = pickTheme(themes, 'lab');
+  ok(inviteKeys(lab).length === 0, 'lab theme has no invite lines');
+  ok(!Object.keys(th).some((k) => k.startsWith(`${lab.copy}.invite`)), 'no stale invite strings in th');
+  ok(HOWTO_LINES.length === 3, 'three lines');
+  for (const k of HOWTO_LINES) ok(th[`${lab.copy}.${k}`].length <= 80, `${k} is short`);
+  ok(inviteKeys({ ...lab, invite: 2 }).join() === `${lab.copy}.invite1,${lab.copy}.invite2`, 'event themes may add invite lines');
 });
 
 const lab = pickTheme(themes, 'lab');
 const run = (stars: 1 | 2 | 3, score: number) => ({ difficulty: 'easy' as const, seed: seedFor(lab, 'easy'), score, stars, progress: stars === 1 ? 40 : 100 });
 
-test('reveal is fixed by the theme, not by score', () => {
-  const low = stageResult('lab', lab, run(2, 300));
-  const high = stageResult('lab', lab, run(3, 2400));
-  ok(low.won && high.won, 'both win');
-  ok(JSON.stringify(low.reveal) === JSON.stringify(high.reveal) && JSON.stringify(low.reveal) === JSON.stringify(lab.reveal), 'same reveal');
+test('lab theme has no fail: every finished chart wins and reveals the card (GDP-0006 §4.3, pack has no lose threshold)', () => {
+  ok(lab.winStars === 1, 'winStars 1');
+  for (const stars of [1, 2, 3] as const) {
+    const r = stageResult('lab', lab, run(stars, stars * 500));
+    ok(r.won && JSON.stringify(r.reveal) === JSON.stringify(lab.reveal), `${stars} stars wins with the reveal`);
+  }
 });
 
-test('below winStars is a loss with no reveal', () => {
-  const lost = stageResult('lab', lab, run(1, 200));
-  ok(!lost.won && lost.reveal === null, 'loss');
+test('reveal is fixed by the theme, not by score', () => {
+  const low = stageResult('lab', lab, run(1, 0));
+  const high = stageResult('lab', lab, run(3, 2400));
+  ok(JSON.stringify(low.reveal) === JSON.stringify(high.reveal), 'same reveal');
 });
+
+test('a theme with a higher star bar can lose, and a loss reveals nothing', () => {
+  const strict = { ...lab, winStars: 2 as const };
+  const lost = stageResult('x', strict, run(1, 200));
+  ok(!lost.won && lost.reveal === null, 'loss');
+  ok(stageResult('x', strict, run(2, 900)).won, '2 stars wins');
+});
+
+// Every difficulty's chart can be finished: tests/stirfryGrandmaCharts.test.mjs (vitest, it needs the engine's JSON rulesets).
 
 test('seeds are fixed and distinct per difficulty', () => {
   const seeds = STAGE_DIFFICULTIES.map((d) => seedFor(lab, d));
@@ -58,6 +78,8 @@ test('themeErrors rejects bad themes', () => {
   ok(themeErrors('x', { ...lab, seeds: { easy: 1, normal: 1, hard: 2 } }).length > 0, 'duplicate seeds');
   ok(themeErrors('x', { ...lab, reveal: { kind: 'number', value: 1.5 } }).length > 0, 'non-integer number');
   ok(themeErrors('x', { ...lab, winStars: 4 as 3 }).length > 0, 'winStars');
+  ok(themeErrors('x', { ...lab, invite: 9 }).length > 0 && themeErrors('x', { ...lab, invite: 1.5 }).length > 0, 'invite range');
+  ok(themeErrors('x', { ...lab, invite: undefined }).length === 0, 'invite is optional');
 });
 
 test('unknown theme throws', () => {
@@ -105,7 +127,6 @@ test('tap pitch climbs every tap and stays in audible, gentle range', () => {
 });
 
 test('mash strings exist in th and en, and the old two-button strings are not required', () => {
-  const en = read('../../src/modules/stirfry-grandma/locales/en.json') as Record<string, string>;
   for (const key of ['assist.stir', 'assist.mash', 'assist.soon', 'mash.cue']) {
     ok(!!th[`stirfryGrandma.${key}`] && !!en[`stirfryGrandma.${key}`], `missing ${key}`);
   }

@@ -144,7 +144,9 @@ function assertNoSecrets(value) {
   const body = await listed.json();
   assert.equal(body.ok, true);
   const ids = body.policies.map((p) => p.id).sort();
-  assert.deepEqual(ids, ['pol_seed_god_admin', 'pol_seed_god_gdp', 'pol_seed_god_invites', 'pol_seed_god_pet', 'pol_seed_never_gdp', 'pol_seed_wish_grant']);
+  // nes-pbac: + one allow policy per game/event/feature group (nine); infra has none (a_god only, hard rule).
+  const groupIds = ['game', 'event', 'feature'].flatMap((d) => ['read', 'write', 'admin'].map((l) => `pol_seed_group_${d}_${l}`));
+  assert.deepEqual(ids, ['pol_seed_god_admin', 'pol_seed_god_gdp', 'pol_seed_god_invites', 'pol_seed_god_pet', ...groupIds, 'pol_seed_never_gdp', 'pol_seed_wish_grant'].sort());
   assert.equal(body.matrix.god['gdp:read'], 'allow');
   assert.equal(body.matrix.wish_grant['wishes:read_accepted'], 'allow');
   assert.equal(body.matrix.wish_grant['wishes:read'], 'none');

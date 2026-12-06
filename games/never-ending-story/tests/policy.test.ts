@@ -1,7 +1,7 @@
 // Role policy: one vocabulary (the policy actions of lib/policies.ts), built-in grants in code, and the client can(). Run by `npm test`.
 import { can } from '../src/modules/policy/permissions.ts';
 import { effectiveAccess } from '../src/modules/god-mode/actAs.ts';
-import { BUILTIN_ACTIONS, FEATURE_ACTIONS, POLICY_ACTIONS, actionsFor, defaultActionsFor, evaluate, type Policy } from '../src/lib/policies.ts';
+import { BUILTIN_ACTIONS, FEATURE_ACTIONS, GLOBAL_FEATURE_FLAGS, POLICY_ACTIONS, actionsFor, defaultActionsFor, evaluate, type Policy } from '../src/lib/policies.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -53,10 +53,18 @@ test('with the resolved actions, only what is in the list counts (a deny narrows
   ok(!can('player', 'lab:view', ['admin:access']), 'unrelated actions');
 });
 
-test('built-ins: players get none yet, no feature flag exists yet, and a god default includes every flag', () => {
+test('built-ins: players get none yet, the nes-pbac and rules-admin flags exist, and a god default includes every flag', () => {
   ok(BUILTIN_ACTIONS.player.length === 0, 'nothing is public yet');
-  ok(FEATURE_ACTIONS.length === 0, 'no flags defined');
+  ok(FEATURE_ACTIONS.join() === 'feature:groups,feature:github-link,feature:rules-admin', 'nes-pbac + rules-admin flags');
+  for (const flag of FEATURE_ACTIONS) ok(!BUILTIN_ACTIONS.player.includes(flag), `${flag} is off for players`);
+  ok(!defaultActionsFor('god').includes('rules:configure') && !defaultActionsFor('god').includes('minigame:configure'), 'configure actions are super_god only by default');
+  ok(defaultActionsFor('super_god').includes('rules:configure') && defaultActionsFor('a_god').includes('minigame:configure'), 'super_god and a_god have them');
   for (const flag of FEATURE_ACTIONS) ok(BUILTIN_ACTIONS.god.includes(flag) && defaultActionsFor('god').includes(flag), `${flag} on for god`);
+});
+
+test('global feature flags: waiting list is first, and is not a per-role FEATURE_ACTION', () => {
+  ok(GLOBAL_FEATURE_FLAGS.includes('feature:referral-waiting-list'), 'waiting list flag is registered');
+  ok(!(FEATURE_ACTIONS as readonly string[]).includes('feature:referral-waiting-list'), 'not a per-role grant');
 });
 
 test('view as player hides everything God-only; viewing as god keeps it; the real role keeps its own', () => {

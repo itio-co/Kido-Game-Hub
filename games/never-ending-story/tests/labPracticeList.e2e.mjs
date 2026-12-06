@@ -1,6 +1,6 @@
 // Practice list x Lab games x "Act as another role". /api is mocked; nothing here reaches a real server.
 //  - a normal player: no Lab card, no LAB badge, count «1/15» (Lab games are not counted);
-//  - GOD: the five GOD-only lab games show with a LAB badge and open and play, count «9/20»;
+//  - GOD: the seven GOD-only lab games show with a LAB badge and open and play, count «11/22»;
 //  - GOD acting as a player (GOD float menu, view-only): the Lab cards are gone, count back to «1/15», the float stays
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
@@ -18,11 +18,13 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4611/';
 const SHOTS = process.env.SHOTS ?? '';
 const LABS = [
-  { id: 'stirfry-grandma', pre: 'sfg', invite: 'sfg-invite' },
+  { id: 'stirfry-grandma', pre: 'sfg', invite: 'sfg-intro' },
   { id: 'connecting-star', pre: 'cs', invite: 'cs-intro' },
   { id: 'lantern-shadow', pre: 'ls', invite: 'ls-intro' },
   { id: 'river-crossing', pre: 'rc', invite: 'rc-intro' },
   { id: 'knot-untangle', pre: 'ku', invite: 'ku-intro' },
+  { id: 'color-paths', pre: 'cp', invite: 'cp-intro' },
+  { id: 'squirrel-go-nuts', pre: 'sq', invite: 'sq-intro' },
 ];
 
 const seed = JSON.stringify({
@@ -102,7 +104,7 @@ async function assertLabs(page, label) {
     assert.equal(await card(page, l.id).locator('.gic').innerText() !== '🔒', true, `${label}: ${l.id} is not locked`);
   }
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, `${label}: exactly the lab cards carry LAB`);
-  assert.equal(await count(page), '9/20', `${label}: count includes the lab games and the four hub games`);
+  assert.equal(await count(page), '11/22', `${label}: count includes the lab games and the four hub games`);
 }
 
 for (const [width, height] of [[412, 915], [1280, 800]]) {
@@ -166,7 +168,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await page.locator('.pgrid').waitFor({ timeout: 5000 });
     await assertLabs(page, `god ${width} after ${lab.id}`);
   }
-  console.log(`ok ${width} god: five lab cards with LAB, each opens and plays, count 9/20`);
+  console.log(`ok ${width} god: seven lab cards with LAB, each opens and plays, count 11/22`);
 
   // 3. GOD acts as a player: view only, float stays, chip shown
   const float = page.locator('[data-testid="god-float"]');

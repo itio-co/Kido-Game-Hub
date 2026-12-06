@@ -2,8 +2,8 @@
   "id": "policy",
   "name": "Role Policy",
   "kind": "feature",
-  "version": "1.0.0",
-  "description": "Client can(role, action, actions?) over the shared policy actions (lib/policies.ts): admin:access, inspect:use, wishes:*, lab:view and feature:<name> flags. Built-in grants are in code (BUILTIN_ACTIONS). Respects the acting role (view as player). The Worker still authorises from D1 policies.",
+  "version": "1.1.0",
+  "description": "Client can(role, action, actions?) over the shared policy actions (lib/policies.ts): admin:access, inspect:use, wishes:*, lab:view and feature:<name> flags and GLOBAL_FEATURE_FLAGS (on/off for everyone, stored in god_meta). Built-in grants are in code (BUILTIN_ACTIONS). Respects the acting role (view as player). The Worker still authorises from D1 policies.",
   "entry": "src/modules/policy/index.ts",
   "publicEntries": [
     "src/modules/policy/index.ts"

@@ -65,8 +65,8 @@ const cookie = login.headers.get('set-cookie').split(';')[0];
 // ---- unauthenticated and player
 assert.equal((await worker.fetch(req('/gdp'), env)).status, 401);
 assert.equal((await call('/gdp', 'player')).status, 403);
-assert.equal((await call('/gdp/GDP-0001', 'player')).status, 403);
-assert.equal((await call('/gdp/GDP-0001/comments', 'player')).status, 403);
+assert.equal((await call('/gdp/GAME-0001', 'player')).status, 403);
+assert.equal((await call('/gdp/GAME-0001/comments', 'player')).status, 403);
 
 // ---- /me lists the new actions per role
 const meGod = await call('/me', 'god');
@@ -89,25 +89,28 @@ assert.equal((await call('/gdp?status=bogus', 'god')).status, 400);
 assert.equal((await call('/gdp?status=accepted', 'god')).body.gdps.length, 0);
 
 // ---- detail
-r = await call('/gdp/GDP-0001', 'god');
+r = await call('/gdp/GAME-0001', 'god');
 assert.equal(r.status, 200);
 assert.equal(r.body.gdp.seeded, true);
-assert.equal(r.body.gdp.targetVersion, '1.0.0');
-assert.ok(r.body.gdp.body.length > 1000);
+assert.equal(r.body.gdp.targetVersion, '0.9.0');
+assert.equal(r.body.gdp.legacyId, 'GDP-0002');
+assert.equal(r.body.gdp.kind, 'game');
+assert.ok(r.body.gdp.body.length > 500);
+assert.equal((await call('/gdp/GDP-0002', 'god')).body.gdp.id, 'GAME-0001', 'a legacy id resolves');
 assert.equal(r.body.events[0].action, 'seed');
-assert.equal((await call('/gdp/GDP-9999', 'god')).status, 404);
+assert.equal((await call('/gdp/GAME-9999', 'god')).status, 404);
 assert.equal((await call('/gdp/nope', 'god')).status, 404);
 
 // ---- god cannot write
 assert.equal((await post('/gdp', 'god', { title: 'x' })).status, 403);
-assert.equal((await post('/gdp/GDP-0001', 'god', { title: 'x' }, 'PUT')).status, 403);
-assert.equal((await post('/gdp/GDP-0001/status', 'god', { status: 'accepted' })).status, 403);
+assert.equal((await post('/gdp/GAME-0001', 'god', { title: 'x' }, 'PUT')).status, 403);
+assert.equal((await post('/gdp/GAME-0001/status', 'god', { status: 'accepted' })).status, 403);
 
 // ---- super god creates, edits, changes status
 r = await post('/gdp', 'super_god', { title: 'ทดสอบ', body: '## หัวข้อ\n\nเนื้อหา', modules: 'gdp, god', gddModules: ['gdp'], sourceWishIds: ['wish-abc-12345678'], targetVersion: '0.9.0' });
 assert.equal(r.status, 201);
 const id = r.body.gdp.id;
-assert.equal(id, 'GDP-0010');
+assert.equal(id, 'GAME-0010');
 assert.equal(r.body.gdp.author, 'super_god', 'author defaults to the actor role');
 assert.equal(r.body.gdp.updatedBy, 'super_god');
 assert.deepEqual(r.body.gdp.sourceWishIds, ['wish-abc-12345678']);
@@ -123,17 +126,17 @@ assert.equal(r.body.gdp.title, 'ทดสอบ 2');
 assert.deepEqual(r.body.gdp.modules, ['gdp', 'god'], 'partial edit keeps other fields');
 assert.equal((await post(`/gdp/${id}`, 'super_god', { title: 'stale', updatedAt: stamp - 1 }, 'PUT')).status, 409);
 assert.equal((await post(`/gdp/${id}/status`, 'super_god', { status: 'proposed' })).status, 409);
-assert.equal((await post(`/gdp/${id}/status`, 'super_god', { status: 'superseded', supersededBy: 'GDP-0099' })).body.error, 'superseded-by-missing');
+assert.equal((await post(`/gdp/${id}/status`, 'super_god', { status: 'superseded', supersededBy: 'GAME-0099' })).body.error, 'superseded-by-missing');
 r = await post(`/gdp/${id}/status`, 'super_god', { status: 'accepted', note: 'ok' });
 assert.equal(r.status, 200);
 assert.equal(r.body.gdp.status, 'accepted');
 // Password session can do everything too; a status change on a seed row detaches it from the file.
-r = await post('/gdp/GDP-0001/status', 'cookie', { status: 'superseded', supersededBy: id });
+r = await post('/gdp/GAME-0001/status', 'cookie', { status: 'superseded', supersededBy: id });
 assert.equal(r.status, 200);
 assert.equal(r.body.gdp.supersededBy, id);
 assert.equal(r.body.gdp.seeded, false);
 r = await call(`/gdp/${id}`, 'god');
-assert.deepEqual(r.body.supersedes, ['GDP-0001']);
+assert.deepEqual(r.body.supersedes, ['GAME-0001']);
 assert.deepEqual(r.body.events.map((e) => e.action), ['status', 'edit', 'create']);
 assert.equal(r.body.events[0].from, 'proposed');
 assert.equal(r.body.events[0].to, 'accepted');
@@ -145,7 +148,7 @@ assert.equal(r.body.counts.accepted, 1);
 assert.equal((await call(`/gdp/${id}/comments`, 'god')).body.comments.length, 0);
 assert.equal((await post(`/gdp/${id}/comments`, 'player', { body: 'hi' })).status, 403);
 assert.equal((await post(`/gdp/${id}/comments`, 'god', { body: '   ' })).body.error, 'bad-comment');
-assert.equal((await post('/gdp/GDP-0999/comments', 'god', { body: 'x' })).status, 404);
+assert.equal((await post('/gdp/GAME-0999/comments', 'god', { body: 'x' })).status, 404);
 r = await post(`/gdp/${id}/comments`, 'god', { body: 'เห็นด้วย **มาก**' });
 assert.equal(r.status, 201);
 assert.equal(r.body.comment.authorName, 'nick-god');
@@ -177,53 +180,55 @@ try {
   assert.equal((await call(`/gdp/${id}/comments`, 'god')).status, 200, 'reading is still allowed');
 } finally { Date.now = realNow; }
 
-// ---- PR discussion (gdp 1.1.0): God-auth like every GDP route, GitHub mocked with the real PR #90 shapes
+// ---- PR discussion (gdp 1.2.0): God-auth like every GDP route; GitHub mocked; the id number is the PR number in the repo of the kind
 {
-  const { readFileSync: rf } = await import('node:fs');
-  const fx = JSON.parse(rf('tests/fixtures/gdp-pr90.json', 'utf8'));
   const realFetch = globalThis.fetch;
   const seen = [];
+  const repoPull = (repo, number) => ({ number, title: `PR ${number}`, state: 'open', html_url: `https://github.com/${repo}/pull/${number}`, created_at: '2026-12-05T10:00:00Z', head: { ref: `gdp/${number}`, repo: { full_name: repo } } });
+  const comment = { id: 5, user: { login: 'nguansak', type: 'User', html_url: 'https://github.com/nguansak' }, created_at: '2026-12-05T11:00:00Z', updated_at: '2026-12-05T11:00:00Z', body: 'looks good', html_url: 'https://github.com/itio-co/nes-gdp-game/pull/3#issuecomment-5', author_association: 'OWNER' };
   globalThis.fetch = async (url, init) => {
     const u = new URL(String(url));
     seen.push({ host: u.host, path: u.pathname, auth: init?.headers?.authorization });
     const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
     if (u.host !== 'api.github.com') throw new Error(`unexpected fetch ${u.host}`);
-    if (u.pathname.endsWith('/pulls')) return ok(u.searchParams.get('page') === '1' ? fx.pulls : []);
-    if (u.pathname.endsWith('/issues/90/comments')) return ok(fx.issueComments90);
-    if (u.pathname.endsWith('/pulls/90/comments')) return ok([]);
-    return new Response('{}', { status: 404 });
+    const m = /^\/repos\/(itio-co\/[^/]+)\/(pulls|issues\/\d+\/comments|pulls\/\d+\/comments)$/.exec(u.pathname);
+    if (!m) return new Response('{}', { status: 404 });
+    if (m[2] === 'pulls') return ok(u.searchParams.get('page') === '1' ? [repoPull(m[1], 1), repoPull(m[1], 3)] : []);
+    return ok(m[2].startsWith('issues') ? [comment] : []);
   };
   try {
-    assert.equal((await worker.fetch(req('/gdp/GDP-0003/pr-comments'), env)).status, 401);
-    assert.equal((await call('/gdp/GDP-0003/pr-comments', 'player')).status, 403);
-    assert.equal((await call('/gdp/pr-links?ids=GDP-0003', 'player')).status, 403);
+    assert.equal((await worker.fetch(req('/gdp/GAME-0003/pr-comments'), env)).status, 401);
+    assert.equal((await call('/gdp/GAME-0003/pr-comments', 'player')).status, 403);
+    assert.equal((await call('/gdp/pr-links?ids=GAME-0003', 'player')).status, 403);
     assert.equal(seen.length, 0, 'no GitHub call before auth');
-    let pc = await call('/gdp/GDP-0003/pr-comments', 'god');
+    let pc = await call('/gdp/GAME-0003/pr-comments', 'god');
     assert.equal(pc.status, 200);
     assert.equal(pc.body.status, 'ok');
-    assert.equal(pc.body.pr.number, 90);
+    assert.equal(pc.body.pr.number, 3, 'GAME-0003 = PR #3 of nes-gdp-game');
+    assert.equal(pc.body.pr.url, 'https://github.com/itio-co/nes-gdp-game/pull/3');
     assert.equal(pc.body.comments.length, 1);
     assert.equal(pc.body.comments[0].author, 'nguansak');
     assert.equal(pc.headers.get('cache-control'), 'no-store');
     assert.ok(seen.every((x) => x.host === 'api.github.com' && x.auth === undefined), 'read-only GETs to api.github.com, no token configured');
-    assert.equal((await call('/gdp/gdp-0003/pr-comments', 'cookie')).body.pr.number, 90, 'id is case-insensitive; the password session may read');
-    assert.equal((await call('/gdp/GDP-3/pr-comments', 'god')).status, 400);
-    assert.equal((await post('/gdp/GDP-0003/pr-comments', 'super_god', {})).status, 405, 'read-only endpoint');
-    const links = await call('/gdp/pr-links?ids=GDP-0001,GDP-0003,bogus', 'god');
-    assert.deepEqual(Object.keys(links.body.links).sort(), ['GDP-0001', 'GDP-0003']);
-    assert.equal((await call('/gdp/GDP-0001', 'god')).status, 200, '/gdp/pr-links does not shadow detail routes');
+    assert.equal((await call('/gdp/game-0003/pr-comments', 'cookie')).body.pr.number, 3, 'id is case-insensitive; the password session may read');
+    assert.equal((await call('/gdp/GDP-0004/pr-comments', 'god')).body.pr.number, 3, 'legacy GDP-0004 = GAME-0003');
+    assert.equal((await call('/gdp/GAME-3/pr-comments', 'god')).status, 400);
+    assert.equal((await post('/gdp/GAME-0003/pr-comments', 'super_god', {})).status, 405, 'read-only endpoint');
+    const links = await call('/gdp/pr-links?ids=GAME-0001,GAME-0003,GDP-0004,bogus', 'god');
+    assert.deepEqual(Object.keys(links.body.links).sort(), ['GAME-0001', 'GAME-0003', 'GDP-0004']);
+    assert.equal((await call('/gdp/GAME-0001', 'god')).status, 200, '/gdp/pr-links does not shadow detail routes');
     // optional token: referenced by env name, sent only as a header
     env.GDP_GITHUB_TOKEN = 'test-only-token';
     seen.length = 0;
-    await call('/gdp/GDP-0004/pr-comments', 'god');
+    await call('/gdp/GAME-0004/pr-comments', 'god');
     assert.ok(seen.length > 0 && seen.every((x) => x.auth === 'Bearer test-only-token'));
     delete env.GDP_GITHUB_TOKEN;
     // GitHub down: still 200 with a notice status
     globalThis.fetch = async () => new Response('{}', { status: 503 });
-    pc = await call('/gdp/GDP-0005/pr-comments', 'god');
+    pc = await call('/gdp/GAME-0005/pr-comments', 'god');
     assert.equal(pc.status, 200);
     assert.equal(pc.body.status, 'unavailable');
-    assert.match(pc.body.pullsUrl, /^https:\/\/github\.com\/itio-co\/Kido-Game-Hub\/pulls\?q=/);
+    assert.match(pc.body.pullsUrl, /^https:\/\/github\.com\/itio-co\/nes-gdp-game\/pulls\?q=/);
   } finally { globalThis.fetch = realFetch; }
 }
 

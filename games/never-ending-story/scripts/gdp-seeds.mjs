@@ -1,28 +1,35 @@
-// Build src/modules/gdp/seeds.generated.ts from itio-co/nes-gdp markdown (frontmatter + Thai body).
-// Source lives in a gitignored shallow clone (see scripts/gdp-sync.sh), not in this repo.
-// Layout: gdp/GDP-NNNN-slug/GDP-NNNN-slug.md (companions beside it are ignored) or a flat GDP-NNNN-*.md.
+// Build src/modules/gdp/seeds.generated.ts from the GDP repos' markdown (frontmatter + Thai body).
+// Repos (nes-pbac): itio-co/nes-gdp-game (public, GAME-NNNN), nes-gdp-event (private, EVENT-), nes-gdp-feature (private, FEATURE-).
+// itio-co/nes-infra is not a GDP repo. Sources live in gitignored shallow clones (see scripts/gdp-sync.sh), not in this repo.
+// Layout: gdp/<PREFIX>-NNNN-slug/<PREFIX>-NNNN-slug.md (companions beside it are ignored) or a flat <PREFIX>-NNNN-*.md.
 // Scans <dir>/gdp/ when that folder exists, otherwise <dir> itself. Skips .gitkeep and README.md.
 // The Worker bundles the generated file; D1 stays the source of truth (seeds never overwrite an edited row).
-// Usage: node scripts/gdp-seeds.mjs [--check] [--allow-empty] [--dir <path>] [--out <path>]
-//   --dir / GDP_DIR  clone root or the gdp/ folder (default: <game>/.gdp-src)
-//   --out            seeds file to write or check (default: src/modules/gdp/seeds.generated.ts)
+// The COMMITTED seeds file holds GAME GDPs only: event and feature proposals can hold secrets, so they are never rendered into
+// TypeScript. Use --sql to write an idempotent D1 upsert file (gitignored, mode 600) and apply it at deploy time.
+// Usage: node scripts/gdp-seeds.mjs [--check] [--allow-empty] [--dir <path>] [--out <path>] [--sql <file>]
+//   --dir / GDP_DIR  clone root or the gdp/ folder (default: <game>/.gdp-src/game)
+//   --out            seeds file to write or check (default: src/modules/gdp/seeds.generated.ts); GAME ids only
+//   --sql <file>     write D1 upsert SQL for every proposal found (any kind) instead of the TypeScript file
 //   --allow-empty    write an empty GDP_SEEDS array; without this, zero proposals exit non-zero and do not write
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import legacyMap from '../src/modules/gdp/legacyIds.json' with { type: 'json' };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const DEFAULT_DIR = path.join(ROOT, '.gdp-src');
+export const DEFAULT_DIR = path.join(ROOT, '.gdp-src', 'game');
+export const ID_RE = /^(GAME|EVENT|FEATURE)-\d{4}$/;
+export const LEGACY_ID_RE = /^GDP-\d{4}$/;
 export const DEFAULT_OUT = path.join(ROOT, 'src/modules/gdp/seeds.generated.ts');
 const STATUSES = ['proposed', 'accepted', 'rejected', 'implemented', 'superseded'];
 const TYPES = ['minigame', 'event', 'episode', 'mode', 'system'];
 const LIST_KEYS = new Set(['modules', 'gdd_modules', 'source_wish_ids']);
-const PROPOSAL_FILE = /^GDP-\d{4}-.+\.md$/;
-const PROPOSAL_FOLDER = /^GDP-\d{4}-.+$/;
+const PROPOSAL_FILE = /^(?:GAME|EVENT|FEATURE)-\d{4}-.+\.md$/;
+const PROPOSAL_FOLDER = /^(?:GAME|EVENT|FEATURE)-\d{4}-.+$/;
 const SKIP_NAMES = new Set(['.gitkeep', 'README.md', '.git']);
 
 function idFromName(name) {
-  const m = /^(GDP-\d{4})-/.exec(name);
+  const m = /^((?:GAME|EVENT|FEATURE)-\d{4})-/.exec(name);
   return m ? m[1] : null;
 }
 
@@ -93,12 +100,17 @@ export function parseFrontmatter(text) {
 export function seedOf(file, text) {
   const { meta, body } = parseFrontmatter(text);
   const fail = (msg) => { throw new Error(`${path.basename(file)}: ${msg}`); };
-  if (!/^GDP-\d{4}$/.test(meta.id ?? '')) fail('id must be GDP-NNNN');
+  if (!ID_RE.test(meta.id ?? '')) fail('id must be GAME-/EVENT-/FEATURE-NNNN');
+  if (meta.legacy_id && !LEGACY_ID_RE.test(meta.legacy_id)) fail('legacy_id must be GDP-NNNN');
+  const mapped = Object.entries(legacyMap).find(([, n]) => n === meta.id)?.[0];
+  if (mapped && meta.legacy_id && meta.legacy_id !== mapped) fail(`legacy_id must be ${mapped} for ${meta.id}`);
+  // previous_id: the id before the event renumbering (t174u); informational, same kind, never equal to the id.
+  if (meta.previous_id && (!ID_RE.test(meta.previous_id) || meta.previous_id.split('-')[0] !== meta.id.split('-')[0] || meta.previous_id === meta.id)) fail('previous_id must be another id of the same kind');
   if (!path.basename(file).startsWith(`${meta.id}-`)) fail('file name must start with the id');
   if (!meta.title) fail('title is required');
   if (!STATUSES.includes(meta.status)) fail(`status must be one of ${STATUSES.join(', ')}`);
   if (meta.type && !TYPES.includes(meta.type)) fail(`type must be one of ${TYPES.join(', ')}`);
-  if (meta.status === 'superseded' && !/^GDP-\d{4}$/.test(meta.superseded_by ?? '')) fail('superseded needs superseded_by');
+  if (meta.status === 'superseded' && !ID_RE.test(meta.superseded_by ?? '') && !LEGACY_ID_RE.test(meta.superseded_by ?? '')) fail('superseded needs superseded_by');
   if (meta.target_version && !/^\d+\.\d+\.\d+$/.test(meta.target_version)) fail('target_version must be X.Y.Z');
   const created = Date.parse(meta.created ?? '');
   if (!Number.isFinite(created)) fail('created must be an ISO date with offset');
@@ -108,6 +120,7 @@ export function seedOf(file, text) {
   for (const id of meta.source_wish_ids ?? []) if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) fail(`bad wish id ${id}`);
   return {
     id: meta.id,
+    legacyId: meta.legacy_id || mapped || null,
     title: meta.title,
     status: meta.status,
     type: TYPES.includes(meta.type) ? meta.type : null,
@@ -134,13 +147,23 @@ export function loadSeeds(dir = DEFAULT_DIR) {
   return seeds;
 }
 
+export const kindOfId = (id) => id.split('-')[0].toLowerCase();
+
+/** The committed file holds GAME GDPs only. Anything else (event/feature) can hold secrets and must go through --sql. */
+export function assertGameOnly(seeds) {
+  const bad = seeds.filter((s) => !s.id.startsWith('GAME-')).map((s) => s.id);
+  if (bad.length) throw new Error(`non-GAME GDPs (${bad.join(', ')}) must never be written to the committed seeds.generated.ts; use --sql for private kinds`);
+}
+
 export function render(dir = DEFAULT_DIR) {
   const seeds = loadSeeds(dir);
-  return `// Generated by scripts/gdp-seeds.mjs from itio-co/nes-gdp. Do not edit; edit the markdown in that repo and re-run scripts/gdp-sync.sh.
+  assertGameOnly(seeds);
+  return `// Generated by scripts/gdp-seeds.mjs from itio-co/nes-gdp-game. GAME GDPs only. Do not edit; edit the markdown in that repo and re-run scripts/gdp-sync.sh.
 import type { GdpStatus } from './statuses';
 
 export type GdpSeed = {
   id: string;
+  legacyId: string | null;
   title: string;
   status: GdpStatus;
   type: 'minigame' | 'event' | 'episode' | 'mode' | 'system' | null;
@@ -159,8 +182,26 @@ export const GDP_SEEDS: GdpSeed[] = ${JSON.stringify(seeds, null, 2)};
 `;
 }
 
+const q = (v) => (v == null ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
+
+/** Idempotent D1 upsert for every proposal (same rules as the Worker's applySeed: a row edited in God, seed_rev NULL, is never touched). */
+export function renderSql(dir = DEFAULT_DIR, nowMs = Date.now()) {
+  const seeds = loadSeeds(dir);
+  const lines = [`-- Generated by scripts/gdp-seeds.mjs. May contain private GDP text: keep it out of git and apply it at deploy time only.`];
+  for (const s of seeds) {
+    lines.push(`INSERT INTO gdp_proposals (id, title, status, type, kind, legacy_id, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
+VALUES (${[s.id, s.title, s.status, s.type ?? '', kindOfId(s.id), s.legacyId, s.supersededBy, JSON.stringify(s.modules), JSON.stringify(s.gddModules), JSON.stringify(s.sourceWishIds), s.targetVersion, s.author, s.body, s.createdAt, nowMs, 'seed', 'seed', s.seedRev].map(q).join(', ')})
+ON CONFLICT(id) DO UPDATE SET title=excluded.title, status=excluded.status, type=excluded.type, kind=excluded.kind, legacy_id=COALESCE(excluded.legacy_id, gdp_proposals.legacy_id), superseded_by=excluded.superseded_by, modules_json=excluded.modules_json,
+  gdd_modules_json=excluded.gdd_modules_json, source_wish_ids_json=excluded.source_wish_ids_json, target_version=excluded.target_version,
+  author=excluded.author, body=excluded.body, updated_at=excluded.updated_at, updated_by='seed', seed_rev=excluded.seed_rev
+WHERE gdp_proposals.seed_rev IS NOT NULL AND gdp_proposals.seed_rev < excluded.seed_rev;`);
+  }
+  return lines.join('\n') + '\n';
+}
+
 export function parseCli(argv = process.argv, env = process.env) {
   const args = {
+    sql: null,
     check: false,
     allowEmpty: false,
     dir: env.GDP_DIR ? path.resolve(env.GDP_DIR) : DEFAULT_DIR,
@@ -174,6 +215,10 @@ export function parseCli(argv = process.argv, env = process.env) {
       const v = argv[++i];
       if (!v) throw new Error('--dir needs a path');
       args.dir = path.resolve(v);
+    } else if (a === '--sql') {
+      const v = argv[++i];
+      if (!v) throw new Error('--sql needs a path');
+      args.sql = path.resolve(v);
     } else if (a === '--out') {
       const v = argv[++i];
       if (!v) throw new Error('--out needs a path');
@@ -187,7 +232,7 @@ export function parseCli(argv = process.argv, env = process.env) {
 
 export function emptySourceMessage(dir) {
   const scan = resolveSourceDir(dir);
-  return `no GDP proposals found in ${scan} (clone itio-co/nes-gdp with scripts/gdp-sync.sh, or pass --dir; use --allow-empty to write an empty seeds file). Leaving seeds file unchanged.`;
+  return `no GDP proposals found in ${scan} (clone the GDP repos with scripts/gdp-sync.sh, or pass --dir; use --allow-empty to write an empty seeds file). Leaving seeds file unchanged.`;
 }
 
 export function run(argv = process.argv, env = process.env) {
@@ -196,6 +241,14 @@ export function run(argv = process.argv, env = process.env) {
   if (files.length === 0 && !opts.allowEmpty) {
     console.error(emptySourceMessage(opts.dir));
     return 1;
+  }
+  if (opts.sql) {
+    if (opts.check) { console.error('--sql cannot be combined with --check'); return 1; }
+    fs.mkdirSync(path.dirname(opts.sql), { recursive: true });
+    fs.writeFileSync(opts.sql, renderSql(opts.dir), { mode: 0o600 });
+    fs.chmodSync(opts.sql, 0o600);
+    console.log(`wrote ${files.length} proposal(s) as SQL (mode 600)`);
+    return 0;
   }
   const next = render(opts.dir);
   if (opts.check) {

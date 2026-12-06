@@ -1,12 +1,13 @@
 {
   "lab": {
     "copy": "stirfryGrandma.theme.lab",
+    "invite": 0,
     "background": "stirfry/kitchen.webp",
     "portrait": "living-grandma.jpg",
     "dish": "stirfry/wok-cooked.webp",
     "storageKey": "nesg.stirfry-grandma.lab.v1",
     "seeds": { "easy": 600601, "normal": 600602, "hard": 600603 },
-    "winStars": 2,
+    "winStars": 1,
     "rimTaps": 3,
     "reveal": { "kind": "text", "key": "stirfryGrandma.theme.lab.reveal" }
   }

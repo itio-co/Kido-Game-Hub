@@ -25,14 +25,14 @@
 {#if mine}
   <section class="inv-card" data-testid="settings-invite">
     <h3>{t('invite.card.title')}</h3>
-    <p class="inv-note">{mine.mode === 'beta' ? t('invite.card.noteBeta') : t('invite.card.notePublic')}</p>
+    <p class="inv-note">{mine.waitingList ? t('invite.card.noteOn') : t('invite.card.noteOff')}</p>
     <p class="inv-code" data-testid="invite-my-code">{mine.display}</p>
     <input class="inv-link" readonly value={link} data-testid="invite-my-link" aria-label={t('invite.card.link')} onfocus={(e) => e.currentTarget.select()} />
     <div class="inv-row">
       <button type="button" class="inv-btn" data-testid="invite-copy" onclick={copy}>{copied ? t('invite.card.copied') : t('invite.card.copy')}</button>
       {#if canNative}<button type="button" class="inv-btn" data-testid="invite-share" onclick={share}>{t('invite.card.share')}</button>{/if}
     </div>
-    <p class="inv-stats" data-testid="invite-stats">{t('invite.card.stats', { joined: mine.stats.joined, pending: mine.stats.pending })}</p>
+    <p class="inv-stats" data-testid="invite-stats">{mine.waitingList ? t('invite.card.stats', { joined: mine.stats.joined, pending: mine.stats.pending }) : t('invite.card.statsJoined', { joined: mine.stats.joined })}</p>
   </section>
 {/if}
 

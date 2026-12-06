@@ -1,10 +1,18 @@
 /**
- * GDP pull-request discussion (gdp 1.1.0). One GDP = one PR in the public repo; the PR conversation is the discussion.
+ * GDP pull-request discussion (gdp 1.2.0). One GDP = one PR in the repo of its kind (game: itio-co/nes-gdp-game, event: nes-gdp-event,
+ * feature: nes-gdp-feature); the id number IS the PR number, and the PR conversation is the discussion.
  * Pure helpers (matching, mapping) plus a small fetcher with the Cloudflare Cache API in front of GitHub.
- * The repo is public, so no token is needed. An optional read-only token (Worker secret GDP_GITHUB_TOKEN, by name only)
- * lifts the 60 requests/hour anonymous limit. GitHub errors never fail the page: the caller gets status "unavailable".
+ * Only the game repo is public. The private repos need a read-only token (Worker secret GDP_GITHUB_TOKEN, by name only); without
+ * one they answer "unavailable". GitHub errors never fail the page: the caller gets status "unavailable".
  */
-export const GDP_REPO = 'itio-co/Kido-Game-Hub';
+import { DOMAIN_REPO } from '../../lib/groups';
+import { canonicalGdpId, gdpKindOf, gdpNumberOf, type GdpKind } from './ids';
+
+export const GDP_REPO = DOMAIN_REPO.game.repo;
+/** The GitHub repo of a GDP kind. */
+export const repoOfKind = (kind: GdpKind) => DOMAIN_REPO[kind].repo;
+/** The repo for an id the caller typed (canonical or legacy); null when it is not a GDP id. */
+export function repoOfId(id: string): string | null { const k = gdpKindOf(id); return k ? repoOfKind(k) : null; }
 export const GDP_PR_TTL_S = 300;
 const FAIL_TTL_S = 60;
 const PAGE = 100;
@@ -51,8 +59,12 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
 const ghUrl = (v: unknown, fallback: string) => { const u = str(v); return u.startsWith('https://github.com/') ? u : fallback; };
 const ms = (v: unknown) => { const t = Date.parse(str(v)); return Number.isFinite(t) ? t : 0; };
 
-/** "GDP-0003" -> "0003". Anything else -> null. */
-export const gdpNumber = (id: string) => /^GDP-(\d{4})$/i.exec(id)?.[1] ?? null;
+/** "GAME-0003" -> "0003"; a legacy "GDP-0003" resolves through the map. Anything else -> null. */
+export const gdpNumber = (id: string) => {
+  const c = canonicalGdpId(id.toUpperCase());
+  const n = c ? gdpNumberOf(c) : null;
+  return n === null ? null : String(n).padStart(4, '0');
+};
 export const pullsSearchUrl = (id: string, repo = GDP_REPO) => `https://github.com/${repo}/pulls?q=${encodeURIComponent(`is:pr ${id}`)}`;
 
 /** Raw GitHub pulls list -> PrRef[]. Drops PRs whose head is not a branch of the same repo (forks cannot claim a GDP). */
@@ -76,15 +88,11 @@ export function mapPulls(raw: unknown, repo = GDP_REPO): PrRef[] {
   return out;
 }
 
-/** The PR for a GDP: title starts with "GDP-XXXX:" (or "GDP-XXXX " / "GDP-XXXX —") or head branch starts with "gdp/XXXX-". Open beats merged beats closed, then newest. */
+/** The PR for a GDP: the PR whose number equals the id number (the id is prefix + PR number in that repo). */
 export function matchGdpPr(prs: PrRef[], id: string): PrRef | null {
   const n = gdpNumber(id);
   if (!n) return null;
-  const title = new RegExp(`^GDP-${n}(?![0-9])\\s*[:：—–-]?`, 'i');
-  const branch = new RegExp(`^gdp/${n}(?:$|[-/_])`, 'i');
-  const rank = { open: 0, merged: 1, closed: 2 } as const;
-  return prs.filter((p) => title.test(p.title.trim()) || branch.test(p.branch))
-    .sort((a, b) => rank[a.state] - rank[b.state] || b.createdAt - a.createdAt)[0] ?? null;
+  return prs.find((p) => p.number === Number(n)) ?? null;
 }
 
 function commentOf(raw: unknown, kind: PrComment['kind']): PrComment | null {
@@ -139,10 +147,10 @@ async function cached<T>(key: string, deps: PrDeps, load: () => Promise<T>): Pro
   return { value, hit: false };
 }
 
-/** Every same-repo PR (newest first, up to 300). Cached 5 minutes; null when GitHub failed. */
+/** Every same-repo PR (newest first, up to 300) of one repo. Cached 5 minutes per repo; null when GitHub failed. */
 export async function loadPrIndex(deps: PrDeps = {}): Promise<{ prs: PrRef[] | null; hit: boolean }> {
   const repo = deps.repo ?? GDP_REPO;
-  const r = await cached<PrRef[]>('index', deps, async () => {
+  const r = await cached<PrRef[]>(`index-${repo.replace('/', '_')}`, deps, async () => {
     const all: PrRef[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       const raw = await github(`/repos/${repo}/pulls?state=all&sort=created&direction=desc&per_page=${PAGE}&page=${page}`, deps);
@@ -154,20 +162,28 @@ export async function loadPrIndex(deps: PrDeps = {}): Promise<{ prs: PrRef[] | n
   return { prs: r.value, hit: r.hit };
 }
 
-/** GDP id -> its PR, for the list (one cached GitHub call serves every row). Empty when GitHub failed. */
+/** GDP id -> its PR, for the list (one cached GitHub call per repo serves every row). Rows of a repo GitHub failed on are left out. */
 export async function prLinksFor(ids: string[], deps: PrDeps = {}): Promise<Record<string, { number: number; url: string; state: PrState }>> {
-  const { prs } = await loadPrIndex(deps);
-  const out: Record<string, { number: number; url: string; state: PrState }> = {};
+  const byRepo = new Map<string, string[]>();
   for (const id of ids) {
-    const m = prs ? matchGdpPr(prs, id) : null;
-    if (m) out[id] = { number: m.number, url: m.url, state: m.state };
+    const repo = deps.repo ?? repoOfId(id.toUpperCase());
+    if (repo) byRepo.set(repo, [...(byRepo.get(repo) ?? []), id]);
+  }
+  const out: Record<string, { number: number; url: string; state: PrState }> = {};
+  for (const [repo, list] of byRepo) {
+    const { prs } = await loadPrIndex({ ...deps, repo });
+    for (const id of list) {
+      const m = prs ? matchGdpPr(prs, id) : null;
+      if (m) out[id] = { number: m.number, url: m.url, state: m.state };
+    }
   }
   return out;
 }
 
 /** The PR discussion for one GDP. Never throws. */
 export async function loadPrDiscussion(id: string, deps: PrDeps = {}): Promise<PrDiscussion> {
-  const repo = deps.repo ?? GDP_REPO;
+  const repo = deps.repo ?? repoOfId(id.toUpperCase()) ?? GDP_REPO;
+  deps = { ...deps, repo };
   const now = deps.now ?? Date.now();
   const pullsUrl = pullsSearchUrl(id, repo);
   const base = { ok: true as const, fetchedAt: now, pullsUrl };
@@ -175,7 +191,7 @@ export async function loadPrDiscussion(id: string, deps: PrDeps = {}): Promise<P
   if (!prs) return { ...base, status: 'unavailable', pr: null, comments: [], cached: indexHit };
   const pr = matchGdpPr(prs, id);
   if (!pr) return { ...base, status: 'no-pr', pr: null, comments: [], cached: indexHit };
-  const r = await cached<{ comments: PrComment[]; at: number }>(`comments-${pr.number}`, deps, async () => {
+  const r = await cached<{ comments: PrComment[]; at: number }>(`comments-${repo.replace('/', '_')}-${pr.number}`, deps, async () => {
     const [issue, review] = await Promise.all([
       github(`/repos/${repo}/issues/${pr.number}/comments?per_page=100`, deps),
       github(`/repos/${repo}/pulls/${pr.number}/comments?per_page=100`, deps),

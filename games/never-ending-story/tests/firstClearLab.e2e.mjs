@@ -87,7 +87,7 @@ while ((await stage.getAttribute('data-phase')) === 'play' && beats < 120) {
 }
 await tickUntil(page.locator('[data-testid="sfg-card"]'), 'recipe card', 20000);
 // A first clear opens the page after the result buttons: close the stage with «ปิด».
-await page.locator('[data-testid="sfg-reveal"] .row .ghost').tap();
+await page.locator('[data-testid="sfg-close"]').tap();
 await tickUntil(page.locator('[data-testid="first-clear-page"]'), 'first-clear page', 5000).catch(async (e) => {
   await shot('no-page');
   throw new Error(`${e.message}; phase=${await stage.getAttribute('data-phase')} after ${beats} beats`);

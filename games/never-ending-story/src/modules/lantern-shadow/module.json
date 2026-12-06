@@ -2,15 +2,17 @@
   "id": "lantern-shadow",
   "name": "Lantern Shadow (lab)",
   "kind": "feature",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Lab game from GDP-0005: light a wooden lantern and turn its stencil plates until the light spots on the wall read as a digit or a picture (10 digits, 5 pictures). 2/3/4 plates by difficulty, angle snap 20/12/7 degrees, a 180-degree upside-down decoy on hard, three hint steps (blink a plate, lock a plate, ghost the target) that cost stars, a shadow sticker on a win. Theme-agnostic: figures, rules, copy, lighting and an optional fixed reveal come from themes.json; emits ShadowResult for a future event (Case 02, GDP-0010). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/lantern-shadow/index.ts",
   "publicEntries": [
     "src/modules/lantern-shadow/index.ts",
-    "src/modules/lantern-shadow/lab.ts"
+    "src/modules/lantern-shadow/lab.ts",
+    "src/modules/lantern-shadow/ruleSets.ts"
   ],
   "dependsOn": {
-    "minigame-core": "^1.12.1"
+    "minigame-core": "^1.12.1",
+    "star-rules": "^0.1.0"
   },
   "tags": {
     "isLab": true,

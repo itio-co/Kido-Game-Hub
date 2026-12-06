@@ -2,9 +2,12 @@
  * River Crossing (GDP-0003 seed_rev 7): theme-agnostic boat logic. No DOM, no event names, no case data.
  * Items start on the near bank; one boat carries up to `capacity` items per trip, and on later levels also up to
  * `weightCap`. Every crossing (there or back) is one trip. Cargo is unloaded on the bank the boat reaches. All items on the far bank = cleared. No fail state:
- * trips and hints decide the stars. A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
+ * trips decide the stars (GDP-0003 rev 7 table). A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
  * second mode with its own state, so nothing here assumes the boat is the only way across.
  */
+
+import { effectiveSettings } from '../star-rules/api.ts';
+import { RIVER_STAR_DEFAULTS, riverStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:river-crossing`). Same as the module id. */
 export const GAME_ID = 'river-crossing';
@@ -23,8 +26,6 @@ export type Level = {
   weightCap?: number;
   /** Item id → positive weight. Required on every item when `weightCap` is set. */
   weights?: Record<string, number>;
-  /** Optional 3-star trip count; default is the fewest trips (`minTrips`). 2 stars is any slower no-hint clear; 1 star is any hint. */
-  stars?: { three: number };
 };
 
 export type Side = 'near' | 'far';
@@ -43,7 +44,7 @@ export type RiverTheme = {
   levels: string[];
   /** Item id → icon (a short glyph). Names live in locales under `riverCrossing.item.<id>`. */
   items: Record<string, { icon: string }>;
-  /** Show the hint button (GDP §4: a hint on the loading order). Hints are unlimited; any hint makes the run 1 star. */
+  /** Show the hint button (GDP §4: a hint on the loading order). Hints are unlimited and do not change the star count. */
   hints: boolean;
   reveal: StoryReveal | null;
 };
@@ -145,13 +146,16 @@ export function minTrips(level: Pick<Level, 'items' | 'capacity' | 'weightCap' |
 export function countTrips(items: number, capacity: number): number {
   return items <= 0 ? 0 : 2 * Math.ceil(items / capacity) - 1;
 }
-export function thresholds(level: Level): { three: number } {
-  return { three: level.stars?.three ?? minTrips(level) };
+/** GDP-0003 rev 7 code default (3 stars at ≤3 rounds, 2 at 4, 1 from 5). God can change it through the star rule `river-crossing` (ruleSets.ts). */
+export const STAR_ROUNDS = RIVER_STAR_DEFAULTS;
+/** The limits in force for a level (God's stored rule, else the default). A missing limit is `Infinity`. */
+export function thresholds(_level?: Level, levelId?: string | null): { three: number; two: number } {
+  const t = effectiveSettings('river-crossing', levelId).settings?.metrics.trips ?? RIVER_STAR_DEFAULTS;
+  return { three: t.three ?? Infinity, two: t.two ?? Infinity };
 }
-/** Owner rule: no hint and trips = best → 3; no hint and trips > best → 2; any hint → 1. Never 0, never a fail. */
-export function starsFor(trips: number, level: Level, hints = 0): 1 | 2 | 3 {
-  if (hints > 0) return 1;
-  return trips <= thresholds(level).three ? 3 : 2;
+/** Stars from trip count only, through the star rule. `hints` is kept on the signature so callers can still pass it; it does not cap stars. Never 0, never a fail. */
+export function starsFor(trips: number, _level?: Level, _hints = 0, levelId?: string | null): 1 | 2 | 3 {
+  return riverStars.compute({ trips }, { level: levelId });
 }
 
 /** Items to take off (last in first) until the boat is under both caps. */
@@ -207,7 +211,7 @@ export function crossingResult(themeId: string, theme: RiverTheme, run: { level:
     won,
     trips: run.state.trips,
     par: minTrips(run.def),
-    stars: starsFor(run.state.trips, run.def, run.hints),
+    stars: starsFor(run.state.trips, run.def, run.hints, run.level),
     hints: run.hints,
     ms: Math.max(0, Math.round(run.ms)),
     reveal: won ? theme.reveal : null,
@@ -237,10 +241,6 @@ export function levelErrors(id: string, l: Level, items: Record<string, unknown>
       const total = cargoWeight(l.items ?? [], l);
       if (total <= l.weightCap) e.push(`${id}: weight cap never binds`);
     }
-  }
-  if (l.stars) {
-    const par = minTrips(l);
-    if (!(l.stars.three >= par)) e.push(`${id}: stars.three must be at least par`);
   }
   return e;
 }

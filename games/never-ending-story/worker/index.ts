@@ -16,7 +16,9 @@ import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
+import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
+import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -37,6 +39,15 @@ interface Env extends AuthEnv {
   INVITE_MODE?: string;
   /** Plain-text var (not a secret): comma-separated full player ids that resolve to role a_god (src/lib/roles.ts). Empty / unset = none. */
   NES_A_GOD_IDS?: string;
+  /** nes-pbac, names only (src/lib/githubLink.ts, githubSync.ts). All unset = the GitHub features are a safe no-op. */
+  GDP_GITHUB_TOKEN?: string;
+  GITHUB_OAUTH_CLIENT_ID?: string;
+  GITHUB_OAUTH_CLIENT_SECRET?: string;
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
+  GITHUB_ORG?: string;
+  GITHUB_TEAM_SYNC?: string;
+  GITHUB_SYNC_ENFORCE?: string;
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -345,6 +356,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     });
   }
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
+  // Rule overrides God has set (module rules): public read, small, cached 30 s at the edge.
+  if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
@@ -559,6 +572,12 @@ export function describeFailure(method: string, path: string, e: unknown): strin
 }
 
 export default {
+  /** Cron (set the trigger in the dashboard, see USER_STEPS): reconcile the GitHub teams with NES. A no-op while GITHUB_TEAM_SYNC is not "1" or the App is unset. */
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    if (syncState(env) !== 'ready') return;
+    const out = await runTeamSync(env as unknown as GithubSyncEnv);
+    console.log(out.ok ? `github-team-sync ${out.state}${out.state === 'ready' ? ` applied=${out.applied} failed=${out.failed}` : ''}` : `github-team-sync failed ${out.error}`);
+  },
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     let BASE: string;

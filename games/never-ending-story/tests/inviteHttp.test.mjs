@@ -58,7 +58,10 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   addPlayer(sqlite, ID(2), GOD, 'god', 'Helper');
   addPlayer(sqlite, ID(3), SPONSOR, 'player', 'Sponsor');
 
-  assert.deepEqual(await json(await get(env, '/invite/gate')), { ok: true, mode: 'beta' }, 'default is beta');
+  const gate0 = await json(await get(env, '/invite/gate'));
+  assert.equal(gate0.waitingList, true, 'default flag is ON');
+  assert.equal(gate0.mode, 'beta', 'legacy mode alias');
+  assert.equal(gate0.flag, 'feature:referral-waiting-list');
 
   // Existing players are unaffected: their token still works, and re-registering their id is the old 409.
   assert.equal((await get(env, '/players/me', SPONSOR)).status, 200);
@@ -127,8 +130,8 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(refs.referrers[0].playerId, ID(3));
   assert.equal(refs.referrers[0].pending, 1);
   assert.equal((await post(env, '/god/invites/codes', { maxUses: 1 }, GOD)).status, 403, 'god cannot mint codes');
-  assert.equal((await put(env, '/god/invites/settings', { mode: 'public' }, GOD)).status, 403, 'god cannot switch the mode');
-  assert.equal((await json(await get(env, '/god/invites/settings', GOD))).mode, 'beta');
+  assert.equal((await put(env, '/god/invites/settings', { waitingList: false }, GOD)).status, 403, 'god cannot toggle the flag');
+  assert.equal((await json(await get(env, '/god/invites/settings', GOD))).waitingList, true);
 
   const reqId = list.requests[0].id;
   assert.equal((await post(env, `/god/invites/requests/${reqId}/approve`, {}, SPONSOR)).status, 403);
@@ -221,10 +224,11 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   // Malformed codes count as guesses too.
   assert.equal((await post(env, '/invite/join', { playerId: ID(32), code: 'short' }, undefined, '10.9.9.11')).status, 400);
 
-  // Mode switch to public: no waiting list, a valid code only records the referrer, a bad or missing code still gets in.
-  assert.equal((await json(await put(env, '/god/invites/settings', { mode: 'public' }, SUPER))).mode, 'public');
-  assert.equal((await put(env, '/god/invites/settings', { mode: 'nope' }, SUPER)).status, 400);
-  assert.equal((await json(await get(env, '/invite/gate'))).mode, 'public');
+  // Flag off: no waiting list, a valid code only records the referrer, a bad or missing code still gets in.
+  assert.equal((await json(await put(env, '/god/invites/settings', { waitingList: false }, SUPER))).waitingList, false);
+  assert.equal((await put(env, '/god/invites/settings', { waitingList: 'nope' }, SUPER)).status, 400);
+  assert.equal((await json(await get(env, '/invite/gate'))).waitingList, false);
+  assert.equal((await json(await get(env, '/invite/gate'))).mode, 'public', 'legacy mode alias when off');
   const pub = await json(await post(env, '/god/invites/codes', {}, SUPER));
   res = await post(env, '/players/register', { playerId: ID(40), nickname: 'Pub', invite: pub.code });
   assert.equal(res.status, 200);
@@ -237,8 +241,9 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
   assert.equal(sqlite.prepare('SELECT referred_at FROM players WHERE playerId=?').get(ID(42)).referred_at, null);
   assert.equal((await json(await post(env, '/invite/join', { playerId: ID(43), code: pub.code }))).status, 'open');
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM invite_requests WHERE player_id=?').get(ID(43)).n, 0);
-  // Back to beta: the same endpoint gates again.
+  // Back on: the same endpoint gates again. Legacy `{ mode: 'beta' }` also still writes the new key.
   await put(env, '/god/invites/settings', { mode: 'beta' }, SUPER);
+  assert.equal((await json(await get(env, '/invite/gate'))).waitingList, true);
   assert.equal((await post(env, '/players/register', { playerId: ID(44) })).status, 403);
 }
 
@@ -246,10 +251,30 @@ const SUPER = 'tok-super-test', GOD = 'tok-god-test', SPONSOR = 'tok-sponsor-tes
 {
   const { sqlite, env } = setup({ INVITE_MODE: 'public' });
   addPlayer(sqlite, ID(1), SUPER, 'super_god');
-  assert.equal((await json(await get(env, '/invite/gate'))).mode, 'public');
+  const g = await json(await get(env, '/invite/gate'));
+  assert.equal(g.waitingList, false);
+  assert.equal(g.source, 'env');
   assert.equal((await post(env, '/players/register', { playerId: ID(50) })).status, 200);
-  await put(env, '/god/invites/settings', { mode: 'beta' }, SUPER);
-  assert.equal((await post(env, '/players/register', { playerId: ID(51) })).status, 403, 'D1 setting beats the env var');
+  await put(env, '/god/invites/settings', { waitingList: true }, SUPER);
+  assert.equal((await json(await get(env, '/invite/gate'))).source, 'god');
+  assert.equal((await post(env, '/players/register', { playerId: ID(51) })).status, 403, 'D1 flag beats the env var');
+}
+
+// ---------------------------------------------------------------- leftover god_meta.invite_mode is honored until the new flag key is written
+{
+  const { sqlite, env } = setup();
+  addPlayer(sqlite, ID(1), SUPER, 'super_god');
+  await get(env, '/invite/gate'); // create tables
+  sqlite.prepare("INSERT INTO god_meta (key, value, updated_at) VALUES ('invite_mode', 'public', 1)").run();
+  const g = await json(await get(env, '/invite/gate'));
+  assert.equal(g.waitingList, false, 'legacy public = flag off');
+  assert.equal(g.source, 'legacy');
+  assert.equal((await post(env, '/players/register', { playerId: ID(70) })).status, 200);
+  await put(env, '/god/invites/settings', { waitingList: true }, SUPER);
+  assert.equal((await json(await get(env, '/invite/gate'))).waitingList, true);
+  assert.equal((await json(await get(env, '/invite/gate'))).source, 'god');
+  assert.equal((await post(env, '/players/register', { playerId: ID(71) })).status, 403, 'new flag key beats leftover invite_mode');
+  assert.equal(sqlite.prepare("SELECT value FROM god_meta WHERE key='invite_mode'").get().value, 'public', 'legacy row is left in place');
 }
 
 // ---------------------------------------------------------------- an older database (players without the new columns) upgrades on first use

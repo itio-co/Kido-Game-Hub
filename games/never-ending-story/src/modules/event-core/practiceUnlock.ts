@@ -1,7 +1,7 @@
 /**
  * Minigame-menu unlocks (event-core 1.7.0). A card opens on a first clear or an older save's `played` slug.
  * Hub games (stirfry, piano, typing, typist) are tagged isLab: they stay on the menu as locked cards until then.
- * Every other lab game (stirfry-grandma, connecting-star, lantern-shadow, river-crossing, knot-untangle) is GOD only:
+ * Every other lab game (stirfry-grandma, connecting-star, lantern-shadow, river-crossing, knot-untangle, color-paths, squirrel-go-nuts) is GOD only:
  * hidden from players, and while GOD is active (`state.god`) listed with a LAB badge and open whatever its lock state.
  * Challenge and event entry are not gated here.
  */
