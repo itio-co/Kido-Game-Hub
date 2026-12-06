@@ -191,7 +191,7 @@
       "slug": "flow/cutscene/case-01/p3",
       "eventId": "case-01",
       "image": "cutscene-01-p3.jpg",
-      "caption": "แต่คุณย่าดูไม่สบายใจเลย…",
+      "caption": "แต่ย่าดูไม่สบายใจ…",
       "lines": [
         {
           "id": "a4c0e001-0000-4000-8000-00000000006b",
@@ -199,10 +199,10 @@
           "title": "ย่ามะลิ",
           "slug": "flow/cutscene/case-01/p3/grandma",
           "who": "ย่ามะลิ",
-          "text": "อัลบั้มรูปครอบครัวหายไปจากชั้นจ้ะ ในนั้นมีรูปปู่ตอนหนุ่ม ๆ ด้วย",
+          "text": "อัลบั้มหายจากชั้นจ้ะ มีรูปปู่ตอนหนุ่มด้วย",
           "x": 2,
-          "y": 35,
-          "w": 28,
+          "y": 4,
+          "w": 96,
           "titleEn": "Grandma Mali",
           "whoEn": "Grandma Mali",
           "textEn": "The family photo album is missing from the shelf. It has a photo of Grandpa when he was young, too."
@@ -213,7 +213,7 @@
           "title": "หนู",
           "slug": "flow/cutscene/case-01/p3/child",
           "who": "หนู",
-          "text": "ไม่ต้องห่วงนะย่า หนูจะช่วยตามหาเอง!",
+          "text": "ไม่ห่วงนะย่า หนูช่วยหาให้!",
           "x": 58,
           "y": 74,
           "w": 40,

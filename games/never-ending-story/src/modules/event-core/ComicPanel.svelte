@@ -277,7 +277,9 @@
     pointer-events: none;
     left: min(var(--x), calc(100% - var(--w)));
     top: var(--y);
-    max-width: min(var(--w), 100%);
+    /* Authored width is the box, for both languages. Long lines may still grow in layoutBubbles. */
+    width: min(var(--w), 100%);
+    max-width: 100%;
     background: var(--surface-2);
     color: var(--text);
     border-radius: 16px;
