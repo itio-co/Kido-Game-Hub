@@ -34,7 +34,7 @@ async function open(width, height, { sound, touch, video }) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
     return route.abort();
   });
   await page.addInitScript(([s]) => {
@@ -56,9 +56,8 @@ async function open(width, height, { sound, touch, video }) {
   const float = page.locator('[data-testid="god-float"]');
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
-  await press(float, touch);
-  await press(page.locator('[data-testid="god-float-lab"]'), touch);
-  await press(page.locator('[data-testid="god-lab-stirfry-grandma"]'), touch);
+  // No Lab button (policy 1.0.0): a role with lab:view opens the Lab game from the practice list, here by its #/play route.
+  await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
   await page.locator('[data-testid="sfg-invite"]').waitFor({ timeout: 20000 });
   return { ctx, page };
 }
