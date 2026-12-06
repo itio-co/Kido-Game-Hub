@@ -1,18 +1,20 @@
 /**
- * Worker handlers for Open Beta invites and the waiting list (module `invite`).
+ * Worker handlers for invites and the waiting list (module `invite`).
  *
  * Public API (no player token needed, throttled): GET /invite/gate, POST /invite/join, POST /invite/status.
- * Player API: GET /invite/me (their personal code + counts). God API: inviteGodApi (requests, codes, mode).
+ * Player API: GET /invite/me (their personal code + counts). God API: inviteGodApi (requests, codes, flag).
  * Registration hook: registerGate + applyReferrer, called by POST /players/register.
  *
- * Mode `beta` (default): a new player id cannot register until a God approves its waiting-list request.
- * Mode `public`: an invite code only records the referrer. D1 `god_meta.invite_mode` wins; the Worker var
- * INVITE_MODE is the fallback; unset means `beta`. Existing players are never touched by the gate.
- * No `players` row exists for a waiting invitee. Tokens, tickets and IPs are only ever stored as SHA-256 hashes.
+ * Flag `feature:referral-waiting-list` (default ON): a new player id cannot register until a God approves
+ * its waiting-list request. When OFF, anyone may join and an invite code only records the referrer.
+ * Resolution: D1 `god_meta['feature:referral-waiting-list']` wins; else legacy `god_meta.invite_mode`
+ * (`beta` = on, `public` = off); else the Worker var INVITE_MODE with the same meaning; unset means ON.
+ * Existing players are never touched by the gate. No `players` row exists for a waiting invitee.
+ * Tokens, tickets and IPs are only ever stored as SHA-256 hashes.
  */
 import {
-  THROTTLE, codeProblem, formatCode, isRequestStatus, newInviteCode, normalizeCode, parseMode,
-  type CodeKind, type CodeProblem, type InviteMode, type RequestStatus,
+  THROTTLE, WAITING_LIST_FLAG, codeProblem, formatCode, isRequestStatus, newInviteCode, normalizeCode, parseMode, parseWaitingList,
+  type CodeKind, type CodeProblem, type RequestStatus,
 } from './rules';
 
 type Stmt = {
@@ -87,17 +89,39 @@ export async function ensureInviteTables(db: InviteDb): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// mode
+// feature:referral-waiting-list (global flag; default ON)
 // ---------------------------------------------------------------------------
 
+export const FLAG_KEY = WAITING_LIST_FLAG;
+/** @deprecated 0.10.0 key; still read when FLAG_KEY is unset. */
 export const MODE_KEY = 'invite_mode';
-export async function inviteMode(env: InviteEnv): Promise<{ mode: InviteMode; source: 'god' | 'env' | 'default' }> {
+
+export type FlagSource = 'god' | 'legacy' | 'env' | 'default';
+export type WaitingListFlag = { waitingList: boolean; source: FlagSource };
+
+function flagView(f: WaitingListFlag) {
+  return { waitingList: f.waitingList, mode: f.waitingList ? 'beta' : 'public', source: f.source, flag: FLAG_KEY };
+}
+
+async function metaValue(db: InviteDb, key: string): Promise<string | null> {
+  const row = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(key).first<{ value: string }>();
+  return row?.value ?? null;
+}
+
+export async function waitingListFlag(env: InviteEnv): Promise<WaitingListFlag> {
   await ensureInviteTables(env.DB);
-  const row = await env.DB.prepare('SELECT value FROM god_meta WHERE key=?').bind(MODE_KEY).first<{ value: string }>();
-  const stored = parseMode(row?.value);
-  if (stored) return { mode: stored, source: 'god' };
+  const stored = parseWaitingList(await metaValue(env.DB, FLAG_KEY));
+  if (stored !== null) return { waitingList: stored, source: 'god' };
+  const legacy = parseMode(await metaValue(env.DB, MODE_KEY));
+  if (legacy) return { waitingList: legacy === 'beta', source: 'legacy' };
   const fromEnv = parseMode(env.INVITE_MODE);
-  return fromEnv ? { mode: fromEnv, source: 'env' } : { mode: 'beta', source: 'default' };
+  return fromEnv ? { waitingList: fromEnv === 'beta', source: 'env' } : { waitingList: true, source: 'default' };
+}
+
+/** @deprecated use waitingListFlag; kept so older call sites that expect `{ mode }` still compile. */
+export async function inviteMode(env: InviteEnv): Promise<{ mode: 'beta' | 'public'; source: FlagSource }> {
+  const f = await waitingListFlag(env);
+  return { mode: f.waitingList ? 'beta' : 'public', source: f.source };
 }
 
 // ---------------------------------------------------------------------------
@@ -164,8 +188,8 @@ type RequestRow = {
 
 /** Decide whether a NEW player id may register. Never called for ids that already have a token. */
 export async function registerGate(env: InviteEnv, b: { playerId: string; invite?: unknown; ticket?: unknown }, now: number): Promise<GateResult> {
-  const { mode } = await inviteMode(env);
-  if (mode === 'public') {
+  const { waitingList } = await waitingListFlag(env);
+  if (!waitingList) {
     const code = normalizeCode(b.invite);
     if (!code) return { allow: true, referrer: null };
     const row = await loadCode(env.DB, code);
@@ -208,9 +232,9 @@ async function join(req: Request, env: InviteEnv, now: number): Promise<Response
   await note(db, ip, 'join', now);
   const playerId = String(b.playerId ?? '');
   if (!ID_RE.test(playerId)) return err(400, 'bad playerId');
-  const { mode } = await inviteMode(env);
+  const flag = await waitingListFlag(env);
   const code = normalizeCode(b.code);
-  if (mode === 'public') return json({ ok: true, mode, status: 'open' });
+  if (!flag.waitingList) return json({ ok: true, ...flagView(flag), status: 'open' });
   const fail = async (error: CodeProblem) => { await note(db, ip, 'join-fail', now); return err(error === 'invalid-code' ? 400 : 409, error); };
   if (!code) return fail('invalid-code');
   const owned = await db.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
@@ -218,7 +242,7 @@ async function join(req: Request, env: InviteEnv, now: number): Promise<Response
   const existing = await db.prepare('SELECT * FROM invite_requests WHERE player_id=?').bind(playerId).first<RequestRow>();
   if (existing) {
     const ticket = typeof b.ticket === 'string' ? b.ticket : '';
-    if (ticket && existing.ticket_hash === (await sha256Hex(ticket))) return json({ ok: true, mode, ...statusView(existing) });
+    if (ticket && existing.ticket_hash === (await sha256Hex(ticket))) return json({ ok: true, ...flagView(flag), ...statusView(existing) });
     return err(409, 'already-requested');
   }
   const row = await loadCode(db, code);
@@ -238,7 +262,7 @@ async function join(req: Request, env: InviteEnv, now: number): Promise<Response
     await giveUseBack(db, code);
     return err(409, 'already-requested');
   }
-  return json({ ok: true, mode, status, ticket, requestedAt: now });
+  return json({ ok: true, ...flagView(flag), status, ticket, requestedAt: now });
 }
 
 async function status(req: Request, env: InviteEnv, now: number): Promise<Response> {
@@ -264,8 +288,8 @@ async function me(env: InviteEnv, playerId: string, now: number): Promise<Respon
   const by = Object.fromEntries((results ?? []).map((r) => [r.status, Number(r.n)]));
   const joined = await db.prepare('SELECT COUNT(*) AS n FROM players WHERE referred_by_player_id=?').bind(playerId).first<{ n: number }>();
   const used = await db.prepare("SELECT COALESCE(SUM(uses),0) AS n FROM invite_codes WHERE owner_player_id=? AND kind='player'").bind(playerId).first<{ n: number }>();
-  const { mode } = await inviteMode(env);
-  return json({ ok: true, mode, code, display: formatCode(code), stats: { used: Number(used?.n ?? 0), pending: by.pending ?? 0, approved: by.approved ?? 0, rejected: by.rejected ?? 0, joined: Number(joined?.n ?? 0) } });
+  const flag = await waitingListFlag(env);
+  return json({ ok: true, ...flagView(flag), code, display: formatCode(code), stats: { used: Number(used?.n ?? 0), pending: by.pending ?? 0, approved: by.approved ?? 0, rejected: by.rejected ?? 0, joined: Number(joined?.n ?? 0) } });
 }
 
 /** Routes under /invite/*. `playerId` is the caller's player (from the bearer token) or null. */
@@ -273,7 +297,7 @@ export async function inviteApi(req: Request, env: InviteEnv, path: string, play
   if (!path.startsWith('/invite/')) return null;
   const now = Date.now();
   await ensureInviteTables(env.DB);
-  if (path === '/invite/gate' && req.method === 'GET') return json({ ok: true, mode: (await inviteMode(env)).mode });
+  if (path === '/invite/gate' && req.method === 'GET') return json({ ok: true, ...flagView(await waitingListFlag(env)) });
   if (path === '/invite/join' && req.method === 'POST') return join(req, env, now);
   if (path === '/invite/status' && req.method === 'POST') return status(req, env, now);
   if (path === '/invite/me' && req.method === 'GET') return playerId ? me(env, playerId, now) : err(401, 'unauthorized');
@@ -395,7 +419,7 @@ export async function inviteGodApi(req: Request, env: InviteEnv, path: string, w
   if (path === '/invites/referrers' && req.method === 'GET') return (blocked = await deny('invites:read')) ?? referrers(env);
   if (path === '/invites/codes' && req.method === 'GET') return (blocked = await deny('invites:read')) ?? listCodes(env, url);
   if (path === '/invites/settings' && req.method === 'GET') {
-    return (blocked = await deny('invites:read')) ?? json({ ok: true, ...(await inviteMode(env)) });
+    return (blocked = await deny('invites:read')) ?? json({ ok: true, ...flagView(await waitingListFlag(env)) });
   }
   const m = /^\/invites\/requests\/([^/]+)\/(approve|reject)$/.exec(path);
   if (m && req.method === 'POST') return (blocked = await deny('invites:moderate')) ?? decide(env, decodeURIComponent(m[1]), m[2] as 'approve' | 'reject', await body(req), who, now);
@@ -410,10 +434,11 @@ export async function inviteGodApi(req: Request, env: InviteEnv, path: string, w
   }
   if (path === '/invites/settings' && req.method === 'PUT') {
     if ((blocked = await deny('invites:manage'))) return blocked;
-    const mode = parseMode((await body(req)).mode);
-    if (!mode) return err(400, 'bad-mode');
-    await env.DB.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(MODE_KEY, mode, now).run();
-    return json({ ok: true, mode, source: 'god' });
+    const b = await body(req);
+    const waitingList = parseWaitingList(b.waitingList ?? b.enabled ?? b.mode);
+    if (waitingList === null) return err(400, 'bad-flag');
+    await env.DB.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(FLAG_KEY, waitingList ? 'on' : 'off', now).run();
+    return json({ ok: true, ...flagView({ waitingList, source: 'god' }) });
   }
   return err(404, 'no such endpoint');
 }

@@ -1,5 +1,5 @@
 // Invite code rules (src/modules/invite/rules.ts): format, normalisation, availability, links. Run by `npm test`.
-import { CODE_ALPHABET, CODE_LENGTH, codeFromSearch, codeProblem, formatCode, inviteUrl, newInviteCode, normalizeCode, parseMode } from '../src/modules/invite/rules.ts';
+import { CODE_ALPHABET, CODE_LENGTH, WAITING_LIST_FLAG, codeFromSearch, codeProblem, formatCode, inviteUrl, newInviteCode, normalizeCode, parseMode, parseWaitingList } from '../src/modules/invite/rules.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -61,6 +61,19 @@ test('parseMode accepts only beta and public', () => {
   eq(parseMode('public'), 'public');
   eq(parseMode('Beta'), null);
   eq(parseMode(undefined), null);
+});
+
+test('parseWaitingList accepts booleans, on/off, 1/0, and legacy beta/public', () => {
+  eq(parseWaitingList(true), true);
+  eq(parseWaitingList('on'), true);
+  eq(parseWaitingList('true'), true);
+  eq(parseWaitingList('1'), true);
+  eq(parseWaitingList('beta'), true);
+  eq(parseWaitingList(false), false);
+  eq(parseWaitingList('off'), false);
+  eq(parseWaitingList('public'), false);
+  eq(parseWaitingList('maybe'), null);
+  eq(WAITING_LIST_FLAG, 'feature:referral-waiting-list');
 });
 
 if (failed) process.exitCode = 1;

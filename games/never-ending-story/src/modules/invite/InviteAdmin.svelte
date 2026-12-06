@@ -15,7 +15,7 @@
     request: Request;
     /** invites:moderate: approve and reject. */
     canModerate?: boolean;
-    /** invites:manage: special codes and the beta/public switch. */
+    /** invites:manage: special codes and the waiting-list flag. */
     canManage?: boolean;
     onFlash: (msg: string) => void;
     /** Map an API error to its code, or null when the shell already handled it (401). */
@@ -29,7 +29,7 @@
   let list = $state<Row | null>(null);
   let referrers = $state<Row[]>([]);
   let codes = $state<Row[]>([]);
-  let mode = $state<'beta' | 'public' | null>(null);
+  let waitingList = $state<boolean | null>(null);
   let loadErr = $state('');
   let busy = $state(false);
   let form = $state({ note: '', maxUses: '', days: '', autoApprove: false });
@@ -51,7 +51,8 @@
   async function loadSide(): Promise<void> {
     try {
       referrers = ((await request<Row>('invites/referrers')).referrers ?? []) as Row[];
-      mode = ((await request<Row>('invites/settings')).mode ?? null) as typeof mode;
+      const st = await request<Row>('invites/settings');
+      waitingList = typeof st.waitingList === 'boolean' ? st.waitingList : st.mode === 'beta';
       if (canManage) codes = ((await request<Row>('invites/codes')).codes ?? []) as Row[];
     } catch (e) { fail(e); }
   }
@@ -63,9 +64,9 @@
     catch (e) { fail(e); }
     busy = false;
   }
-  async function setMode(next: 'beta' | 'public'): Promise<void> {
+  async function setFlag(next: boolean): Promise<void> {
     busy = true;
-    try { await request('invites/settings', { method: 'PUT', body: JSON.stringify({ mode: next }) }); mode = next; onFlash(t('invite.admin.modeSaved')); }
+    try { await request('invites/settings', { method: 'PUT', body: JSON.stringify({ waitingList: next }) }); waitingList = next; onFlash(t('invite.admin.flagSaved')); }
     catch (e) { fail(e); }
     busy = false;
   }
@@ -95,16 +96,16 @@
 
 <section class="inv-admin" data-testid="invite-admin">
   <h2>{t('invite.admin.title')}</h2>
-  {#if mode}
-    <div class="inv-mode" data-testid="invite-mode" data-mode={mode}>
-      <span>{t('invite.admin.mode')}: <b>{t(`invite.admin.mode.${mode}`)}</b></span>
+  {#if waitingList !== null}
+    <div class="inv-mode" data-testid="invite-flag" data-on={waitingList ? 'true' : 'false'}>
+      <span>{t('invite.admin.flag')}: <b>{t(waitingList ? 'invite.admin.flag.on' : 'invite.admin.flag.off')}</b></span>
       {#if canManage}
-        <button type="button" class="inv-chip" disabled={busy} data-testid="invite-mode-toggle" onclick={() => setMode(mode === 'beta' ? 'public' : 'beta')}>
-          {mode === 'beta' ? t('invite.admin.toPublic') : t('invite.admin.toBeta')}
+        <button type="button" class="inv-chip" disabled={busy} data-testid="invite-flag-toggle" onclick={() => setFlag(!waitingList)}>
+          {waitingList ? t('invite.admin.flagOff') : t('invite.admin.flagOn')}
         </button>
       {/if}
     </div>
-    <p class="inv-hint">{t(`invite.admin.mode.${mode}.hint`)}</p>
+    <p class="inv-hint">{t(waitingList ? 'invite.admin.flag.on.hint' : 'invite.admin.flag.off.hint')}</p>
   {/if}
 
   <div class="inv-chips" data-testid="invite-filters">
