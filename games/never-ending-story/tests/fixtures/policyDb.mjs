@@ -16,6 +16,23 @@ export function handlePolicySql(state, s, args) {
   if (starts(s, 'CREATE TABLE IF NOT EXISTS rbac_') || starts(s, 'CREATE INDEX IF NOT EXISTS rbac_policy_audit_at')) {
     return { kind: 'run', value: { meta: { changes: 0 } } };
   }
+  // nes-pbac group tables: DDL and the 12-row catalog are no-ops here; nobody holds a group or a GitHub link in these mocks.
+  if (/^CREATE (TABLE|INDEX) IF NOT EXISTS (rbac_groups|player_groups|rbac_group_audit|player_github_links|github_link_pending|github_sync_log)/.test(s) || starts(s, 'INSERT OR IGNORE INTO rbac_groups')) {
+    return { kind: 'run', value: { meta: { changes: 0 } } };
+  }
+  if (starts(s, 'SELECT group_id, scope FROM player_groups')) return { kind: 'all', value: { results: [] } };
+  if (starts(s, 'SELECT 1 AS n FROM player_github_links')) return { kind: 'first', value: null };
+  if (starts(s, 'SELECT conditions, updated_by FROM rbac_policies WHERE id=?')) {
+    const p = state.policies.get(args[0]);
+    return { kind: 'first', value: p ? { conditions: p.conditions, updated_by: p.updated_by } : null };
+  }
+  if (starts(s, 'UPDATE rbac_policies SET conditions=?')) {
+    const [conditions, updated_at, updated_by, id] = args;
+    const p = state.policies.get(id);
+    if (!p || p.updated_by !== args[4]) return { kind: 'run', value: { meta: { changes: 0 } } };
+    Object.assign(p, { conditions, updated_at, updated_by });
+    return { kind: 'run', value: { meta: { changes: 1 } } };
+  }
   if (starts(s, 'INSERT OR IGNORE INTO rbac_roles')) {
     const [id, name, builtin, created_at] = args;
     if (!state.roles.has(id)) state.roles.set(id, { id, name, builtin, created_at });

@@ -17,6 +17,7 @@ async function load(input) {
 const store = await load('src/modules/gdp/store.ts');
 const seedsGen = await import('../scripts/gdp-seeds.mjs');
 const policies = await load('src/lib/policies.ts');
+const gid = await load('src/modules/gdp/ids.ts');
 
 // ---- committed seeds.generated.ts stays valid offline (unique, sorted); not checked against a live clone
 const seeds = (await load('src/modules/gdp/seeds.generated.ts')).GDP_SEEDS;
@@ -29,7 +30,8 @@ for (const s of seeds) {
   assert.ok(s.title && s.body.length > 50, `${s.id} has a title and body`);
   assert.ok(!/^---/.test(s.body), `${s.id} body has no frontmatter`);
 }
-assert.equal(seeds.find((s) => s.id === 'GDP-0001').targetVersion, '1.0.0');
+assert.ok(seeds.every((s) => /^GAME-\d{4}$/.test(s.id)), 'committed seeds are GAME ids only');
+assert.ok(seeds.find((s) => s.id === 'GAME-0001').legacyId === 'GDP-0002', 'GAME-0001 keeps its legacy id');
 assert.deepEqual(store.GDP_TYPES, ['minigame', 'event', 'episode', 'mode', 'system']);
 
 // ---- folder GDP with a companion file (temp fixture; no in-repo docs/gdp)
@@ -58,33 +60,33 @@ function withTempGdpDir(fn) {
 }
 
 withTempGdpDir((dir) => {
-  mkdirSync(path.join(dir, 'GDP-0099-folder-fixture'));
-  writeFileSync(path.join(dir, 'GDP-0099-folder-fixture', 'GDP-0099-folder-fixture.md'), fixtureProposal('GDP-0099', 'folder-fixture'));
-  writeFileSync(path.join(dir, 'GDP-0099-folder-fixture', 'storyboard-case-02.md'), '# storyboard companion, must be ignored\n');
+  mkdirSync(path.join(dir, 'GAME-0099-folder-fixture'));
+  writeFileSync(path.join(dir, 'GAME-0099-folder-fixture', 'GAME-0099-folder-fixture.md'), fixtureProposal('GAME-0099', 'folder-fixture'));
+  writeFileSync(path.join(dir, 'GAME-0099-folder-fixture', 'storyboard-case-02.md'), '# storyboard companion, must be ignored\n');
   writeFileSync(path.join(dir, 'README.md'), '# not a proposal\n');
   const files = seedsGen.listProposalFiles(dir);
   assert.equal(files.length, 1);
-  assert.equal(path.basename(files[0]), 'GDP-0099-folder-fixture.md');
+  assert.equal(path.basename(files[0]), 'GAME-0099-folder-fixture.md');
   const folderSeeds = seedsGen.loadSeeds(dir);
-  assert.deepEqual(folderSeeds.map((s) => s.id), ['GDP-0099']);
+  assert.deepEqual(folderSeeds.map((s) => s.id), ['GAME-0099']);
   assert.equal(folderSeeds[0].title, 'Fixture title');
   assert.ok(!folderSeeds[0].body.includes('storyboard'));
   assert.ok(!/^---/.test(folderSeeds[0].body));
-  writeFileSync(path.join(dir, 'GDP-0001-flat.md'), fixtureProposal('GDP-0001', 'flat', 'Flat title'));
-  assert.deepEqual(seedsGen.loadSeeds(dir).map((s) => s.id), ['GDP-0001', 'GDP-0099']);
+  writeFileSync(path.join(dir, 'GAME-0001-flat.md'), fixtureProposal('GAME-0001', 'flat', 'Flat title'));
+  assert.deepEqual(seedsGen.loadSeeds(dir).map((s) => s.id), ['GAME-0001', 'GAME-0099']);
 });
 
 withTempGdpDir((dir) => {
-  writeFileSync(path.join(dir, 'GDP-0001-flat.md'), fixtureProposal('GDP-0001', 'flat'));
-  mkdirSync(path.join(dir, 'GDP-0001-dup'));
-  writeFileSync(path.join(dir, 'GDP-0001-dup', 'GDP-0001-dup.md'), fixtureProposal('GDP-0001', 'dup'));
-  assert.throws(() => seedsGen.listProposalFiles(dir), /duplicate GDP-0001/);
+  writeFileSync(path.join(dir, 'GAME-0001-flat.md'), fixtureProposal('GAME-0001', 'flat'));
+  mkdirSync(path.join(dir, 'GAME-0001-dup'));
+  writeFileSync(path.join(dir, 'GAME-0001-dup', 'GAME-0001-dup.md'), fixtureProposal('GAME-0001', 'dup'));
+  assert.throws(() => seedsGen.listProposalFiles(dir), /duplicate GAME-0001/);
 });
 
 withTempGdpDir((dir) => {
-  mkdirSync(path.join(dir, 'GDP-0098-empty'));
-  writeFileSync(path.join(dir, 'GDP-0098-empty', 'storyboard-case-02.md'), '# companion only\n');
-  assert.throws(() => seedsGen.listProposalFiles(dir), /missing GDP-0098-\*\.md proposal/);
+  mkdirSync(path.join(dir, 'GAME-0098-empty'));
+  writeFileSync(path.join(dir, 'GAME-0098-empty', 'storyboard-case-02.md'), '# companion only\n');
+  assert.throws(() => seedsGen.listProposalFiles(dir), /missing GAME-0098-\*\.md proposal/);
 });
 
 function runSeeds(args, env = {}) {
@@ -101,9 +103,9 @@ function runSeeds(args, env = {}) {
 // ---- repo layout: scan <dir>/gdp/, skip .gitkeep and README.md
 withTempGdpDir((dir) => {
   const gdp = path.join(dir, 'gdp');
-  mkdirSync(path.join(gdp, 'GDP-0099-folder-fixture'), { recursive: true });
-  writeFileSync(path.join(gdp, 'GDP-0099-folder-fixture', 'GDP-0099-folder-fixture.md'), fixtureProposal('GDP-0099', 'folder-fixture'));
-  writeFileSync(path.join(gdp, 'GDP-0099-folder-fixture', 'storyboard-case-02.md'), '# companion, ignored\n');
+  mkdirSync(path.join(gdp, 'GAME-0099-folder-fixture'), { recursive: true });
+  writeFileSync(path.join(gdp, 'GAME-0099-folder-fixture', 'GAME-0099-folder-fixture.md'), fixtureProposal('GAME-0099', 'folder-fixture'));
+  writeFileSync(path.join(gdp, 'GAME-0099-folder-fixture', 'storyboard-case-02.md'), '# companion, ignored\n');
   writeFileSync(path.join(gdp, 'README.md'), '# not a proposal\n');
   writeFileSync(path.join(gdp, '.gitkeep'), '');
   writeFileSync(path.join(dir, 'README.md'), '# repo readme, ignored\n');
@@ -111,8 +113,8 @@ withTempGdpDir((dir) => {
   assert.equal(seedsGen.resolveSourceDir(gdp), gdp);
   const files = seedsGen.listProposalFiles(dir);
   assert.equal(files.length, 1);
-  assert.equal(path.basename(files[0]), 'GDP-0099-folder-fixture.md');
-  assert.deepEqual(seedsGen.loadSeeds(dir).map((s) => s.id), ['GDP-0099']);
+  assert.equal(path.basename(files[0]), 'GAME-0099-folder-fixture.md');
+  assert.deepEqual(seedsGen.loadSeeds(dir).map((s) => s.id), ['GAME-0099']);
   const out = path.join(dir, 'seeds.ts');
   const written = runSeeds(['--dir', dir, '--out', out]);
   assert.equal(written.status, 0, written.stderr);
@@ -148,16 +150,16 @@ withTempGdpDir((dir) => {
 });
 
 // ---- default dir is the gitignored clone folder, not docs/gdp
-assert.ok(seedsGen.DEFAULT_DIR.endsWith(`${path.sep}.gdp-src`));
+assert.ok(seedsGen.DEFAULT_DIR.endsWith(path.join(".gdp-src", "game")));
 assert.ok(!seedsGen.DEFAULT_DIR.includes(`${path.sep}docs${path.sep}gdp`));
 
 // ---- frontmatter parser
-const fm = seedsGen.parseFrontmatter('---\nid: GDP-0009\ntitle: "x"\nmodules: [a, b-c]\ngdd_modules: []\n---\n\n# body\n');
-assert.deepEqual(fm.meta, { id: 'GDP-0009', title: 'x', modules: ['a', 'b-c'], gdd_modules: [] });
+const fm = seedsGen.parseFrontmatter('---\nid: GAME-0009\ntitle: "x"\nmodules: [a, b-c]\ngdd_modules: []\n---\n\n# body\n');
+assert.deepEqual(fm.meta, { id: 'GAME-0009', title: 'x', modules: ['a', 'b-c'], gdd_modules: [] });
 assert.equal(fm.body, '# body\n');
-assert.throws(() => seedsGen.seedOf('GDP-0009-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: done\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /status/);
-assert.throws(() => seedsGen.seedOf('GDP-0009-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: superseded\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /superseded_by/);
-assert.throws(() => seedsGen.seedOf('GDP-0008-x.md', '---\nid: GDP-0009\ntitle: t\nstatus: proposed\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /file name/);
+assert.throws(() => seedsGen.seedOf('GAME-0009-x.md', '---\nid: GAME-0009\ntitle: t\nstatus: done\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /status/);
+assert.throws(() => seedsGen.seedOf('GAME-0009-x.md', '---\nid: GAME-0009\ntitle: t\nstatus: superseded\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /superseded_by/);
+assert.throws(() => seedsGen.seedOf('GAME-0008-x.md', '---\nid: GAME-0009\ntitle: t\nstatus: proposed\ncreated: 2026-12-05T00:00:00+07:00\nseed_rev: 1\n---\nb'), /file name/);
 
 // ---- field validation
 assert.deepEqual(store.parseModules('event-core, event-01 event-core'), ['event-core', 'event-01']);
@@ -186,16 +188,16 @@ assert.equal(store.parseCommentBody({ body: '   ' }), null);
 assert.equal(store.parseCommentBody({ body: 'x'.repeat(store.GDP_MAX_COMMENT + 1) }), null);
 
 // ---- status rules
-const cur = { id: 'GDP-0001', status: 'proposed' };
+const cur = { id: 'GAME-0001', status: 'proposed' };
 assert.equal(store.checkStatusChange(cur, { status: 'proposed' }).error, 'same-status');
 assert.equal(store.checkStatusChange(cur, { status: 'nope' }).error, 'bad-status');
 assert.equal(store.checkStatusChange(cur, { status: 'superseded' }).error, 'bad-superseded-by');
-assert.equal(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GDP-0001' }).error, 'self-supersede');
-assert.deepEqual(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GDP-0002', note: 'n' }), { ok: true, to: 'superseded', supersededBy: 'GDP-0002', note: 'n' });
-assert.equal(store.checkStatusChange(cur, { status: 'accepted', supersededBy: 'GDP-0002' }).supersededBy, null);
+assert.equal(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GAME-0001' }).error, 'self-supersede');
+assert.deepEqual(store.checkStatusChange(cur, { status: 'superseded', supersededBy: 'GAME-0002', note: 'n' }), { ok: true, to: 'superseded', supersededBy: 'GAME-0002', note: 'n' });
+assert.equal(store.checkStatusChange(cur, { status: 'accepted', supersededBy: 'GAME-0002' }).supersededBy, null);
 assert.equal(store.actorRole('god:abc'), 'god');
 assert.equal(store.actorRole('password'), 'password');
-assert.equal(store.gdpIdOf(7), 'GDP-0007');
+assert.equal(gid.gdpIdFor('game', 7), 'GAME-0007');
 
 // ---- RBAC catalog
 for (const a of ['gdp:read', 'gdp:write', 'gdp:comment']) assert.ok(policies.isPolicyAction(a), a);
@@ -216,24 +218,24 @@ const db = {
     };
   },
 };
-const seed = { ...seeds[1], id: 'GDP-0002', seedRev: 1, title: 'v1' };
+const seed = { ...seeds[1], id: 'GAME-0002', seedRev: 1, title: 'v1' };
 await store.ensureGdpTables(db, [seed], 1000);
 assert.equal(sqlite.prepare('SELECT title, seed_rev FROM gdp_proposals').get().title, 'v1');
 assert.equal(await store.applySeed(db, seed, 2000), false, 'same seed_rev is a no-op');
 assert.equal(await store.applySeed(db, { ...seed, title: 'v2', seedRev: 2 }, 3000), true, 'newer seed_rev refreshes an unedited row');
 assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'v2');
-const edited = await store.updateGdp(db, 'GDP-0002', { title: 'mine' }, 'god:p1', 4000);
+const edited = await store.updateGdp(db, 'GAME-0002', { title: 'mine' }, 'god:p1', 4000);
 assert.equal(edited.status, 200);
 assert.equal(edited.body.gdp.seeded, false);
 assert.equal(await store.applySeed(db, { ...seed, title: 'v3', seedRev: 3 }, 5000), false, 'an edited row is never overwritten by a seed');
 assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'mine');
 const created = await store.createGdp(db, { title: 'next' }, 'password', 6000);
-assert.equal(created.body.gdp.id, 'GDP-0003', 'next id follows the highest');
+assert.equal(created.body.gdp.id, 'GAME-0003', 'next id follows the highest');
 assert.equal(created.body.gdp.author, 'password');
 assert.equal(created.body.gdp.type, null);
-const typed = await store.updateGdp(db, 'GDP-0003', { type: 'system', updatedAt: created.body.gdp.updatedAt }, 'password', 6500);
+const typed = await store.updateGdp(db, 'GAME-0003', { type: 'system', updatedAt: created.body.gdp.updatedAt }, 'password', 6500);
 assert.equal(typed.body.gdp.type, 'system');
-const conflict = await store.updateGdp(db, 'GDP-0003', { title: 'x', updatedAt: 1 }, 'password', 7000);
+const conflict = await store.updateGdp(db, 'GAME-0003', { title: 'x', updatedAt: 1 }, 'password', 7000);
 assert.equal(conflict.status, 409);
 // ---- type column is added on a pre-019 table
 const oldDbSql = new DatabaseSync(':memory:');
@@ -255,6 +257,6 @@ const oldDb = {
     };
   },
 };
-await store.ensureGdpTables(oldDb, [{ ...seeds[0], id: 'GDP-0001', seedRev: 1 }], 8000);
-assert.equal(oldDbSql.prepare(`SELECT type FROM gdp_proposals WHERE id='GDP-0001'`).get().type, seeds[0].type);
+await store.ensureGdpTables(oldDb, [{ ...seeds[0], id: 'GAME-0001', seedRev: 1 }], 8000);
+assert.equal(oldDbSql.prepare(`SELECT type FROM gdp_proposals WHERE id='GAME-0001'`).get().type, seeds[0].type);
 console.log('ok gdp unit');

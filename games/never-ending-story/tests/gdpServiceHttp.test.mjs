@@ -108,10 +108,10 @@ assert.ok(!JSON.stringify(me.body).includes(full), 'me never echoes the token');
 let r = await call('/gdp', bearer(full));
 assert.equal(r.status, 200);
 assert.ok(r.body.total >= 4);
-r = await call('/gdp/GDP-0001', bearer(full));
+r = await call('/gdp/GAME-0001', bearer(full));
 assert.equal(r.status, 200);
-assert.equal(r.body.gdp.id, 'GDP-0001');
-assert.equal((await call('/gdp/GDP-0001/comments', bearer(full))).status, 200);
+assert.equal(r.body.gdp.id, 'GAME-0001');
+assert.equal((await call('/gdp/GAME-0001/comments', bearer(full))).status, 200);
 
 // ---- full token: create, comment, edit, status, delete any comment
 r = await call('/gdp', bearer(full), { method: 'POST', body: JSON.stringify({ title: 'จากบอต', body: '## ร่าง' }) });
@@ -161,8 +161,8 @@ assert.equal((await call(`/gdp/${id}/comments/${roCid}`, bearer(commentsOnly), {
 
 // ---- wish-only and forged
 assert.equal((await call('/gdp', bearer(wishOnly))).status, 403);
-assert.equal((await call('/gdp/GDP-0001', bearer(wishOnly))).status, 403);
-assert.equal((await call('/gdp/GDP-0001/comments', bearer(wishOnly), { method: 'POST', body: JSON.stringify({ body: 'x' }) })).status, 403);
+assert.equal((await call('/gdp/GAME-0001', bearer(wishOnly))).status, 403);
+assert.equal((await call('/gdp/GAME-0001/comments', bearer(wishOnly), { method: 'POST', body: JSON.stringify({ body: 'x' }) })).status, 403);
 assert.equal((await call('/gdp', bearer('nessa_forgedtoken00000000000000000000'))).status, 401);
 
 // ---- GDP token cannot call other God routes

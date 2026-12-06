@@ -141,7 +141,8 @@ await test('seed actions match the 0.8.2 god access matrix', () => {
   ];
   const denied = ['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage'];
   // `lab:view` is a built-in grant in code (BUILTIN_ACTIONS), not part of the seeded policies; it is checked in policy.test.ts.
-  const got = actionsFor(god, seed).filter((a) => a !== 'lab:view');
+  // `feature:*` flags are built-ins too (a god has them by default; nes-pbac: feature:groups, feature:github-link).
+  const got = actionsFor(god, seed).filter((a) => a !== 'lab:view' && !a.startsWith('feature:'));
   eq(got.slice().sort(), allowed.slice().sort(), 'god actions');
   for (const a of denied) eq(can(god, a, null, seed), false, `deny ${a}`);
   for (const a of POLICY_ACTIONS) eq(can(superTok, a, null, seed), true, `super ${a}`);

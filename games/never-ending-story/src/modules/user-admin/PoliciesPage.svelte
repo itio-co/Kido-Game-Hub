@@ -11,6 +11,7 @@
     roleIds: string[];
     userIds: string;
     serviceIds: string;
+    groupIds: string;
     actions: string[];
     combinator: 'all' | 'any';
     clauses: { attr: string; op: string; value: string }[];
@@ -27,7 +28,7 @@
     onAuthError: () => void;
   } = $props();
 
-  const ATTRS = ['principal.id', 'principal.role', 'resource.owner', 'resource.room', 'time.hour'];
+  const ATTRS = ['principal.id', 'principal.role', 'resource.owner', 'resource.room', 'resource.kind', 'resource.id', 'resource.tag', 'time.hour'];
   const OPS = ['eq', 'neq', 'in', 'not_in', 'gte', 'lte'];
 
   let data = $state<Row | null>(null);
@@ -73,7 +74,7 @@
 
   function emptyDraft(): Draft {
     const roles = (data?.roles ?? []).filter((r: Row) => r.id === 'god').map((r: Row) => r.id);
-    return { id: null, name: '', effect: 'allow', roleIds: roles, userIds: '', serviceIds: '', actions: [], combinator: 'all', clauses: [], enabled: true };
+    return { id: null, name: '', effect: 'allow', roleIds: roles, userIds: '', serviceIds: '', groupIds: '', actions: [], combinator: 'all', clauses: [], enabled: true };
   }
 
   function openNew() { draft = emptyDraft(); }
@@ -81,6 +82,7 @@
     const roleIds = (p.subjects ?? []).filter((s: Row) => s.type === 'role').map((s: Row) => s.id);
     const userIds = (p.subjects ?? []).filter((s: Row) => s.type === 'user').map((s: Row) => s.id).join(', ');
     const serviceIds = (p.subjects ?? []).filter((s: Row) => s.type === 'service').map((s: Row) => s.id).join(', ');
+    const groupIds = (p.subjects ?? []).filter((s: Row) => s.type === 'group').map((s: Row) => s.id).join(', ');
     const cond = p.conditions;
     const combinator = cond && Array.isArray(cond.any) ? 'any' : 'all';
     const clauses = cond && Array.isArray(cond[combinator])
@@ -93,6 +95,7 @@
       roleIds,
       userIds,
       serviceIds,
+      groupIds,
       actions: [...(p.actions ?? [])],
       combinator,
       clauses,
@@ -105,6 +108,7 @@
       ...d.roleIds.map((id) => ({ type: 'role', id })),
       ...d.userIds.split(/[, \n]+/).map((id) => id.trim()).filter(Boolean).map((id) => ({ type: 'user', id })),
       ...d.serviceIds.split(/[, \n]+/).map((id) => id.trim()).filter(Boolean).map((id) => ({ type: 'service', id })),
+      ...d.groupIds.split(/[, \n]+/).map((id) => id.trim()).filter(Boolean).map((id) => ({ type: 'group', id })),
     ];
     const clauses = d.clauses.map((c) => {
       const raw = c.value.trim();
@@ -289,6 +293,7 @@
       </fieldset>
       <label>{t('god.policies.users')}<input bind:value={draft.userIds} placeholder={t('god.policies.usersHint')} /></label>
       <label>{t('god.policies.services')}<input bind:value={draft.serviceIds} placeholder={t('god.policies.servicesHint')} /></label>
+      <label>{t('god.policies.groups')}<input bind:value={draft.groupIds} placeholder={t('god.policies.groupsHint')} data-testid="god-policy-groups" /></label>
       <fieldset>
         <legend>{t('god.policies.actions')}</legend>
         {#each data?.groups ?? [] as g (g.id)}
