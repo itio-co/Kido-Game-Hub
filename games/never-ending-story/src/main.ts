@@ -6,6 +6,7 @@ import { pullOnStartup, startBackgroundSync } from './lib/cloudSync';
 import { startConnectivity } from './lib/connectivity';
 import { hydrateStats } from './lib/offlineStats';
 import { handleCallback, isCallback } from './lib/lineAuth';
+import { captureInviteFromUrl } from './modules/invite';
 import './app.css';
 import './modules/theme/themes.css';
 
@@ -20,6 +21,8 @@ if (isCallback()) {
   void handleCallback().then((back) => location.replace(back), () => location.replace(`${location.pathname.replace(/\/callback$/, '')}/`));
 } else {
   registerServiceWorker();
+  // Open Beta: `?invite=CODE` is kept on this device and removed from the address bar before anything reads the URL.
+  captureInviteFromUrl();
   // Circuit breaker first (it fast-fails API calls while the server is down), local stats ledger loaded in parallel.
   startConnectivity();
   void Promise.all([hydrateStats(), pullOnStartup()]).finally(() => {

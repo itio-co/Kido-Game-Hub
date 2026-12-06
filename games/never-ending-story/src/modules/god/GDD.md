@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.15.3 |
+| เวอร์ชัน | 2.18.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -94,11 +94,12 @@
 | POST | `/wishes/mark-read` | `{ids:[…]}` ทำเครื่องหมายว่าอ่านแล้ว (สูงสุด 100) เฉพาะ super god ไม่ใช่บัญชีระบบ |
 | GET/POST | `/service-accounts` และ `.../:id/rotate` `/revoke` | บัญชีระบบ (เฉพาะ super god) โทเคน `nessa_…` แสดงครั้งเดียว เก็บแค่แฮช SHA-256 scope ได้ทั้งชุดคำขอพรและ `gdp:read` `gdp:comment` `gdp:write` |
 | GET/POST/PUT/DELETE | `/gdp*` (บัญชีระบบ) | เฉพาะบัญชีที่มี scope GDP ที่ตรงกับสิทธิ์ของเส้นทางนั้น เส้นทางอื่นยัง 403 |
+| GET/POST/PUT/DELETE | `/achievements*` | ความสำเร็จและรางวัลของโมดูล `gamification` (`achievementAdminApi`): รายการขั้นต่อ metric, สร้าง, แก้, ปิดใช้ (soft delete), ประเภทรางวัล, ทะเบียน metric, ค่า metric รายผู้เล่น, สถิติจำนวนที่ได้ ต้องมีสิทธิ์ `achievements:read` (GET) หรือ `achievements:write` (เขียน) ซึ่งไม่อยู่ใน seed ใด จึงมีเฉพาะ super god และ session รหัสผ่านจนกว่าจะมีนโยบายให้ทุกการเขียนมีแถว `gam_audit` ดู GDD ของ `gamification` §14.6 |
 
 รายละเอียดการเก็บ ขีดจำกัด และสคริปต์ดึงคำขอ อยู่ใน `docs/god-wish-th.md`
 
 ## 11. Dependencies + เวอร์ชัน
-core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0** Worker (`worker/index.ts`) เรียก `godApi` จาก public entry `server.ts` ซึ่งส่งต่อเส้นทางจัดการผู้ใช้ให้ `userAdminApi` และเส้นทาง `/gdp*` ให้ `gdpApi` ของโมดูล `gdp` (รวมเมื่อผู้เรียกเป็นบัญชีระบบที่มีสิทธิ์ GDP จากนโยบาย)
+core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**, **gamification ^1.3.0** (หน้า/เส้นทาง admin ความสำเร็จ) Worker (`worker/index.ts`) เรียก `godApi` จาก public entry `server.ts` ซึ่งส่งต่อเส้นทางจัดการผู้ใช้ให้ `userAdminApi` และเส้นทาง `/gdp*` ให้ `gdpApi` ของโมดูล `gdp` (รวมเมื่อผู้เรียกเป็นบัญชีระบบที่มีสิทธิ์ GDP จากนโยบาย)
 
 ## 12. คำถามที่ยังเปิดอยู่ / Backlog
 - บันทึกประวัติการเปลี่ยนบทบาทย้ายไปโมดูล `user-admin` (ตาราง `god_role_audit`, ใช้ได้ตั้งแต่ 0.8.1)
@@ -106,6 +107,12 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.18.0 | 0.10.0 | เพิ่ม `god.float.actMenuBack` (แถวย้อนกลับของเมนูย่อย) · เอาข้อความของปุ่มแล็บที่ไม่ใช้แล้วออก (`god.float.lab` `god.lab.title` `god.lab.note` `god.lab.failed`) และ `god.float.actReturn` (เมนูย่อย «ดูในฐานะบทบาทอื่น» เลือกบทบาทจริงแทน) ชื่อเกมแล็บ `god.lab.game.*` ยังอยู่ · เพิ่มชื่อ action `god.action.lab:view` สำหรับหน้านโยบาย · ข้อความกรอง «ผู้เล่นใหม่ (7 วัน)» และตัวเรียงลำดับในหน้ารายชื่อผู้เล่น (`god.player.filter.new`, `god.player.sort.label` `last_seen` `created` `runs` `best`) · ข้อความ wizard ของหน้า Make a wish (`god.wish.placeholder` «เขียนคำขอของคุณ» แทน «บันทึกสำหรับทั้งภาพ», `god.wish.attach*`, `god.wish.step*`, `god.wish.back` `next`, `god.wish.tag*`, `god.wish.review*`, `god.wish.pinDone` `pinsCount` `removePhoto` `err.photo`) ภาษาไทยและอังกฤษ · หน้าใหม่ «รางวัลและความสำเร็จ» (`#/achievements`, กลุ่มเมนู «รางวัล», ไอคอน ★, อยู่ใน «เพิ่มเติม» บนมือถือ) ของโมดูล `gamification` (`AchievementAdmin`): ตารางขั้นต่อ metric เงื่อนไข รางวัล สวิตช์เปิดใช้ แผ่นแก้ไข และค่า metric รายผู้เล่น · `godApi` mount `/achievements*` · สิทธิ์ใหม่ `achievements:read` `achievements:write` (กลุ่ม `rewards` ในนโยบาย ไม่อยู่ใน seed) · ข้อความ `god.nav.achievements` `god.navGroup.rewards` `god.actionGroup.rewards` `god.action.achievements:*` · ส่งสิทธิ์ `users:merge` ให้ `UserAdminPanel` (`canMerge`) ข้อความ «รวมผู้เล่น» `god.merge.*` และชื่อสิทธิ์ `god.action.users:merge` (ไทย/อังกฤษ) · เมนู «รายชื่อรออนุมัติ» (`#/invites`, กลุ่มผู้เล่น) ใช้แผงจากโมดูล `invite`: กรองสถานะและคนชวน อนุมัติ/ปฏิเสธ รหัสพิเศษ และสวิตช์โหมด Beta/Public · API `/api/god/invites/*` (`invites:read` `invites:moderate` `invites:manage`) · คีย์ `god.nav.invites`, `god.actionGroup.invites`, `god.action.invites:*` · บทบาท `a_god` (env `NES_A_GOD_IDS`, ไม่เก็บใน D1): `principalFromBearer` แปลงรหัสที่อยู่ในรายการเป็น a_god ข้อความ `god.role.a_god` `god.role.aGodNote` `god.role.err.a-god-only` `god.role.err.a-god-locked` และ `god.role.help` อธิบาย A GOD |
+| 2.17.0 | 0.9.3 | ข้อความ «ดูในฐานะบทบาทอื่น» ของไอคอนลอย GOD (`god.float.actAs` `god.float.actReturn` `god.float.acting` `god.float.actBack`) ใช้ชื่อบทบาทจาก `god.role.*` · เมนูแล็บมีชื่อเกม «โยงดาว» «เงาโคม» «ข้ามแม่น้ำ» «คลายปมเชือก» (`god.lab.game.connecting-star` `lantern-shadow` `river-crossing` `knot-untangle`) สำหรับโมดูลแล็บ `connecting-star` (GDP-0002) `lantern-shadow` (GDP-0005) `river-crossing` (GDP-0003) `knot-untangle` (GDP-0016) |
+| 2.16.3 | 0.9.2 | ชิปที่เลือก (`.chip.on`) ใช้ `--accent-ink` บนพื้น `--cyan` / `--accent` แทน `--text` เพื่อให้อ่านได้ตาม WCAG AA |
+| 2.16.2 | 0.9.2 | เมนูแล็บเพิ่มผัด เปียโน พิมพ์ดีด คำคม และปรับข้อความว่าผู้เล่นเห็นการ์ดเมนูเมื่อผ่านครั้งแรกจากโหมดท้าดวลหรืออีเวนต์ |
+| 2.16.1 | 0.9.2 | ชื่อเกมแล็บ «ผัดกับย่า» ในเมนูแล็บ (`god.lab.game.stirfry-grandma`) |
+| 2.16.0 | 0.9.2 | หน้าโมดูล: การ์ดและหน้าโมดูลแสดงป้าย LAB เมื่อ `module.json` มี `tags.isLab: true` · `modules.json` มีฟิลด์ `tags` ทุกโมดูล (ไม่มีให้เป็น `{}`) · คำในเมนูแล็บของบับเบิล GOD (`god.float.lab`, `god.lab.*`) |
 | 2.15.3 | 0.9.1 | ปุ่ม «เข้าด้วยบัญชี» บนหน้าล็อกอินเริ่ม LINE login (ไม่แก้ kido-auth) แล้วกลับมาที่หน้าแอดมิน ถ้าผู้เล่นที่ผูก LINE มีสิทธิ์ `admin:access` จากบทบาทใน D1 จะเข้าสู่หน้าแอดมินพร้อมบทบาทนั้น 401 จาก `GET /me` ยังแสดงหน้าล็อกอินเหมือนเดิม |
 | 2.15.2 | 0.9.1 | บัญชีระบบเป็นหลัก RBAC: สิทธิ์มาจากบทบาทและนโยบาย (`can()`) ไม่ใช่ `scopes_json` · บทบาทตั้งต้น `wish_grant` (นโยบาย `pol_seed_wish_grant`: `wishes:read_accepted` + ตั้งสถานะ) และ `never_gdp` (`pol_seed_never_gdp`: `gdp:read` `gdp:comment` `gdp:write`) · บัญชีเดิมที่ role เป็น `system` ถูกย้ายตาม scope ที่เก็บไว้ (migration `018_service_rbac.sql` และ heal ใน Worker) · `GET /me` ของบอตส่ง `role` กับ `actions[]` · เส้นทางอื่นของ God ยังเป็น 403 |
 | 2.15.1 | 0.9.1 | บัญชีระบบ (`nessa_…`) ที่ได้รับ `gdp:read` `gdp:comment` `gdp:write` เรียกเส้นทาง `/gdp*` ได้ครบ (สร้าง แก้ เปลี่ยนสถานะ แสดงความเห็น ลบความเห็น) ผู้เขียนในประวัติเป็น `service:<ชื่อบัญชี>` เส้นทางอื่นของ God ยังเป็น 403 · บัญชีที่สร้างโดยไม่ระบุ scope ยังได้แค่ชุดคำขอพรเหมือนเดิม |
