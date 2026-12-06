@@ -23,3 +23,5 @@ export type { CaseFlow, FlowEvent, FlowScene, ScreenId } from './types';
 export { default as NotebookPanel } from './NotebookPanel.svelte';
 export { default as HelperPanel } from './HelperPanel.svelte';
 export { default as MapPanel } from './MapPanel.svelte';
+
+export { isEventSceneBackScreen, showEventSceneBack, EVENT_SCENE_BACK_SCREENS } from './eventBack.ts';

@@ -112,7 +112,7 @@ let checks = 0;
 
 {
   const { ctx, page } = await open(save(['E01'], 'kitchen', 'afternoon'));
-  await page.locator('[data-testid="game-status-back"]').click();
+  await page.locator('[data-testid="event-back"]').click();
   await page.waitForTimeout(800);
   const src = await sceneSrc(page);
   assert.ok(src && src.includes('living-wide-afternoon'), `living room stays in the afternoon: ${src}`);

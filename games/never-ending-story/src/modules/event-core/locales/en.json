@@ -4,6 +4,7 @@
   "box.useKey": "Use the key in your bag",
   "case.confirmHint": "Answer all 3 questions, then pick evidence to confirm",
   "event.alreadyHere": "You're already here",
+  "event.back": "Back",
   "event.boxLockedTalk": "This box is locked. Try finishing the case on the board first.",
   "event.boxOpenedAlready": "This box is already open",
   "event.calRewindTitle": "Calendar: rewind the day",

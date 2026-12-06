@@ -239,10 +239,10 @@
   }
   .bub b { display: block; font-size: var(--fs-sm); font-size: clamp(10px, calc(var(--fs-sm) * (100cqw / 390px)), var(--fs-sm)); color: var(--text); }
   .bub .txt { display: block; }
-  /* Bottom bar: the dots, the tap hint and the actions; keeps clear of the app's round back button
-     at the bottom-left (12px + 64px). */
+  /* Bottom bar: the dots, the tap hint and the actions; keeps clear of the event's round back button
+     at the bottom-right (12px + 64px). */
   .foot { flex: 0 0 auto; z-index: 3; padding: 0 4% calc(14px + env(safe-area-inset-bottom)); pointer-events: none; }
-  .bar { min-height: 64px; display: flex; align-items: center; gap: 10px; padding-left: 76px; }
+  .bar { min-height: 64px; display: flex; align-items: center; gap: 10px; padding-right: 76px; }
   .dots { display: flex; gap: 8px; flex: 0 0 auto; }
   .dots i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--foam) 40%, transparent); }
   .dots i.on { background: var(--surface-2); }

@@ -434,6 +434,16 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   place-items: center;
   padding: 0;
 }
+
+/* Event back is at the bottom-right of the scene; keep bag/map/notebook to its left. */
+.phone:has([data-testid="event-back"]) .bottom-actions {
+  right: calc(12px + clamp(44px, 18cqi, 64px) + 8px);
+}
+/* Wide dock had lowered the caption to 16px when the back lived in the status bar. Raise it again. */
+.phone.wide:has([data-testid="event-back"]) .flow-sub,
+.phone.wide:has([data-testid="event-back"]) .toast.toast-low {
+  bottom: calc(var(--hud-msg-bottom) + var(--safe-bottom));
+}
 .case {
   right: 12px;
   min-height: 56px;
