@@ -16,6 +16,7 @@ import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
 import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
+import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
@@ -355,6 +356,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     });
   }
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
+  // Rule overrides God has set (module rules): public read, small, cached 30 s at the edge.
+  if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');

@@ -13,9 +13,9 @@ import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
  * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
- * `feature:github-link` the GitHub connect card; players never have them. See src/modules/policy/GDD.md.
+ * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link'] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin'] as const;
 
 /**
  * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants
@@ -68,6 +68,8 @@ export const POLICY_ACTIONS = [
   'invites:read',
   'invites:moderate',
   'invites:manage',
+  'rules:configure',
+  'minigame:configure',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -83,6 +85,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'gdp:write', 'release:run'] },
   { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
   { id: 'invites', actions: ['invites:read', 'invites:moderate', 'invites:manage'] },
+  { id: 'config', actions: ['rules:configure', 'minigame:configure'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
@@ -92,7 +95,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', 'rules:configure', 'minigame:configure'].includes(a),
 );
 
 /**

@@ -6,6 +6,8 @@
  * A theme (themes.json) picks the puzzles, difficulty rules, copy and an optional fixed reveal.
  */
 
+import { connectingStarStars } from './ruleSets.ts';
+
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:connecting-star`). Same as the module id. */
 export const GAME_ID = 'connecting-star';
 export const BOARD = 1000;
@@ -252,8 +254,8 @@ export function hintFor(board: Board, stroke: Stroke, step: number): Hint {
   return { step: 2, from: trail[0], to: trail[1], edge: edgeKey(trail[0], trail[1]), undo };
 }
 
-/** Stars from hints, as in the other minigames (minigame-core starsFromHints): 0 → 3, 1 → 2, 2+ → 1. */
-export const starsForHints = (hints: number): 1 | 2 | 3 => (hints <= 0 ? 3 : hints === 1 ? 2 : 1);
+/** Stars from hints through the star rule `connecting-star` (code default = the shared hint rule: 0 → 3, 1 → 2, 2+ → 1; God can change it, per difficulty too). */
+export const starsForHints = (hints: number, difficulty?: Difficulty): 1 | 2 | 3 => connectingStarStars.compute({ hints: Math.max(0, hints) }, { difficulty });
 
 export function starResult(themeId: string, theme: StarTheme, run: { puzzle: string; difficulty: Difficulty; hints: number; ms: number; check: Check }): StarResult {
   const won = run.check.status === 'solved';
@@ -263,7 +265,7 @@ export function starResult(themeId: string, theme: StarTheme, run: { puzzle: str
     won,
     difficulty: run.difficulty,
     hints: run.hints,
-    stars: starsForHints(run.hints),
+    stars: starsForHints(run.hints, run.difficulty),
     ms: Math.max(0, Math.round(run.ms)),
     extraLines: run.check.extra,
     reveal: won ? theme.reveal : null,

@@ -58,5 +58,5 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
-| 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กฎ infra เฉพาะ a_god (`nes-pbac`) · `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด |
+| 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กฎ infra เฉพาะ a_god (`nes-pbac`) · `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด · action `rules:configure` และ `minigame:configure` (super_god ขึ้นไป) flag `feature:rules-admin` |
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |

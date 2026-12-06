@@ -732,5 +732,11 @@
   "god.gh.sync.note.not-configured": "The flag is on but the GitHub App secrets are missing.",
   "god.gh.sync.note.ready": "Runs on every group or link change and by cron.",
   "god.gh.sync.plan": "Pending: {add} to add, {remove} to remove, {missing} teams missing",
-  "god.gh.sync.now": "Sync now"
+  "god.gh.sync.now": "Sync now",
+  "god.nav.stars": "Star rules",
+  "god.nav.rules": "Rules",
+  "god.actionGroup.config": "Rules & minigame settings",
+  "god.action.rules:configure": "Edit any rule set on the Rules page",
+  "god.action.minigame:configure": "Change minigame settings such as star rules",
+  "god.action.feature:rules-admin": "Flag: Rules and Star rules pages"
 }

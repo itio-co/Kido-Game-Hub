@@ -1,0 +1,23 @@
+{
+  "id": "rules",
+  "name": "Rules",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Generic rule engine. A rule set is an ordered list of { when, then } plus an otherwise: the first rule whose structured JSON condition (comparisons over named metrics, all / any groups) holds gives the outcome. No expression strings and nothing about what an outcome means. Includes the registry (a module registers a rule set with its metrics, allowed outcomes and code defaults, by id and optionally per scope such as a level), stored overrides in D1 god_meta (rules:<id>[@<scope>], no migration, audit in rules-audit) with server-side validation, the public GET /api/rules, the client cache that applies overrides on the device (also offline), the God API (rules:configure), a generic rule editor component and the God Rules page. Any module can reuse it by registering rule sets in its own ruleSets.ts (the God page discovers them).",
+  "entry": "src/modules/rules/index.ts",
+  "publicEntries": [
+    "src/modules/rules/index.ts",
+    "src/modules/rules/engine.ts",
+    "src/modules/rules/registry.ts",
+    "src/modules/rules/describe.ts",
+    "src/modules/rules/server.ts",
+    "src/modules/rules/client.ts",
+    "src/modules/rules/RulesAdmin.svelte",
+    "src/modules/rules/RuleSetEditor.svelte",
+    "src/modules/rules/discover.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.9.3"
+  },
+  "gdd": "src/modules/rules/GDD.md"
+}

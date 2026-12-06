@@ -53,10 +53,12 @@ test('with the resolved actions, only what is in the list counts (a deny narrows
   ok(!can('player', 'lab:view', ['admin:access']), 'unrelated actions');
 });
 
-test('built-ins: players get none yet, the nes-pbac flags exist, and a god default includes every flag', () => {
+test('built-ins: players get none yet, the nes-pbac and rules-admin flags exist, and a god default includes every flag', () => {
   ok(BUILTIN_ACTIONS.player.length === 0, 'nothing is public yet');
-  ok(FEATURE_ACTIONS.join() === 'feature:groups,feature:github-link', 'nes-pbac flags');
+  ok(FEATURE_ACTIONS.join() === 'feature:groups,feature:github-link,feature:rules-admin', 'nes-pbac + rules-admin flags');
   for (const flag of FEATURE_ACTIONS) ok(!BUILTIN_ACTIONS.player.includes(flag), `${flag} is off for players`);
+  ok(!defaultActionsFor('god').includes('rules:configure') && !defaultActionsFor('god').includes('minigame:configure'), 'configure actions are super_god only by default');
+  ok(defaultActionsFor('super_god').includes('rules:configure') && defaultActionsFor('a_god').includes('minigame:configure'), 'super_god and a_god have them');
   for (const flag of FEATURE_ACTIONS) ok(BUILTIN_ACTIONS.god.includes(flag) && defaultActionsFor('god').includes(flag), `${flag} on for god`);
 });
 

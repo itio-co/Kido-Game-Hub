@@ -732,5 +732,11 @@
   "god.gh.sync.note.not-configured": "เปิดแฟล็กแล้วแต่ยังไม่มีความลับของ GitHub App",
   "god.gh.sync.note.ready": "ทำงานทุกครั้งที่กลุ่มหรือการเชื่อมเปลี่ยน และตามเวลา (cron)",
   "god.gh.sync.plan": "รอดำเนินการ: เพิ่ม {add} ลบ {remove} ทีมที่ยังไม่มี {missing}",
-  "god.gh.sync.now": "ซิงก์ตอนนี้"
+  "god.gh.sync.now": "ซิงก์ตอนนี้",
+  "god.nav.stars": "เงื่อนไขดาว",
+  "god.nav.rules": "กติกา (Rules)",
+  "god.actionGroup.config": "กติกาและการตั้งค่ามินิเกม",
+  "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
+  "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
+  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว"
 }
