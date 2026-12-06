@@ -18,6 +18,7 @@ assert.match(gate, /overscroll-behavior-y:\s*none/, 'gameplay turns pull-to-refr
 for (const sel of ['html:has([data-gameplay]) body', 'html:has([data-gameplay]) .phone', 'html.pull-custom', 'html.pull-custom .phone']) assert.ok(gate.includes(sel), `gate covers ${sel}`);
 assert.match(read('src/modules/minigame-core/MinigameHost.svelte'), /data-gameplay="minigame"/, 'minigame host marks gameplay');
 assert.match(read('src/modules/event-core/Minigames.svelte'), /data-gameplay="story"/, 'story minigames mark gameplay');
+assert.match(read('src/modules/knot-untangle/KnotUntangleStage.svelte'), /data-gameplay="minigame"/, 'knot-untangle marks gameplay so a downward drag cannot pull-to-refresh');
 assert.match(appCss, /\.sheet\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'dialogs/sheets still scroll locally');
 
 const flow = read('src/modules/event-core/FlowView.svelte');

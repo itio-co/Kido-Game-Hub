@@ -231,7 +231,7 @@
   onDestroy(() => { if (raf) cancelAnimationFrame(raf); });
 </script>
 
-<div class="ku" data-testid="ku-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-difficulty={level.difficulty} data-seed={seed} data-crossings={crossings} data-moves={moves} data-hooked={hooked} data-frame-ms={frameMs.toFixed(3)} data-frames={frames}>
+<div class="ku" data-gameplay="minigame" data-testid="ku-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-difficulty={level.difficulty} data-seed={seed} data-crossings={crossings} data-moves={moves} data-hooked={hooked} data-frame-ms={frameMs.toFixed(3)} data-frames={frames}>
   {#if phase === 'intro'}
     <section class="ku-card" data-testid="ku-intro">
       {#if invite.length}
