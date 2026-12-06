@@ -30,7 +30,7 @@
   "riverCrossing.restart": "Restart level",
   "riverCrossing.resultLine": "{stars} stars · {trips} trips (best {par})",
   "riverCrossing.retry": "Retry this level",
-  "riverCrossing.rule": "The boat holds {cap} items per trip; each crossing counts 1 trip. Done in {par} trips for 3 stars. No losing",
+  "riverCrossing.rule": "The boat holds {cap} items per trip; each crossing counts 1 trip. Done in {par} trips with no hints for 3 stars, more trips for 2, any hint for 1 star. No losing",
   "riverCrossing.status.boat": "Boat {n}/{cap}",
   "riverCrossing.status.done": "Across {n}/{total}",
   "riverCrossing.status.trips": "Trips {n}",

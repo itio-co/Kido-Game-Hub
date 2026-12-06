@@ -30,7 +30,7 @@
   "riverCrossing.restart": "เริ่มด่านใหม่",
   "riverCrossing.resultLine": "ได้ {stars} ดาว · ใช้ {trips} รอบ (น้อยสุด {par} รอบ)",
   "riverCrossing.retry": "เล่นด่านนี้ใหม่",
-  "riverCrossing.rule": "เรือรับได้ {cap} ชิ้นต่อเที่ยว ไปหรือกลับนับ 1 รอบ ครบใน {par} รอบได้ 3 ดาว ไม่มีแพ้",
+  "riverCrossing.rule": "เรือรับได้ {cap} ชิ้นต่อเที่ยว ไปหรือกลับนับ 1 รอบ ครบใน {par} รอบและไม่ใช้คำใบ้ได้ 3 ดาว ใช้รอบมากกว่านั้นได้ 2 ดาว ใช้คำใบ้ได้ 1 ดาว ไม่มีแพ้",
   "riverCrossing.status.boat": "บนเรือ {n}/{cap}",
   "riverCrossing.status.done": "ขนแล้ว {n}/{total}",
   "riverCrossing.status.trips": "รอบ {n}",

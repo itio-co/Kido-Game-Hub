@@ -43,7 +43,7 @@
     startedAt = performance.now();
   }
   function restart(): void {
-    // a fresh try at more stars (GDP §2.6); hints used so far stay counted in the result line only
+    // a fresh try at more stars (GDP §2.6); hints used so far stay counted (and still cost 1 star)
     window.clearTimeout(timer);
     s = initState(level);
     hint = null; moving = false; wobble = false;

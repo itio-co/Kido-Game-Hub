@@ -2,7 +2,7 @@
  * River Crossing (GDP-0003 seed_rev 6): theme-agnostic boat logic. No DOM, no event names, no case data.
  * Items start on the near bank; one boat carries up to `capacity` items per trip; every crossing (there or back)
  * is one trip. Cargo is unloaded on the bank the boat reaches. All items on the far bank = cleared. No fail state:
- * trips only decide the stars. A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
+ * trips and hints decide the stars. A level carries `mode: 'boat'`; the bridge stage (GDP §1 backlog, t150u) will be a
  * second mode with its own state, so nothing here assumes the boat is the only way across.
  */
 
@@ -19,8 +19,8 @@ export type Level = {
   items: string[];
   /** Items per trip. Capacity counts items, not weight (GDP §6.6 default). */
   capacity: number;
-  /** Optional star thresholds in trips; default: 3 stars at the fewest trips, 2 stars up to one wasted round trip more. */
-  stars?: { three: number; two: number };
+  /** Optional 3-star trip count; default is the fewest trips (`minTrips`). 2 stars is any slower no-hint clear; 1 star is any hint. */
+  stars?: { three: number };
 };
 
 export type Side = 'near' | 'far';
@@ -39,7 +39,7 @@ export type RiverTheme = {
   levels: string[];
   /** Item id → icon (a short glyph). Names live in locales under `riverCrossing.item.<id>`. */
   items: Record<string, { icon: string }>;
-  /** Show the hint button (GDP §4: a hint on the loading order). Hints never cost stars. */
+  /** Show the hint button (GDP §4: a hint on the loading order). Hints are unlimited; any hint makes the run 1 star. */
   hints: boolean;
   reveal: StoryReveal | null;
 };
@@ -92,14 +92,13 @@ export const solved = (s: State, level: Pick<Level, 'items'>): boolean => s.boat
 export function minTrips(items: number, capacity: number): number {
   return items <= 0 ? 0 : 2 * Math.ceil(items / capacity) - 1;
 }
-export function thresholds(level: Level): { three: number; two: number } {
-  const par = minTrips(level.items.length, level.capacity);
-  return level.stars ?? { three: par, two: par + 2 };
+export function thresholds(level: Level): { three: number } {
+  return { three: level.stars?.three ?? minTrips(level.items.length, level.capacity) };
 }
-/** GDP §3: rounds give stars, never a fail; at least 1 star once everything is across. */
-export function starsFor(trips: number, level: Level): 1 | 2 | 3 {
-  const t = thresholds(level);
-  return trips <= t.three ? 3 : trips <= t.two ? 2 : 1;
+/** Owner rule: no hint and trips = best → 3; no hint and trips > best → 2; any hint → 1. Never 0, never a fail. */
+export function starsFor(trips: number, level: Level, hints = 0): 1 | 2 | 3 {
+  if (hints > 0) return 1;
+  return trips <= thresholds(level).three ? 3 : 2;
 }
 
 export type Hint = { kind: 'load'; items: string[] } | { kind: 'unload'; items: string[] } | { kind: 'cross'; toward: Side } | null;
@@ -124,7 +123,7 @@ export function crossingResult(themeId: string, theme: RiverTheme, run: { level:
     won,
     trips: run.state.trips,
     par: minTrips(run.def.items.length, run.def.capacity),
-    stars: starsFor(run.state.trips, run.def),
+    stars: starsFor(run.state.trips, run.def, run.hints),
     hints: run.hints,
     ms: Math.max(0, Math.round(run.ms)),
     reveal: won ? theme.reveal : null,
@@ -144,7 +143,7 @@ export function levelErrors(id: string, l: Level, items: Record<string, unknown>
   }
   if (l.stars) {
     const par = minTrips(l.items?.length ?? 0, l.capacity);
-    if (!(l.stars.three >= par && l.stars.two >= l.stars.three)) e.push(`${id}: stars must be par <= three <= two`);
+    if (!(l.stars.three >= par)) e.push(`${id}: stars.three must be at least par`);
   }
   return e;
 }

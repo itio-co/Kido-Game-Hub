@@ -1,4 +1,4 @@
-// river-crossing (GDP-0003 rev 6 lab): levels, load/unload, overload, trips, stars with a 1-star floor, hints, result, first clear.
+// river-crossing (GDP-0003 rev 6 lab): levels, load/unload, overload, trips, stricter stars (3 at best with no hint, 2 if slower, 1 only when a hint is used), hints, result, first clear.
 import {
   GAME_ID, cross, crossingResult, hintFor, initState, levelErrors, load, minTrips, solved, starsFor, themeErrors, thresholds, unload,
   type Level, type RiverTheme, type State,
@@ -54,6 +54,7 @@ test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; 
   for (const k of ['invite1', 'invite2', 'accept', 'near', 'far', 'win']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
   for (const id of Object.keys(lab.items)) ok(!!th[`riverCrossing.item.${id}`] && !!en[`riverCrossing.item.${id}`], `item ${id}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
+  ok(th['riverCrossing.rule'].includes('ใช้คำใบ้ได้ 1 ดาว') && en['riverCrossing.rule'].includes('any hint for 1 star'), 'rule mentions hint cost');
 });
 
 test('validators: bridge mode not built yet, bad capacity, unknown item, too easy, bad stars', () => {
@@ -62,7 +63,7 @@ test('validators: bridge mode not built yet, bad capacity, unknown item, too eas
   ok(levelErrors('x', { ...L1, capacity: 0 }, items).length > 0, 'capacity');
   ok(levelErrors('x', { ...L1, items: ['basket', 'ufo'] }, items).length > 0, 'unknown item');
   ok(levelErrors('x', { ...L1, capacity: 4 }, items).length > 0, 'one trip carries all');
-  ok(levelErrors('x', { ...L1, stars: { three: 2, two: 4 } }, items).length > 0, 'three below par');
+  ok(levelErrors('x', { ...L1, stars: { three: 2 } }, items).length > 0, 'three below par');
   ok(themeErrors('x', { ...lab, hints: 'yes' as never, reveal: { kind: 'number', value: 1.5 } }, LEVELS).length >= 2, 'hints / reveal');
 });
 
@@ -82,14 +83,21 @@ test('load, unload, overload: the boat will not leave over capacity and no trip 
   ok(s.side === 'near' && s.trips === 2, 'empty boat may cross back');
 });
 
-test('trips and stars: 3 trips = 3 stars; one wasted round trip = 2; more = 1 (floor, never 0)', () => {
-  ok(thresholds(L1).three === 3 && thresholds(L1).two === 5, JSON.stringify(thresholds(L1)));
-  ok(starsFor(3, L1) === 3 && starsFor(4, L1) === 2 && starsFor(5, L1) === 2 && starsFor(7, L1) === 1 && starsFor(99, L1) === 1, 'table');
-  ok(starsFor(5, { ...L1, stars: { three: 3, two: 4 } }) === 1, 'a pack can set the literal GDP table');
-  // carry one at a time: 1 over, back, 1, back, 1, back, 1 = 7 trips -> 1 star, still cleared
+test('trips and stars: no hint at best = 3; no hint slower = 2; any hint = 1 (never 0); same on every lab level', () => {
+  ok(thresholds(L1).three === 3, JSON.stringify(thresholds(L1)));
+  ok(starsFor(3, L1) === 3 && starsFor(5, L1) === 2 && starsFor(7, L1) === 2 && starsFor(99, L1) === 2, 'no hint');
+  ok(starsFor(3, L1, 1) === 1 && starsFor(3, L1, 5) === 1 && starsFor(99, L1, 1) === 1, 'any hint is 1');
+  ok(starsFor(0, L1) === 3 && starsFor(2, L1) === 3, 'trips at or under best still 3 (no hint)');
+  ok(starsFor(4, { ...L1, stars: { three: 5 } }) === 3, 'a pack can raise the 3-star trip count');
+  // carry one at a time: 1 over, back, 1, back, 1, back, 1 = 7 trips, no hint -> 2 stars, still cleared
   let s = initState(L1);
   for (const it of L1.items) { s = go(load(s, it), L1); if (!solved(s, L1)) s = go(s, L1); }
-  ok(solved(s, L1) && s.trips === 7 && starsFor(s.trips, L1) === 1, `slow clear ${s.trips}`);
+  ok(solved(s, L1) && s.trips === 7 && starsFor(s.trips, L1) === 2 && starsFor(s.trips, L1, 1) === 1, `slow clear ${s.trips}`);
+  for (const id of lab.levels) {
+    const l = LEVELS[id];
+    const par = minTrips(l.items.length, l.capacity);
+    ok(starsFor(par, l) === 3 && starsFor(par + 2, l) === 2 && starsFor(par, l, 1) === 1, `${id} par ${par}`);
+  }
   for (const n of [1, 2, 3, 4, 5, 8]) for (const c of [1, 2, 3]) ok(minTrips(n, c) === 2 * Math.ceil(n / c) - 1, `minTrips ${n}/${c}`);
 });
 
@@ -108,10 +116,12 @@ test('hints: following them clears every lab level in the fewest trips', () => {
   ok(hintFor(playByHints(L1), L1) === null, 'cleared: no hint');
 });
 
-test('result: won only when everything is across; stars from trips; hints never cost stars; reveal from the theme', () => {
+test('result: won only when everything is across; a hinted best-trip clear is 1 star; reveal from the theme', () => {
   const done = playByHints(L1);
   const r = crossingResult('lab', lab, { level: 'l1', def: L1, state: done, hints: 5, ms: 1234.4 });
-  ok(r.won && r.stars === 3 && r.trips === 3 && r.par === 3 && r.hints === 5 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
+  ok(r.won && r.stars === 1 && r.trips === 3 && r.par === 3 && r.hints === 5 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
+  const clean = crossingResult('lab', lab, { level: 'l1', def: L1, state: done, hints: 0, ms: 10 });
+  ok(clean.stars === 3, 'no hint at best is 3');
   const event: RiverTheme = { ...lab, levels: ['l1'], reveal: { kind: 'number', value: 3 } };
   ok(crossingResult('case', event, { level: 'l1', def: L1, state: done, hints: 0, ms: 1 }).reveal?.kind === 'number', 'fixed reveal');
   ok(!crossingResult('case', event, { level: 'l1', def: L1, state: initState(L1), hints: 0, ms: 1 }).won, 'not across: not won');

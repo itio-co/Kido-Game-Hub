@@ -97,6 +97,7 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
   await titleClear();
+  assert.match(await page.locator('[data-testid="rc-intro"]').innerText(), /ใช้คำใบ้ได้ 1 ดาว/);
   await shot('intro');
   await page.locator('[data-testid="rc-accept"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"]').waitFor({ timeout: 5000 });
@@ -113,9 +114,7 @@ async function run(name, width, height, mobile) {
   assert.match(await page.locator('[data-testid="rc-msg"]').innerText(), /รับได้แค่ 2 ชิ้น/);
   await shot('overload');
   await page.locator('[data-testid="rc-boat-item"][data-item="box"]').click();
-  // the hint is free: boat is full, so it points at the cross button
-  await page.locator('[data-testid="rc-hint"]').click();
-  assert.ok(await crossBtn.evaluate((b) => b.classList.contains('hinted')), 'hint: cross now');
+  // no hint on this run: a best-trip clear should be 3 stars
   await sail();
   assert.equal(await stage.getAttribute('data-side'), 'far');
   assert.equal(await page.locator('[data-testid="rc-item"][data-where="far"]').count(), 2, 'cargo landed');
@@ -125,21 +124,38 @@ async function run(name, width, height, mobile) {
   await item('umbrella').click();
   await crossBtn.click();
   await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, '3 trips -> 3 stars (hints are free)');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, '3 trips, no hint -> 3 stars');
   assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ใช้ 3 รอบ \(น้อยสุด 3 รอบ\)/);
   assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 รอบ · 3/);
   await noOverflow('reveal');
   await shot('win');
 
-  // First clear: the shared page once, then level 2
-  await page.locator('[data-testid="rc-again"]').click();
+  // First clear once, then retry level 1 for a no-hint 5-trip (2 stars)
+  await page.locator('[data-testid="rc-retry"]').click();
   await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 5000 });
   const saved = await page.evaluate(() => localStorage.getItem('nesg.player.v1'));
   assert.ok(saved.includes('first-clear:river-crossing'), 'first clear saved');
   await shot('first-clear');
   await page.locator('[data-testid="first-clear-continue"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l1"]').waitFor({ timeout: 5000 });
+  await item('basket').click();
+  await sail();
+  await sail(); // one wasted round trip, then finish in 3 more = 5
+  await item('pot').click();
+  await item('box').click();
+  await sail();
+  await sail();
+  await item('umbrella').click();
+  await crossBtn.click();
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await trips(), 5, 'level 1 slower clear is 5 trips');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 2, '5 trips, no hint -> 2 stars');
+  await noOverflow('l1-2star');
+  await shot('l1-2star');
+
+  // Next: level 2, restart after a wasted trip, then clear by hints only (1 star)
+  await page.locator('[data-testid="rc-again"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l2"]').waitFor({ timeout: 5000 });
-  // a wasted round trip, then restart for a clean run
   await item('basket').click();
   await sail();
   await sail();
@@ -150,14 +166,20 @@ async function run(name, width, height, mobile) {
   await playByHints();
   await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await trips(), 5, 'level 2 best is 5 trips');
-  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3);
-  await shot('level2-win');
+  assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 1, 'hinted clear -> 1 star');
+  assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ได้ 1 ดาว/);
+  await noOverflow('level2-hint-win');
+  await shot('level2-hint-win');
+  if (name === '412x915') {
+    mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });
+    await page.screenshot({ path: '/workspace/nes-labs-integration/shots/river-1star-hint.png' });
+  }
   await page.locator('[data-testid="rc-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, overload, free hint, trips, 3-star clear, first clear once, restart, clear by hints`);
+  console.log(`ok ${name}: lab entry, overload, no-hint 3-star and 5-trip 2-star, first clear once, restart, hinted 1-star clear`);
   await ctx.close();
 }
 
