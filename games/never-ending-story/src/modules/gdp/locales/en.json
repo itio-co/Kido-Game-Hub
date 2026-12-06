@@ -101,7 +101,7 @@
   "gdp.kind.feature": "Feature",
   "gdp.field.kind": "Kind",
   "gdp.field.id": "Id (optional)",
-  "gdp.idHint": "EVENT-0004 (the PR number); blank = next free",
+  "gdp.idHint": "EVENT-0006 (the PR number); blank = next free",
   "gdp.legacyId": "was {id}",
   "gdp.secretRedacted": "Parts of this GDP are secret and hidden from you. You can edit the rest only if the secret parts stay unchanged.",
   "gdp.err.bad-kind": "Choose a valid kind (game, event or feature)",

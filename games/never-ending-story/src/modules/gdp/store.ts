@@ -7,7 +7,7 @@
 import { GDP_SEEDS, type GdpSeed } from './seeds.generated';
 import { GDD_LINK_STATUSES, GDP_ID_RE, GDP_STATUSES, type GdpStatus } from './statuses';
 import { GDP_TYPES, isGdpType, type GdpType } from './types';
-import { GDP_KINDS, GDP_LEGACY_BY_NEW, GDP_LEGACY_ID_RE, GDP_LEGACY_MAP, canonicalGdpId, gdpIdFor, gdpKindOf, gdpNumberOf, gdpPrefixOf, isGdpKind, type GdpKind } from './ids';
+import { GDP_KINDS, GDP_LEGACY_BY_NEW, GDP_LEGACY_ID_RE, GDP_LEGACY_MAP, GDP_PREVIOUS_IDS, canonicalGdpId, gdpIdFor, gdpKindOf, gdpNumberOf, gdpPrefixOf, isGdpKind, type GdpKind } from './ids';
 
 interface Stmt {
   bind(...args: unknown[]): Stmt;
@@ -284,8 +284,33 @@ export async function healGdpIds(db: GdpDb): Promise<void> {
       await db.prepare('UPDATE gdp_comments SET gdp_id=? WHERE gdp_id=?').bind(next, old).run();
     }
   }
+  await renumberEvents(db);
   for (const k of GDP_KINDS) {
     await db.prepare('UPDATE gdp_proposals SET kind=? WHERE id LIKE ? AND kind<>?').bind(k, `${gdpPrefixOf(k)}-%`, k).run();
+  }
+}
+
+/**
+ * Event GDPs were renumbered into story order (GDP_PREVIOUS_IDS). A row still on its first EVENT id (its legacy_id says which GDP it
+ * is) moves to the current id, with its history, comments, superseded_by and gdp: group scopes. Two steps through a REMAP- id, because
+ * the new numbers reuse old ones (EVENT-0003 -> EVENT-0002 while EVENT-0002 -> EVENT-0005). A target that already exists is left alone.
+ */
+async function renumberEvents(db: GdpDb): Promise<void> {
+  const moves = Object.entries(GDP_PREVIOUS_IDS).map(([old, prev]) => ({ old, prev, next: GDP_LEGACY_MAP[old] })).filter((m) => m.next && m.next !== m.prev);
+  const refs = ['UPDATE gdp_proposals SET superseded_by=? WHERE superseded_by=?', 'UPDATE gdp_events SET gdp_id=? WHERE gdp_id=?', 'UPDATE gdp_comments SET gdp_id=? WHERE gdp_id=?'];
+  const scopes = 'UPDATE OR IGNORE player_groups SET scope=? WHERE scope=?';
+  const move = async (to: string, from: string) => {
+    for (const q of refs) await db.prepare(q).bind(to, from).run();
+    try { await db.prepare(scopes).bind(`gdp:${to}`, `gdp:${from}`).run(); } catch (e) { if (!/no such table/i.test(String((e as Error)?.message ?? e))) throw e; }
+  };
+  for (const m of moves) {
+    const r = await db.prepare('UPDATE gdp_proposals SET id=? WHERE id=? AND legacy_id=?').bind(`REMAP-${m.prev}`, m.prev, m.old).run();
+    if (Number(r?.meta?.changes ?? 0) > 0) await move(`REMAP-${m.prev}`, m.prev);
+  }
+  for (const m of moves) {
+    const tmp = `REMAP-${m.prev}`;
+    const r = await db.prepare('UPDATE gdp_proposals SET id=? WHERE id=? AND NOT EXISTS (SELECT 1 FROM gdp_proposals WHERE id=?)').bind(m.next, tmp, m.next).run();
+    if (Number(r?.meta?.changes ?? 0) > 0) await move(m.next, tmp);
   }
 }
 

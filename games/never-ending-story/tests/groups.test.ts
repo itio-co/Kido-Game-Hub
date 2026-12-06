@@ -117,10 +117,10 @@ test('GOD of X: scoped write, tag or gdp id', () => {
   ok(!can(byTag, 'gdp:edit', res('game', ['lantern'])), 'other tag not editable');
   ok(can(byTag, 'gdp:read', res('game', ['lantern'])), 'still reads the rest of game (default god read)');
   ok(!can(byTag, 'gdp:edit', { kind: 'game', id: null, tags: [], legacyId: null }), 'creating needs an unscoped write');
-  const byId = who('god', [g('event:write', 'gdp:EVENT-0003')]);
-  ok(can(byId, 'gdp:edit', res('event', [], 'EVENT-0003')) && !can(byId, 'gdp:edit', res('event', [], 'EVENT-0001')), 'by id');
-  const legacy = who('god', [g('event:write', 'gdp:EVENT-0003')]);
-  ok(can(legacy, 'gdp:edit', res('event', [], 'EVENT-0003', 'GDP-0010')), 'the row id still matches with a legacy id attached');
+  const byId = who('god', [g('event:write', 'gdp:EVENT-0002')]);
+  ok(can(byId, 'gdp:edit', res('event', [], 'EVENT-0002')) && !can(byId, 'gdp:edit', res('event', [], 'EVENT-0004')), 'by id');
+  const legacy = who('god', [g('event:write', 'gdp:EVENT-0002')]);
+  ok(can(legacy, 'gdp:edit', res('event', [], 'EVENT-0002', 'GDP-0010')), 'the row id still matches with a legacy id attached');
 });
 
 test('write/admin without a linked account are read-only (the groups arrive already degraded)', () => {

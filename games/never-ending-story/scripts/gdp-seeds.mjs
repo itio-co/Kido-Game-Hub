@@ -104,6 +104,8 @@ export function seedOf(file, text) {
   if (meta.legacy_id && !LEGACY_ID_RE.test(meta.legacy_id)) fail('legacy_id must be GDP-NNNN');
   const mapped = Object.entries(legacyMap).find(([, n]) => n === meta.id)?.[0];
   if (mapped && meta.legacy_id && meta.legacy_id !== mapped) fail(`legacy_id must be ${mapped} for ${meta.id}`);
+  // previous_id: the id before the event renumbering (t174u); informational, same kind, never equal to the id.
+  if (meta.previous_id && (!ID_RE.test(meta.previous_id) || meta.previous_id.split('-')[0] !== meta.id.split('-')[0] || meta.previous_id === meta.id)) fail('previous_id must be another id of the same kind');
   if (!path.basename(file).startsWith(`${meta.id}-`)) fail('file name must start with the id');
   if (!meta.title) fail('title is required');
   if (!STATUSES.includes(meta.status)) fail(`status must be one of ${STATUSES.join(', ')}`);

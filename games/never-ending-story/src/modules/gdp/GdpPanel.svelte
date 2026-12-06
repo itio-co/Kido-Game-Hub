@@ -29,7 +29,7 @@
   let filter = $state<'' | GdpStatus>('');
   /** Kind filter (nes-pbac): '' = every kind the caller can read. */
   let kindFilter = $state<'' | GdpKind>('');
-  /** Kind of a new GDP and the optional explicit id (EVENT-0004: the number is the PR number). */
+  /** Kind of a new GDP and the optional explicit id (EVENT-0006: the number is the PR number). */
   let newKind = $state<GdpKind>('game');
   let newId = $state('');
   let list = $state<Row | null>(null);
