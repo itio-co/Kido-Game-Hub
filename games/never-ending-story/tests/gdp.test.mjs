@@ -31,6 +31,12 @@ for (const s of seeds) {
   assert.ok(!/^---/.test(s.body), `${s.id} body has no frontmatter`);
 }
 assert.ok(seeds.every((s) => /^GAME-\d{4}$/.test(s.id)), 'committed seeds are GAME ids only');
+const expectedSeedRev = { 'GAME-0001': 12, 'GAME-0002': 9, 'GAME-0003': 5, 'GAME-0004': 10, 'GAME-0005': 8, 'GAME-0006': 5, 'GAME-0007': 4, 'GAME-0008': 13, 'GAME-0009': 5 };
+assert.equal(seeds.length, 9);
+for (const s of seeds) {
+  assert.equal(s.seedRev, expectedSeedRev[s.id], `${s.id} seedRev`);
+  assert.equal(s.status, 'proposed', `${s.id} seed status stays proposed`);
+}
 assert.ok(seeds.find((s) => s.id === 'GAME-0001').legacyId === 'GDP-0002', 'GAME-0001 keeps its legacy id');
 assert.deepEqual(store.GDP_TYPES, ['minigame', 'event', 'episode', 'mode', 'system']);
 
@@ -222,8 +228,9 @@ const seed = { ...seeds[1], id: 'GAME-0002', seedRev: 1, title: 'v1' };
 await store.ensureGdpTables(db, [seed], 1000);
 assert.equal(sqlite.prepare('SELECT title, seed_rev FROM gdp_proposals').get().title, 'v1');
 assert.equal(await store.applySeed(db, seed, 2000), false, 'same seed_rev is a no-op');
-assert.equal(await store.applySeed(db, { ...seed, title: 'v2', seedRev: 2 }, 3000), true, 'newer seed_rev refreshes an unedited row');
+assert.equal(await store.applySeed(db, { ...seed, title: 'v2', seedRev: 2, status: 'accepted' }, 3000), true, 'newer seed_rev refreshes an unedited row');
 assert.equal(sqlite.prepare('SELECT title FROM gdp_proposals').get().title, 'v2');
+assert.equal(sqlite.prepare('SELECT status FROM gdp_proposals').get().status, 'proposed', 'a seed refresh never overwrites status');
 const edited = await store.updateGdp(db, 'GAME-0002', { title: 'mine' }, 'god:p1', 4000);
 assert.equal(edited.status, 200);
 assert.equal(edited.body.gdp.seeded, false);
@@ -237,6 +244,41 @@ const typed = await store.updateGdp(db, 'GAME-0003', { type: 'system', updatedAt
 assert.equal(typed.body.gdp.type, 'system');
 const conflict = await store.updateGdp(db, 'GAME-0003', { title: 'x', updatedAt: 1 }, 'password', 7000);
 assert.equal(conflict.status, 409);
+
+// ---- prod-like: GAME row with seed_rev NULL (God accept / never-gdp PUT) gets content from a newer seed, status kept
+function d1(sql) {
+  return {
+    prepare(q) {
+      let args = [];
+      return {
+        bind(...a) { args = a; return this; },
+        async first() { return sql.prepare(q).get(...args) ?? null; },
+        async all() { return { results: sql.prepare(q).all(...args) }; },
+        async run() { const r = sql.prepare(q).run(...args); return { meta: { changes: Number(r.changes) } }; },
+      };
+    },
+  };
+}
+const healSql = new DatabaseSync(':memory:');
+const putSeed = { ...seeds.find((s) => s.id === 'GAME-0005'), seedRev: 1, title: 'old', status: 'proposed' };
+await store.ensureGdpTables(d1(healSql), [putSeed], 10_000);
+healSql.prepare("UPDATE gdp_proposals SET status='accepted', seed_rev=NULL, title='god-put', updated_by='service:never-gdp' WHERE id=?").run('GAME-0005');
+healSql.prepare('DELETE FROM god_meta WHERE key=?').run(store.GDP_GAME_NULL_SEED_REV_HEAL);
+const nextSeed = { ...putSeed, seedRev: 8, title: 'v8', status: 'proposed' };
+await store.ensureGdpTables(d1(healSql), [nextSeed], 11_000);
+const healed = healSql.prepare('SELECT title, status, seed_rev FROM gdp_proposals WHERE id=?').get('GAME-0005');
+assert.equal(healed.title, 'v8', 'null seed_rev GAME row receives the new seed content at ensure');
+assert.equal(healed.status, 'accepted', 'God-accepted status is not reverted to the seed status');
+assert.equal(healed.seed_rev, 8);
+assert.ok(healSql.prepare('SELECT value FROM god_meta WHERE key=?').get(store.GDP_GAME_NULL_SEED_REV_HEAL), 'heal flag is set');
+// a later God edit stays protected: the one-shot flag is already set
+healSql.prepare("UPDATE gdp_proposals SET title='god-later', seed_rev=NULL, updated_by='super_god:x' WHERE id=?").run('GAME-0005');
+await store.ensureGdpTables(d1(healSql), [nextSeed], 12_000);
+const afterEdit = healSql.prepare('SELECT title, status, seed_rev FROM gdp_proposals WHERE id=?').get('GAME-0005');
+assert.equal(afterEdit.title, 'god-later', 'a later God edit is not overwritten on the next ensure');
+assert.equal(afterEdit.status, 'accepted');
+assert.equal(afterEdit.seed_rev, null);
+
 // ---- type column is added on a pre-019 table
 const oldDbSql = new DatabaseSync(':memory:');
 oldDbSql.exec(`CREATE TABLE gdp_proposals (
