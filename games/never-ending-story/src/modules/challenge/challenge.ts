@@ -172,7 +172,7 @@ export class LocalLeaderboard implements LeaderboardAdapter {
       const prev = best.get(key);
       if (!prev || e.score > prev.score || (e.score === prev.score && e.time < prev.time)) best.set(key, e);
     }
-    return [...best.values()].sort((a, b) => b.score - a.score || a.time - b.time).slice(0, limit);
+    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
   }
 }
 

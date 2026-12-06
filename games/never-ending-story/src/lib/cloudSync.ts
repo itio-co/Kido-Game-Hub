@@ -335,7 +335,11 @@ async function deliverWins(): Promise<void> {
   if (!pendingStats(me.playerId, 'win').length) appStorage.removeItem(STREAK_PENDING_KEY);
 }
 
-export type OnlineRow = { playerId: string; nickname: string; score: number; timeMs: number };
+export type OnlineRow = {
+  playerId: string; nickname: string; score: number; timeMs: number;
+  seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+  avatarUrl?: string;
+};
 
 /** Last server board per game/difficulty/ruleset, so a board still shows (marked as saved) when the server is unreachable. */
 const BOARD_CACHE_KEY = 'nesg.boardCache.v1';

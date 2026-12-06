@@ -285,5 +285,17 @@
   "board.retry": "Try again",
   "board.points": "pts",
   "board.allNote": "Best score per player, across every rules version",
-  "board.pinned": "Your place"
+  "board.pinned": "Your place",
+  "board.rowLabel": "Rank {rank} {name} {score} pts",
+  "board.detail.title": "Score details",
+  "board.detail.close": "Close",
+  "board.detail.rank": "Rank",
+  "board.detail.score": "Score",
+  "board.detail.timeUsed": "Time used",
+  "board.detail.difficulty": "Difficulty",
+  "board.detail.playedAt": "Played",
+  "board.detail.ruleset": "Rules",
+  "board.detail.version": "Game version",
+  "board.detail.seed": "Seed",
+  "board.detail.pending": "Not uploaded yet"
 }

@@ -7,6 +7,7 @@ import { bangkokDay, readRecord, tokenClaim } from './streak';
 import { mergeGamification, mergeGamificationStatements, type Actor, type GamDb } from '../modules/gamification/server';
 import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
+import { allowedLinePictureUrl } from './linePicture';
 
 /** Structural D1 shapes (the app tsconfig has no Workers types). */
 export interface LineStatement {
@@ -39,7 +40,8 @@ export const LINE_TABLES_SQL = [
     playerId      TEXT NOT NULL,
     kido_sub      TEXT,
     bound_at      INTEGER NOT NULL,
-    last_login_at INTEGER
+    last_login_at INTEGER,
+    picture_url   TEXT
   )`,
   'CREATE INDEX IF NOT EXISTS player_line_links_player ON player_line_links (playerId)',
   `CREATE TABLE IF NOT EXISTS player_line_pending (
@@ -79,6 +81,7 @@ export const LINE_COLUMNS_SQL = [
   'ALTER TABLE players ADD COLUMN merged_at INTEGER',
   'ALTER TABLE player_merges ADD COLUMN actor_player_id TEXT',
   'ALTER TABLE player_merges ADD COLUMN reason TEXT',
+  'ALTER TABLE player_line_links ADD COLUMN picture_url TEXT',
 ];
 
 let ensured = false;
@@ -182,7 +185,15 @@ const TICKET_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
  * - Bound elsewhere, the primary has no progress but `local` does: `local` becomes the primary (empty primary folded in).
  * - Both have progress: return a preview and a 10-minute merge ticket for the confirm sheet.
  */
-export async function lineSession(env: LineEnv, subject: string, kidoSub: string, local: string | null, now = Date.now()): Promise<SessionResult> {
+export async function saveLinePicture(db: LineDb, subject: string, url: string | null | undefined): Promise<void> {
+  const allowed = allowedLinePictureUrl(url);
+  if (!allowed) return;
+  try {
+    await db.prepare('UPDATE player_line_links SET picture_url=? WHERE line_subject=?').bind(allowed, subject).run();
+  } catch { /* picture_url column not migrated yet */ }
+}
+
+export async function lineSession(env: LineEnv, subject: string, kidoSub: string, local: string | null, now = Date.now(), pictureUrl: string | null = null): Promise<SessionResult> {
   const db = env.DB;
   await ensureLineTables(db);
   const link = await linkFor(db, subject);
@@ -193,11 +204,12 @@ export async function lineSession(env: LineEnv, subject: string, kidoSub: string
     await db.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at) VALUES (?,?,?,?,?) ON CONFLICT(line_subject) DO NOTHING')
       .bind(subject, local, kidoSub, now, now).run();
     const after = await linkFor(db, subject);
-    if (after?.playerId === local) return { status: 'bound', playerId: local };
-    return lineSession(env, subject, kidoSub, local, now); // lost a race: someone bound first
+    if (after?.playerId === local) { await saveLinePicture(db, subject, pictureUrl); return { status: 'bound', playerId: local }; }
+    return lineSession(env, subject, kidoSub, local, now, pictureUrl); // lost a race: someone bound first
   }
   const primary = link.playerId;
   await db.prepare('UPDATE player_line_links SET last_login_at=?, kido_sub=COALESCE(kido_sub, ?) WHERE line_subject=?').bind(now, kidoSub, subject).run();
+  await saveLinePicture(db, subject, pictureUrl);
   if (local === primary) return { status: 'same', playerId: primary };
   const p = await snapshotPlayer(db, primary);
   if (!local) return { status: 'adopted', playerId: primary, token: await mintDeviceToken(db, primary, 'line', now), nickname: String(p.player?.nickname ?? '') };

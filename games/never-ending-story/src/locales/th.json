@@ -285,5 +285,17 @@
   "board.retry": "ลองอีกครั้ง",
   "board.points": "คะแนน",
   "board.allNote": "คะแนนดีที่สุดของแต่ละคน จากทุกกติกา",
-  "board.pinned": "อันดับของคุณ"
+  "board.pinned": "อันดับของคุณ",
+  "board.rowLabel": "อันดับ {rank} {name} {score} คะแนน",
+  "board.detail.title": "รายละเอียดคะแนน",
+  "board.detail.close": "ปิด",
+  "board.detail.rank": "อันดับ",
+  "board.detail.score": "คะแนน",
+  "board.detail.timeUsed": "เวลาที่ใช้",
+  "board.detail.difficulty": "ระดับ",
+  "board.detail.playedAt": "เล่นเมื่อ",
+  "board.detail.ruleset": "กติกา",
+  "board.detail.version": "เวอร์ชันเกม",
+  "board.detail.seed": "รหัสรอบ",
+  "board.detail.pending": "ยังไม่อัปโหลด"
 }

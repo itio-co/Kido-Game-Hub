@@ -132,22 +132,31 @@ export function localTotals(playerId: string): { plays: number; wins: number; pe
   return { plays: own.length, wins: own.filter((e) => e.kind === 'win' || (e.score ?? 0) > 0).length, pending: pendingStats(playerId).length, bestByBoard };
 }
 
-export type BoardRow = { playerId: string; nickname: string; score: number; timeMs: number; pending?: boolean };
+export type BoardRow = {
+  playerId: string; nickname: string; score: number; timeMs: number; pending?: boolean;
+  seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+  avatarUrl?: string;
+};
 
 /**
  * Merge this player's undelivered runs into a server board: their best row (server or pending) wins,
- * rows are re-sorted by score desc then time asc. Delivered runs are already in `server`, so nothing counts twice.
+ * rows are re-sorted by score desc (and, on a per-ruleset board, time asc). Delivered runs are already in `server`, so nothing counts twice.
  */
 export function mergeBoard(server: BoardRow[], playerId: string, game: string, difficulty: string, ruleset: string | undefined, limit = 20): BoardRow[] {
   const pend = pendingStats(playerId, 'run').filter((e) => e.game === game && e.difficulty === difficulty && (!ruleset || ruleset === 'all' || !e.ruleset || e.ruleset === ruleset) && (e.score ?? 0) > 0);
   if (!pend.length) return server;
   const best = pend.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) || ((b.score ?? 0) === (a.score ?? 0) && (b.timeMs ?? 0) < (a.timeMs ?? 0)) ? b : a));
-  const row: BoardRow = { playerId, nickname: best.nickname ?? '', score: best.score ?? 0, timeMs: best.timeMs ?? 0, pending: true };
   const mineRow = server.find((r) => r.playerId === playerId);
-  const better = !mineRow || row.score > mineRow.score || (row.score === mineRow.score && row.timeMs < mineRow.timeMs);
+  const scoreOnly = ruleset === 'all';
+  const row: BoardRow = {
+    playerId, nickname: best.nickname ?? '', score: best.score ?? 0, timeMs: best.timeMs ?? 0, pending: true,
+    ts: best.at, ruleset: best.ruleset, game, difficulty,
+    avatarUrl: mineRow?.avatarUrl,
+  };
+  const better = !mineRow || row.score > mineRow.score || (!scoreOnly && row.score === mineRow.score && row.timeMs < mineRow.timeMs);
   const rest = server.filter((r) => r.playerId !== playerId);
   const merged = better ? [...rest, row] : server;
-  return merged.sort((a, b) => b.score - a.score || a.timeMs - b.timeMs).slice(0, limit);
+  return merged.sort((a, b) => b.score - a.score || (scoreOnly ? 0 : a.timeMs - b.timeMs)).slice(0, limit);
 }
 
 /**

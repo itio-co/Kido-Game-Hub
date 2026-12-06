@@ -116,4 +116,51 @@ assert.equal(stored[2].sessionId, 'run-me-old');
 assert.equal(stored[2].version, '0.6.10');
 assert.equal(stored[2].ruleset, LEGACY);
 
+// all-mode exposes the representative run's detail fields (best score, then fastest time).
+assert.equal(all.me.timeMs, 41_000);
+assert.equal(all.me.ruleset, LEGACY);
+assert.equal(all.me.version, '0.6.10');
+assert.equal(all.me.seed, 4);
+assert.equal(all.rows.find((r) => r.playerId === me).ruleset, LEGACY);
+
+// ruleset=all: same score, different times share a competition rank.
+const fastTok = putPlayer('lb-player-fast', 'เร็ว');
+const slowTok = putPlayer('lb-player-slow', 'ช้า');
+insert.run('run-fast-all', 'lb-player-fast', 'เร็ว', 'cross', 'easy', 7, 6000, 20_000, '0.10.1', CURRENT, now, 1, now);
+insert.run('run-slow-all', 'lb-player-slow', 'ช้า', 'cross', 'easy', 8, 6000, 90_000, '0.10.1', CURRENT, now, 1, now);
+const tied = await (await call('/leaderboard?game=cross&difficulty=easy&ruleset=all&limit=20', { headers: { authorization: `Bearer ${token}` } })).json();
+const fastMe = await (await call('/leaderboard?game=cross&difficulty=easy&ruleset=all&limit=1', { headers: { authorization: `Bearer ${fastTok}` } })).json();
+const slowMe = await (await call('/leaderboard?game=cross&difficulty=easy&ruleset=all&limit=1', { headers: { authorization: `Bearer ${slowTok}` } })).json();
+assert.equal(fastMe.me.score, 6000);
+assert.equal(slowMe.me.score, 6000);
+assert.equal(fastMe.me.rank, slowMe.me.rank, 'all-mode: same score shares a rank even if times differ');
+assert.equal(fastMe.me.rank, 3, 'ace 9000, me 8800, then the two 6000s at 3, mid at 5');
+assert.equal(tied.me.rank, 2);
+assert.ok(tied.rows.findIndex((r) => r.playerId === 'lb-player-fast') < tied.rows.findIndex((r) => r.playerId === mid));
+assert.ok(tied.rows.findIndex((r) => r.playerId === 'lb-player-slow') < tied.rows.findIndex((r) => r.playerId === mid));
+
+// Per-ruleset / omitted-ruleset boards still break ties by faster time (legacy unchanged).
+const legFast = putPlayer('lb-leg-fast', 'เร็วเก่า');
+const legSlow = putPlayer('lb-leg-slow', 'ช้าเก่า');
+insert.run('run-leg-fast', 'lb-leg-fast', 'เร็วเก่า', 'cross', 'easy', 9, 2000, 15_000, '0.6.10', LEGACY, now, 1, now);
+insert.run('run-leg-slow', 'lb-leg-slow', 'ช้าเก่า', 'cross', 'easy', 10, 2000, 80_000, '0.6.10', LEGACY, now, 1, now);
+const legacyTied = await (await call('/leaderboard?game=cross&difficulty=easy')).json();
+const ids = legacyTied.rows.map((r) => r.playerId);
+assert.ok(ids.indexOf('lb-leg-fast') < ids.indexOf('lb-leg-slow'), 'legacy board still lists the faster 2000 ahead of the slower 2000');
+const legFastMe = await (await call('/leaderboard?game=cross&difficulty=easy&limit=1', { headers: { authorization: `Bearer ${legFast}` } })).json();
+const legSlowMe = await (await call('/leaderboard?game=cross&difficulty=easy&limit=1', { headers: { authorization: `Bearer ${legSlow}` } })).json();
+assert.ok(legFastMe.me.rank < legSlowMe.me.rank, 'legacy rank still uses time as a tiebreak');
+
+// LINE avatarUrl: only https LINE CDN URLs, and only for linked players.
+const PIC = 'https://profile.line-scdn.net/0hace.png';
+sqlite.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at, picture_url) VALUES (?,?,?,?,?,?)')
+  .run('U-ace', ace, 'kido-ace', now, now, PIC);
+sqlite.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at, picture_url) VALUES (?,?,?,?,?,?)')
+  .run('U-mid', mid, 'kido-mid', now, now, 'https://evil.example/mid.png');
+const withAv = await (await call('/leaderboard?game=cross&difficulty=easy&ruleset=all&limit=20', { headers: { authorization: `Bearer ${token}` } })).json();
+assert.equal(withAv.rows.find((r) => r.playerId === ace).avatarUrl, PIC);
+assert.equal(withAv.rows.find((r) => r.playerId === mid).avatarUrl, undefined, 'non-LINE URL is stripped');
+assert.equal(withAv.rows.find((r) => r.playerId === me).avatarUrl, undefined, 'unlinked player has no avatarUrl');
+assert.equal(withAv.me.avatarUrl, undefined);
+
 console.log('leaderboardHttp ok');

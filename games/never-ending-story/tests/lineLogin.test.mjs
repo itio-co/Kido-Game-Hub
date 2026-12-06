@@ -90,7 +90,7 @@ globalThis.fetch = async (input, init = {}) => {
     assert.match(b.redirect_uri, /^https:\/\/games\.itio\.space\/never\/callback$/);
     const who = codes.get(b.code);
     if (!who) return reply(401, { error: 'invalid_grant' });
-    const access = await jwt({ sub: who.sub });
+    const access = await jwt({ sub: who.sub, ...(who.picture ? { picture: who.picture } : {}) });
     accessToLine.set(access, who.line);
     return reply(200, { access_token: access, refresh_token: 'not-used', token_type: 'Bearer' });
   }
@@ -147,7 +147,15 @@ await test('unknown kid triggers one JWKS refetch (key rotation)', async () => {
 await test('LINE subject comes from GraphQL linkedProviders, not the JWT sub', async () => {
   codes.set('code-x', { sub: 'kido-x', line: 'Uline-x' });
   const id = await kido.lineIdentity('code-x', 'https://games.itio.space/never/callback', cfg);
-  assert.deepEqual(id, { subject: 'Uline-x', kidoSub: 'kido-x' });
+  assert.deepEqual(id, { subject: 'Uline-x', kidoSub: 'kido-x', picture: null });
+});
+await test('OIDC picture claim is returned when it is a LINE CDN https URL', async () => {
+  codes.set('code-pic', { sub: 'kido-pic', line: 'Uline-pic', picture: 'https://profile.line-scdn.net/me.png' });
+  const id = await kido.lineIdentity('code-pic', 'https://games.itio.space/never/callback', cfg);
+  assert.equal(id.picture, 'https://profile.line-scdn.net/me.png');
+  codes.set('code-badpic', { sub: 'kido-bad', line: 'Uline-bad', picture: 'https://evil.example/me.png' });
+  const bad = await kido.lineIdentity('code-badpic', 'https://games.itio.space/never/callback', cfg);
+  assert.equal(bad.picture, null);
 });
 
 // ---------- pure merge rules ----------
