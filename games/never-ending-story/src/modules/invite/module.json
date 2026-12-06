@@ -2,7 +2,7 @@
   "id": "invite",
   "name": "Invites & waiting list",
   "kind": "feature",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Accounts created through an invite or challenge get the beta_player role and may play while feature:referral-waiting-list is on. Other visitors must log in; a login with no invite waits for a God to grant beta_player. Existing registered players are healed to beta_player (migration 025).",
   "entry": "src/modules/invite/index.ts",
   "publicEntries": [

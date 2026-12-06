@@ -1,3 +1,4 @@
+import { acceptedNickname } from './nickname';
 import { appStorage, appBase } from './deployment';
 /**
  * Online sync with the Cloudflare Worker API (games.itio.space/never/api).
@@ -146,8 +147,10 @@ export async function ensureToken(): Promise<string | null> {
   const have = appStorage.getItem(TOKEN_KEY);
   if (have) return have;
   const me = readPlayerId();
+  const nick = acceptedNickname(me.nickname);
+  if (!nick) { notifyInviteGate(); return null; }
   const referredBy = appStorage.getItem('nesg.share.from') || undefined;
-  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '', referredBy, ...inviteRegisterFields() }) }, false);
+  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: nick, referredBy, ...inviteRegisterFields() }) }, false);
   // Open Beta: not approved yet. The app shows the invite / waiting-list screen; nothing is retried here.
   if (res?.status === 403) { notifyInviteGate(); return null; }
   if (!res?.ok) return null;

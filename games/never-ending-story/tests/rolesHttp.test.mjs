@@ -52,10 +52,11 @@ function makeDb({ legacy = false } = {}) {
           const p = players.get(args[0]);
           return p ? { role: p.role ?? 'player', registered: p.token_hash ? 1 : 0 } : null;
         }
-        if (s.startsWith('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role,')) {
+        if (s.startsWith('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role,')
+          || (s.startsWith('SELECT p.playerId, p.nickname, p.created_at, p.last_seen, (p.token_hash IS NOT NULL) AS registered, p.role') && s.includes('WHERE p.playerId=?'))) {
           needCols();
           const p = players.get(args[0]);
-          return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null } : null;
+          return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null, referred_by_player_id: null, referred_by_invite_code: null, referred_by_share_code: null, referred_at: null, invited_by_nickname: null, line_linked: 0 } : null;
         }
         if (s.includes("FROM players WHERE role='super_god'") && /count\(\*\)/.test(s)) {
           needCols();
@@ -103,7 +104,7 @@ function makeDb({ legacy = false } = {}) {
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
         // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
-        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
+        if (/^CREATE (TABLE|INDEX) IF NOT EXISTS/.test(s) || /^ALTER TABLE players ADD COLUMN referred_/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) {
           meta.set(args[0], args[1]);
@@ -114,6 +115,7 @@ function makeDb({ legacy = false } = {}) {
           audit.push({ id: audit.length + 1, at, player_id, from_role, to_role, actor_id, via, reason });
           return { meta: { changes: 1 } };
         }
+        if (/^ALTER TABLE \w+ ADD COLUMN/.test(s) && !s.startsWith('ALTER TABLE players ADD COLUMN')) return { meta: { changes: 0 } };
         if (s.startsWith('ALTER TABLE players ADD COLUMN')) {
           state.alters++;
           if (s.includes('ADD COLUMN role TEXT')) {

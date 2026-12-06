@@ -46,6 +46,8 @@ export function setNickname(nickname: string): PlayerIdState {
   const clean = [...cleanNickname(nickname)].slice(0, NICK_MAX).join('');
   state.nickname = clean || null;
   appStorage.setItem(KEY, JSON.stringify(state));
-  if (state.nickname) void import('./cloudSync').then((m) => m.pushNickname(state.nickname as string));
+  if (state.nickname && appStorage.getItem('nesg.playerToken.v1')) {
+    void import('./cloudSync').then((m) => m.pushNickname(state.nickname as string));
+  }
   return state;
 }

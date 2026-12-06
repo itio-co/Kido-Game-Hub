@@ -105,6 +105,24 @@
   const isBetaToggle = (from: unknown, to: RoleName) => (from === 'player' || from === 'beta_player') && (to === 'player' || to === 'beta_player');
   const visibleMoves = (r: unknown) => roleMoves(r).filter((m) => isBetaToggle(r, m.to) ? (canToggleBeta || canManageRoles) : canManageRoles);
   const canActOn = (r: unknown) => visibleMoves(r).length > 0;
+  function originText(p: Row): string {
+    if (p.referred_by_share_code) {
+      const who = p.invited_by_nickname ? ` · ${p.invited_by_nickname}` : '';
+      return t('god.player.viaChallenge', { who });
+    }
+    if (p.referred_by_invite_code) {
+      return t('god.player.viaInvite', { name: p.invited_by_nickname || t('god.noName'), code: p.referred_by_invite_code });
+    }
+    if (Number(p.line_linked)) return t('god.player.viaLine');
+    return '';
+  }
+  function originWhen(p: Row): string {
+    const line = originText(p);
+    if (!line) return '';
+    const at = p.referred_at ? fmtDate(p.referred_at) : fmtDate(p.created_at);
+    return at ? `${line} · ${at}` : line;
+  }
+
   const askRole = (p: Row, to: RoleName) => { roleAsk = { id: String(p.playerId), nick: String(p.nickname || t('god.noName')), from: (p.role ?? 'player') as RoleName, to }; };
   async function applyRole() {
     const ask = roleAsk;
@@ -229,14 +247,14 @@
           {#if wide}
             <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
               <tbody>{#each data.players as p (p.playerId)}
-                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canActOn(p.role) && p.registered}{@const move = visibleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canActOn(p.role)}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
+                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}{#if originWhen(p)}<div class="origin" data-testid="player-origin">{originWhen(p)}</div>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canActOn(p.role) && p.registered}{@const move = visibleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canActOn(p.role)}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
               {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
           {:else}
             {#if canManageRoles || canToggleBeta}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
             <ul class="pcards" data-testid="player-cards">
               {#each data.players as p (p.playerId)}
                 <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
-                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code></div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
+                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code>{#if originWhen(p)}<small class="origin" data-testid="player-origin">{originWhen(p)}</small>{/if}</div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
                   <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div><div data-testid="player-joined">{t('god.col.created')}<b>{fmtDate(p.created_at)}</b></div></div>
                   {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
                 </a></li>
@@ -257,6 +275,7 @@
         <h2>{detail.player.nickname || t('god.noName')} <code>{detail.player.playerId}</code></h2>
         <div class="cards">
           <div class="card"><small>{t('god.col.created')}</small><strong class="sm">{fmtDate(detail.player.created_at)}</strong></div>
+          {#if originWhen(detail.player)}<div class="card" data-testid="player-origin"><small>{t('god.col.origin')}</small><strong class="sm">{originWhen(detail.player)}</strong></div>{/if}
           <div class="card"><small>{t('god.col.lastSeen')}</small><strong class="sm">{@render when(detail.player.last_seen)}</strong></div>
           <div class="card"><small>{t('god.col.runs')}</small><strong>{detail.runs.length}</strong></div>
           <div class="card"><small>{t('god.player.registered')}</small><strong class="sm">{detail.player.registered ? t('god.yes') : t('god.no')}</strong></div>

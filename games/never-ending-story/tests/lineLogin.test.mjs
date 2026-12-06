@@ -48,6 +48,13 @@ try {
 if (preLine) {
   sqlite.exec(preLine);
   sqlite.exec(readFileSync('worker/migrations/006_line_login.sql', 'utf8'));
+  for (const f of [
+    '007_score_tags.sql', '008_share.sql', '009_room_code.sql', '010_wish_status.sql', '011_role_audit.sql',
+    '012_books.sql', '013_policies.sql', '014_win_client_id.sql', '015a_gam_evidence.sql', '015b_gam_runs_void.sql',
+    '016_wish_images.sql', '017_gdp.sql', '018_service_rbac.sql', '019_gdp_type.sql', '020_achievements.sql',
+    '021_achievement_admin.sql', '022_beta_invite.sql', '023_player_merge_admin.sql', '024_pbac.sql',
+    '025_beta_player.sql', '026_line_signup_pending.sql',
+  ]) sqlite.exec(readFileSync('worker/migrations/' + f, 'utf8'));
 } else {
   sqlite.exec(readFileSync('worker/schema.sql', 'utf8'));
 }
@@ -90,7 +97,7 @@ globalThis.fetch = async (input, init = {}) => {
     assert.match(b.redirect_uri, /^https:\/\/games\.itio\.space\/never\/callback$/);
     const who = codes.get(b.code);
     if (!who) return reply(401, { error: 'invalid_grant' });
-    const access = await jwt({ sub: who.sub });
+    const access = await jwt({ sub: who.sub, ...(who.name ? { name: who.name } : {}) });
     accessToLine.set(access, who.line);
     return reply(200, { access_token: access, refresh_token: 'not-used', token_type: 'Bearer' });
   }
@@ -147,7 +154,7 @@ await test('unknown kid triggers one JWKS refetch (key rotation)', async () => {
 await test('LINE subject comes from GraphQL linkedProviders, not the JWT sub', async () => {
   codes.set('code-x', { sub: 'kido-x', line: 'Uline-x' });
   const id = await kido.lineIdentity('code-x', 'https://games.itio.space/never/callback', cfg);
-  assert.deepEqual(id, { subject: 'Uline-x', kidoSub: 'kido-x' });
+  assert.deepEqual(id, { subject: 'Uline-x', kidoSub: 'kido-x', displayName: '' });
 });
 
 // ---------- pure merge rules ----------
@@ -330,5 +337,27 @@ await test('new sync keys (bests, prefs) are accepted in player_state', async ()
   const cur = (await call('GET', '/players/me/state', { token: tG })).data;
   const r = await call('PUT', '/players/me/state', { token: tG, body: { rev: cur.rev, data: { ...cur.data, 'nesg.minigame-best.v1': { 'jig:easy': { timeMs: 1, stars: 3 } }, 'nesg.typist.v1': { lesson: 'x' } } } });
   assert.equal(r.status, 200);
+});
+await test('LINE claims name is exposed as displayName', async () => {
+  codes.set('code-named', { sub: 'kido-named', line: 'U-line-named', name: 'มะลิจากไลน์' });
+  const id = await kido.lineIdentity('code-named', 'https://games.itio.space/never/callback', cfg);
+  assert.equal(id.displayName, 'มะลิจากไลน์');
+});
+await test('new LINE login without a local player asks for a name and prefills it; completing stores the name', async () => {
+  codes.set('code-signup', { sub: 'kido-signup', line: 'U-line-signup', name: 'นภาไลน์' });
+  const first = await call('POST', '/auth/line/session', { body: { code: 'code-signup' } });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.status, 'need-name');
+  assert.ok(first.data.ticket);
+  assert.equal(first.data.suggestedName, 'นภาไลน์');
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM players WHERE nickname=?').get('นภาคนใหม่').n, 0);
+  const bad = await call('POST', '/auth/line/session', { body: { ticket: first.data.ticket, nickname: 'x' } });
+  assert.equal(bad.status, 400);
+  const done = await call('POST', '/auth/line/session', { body: { ticket: first.data.ticket, nickname: 'นภาคนใหม่' } });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.data.status, 'adopted');
+  assert.equal(done.data.nickname, 'นภาคนใหม่');
+  assert.ok(done.data.token);
+  assert.equal(sqlite.prepare('SELECT nickname FROM players WHERE playerId=?').get(done.data.playerId).nickname, 'นภาคนใหม่');
 });
 console.log(`lineLogin: ${pass} passed`);

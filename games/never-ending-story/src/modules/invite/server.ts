@@ -80,6 +80,7 @@ const TABLES_SQL = [
 const PLAYER_COLUMNS_SQL = [
   'ALTER TABLE players ADD COLUMN referred_by_player_id TEXT',
   'ALTER TABLE players ADD COLUMN referred_by_invite_code TEXT',
+  'ALTER TABLE players ADD COLUMN referred_by_share_code TEXT',
   'ALTER TABLE players ADD COLUMN referred_at INTEGER',
 ];
 const ensured = new WeakSet<object>();
@@ -372,6 +373,17 @@ type Deny = (action: 'invites:read' | 'invites:moderate' | 'invites:manage') => 
 
 const asInt = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
+/** How this waiting-list or signup row arrived: LINE login, a challenge (share) link, or an invite code. */
+export function requestSource(code: string | null | undefined, referrerPlayerId?: string | null): 'line' | 'challenge' | 'invite' {
+  const c = (code ?? '').trim();
+  if (c === 'LINE' || c.toLowerCase() === 'line') return 'line';
+  const compact = c.replace(/-/g, '');
+  if (compact.length === 6 || compact.length === 10) return 'challenge';
+  if (c) return 'invite';
+  return referrerPlayerId ? 'invite' : 'line';
+}
+
+
 async function listRequests(env: InviteEnv, url: URL): Promise<Response> {
   const db = env.DB;
   const where: string[] = [];
@@ -403,6 +415,7 @@ async function listRequests(env: InviteEnv, url: URL): Promise<Response> {
       id: r.id, playerId: r.player_id, nickname: r.nickname, code: r.code, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at,
       decidedBy: r.decided_by, note: r.decision_note, registered: r.registered_at != null,
       referrer: r.referrer_player_id ? { playerId: r.referrer_player_id, nickname: r.referrer_nickname ?? '' } : null,
+      source: requestSource(r.code, r.referrer_player_id),
     })),
   });
 }

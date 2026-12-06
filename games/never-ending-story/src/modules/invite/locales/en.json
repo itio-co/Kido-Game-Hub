@@ -93,5 +93,13 @@
   "invite.waiting.step1": "Request sent",
   "invite.waiting.step2": "Waiting for approval",
   "invite.waiting.step3": "Start playing",
-  "invite.waiting.title": "You're on the waiting list"
+  "invite.waiting.title": "You're on the waiting list",
+  "invite.name.title": "Enter your name first",
+  "invite.name.label": "Name your friends see",
+  "invite.name.body": "So friends and the approver know who you are",
+  "invite.name.bodyLine": "We've filled this from LINE — you can change it",
+  "invite.name.submit": "Continue",
+  "invite.admin.source.line": "Signed in with LINE",
+  "invite.admin.source.challenge": "Challenge link{who}",
+  "invite.admin.source.invite": "Invited by {name} · code {code}"
 }

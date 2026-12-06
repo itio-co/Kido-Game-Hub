@@ -92,6 +92,17 @@
     busy = false;
   }
   const codeState = (c: Row) => (c.revokedAt ? 'revoked' : c.expiresAt && c.expiresAt <= Date.now() ? 'expired' : c.maxUses != null && c.uses >= c.maxUses ? 'exhausted' : 'active');
+  function sourceLine(r: Row): string {
+    const src = r.source === 'line' || r.source === 'challenge' || r.source === 'invite' ? r.source
+      : (r.code === 'LINE' ? 'line' : (String(r.code ?? '').replace(/-/g, '').length === 6 || String(r.code ?? '').replace(/-/g, '').length === 10 ? 'challenge' : 'invite'));
+    if (src === 'line') return t('invite.admin.source.line');
+    if (src === 'challenge') {
+      const who = r.referrer?.nickname || (r.referrer?.playerId ? short(r.referrer.playerId) : '');
+      return t('invite.admin.source.challenge', { who: who ? ` · ${who}` : '' });
+    }
+    const name = r.referrer?.nickname || (r.referrer?.playerId ? short(r.referrer.playerId) : t('invite.admin.referrerNone'));
+    return t('invite.admin.source.invite', { name, code: r.code || '—' });
+  }
 </script>
 
 <section class="inv-admin" data-testid="invite-admin">
@@ -131,11 +142,11 @@
     {#each list?.requests ?? [] as r (r.id)}
       <li class="inv-row" data-testid="invite-request" data-status={r.status}>
         <div class="inv-head">
-          <b>{r.nickname || t('invite.admin.noNick')}</b>
+          <b data-testid="invite-request-nick">{r.nickname || t('invite.admin.noNick')}</b>
           <span class="inv-tag {r.status}">{t(`invite.admin.status.${r.status}`)}</span>
         </div>
-        <div class="inv-meta"><code>{short(r.playerId)}</code> · {when(r.createdAt)}</div>
-        <div class="inv-meta">{t('invite.admin.invitedBy')}: {r.referrer ? (r.referrer.nickname || short(r.referrer.playerId)) : t('invite.admin.referrerNone')} · <code>{r.code}</code></div>
+        <div class="inv-meta" data-testid="invite-request-source">{sourceLine(r)} · {when(r.createdAt)}</div>
+        <div class="inv-meta"><code>{short(r.playerId)}</code></div>
         {#if r.registered}<div class="inv-meta">{t('invite.admin.registered')}</div>{/if}
         {#if canModerate && !r.registered}
           <div class="inv-actions">

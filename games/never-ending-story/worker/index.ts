@@ -10,11 +10,12 @@ import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
+import { acceptedNickname } from '../src/lib/nickname';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
-import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
@@ -189,13 +190,31 @@ async function lineApi(req: Request, env: Env, path: string): Promise<Response |
   }
   if (path === '/auth/line/session' && req.method === 'POST') {
     const b = await body(req);
+    const ticket = String(b.ticket ?? '');
+    if (ticket) {
+      const nick = acceptedNickname(b.nickname);
+      if (!nick) return err(400, 'bad nickname');
+      const out = await completeLineSignup(env, ticket, nick, { invite: b.invite, referredBy: b.referredBy });
+      if (out.status === 'error') return err(out.httpStatus, out.error);
+      return json({ ok: true, ...out });
+    }
     const code = String(b.code ?? '');
     if (!code || code.length > 512) return err(400, 'bad code');
-    let id: { subject: string; kidoSub: string };
+    let id: { subject: string; kidoSub: string; displayName: string };
     try { id = await lineIdentity(code, callbackUri(req, env), cfg); } catch (e) {
       return e instanceof AuthError ? err(e.status, e.code) : err(502, 'auth-unavailable');
     }
     const local = await playerFromToken(env, req);
+    if (!local) {
+      const start = await beginLineSignup(env, { subject: id.subject, kidoSub: id.kidoSub, displayName: id.displayName });
+      const nick = acceptedNickname(b.nickname);
+      if (nick) {
+        const out = await completeLineSignup(env, start.ticket, nick, { invite: b.invite, referredBy: b.referredBy });
+        if (out.status === 'error') return err(out.httpStatus, out.error);
+        return json({ ok: true, ...out });
+      }
+      return json({ ok: true, status: 'need-name', ticket: start.ticket, suggestedName: start.suggestedName });
+    }
     const out = await lineSession(env, id.subject, id.kidoSub, local);
     if (out.status === 'error') return err(out.httpStatus, out.error);
     return json({ ok: true, ...out });
@@ -378,10 +397,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const b = await body(req);
     const playerId = String(b.playerId ?? '');
     if (!ID_RE.test(playerId)) return err(400, 'bad playerId');
-    const nick = cleanNick(b.nickname);
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
     if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
+    const nick = acceptedNickname(b.nickname);
+    if (!nick) return err(400, 'bad nickname');
     // Waiting-list flag (module invite): a NEW player needs beta_player, granted on invite/challenge (or after God approval).
     const challenge = await findShareReferrer(env, b.referredBy);
     const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket, challenge }, now);

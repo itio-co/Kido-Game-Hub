@@ -204,6 +204,17 @@ CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id);
 CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId);
 CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub);
 
+-- 0.10.2 (migration 026): pending LINE signup while the player enters a display name.
+CREATE TABLE IF NOT EXISTS line_signup_pending (
+  ticket_hash     TEXT PRIMARY KEY,
+  line_subject    TEXT NOT NULL,
+  kido_sub        TEXT NOT NULL,
+  suggested_name  TEXT NOT NULL DEFAULT '',
+  created_at      INTEGER NOT NULL,
+  expires_at      INTEGER NOT NULL
+);
+
+
 -- 0.7.0 (migration 007): wins outside ranked runs with their score and device/input tags.
 -- 0.8.6 (migration 014): client_id is nullable; unique when set, so a retried /streak/win counts once.
 CREATE TABLE IF NOT EXISTS win_reports (

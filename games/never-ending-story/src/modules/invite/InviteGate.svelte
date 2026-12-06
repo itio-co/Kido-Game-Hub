@@ -2,8 +2,10 @@
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { INVITE_GATE_EVENT, readInviteCode } from '../../lib/inviteStore';
-  import { startLineLogin } from '../../lib/lineAuth';
-  import { readPlayerId } from '../../lib/playerId';
+  import { completeLineName, readLineSignup, startLineLogin } from '../../lib/lineAuth';
+  import { acceptedNickname, nicknameError } from '../../lib/nickname';
+  import { ensureToken } from '../../lib/cloudSync';
+  import { readPlayerId, setNickname } from '../../lib/playerId';
   import { checkGate, submitCode, type GateState, type JoinError } from './client';
   import { formatCode, normalizeCode } from './rules';
 
@@ -13,11 +15,17 @@
   let nick = $state(readPlayerId().nickname ?? '');
   let busy = $state(false);
   let error = $state<JoinError | null>(null);
+  let nameErr = $state<string | null>(null);
   let checkedAt = $state<number | null>(null);
+
+  function prefillName(next: GateState): void {
+    if (next.kind === 'name' && next.suggested && !acceptedNickname(nick)) nick = next.suggested;
+  }
 
   async function refresh(): Promise<void> {
     busy = true;
     gate = await checkGate();
+    prefillName(gate);
     checkedAt = Date.now();
     busy = false;
   }
@@ -33,6 +41,35 @@
   async function check(): Promise<void> {
     busy = true;
     gate = await checkGate();
+    prefillName(gate);
+    checkedAt = Date.now();
+    busy = false;
+  }
+  async function saveName(e: Event): Promise<void> {
+    e.preventDefault();
+    nameErr = nicknameError(nick);
+    if (nameErr) return;
+    const value = acceptedNickname(nick);
+    if (!value) return;
+    setNickname(value);
+    nick = value;
+    busy = true;
+    error = null;
+    if (gate.kind === 'name' && gate.via === 'line') {
+      const pending = readLineSignup();
+      if (!pending) { nameErr = 'prologue.name.errShort'; busy = false; return; }
+      const out = await completeLineName(pending.ticket, value);
+      if (!out.ok) {
+        error = out.error === 'offline' ? 'offline' : null;
+        if (out.error !== 'offline') nameErr = 'prologue.name.errChars';
+        busy = false;
+        return;
+      }
+    } else {
+      await ensureToken();
+    }
+    gate = await checkGate();
+    prefillName(gate);
     checkedAt = Date.now();
     busy = false;
   }
@@ -57,7 +94,29 @@
 {#if gate.kind !== 'open'}
   <div class="inv-scrim" data-testid="invite-gate" data-state={gate.kind}>
     <div class="inv-card" role="dialog" aria-modal="true" aria-labelledby="inv-title">
-      {#if gate.kind === 'login'}
+      {#if gate.kind === 'name'}
+        <span class="inv-badge">{t('invite.badge')}</span>
+        <h1 id="inv-title">{t('invite.name.title')}</h1>
+        <p class="inv-body">{t(gate.via === 'line' ? 'invite.name.bodyLine' : 'invite.name.body')}</p>
+        <form onsubmit={saveName}>
+          <label class="inv-field">
+            <span>{t('invite.name.label')}</span>
+            <input
+              class="inv-input"
+              data-testid="invite-nick-input"
+              bind:value={nick}
+              maxlength="20"
+              autocomplete="nickname"
+              autofocus
+              aria-invalid={nameErr ? 'true' : 'false'}
+              aria-describedby={nameErr ? 'inv-name-err' : undefined}
+            />
+          </label>
+          {#if nameErr}<p id="inv-name-err" class="inv-error" role="alert" data-testid="invite-name-error">{t(nameErr)}</p>{/if}
+          {#if error}<p class="inv-error" role="alert" data-testid="invite-error">{t(`invite.error.${error}`)}</p>{/if}
+          <button type="submit" class="inv-go" data-testid="invite-name-submit" disabled={busy}>{t('invite.name.submit')}</button>
+        </form>
+      {:else if gate.kind === 'login'}
         <span class="inv-badge">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.login.title')}</h1>
         <p class="inv-body">{t('invite.login.body')}</p>

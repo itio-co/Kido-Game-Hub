@@ -93,5 +93,13 @@
   "invite.waiting.step1": "ส่งคำขอแล้ว",
   "invite.waiting.step2": "รอทีมงานอนุมัติ",
   "invite.waiting.step3": "เข้าเล่นได้",
-  "invite.waiting.title": "คุณอยู่ในรายชื่อรอแล้ว"
+  "invite.waiting.title": "คุณอยู่ในรายชื่อรอแล้ว",
+  "invite.name.title": "ใส่ชื่อก่อนเข้าเกม",
+  "invite.name.label": "ชื่อที่ให้เพื่อนเห็น",
+  "invite.name.body": "ผู้ดูแลและเพื่อนจะได้รู้ว่าเป็นใคร",
+  "invite.name.bodyLine": "ใส่ชื่อที่อยากให้เห็น ดึงมาจาก LINE แล้ว แก้ได้",
+  "invite.name.submit": "เข้าเกม",
+  "invite.admin.source.line": "เข้าสู่ระบบด้วย LINE",
+  "invite.admin.source.challenge": "ลิงก์แข่งขัน{who}",
+  "invite.admin.source.invite": "ชวนโดย {name} · รหัส {code}"
 }

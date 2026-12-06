@@ -745,5 +745,9 @@
   "god.actionGroup.config": "กติกาและการตั้งค่ามินิเกม",
   "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
   "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
-  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว"
+  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว",
+  "god.col.origin": "ที่มา",
+  "god.player.viaLine": "เข้าสู่ระบบด้วย LINE",
+  "god.player.viaChallenge": "ลิงก์แข่งขัน{who}",
+  "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}"
 }
