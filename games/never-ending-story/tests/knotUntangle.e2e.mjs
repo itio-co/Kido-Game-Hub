@@ -179,6 +179,28 @@ async function run(name, width, height, mobile) {
   await noOverflow('reveal');
   await floatClear('reveal', ['ku-reveal', 'ku-retry', 'ku-again', 'ku-close']);
   await shot('win');
+  assert.equal(await stage.getAttribute('data-gameplay'), 'minigame', 'stage marks gameplay so pull-to-refresh cannot fire');
+  // A downward swipe after the win must not reload (iOS custom pull-to-refresh used to restart the level).
+  const board = await page.locator('[data-testid="ku-svg"]').boundingBox();
+  assert.ok(board, 'board still visible on the win screen');
+  await page.evaluate(({ sx, sy, dy }) => {
+    const target = document.elementFromPoint(sx, sy) ?? document.body;
+    const touch = (x, y) => new Touch({ identifier: 1, target, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x, pageY: y });
+    const fire = (type, x, y, touches) => {
+      const ev = new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [touch(x, y)], targetTouches: touches });
+      target.dispatchEvent(ev);
+    };
+    fire('touchstart', sx, sy, [touch(sx, sy)]);
+    for (let i = 1; i <= 8; i++) {
+      const y = sy + (dy * i) / 8;
+      fire('touchmove', sx, y, [touch(sx, y)]);
+    }
+    fire('touchend', sx, sy + dy, []);
+  }, { sx: board.x + board.width / 2, sy: board.y + board.height / 2, dy: 120 });
+  await page.waitForTimeout(800);
+  assert.equal(await attr('phase'), 'reveal', 'downward swipe after a win must not reload the game');
+  assert.equal(await page.locator('[data-testid="ku-intro"]').count(), 0, 'win result still showing');
+  await shot('win-after-swipe');
 
   // First clear: the shared page once, then the normal level
   await page.locator('[data-testid="ku-again"]').click();

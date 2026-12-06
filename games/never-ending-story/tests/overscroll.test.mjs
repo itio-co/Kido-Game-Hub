@@ -21,7 +21,7 @@ assert.match(read('src/modules/event-core/Minigames.svelte'), /data-gameplay="st
 assert.match(read('src/App.svelte'), /practice-lab-host"[^>]*data-gameplay="minigame"/, 'shared lab shell marks gameplay');
 assert.match(read('src/modules/river-crossing/RiverCrossingStage.svelte'), /data-gameplay="minigame"/, 'river-crossing marks gameplay');
 assert.match(read('src/modules/lantern-shadow/LanternShadowStage.svelte'), /data-gameplay="minigame"/, 'lantern-shadow marks gameplay');
-assert.match(read('src/modules/knot-untangle/KnotUntangleStage.svelte'), /data-gameplay="minigame"/, 'knot-untangle marks gameplay');
+assert.match(read('src/modules/knot-untangle/KnotUntangleStage.svelte'), /data-gameplay="minigame"/, 'knot-untangle marks gameplay so a downward drag cannot pull-to-refresh');
 assert.match(appCss, /\.sheet\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'dialogs/sheets still scroll locally');
 
 const flow = read('src/modules/event-core/FlowView.svelte');
