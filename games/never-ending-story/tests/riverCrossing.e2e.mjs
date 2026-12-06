@@ -282,7 +282,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="mg-howto-later"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('.pgrid').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, overload, no-hint 3-star, 5-trip 1-star, 4-trip 2-star preview, hinted 3-star, first clear once, restart, L2 par 1-star, L3 weight overload`);
   await ctx.close();

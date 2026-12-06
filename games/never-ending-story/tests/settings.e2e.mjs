@@ -1,9 +1,9 @@
 // God settings (module settings) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
-// main entry is the God admin page (#/settings/<id>, and a link on the module page) and the practice-list card; the play screen has no per-game gear; the per-game
+// main entry is the God admin page (#/settings/<id>, and a link on the module page); the play screen and the practice-list cards have no per-game gear; the per-game
 // sheet lists that game's settings together (general + star rules). #/settings is a thin index. Star rules lists shared
 // first then per-game links, still the generic form. A river save writes the rule set the game then follows (5 trips = 3
 // stars). Connecting Star follows its lab settings. Hard mode: after «ตรวจ», wrong lines flash red, no outline. Without
-// the flag: old Star rules panel, no Game settings page, no in-game gear.
+// the flag: old Star rules panel, no Game settings page, no in-game gear, no practice-list settings button.
 // Not in `npm test` (needs a browser and a static or Vite server). Example:
 //   BASE=http://127.0.0.1:4431/ SHOTS=/workspace/nes-settings-module/after node tests/settings.e2e.mjs
 import assert from 'node:assert/strict';
@@ -274,7 +274,7 @@ for (const vp of VIEWPORTS) {
   await shot(page, '9-hard-decoy-line');
   await page.locator('[data-testid="cs-undo"]').click();
 
-  // practice-list gear opens the same per-game sheet
+  // practice-list cards have no settings button; God opens the same sheet from the module page
   const practiceSeed = (() => { const o = JSON.parse(seed); o.flow.nav.screen = 'practice'; o.flow.nav.practice = true; return JSON.stringify(o); })();
   const pctx = await newCtx(vp, st, practiceSeed);
   const ppage = await pctx.newPage();
@@ -282,12 +282,16 @@ for (const vp of VIEWPORTS) {
   await ppage.goto(BASE, { waitUntil: 'domcontentloaded' });
   await ppage.locator('[data-testid="practice-chips"]').waitFor({ timeout: 20000 });
   if (await ppage.locator('[data-testid="practice-chip-lab"]').count()) await ppage.locator('[data-testid="practice-chip-lab"]').click();
-  const gear = ppage.locator('[data-game="connecting-star"] [data-testid="gcard-settings"]');
-  await gear.waitFor({ timeout: 10000 });
-  await shot(ppage, '10-practice-gear');
-  await gear.click();
-  await ppage.locator('[data-testid="god-game-settings"][data-owner="connecting-star"]').waitFor();
+  await ppage.locator('.gcardwrap[data-game="connecting-star"]').waitFor({ timeout: 10000 });
+  assert.equal(await ppage.locator('[data-testid="gcard-settings"]').count(), 0, `${vp.name}: no ตั้งค่าเกม on practice cards`);
+  await shot(ppage, '10-practice-no-gear');
   await pctx.close();
+
+  // Each game that used to have a practice-list ตั้งค่าเกม button still opens its sheet from the God #/settings page.
+  for (const id of ['connecting-star', 'lantern-shadow', 'river-crossing', 'color-paths', 'squirrel-go-nuts']) {
+    await page.goto(new URL(`god.html#/settings/${id}`, BASE).href, { waitUntil: 'domcontentloaded' });
+    await page.locator(`[data-testid="god-game-settings"][data-owner="${id}"]`).waitFor({ timeout: 15000 });
+  }
 
   assert.deepEqual(errors, [], `${vp.name}: page errors`);
   await ctx.close();

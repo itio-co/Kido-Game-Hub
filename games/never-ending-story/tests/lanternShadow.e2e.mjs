@@ -166,7 +166,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="ls-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('.pgrid').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, light, hint, swipe wheel, win, first clear once`);
   await ctx.close();

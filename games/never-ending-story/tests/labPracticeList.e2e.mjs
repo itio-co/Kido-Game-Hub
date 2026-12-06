@@ -146,10 +146,27 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   await tap(labChip(page));
   await page.waitForFunction(() => document.querySelector('[data-testid="practice-chip-lab"]')?.classList.contains('on'));
   assert.equal(await page.locator('.gcardwrap').count(), LABS.length, 'Lab filter: only the lab cards');
+  assert.equal(await page.locator('[data-testid="gcard-settings"]').count(), 0, 'Lab filter: no ตั้งค่าเกม on the cards');
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, 'Lab filter: every remaining card has the LAB badge');
   for (const l of LABS) assert.equal(await card(page, l.id).count(), 1, `Lab filter: ${l.id}`);
   assert.equal(await card(page, 'stirfry').count(), 0, 'Lab filter: public hub games are not in it');
   await chipsFit(page, `god ${width} lab selected`);
+  const header = await page.evaluate(() => {
+    const phone = document.querySelector('.phone');
+    const bar = document.querySelector('[data-testid="game-status-bar"]');
+    const scroller = document.querySelector('.pgrid');
+    if (scroller) scroller.scrollTop = 140;
+    const before = bar ? getComputedStyle(bar, '::before') : null;
+    return {
+      solid: phone?.hasAttribute('data-status-solid') ?? false,
+      display: before?.display ?? '',
+      height: before ? parseFloat(before.height) || 0 : 0,
+      bg: before?.backgroundColor ?? '',
+    };
+  });
+  assert.equal(header.solid, true, `god ${width}: practice list paints a solid status strip`);
+  assert.ok(header.display !== 'none' && header.height >= 40, `god ${width}: solid strip height ${header.height}`);
+  assert.ok(header.bg && header.bg !== 'rgba(0, 0, 0, 0)' && header.bg !== 'transparent', `god ${width}: solid strip color ${header.bg}`);
   await god.shot('lab-chip-selected');
   await tap(page.locator('[data-chip="all"]'));
   await assertLabs(page, `god ${width} all again`);

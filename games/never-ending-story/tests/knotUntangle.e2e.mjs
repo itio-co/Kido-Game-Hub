@@ -114,6 +114,7 @@ async function run(name, width, height, mobile) {
   // Intro: how-to (no story), level picker (easy 6 points first), the level rule line
   await page.locator('[data-testid="ku-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
+  assert.equal((await page.locator('[data-testid="game-status-title"]').innerText()).trim(), 'คลายปมเชือก', 'title pill is the game name from the room entry');
   assert.equal(await page.locator('[data-testid="ku-level"]').inputValue(), 'easy6');
   assert.deepEqual(await page.locator('[data-testid="ku-level"] option').allInnerTexts(), ['ง่าย · 6 จุด', 'ปานกลาง · 9 จุด', 'ยาก · 13 จุด']);
   const howto = await page.locator('[data-testid="ku-howto"]').innerText();
@@ -223,7 +224,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="game-status-back"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('.pgrid').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, pin, drag + frame cost, hint, easy clear with hook, first clear once, rearrange, normal clear, hard view`);
   await ctx.close();

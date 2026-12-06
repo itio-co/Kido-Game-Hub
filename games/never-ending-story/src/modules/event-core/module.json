@@ -2,8 +2,8 @@
   "id": "event-core",
   "name": "Event framework",
   "kind": "event-core",
-  "version": "1.9.0",
-  "description": "Shared event framework: lifecycle, cutscenes, stage map, case notebook, event HUD, and the D1 progress document. Story packs such as event-01 supply the content.",
+  "version": "1.9.1",
+  "description": "1.9.1: practice list no longer shows a God ตั้งค่าเกม button (settings live on the game's admin page). Shared event framework: lifecycle, cutscenes, stage map, case notebook, event HUD, and the D1 progress document. Story packs such as event-01 supply the content.",
   "entry": "src/modules/event-core/index.ts",
   "publicEntries": [
     "src/modules/event-core/index.ts",

@@ -108,8 +108,9 @@ assert.ok(topHit, 'continue button is the topmost element (not covered by the La
 await shot('1-page');
 await page.locator('[data-testid="first-clear-continue"]').tap();
 await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 3000 });
-// «ปิด» ran its action after the page: the Lab returns to the practice list.
-await page.locator('.pgrid').waitFor({ timeout: 3000 });
+// «ปิด» ran its action after the page: a room entry returns to the player's room.
+await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
 assert.equal(await page.locator('[data-testid="sfg-stage"]').count(), 0, 'the stage is closed after continue');
 await shot('2-after-continue');
 assert.deepEqual(errors, [], 'no page errors');
