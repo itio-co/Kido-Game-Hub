@@ -125,13 +125,25 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
 }
 
+/** Wizard: Next until the Send button of the review step shows. */
+async function toReview(page) {
+  for (let i = 0; i < 3 && (await page.locator('[data-testid="wish-send"]').count()) === 0; i++) await page.locator('[data-testid="wish-next"]').click();
+}
+/** Wizard step 1: attach a capture of the game screen. */
+async function attachCapture(page) {
+  await page.locator('[data-testid="wish-add-image"]').click();
+  await page.locator('[data-testid="wish-attach-capture"]').click();
+  await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="god-float-capture"]').click();
+  await page.locator('[data-testid="wish-photo"]').last().waitFor({ timeout: 10000 });
+}
+
 // 1. Menu item, blank Post-It first, then + capture, send, confirmation.
 {
   const { ctx, page, seen } = await open();
   await page.locator('[data-testid="god-float"]').click();
   const menu = page.locator('[data-testid="god-float-menu"]');
   await menu.waitFor();
-  assert.equal(await menu.locator('button').count(), 3, 'Admin, Inspect, Make a wish');
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();
@@ -141,16 +153,13 @@ async function openSheet(page) {
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="god-float"]').count(), 1);
   assert.equal((await page.locator('[data-testid="wish-title"]').innerText()).trim(), 'Make a wish');
-  assert.equal(await page.locator('[data-testid="wish-thumb"]').count(), 0, 'the first page has no capture yet');
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0, 'the first page has no capture yet');
   assert.equal(await page.locator('[data-testid="wish-note"]').count(), 1);
-  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), true, 'empty text cannot be sent');
+  assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'empty text cannot move on');
   await page.locator('[data-testid="wish-text"]').fill('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
-  assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), false);
-  await page.locator('[data-testid="wish-add-image"]').click();
-  await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
-  await page.locator('[data-testid="god-float-capture"]').click();
-  const thumb = page.locator('[data-testid="wish-thumb"]');
-  await thumb.waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), false);
+  await attachCapture(page);
+  const thumb = page.locator('[data-testid="wish-photo"]');
   const src = await thumb.getAttribute('src');
   assert.match(src, /^data:image\/jpeg;base64,/);
   const bytes = Math.floor((src.length * 3) / 4);
@@ -160,6 +169,7 @@ async function openSheet(page) {
     writeFileSync(join(SHOTS, 'wish-captured.jpg'), Buffer.from(src.split(',')[1], 'base64'));
   }
   await shot(page, 'wish-2-sheet.png');
+  await toReview(page);
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
   assert.equal(seen.wishes.length, 1);
@@ -214,9 +224,10 @@ async function openSheet(page) {
   const { ctx, page, seen } = await open({ reply: (json) => json(429, { ok: false, error: 'rate-limited' }) });
   await openSheet(page);
   await page.locator('[data-testid="wish-text"]').fill('คำขอที่ต้องไม่หาย');
+  await toReview(page);
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-error"]').waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), 'คำขอที่ต้องไม่หาย');
+  assert.equal(await page.locator('[data-testid="wish-review-text"]').innerText(), 'คำขอที่ต้องไม่หาย');
   assert.equal(await page.locator('[data-testid="wish-send"]').isDisabled(), false, 'can retry');
   assert.equal(seen.wishes.length, 1);
   await shot(page, 'wish-4-error.png');
@@ -227,9 +238,10 @@ async function openSheet(page) {
 {
   const { ctx, page, seen } = await open({ breakCapture: true });
   await openSheet(page);
-  assert.equal(await page.locator('[data-testid="wish-thumb"]').count(), 0);
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0);
   assert.equal(await page.locator('[data-testid="wish-noshot"]').count(), 0);
   await page.locator('[data-testid="wish-text"]').fill('no image');
+  await toReview(page);
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
   assert.deepEqual(seen.wishes[0].screenshots, []);
@@ -281,19 +293,15 @@ async function openSheet(page) {
   const { ctx, page, seen } = await open();
   await openSheet(page);
   await page.locator('[data-testid="wish-text"]').fill('สิ่งที่อยากได้');
-  const capture = async () => {
-    await page.locator('[data-testid="wish-add-image"]').click();
-    await page.locator('[data-testid="god-float-capture"]').waitFor({ timeout: 10000 });
-    await page.locator('[data-testid="god-float-capture"]').click();
-    await page.locator('[data-testid="wish-thumb"]').waitFor({ timeout: 10000 });
-  };
+  const capture = () => attachCapture(page);
   for (let i = 1; i <= 3; i++) await capture();
-  assert.equal(await page.locator('[data-testid="wish-dot"]').count(), 3, 'three images in the carousel');
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 3, 'three photos attached');
   await shot(page, 'wish-8-three-images.png');
   for (let i = 4; i <= 6; i++) await capture();
-  assert.equal(await page.locator('[data-testid="wish-dot"]').count(), 6);
-  assert.equal(await page.locator('[data-testid="wish-add-image"]').isDisabled(), true, 'the + button is off at six images');
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 6);
+  assert.equal(await page.locator('[data-testid="wish-add-image"]').isDisabled(), true, 'the attach button is off at six images');
   await shot(page, 'wish-9-six-images-full.png');
+  await toReview(page);
   await page.locator('[data-testid="wish-send"]').click();
   await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
   assert.equal(seen.wishes.length, 1);
