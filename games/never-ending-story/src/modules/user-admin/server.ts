@@ -1,4 +1,5 @@
 import { atLeast, checkRoleChange, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { groupsApi, type GroupsEnv } from './groupsApi';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { adminMerge, listDuplicates, previewMerge } from '../../lib/playerMerge';
 import { ACTION_GROUPS, POLICY_ACTIONS, actionsFor as actionsFromPolicies, effectiveMatrix } from '../../lib/policies';
@@ -36,7 +37,7 @@ interface UserDb {
   prepare(query: string): Stmt;
   batch(statements: Stmt[]): Promise<{ meta: { changes?: number } }[]>;
 }
-export interface UserAdminEnv { DB: UserDb; NES_A_GOD_IDS?: string }
+export interface UserAdminEnv extends Omit<GroupsEnv, 'DB'> { DB: UserDb; NES_A_GOD_IDS?: string }
 
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const json = (data: unknown, status = 200) =>
@@ -292,6 +293,8 @@ async function policiesApi(req: Request, env: UserAdminEnv, path: string, who: P
 export async function userAdminApi(req: Request, env: UserAdminEnv, path: string, who: Principal): Promise<Response | null> {
   const policies = await policiesApi(req, env, path, who);
   if (policies) return policies;
+  const groups = await groupsApi(req, env as unknown as GroupsEnv, path, who);
+  if (groups) return groups;
   let rolePath = /^\/players\/([^/]+)\/role$/.exec(path);
   if (rolePath && req.method === 'POST') {
     const id = decodeURIComponent(rolePath[1]);

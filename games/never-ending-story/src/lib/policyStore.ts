@@ -4,8 +4,10 @@
  */
 
 import type { Principal } from './roles';
+import { ensureGroupTables, groupSeedPolicies, loadPlayerGroups } from './groupStore';
 import {
   GOD_GDP_SEED_ACTIONS,
+  GOD_GDP_SEED_KINDS,
   GOD_INVITES_SEED_ACTIONS,
   GOD_SEED_ACTIONS,
   NEVER_GDP_SEED_ACTIONS,
@@ -40,6 +42,8 @@ export const SEED_POLICIES_GDP_META = 'seed_policies_gdp_v1';
 export const SEED_POLICIES_INVITES_META = 'seed_policies_invites_v1';
 /** 0.9.1: service-account roles wish_grant / never_gdp and their seed policies. */
 export const SEED_POLICIES_SERVICE_META = 'seed_policies_service_v1';
+/** nes-pbac: the nine `<domain>:<level>` group policies, and the god GDP policy limited to game + feature (no default event:read). */
+export const SEED_POLICIES_GROUPS_META = 'seed_policies_groups_v1';
 export const POLICY_CACHE_MS = 15_000;
 
 export const POLICY_TABLES_SQL = [
@@ -119,10 +123,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Seed flags are written last, so '1' on all of them means the tables exist and the defaults were seeded. */
 async function policyTablesSeeded(db: PolicyDb): Promise<boolean> {
   try {
-    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?,?,?)')
-      .bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META, SEED_POLICIES_SERVICE_META, SEED_POLICIES_INVITES_META).all<{ key: string; value: string }>();
+    const { results } = await db.prepare('SELECT key, value FROM god_meta WHERE key IN (?,?,?,?,?)')
+      .bind(SEED_POLICIES_META, SEED_POLICIES_GDP_META, SEED_POLICIES_SERVICE_META, SEED_POLICIES_INVITES_META, SEED_POLICIES_GROUPS_META).all<{ key: string; value: string }>();
     const done = new Set((results ?? []).filter((r) => r.value === '1').map((r) => r.key));
-    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META) && done.has(SEED_POLICIES_SERVICE_META) && done.has(SEED_POLICIES_INVITES_META);
+    return done.has(SEED_POLICIES_META) && done.has(SEED_POLICIES_GDP_META) && done.has(SEED_POLICIES_SERVICE_META) && done.has(SEED_POLICIES_INVITES_META) && done.has(SEED_POLICIES_GROUPS_META);
   } catch {
     return false;
   }
@@ -176,6 +180,13 @@ async function ensurePolicyTablesOnce(db: PolicyDb, nowMs: number): Promise<void
     await migrateServiceAccountRoles(db, nowMs);
     await setSeedFlag(db, SEED_POLICIES_SERVICE_META, nowMs);
   }
+  const grpMeta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(SEED_POLICIES_GROUPS_META).first<{ value: string }>();
+  if (grpMeta?.value !== '1') {
+    await ensureGroupTables(db, nowMs);
+    for (const p of groupSeedPolicies(nowMs)) await insertSeedPolicy(db, p);
+    await limitGodGdpPolicy(db, nowMs);
+    await setSeedFlag(db, SEED_POLICIES_GROUPS_META, nowMs);
+  }
   invalidatePolicyCache(db);
 }
 
@@ -218,8 +229,21 @@ async function insertSeedPolicy(db: PolicyDb, p: Policy): Promise<void> {
   const existing = await db.prepare('SELECT id FROM rbac_policies WHERE id=?').bind(p.id).first();
   if (existing) return;
   await db.prepare('INSERT OR IGNORE INTO rbac_policies (id, name, effect, subjects, actions, conditions, enabled, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), 'null', 1, p.created_at, p.updated_at, p.updated_by).run();
+    .bind(p.id, p.name, p.effect, JSON.stringify(p.subjects), JSON.stringify(p.actions), JSON.stringify(p.conditions), 1, p.created_at, p.updated_at, p.updated_by).run();
   await writePolicyAudit(db, { at: p.created_at, policyId: p.id, action: 'seed', actorId: 'seed', via: 'seed', before: null, after: p });
+}
+
+/**
+ * nes-pbac decision: a plain god keeps reading and commenting on game and feature GDPs but gets no default event:read (events can hold
+ * secrets; only event-group members read them). Only touches the untouched seed row (updated_by 'seed', no condition yet).
+ */
+async function limitGodGdpPolicy(db: PolicyDb, nowMs: number): Promise<void> {
+  const row = await db.prepare('SELECT conditions, updated_by FROM rbac_policies WHERE id=?').bind('pol_seed_god_gdp').first<{ conditions: string; updated_by: string }>();
+  if (!row || row.updated_by !== 'seed' || row.conditions !== 'null') return;
+  const conditions: PolicyCondition = { all: [{ attr: 'resource.kind', op: 'in', value: [...GOD_GDP_SEED_KINDS] }] };
+  await db.prepare('UPDATE rbac_policies SET conditions=?, updated_at=?, updated_by=? WHERE id=? AND updated_by=?').bind(JSON.stringify(conditions), nowMs, 'seed', 'pol_seed_god_gdp', 'seed').run();
+  const after = (await readAllPolicies(db)).find((p) => p.id === 'pol_seed_god_gdp') ?? null;
+  await writePolicyAudit(db, { at: nowMs, policyId: 'pol_seed_god_gdp', action: 'update', actorId: 'seed', via: 'seed', before: null, after });
 }
 
 /** Seed wish_grant and never_gdp policies on fresh and existing databases. */
@@ -415,20 +439,41 @@ export async function listPolicyRoles(db: PolicyDb, nowMs: number = Date.now()):
   return (await loadCache(db, nowMs)).roles;
 }
 
+/**
+ * Attach the player's PBAC groups (nes-pbac) to a god-or-higher token principal. Everything else (players, service accounts,
+ * the password session) has none. A group read failure means no groups: fail closed.
+ */
+export async function withGroups(db: PolicyDb, principal: Principal, nowMs: number = Date.now()): Promise<Principal> {
+  if (principal.groups !== undefined || !principal.playerId || principal.via !== 'token' || principal.serviceName || principal.role === 'player') return principal;
+  try {
+    const g = await loadPlayerGroups(db as unknown as Parameters<typeof loadPlayerGroups>[0], principal.playerId, principal.role, nowMs);
+    return { ...principal, groups: g.groups, githubLinked: g.githubLinked };
+  } catch {
+    return { ...principal, groups: [], githubLinked: false };
+  }
+}
+
 export async function canFor(db: PolicyDb, principal: Principal, action: string, resource: PolicyResource = null, nowMs: number = Date.now()): Promise<boolean> {
   const { policies } = await loadCache(db, nowMs);
-  return canWithPolicies(principal, action, resource, policies, nowMs);
+  return canWithPolicies(await withGroups(db, principal, nowMs), action, resource, policies, nowMs);
+}
+
+/** One policy + group load, then synchronous checks (per-row filtering of a list). */
+export async function checkerFor(db: PolicyDb, principal: Principal, nowMs: number = Date.now()): Promise<(action: string, resource?: PolicyResource) => boolean> {
+  const { policies } = await loadCache(db, nowMs);
+  const who = await withGroups(db, principal, nowMs);
+  return (action, resource = null) => canWithPolicies(who, action, resource, policies, nowMs);
 }
 
 export async function actionsFor(db: PolicyDb, principal: Principal, nowMs: number = Date.now()): Promise<PolicyAction[]> {
   try {
     const { policies } = await loadCache(db, nowMs);
-    return actionsFromPolicies(principal, policies, nowMs);
+    return actionsFromPolicies(await withGroups(db, principal, nowMs), policies, nowMs);
   } catch (e) {
     if (!/no such table/i.test(message(e))) throw e;
     await ensurePolicyTables(db, nowMs);
     const { policies } = await loadCache(db, nowMs);
-    return actionsFromPolicies(principal, policies, nowMs);
+    return actionsFromPolicies(await withGroups(db, principal, nowMs), policies, nowMs);
   }
 }
 
