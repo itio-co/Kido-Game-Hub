@@ -254,8 +254,8 @@
             <tr>
               <th scope="row">{actionLabel(action)}</th>
               {#each data.roles as r (r.id)}
-                {@const cell = r.id === 'super_god' ? 'allow' : data.matrix[r.id]?.[action]}
-                <td class:allow={cell === 'allow'} class:locked={r.id === 'super_god'}>{cell === 'allow' ? '✓' : '—'}</td>
+                {@const cell = r.id === 'super_god' || r.id === 'a_god' ? 'allow' : data.matrix[r.id]?.[action]}
+                <td class:allow={cell === 'allow'} class:locked={r.id === 'super_god' || r.id === 'a_god'}>{cell === 'allow' ? '✓' : '—'}</td>
               {/each}
             </tr>
           {/each}

@@ -4,7 +4,7 @@
  * Never store, return or log kido/LINE tokens; NES device tokens are stored as SHA-256 hashes only.
  */
 import { bangkokDay, readRecord, tokenClaim } from './streak';
-import { mergeGamification, type GamDb } from '../modules/gamification/server';
+import { mergeGamification, mergeGamificationStatements, type Actor, type GamDb } from '../modules/gamification/server';
 import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
 
@@ -69,8 +69,17 @@ export const LINE_TABLES_SQL = [
     finished_at  INTEGER
   )`,
   'CREATE INDEX IF NOT EXISTS player_merges_primary ON player_merges (primary_id)',
+  'CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id)',
+  'CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId)',
+  'CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub)',
 ];
-export const LINE_COLUMNS_SQL = ['ALTER TABLE players ADD COLUMN merged_into TEXT', 'ALTER TABLE players ADD COLUMN merged_at INTEGER'];
+/** 023_player_merge_admin.sql adds the last two (who ran an admin merge, and why); the Worker tolerates the migration not being applied yet. */
+export const LINE_COLUMNS_SQL = [
+  'ALTER TABLE players ADD COLUMN merged_into TEXT',
+  'ALTER TABLE players ADD COLUMN merged_at INTEGER',
+  'ALTER TABLE player_merges ADD COLUMN actor_player_id TEXT',
+  'ALTER TABLE player_merges ADD COLUMN reason TEXT',
+];
 
 let ensured = false;
 export function resetLineEnsure(): void { ensured = false; }
@@ -113,18 +122,18 @@ export async function mintDeviceToken(db: LineDb, pid: string, kind = 'line', no
 
 type PlayerRow = { playerId: string; nickname: string; role: string | null; merged_into: string | null; token_hash: string | null };
 
-async function playerRow(db: LineDb, pid: string): Promise<PlayerRow | null> {
+export async function playerRow(db: LineDb, pid: string): Promise<PlayerRow | null> {
   return db.prepare('SELECT playerId, nickname, role, merged_into, token_hash FROM players WHERE playerId=?').bind(pid).first();
 }
 async function linkFor(db: LineDb, subject: string): Promise<{ line_subject: string; playerId: string; bound_at: number } | null> {
   return db.prepare('SELECT line_subject, playerId, bound_at FROM player_line_links WHERE line_subject=?').bind(subject).first();
 }
-async function linkOfPlayer(db: LineDb, pid: string): Promise<{ line_subject: string; playerId: string; bound_at: number; last_login_at: number | null } | null> {
+export async function linkOfPlayer(db: LineDb, pid: string): Promise<{ line_subject: string; playerId: string; bound_at: number; last_login_at: number | null } | null> {
   return db.prepare('SELECT line_subject, playerId, bound_at, last_login_at FROM player_line_links WHERE playerId=?').bind(pid).first();
 }
 
 /** Everything a merge reads and backs up for one player. */
-async function snapshotPlayer(db: LineDb, pid: string) {
+export async function snapshotPlayer(db: LineDb, pid: string) {
   const player = await db.prepare('SELECT playerId, nickname, created_at, last_seen, role, merged_into, merged_at FROM players WHERE playerId=?').bind(pid).first();
   const state = await db.prepare('SELECT schema_version, state_json, rev, updated_at FROM player_state WHERE playerId=?').bind(pid).first();
   const home = await db.prepare('SELECT schema_version, room_json, rev, updated_at FROM player_home WHERE playerId=?').bind(pid).first();
@@ -141,10 +150,10 @@ async function snapshotPlayer(db: LineDb, pid: string) {
     eventRows: events.map((e: any) => ({ eventId: e.eventId, status: e.status, progress: parse(e.progress_json) ?? {}, started_at: e.started_at, completed_at: e.completed_at })) as EventRow[],
   };
 }
-type Snap = Awaited<ReturnType<typeof snapshotPlayer>>;
-const progressOf = (s: Snap) => hasProgress({ state: s.stateDoc, streak: s.streakRec, runs: s.runs.length, events: s.eventRows.length });
+export type Snap = Awaited<ReturnType<typeof snapshotPlayer>>;
+export const progressOf = (s: Snap) => hasProgress({ state: s.stateDoc, streak: s.streakRec, runs: s.runs.length, events: s.eventRows.length });
 
-function summaryOf(s: Snap) {
+export function summaryOf(s: Snap) {
   const rec = readRecord(s.streakRec);
   return { playerId: String(s.player?.playerId ?? ''), nickname: String(s.player?.nickname ?? ''), streak: rec.count, best: rec.best, items: itemCount(s.stateDoc), runs: s.runs.length };
 }
@@ -162,6 +171,8 @@ export type MergePreview = {
 };
 
 const TICKET_MS = 10 * 60 * 1000;
+/** Expired LINE merge tickets stay this long (they are the evidence the admin duplicates list reads). */
+const TICKET_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * After a verified LINE sign-in. `local` is the caller's NES player (already resolved through tombstones), or null.
@@ -218,16 +229,42 @@ export async function confirmMerge(env: LineEnv, ticket: string, local: string, 
   const link = await linkFor(db, row.line_subject);
   if (!link) return { ok: false, error: 'not-linked', status: 409 };
   await mergePlayers(env, row.line_subject, link.playerId, local, 'merge', now);
-  await db.prepare('DELETE FROM player_line_pending WHERE ticket_hash=? OR expires_at<?').bind(h, now).run();
+  await db.prepare('DELETE FROM player_line_pending WHERE ticket_hash=? OR expires_at<?').bind(h, now - TICKET_KEEP_MS).run();
   const p = await playerRow(db, link.playerId);
   return { ok: true, playerId: link.playerId, token: await mintDeviceToken(db, link.playerId, 'line', now), nickname: String(p?.nickname ?? '') };
+}
+
+/** Admin merge options. `nickname` picks whose display name the primary keeps (default: the primary's, unless it is empty). */
+export type MergeOpts = { actor?: Actor; reason?: string; nickname?: 'primary' | 'source' };
+
+/** Player-owned tables outside the document/run/gamification set that follow a merge: [table, player column]. Only those present are moved. */
+export const MOVED_TABLES: [string, string][] = [
+  ['win_reports', 'playerId'], ['shares', 'player_id'], ['share_visits', 'player_id'], ['share_conversions', 'player_id'],
+  ['god_wishes', 'player_id'], ['books_api_calls', 'player_id'],
+];
+
+/** The MOVED_TABLES that exist in this database with their column (an older database simply lacks some). */
+export async function presentMovedTables(db: LineDb): Promise<[string, string][]> {
+  const out: [string, string][] = [];
+  for (const [t, c] of MOVED_TABLES) {
+    const r = await db.prepare('SELECT 1 AS ok FROM pragma_table_info(?) WHERE name=?').bind(t, c).first();
+    if (r) out.push([t, c]);
+  }
+  return out;
+}
+export async function hasTable(db: LineDb, name: string): Promise<boolean> {
+  return !!(await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name=?").bind(name).first());
 }
 
 /**
  * Merge `sourceId` into `primaryId`: backup, merged documents, runs moved, tokens redirected, source tombstoned, log row.
  * Idempotent: a source already tombstoned into this primary is a no-op.
+ * kind 'admin' (God, users:merge): the primary id is whatever the admin chose; when the primary has no progress and the source has,
+ * the source's save and home are the document base (so an empty primary cannot overwrite them); the LINE link and any pending
+ * tickets move to the primary; created_at keeps the earliest; the other player-owned tables (MOVED_TABLES, player_metrics) move;
+ * gamification statements join the same batch (one transaction) with the admin as actor.
  */
-export async function mergePlayers(env: LineEnv, subject: string, primaryId: string, sourceId: string, kind = 'merge', now = Date.now()): Promise<{ mergeId: string | null; noop: boolean }> {
+export async function mergePlayers(env: LineEnv, subject: string, primaryId: string, sourceId: string, kind = 'merge', now = Date.now(), opts: MergeOpts = {}): Promise<{ mergeId: string | null; noop: boolean }> {
   const db = env.DB;
   await ensureLineTables(db);
   if (primaryId === sourceId) return { mergeId: null, noop: true };
@@ -237,19 +274,23 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   if (src.merged_into) throw new Error('source already merged elsewhere');
   const p = await snapshotPlayer(db, primaryId);
   const s = await snapshotPlayer(db, sourceId);
+  const admin = kind === 'admin';
   const mergeId = newId('m');
   const backupId = newId('b');
   const strip = (x: Snap) => ({ player: x.player, state: x.state, home: x.home, events: x.events, streak: x.streak, runs: x.runs });
   // 1. Durable backup before any write.
   await db.prepare('INSERT INTO player_merge_backups (id, merge_id, created_at, data_json) VALUES (?,?,?,?)')
     .bind(backupId, mergeId, now, JSON.stringify({ ruleset: MERGE_RULESET, primary: strip(p), source: strip(s) })).run();
-  await db.prepare('INSERT INTO player_merges (id, line_subject, primary_id, source_id, kind, ruleset, backup_id, summary_json, started_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,NULL)')
-    .bind(mergeId, subject, primaryId, sourceId, kind, MERGE_RULESET, backupId, null, now).run();
+  await db.prepare('INSERT INTO player_merges (id, line_subject, primary_id, source_id, kind, ruleset, backup_id, summary_json, started_at, finished_at, actor_player_id, reason) VALUES (?,?,?,?,?,?,?,?,?,NULL,?,?)')
+    .bind(mergeId, subject, primaryId, sourceId, kind, MERGE_RULESET, backupId, null, now, opts.actor?.playerId ?? null, opts.reason ?? null).run();
 
   const today = bangkokDay(now);
-  const stateDoc = mergeStateDoc(p.stateDoc, s.stateDoc);
-  const homeDoc = mergeHome(p.homeDoc, s.homeDoc);
-  const streakRec = mergeStreak([{ rec: p.streakRec, primary: true }, { rec: s.streakRec, primary: false }], today);
+  // Document base: the primary, except an admin merge into an empty primary whose source has progress (the source's save must survive).
+  const sourceBase = admin && !progressOf(p) && progressOf(s);
+  const [base, other] = sourceBase ? [s, p] : [p, s];
+  const stateDoc = mergeStateDoc(base.stateDoc, other.stateDoc);
+  const homeDoc = mergeHome(base.homeDoc, other.homeDoc);
+  const streakRec = mergeStreak([{ rec: base.streakRec, primary: true }, { rec: other.streakRec, primary: false }], today);
   const role = highestRole([p.player?.role, s.player?.role]);
   const stmts: LineStatement[] = [];
   stmts.push(db.prepare(
@@ -262,7 +303,7 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   ).bind(primaryId, JSON.stringify(homeDoc), now));
   const ids = new Set([...p.eventRows.map((e) => e.eventId), ...s.eventRows.map((e) => e.eventId)]);
   for (const id of ids) {
-    const e = mergeEvent(p.eventRows.find((x) => x.eventId === id), s.eventRows.find((x) => x.eventId === id));
+    const e = mergeEvent(base.eventRows.find((x) => x.eventId === id), other.eventRows.find((x) => x.eventId === id));
     if (!e) continue;
     stmts.push(db.prepare(
       `INSERT INTO player_events (playerId,eventId,status,progress_json,started_at,completed_at,updated_at) VALUES (?,?,?,?,?,?,?)
@@ -282,14 +323,47 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   // Tombstones that pointed at the source now point straight at the primary.
   stmts.push(db.prepare('UPDATE players SET merged_into=? WHERE merged_into=?').bind(primaryId, sourceId));
   stmts.push(db.prepare('UPDATE players SET role=?, last_seen=? WHERE playerId=?').bind(role, now, primaryId));
-  stmts.push(db.prepare('UPDATE player_line_links SET playerId=? WHERE playerId=? AND line_subject<>?').bind(primaryId, sourceId, subject));
+  // LINE merge keeps the link that triggered it where it is; an admin merge hands every link and pending ticket to the primary.
+  if (admin) {
+    stmts.push(db.prepare('UPDATE player_line_links SET playerId=? WHERE playerId=?').bind(primaryId, sourceId));
+    stmts.push(db.prepare('UPDATE player_line_pending SET playerId=? WHERE playerId=?').bind(primaryId, sourceId));
+    stmts.push(db.prepare('UPDATE players SET created_at=MIN(created_at, ?) WHERE playerId=?').bind(Number(s.player?.created_at ?? now), primaryId));
+    const useSource = opts.nickname === 'source' || !String(p.player?.nickname ?? '').trim();
+    if (useSource && String(s.player?.nickname ?? '').trim()) stmts.push(db.prepare('UPDATE players SET nickname=? WHERE playerId=?').bind(String(s.player?.nickname), primaryId));
+  } else {
+    stmts.push(db.prepare('UPDATE player_line_links SET playerId=? WHERE playerId=? AND line_subject<>?').bind(primaryId, sourceId, subject));
+  }
+  // Win reports, shares and their visits/conversions, wishes and Books API usage follow the player (their ids are globally unique, so nothing collides).
+  const movedRows: Record<string, number> = {};
+  for (const [t, c] of await presentMovedTables(db)) {
+    const n = await db.prepare(`SELECT count(*) AS n FROM ${t} WHERE ${c}=?`).bind(sourceId).first<{ n: number }>();
+    movedRows[t] = Number(n?.n ?? 0);
+    stmts.push(db.prepare(`UPDATE ${t} SET ${c}=? WHERE ${c}=?`).bind(primaryId, sourceId));
+  }
+  // player_metrics (migration 021, when present): admin merge keeps the larger value per metric, with its run_key. Before the gamification statements.
+  if (admin && (await hasTable(db, 'player_metrics'))) {
+    stmts.push(db.prepare(
+      `INSERT INTO player_metrics (player_id, metric_key, value, run_key, updated_at)
+       SELECT ?, metric_key, value, run_key, ? FROM player_metrics WHERE player_id=? AND true
+       ON CONFLICT(player_id, metric_key) DO UPDATE SET value=excluded.value, run_key=excluded.run_key, updated_at=excluded.updated_at WHERE excluded.value > player_metrics.value`,
+    ).bind(primaryId, now, sourceId));
+    stmts.push(db.prepare('DELETE FROM player_metrics WHERE player_id=?').bind(sourceId));
+  }
   // Books library rows (books 2.0.0) move to the primary; the same Google volume is folded into one row.
   stmts.push(...((await booksMergeStatements(db as never, primaryId, sourceId, now)) as unknown as LineStatement[]));
   const summary = {
     before: { primary: summaryOf(p), source: summaryOf(s) },
     after: { streak: streakRec.count, best: streakRec.best, totalWins: streakRec.totalWins, items: itemCount(stateDoc), runsMoved: s.runs.length, role },
+    ...(admin ? { docBase: sourceBase ? 'source' : 'primary', moved: movedRows, nickname: opts.nickname ?? 'primary' } : {}),
   };
   stmts.push(db.prepare('UPDATE player_merges SET summary_json=?, finished_at=? WHERE id=?').bind(JSON.stringify(summary), now, mergeId));
+  if (admin) {
+    // One transaction: documents, runs, tokens, tombstones and every gamification row move together or not at all.
+    const reason = opts.reason ? `Admin merge of ${sourceId.slice(0, 8)}: ${opts.reason}` : `Admin merge of ${sourceId.slice(0, 8)}`;
+    stmts.push(...((await mergeGamificationStatements(db as unknown as GamDb, primaryId, sourceId, mergeId, now, opts.actor, reason)) as unknown as LineStatement[]));
+    await db.batch(stmts);
+    return { mergeId, noop: false };
+  }
   await db.batch(stmts);
   // 0.8.7 gamification: evidence, awards and coins follow the player (origin_player_id keeps the earner). Separate
   // batch after player_merges exists (the append-only triggers check it); a failure is logged, never blocks the merge.

@@ -90,6 +90,8 @@ function makeDb({ legacy = false } = {}) {
       },
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
+        // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
+        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) {
           meta.set(args[0], args[1]);
@@ -164,7 +166,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- The whole flow on a database that already has the columns.
 {
   const { db, players } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const A = 'role-test-player-a1', B = 'role-test-player-b1', C = 'role-test-player-c1';
   const tokA = await register(env, A);
   const tokB = await register(env, B);
@@ -241,10 +243,17 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   // 0.8.2: no Wish table yet -> the nav badge count is null, not an error.
   assert.equal((await (await call(env, '/god/dashboard', { headers: admin })).json()).unreadWishes, null, 'dashboard unreadWishes without a wish table');
   // 0.8.2: player filters echo back; unknown filters fall back to all.
-  for (const [q, want] of [['god', 'god'], ['line', 'line'], ['unlinked', 'unlinked'], ['evil', 'all']]) {
+  for (const [q, want] of [['god', 'god'], ['line', 'line'], ['unlinked', 'unlinked'], ['new', 'new'], ['evil', 'all']]) {
     const res = await call(env, `/god/players?filter=${q}`, { headers: admin });
     assert.equal(res.status, 200, `filter ${q}`);
     assert.equal((await res.json()).filter, want, `filter ${q} echo`);
+  }
+  const sortDefault = await (await call(env, '/god/players', { headers: admin })).json();
+  assert.equal(sortDefault.sort, 'last_seen', 'default sort');
+  for (const [q, want] of [['created', 'created'], ['runs', 'runs'], ['best', 'best'], ['last_seen', 'last_seen'], ['evil', 'last_seen']]) {
+    const res = await call(env, `/god/players?sort=${q}`, { headers: admin });
+    assert.equal(res.status, 200, `sort ${q}`);
+    assert.equal((await res.json()).sort, want, `sort ${q} echo`);
   }
   assert.equal((await roleCall(env, bearer(tokA), B, { role: 'god' })).status, 403, 'god cannot promote others');
   assert.equal((await call(env, '/god/roles/audit', { headers: bearer(tokA) })).status, 403, 'god cannot read the audit');
@@ -303,7 +312,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- A database from before the feature heals itself and keeps working.
 {
   const { db, state } = makeDb({ legacy: true });
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const A = 'role-legacy-player-a1';
   const tok = await register(env, A);
   assert.equal(state.columns, false, 'registering does not need the columns');
@@ -320,14 +329,14 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- No password configured: token roles still gate, and the password path stays closed.
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db };
   assert.equal((await call(env, '/god/me')).status, 503, 'not configured');
 }
 
 // --- Bootstrap: a god may self-promote only while no super god exists.
 {
   const { db, audit } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const G = 'role-boot-god-0001', O = 'role-boot-god-0002';
   const tokG = await register(env, G);
   const tokO = await register(env, O);
@@ -358,7 +367,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Release seed appoints the unique 1eebd11c prefix once, and does not re-appoint later.
 {
   const { db, players, audit, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const id = '1eebd11c-seed-player-01';
   const tok = await register(env, id);
   assert.equal(await meRole(env, tok), 'player');
@@ -380,7 +389,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Two prefix matches: skip and never appoint either.
 {
   const { db, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok1 = await register(env, '1eebd11c-one-aaaaaaa1');
   await register(env, '1eebd11c-two-bbbbbbb2');
   assert.equal((await call(env, '/god/me')).status, 401);
@@ -391,7 +400,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- No prefix match: skip and do not appoint a later match.
 {
   const { db, meta } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   assert.equal((await call(env, '/god/me')).status, 401);
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing', 'no prefix match is skipped, not retried');
   const tok = await register(env, '1eebd11c-late-player-01');
@@ -404,7 +413,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Last remaining super_god cannot be demoted (lockout guard).
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok = await register(env, 'p-last-super-00000001');
   const admin = { cookie: await adminCookie(env) };
   const id = 'p-last-super-00000001';
@@ -419,8 +428,8 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- A player bearer is enough for GET /god/me; the admin password secret is not required.
 {
   const { db } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db };
-  const tok = await register({ APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD }, 'role-me-token-only-01');
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db };
+  const tok = await register({ APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD }, 'role-me-token-only-01');
   const res = await call(env, '/god/me', { headers: bearer(tok) });
   assert.equal(res.status, 200, 'token /me does not need the admin password');
   const body = await res.json();
@@ -432,7 +441,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
 // --- Warm GET /god/me is a token lookup (and maybe a super-god exists check), not table-heal.
 {
   const { db, state } = makeDb();
-  const env = { APP_BASE: '/never', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const tok = await register(env, 'role-me-perf-player01');
   const admin = { cookie: await adminCookie(env) };
   assert.equal((await roleCall(env, admin, 'role-me-perf-player01', { role: 'god' })).status, 200);
@@ -441,6 +450,54 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const res = await call(env, '/god/me', { headers: bearer(tok) });
   assert.equal(res.status, 200);
   assert.ok(state.prepares <= 3, `warm /me issued ${state.prepares} D1 prepares, expected at most 3`);
+}
+
+// --- a_god (0.10.0): NES_A_GOD_IDS lists full player ids that resolve to a_god; never stored, never grantable.
+{
+  const { db, players } = makeDb();
+  const A = 'agod0000-1111-2222-3333-444455556666';
+  const base = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { ...base, NES_A_GOD_IDS: ` ${A} , agod0000 ,bad id!` };
+  const tA = await register(env, A);
+  const tS = await register(env, 'agod-super-player01');
+  const tG = await register(env, 'agod-god-player0001');
+  await register(env, 'agod-plain-player01');
+  players.get('agod-super-player01').role = 'super_god';
+  players.get('agod-god-player0001').role = 'god';
+  assert.equal(players.get(A).role ?? 'player', 'player', 'a_god is not written to D1');
+  assert.equal(await meRole(env, tA), 'a_god', 'GET /players/me resolves a_god from the env');
+  const me = await (await call(env, '/god/me', { headers: bearer(tA) })).json();
+  assert.equal(me.role, 'a_god');
+  assert.ok(me.actions.includes('rbac:manage') && me.actions.includes('users:set_role'), 'a_god holds every super_god action');
+  // The prefix entry `agod0000` is ignored (full ids only).
+  assert.equal(await meRole(env, await register(env, 'agod0000')), 'player', 'a prefix entry never matches');
+  // Without the env var nothing changes.
+  assert.equal(await meRole(base, tA), 'player', 'missing NES_A_GOD_IDS: no a_god');
+  assert.equal(await meRole({ ...base, NES_A_GOD_IDS: '' }, tA), 'player', 'empty NES_A_GOD_IDS: no a_god');
+  // a_god is the only one who grants / revokes god and super_god once configured.
+  let r = await roleCall(env, bearer(tS), 'agod-plain-player01', { role: 'god' });
+  assert.equal(r.status, 403); assert.equal((await r.json()).error, 'a-god-only');
+  r = await roleCall(env, { cookie: await adminCookie(env) }, 'agod-god-player0001', { role: 'player' });
+  assert.equal(r.status, 403, 'password session (super_god) cannot demote a god while an a_god is set');
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'super_god' });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-plain-player01').role, 'super_god');
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'god', confirmSuperGod: true });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-plain-player01').role, 'god');
+  r = await roleCall(env, bearer(tA), 'agod-god-player0001', { role: 'player' });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-god-player0001').role, 'player');
+  // Nobody can grant a_god, and nobody can change an a_god's role.
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'a_god' });
+  assert.equal(r.status, 400); assert.equal((await r.json()).error, 'bad-role');
+  r = await roleCall(env, bearer(tS), A, { role: 'player' });
+  assert.equal(r.status, 403); assert.equal((await r.json()).error, 'a-god-locked');
+  r = await roleCall(env, bearer(tA), A, { role: 'god' });
+  assert.equal(r.status, 403, 'an a_god cannot change itself');
+  // A hand-edited players.role = 'a_god' is not honoured.
+  players.get('agod-god-player0001').role = 'a_god';
+  assert.equal(await meRole(env, tG), 'player', 'stored a_god reads as player');
+  // Player list and detail show the resolved role.
+  const detail = await (await call(env, `/god/players/${A}`, { headers: bearer(tA) })).json();
+  assert.equal(detail.player.role, 'a_god');
 }
 
 console.log('roles HTTP: default role, GET /players/me, promote/demote, escalation, bootstrap, seed and heal passed');

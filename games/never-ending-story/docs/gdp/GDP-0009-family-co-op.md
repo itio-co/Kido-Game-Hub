@@ -1,6 +1,7 @@
 ---
 id: GDP-0009
 title: ช่วยกันเล่น ช่วยกันจำ — โหมดเล่นหลายคนในบ้านย่า
+type: mode
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, jigsaw, rhythm, stirfry, blinking-bulb, calendar]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (story nes-090-gdp-0009-coop)
 created: 2026-12-05T15:56:00+07:00
-seed_rev: 2
+seed_rev: 3
 ---
 
 # GDP-0009: ช่วยกันเล่น ช่วยกันจำ (`family-co-op`)
