@@ -27,7 +27,7 @@ async function clear(page, label) {
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => {
     const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-    const h2 = document.querySelector('[data-overlay-host] header h2');
+    const h2 = document.querySelector('[data-testid="game-status-title"]');
     const f = document.querySelector('[data-testid="god-float"]');
     return h2 && f ? { title: box(h2), float: box(f) } : null;
   });
@@ -68,9 +68,7 @@ async function run(width, height) {
     await page.locator(`[data-testid="${ready}"]`).waitFor({ timeout: 20000 });
     await clear(page, `${name} ${game}`);
     await shot(game);
-    await page.locator('[data-testid="lab-close"]').tap();
-    await page.waitForTimeout(300);
-    await page.waitForTimeout(300);
+    // Intro dialog covers the status-bar back control; the next hash navigation leaves the lab.
   }
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab titles clear of the GOD bubble`);

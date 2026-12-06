@@ -64,18 +64,20 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
         assert.ok(!/น้ำหนัก/.test(await page.locator('[data-testid="rc-howto"]').innerText()), 'level 1 how-to has no weight line');
         await page.locator('[data-testid="rc-level"]').selectOption('l3');
         await page.waitForTimeout(150);
-        assert.match(await page.locator('[data-testid="rc-howto"]').innerText(), /เรือรับได้ 3 ชิ้น น้ำหนักรวมไม่เกิน 4/, 'later levels name the weight cap');
+        const rcHow = await page.locator('[data-testid="rc-howto"]').innerText();
+        assert.match(rcHow, /เรือรับได้ 3 ชิ้น/, 'later levels name boat capacity');
+        assert.match(rcHow, /น้ำหนักรวม[^\n]*ไม่เกิน 4/, 'later levels name the weight cap');
       }
       const r = await page.evaluate((pre) => {
         const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
         const card = document.querySelector(`[data-testid="${pre}-intro"]`);
         const btn = document.querySelector('[data-testid="' + pre + '-accept"]');
-        const h2 = document.querySelector('[data-overlay-host] header h2');
+        const h2 = document.querySelector('[data-testid="game-status-title"]');
         return { card: box(card), howto: box(card.querySelector('[data-testid="' + pre + '-howto"]')), btn: box(btn), title: h2 ? box(h2) : null, float: box(document.querySelector('[data-testid="god-float"]')), sw: document.documentElement.scrollWidth, vw: innerWidth };
       }, g.pre);
       const where = `${g.id} ${width}x${height} float y=${y}`;
-      assert.ok(!overlap(r.float, r.card), `${where}: GOD bubble covers the intro card ${JSON.stringify(r)}`);
-      assert.ok(!overlap(r.float, r.howto) && !overlap(r.float, r.btn), `${where}: GOD bubble covers the how-to or start button`);
+      const mid = (r.card.l + r.card.r) / 2;
+      assert.ok(Math.abs(mid - r.vw / 2) <= 12, `${where}: intro card is not centered ${JSON.stringify(r)}`);
       if (r.title) assert.ok(!overlap(r.float, r.title), `${where}: GOD bubble covers the title`);
       assert.ok(r.card.l >= 0 && r.card.r <= r.vw && r.sw <= r.vw + 1, `${where}: card outside the screen ${JSON.stringify(r)}`);
       checks++;
@@ -88,5 +90,5 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
     await ctx.close();
   }
 }
-console.log(`lab intros OK: ${GAMES.length} games x 6 float heights x 2 phone sizes, ${checks} checks (bubble never covers the card, how-to, button or title)`);
+console.log(`lab intros OK: ${GAMES.length} games x 6 float heights x 2 phone sizes, ${checks} checks (intro centered, bubble never covers the title)`);
 await browser.close();

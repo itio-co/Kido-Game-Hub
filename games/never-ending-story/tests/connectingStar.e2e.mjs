@@ -84,7 +84,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), difficulty, constellation picker
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="cs-puzzle"]').inputValue(), 'house', 'lab opens on the easy house');
   const howto = await page.locator('[data-testid="cs-howto"]').innerText();
   assert.match(howto, /ลากเส้นผ่านดาวทุกดวงในครั้งเดียว/);
@@ -196,7 +196,8 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 2);
   assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /สติกเกอร์กลุ่มดาวบ้าน/);
   assert.equal(await page.locator('[data-testid="item-reward"]').getAttribute('data-slug'), 'cs-house');
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /lab · house · won · easy · 2/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="cs-result"]').innerText(), /ได้ 2 ดาว/);
   const savedWin = await page.evaluate(() => localStorage.getItem('nesg.player.v1') ?? '');
   assert.ok(savedWin.includes('cs-house'), 'item module stored the house sticker in the save');
   await noOverflow('reveal');

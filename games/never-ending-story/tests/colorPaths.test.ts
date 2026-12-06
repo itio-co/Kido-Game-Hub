@@ -42,10 +42,10 @@ const noOverlap = (paths: Paths): boolean => {
   return true;
 };
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.1, GOD menu label in th + en', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.2, GOD menu label in th + en', () => {
   ok(mod.id === 'color-paths' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0011', 'tags');
-  ok(mod.version === '0.1.1', 'version');
+  ok(mod.version === '0.1.2', 'version');
   ok(!!godTh['god.lab.game.color-paths'] && !!godEn['god.lab.game.color-paths'], 'lab menu label');
 });
 

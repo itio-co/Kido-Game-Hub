@@ -18,6 +18,7 @@ const { default: worker } = await load('worker/index.ts');
 const gam = await load('src/modules/gamification/server.ts');
 const rules = await load('src/modules/gamification/rules.ts');
 const streakLib = await load('src/lib/streak.ts');
+const GAM_VERSION = JSON.parse(readFileSync('src/modules/gamification/module.json', 'utf8')).version;
 
 // 1.3.0: streak coins are no longer paid by default; the ledger / wallet / void / merge paths below are the dormant ones, so they run with the switch on.
 // The default (off) is asserted in section 9 at the end.
@@ -156,7 +157,7 @@ assert.equal((await wallet(tokA)).balances['streak-coin'], 1);
 const comp = sqlite.prepare('SELECT * FROM player_achievements WHERE player_id=?').get(A);
 assert.equal(comp.period_start, '2026-12-01');
 assert.equal(comp.period_end, '2026-12-07');
-assert.equal(comp.def_version, '1.3.0', 'new awards pin the current definitions version');
+assert.equal(comp.def_version, GAM_VERSION, 'new awards pin the current definitions version');
 assert.equal(comp.scope_key, '');
 assert.equal(comp.exclusive, 0);
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
@@ -272,7 +273,7 @@ const P1 = 'gam-test-player-pppp09', P2 = 'gam-test-player-qqqq10';
 await register(P1); await register(P2);
 const mkWin = (pid, id) => sqlite.prepare(`INSERT INTO win_reports (playerId, game, difficulty, score, client_id, created_at) VALUES (?,?,?,?,?,?) RETURNING id`).get(pid, 'cross', 'easy', 1, id, 1).id;
 const evEvent = async (pid, wr) => {
-  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.3.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
+  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x',?,'t','server',1)").run(pid, pid, `t:${wr}`, wr, GAM_VERSION);
   return sqlite.prepare('SELECT id FROM gam_events WHERE idem_key=?').get(`t:${wr}`).id;
 };
 const claim = async (pid, wr, scopeKey, now) => gam.evaluate(env.DB, pid, 'test_first', { value: 1, scopeKey, now, proofFor: () => ({ ids: [wr] }) });
