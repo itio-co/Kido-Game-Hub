@@ -24,8 +24,8 @@ const ALL = (eventEdit) => [
   row('GAME-0003', 'game', 'กระรอกเก็บลูกไม้ในจำนวนก้าวจำกัด', 'proposed', true),
   row('GAME-0002', 'game', 'ข้ามแม่น้ำและบริหารทรัพยากร', 'accepted', true),
   row('FEATURE-0002', 'feature', 'ปุ่มฮินต์แบบสะสมแต้ม', 'proposed', false),
-  row('EVENT-0002', 'event', 'อีเวนต์ฮาโลวีน: ตู้เซฟลับ', 'proposed', eventEdit),
-  row('EVENT-0001', 'event', 'อีเวนต์คริสต์มาส', 'accepted', eventEdit),
+  row('EVENT-0003', 'event', 'อีเวนต์ฮาโลวีน: ตู้เซฟลับ', 'proposed', eventEdit),
+  row('EVENT-0004', 'event', 'อีเวนต์คริสต์มาส', 'accepted', eventEdit),
 ];
 const kindAcc = (read, create) => ({ read, create, edit: create, status: create, moderate: false, comment: read, secret: false });
 
@@ -138,7 +138,7 @@ for (const vp of VIEWPORTS) {
   await shot('gdp-list-event-member');
   await page.locator('[data-testid="gdp-kind-event"]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="gdp-row"]').length === 2);
-  await page.locator('[data-testid="gdp-row"]', { hasText: 'EVENT-0002' }).click();
+  await page.locator('[data-testid="gdp-row"]', { hasText: 'EVENT-0003' }).click();
   await page.locator('[data-testid="gdp-redacted"]').waitFor();
   assert.equal(await page.locator('[data-testid="gdp-edit"]').count(), 0);
   await shot('gdp-detail-event-redacted');

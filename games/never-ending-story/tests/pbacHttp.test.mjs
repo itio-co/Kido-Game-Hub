@@ -68,7 +68,7 @@ const link = (who, id, login) => sqlite.prepare('INSERT OR REPLACE INTO player_g
 
 // ---- seed one GDP per kind (explicit ids = the PR numbers), a secret block in the event one
 const SECRET = 'API-KEY-test-only-do-not-print';
-let r = await post('/gdp', 'super_god', { id: 'EVENT-0001', title: 'Event one', type: 'event', modules: 'case-02', body: `Public intro\n<!-- secret:start -->\n${SECRET}\n<!-- secret:end -->\nPublic outro` });
+let r = await post('/gdp', 'super_god', { id: 'EVENT-0004', title: 'Event one', type: 'event', modules: 'case-02', body: `Public intro\n<!-- secret:start -->\n${SECRET}\n<!-- secret:end -->\nPublic outro` });
 assert.equal(r.status, 201, JSON.stringify(r.body));
 assert.equal(r.body.gdp.kind, 'event');
 assert.ok(r.body.gdp.body.includes(SECRET), 'super_god passes every check, secrets included');
@@ -82,7 +82,7 @@ assert.equal(r.status, 201);
 assert.equal((await post('/gdp', 'super_god', { id: 'GAME-0010', title: 'dup' })).status, 409);
 assert.equal((await post('/gdp', 'super_god', { id: 'EVENT-0002', kind: 'game', title: 'kind mismatch' })).body.error, 'bad-kind');
 assert.equal((await post('/gdp', 'super_god', { kind: 'nope', title: 'x' })).body.error, 'bad-kind');
-assert.equal(sqlite.prepare("SELECT kind FROM gdp_proposals WHERE id='EVENT-0001'").get().kind, 'event');
+assert.equal(sqlite.prepare("SELECT kind FROM gdp_proposals WHERE id='EVENT-0004'").get().kind, 'event');
 
 assert.equal((await call('/me', 'a_god')).body.role, 'a_god');
 // ---- nes-infra is not a GDP repo: INFRA- ids and the infra kind are rejected for everyone, a_god included
@@ -104,21 +104,21 @@ assert.equal(r.body.access.event.read, false); assert.equal(r.body.access.game.r
 assert.ok(r.body.gdps.every((g) => g.access.edit === false && g.access.status === false && g.access.secret === false), 'rows carry per-row access flags');
 assert.equal((await call('/gdp?kind=event', 'god')).body.gdps.length, 0);
 assert.equal((await call('/gdp?kind=bogus', 'god')).status, 400);
-assert.equal((await call('/gdp/EVENT-0001', 'god')).status, 404, 'event detail: 404, no existence leak');
+assert.equal((await call('/gdp/EVENT-0004', 'god')).status, 404, 'event detail: 404, no existence leak');
 assert.equal((await call('/gdp/GDP-0001', 'god')).status, 404, 'the legacy id of an event GDP is hidden too');
-assert.equal((await post('/gdp/EVENT-0001', 'god', { title: 'x' }, 'PUT')).status, 404);
-assert.equal((await post('/gdp/EVENT-0001/status', 'god', { status: 'accepted' })).status, 404);
-assert.equal((await call('/gdp/EVENT-0001/comments', 'god')).status, 404);
-assert.equal((await post('/gdp/EVENT-0001/comments', 'god', { body: 'x' })).status, 404);
-assert.equal((await call('/gdp/EVENT-0001/comments/1', 'god', { method: 'DELETE' })).status, 404);
-assert.equal((await call('/gdp/EVENT-0001/pr-comments', 'god')).status, 404);
+assert.equal((await post('/gdp/EVENT-0004', 'god', { title: 'x' }, 'PUT')).status, 404);
+assert.equal((await post('/gdp/EVENT-0004/status', 'god', { status: 'accepted' })).status, 404);
+assert.equal((await call('/gdp/EVENT-0004/comments', 'god')).status, 404);
+assert.equal((await post('/gdp/EVENT-0004/comments', 'god', { body: 'x' })).status, 404);
+assert.equal((await call('/gdp/EVENT-0004/comments/1', 'god', { method: 'DELETE' })).status, 404);
+assert.equal((await call('/gdp/EVENT-0004/pr-comments', 'god')).status, 404);
 assert.equal((await call('/gdp/EVENT-0099', 'god')).status, 404, 'missing and hidden look the same');
-assert.deepEqual((await call('/gdp/pr-links?ids=EVENT-0001,GAME-0010', 'god')).body.links, {}, 'pr-links only for readable ids (GitHub is not reached here)');
+assert.deepEqual((await call('/gdp/pr-links?ids=EVENT-0004,GAME-0010', 'god')).body.links, {}, 'pr-links only for readable ids (GitHub is not reached here)');
 assert.equal((await call('/gdp/FEATURE-0001', 'god')).status, 200, 'feature stays readable for a plain god');
 assert.equal((await post('/gdp/FEATURE-0001/comments', 'god', { body: 'ok' })).status, 201);
 assert.equal((await post('/gdp', 'god', { title: 'x' })).status, 403);
 assert.equal((await call('/gdp', 'player')).status, 403);
-assert.equal((await call('/gdp/EVENT-0001', 'player')).status, 403, 'a player has no gdp:read at all: 403, not 404');
+assert.equal((await call('/gdp/EVENT-0004', 'player')).status, 403, 'a player has no gdp:read at all: 403, not 404');
 
 // ---- groups: super_god grants event:read -> a member reads event, without secrets
 assert.equal((await call('/groups', 'player')).status, 403);
@@ -128,21 +128,21 @@ assert.equal(r.status, 200, JSON.stringify(r.body));
 assert.deepEqual([r.body.changed, r.body.state], [true, 'active']);
 assert.equal((await post('/groups/grant', 'super_god', { playerId: IDS.eventMember, group: 'event:read' })).body.changed, false, 'idempotent');
 tick();
-r = await call('/gdp/EVENT-0001', 'eventMember');
+r = await call('/gdp/EVENT-0004', 'eventMember');
 assert.equal(r.status, 200);
 assert.equal(r.body.redacted, true);
 assert.deepEqual([r.body.access.edit, r.body.access.status, r.body.access.secret], [false, false, false], 'detail carries the per-GDP access the UI mirrors (event:read = read only)');
 assert.ok(r.body.gdp.body.includes('[secret redacted]') && !r.body.gdp.body.includes(SECRET), 'the secret block is redacted without gdp:secret_read');
 assert.ok(r.body.gdp.body.includes('Public intro') && r.body.gdp.body.includes('Public outro'));
-assert.equal((await call('/gdp/GDP-0001', 'eventMember')).body.gdp.id, 'EVENT-0001', 'legacy id works for a member');
+assert.equal((await call('/gdp/GDP-0001', 'eventMember')).body.gdp.id, 'EVENT-0004', 'legacy id works for a member');
 r = await call('/gdp', 'eventMember');
-assert.ok(r.body.gdps.some((g) => g.id === 'EVENT-0001'));
+assert.ok(r.body.gdps.some((g) => g.id === 'EVENT-0004'));
 assert.equal(r.body.access.event.read, true); assert.equal(r.body.access.event.edit, false);
-assert.equal((await post('/gdp/EVENT-0001', 'eventMember', { title: 'x' }, 'PUT')).status, 403, 'read-only member: 403 (readable, not editable)');
-assert.equal((await post('/gdp/EVENT-0001/comments', 'eventMember', { body: 'member note' })).status, 201);
+assert.equal((await post('/gdp/EVENT-0004', 'eventMember', { title: 'x' }, 'PUT')).status, 403, 'read-only member: 403 (readable, not editable)');
+assert.equal((await post('/gdp/EVENT-0004/comments', 'eventMember', { body: 'member note' })).status, 201);
 assert.equal((await call('/gdp/FEATURE-0001', 'eventMember')).status, 200);
 assert.equal((await post('/gdp', 'eventMember', { id: 'EVENT-0002', title: 'x' })).status, 403);
-assert.ok(!JSON.stringify((await call('/gdp/EVENT-0001/comments', 'eventMember')).body).includes(SECRET));
+assert.ok(!JSON.stringify((await call('/gdp/EVENT-0004/comments', 'eventMember')).body).includes(SECRET));
 const me = await call('/me', 'eventMember');
 assert.deepEqual(me.body.groups, [{ id: 'event:read', scope: '' }]);
 assert.deepEqual(me.body.titles, []); assert.equal(me.body.githubLinked, false);
@@ -153,22 +153,22 @@ assert.ok(!(await call('/me', 'player')).body.actions.includes('feature:groups')
 r = await post('/groups/grant', 'super_god', { playerId: IDS.eventAdmin, group: 'event:admin' });
 assert.equal(r.body.state, 'pending-link');
 tick();
-assert.equal((await post('/gdp/EVENT-0001', 'eventAdmin', { title: 'x' }, 'PUT')).status, 403, 'pending-link: no write');
-r = await call('/gdp/EVENT-0001', 'eventAdmin');
+assert.equal((await post('/gdp/EVENT-0004', 'eventAdmin', { title: 'x' }, 'PUT')).status, 403, 'pending-link: no write');
+r = await call('/gdp/EVENT-0004', 'eventAdmin');
 assert.equal(r.status, 200, 'pending-link: unlinked means read-only, not no access');
 assert.equal(r.body.redacted, true, '... and no secrets');
-assert.equal((await post('/gdp/EVENT-0001/status', 'eventAdmin', { status: 'accepted' })).status, 403);
+assert.equal((await post('/gdp/EVENT-0004/status', 'eventAdmin', { status: 'accepted' })).status, 403);
 assert.deepEqual((await call('/me', 'eventAdmin')).body.titles, [], 'no X GOD title until linked');
 link('eventAdmin', 1001, 'event-admin');
 tick();
-r = await call('/gdp/EVENT-0001', 'eventAdmin');
+r = await call('/gdp/EVENT-0004', 'eventAdmin');
 assert.equal(r.status, 200);
 assert.ok(r.body.gdp.body.includes(SECRET) && r.body.redacted === false, 'event admin reads secrets once linked');
 assert.deepEqual([r.body.access.edit, r.body.access.status, r.body.access.secret], [true, true, true]);
 assert.deepEqual((await call('/me', 'eventAdmin')).body.titles, [{ kind: 'x-god', domain: 'event' }]);
-assert.equal((await post('/gdp/EVENT-0001', 'eventAdmin', { title: 'Event one (edited)' }, 'PUT')).status, 200);
-assert.equal((await post('/gdp/EVENT-0001/status', 'eventAdmin', { status: 'accepted' })).status, 200);
-assert.equal((await post('/gdp/EVENT-0001', 'eventAdmin', { title: 'x' }, 'PUT')).body.gdp.body.includes(SECRET), true);
+assert.equal((await post('/gdp/EVENT-0004', 'eventAdmin', { title: 'Event one (edited)' }, 'PUT')).status, 200);
+assert.equal((await post('/gdp/EVENT-0004/status', 'eventAdmin', { status: 'accepted' })).status, 200);
+assert.equal((await post('/gdp/EVENT-0004', 'eventAdmin', { title: 'x' }, 'PUT')).body.gdp.body.includes(SECRET), true);
 assert.equal((await post('/gdp', 'eventAdmin', { id: 'EVENT-0002', title: 'Event two' })).status, 201, 'X GOD of event creates event GDPs');
 assert.equal((await post('/gdp', 'eventAdmin', { id: 'GAME-0012', title: 'x' })).status, 403, '... but not game GDPs');
 assert.equal((await post('/gdp/GAME-0010', 'eventAdmin', { title: 'x' }, 'PUT')).status, 403, '... nor edits them');
@@ -176,18 +176,18 @@ assert.equal((await post('/gdp/GAME-0010', 'eventAdmin', { title: 'x' }, 'PUT'))
 r = await post('/groups/grant', 'super_god', { playerId: IDS.scoped, group: 'event:write' });
 link('scoped', 1002, 'scoped-god');
 tick();
-const redactedBody = (await call('/gdp/EVENT-0001', 'scoped')).body.gdp.body;
+const redactedBody = (await call('/gdp/EVENT-0004', 'scoped')).body.gdp.body;
 assert.ok(redactedBody.includes('[secret redacted]') && !redactedBody.includes(SECRET));
-assert.equal((await post('/gdp/EVENT-0001', 'scoped', { title: 'Retitled by writer' }, 'PUT')).status, 200, 'title only: the secret stays');
-assert.ok(sqlite.prepare("SELECT body FROM gdp_proposals WHERE id='EVENT-0001'").get().body.includes(SECRET));
-assert.equal((await post('/gdp/EVENT-0001', 'scoped', { body: 'overwrite everything' }, 'PUT')).body.error, 'secret-protected');
-assert.equal((await post('/gdp/EVENT-0001', 'scoped', { body: redactedBody + '\nmore' }, 'PUT')).body.error, 'secret-protected', 'edited around the placeholder is refused too');
-r = await post('/gdp/EVENT-0001', 'scoped', { body: redactedBody }, 'PUT');
+assert.equal((await post('/gdp/EVENT-0004', 'scoped', { title: 'Retitled by writer' }, 'PUT')).status, 200, 'title only: the secret stays');
+assert.ok(sqlite.prepare("SELECT body FROM gdp_proposals WHERE id='EVENT-0004'").get().body.includes(SECRET));
+assert.equal((await post('/gdp/EVENT-0004', 'scoped', { body: 'overwrite everything' }, 'PUT')).body.error, 'secret-protected');
+assert.equal((await post('/gdp/EVENT-0004', 'scoped', { body: redactedBody + '\nmore' }, 'PUT')).body.error, 'secret-protected', 'edited around the placeholder is refused too');
+r = await post('/gdp/EVENT-0004', 'scoped', { body: redactedBody }, 'PUT');
 assert.equal(r.status, 200, 'sending the redacted body back unchanged is fine');
-assert.ok(sqlite.prepare("SELECT body FROM gdp_proposals WHERE id='EVENT-0001'").get().body.includes(SECRET), 'and the secret is still stored');
+assert.ok(sqlite.prepare("SELECT body FROM gdp_proposals WHERE id='EVENT-0004'").get().body.includes(SECRET), 'and the secret is still stored');
 assert.ok(!JSON.stringify(r.body).includes(SECRET));
-assert.equal((await post('/gdp/EVENT-0001/status', 'scoped', { status: 'implemented' })).status, 200);
-assert.equal((await call(`/gdp/EVENT-0001/comments/${(await post('/gdp/EVENT-0001/comments', 'eventMember', { body: 'x' })).body.comment.id}`, 'scoped', { method: 'DELETE' })).status, 403, 'event:write cannot moderate comments');
+assert.equal((await post('/gdp/EVENT-0004/status', 'scoped', { status: 'implemented' })).status, 200);
+assert.equal((await call(`/gdp/EVENT-0004/comments/${(await post('/gdp/EVENT-0004/comments', 'eventMember', { body: 'x' })).body.comment.id}`, 'scoped', { method: 'DELETE' })).status, 403, 'event:write cannot moderate comments');
 
 // ---- X GOD of game: grants read/write in its own domain only
 await post('/groups/grant', 'super_god', { playerId: IDS.gameX, group: 'game:admin' });
@@ -216,7 +216,7 @@ assert.equal((await post('/gdp/GAME-0011/status', 'otherGod', { status: 'accepte
 assert.equal((await post('/gdp/GAME-0010', 'otherGod', { title: 'x' }, 'PUT')).status, 403, 'not a lantern one');
 assert.equal((await call('/gdp/GAME-0010', 'otherGod')).status, 200, 'but reads it');
 assert.equal((await post('/gdp', 'otherGod', { title: 'x' })).status, 403, 'creating needs an unscoped write');
-assert.equal((await call('/gdp/EVENT-0001', 'otherGod')).status, 404, 'still no event');
+assert.equal((await call('/gdp/EVENT-0004', 'otherGod')).status, 404, 'still no event');
 assert.equal((await post('/groups/grant', 'otherGod', { playerId: IDS.god, group: 'game:read' })).status, 403, 'GOD of X cannot grant');
 assert.equal((await post('/groups/revoke', 'gameX', { playerId: IDS.otherGod, group: 'game:write', scope: 'tag:river' })).status, 200);
 tick();
@@ -431,7 +431,7 @@ assert.equal((await post('/policies', 'super_god', { name: 'x', effect: 'allow',
 
 // ---- the password session and super_god keep every GDP, secrets included
 for (const who of ['super_god', 'cookie']) {
-  const g = await call('/gdp/EVENT-0001', who);
+  const g = await call('/gdp/EVENT-0004', who);
   assert.equal(g.status, 200); assert.ok(g.body.gdp.body.includes(SECRET));
   assert.ok((await call('/gdp', who)).body.gdps.some((x) => x.kind === 'event'));
 }

@@ -101,6 +101,54 @@ assert.equal(s2.gdps.length, 16, 'the stale row collapsed into GAME-0001');
 assert.equal(s2.gdps.find((g) => g.id === 'GAME-0001').title, 'title GDP-0002', 'the migrated row wins');
 assert.ok(s2.comments.some((c) => c.gdp_id === 'GAME-0001' && c.body === 'late comment'), 'the late comment follows');
 
+// ---- events renumbered into story order (t174u): the legacy map and a database a run of the first numbering wrote
+assert.deepEqual([legacy['GDP-0001'], legacy['GDP-0008'], legacy['GDP-0010']], ['EVENT-0004', 'EVENT-0005', 'EVENT-0002']);
+const FIRST = { 'EVENT-0004': 'EVENT-0001', 'EVENT-0005': 'EVENT-0002', 'EVENT-0002': 'EVENT-0003' };
+function firstNumbering() {
+  const f = oldDb();
+  f.exec(migration);
+  f.exec('DROP TABLE gdp_event_renumber');
+  f.exec(`CREATE TABLE IF NOT EXISTS player_groups (player_id TEXT NOT NULL, group_id TEXT NOT NULL, scope TEXT NOT NULL DEFAULT '', granted_by TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY (player_id, group_id, scope))`);
+  f.prepare("UPDATE gdp_proposals SET superseded_by='EVENT-0002' WHERE id='FEATURE-0002'").run();
+  f.prepare("INSERT INTO player_groups (player_id, group_id, scope, granted_by, granted_at) VALUES ('p1', 'event:write', 'gdp:EVENT-0002', 'a', 1)").run();
+  for (const t of [['gdp_proposals', 'id'], ['gdp_proposals', 'superseded_by'], ['gdp_events', 'gdp_id'], ['gdp_comments', 'gdp_id']]) {
+    for (const now of Object.keys(FIRST)) f.prepare(`UPDATE ${t[0]} SET ${t[1]}=? WHERE ${t[1]}=?`).run(`T-${now}`, now);
+    for (const [now, was] of Object.entries(FIRST)) f.prepare(`UPDATE ${t[0]} SET ${t[1]}=? WHERE ${t[1]}=?`).run(was, `T-${now}`);
+  }
+  f.prepare("UPDATE player_groups SET scope='gdp:EVENT-0003' WHERE scope='gdp:EVENT-0002'").run();
+  f.exec('DELETE FROM gdp_legacy_ids');
+  for (const [o, n] of Object.entries(legacy)) f.prepare('INSERT INTO gdp_legacy_ids (old_id, new_id) VALUES (?,?)').run(o, FIRST[n] ?? n);
+  assert.equal(f.prepare("SELECT legacy_id FROM gdp_proposals WHERE id='EVENT-0001'").get().legacy_id, 'GDP-0001', 'fixture: first numbering');
+  return f;
+}
+const expected = { ...s1, gdps: s1.gdps.map((g) => (g.id === 'FEATURE-0002' ? { ...g, superseded_by: 'EVENT-0002' } : g)) };
+const r1 = firstNumbering();
+r1.exec(migration);
+assert.deepEqual(snapshot(r1), expected, 'the SQL file moves first-numbering rows, history and comments onto the story-order ids');
+assert.deepEqual(r1.prepare('SELECT scope FROM player_groups').all().map((r) => r.scope), ['gdp:EVENT-0002'], 'a gdp: scope follows its GDP');
+assert.deepEqual(r1.prepare('SELECT old_id, new_id FROM gdp_legacy_ids WHERE old_id IN (?,?,?) ORDER BY old_id').all('GDP-0001', 'GDP-0008', 'GDP-0010').map((r) => r.new_id), ['EVENT-0004', 'EVENT-0005', 'EVENT-0002']);
+r1.exec(migration);
+assert.deepEqual(snapshot(r1), expected, 'a re-run after the move changes nothing');
+r1.prepare("INSERT INTO gdp_proposals (id, title, status, kind, created_at, updated_at, created_by, updated_by) VALUES ('EVENT-0001', 'เยี่ยมบ้านย่า', 'implemented', 'event', 5, 5, 'sync', 'sync')").run();
+r1.prepare("INSERT INTO gdp_proposals (id, title, status, kind, created_at, updated_at, created_by, updated_by) VALUES ('EVENT-0003', 'Halloween', 'proposed', 'event', 5, 5, 'sync', 'sync')").run();
+r1.exec(migration);
+assert.deepEqual(r1.prepare("SELECT id, title FROM gdp_proposals WHERE id IN ('EVENT-0001','EVENT-0003') ORDER BY id").all().map((r) => `${r.id} ${r.title}`), ['EVENT-0001 เยี่ยมบ้านย่า', 'EVENT-0003 Halloween'], 'the new EVENT-0001 / EVENT-0003 are never moved');
+assert.equal(r1.prepare('SELECT count(*) n FROM gdp_proposals').get().n, 18);
+// a run cut off between the two steps finishes on the next run
+const r2 = firstNumbering();
+const cut = migration.indexOf('UPDATE gdp_proposals SET id = (SELECT r.to_id');
+r2.exec(migration.slice(0, cut));
+assert.ok(r2.prepare("SELECT count(*) n FROM gdp_proposals WHERE id LIKE 'REMAP-%'").get().n === 3, 'fixture: cut after step one');
+r2.exec(migration);
+assert.deepEqual(snapshot(r2), expected, 'a cut-off run is finished by the next run');
+// the Worker heal path does the same
+const r3 = firstNumbering();
+await store.healGdpIds(d1(r3));
+assert.deepEqual(snapshot(r3), expected, 'healGdpIds moves first-numbering rows too');
+assert.deepEqual(r3.prepare('SELECT scope FROM player_groups').all().map((r) => r.scope), ['gdp:EVENT-0002']);
+await store.healGdpIds(d1(r3));
+assert.deepEqual(snapshot(r3), expected, 'and is idempotent');
+
 // ---- an id outside the map stays, as a game GDP
 const u = oldDb();
 u.prepare('INSERT INTO gdp_proposals (id, title, status, created_at, updated_at, created_by, updated_by) VALUES (?,?,?,?,?,?,?)').run('GDP-0017', 'unmapped', 'proposed', 1, 1, 'god:z', 'god:z');

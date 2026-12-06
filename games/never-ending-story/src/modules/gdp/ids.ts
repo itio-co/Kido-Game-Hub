@@ -18,6 +18,11 @@ export const gdpPrefixOf = (kind: GdpKind) => kind.toUpperCase();
 /** Old id -> new id for the 16 GDPs that existed at the split. Frozen: new GDPs never get a legacy id. */
 export const GDP_LEGACY_MAP: Readonly<Record<string, string>> = legacy;
 export const GDP_LEGACY_BY_NEW: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(GDP_LEGACY_MAP).map(([o, n]) => [n, o]));
+/**
+ * Event GDPs renumbered into story order (t174u; old repo renamed itio-co/nes-gdp-event-old): legacy id -> the EVENT id it had first
+ * (`previous_id` in the frontmatter). Only used to move rows written with the first numbering onto the current ids.
+ */
+export const GDP_PREVIOUS_IDS: Readonly<Record<string, string>> = { 'GDP-0001': 'EVENT-0001', 'GDP-0008': 'EVENT-0002', 'GDP-0010': 'EVENT-0003' };
 
 /** "GAME-0003" -> "game". Legacy ids resolve through the map; an unmapped GDP-NNNN is a game GDP. */
 export function gdpKindOf(id: string): GdpKind | null {
