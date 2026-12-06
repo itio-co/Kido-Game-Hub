@@ -22,6 +22,7 @@
   import { artworkFile } from '../cutscene';
   import { ItemBox } from '../item-box';
   import { dockRuntime } from '../dock';
+  import { resetShellScroll, scrollChildToCenter } from './scrollShell';
   import LeaveEventHost from './LeaveEventHost.svelte';
   import EventBack from './EventBack.svelte';
   import ComicPanel from './ComicPanel.svelte';
@@ -87,20 +88,24 @@
 
   let lvWrapEl: HTMLDivElement | undefined = $state();
 
-  // Center the current/next playable node whenever the level map opens or
-  // progress changes (e.g. returning after clearing a stage).
+  // Center the current/next playable node in the map scroller only. Never use
+  // Element.scrollIntoView — that also scrolls `.phone` (overflow:hidden is still
+  // a scroll container) and hides the shared status bar.
   $effect(() => {
-    if (session.screen !== 'level-map') return;
-    const index = playableLevelIndex();
+    const onMap = session.screen === 'level-map';
+    const index = onMap ? playableLevelIndex() : -1;
     void session.levels[session.lvGame];
     void session.lvGame;
     let cancelled = false;
     void tick().then(() => {
       if (cancelled) return;
-      const node = lvWrapEl?.querySelector<HTMLElement>(`[data-level="${index}"]`);
+      resetShellScroll(lvWrapEl);
+      if (!onMap || !lvWrapEl) return;
+      const node = lvWrapEl.querySelector<HTMLElement>(`[data-level="${index}"]`);
       if (!node) return;
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+      scrollChildToCenter(lvWrapEl, node, reduce ? 'auto' : 'smooth');
+      resetShellScroll(lvWrapEl);
     });
     return () => { cancelled = true; };
   });

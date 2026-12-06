@@ -1,7 +1,7 @@
 /** Free-drag jigsaw board: scatter, move, rotate, snap, and lock. */
 import { generateEdges, type PieceEdges } from './edges.ts';
 import { mulberry32, pickSeed, type Rng } from './rng.ts';
-import { defaultJigPlayLayout, clampToBounds, type PlayBounds } from './layout.ts';
+import { defaultJigPlayLayout, clampToBounds, type JigPlayLayout, type PlayBounds } from './layout.ts';
 import { JIG_VERSION, jigDiffFromLabel, jigProfileForLabel, type JigDiff, type JigProfile, type JigRotation } from './ruleset.ts';
 
 export type { PlayBounds } from './layout.ts';
@@ -29,6 +29,8 @@ export type JigBoard = {
   seed: number;
   pieces: JigPiece[];
   edges: PieceEdges[];
+  /** False until the play-area scatter has been applied. Snap and resize must not scatter again. */
+  scattered?: boolean;
 };
 
 /** Legacy event/practice snapshot used before 1.1.0. */
@@ -102,8 +104,9 @@ export function startJigsaw(label: string | null | undefined, opts?: { seed?: nu
     seed,
     pieces,
     edges,
+    scattered: false,
   };
-  return packLooseInTray(board, defaultJigPlayLayout(cols, rows, pieces.length).slots, rng);
+  return packLooseInTray(board, defaultJigPlayLayout(cols, rows, pieces.length, undefined, seed).slots);
 }
 
 export function cloneJig(state: JigState): JigState {
@@ -119,6 +122,7 @@ export function cloneJig(state: JigState): JigState {
     seed: state.seed,
     pieces: state.pieces.map((piece) => ({ ...piece })),
     edges: state.edges.map((edge) => ({ ...edge })),
+    scattered: state.scattered,
   };
 }
 
@@ -173,6 +177,24 @@ export function packLooseInTray(state: JigBoard, slots: { x: number; y: number }
     }
   }
   return applyTraySlots(state, copy);
+}
+
+export function clampLoosePieces(state: JigBoard, bounds: PlayBounds): JigBoard {
+  let changed = false;
+  const pieces = state.pieces.map((piece) => {
+    if (piece.locked) return piece;
+    const at = clampToBounds(piece.x, piece.y, bounds);
+    if (at.x === piece.x && at.y === piece.y) return piece;
+    changed = true;
+    return { ...piece, x: at.x, y: at.y };
+  });
+  return changed ? withPieces(state, pieces) : state;
+}
+
+/** Apply the initial play-area scatter once. Later calls leave positions untouched. */
+export function settlePlayLayout(state: JigBoard, layout: JigPlayLayout): JigBoard {
+  if (state.scattered) return state;
+  return { ...applyTraySlots(state, layout.slots), scattered: true };
 }
 
 export function movePiece(state: JigBoard, id: number, x: number, y: number, bounds?: PlayBounds): JigBoard {
@@ -240,7 +262,7 @@ export function startPracticeJig(label: string | null | undefined, lockedCount: 
   let next = board;
   for (let i = 0; i < n; i += 1) next = lockPiece(next, i);
   const loose = next.pieces.filter((piece) => !piece.locked);
-  return packLooseInTray(next, defaultJigPlayLayout(next.cols, next.rows, loose.length).slots);
+  return { ...packLooseInTray(next, defaultJigPlayLayout(next.cols, next.rows, loose.length, undefined, next.seed).slots), scattered: false };
 }
 
 export function targetOf(piece: Pick<JigPiece, 'col' | 'row'>): { x: number; y: number } {
