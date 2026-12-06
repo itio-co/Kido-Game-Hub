@@ -73,7 +73,7 @@ function makeDb({ legacy = false } = {}) {
       async all() {
         if (s.startsWith('SELECT p.playerId, p.nickname, p.created_at, p.last_seen, (p.token_hash IS NOT NULL) AS registered, p.role')) {
           needCols();
-          return { results: [...players].map(([id, p]) => ({ playerId: id, nickname: p.nickname, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, runs: 0 })) };
+          return { results: [...players].map(([id, p]) => ({ playerId: id, nickname: p.nickname, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, runs: 0, line_linked: 0 })) };
         }
         if (s.startsWith('SELECT playerId, role FROM players WHERE playerId LIKE ?')) {
           needCols();
@@ -217,6 +217,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   // The password session lists roles and promotes.
   const listed = await (await call(env, '/god/players', { headers: admin })).json();
   assert.ok(listed.players.length === 3 && listed.players.every((p) => p.role === 'player'), 'list shows role');
+  assert.ok(listed.players.every((p) => 'line_linked' in p), 'list shows LINE link');
   const me0 = await (await call(env, '/god/me', { headers: admin })).json();
   assert.deepEqual([me0.role, me0.via], ['super_god', 'password'], 'password session is super god');
   assert.equal((await roleCall(env, admin, A, { role: 'root' })).status, 400, 'bad role');

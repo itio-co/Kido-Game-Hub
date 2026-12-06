@@ -93,7 +93,8 @@ async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
        (SELECT max(score) FROM runs r WHERE r.playerId=p.playerId) AS best,
        (SELECT group_concat(e.eventId || ':' || e.status) FROM player_events e WHERE e.playerId=p.playerId) AS events,
        EXISTS(SELECT 1 FROM player_state s WHERE s.playerId=p.playerId) AS hasState,
-       EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome
+       EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome,
+       EXISTS(SELECT 1 FROM player_line_links l WHERE l.playerId=p.playerId) AS line_linked
      FROM players p WHERE ${where} ORDER BY ${playerOrderSql(sort)} LIMIT ? OFFSET ?`,
   ).bind(q, like, like, ...extra, pageSize, offset).all());
   const aGods = parseAGodIds(env.NES_A_GOD_IDS);
