@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.11.0",
+      "date": "2026-12-06",
+      "title": {
+        "en": "Invite-only waiting list, settings menu and module settings, logout, achievements page, leaderboard v2, in-app browser block, God players list, and lab game updates",
+        "th": "รายชื่อรอแบบเชิญเท่านั้น เมนูตั้งค่าและตั้งค่าโมดูล ออกจากระบบ หน้าความสำเร็จ กระดานคะแนนใหม่ กันเล่นในเบราว์เซอร์ในแอป รายชื่อผู้เล่นใน God และอัปเดตเกมแล็บ"
+      },
+      "body": {
+        "en": "New players join by invite or LINE login (waiting list). Settings shows your player id and LINE status, and has Log out. Signing in again opens your own room. Jigsaw pieces scatter once and no longer jump. Case 01 hides the house plan while locked, and the event back button is back at the bottom right. Stir-fry with Grandma counts down before it starts. Piano keys follow the Musical Typing layout. God: players list, module settings, and new boards behind flags.",
+        "th": "ผู้เล่นใหม่เข้าด้วยลิงก์เชิญหรือเข้าสู่ระบบ LINE (รายชื่อรอ) หน้าตั้งค่ามีรหัสผู้เล่น สถานะ LINE และปุ่มออกจากระบบ เข้าสู่ระบบใหม่จะไปห้องตัวเอง จิ๊กซอว์กระจายชิ้นครั้งเดียวไม่กระโดด คดี 01 ไม่โชว์แผนผังบ้านตอนล็อก ปุ่มย้อนของ event กลับไปล่างขวา ผัดกับย่ามีนับถอยหลัง คีย์เปียโนตามแบบ Musical Typing ฝั่ง God มีรายชื่อผู้เล่น ตั้งค่าโมดูล และหน้าใหม่ที่ยังปิดไว้หลัง flag"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.0"
+    },
+    {
       "version": "0.10.1",
       "date": "2026-12-06",
       "title": {
