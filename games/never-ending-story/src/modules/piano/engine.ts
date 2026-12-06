@@ -18,15 +18,29 @@ export type Chart = { notes: ChartNote[]; endMs: number };
 export const HIT_LINE_FROM_BOTTOM = 0.18;
 /** Notes longer than one beat judge both the press (head) and the release (tail). */
 export const HOLD_MIN_BEATS = 1;
+/**
+ * Portrait falling-note lane shows this many times more beats than the ruleset fallMs window.
+ * Visual travel time is `fallMs * PORTRAIT_LOOKAHEAD`; judging still uses fallMs / perfectMs / goodMs.
+ */
+export const PORTRAIT_LOOKAHEAD = 2.25;
+/** Minimum visible height for a short (non-hold) note, so a 0.5-beat label still fits. */
+export const MIN_NOTE_PX = 30;
+export const PORTRAIT_MIN_NOTE_PX = 36;
 
-/** Y of the note head (bottom edge), in px from the top of a lane `laneH` px tall. At t === note.at this is the hit line. */
+/** Visual travel time from the top of the lane to the hit line. */
+export function visualFallMs(fallMs: number, lookahead = 1): number {
+  return fallMs * lookahead;
+}
+
+/** Y of the note head (bottom edge), in px from the top of a lane `laneH` px tall. At t === note.at this is the hit line.
+ *  Pass `visualFallMs(fallMs, lookahead)` as `fallMs` to use a longer lookahead without changing judging. */
 export function noteHeadY(t: number, noteAt: number, fallMs: number, laneH: number, fromBottom = HIT_LINE_FROM_BOTTOM): number {
   const hitY = laneH * (1 - fromBottom);
   return ((t - (noteAt - fallMs)) / fallMs) * hitY;
 }
 
 /** Pixel height of a falling note. Hold notes match their duration so the tail hits the line at releaseAt. */
-export function noteHeight(durationMs: number, fallMs: number, laneH: number, hold: boolean, fromBottom = HIT_LINE_FROM_BOTTOM, minPx = 30): number {
+export function noteHeight(durationMs: number, fallMs: number, laneH: number, hold: boolean, fromBottom = HIT_LINE_FROM_BOTTOM, minPx = MIN_NOTE_PX): number {
   const hitY = laneH * (1 - fromBottom);
   const h = (durationMs / fallMs) * hitY;
   return hold ? h : Math.max(minPx, h);

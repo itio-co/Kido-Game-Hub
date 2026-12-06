@@ -1,5 +1,5 @@
 // Piano rules: pitch math, key layout, keyboard map, songs, chart, judging, scoring, prefs.
-import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, judgementCount, maxScore, noteHeadY, press, release, starsFor, sweep } from '../src/modules/piano/engine.ts';
+import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, MIN_NOTE_PX, PORTRAIT_LOOKAHEAD, PORTRAIT_MIN_NOTE_PX, isFinished, judgementCount, maxScore, noteHeadY, noteHeight, press, release, starsFor, sweep, visualFallMs } from '../src/modules/piano/engine.ts';
 import { autoKeyboardOctave, clampKeyboardOctave, keyboardRangeLabel, labelForMidi, midiForCode, isPianoCode, KEYBOARD_SPAN, BLACK_CODES, SHIFT_DOWN_CODES, SHIFT_UP_CODES, WHITE_CODES } from '../src/modules/piano/keymap.ts';
 import { buildKeys, clampOctave, clampSpan, isBlack, midiFreq, MIN_WHITE_PX, noteName, octaveStart, songStartOctave, spanForWidth, whitesForSpan } from '../src/modules/piano/notes.ts';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset } from '../src/modules/piano/ruleset.ts';
@@ -220,6 +220,46 @@ test('the note head meets the hit line at the press time', () => {
   ok(Math.abs(noteHeadY(1000, 1000, fallMs, laneH) - laneH * (1 - HIT_LINE_FROM_BOTTOM)) < 1e-9, 'head at line when due');
   ok(Math.abs(noteHeadY(1000 - fallMs, 1000, fallMs, laneH)) < 1e-9, 'head at the top when it enters');
   ok(HIT_LINE_FROM_BOTTOM >= 0.15 && HIT_LINE_FROM_BOTTOM <= 0.2, 'line is 15–20% up');
+});
+
+test('falling note height matches sound duration on the same scale as fall speed', () => {
+  const fallMs = 2400;
+  const laneH = 430;
+  const hitY = laneH * (1 - HIT_LINE_FROM_BOTTOM);
+  const px = (durationMs: number, travel = fallMs) => (durationMs / travel) * hitY;
+  ok(Math.abs(noteHeight(750, fallMs, laneH, false) - px(750)) < 1e-9, '1 beat');
+  ok(Math.abs(noteHeight(1500, fallMs, laneH, true) - 2 * noteHeight(750, fallMs, laneH, false)) < 1e-9, '2 beats are twice 1 beat');
+  ok(Math.abs(noteHeight(375, fallMs, laneH, false) - px(375)) < 1e-9, 'half beat stays above the floor');
+  const short = noteHeight(1, fallMs, laneH, false);
+  ok(short === MIN_NOTE_PX, 'very short notes still have a minimum visible length');
+  ok(noteHeight(1, fallMs, laneH, true) < short, 'hold notes are not floored so the tail stays on time');
+  const at = 3000;
+  const durationMs = 1500;
+  const h = noteHeight(durationMs, fallMs, laneH, true);
+  const tailAtRelease = noteHeadY(at + durationMs, at, fallMs, laneH) - h;
+  ok(Math.abs(tailAtRelease - hitY) < 1e-9, 'tail meets the hit line when the sound ends');
+});
+
+test('portrait lookahead shortens notes and shows about 2.25× more beats, still on the duration scale', () => {
+  ok(PORTRAIT_LOOKAHEAD >= 2 && PORTRAIT_LOOKAHEAD <= 2.5, 'lookahead is 2–2.5×');
+  const fallMs = 2400;
+  const travel = visualFallMs(fallMs, PORTRAIT_LOOKAHEAD);
+  ok(Math.abs(travel - fallMs * PORTRAIT_LOOKAHEAD) < 1e-9, 'visualFallMs');
+  const laneH = 601;
+  const hitY = laneH * (1 - HIT_LINE_FROM_BOTTOM);
+  const pxPerBeat = (750 / travel) * hitY;
+  const one = noteHeight(750, travel, laneH, false, HIT_LINE_FROM_BOTTOM, PORTRAIT_MIN_NOTE_PX);
+  const half = noteHeight(375, travel, laneH, false, HIT_LINE_FROM_BOTTOM, PORTRAIT_MIN_NOTE_PX);
+  const four = noteHeight(3000, travel, laneH, true, HIT_LINE_FROM_BOTTOM, PORTRAIT_MIN_NOTE_PX);
+  ok(Math.abs(one - pxPerBeat) < 1e-6, `1 beat is ${one}, scale ${pxPerBeat}`);
+  ok(half >= PORTRAIT_MIN_NOTE_PX, '0.5-beat meets the portrait minimum');
+  ok(Math.abs(four - 4 * one) < 1e-6, '4 beats are four times 1 beat');
+  ok(one * PORTRAIT_LOOKAHEAD - noteHeight(750, fallMs, laneH, false) < 1e-6, 'portrait 1-beat is 1/lookahead of the unscaled height');
+  const at = 3000;
+  const tailAtRelease = noteHeadY(at + 1500, at, travel, laneH) - noteHeight(1500, travel, laneH, true);
+  ok(Math.abs(tailAtRelease - hitY) < 1e-9, 'tail still meets the hit line when the sound ends');
+  ok(Math.abs(noteHeadY(at - travel, at, travel, laneH)) < 1e-9, 'head enters at the top earlier, at the longer lookahead');
+  ok(PORTRAIT_MIN_NOTE_PX >= 36, 'portrait minimum leaves room for the note letter');
 });
 
 test('short notes are press-only; a release does nothing', () => {
