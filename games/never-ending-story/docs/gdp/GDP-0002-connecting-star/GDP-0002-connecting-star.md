@@ -2,7 +2,7 @@
 id: GDP-0002
 title: นอนดูดาวลากเส้นโยงกลุ่มดาว
 title_en: Connecting Star
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, connecting-star]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version: 0.9.0
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T14:41:00+07:00
-seed_rev: 10
+seed_rev: 11
 uses: []
 used_by: [GDP-0010]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/89
