@@ -1,16 +1,16 @@
 <script lang="ts">
   /**
    * Reusable achievement rows: one row per rule with a progress bar, the reward chip and how many times it was earned.
-   * Pass any rows (`fetchAchievements()` or your own); `kinds` limits the list. Names come from `gam.ach.<kind>.name`
+   * Pass any rows (`fetchAchievements()` or your own); `metrics` limits the list to those metric keys. Names come from `gam.ach.<metricKey>.name`
    * ({n} = threshold). No data fetching here, so it works anywhere.
    */
   import { t } from '../../lib/i18n';
   import type { AchievementRowData } from './index';
   import { rewardCurrency } from './rules';
 
-  let { rows, kinds, testid = 'achievement-list' }: { rows: AchievementRowData[]; kinds?: string[]; testid?: string } = $props();
+  let { rows, metrics, testid = 'achievement-list' }: { rows: AchievementRowData[]; metrics?: string[]; testid?: string } = $props();
 
-  const shown = $derived(rows.filter((r) => !kinds || kinds.includes(r.kind)));
+  const shown = $derived(rows.filter((r) => !metrics || metrics.includes(r.metricKey)));
   const hasCoin = (type: string): boolean => rewardCurrency(type) !== null;
 </script>
 
@@ -19,7 +19,7 @@
     {@const done = r.value >= r.threshold}
     <li class="ach-row" class:done data-testid="ach-row" data-key={r.key} data-value={String(r.value)} data-earned={String(r.earned)}>
       <div class="ach-head">
-        <span class="ach-name">{t(`gam.ach.${r.kind}.name`, { n: r.threshold })}</span>
+        <span class="ach-name">{t(`gam.ach.${r.metricKey}.name`, { n: r.threshold })}</span>
         {#if r.reward}
           <span class="ach-reward" data-testid="ach-reward" aria-label={t('gam.row.reward', { n: r.reward.amount })}>
             {#if hasCoin(r.reward.type)}<span class="ach-coin" aria-hidden="true"></span>{/if}×{r.reward.amount}

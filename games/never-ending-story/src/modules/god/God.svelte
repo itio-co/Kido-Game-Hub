@@ -14,6 +14,7 @@
   import { UserAdminPanel } from '../user-admin';
   import { GodShares } from '../share';
   import { GdpPanel } from '../gdp';
+  import { AchievementAdmin } from '../gamification';
   import '../../app.css';
   import { version } from '../../../package.json';
 
@@ -31,8 +32,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'gdp' | 'accounts' | 'roles' | 'policies';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'gdp', 'accounts', 'roles', 'policies'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'wishes' | 'gdp' | 'achievements' | 'accounts' | 'roles' | 'policies';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'wishes', 'gdp', 'achievements', 'accounts', 'roles', 'policies'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -69,12 +70,13 @@
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules'] },
     { id: 'design', items: ['gdp'] },
+    { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
     { id: 'system', items: ['accounts', 'roles', 'policies'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', accounts: '⚙', roles: '⚖', policies: '☑' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -107,6 +109,7 @@
     shares: 'shares:read',
     wishes: 'wishes:read',
     gdp: 'gdp:read',
+    achievements: 'achievements:read',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -265,6 +268,7 @@
       else if (section === 'snapshots') data = await god<Row>('snapshots');
       else if (section === 'shares') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
+      else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -558,6 +562,8 @@
         <GodShares />
       {:else if section === 'gdp'}
         <GdpPanel request={god} {gdpId} canWrite={can('gdp:write')} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'achievements'}
+        <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

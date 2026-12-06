@@ -295,7 +295,7 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
     // 0.9.3 achievements: active rules (D1 achievement_defs, else the built-in seed) with this player's progress and earn counts.
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
     try {
-      return json({ ok: true, rows: await playerAchievements(env.DB as unknown as GamDb, pid, { streak_days: streak?.view.clean ?? 0 }) });
+      return json({ ok: true, rows: await playerAchievements(env.DB as unknown as GamDb, pid, { streak_in_a_row: streak?.view.clean ?? 0 }) });
     } catch {
       return json({ ok: true, rows: [] });
     }

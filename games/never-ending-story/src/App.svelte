@@ -711,7 +711,7 @@
       const unlocks = unlocksOf(detail);
       if (unlocks.length) {
         const n = unlocks.reduce((a, u) => a + (u.coins?.amount ?? 0), 0);
-        const name = unlocks.map((u) => t(`gam.ach.${u.kind}.name`, { n: u.threshold })).join(', ');
+        const name = unlocks.map((u) => t(`gam.ach.${u.metricKey}.name`, { n: u.threshold })).join(', ');
         showToast(n > 0 ? t('gam.toast.coins', { name, n }) : t('gam.toast.achieved', { name }));
         void fetchWallet().then((w) => (wallet = w));
         void fetchAchievements().then((rows) => (achievements = rows));

@@ -1,4 +1,4 @@
-// Gamification (module 1.2.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
+// Gamification (module 1.3.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
 // Covers: migrations 015a/015b/020 on main's schema, award after 7 clean days, idempotent retries, a battery resets progress,
 // a broken streak earns again, tier 14 with no reward, table-driven edits, unique-winner grants (race-safe), list API,
 // wallet API, append-only triggers, God void (reversal), God erase, LINE merge, pre-020 fallback. node:sqlite, `npm test`.
@@ -45,6 +45,7 @@ function d1(db) {
 const MIG_A = readFileSync('worker/migrations/015a_gam_evidence.sql', 'utf8');
 const MIG_B = readFileSync('worker/migrations/015b_gam_runs_void.sql', 'utf8');
 const MIG_C = readFileSync('worker/migrations/020_achievements.sql', 'utf8');
+const MIG_D = readFileSync('worker/migrations/021_achievement_admin.sql', 'utf8');
 
 // --- 1. Migrations on the schema as it was before 015 (main 0.8.6), applied twice. ---
 {
@@ -78,6 +79,18 @@ const MIG_C = readFileSync('worker/migrations/020_achievements.sql', 'utf8');
   assert.throws(() => old.prepare("INSERT INTO achievement_defs (\"key\", kind, threshold, reward_type, created_at, updated_at) VALUES ('bad','x',1,'streak_coin',1,1)").run(), /CHECK/, 'reward type needs an amount');
   assert.throws(() => old.prepare("INSERT INTO achievement_defs (\"key\", kind, threshold, unique_winner, created_at, updated_at) VALUES ('bad','x',1,1,1,1)").run(), /CHECK/, 'unique winner needs the global scope');
   assert.ok(old.prepare("PRAGMA table_info(player_achievements)").all().some((c) => c.name === 'exclusive'));
+  // 021: metrics layer. 020's seed rows (kind 'streak_days') become metric 'streak_in_a_row' tiers 1..5; player_metrics exists.
+  old.exec(MIG_D);
+  assert.throws(() => old.exec(MIG_D), /duplicate column/, '021 is not re-runnable (ALTER TABLE)');
+  assert.deepEqual(old.prepare('SELECT "key", metric_key, operator, tier, threshold, reward_type, reward_amount FROM achievement_defs ORDER BY tier').all().map((r) => ({ ...r })), [
+    { key: 'streak-7-row', metric_key: 'streak_in_a_row', operator: '>=', tier: 1, threshold: 7, reward_type: 'streak_coin', reward_amount: 1 },
+    ...[14, 30, 60, 90].map((d, i) => ({ key: `streak-${d}-row`, metric_key: 'streak_in_a_row', operator: '>=', tier: i + 2, threshold: d, reward_type: null, reward_amount: null })),
+  ], '021 migrates the seed rows');
+  assert.throws(() => old.prepare("INSERT INTO achievement_defs (\"key\", kind, metric_key, tier, threshold, created_at, updated_at) VALUES ('dup','streak_in_a_row','streak_in_a_row',1,3,1,1)").run(), /UNIQUE/, 'one tier number per metric');
+  assert.throws(() => old.prepare("INSERT INTO achievement_defs (\"key\", kind, metric_key, tier, threshold, operator, created_at, updated_at) VALUES ('op','x','x',1,3,'<',1,1)").run(), /CHECK/, 'only >=');
+  old.prepare("INSERT INTO player_metrics (player_id, metric_key, value, run_key, updated_at) VALUES ('p','streak_in_a_row',3,'2026-12-01',1)").run();
+  assert.throws(() => old.prepare("INSERT INTO player_metrics (player_id, metric_key, value, updated_at) VALUES ('p','streak_in_a_row',4,1)").run(), /UNIQUE|PRIMARY/, 'one row per player and metric');
+  assert.throws(() => old.prepare("INSERT INTO player_metrics (player_id, metric_key, value, updated_at) VALUES ('q','m',-1,1)").run(), /CHECK/, 'no negative value');
   const tables = old.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'gam_%' OR name IN ('streak_days','coin_ledger','player_wallet','player_achievements','achievement_evidence'))").all().map((r) => r.name);
   for (const t of ['gam_definitions', 'gam_audit', 'gam_events', 'streak_days', 'coin_ledger', 'player_wallet', 'player_achievements', 'achievement_evidence']) assert.ok(tables.includes(t), t);
   assert.ok(old.prepare("PRAGMA table_info(runs)").all().some((c) => c.name === 'voided_at'));
@@ -98,6 +111,8 @@ const JSON_H = { 'content-type': 'application/json' };
 const realNow = Date.now;
 const DAY0 = Date.UTC(2026, 11, 1, 5, 0, 0); // 1 Dec 2026 12:00 Bangkok
 const atDay = (n) => { Date.now = () => DAY0 + n * 86_400_000; };
+// Direct SQL edits (no admin API, so no cache invalidation) reach the rules cache only after its 10 s TTL.
+const afterRulesTtl = () => { const t = Date.now(); Date.now = () => t + gam.RULES_TTL_MS + 1000; };
 
 async function register(id) {
   const res = await call('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: id, nickname: id.slice(0, 6) }) });
@@ -127,16 +142,17 @@ for (let d = 0; d < 6; d++) {
   assert.deepEqual(r.streak.unlocks, [], `day ${d + 1}: nothing yet`);
 }
 assert.equal(n('SELECT count(*) n FROM streak_days WHERE player_id=?', A), 6);
+assert.deepEqual({ ...sqlite.prepare("SELECT value, run_key FROM player_metrics WHERE player_id=? AND metric_key='streak_in_a_row'").get(A) }, { value: 6, run_key: '2026-12-01' }, 'the streak only updates its metric: 6 clean days, run = first clean day');
 assert.equal(n("SELECT count(*) n FROM streak_days WHERE player_id=? AND source='live' AND win_report_id IS NOT NULL", A), 6, 'each day links its win_reports row');
 atDay(6);
 const day7 = await win(tokA);
 assert.equal(day7.streak.unlocks.length, 1, 'day 7 completes the block');
-assert.deepEqual(day7.streak.unlocks[0], { achievementId: 'streak-7-row', kind: 'streak_days', periodKey: '2026-12-01', badge: true, threshold: 7, coins: { currency: 'streak-coin', amount: 1 } });
+assert.deepEqual(day7.streak.unlocks[0], { achievementId: 'streak-7-row', metricKey: 'streak_in_a_row', periodKey: '2026-12-01', badge: true, threshold: 7, coins: { currency: 'streak-coin', amount: 1 } });
 assert.equal((await wallet(tokA)).balances['streak-coin'], 1);
 const comp = sqlite.prepare('SELECT * FROM player_achievements WHERE player_id=?').get(A);
 assert.equal(comp.period_start, '2026-12-01');
 assert.equal(comp.period_end, '2026-12-07');
-assert.equal(comp.def_version, '1.2.0', 'new awards pin the current definitions version');
+assert.equal(comp.def_version, '1.3.0', 'new awards pin the current definitions version');
 assert.equal(comp.scope_key, '');
 assert.equal(comp.exclusive, 0);
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
@@ -168,7 +184,7 @@ for (let d = 7; d < 14; d++) {
   atDay(d);
   const r = await win(tokA);
   if (d < 13) assert.equal(r.streak.unlocks.length, 0);
-  else assert.deepEqual(r.streak.unlocks, [{ achievementId: 'streak-14-row', kind: 'streak_days', periodKey: '2026-12-01', badge: true, threshold: 14, coins: null }]);
+  else assert.deepEqual(r.streak.unlocks, [{ achievementId: 'streak-14-row', metricKey: 'streak_in_a_row', periodKey: '2026-12-01', badge: true, threshold: 14, coins: null }]);
 }
 assert.equal((await wallet(tokA)).balances['streak-coin'], 1, '14 clean days still pay one coin (only the 7-day tier has a reward)');
 assert.equal(n("SELECT count(*) n FROM player_badges WHERE player_id=? AND action='grant'", A), 2);
@@ -204,7 +220,7 @@ const chain = rules.runChain({ count: 3, lastDay: 10, days: [{ day: 7, kind: 'wi
 assert.equal(chain.days[0].day, 7);
 assert.equal(chain.complete, true);
 // Grant keys: per run, per window, scoped.
-const rule = (o) => ({ key: 'k', kind: 'k', threshold: 1, scope: 'player', scopeKey: null, period: 'none', repeatable: false, uniqueWinner: false, reward: null, active: true, sort: 0, ...o });
+const rule = (o) => ({ key: 'k', metricKey: 'k', operator: '>=', tier: 1, threshold: 1, scope: 'player', scopeKey: null, period: 'none', repeatable: false, uniqueWinner: false, reward: null, active: true, sort: 0, ...o });
 const NOW = Date.UTC(2026, 11, 6, 3, 0, 0); // Sun 6 Dec 2026 10:00 Bangkok
 assert.equal(rules.grantKey(rule({ repeatable: true }), { runKey: '2026-12-01', now: NOW }), '2026-12-01');
 assert.equal(rules.grantKey(rule({}), { runKey: '2026-12-01', now: NOW }), '', 'once ever');
@@ -218,7 +234,9 @@ const F = 'gam-test-player-ffff06';
 const tokF = await register(F);
 for (let d = 0; d < 7; d++) { atDay(200 + d); await win(tokF); }
 assert.equal((await wallet(tokF)).balances['streak-coin'], 1);
+assert.equal(sqlite.prepare("SELECT value FROM player_metrics WHERE player_id=? AND metric_key='streak_in_a_row'").get(F).value, 7, 'metric = 7 after the first run');
 for (let d = 10; d < 12; d++) { atDay(200 + d); const r = await win(tokF); assert.equal(r.streak.view.count, d - 9, 'streak reset after too many missed days'); assert.equal(r.streak.view.clean, d - 9); }
+assert.deepEqual({ ...sqlite.prepare("SELECT value, run_key FROM player_metrics WHERE player_id=? AND metric_key='streak_in_a_row'").get(F) }, { value: 2, run_key: streakLib.dayLabel(streakLib.bangkokDay(DAY0) + 210) }, 'a break resets the metric: new run, value restarts');
 for (let d = 12; d < 17; d++) { atDay(200 + d); await win(tokF); }
 assert.equal((await wallet(tokF)).balances['streak-coin'], 2, 'second run: 7 clean days pay again');
 assert.deepEqual(sqlite.prepare("SELECT period_key FROM player_achievements WHERE player_id=? AND achievement_id='streak-7-row' ORDER BY id").all(F).map((r) => r.period_key),
@@ -239,6 +257,7 @@ sqlite.prepare("UPDATE achievement_defs SET reward_amount=1, active=1 WHERE \"ke
 sqlite.prepare("UPDATE achievement_defs SET reward_type=NULL, reward_amount=NULL WHERE \"key\"='streak-14-row'").run();
 sqlite.prepare("UPDATE achievement_defs SET active=1 WHERE \"key\"='streak-7-row'").run();
 
+afterRulesTtl();
 // List API: rules + this player's progress and earn counts.
 const list = await (await call('/players/me/achievements', { headers: { authorization: `Bearer ${tokA}` } })).json();
 assert.deepEqual(list.rows.map((r) => [r.key, r.threshold, r.reward?.amount ?? null, r.earned]), [['streak-7-row', 7, 1, 1], ['streak-14-row', 14, null, 1], ['streak-30-row', 30, null, 0], ['streak-60-row', 60, null, 0], ['streak-90-row', 90, null, 0]]);
@@ -249,7 +268,7 @@ const P1 = 'gam-test-player-pppp09', P2 = 'gam-test-player-qqqq10';
 await register(P1); await register(P2);
 const mkWin = (pid, id) => sqlite.prepare(`INSERT INTO win_reports (playerId, game, difficulty, score, client_id, created_at) VALUES (?,?,?,?,?,?) RETURNING id`).get(pid, 'cross', 'easy', 1, id, 1).id;
 const evEvent = async (pid, wr) => {
-  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.2.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
+  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.3.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
   return sqlite.prepare('SELECT id FROM gam_events WHERE idem_key=?').get(`t:${wr}`).id;
 };
 const claim = async (pid, wr, scopeKey, now) => gam.evaluate(env.DB, pid, 'test_first', { value: 1, scopeKey, now, proofFor: () => ({ ids: [wr] }) });
@@ -321,6 +340,7 @@ assert.equal(n('SELECT count(*) n FROM streak_days WHERE player_id=?', B), 0);
 assert.equal(n('SELECT count(*) n FROM streak_days WHERE player_id=? AND origin_player_id=?', A, B), 13);
 assert.equal(sqlite.prepare("SELECT balance FROM player_wallet WHERE player_id=? AND currency='streak-coin'").get(A).balance, 2);
 assert.equal(n('SELECT count(*) n FROM player_wallet WHERE player_id=?', B), 0);
+assert.equal(n('SELECT count(*) n FROM player_metrics WHERE player_id=?', B), 0, 'the merged-away player keeps no metric rows');
 assert.equal(n("SELECT count(*) n FROM gam_audit WHERE action='merge' AND merge_id='m-test-1'"), 1);
 assert.equal((await wallet(tokA)).balances['streak-coin'], 2);
 
@@ -329,7 +349,7 @@ const before = n('SELECT count(*) n FROM gam_events WHERE player_id=?', A);
 assert.ok(before > 0);
 const erase = await gam.eraseStatements(env.DB, A, { role: 'super_god', via: 'token', playerId: 'god-player-1234567' });
 await env.DB.batch(erase);
-for (const t of ['streak_days', 'gam_events', 'player_achievements', 'player_badges', 'coin_ledger', 'player_wallet']) assert.equal(n(`SELECT count(*) n FROM ${t} WHERE player_id=?`, A), 0, t);
+for (const t of ['streak_days', 'gam_events', 'player_achievements', 'player_badges', 'coin_ledger', 'player_wallet', 'player_metrics']) assert.equal(n(`SELECT count(*) n FROM ${t} WHERE player_id=?`, A), 0, t);
 assert.equal(n("SELECT count(*) n FROM gam_audit WHERE action='erase-player' AND target_player_id=?", A), 1);
 assert.equal(sqlite.prepare("SELECT actor_label FROM gam_audit WHERE action='erase-player'").get().actor_label, 'super_god:god-play', 'actor short id, never a token');
 assert.equal(n('PRAGMA foreign_key_check'.replace('PRAGMA foreign_key_check', "SELECT count(*) n FROM pragma_foreign_key_check")), 0);

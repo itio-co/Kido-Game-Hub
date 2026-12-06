@@ -6,6 +6,7 @@ import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPa
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
+import { achievementAdminApi } from '../gamification/adminApi';
 import { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal } from '../user-admin/server';
 import { shareGodApi } from '../share/server';
 import { gdpApi } from '../gdp/server';
@@ -517,6 +518,9 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (owned) return owned;
   const gdp = await gdpApi(req, env, path, who, (action) => canFor(env.DB, who, action));
   if (gdp) return gdp;
+  // 1.3.0 achievements: achievements:read / achievements:write are checked inside (same can() as above).
+  const achievements = await achievementAdminApi(req, env.DB as unknown as GamDb, path, who, (action) => canFor(env.DB, who, action));
+  if (achievements) return achievements;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

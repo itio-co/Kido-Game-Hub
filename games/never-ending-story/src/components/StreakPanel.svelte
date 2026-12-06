@@ -22,7 +22,7 @@
 
   const week = $derived(weekRow(view));
   const stateText = $derived(t(`streak.state.${view.state}`));
-  const tiers = $derived(achievements.filter((r) => r.kind === 'streak_days').map((r) => ({ ...r, value: view.clean ?? 0 })));
+  const tiers = $derived(achievements.filter((r) => r.metricKey === 'streak_in_a_row').map((r) => ({ ...r, value: view.clean ?? 0 })));
   /** The first tier that pays a coin: how far away it is in this clean run. */
   const coinTier = $derived(tiers.find((r) => r.reward));
   const coinLeft = $derived(coinTier ? Math.max(0, coinTier.threshold - (view.clean ?? 0)) : 0);
@@ -117,7 +117,7 @@
               {coinLeft === 0 ? t('gam.streakRow.gotIt') : coinLeft === 1 ? t('gam.streakRow.nextOne') : t('gam.streakRow.next', { n: coinLeft })}
             </p>
           {/if}
-          <AchievementList rows={tiers} kinds={['streak_days']} testid="streak-tiers" />
+          <AchievementList rows={tiers} metrics={['streak_in_a_row']} testid="streak-tiers" />
         </section>
       {/if}
 

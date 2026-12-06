@@ -538,5 +538,10 @@
   "god.lab.game.stirfry": "ผัดกับย่า",
   "god.lab.game.piano": "เปียโน",
   "god.lab.game.typing": "พิมพ์ดีด",
-  "god.lab.game.typist": "คำคมโปรแกรมมิ่ง"
+  "god.lab.game.typist": "คำคมโปรแกรมมิ่ง",
+  "god.nav.achievements": "รางวัลและความสำเร็จ",
+  "god.navGroup.rewards": "รางวัล",
+  "god.actionGroup.rewards": "รางวัลและความสำเร็จ",
+  "god.action.achievements:read": "ดูความสำเร็จ รางวัล และค่า metric",
+  "god.action.achievements:write": "สร้าง แก้ไข และเปิด/ปิดความสำเร็จและรางวัล"
 }

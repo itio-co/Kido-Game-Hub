@@ -12,6 +12,7 @@ import { definitionsFor, seedRules } from './rules';
 export { GAM_VERSION } from './version';
 export { definitionsFor, streakBlockDef, type StreakBlockDef } from './rules';
 export { default as AchievementList } from './AchievementList.svelte';
+export { default as AchievementAdmin } from './AchievementAdmin.svelte';
 
 registerKinds(catalog.kinds as ItemKindRecord[]);
 registerItems(catalog.items as Item[]);
@@ -21,10 +22,10 @@ export const CURRENCY_ITEMS: Readonly<Record<string, string>> = Object.fromEntri
   definitionsFor().currencies.map((c) => [c.id, c.itemSlug]),
 );
 
-export type Unlock = { achievementId: string; kind: string; periodKey: string; badge: boolean; threshold: number; coins: { currency: string; amount: number } | null };
-/** One row of the achievement list (server `GET /players/me/achievements`). `value` = progress for the kind; `earned` = times earned. */
+export type Unlock = { achievementId: string; metricKey: string; periodKey: string; badge: boolean; threshold: number; coins: { currency: string; amount: number } | null };
+/** One row of the achievement list (server `GET /players/me/achievements`). `value` = the metric's current value; `earned` = times earned. */
 export type AchievementRowData = {
-  key: string; kind: string; threshold: number; repeatable: boolean;
+  key: string; metricKey: string; operator: '>='; threshold: number; tier: number; repeatable: boolean;
   reward: { type: string; amount: number } | null; value: number; earned: number;
 };
 export type Wallet = { balances: Record<string, number>; at: number; stale: boolean };
@@ -75,10 +76,10 @@ function cleanRows(raw: unknown): AchievementRowData[] {
   if (!Array.isArray(raw)) return [];
   const out: AchievementRowData[] = [];
   for (const r of raw as Record<string, unknown>[]) {
-    if (!r || typeof r.key !== 'string' || typeof r.kind !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(r.key + '') || !Number.isFinite(Number(r.threshold)) || Number(r.threshold) < 1) continue;
+    if (!r || typeof r.key !== 'string' || typeof r.metricKey !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(r.key + '') || !Number.isFinite(Number(r.threshold)) || Number(r.threshold) < 1) continue;
     const reward = r.reward && typeof r.reward === 'object' && Number((r.reward as { amount?: unknown }).amount) >= 1 && typeof (r.reward as { type?: unknown }).type === 'string'
       ? { type: (r.reward as { type: string }).type, amount: Math.floor(Number((r.reward as { amount: unknown }).amount)) } : null;
-    out.push({ key: r.key, kind: r.kind, threshold: Math.floor(Number(r.threshold)), repeatable: !!r.repeatable, reward, value: Math.max(0, Math.floor(Number(r.value) || 0)), earned: Math.max(0, Math.floor(Number(r.earned) || 0)) });
+    out.push({ key: r.key, metricKey: r.metricKey, operator: '>=', threshold: Math.floor(Number(r.threshold)), tier: Math.max(1, Math.floor(Number(r.tier)) || out.length + 1), repeatable: !!r.repeatable, reward, value: Math.max(0, Math.floor(Number(r.value) || 0)), earned: Math.max(0, Math.floor(Number(r.earned) || 0)) });
   }
   return out;
 }
@@ -92,7 +93,7 @@ export function readAchievements(): AchievementRowData[] {
       if (rows.length) return rows;
     }
   } catch { /* no storage or bad JSON */ }
-  return seedRules().filter((r) => r.active).map((r) => ({ key: r.key, kind: r.kind, threshold: r.threshold, repeatable: r.repeatable, reward: r.reward, value: 0, earned: 0 }));
+  return seedRules().filter((r) => r.active).map((r) => ({ key: r.key, metricKey: r.metricKey, operator: r.operator, threshold: r.threshold, tier: r.tier, repeatable: r.repeatable, reward: r.reward, value: 0, earned: 0 }));
 }
 
 /** GET /players/me/achievements. Offline or before the server knows the player: the cached list. */

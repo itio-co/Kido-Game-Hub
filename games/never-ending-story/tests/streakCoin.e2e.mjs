@@ -1,4 +1,4 @@
-// "7 Streak in a Row" (gamification 1.2.0): the streak card shows the Streak Coin row, the next-coin hint and the
+// "7 Streak in a Row" (gamification 1.3.0): the streak card shows the Streak Coin row, the next-coin hint and the
 // progress of every tier (7/14/30/60/90 days), and a coin earned shows a toast. /api is mocked; nothing reaches a server.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-streak-coin node tests/streakCoin.e2e.mjs
@@ -30,8 +30,8 @@ const view = (clean) => ({
   days: [{ date: '2026-11-23', kind: 'win' }, { date: '2026-11-24', kind: 'win' }, { date: '2026-11-25', kind: 'win' }, { date: '2026-11-26', kind: 'win' }],
 });
 const rows = (value, earned) => [
-  { key: 'streak-7-row', kind: 'streak_days', threshold: 7, repeatable: true, uniqueWinner: false, reward: { type: 'streak_coin', amount: 1 }, value, earned },
-  ...[14, 30, 60, 90].map((d) => ({ key: `streak-${d}-row`, kind: 'streak_days', threshold: d, repeatable: true, uniqueWinner: false, reward: null, value, earned: 0 })),
+  { key: 'streak-7-row', metricKey: 'streak_in_a_row', operator: '>=', tier: 1, threshold: 7, repeatable: true, uniqueWinner: false, reward: { type: 'streak_coin', amount: 1 }, value, earned },
+  ...[14, 30, 60, 90].map((d, i) => ({ key: `streak-${d}-row`, metricKey: 'streak_in_a_row', operator: '>=', tier: i + 2, threshold: d, repeatable: true, uniqueWinner: false, reward: null, value, earned: 0 })),
 ];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
@@ -113,13 +113,13 @@ for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['128
   {
     const { ctx, page } = await open(viewport, { clean: 7, coins: 1, earned: 1 });
     const fire = (unlocks) => page.evaluate((u) => window.dispatchEvent(new CustomEvent('nes-streak', { detail: { counted: false, unlocks: u } })), unlocks);
-    await fire([{ achievementId: 'streak-7-row', kind: 'streak_days', periodKey: '2026-11-20', badge: true, threshold: 7, coins: { currency: 'streak-coin', amount: 1 } }]);
+    await fire([{ achievementId: 'streak-7-row', metricKey: 'streak_in_a_row', periodKey: '2026-11-20', badge: true, threshold: 7, coins: { currency: 'streak-coin', amount: 1 } }]);
     await page.locator('.toast').waitFor({ timeout: 3000 });
     assert.equal(await page.locator('.toast').innerText(), 'สตรีค 7 วันติด สำเร็จ! ได้เหรียญสตรีค +1');
     await page.waitForTimeout(350);
     await shot(page, `streak-coin-toast-${label}.png`);
     await page.waitForTimeout(2500);
-    await fire([{ achievementId: 'streak-14-row', kind: 'streak_days', periodKey: '2026-11-20', badge: true, threshold: 14, coins: null }]);
+    await fire([{ achievementId: 'streak-14-row', metricKey: 'streak_in_a_row', periodKey: '2026-11-20', badge: true, threshold: 14, coins: null }]);
     await page.locator('.toast').waitFor({ timeout: 3000 });
     assert.equal(await page.locator('.toast').innerText(), 'สตรีค 14 วันติด สำเร็จ!');
     await ctx.close();

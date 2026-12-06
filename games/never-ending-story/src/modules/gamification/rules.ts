@@ -2,11 +2,13 @@
  * Pure gamification rules shared by the Worker (authoritative) and tests. No I/O here.
  * 1.0.0: "Collect streak 7 days in a row" pays once per completed 7-day block of one streak run.
  * 1.2.0: "N Streak in a Row" tiers (7, 14, 30, 60, 90) over the clean run (won days in a row with no battery used).
- * Tier rows live in D1 (`achievement_defs`, migration 020); the 1.2.0 entry in achievements.json is the seed / fallback.
+ * 1.3.0: achievements are conditions on a metric (`metric_key >= threshold`, one row per tier), see metrics.ts.
+ * Tier rows live in D1 (`achievement_defs`, migrations 020 + 021); the newest entry in achievements.json is the seed / fallback.
  */
 import defsDoc from './achievements.json';
 import { bangkokDay, dayLabel, mondayIndex } from '../../lib/streak';
 import { GAM_VERSION } from './version';
+import { meets, type Operator } from './metrics';
 
 export type DayKind = 'win' | 'saved';
 
@@ -40,9 +42,13 @@ export type AchievementDef = StreakBlockDef | FirstClearDef;
  */
 export type AchievementRule = {
   key: string;
-  /** Trigger type. Only 'streak_days' exists so far; a feature adds a kind by calling `evaluate(db, pid, kind, progress)`. */
-  kind: string;
+  /** The metric this tier is a condition on (registry in metrics.ts). A feature reports it with `setMetric(db, pid, metricKey, value, ...)`. */
+  metricKey: string;
+  /** Comparison of the metric against `threshold`. Only '>=' exists. */
+  operator: Operator;
   threshold: number;
+  /** Ordinal of this tier within its metric (1 = first). Unique per metric; the achievement list is shown in tier order. */
+  tier: number;
   /** 'player': progress and grants belong to one player. 'global': one shared board (use with uniqueWinner). */
   scope: 'player' | 'global';
   /** Null = applies to any scope key the caller passes (e.g. every game); set = only that key (e.g. one game id). */
@@ -66,7 +72,7 @@ export type GamDefinitions = {
   rules?: AchievementRule[];
 };
 
-const DEFS = defsDoc as Record<string, GamDefinitions>;
+const DEFS = defsDoc as unknown as Record<string, GamDefinitions>; // 1.2.0 stored `kind` rules; only the running version's `rules` are read
 
 /** Definitions for a module version (default: this build). Throws on an unknown version: awards must never guess rules. */
 export function definitionsFor(version: string = GAM_VERSION): GamDefinitions {
@@ -150,13 +156,16 @@ export function rewardCurrency(type: string): string | null {
 
 /** Seed rules for a module version (1.2.0+), active or not, in display order. */
 export function seedRules(version: string = GAM_VERSION): AchievementRule[] {
-  return [...(definitionsFor(version).rules ?? [])].sort((a, b) => a.sort - b.sort || a.threshold - b.threshold);
+  return [...(definitionsFor(version).rules ?? [])].sort((a, b) => a.sort - b.sort || a.tier - b.tier || a.threshold - b.threshold);
 }
 
-/** Rules that react to `kind` for this scope key (inactive rules never match). */
-export function rulesFor(rules: readonly AchievementRule[], kind: string, scopeKey?: string): AchievementRule[] {
-  return rules.filter((r) => r.active && r.kind === kind && (r.scopeKey === null || r.scopeKey === (scopeKey ?? null)));
+/** Rules that react to `metricKey` for this scope key (inactive rules never match). Whether the value reaches them is `reached`. */
+export function rulesFor(rules: readonly AchievementRule[], metricKey: string, scopeKey?: string): AchievementRule[] {
+  return rules.filter((r) => r.active && r.metricKey === metricKey && (r.scopeKey === null || r.scopeKey === (scopeKey ?? null)));
 }
+
+/** Does the metric value satisfy this tier's condition? */
+export const reached = (rule: AchievementRule, value: number): boolean => meets(rule.operator, value, rule.threshold);
 
 /** Start label (YYYY-MM-DD, Bangkok) of the day / Monday-week / month containing `ms`; '' for 'none'. */
 export function windowKey(period: AchievementRule['period'], ms: number): string {

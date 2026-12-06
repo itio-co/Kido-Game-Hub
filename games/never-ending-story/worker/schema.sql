@@ -817,14 +817,31 @@ CREATE TABLE IF NOT EXISTS achievement_defs (
   sort           INTEGER NOT NULL DEFAULT 0,
   created_at     INTEGER NOT NULL,
   updated_at     INTEGER NOT NULL,
+  metric_key     TEXT,                            -- 021: the metric this tier is a condition on (src/modules/gamification/metrics.ts)
+  operator       TEXT NOT NULL DEFAULT '>=' CHECK (operator IN ('>=')),
+  tier           INTEGER NOT NULL DEFAULT 1 CHECK (tier >= 1),   -- ordinal within the metric, unique per metric
+  created_by     TEXT,                            -- 021: admin actor label; NULL for seeded rows
+  updated_by     TEXT,
   CHECK ((reward_type IS NULL AND reward_amount IS NULL) OR (reward_type IS NOT NULL AND reward_amount IS NOT NULL AND reward_amount >= 1)),
   CHECK (unique_winner = 0 OR scope = 'global')
 );
-INSERT OR IGNORE INTO achievement_defs ("key", kind, threshold, scope, scope_key, period, repeatable, unique_winner, reward_type, reward_amount, active, sort, created_at, updated_at)
+CREATE UNIQUE INDEX IF NOT EXISTS achievement_defs_metric_tier ON achievement_defs (metric_key, tier);
+INSERT OR IGNORE INTO achievement_defs ("key", kind, metric_key, tier, threshold, scope, scope_key, period, repeatable, unique_winner, reward_type, reward_amount, active, sort, created_at, updated_at)
 SELECT v.*, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000 FROM (VALUES
-  ('streak-7-row', 'streak_days', 7, 'player', NULL, 'none', 1, 0, 'streak_coin', 1, 1, 10),
-  ('streak-14-row', 'streak_days', 14, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 20),
-  ('streak-30-row', 'streak_days', 30, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 30),
-  ('streak-60-row', 'streak_days', 60, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 40),
-  ('streak-90-row', 'streak_days', 90, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 50)
+  ('streak-7-row', 'streak_days', 'streak_in_a_row', 1, 7, 'player', NULL, 'none', 1, 0, 'streak_coin', 1, 1, 10),
+  ('streak-14-row', 'streak_days', 'streak_in_a_row', 2, 14, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 20),
+  ('streak-30-row', 'streak_days', 'streak_in_a_row', 3, 30, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 30),
+  ('streak-60-row', 'streak_days', 'streak_in_a_row', 4, 60, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 40),
+  ('streak-90-row', 'streak_days', 'streak_in_a_row', 5, 90, 'player', NULL, 'none', 1, 0, NULL, NULL, 1, 50)
 ) AS v;
+
+-- 1.3.0 metrics (same as migrations/021_achievement_admin.sql): one number per player and metric; features only update these.
+CREATE TABLE IF NOT EXISTS player_metrics (
+  player_id   TEXT NOT NULL,
+  metric_key  TEXT NOT NULL,
+  value       INTEGER NOT NULL DEFAULT 0 CHECK (value >= 0),
+  run_key     TEXT NOT NULL DEFAULT '',
+  updated_at  INTEGER NOT NULL,
+  PRIMARY KEY (player_id, metric_key)
+);
+CREATE INDEX IF NOT EXISTS player_metrics_metric ON player_metrics (metric_key, value DESC);

@@ -538,5 +538,10 @@
   "god.lab.game.stirfry": "Stir-fry with Grandma",
   "god.lab.game.piano": "Piano",
   "god.lab.game.typing": "Typing",
-  "god.lab.game.typist": "Typist"
+  "god.lab.game.typist": "Typist",
+  "god.nav.achievements": "Achievements & rewards",
+  "god.navGroup.rewards": "Rewards",
+  "god.actionGroup.rewards": "Achievements & rewards",
+  "god.action.achievements:read": "View achievements, rewards and metric values",
+  "god.action.achievements:write": "Create, edit and switch achievements and rewards on or off"
 }
