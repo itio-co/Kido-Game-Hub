@@ -1,5 +1,5 @@
 // A first clear inside the GOD Lab (stir-fry with Grandma) must show the first-clear page above the Lab screen,
-// and its continue button must work (0.9.2: the page used to open on .phone, under the Lab layer, z-index 40 vs 199).
+// and its continue button must work (1.13.1: the page portals onto .phone at z-index 230, above LabDialog at 220).
 // The rhythm round runs on Playwright's fake clock so a bot can stir exactly on every beat. /api is mocked as GOD.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4492/ CHROME=/usr/bin/google-chrome-stable SHOTS=/tmp/first-clear-lab node tests/firstClearLab.e2e.mjs
@@ -95,9 +95,16 @@ await tickUntil(page.locator('[data-testid="first-clear-page"]'), 'first-clear p
   throw new Error(`${e.message}; phase=${await stage.getAttribute('data-phase')} after ${beats} beats`);
 });
 assert.equal(await stage.getAttribute('data-phase'), 'reveal', 'the win is a real clear (recipe card shown)');
-// The page lives inside the lab layer of the practice list and is the top element at its centre (so a user can see and press it).
-const inLab = await page.evaluate(() => !!document.querySelector('[data-testid="first-clear-page"]')?.closest('[data-testid="practice-lab-host"][data-overlay-host]'));
-assert.ok(inLab, 'first-clear page is inside the lab overlay host');
+// The page portals onto `.phone` at z-index 230 (above LabDialog at 220) so it is visible and tappable.
+const host = await page.evaluate(() => {
+  const el = document.querySelector('[data-testid="first-clear-page"]');
+  return {
+    parentIsPhone: !!el?.parentElement?.classList.contains('phone'),
+    inLab: !!el?.closest('[data-testid="practice-lab-host"]'),
+  };
+});
+assert.ok(host.parentIsPhone, 'first-clear page is a direct child of .phone');
+assert.equal(host.inLab, false, 'first-clear page is not trapped inside the lab overlay host');
 const topHit = await page.evaluate(() => {
   const page = document.querySelector('[data-testid="first-clear-page"]');
   const b = page.querySelector('[data-testid="first-clear-continue"]').getBoundingClientRect();
