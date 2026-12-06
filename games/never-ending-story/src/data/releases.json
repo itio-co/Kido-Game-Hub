@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.10.1",
+      "date": "2026-12-06",
+      "title": {
+        "en": "River Crossing stars follow the GDP round table",
+        "th": "ข้ามแม่น้ำให้ดาวตามจำนวนรอบในตาราง GDP"
+      },
+      "body": {
+        "en": "In the River Crossing lab, stars now follow the GDP-0003 rev 7 table: 3 stars for 3 rounds or fewer, 2 stars for 4 rounds, and 1 star for 5 or more. There is still no failing, and using a hint no longer caps the run at 1 star. Level 1 still has 4 items, early levels still cap the boat by item count, and later levels still add a weight cap.",
+        "th": "ในแล็บข้ามแม่น้ำ ดาวคิดตามตาราง GDP-0003 ฉบับที่ 7: ใช้ 3 รอบหรือน้อยกว่าได้ 3 ดาว, 4 รอบได้ 2 ดาว, 5 รอบขึ้นไปได้ 1 ดาว ยังไม่มีแพ้ และใช้คำใบ้แล้วไม่ถูกจำกัดที่ 1 ดาว ด่านแรกยังมีของ 4 ชิ้น ด่านต้นจำกัดเรือด้วยจำนวนชิ้น ด่านหลังเพิ่มขีดจำกัดน้ำหนักเหมือนเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.10.1"
+    },
+    {
       "version": "0.9.3",
       "date": "2026-12-06",
       "title": {

@@ -1,4 +1,4 @@
-// river-crossing (GDP-0003 rev 6 lab): levels, load/unload, overload, trips, stricter stars (3 at best with no hint, 2 if slower, 1 only when a hint is used), hints, result, first clear.
+// river-crossing (GDP-0003 rev 7 lab): levels, load/unload, overload, trips, stars by rounds (≤3 → 3, 4 → 2, ≥5 → 1; hints do not cap), hints, result, first clear.
 import {
   GAME_ID, cargoWeight, countTrips, cross, crossingResult, hintFor, initState, itemWeight, levelErrors, load, minTrips, overload, solved, starsFor, themeErrors, thresholds, unload,
   type Level, type RiverTheme, type State,
@@ -39,10 +39,10 @@ function playByHints(l: Level): State {
   return s;
 }
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.1 (short how-to)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.2.0 (GDP star table)', () => {
   ok(mod.id === 'river-crossing' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0003', 'tags');
-  ok(mod.version === '0.1.1', 'version');
+  ok(mod.version === '0.2.0', 'version');
   ok(!!godTh['god.lab.game.river-crossing'], 'lab menu label');
 });
 
@@ -67,13 +67,12 @@ test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; 
   ok(!!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');
 });
 
-test('validators: bridge mode not built yet, bad capacity, unknown item, too easy, bad stars', () => {
+test('validators: bridge mode not built yet, bad capacity, unknown item, too easy', () => {
   const items = lab.items;
   ok(levelErrors('x', { ...L1, mode: 'bridge' as never }, items).some((m) => m.includes('mode')), 'bridge is a later mode');
   ok(levelErrors('x', { ...L1, capacity: 0 }, items).length > 0, 'capacity');
   ok(levelErrors('x', { ...L1, items: ['basket', 'ufo'] }, items).length > 0, 'unknown item');
   ok(levelErrors('x', { ...L1, capacity: 4 }, items).length > 0, 'one trip carries all');
-  ok(levelErrors('x', { ...L1, stars: { three: 2 } }, items).length > 0, 'three below par');
   ok(themeErrors('x', { ...lab, hints: 'yes' as never, reveal: { kind: 'number', value: 1.5 } }, LEVELS).length >= 2, 'hints / reveal');
 });
 
@@ -93,20 +92,24 @@ test('load, unload, overload: the boat will not leave over capacity and no trip 
   ok(s.side === 'near' && s.trips === 2, 'empty boat may cross back');
 });
 
-test('trips and stars: no hint at best = 3; no hint slower = 2; any hint = 1 (never 0); same on every lab level', () => {
-  ok(thresholds(L1).three === 3, JSON.stringify(thresholds(L1)));
-  ok(starsFor(3, L1) === 3 && starsFor(5, L1) === 2 && starsFor(7, L1) === 2 && starsFor(99, L1) === 2, 'no hint');
-  ok(starsFor(3, L1, 1) === 1 && starsFor(3, L1, 5) === 1 && starsFor(99, L1, 1) === 1, 'any hint is 1');
-  ok(starsFor(0, L1) === 3 && starsFor(2, L1) === 3, 'trips at or under best still 3 (no hint)');
-  ok(starsFor(4, { ...L1, stars: { three: 5 } }) === 3, 'a pack can raise the 3-star trip count');
-  // carry one at a time: 1 over, back, 1, back, 1, back, 1 = 7 trips, no hint -> 2 stars, still cleared
+test('trips and stars: GDP-0003 rev 7 table (≤3 → 3, 4 → 2, ≥5 → 1); hints do not cap stars; never 0', () => {
+  ok(thresholds(L1).three === 3 && thresholds(L1).two === 4, JSON.stringify(thresholds(L1)));
+  ok(thresholds().three === 3 && thresholds(LEVELS.l5).two === 4, 'same table on every level');
+  ok(starsFor(0) === 3 && starsFor(1, L1) === 3 && starsFor(2) === 3 && starsFor(3, L1, 0) === 3, '≤3 is 3 stars');
+  ok(starsFor(4, L1) === 2 && starsFor(4, L1, 9) === 2, '4 rounds is 2 stars, even with hints');
+  ok(starsFor(5, L1) === 1 && starsFor(7) === 1 && starsFor(99, L1, 0) === 1, '≥5 is 1 star');
+  ok(starsFor(3, L1, 1) === 3 && starsFor(3, L1, 5) === 3, 'hints on a 3-round clear still 3 stars');
+  ok(starsFor(5, L1, 1) === 1, 'hints on a 5-round clear still 1 star');
+  // carry one at a time: 1 over, back, 1, back, 1, back, 1 = 7 trips → 1 star, still cleared
   let s = initState(L1);
   for (const it of L1.items) { s = go(load(s, it), L1); if (!solved(s, L1)) s = go(s, L1); }
-  ok(solved(s, L1) && s.trips === 7 && starsFor(s.trips, L1) === 2 && starsFor(s.trips, L1, 1) === 1, `slow clear ${s.trips}`);
+  ok(solved(s, L1) && s.trips === 7 && starsFor(s.trips, L1) === 1 && starsFor(s.trips, L1, 1) === 1, `slow clear ${s.trips}`);
   for (const id of lab.levels) {
     const l = LEVELS[id];
     const par = minTrips(l);
-    ok(starsFor(par, l) === 3 && starsFor(par + 2, l) === 2 && starsFor(par, l, 1) === 1, `${id} par ${par}`);
+    const expect = starsFor(par);
+    ok(starsFor(par, l, 1) === expect, `${id} par ${par} with hints stays ${expect}`);
+    ok(par < 4 ? expect === 3 : par === 4 ? expect === 2 : expect === 1, `${id} par ${par} → ${expect}`);
   }
   for (const n of [1, 2, 3, 4, 5, 8]) for (const c of [1, 2, 3]) ok(countTrips(n, c) === 2 * Math.ceil(n / c) - 1, `countTrips ${n}/${c}`);
 });
@@ -126,12 +129,16 @@ test('hints: following them clears every lab level in the fewest trips', () => {
   ok(hintFor(playByHints(L1), L1) === null, 'cleared: no hint');
 });
 
-test('result: won only when everything is across; a hinted best-trip clear is 1 star; reveal from the theme', () => {
+test('result: won only when everything is across; a hinted best-trip clear is still 3 stars; reveal from the theme', () => {
   const done = playByHints(L1);
   const r = crossingResult('lab', lab, { level: 'l1', def: L1, state: done, hints: 5, ms: 1234.4 });
-  ok(r.won && r.stars === 1 && r.trips === 3 && r.par === 3 && r.hints === 5 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
+  ok(r.won && r.stars === 3 && r.trips === 3 && r.par === 3 && r.hints === 5 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
   const clean = crossingResult('lab', lab, { level: 'l1', def: L1, state: done, hints: 0, ms: 10 });
   ok(clean.stars === 3, 'no hint at best is 3');
+  const four = crossingResult('lab', lab, { level: 'l1', def: L1, state: { ...done, trips: 4 }, hints: 2, ms: 10 });
+  ok(four.stars === 2 && four.hints === 2, '4 trips is 2 stars even with hints');
+  const slow = crossingResult('lab', lab, { level: 'l1', def: L1, state: { ...done, trips: 5 }, hints: 0, ms: 10 });
+  ok(slow.stars === 1, '5 trips is 1 star with no hint');
   const event: RiverTheme = { ...lab, levels: ['l1'], reveal: { kind: 'number', value: 3 } };
   ok(crossingResult('case', event, { level: 'l1', def: L1, state: done, hints: 0, ms: 1 }).reveal?.kind === 'number', 'fixed reveal');
   ok(!crossingResult('case', event, { level: 'l1', def: L1, state: initState(L1), hints: 0, ms: 1 }).won, 'not across: not won');
