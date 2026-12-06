@@ -45,7 +45,7 @@
 - subject ชนิดใหม่ `group` (รหัสกลุ่ม `<โดเมน>:<ระดับ>` เช่น `event:read`) ตัวแก้นโยบายรับช่อง «กลุ่มสิทธิ์» และเงื่อนไข `resource.kind` `resource.id` `resource.tag` resource ของ GDP คือ `{kind, id, tags}`
 - action ใหม่: `gdp:edit` `gdp:status` `gdp:moderate` `gdp:secret_read` `release:run` (`gdp:write` ยังเป็นนามแฝงของ edit+status+moderate เพื่อบัญชีระบบ `never_gdp`) ไม่ให้ `release:run` กับ God โดยปริยาย
 - 4 โดเมน × 3 ระดับ: game/event/feature/infra × read/write/admin X GOD = `<โดเมน>:admin` แบบไม่จำกัด GOD of X = `<โดเมน>:write` ที่จำกัดด้วยแท็ก (`tag:<x>`) หรือ GDP เดียว (`gdp:<รหัส>`) ระดับเขียน/แอดมินต้องเชื่อมบัญชี GitHub ถ้ายังไม่เชื่อมจะลดเป็นสิทธิ์อ่านของโดเมนและขอบเขตเดิม และสถานะ `pending-link`
-- **infra เป็น a_god เท่านั้น** กฎตายตัวอยู่ต้น `evaluate()`: resource ประเภท infra อนุญาตเฉพาะ token ของ a_god (ไม่ใช่บัญชีระบบ) super_god รหัสผ่าน และ X GOD ไม่ได้ ไม่มีสิทธิ์ infra โดยปริยายของบทบาทใด และไม่มี seed ของ infra
+- **infra ไม่ใช่ GDP**: `itio-co/nes-infra` เป็น repo infra ส่วนตัว ไม่มี GDP ประเภท infra และไม่มีกฎ infra ใน `evaluate()` กลุ่ม `infra:*` มีไว้ให้สิทธิ์ทีม GitHub ของ nes-infra ผ่าน team sync เท่านั้น ถือและให้ได้เฉพาะ a_god ไม่มี seed ของ infra
 - นโยบาย seed `pol_seed_god_gdp` จำกัดที่ประเภท game และ feature (ไม่รวม event) และ `pol_seed_group_<โดเมน>_<ระดับ>` อีก 9 ตัว (Worker เพิ่มให้ตอนคำขอแรก)
 
 ## 5. ขอบเขตที่ไม่ทำ
@@ -57,4 +57,4 @@
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |
-| 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กฎ infra เฉพาะ a_god (`nes-pbac`) |
+| 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กลุ่ม infra เฉพาะ a_god (สิทธิ์ทีม GitHub ของ nes-infra ไม่ใช่ GDP) (`nes-pbac`) |

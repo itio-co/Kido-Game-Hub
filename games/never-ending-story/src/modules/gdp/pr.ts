@@ -1,6 +1,6 @@
 /**
  * GDP pull-request discussion (gdp 1.2.0). One GDP = one PR in the repo of its kind (game: itio-co/nes-gdp-game, event: nes-gdp-event,
- * feature: nes-gdp-feature, infra: nes-infra); the id number IS the PR number, and the PR conversation is the discussion.
+ * feature: nes-gdp-feature); the id number IS the PR number, and the PR conversation is the discussion.
  * Pure helpers (matching, mapping) plus a small fetcher with the Cloudflare Cache API in front of GitHub.
  * Only the game repo is public. The private repos need a read-only token (Worker secret GDP_GITHUB_TOKEN, by name only); without
  * one they answer "unavailable". GitHub errors never fail the page: the caller gets status "unavailable".

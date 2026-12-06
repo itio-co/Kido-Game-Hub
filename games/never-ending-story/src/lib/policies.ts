@@ -324,8 +324,6 @@ export function evaluate(
   resource: PolicyResource = null,
   nowMs: number = Date.now(),
 ): boolean {
-  // nes-pbac: infra GDPs belong to a_god alone. No policy, service account, super_god or password session reaches them.
-  if (resource?.kind === 'infra') return principal.role === 'a_god' && principal.via === 'token' && !principal.serviceName;
   if (isSuperGodPrincipal(principal)) return true;
   if (action === 'rbac:manage') return false;
   let allow = false;

@@ -53,13 +53,13 @@ function mockStore(state) {
     if (path === 'gdp' && r.method() === 'GET') {
       const eventRead = p !== 'plain';
       const rows = ALL(p === 'xgod').filter((g) => eventRead || g.kind !== 'event');
-      const kinds = { game: 0, event: 0, feature: 0, infra: 0 };
+      const kinds = { game: 0, event: 0, feature: 0 };
       for (const g of rows) kinds[g.kind]++;
       const k = url.searchParams.get('kind');
       return json(route, {
         ok: true, gdps: rows.filter((g) => !k || g.kind === k), kinds, total: rows.length,
         counts: { proposed: rows.filter((g) => g.status === 'proposed').length, accepted: rows.filter((g) => g.status === 'accepted').length, rejected: 0, implemented: 0, superseded: 0 },
-        access: { game: kindAcc(true, true), event: kindAcc(eventRead, p === 'xgod'), feature: kindAcc(true, false), infra: kindAcc(false, false) },
+        access: { game: kindAcc(true, true), event: kindAcc(eventRead, p === 'xgod'), feature: kindAcc(true, false) },
       });
     }
     if (path === 'gdp/pr-links') return json(route, { ok: true, links: {} });

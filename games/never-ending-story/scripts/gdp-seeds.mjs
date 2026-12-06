@@ -1,10 +1,10 @@
 // Build src/modules/gdp/seeds.generated.ts from the GDP repos' markdown (frontmatter + Thai body).
-// Repos (nes-pbac): itio-co/nes-gdp-game (public, GAME-NNNN), nes-gdp-event (private, EVENT-), nes-gdp-feature (private, FEATURE-),
-// itio-co/nes-infra (private, INFRA-). Sources live in gitignored shallow clones (see scripts/gdp-sync.sh), not in this repo.
+// Repos (nes-pbac): itio-co/nes-gdp-game (public, GAME-NNNN), nes-gdp-event (private, EVENT-), nes-gdp-feature (private, FEATURE-).
+// itio-co/nes-infra is not a GDP repo. Sources live in gitignored shallow clones (see scripts/gdp-sync.sh), not in this repo.
 // Layout: gdp/<PREFIX>-NNNN-slug/<PREFIX>-NNNN-slug.md (companions beside it are ignored) or a flat <PREFIX>-NNNN-*.md.
 // Scans <dir>/gdp/ when that folder exists, otherwise <dir> itself. Skips .gitkeep and README.md.
 // The Worker bundles the generated file; D1 stays the source of truth (seeds never overwrite an edited row).
-// The COMMITTED seeds file holds GAME GDPs only: event, feature and infra proposals can hold secrets, so they are never rendered into
+// The COMMITTED seeds file holds GAME GDPs only: event and feature proposals can hold secrets, so they are never rendered into
 // TypeScript. Use --sql to write an idempotent D1 upsert file (gitignored, mode 600) and apply it at deploy time.
 // Usage: node scripts/gdp-seeds.mjs [--check] [--allow-empty] [--dir <path>] [--out <path>] [--sql <file>]
 //   --dir / GDP_DIR  clone root or the gdp/ folder (default: <game>/.gdp-src/game)
@@ -18,18 +18,18 @@ import legacyMap from '../src/modules/gdp/legacyIds.json' with { type: 'json' };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_DIR = path.join(ROOT, '.gdp-src', 'game');
-export const ID_RE = /^(GAME|EVENT|FEATURE|INFRA)-\d{4}$/;
+export const ID_RE = /^(GAME|EVENT|FEATURE)-\d{4}$/;
 export const LEGACY_ID_RE = /^GDP-\d{4}$/;
 export const DEFAULT_OUT = path.join(ROOT, 'src/modules/gdp/seeds.generated.ts');
 const STATUSES = ['proposed', 'accepted', 'rejected', 'implemented', 'superseded'];
 const TYPES = ['minigame', 'event', 'episode', 'mode', 'system'];
 const LIST_KEYS = new Set(['modules', 'gdd_modules', 'source_wish_ids']);
-const PROPOSAL_FILE = /^(?:GAME|EVENT|FEATURE|INFRA)-\d{4}-.+\.md$/;
-const PROPOSAL_FOLDER = /^(?:GAME|EVENT|FEATURE|INFRA)-\d{4}-.+$/;
+const PROPOSAL_FILE = /^(?:GAME|EVENT|FEATURE)-\d{4}-.+\.md$/;
+const PROPOSAL_FOLDER = /^(?:GAME|EVENT|FEATURE)-\d{4}-.+$/;
 const SKIP_NAMES = new Set(['.gitkeep', 'README.md', '.git']);
 
 function idFromName(name) {
-  const m = /^((?:GAME|EVENT|FEATURE|INFRA)-\d{4})-/.exec(name);
+  const m = /^((?:GAME|EVENT|FEATURE)-\d{4})-/.exec(name);
   return m ? m[1] : null;
 }
 
@@ -100,7 +100,7 @@ export function parseFrontmatter(text) {
 export function seedOf(file, text) {
   const { meta, body } = parseFrontmatter(text);
   const fail = (msg) => { throw new Error(`${path.basename(file)}: ${msg}`); };
-  if (!ID_RE.test(meta.id ?? '')) fail('id must be GAME-/EVENT-/FEATURE-/INFRA-NNNN');
+  if (!ID_RE.test(meta.id ?? '')) fail('id must be GAME-/EVENT-/FEATURE-NNNN');
   if (meta.legacy_id && !LEGACY_ID_RE.test(meta.legacy_id)) fail('legacy_id must be GDP-NNNN');
   const mapped = Object.entries(legacyMap).find(([, n]) => n === meta.id)?.[0];
   if (mapped && meta.legacy_id && meta.legacy_id !== mapped) fail(`legacy_id must be ${mapped} for ${meta.id}`);
@@ -147,7 +147,7 @@ export function loadSeeds(dir = DEFAULT_DIR) {
 
 export const kindOfId = (id) => id.split('-')[0].toLowerCase();
 
-/** The committed file holds GAME GDPs only. Anything else (event/feature/infra) can hold secrets and must go through --sql. */
+/** The committed file holds GAME GDPs only. Anything else (event/feature) can hold secrets and must go through --sql. */
 export function assertGameOnly(seeds) {
   const bad = seeds.filter((s) => !s.id.startsWith('GAME-')).map((s) => s.id);
   if (bad.length) throw new Error(`non-GAME GDPs (${bad.join(', ')}) must never be written to the committed seeds.generated.ts; use --sql for private kinds`);

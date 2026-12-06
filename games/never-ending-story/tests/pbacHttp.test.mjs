@@ -85,41 +85,22 @@ assert.equal((await post('/gdp', 'super_god', { kind: 'nope', title: 'x' })).bod
 assert.equal(sqlite.prepare("SELECT kind FROM gdp_proposals WHERE id='EVENT-0001'").get().kind, 'event');
 
 assert.equal((await call('/me', 'a_god')).body.role, 'a_god');
-// ---- INFRA: only an a_god token creates, reads or edits it
-for (const who of ['super_god', 'cookie', 'god']) assert.equal((await post('/gdp', who, { id: 'INFRA-0001', title: 'infra' })).status, 403, `${who} cannot create infra`);
-r = await post('/gdp', 'a_god', { id: 'INFRA-0001', title: 'Infra one', body: 'cluster notes' });
-assert.equal(r.status, 201, JSON.stringify(r.body));
-assert.equal(r.body.gdp.kind, 'infra');
-for (const who of ['super_god', 'cookie', 'god', 'infraGod']) {
-  assert.equal((await call('/gdp/INFRA-0001', who)).status, 404, `${who}: infra detail is a 404`);
-  assert.equal((await post('/gdp/INFRA-0001', who, { title: 'x' }, 'PUT')).status, 404, `${who}: infra edit is a 404`);
-  assert.equal((await post('/gdp/INFRA-0001/status', who, { status: 'accepted' })).status, 404);
-  assert.equal((await call('/gdp/INFRA-0001/comments', who)).status, 404);
-  assert.equal((await post('/gdp/INFRA-0001/comments', who, { body: 'x' })).status, 404);
-  assert.ok(!(await call('/gdp', who)).body.gdps.some((g) => g.kind === 'infra'), `${who}: infra is not in the list`);
+// ---- nes-infra is not a GDP repo: INFRA- ids and the infra kind are rejected for everyone, a_god included
+for (const who of ['a_god', 'super_god', 'cookie']) {
+  assert.equal((await post('/gdp', who, { id: 'INFRA-0001', title: 'infra' })).status, 400, `${who}: INFRA- is not a GDP id`);
+  assert.equal((await post('/gdp', who, { kind: 'infra', title: 'infra' })).body.error, 'bad-kind', `${who}: infra is not a GDP kind`);
 }
-assert.equal((await call('/gdp/INFRA-0001', 'a_god')).status, 200);
-assert.ok((await call('/gdp', 'a_god')).body.gdps.some((g) => g.id === 'INFRA-0001'), 'a_god lists infra');
-assert.equal((await post('/gdp/INFRA-0001/comments', 'a_god', { body: 'ack' })).status, 201);
-assert.equal((await post('/gdp/INFRA-0001/status', 'a_god', { status: 'accepted' })).status, 200);
-// a stray infra grant row (inserted behind the API) opens nothing for a non-a_god
-sqlite.prepare("INSERT INTO player_groups (player_id, group_id, scope, granted_by, granted_at) VALUES (?,?,?,?,?)").run(IDS.infraGod, 'infra:admin', '', 'test', 1);
-sqlite.prepare("INSERT INTO player_groups (player_id, group_id, scope, granted_by, granted_at) VALUES (?,?,?,?,?)").run(IDS.super_god, 'infra:admin', '', 'test', 1);
-link('infraGod', 9001, 'infra-god'); link('super_god', 9002, 'super-god');
-tick();
-assert.equal((await call('/gdp/INFRA-0001', 'infraGod')).status, 404, 'a stray infra:admin row of a god is ignored');
-assert.equal((await call('/gdp/INFRA-0001', 'super_god')).status, 404, 'so is the one of a super_god');
-sqlite.prepare("DELETE FROM player_groups WHERE group_id='infra:admin'").run();
+assert.equal((await call('/gdp?kind=infra', 'a_god')).status, 400, 'infra is not a list filter');
+assert.ok(!('infra' in (await call('/gdp', 'a_god')).body.access), 'no infra access row');
 
-// ---- a plain god: game + feature yes, event and infra never
+// ---- a plain god: game + feature yes, event never
 tick();
 r = await call('/gdp', 'god');
 assert.equal(r.status, 200);
 assert.deepEqual(r.body.gdps.map((g) => g.kind).filter((k, i, a) => a.indexOf(k) === i).sort(), ['feature', 'game']);
-assert.ok(!r.body.gdps.some((g) => g.kind === 'event' || g.kind === 'infra'), 'no event or infra row for a plain god');
+assert.ok(!r.body.gdps.some((g) => g.kind === 'event'), 'no event row for a plain god');
 assert.equal(r.body.kinds.event, 0, 'counts only cover rows the caller can see');
 assert.equal(r.body.access.event.read, false); assert.equal(r.body.access.game.read, true); assert.equal(r.body.access.game.edit, false);
-assert.equal(r.body.access.infra.read, false);
 assert.ok(r.body.gdps.every((g) => g.access.edit === false && g.access.status === false && g.access.secret === false), 'rows carry per-row access flags');
 assert.equal((await call('/gdp?kind=event', 'god')).body.gdps.length, 0);
 assert.equal((await call('/gdp?kind=bogus', 'god')).status, 400);
@@ -155,7 +136,7 @@ assert.ok(r.body.gdp.body.includes('[secret redacted]') && !r.body.gdp.body.incl
 assert.ok(r.body.gdp.body.includes('Public intro') && r.body.gdp.body.includes('Public outro'));
 assert.equal((await call('/gdp/GDP-0001', 'eventMember')).body.gdp.id, 'EVENT-0001', 'legacy id works for a member');
 r = await call('/gdp', 'eventMember');
-assert.ok(r.body.gdps.some((g) => g.id === 'EVENT-0001') && !r.body.gdps.some((g) => g.kind === 'infra'));
+assert.ok(r.body.gdps.some((g) => g.id === 'EVENT-0001'));
 assert.equal(r.body.access.event.read, true); assert.equal(r.body.access.event.edit, false);
 assert.equal((await post('/gdp/EVENT-0001', 'eventMember', { title: 'x' }, 'PUT')).status, 403, 'read-only member: 403 (readable, not editable)');
 assert.equal((await post('/gdp/EVENT-0001/comments', 'eventMember', { body: 'member note' })).status, 201);
@@ -448,7 +429,7 @@ assert.equal(r.status, 201, JSON.stringify(r.body));
 assert.deepEqual(r.body.policy.subjects, [{ type: 'group', id: 'event:read' }]);
 assert.equal((await post('/policies', 'super_god', { name: 'x', effect: 'allow', subjects: [{ type: 'group', id: 'nope:read' }], actions: ['gdp:read'] })).status, 400);
 
-// ---- the password session and super_god keep every non-infra GDP, secrets included
+// ---- the password session and super_god keep every GDP, secrets included
 for (const who of ['super_god', 'cookie']) {
   const g = await call('/gdp/EVENT-0001', who);
   assert.equal(g.status, 200); assert.ok(g.body.gdp.body.includes(SECRET));

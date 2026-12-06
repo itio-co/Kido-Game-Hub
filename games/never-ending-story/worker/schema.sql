@@ -767,11 +767,11 @@ BEGIN SELECT RAISE(ABORT, 'player_book_events is append-only (only player_id may
 
 -- 0.9.0 gdp module: Game Design Proposals. migrations/017_gdp.sql; the Worker also creates these (src/modules/gdp/store.ts).
 CREATE TABLE IF NOT EXISTS gdp_proposals (
-  id                   TEXT PRIMARY KEY,           -- GAME-0001 | EVENT-0001 | FEATURE-0001 | INFRA-0001 (prefix + PR number in that repo; nes-pbac)
+  id                   TEXT PRIMARY KEY,           -- GAME-0001 | EVENT-0001 | FEATURE-0001 (prefix + PR number in that repo; nes-pbac)
   title                TEXT NOT NULL,
   status               TEXT NOT NULL DEFAULT 'proposed', -- proposed | accepted | rejected | implemented | superseded
   type                 TEXT NOT NULL DEFAULT '',   -- minigame | event | episode | mode | system (optional)
-  kind                 TEXT NOT NULL DEFAULT 'game', -- game | event | feature | infra: from the id prefix, the PBAC resource kind
+  kind                 TEXT NOT NULL DEFAULT 'game', -- game | event | feature: from the id prefix, the PBAC resource kind
   legacy_id            TEXT,                       -- GDP-NNNN before the repo split, still accepted by every lookup
   superseded_by        TEXT,                       -- GDP id when status = superseded
   modules_json         TEXT NOT NULL DEFAULT '[]', -- related module ids

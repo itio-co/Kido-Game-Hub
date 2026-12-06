@@ -1,4 +1,4 @@
-// nes-pbac: the committed seeds bundle holds GAME GDPs only. Event, feature and infra GDPs are private: they are never rendered into
+// nes-pbac: the committed seeds bundle holds GAME GDPs only. Event and feature GDPs are private: they are never rendered into
 // TypeScript, never committed, and reach D1 through the gitignored SQL that gdp-sync.sh writes (or the API). Run by `npm test`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -30,7 +30,9 @@ try {
     mkdirSync(path.join(tmp, dir, 'gdp', `${id}-fixture`), { recursive: true });
     writeFileSync(path.join(tmp, dir, 'gdp', `${id}-fixture`, `${id}-fixture.md`), proposal(id, `${dir} fixture`));
   }
-  for (const dir of ['event', 'feature', 'infra']) {
+  // nes-infra is not a GDP repo: an INFRA- id is rejected in every mode
+  for (const args of [['--out', path.join(tmp, 'infra.ts')], ['--sql', path.join(tmp, 'infra.sql')]]) assert.notEqual(run(['--dir', path.join(tmp, 'infra'), ...args]).status, 0, `INFRA ids are refused (${args[0]})`);
+  for (const dir of ['event', 'feature']) {
     const out = path.join(tmp, `${dir}.ts`);
     const r = run(['--dir', path.join(tmp, dir), '--out', out]);
     assert.notEqual(r.status, 0, `${dir}: TypeScript output must be refused`);
@@ -62,7 +64,9 @@ const sh = (args) => spawnSync('bash', ['scripts/gdp-sync.sh', ...args], { encod
 assert.equal(sh(['--kinds', 'nope']).status, 2, 'unknown kind');
 assert.equal(sh(['--bogus']).status, 2, 'unknown flag');
 const script = readFileSync('scripts/gdp-sync.sh', 'utf8');
-for (const repo of ['itio-co/nes-gdp-game', 'itio-co/nes-gdp-event', 'itio-co/nes-gdp-feature', 'itio-co/nes-infra']) assert.ok(script.includes(repo), `${repo} is synced`);
+for (const repo of ['itio-co/nes-gdp-game', 'itio-co/nes-gdp-event', 'itio-co/nes-gdp-feature']) assert.ok(script.includes(repo), `${repo} is synced`);
+assert.ok(!/\[infra\]=|INFRA/.test(script), 'nes-infra is not a GDP repo and is never synced');
+assert.equal(sh(['--kinds', 'infra']).status, 2, 'infra is not a GDP kind');
 assert.ok(script.includes('GDP_GITHUB_TOKEN') && !/GDP_GITHUB_TOKEN=['"][A-Za-z0-9_]{10,}/.test(script), 'the token is read from the environment by name');
 assert.ok(!/echo[^\n]*\$TOKEN|printf[^\n]*\$TOKEN[^\n]*>&?2?\s*$/m.test(script.replace(/basic="\$\(printf[^\n]*\)"/, '')), 'the token is never echoed');
 assert.ok(readFileSync('../../.gitignore', 'utf8').includes('games/never-ending-story/.gdp-out'), 'private seed SQL is gitignored');

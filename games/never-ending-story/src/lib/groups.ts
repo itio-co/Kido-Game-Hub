@@ -1,10 +1,11 @@
 /**
- * Domain groups (nes-pbac). Four domains, one per GDP repo; three levels, one per GitHub team permission:
+ * Domain groups (nes-pbac). Four domains, one per repo; three levels, one per GitHub team permission. game/event/feature are the
+ * GDP repos; infra is NOT a GDP repo (no INFRA GDPs): its groups exist only to give a_god accounts GitHub team access to nes-infra.
  *
  *   game    -> itio-co/nes-gdp-game    (public)
  *   event   -> itio-co/nes-gdp-event   (private, may hold secrets)
  *   feature -> itio-co/nes-gdp-feature (private)
- *   infra   -> itio-co/nes-infra       (private; ONLY a_god may hold or grant infra groups, nobody else gets any default access)
+ *   infra   -> itio-co/nes-infra       (private infra repo, not GDPs; ONLY a_god may hold or grant infra groups, team sync only)
  *
  *   <domain>:read   triage  gdp:read, gdp:comment
  *   <domain>:write  push    + gdp:edit, gdp:status         (scoped => "GOD of X", unscoped => domain writer)
@@ -55,7 +56,7 @@ export function groupActions(g: GroupId): string[] {
 }
 
 /** Scope of a grant: '' = the whole domain, `tag:<id>` (a module id or GDP type from the GDP's tags) or `gdp:<ID>`. Only write may be scoped. */
-export const SCOPE_RE = /^(?:tag:[a-z0-9][a-z0-9-]{0,39}|gdp:(?:GAME|EVENT|FEATURE|INFRA)-\d{4})$/;
+export const SCOPE_RE = /^(?:tag:[a-z0-9][a-z0-9-]{0,39}|gdp:(?:GAME|EVENT|FEATURE)-\d{4})$/;
 export function parseScope(raw: unknown, group: GroupId): { ok: true; scope: string } | { ok: false; error: string } {
   const s = raw == null ? '' : typeof raw === 'string' ? raw.trim() : null;
   if (s === null) return { ok: false, error: 'bad-scope' };

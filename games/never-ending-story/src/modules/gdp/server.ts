@@ -8,7 +8,7 @@
  *   gdp:comment      post a comment, delete your own
  *   gdp:secret_read  see the <!-- secret:start --> blocks of a body (else "[secret redacted]")
  * A GDP the caller may not read is a 404 (no existence leak); a readable one they may not change is a 403.
- * Super god and the admin password session pass automatically, except INFRA GDPs, which only an a_god token reaches (src/lib/policies.ts).
+ * Super god and the admin password session pass automatically.
  */
 import type { Principal } from '../../lib/roles';
 import type { PolicyResource } from '../../lib/policies';
@@ -19,7 +19,7 @@ import { addGdpComment, createGdp, createTarget, deleteGdpComment, gdpResource, 
 /** Synchronous RBAC check for one caller (policies and groups already loaded). resource null = "could they do this somewhere?". */
 export type GdpCheck = (action: string, resource?: PolicyResource) => boolean;
 
-/** GDP_GITHUB_TOKEN: read-only GitHub token (Worker secret, referenced by name only). Only the game repo is public; event/feature/infra PR discussions need it. */
+/** GDP_GITHUB_TOKEN: read-only GitHub token (Worker secret, referenced by name only). Only the game repo is public; event/feature PR discussions need it. */
 export interface GdpEnv { DB: GdpDb; GDP_GITHUB_TOKEN?: string }
 
 const prDeps = (env: GdpEnv) => ({

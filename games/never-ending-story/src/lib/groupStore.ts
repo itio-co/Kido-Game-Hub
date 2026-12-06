@@ -94,7 +94,7 @@ export async function ensureGroupTables(db: GroupDb, nowMs: number = Date.now())
 
 /**
  * The 9 seed policies (game, event, feature): one allow policy per group, limited to its domain's GDPs (resource.kind).
- * Infra has none: its GDPs are a_god only (hard rule in evaluate), so no policy can open them.
+ * Infra has none: nes-infra holds no GDPs; its groups only drive a_god GitHub team access (team sync).
  */
 export function groupSeedPolicies(nowMs: number): Policy[] {
   return GROUP_IDS.filter((g) => !A_GOD_ONLY_DOMAINS.includes(domainOf(g))).map((g) => ({

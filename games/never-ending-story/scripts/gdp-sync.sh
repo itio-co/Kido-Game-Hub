@@ -3,12 +3,12 @@
 #   game    https://github.com/itio-co/nes-gdp-game     public   -> src/modules/gdp/seeds.generated.ts (the ONLY committed seeds)
 #   event   https://github.com/itio-co/nes-gdp-event    private  -> .gdp-out/event-seeds.sql   (gitignored, mode 600)
 #   feature https://github.com/itio-co/nes-gdp-feature  private  -> .gdp-out/feature-seeds.sql
-#   infra   https://github.com/itio-co/nes-infra        private  -> .gdp-out/infra-seeds.sql   (a_god only in the app)
+# itio-co/nes-infra is NOT a GDP repo (private infra, a_god only via the infra GitHub teams), so it is never synced here.
 # Private seeds are never rendered into TypeScript or committed: apply the .sql at deploy time (D1), or let NEVER GDP post them to the API.
 #
-# Usage: scripts/gdp-sync.sh [--kinds game,event,feature,infra] [--ref <kind>=<ref>]... [--open-prs] [--strict]
+# Usage: scripts/gdp-sync.sh [--kinds game,event,feature] [--ref <kind>=<ref>]... [--open-prs] [--strict]
 #                            [--check] [--allow-empty] [--out <seeds.ts>]
-#   --kinds       default: game,event,feature,infra. Private kinds are skipped with a notice when the repo is missing, empty,
+#   --kinds       default: game,event,feature. Private kinds are skipped with a notice when the repo is missing, empty,
 #                 or no token can read it (use --strict to fail instead). GAME is always required unless excluded by --kinds.
 #   --ref         ref per kind (default main). A pull-request ref such as refs/pull/4/head is valid. Env GDP_<KIND>_REF also works.
 #   --open-prs    also take gdp/<PREFIX>-*/ folders from every open pull-request head (GDPs live on PR branches until merged);
@@ -21,13 +21,13 @@ set +x
 export GIT_TERMINAL_PROMPT=0
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KINDS="game,event,feature,infra"
+KINDS="game,event,feature"
 STRICT=0
 OPEN_PRS=0
 GAME_ARGS=()
 declare -A REFS=()
-declare -A REPOS=([game]=itio-co/nes-gdp-game [event]=itio-co/nes-gdp-event [feature]=itio-co/nes-gdp-feature [infra]=itio-co/nes-infra)
-declare -A PREFIX=([game]=GAME [event]=EVENT [feature]=FEATURE [infra]=INFRA)
+declare -A REPOS=([game]=itio-co/nes-gdp-game [event]=itio-co/nes-gdp-event [feature]=itio-co/nes-gdp-feature)
+declare -A PREFIX=([game]=GAME [event]=EVENT [feature]=FEATURE)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
