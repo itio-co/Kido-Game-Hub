@@ -2,7 +2,7 @@ import { appStorage } from '../../lib/deployment';
 /** Challenge mode: seeded puzzles, points + time scoring, share links, leaderboard adapter. */
 import { RULESET_SRC, seededPath, withChallenger } from '../minigame-core/framework';
 import { challengeScoring, CHALLENGE_VERSION, type ChallengeScoring } from './ruleset';
-import { currentRuleset, legacyRuleset } from '../../lib/rulesetCatalog';
+import { ALL_RULESETS, currentRuleset, legacyRuleset } from '../../lib/rulesetCatalog';
 
 export type ChallengeGame = 'cross' | 'jig' | 'slide';
 export type Difficulty = 'easy' | 'medium' | 'hard';
@@ -163,10 +163,16 @@ export class LocalLeaderboard implements LeaderboardAdapter {
     appStorage.setItem(LB_KEY, JSON.stringify(all.slice(-300)));
   }
   async top(game: ChallengeGame, difficulty: Difficulty, limit = 10, ruleset = currentRuleset(game)): Promise<LeaderEntry[]> {
-    return readAll()
-      .filter((e) => e.game === game && e.difficulty === difficulty && (e.ruleset || legacyRuleset(game)) === ruleset)
-      .sort((a, b) => b.score - a.score || a.time - b.time)
-      .slice(0, limit);
+    const across = ruleset === ALL_RULESETS;
+    const list = readAll().filter((e) => e.game === game && e.difficulty === difficulty && (across || (e.ruleset || legacyRuleset(game)) === ruleset));
+    if (!across) return list.sort((a, b) => b.score - a.score || a.time - b.time).slice(0, limit);
+    const best = new Map<string, LeaderEntry>();
+    for (const e of list) {
+      const key = e.source === 'me' ? 'me' : `challenger:${e.nick}`;
+      const prev = best.get(key);
+      if (!prev || e.score > prev.score || (e.score === prev.score && e.time < prev.time)) best.set(key, e);
+    }
+    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
   }
 }
 

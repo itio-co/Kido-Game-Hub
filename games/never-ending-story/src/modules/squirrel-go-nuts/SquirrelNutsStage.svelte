@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import {
     GAME_ID, adjacent, cellCount, colOf, dragTo, hintFor, kindOf, nutsResult, parse, rowOf, shortfall, stepInto, tally, tipOf, undo,
     type Hint, type NutsResult, type Plan,
@@ -302,6 +302,7 @@
         <p class="sq-meta" data-testid="sq-result">{t('squirrelNuts.resultLine', { stars: result.stars, steps: result.steps, max: result.stepsMax })}{#if result.bonusTotal}{' · '}{t('squirrelNuts.result.bonus', { n: result.bonus, total: result.bonusTotal })}{/if}</p>
         <div class="sq-row">
           <button type="button" class="sq-ghost" data-testid="sq-retry" onclick={() => afterWin(start)}>{t('squirrelNuts.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('squirrelNuts.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="sq-primary" data-testid="sq-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('squirrelNuts.next') : t('squirrelNuts.again')}</button>
         </div>
         <button type="button" class="sq-ghost" data-testid="sq-close" onclick={() => afterWin(onExit)}>{t('squirrelNuts.close')}</button>

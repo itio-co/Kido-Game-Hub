@@ -5,13 +5,17 @@
  * Player API: GET /invite/me (their personal code + counts). God API: inviteGodApi (requests, codes, flag).
  * Registration hook: registerGate + applyReferrer, called by POST /players/register.
  *
- * Flag `feature:referral-waiting-list` (default ON): a new player id cannot register until a God approves
- * its waiting-list request. When OFF, anyone may join and an invite code only records the referrer.
+ * Flag `feature:referral-waiting-list` (default ON): only a `beta_player` (or a God role) may play.
+ * An account created through an invite or a challenge (share) link gets `beta_player` automatically.
+ * Anyone else must log in (LINE); a login with no invite is created as `player` and waits for a God
+ * to grant `beta_player`. When OFF, anyone may join (and is granted `beta_player` so a later turn-on
+ * does not lock them out).
  * Resolution: D1 `god_meta['feature:referral-waiting-list']` wins; else legacy `god_meta.invite_mode`
  * (`beta` = on, `public` = off); else the Worker var INVITE_MODE with the same meaning; unset means ON.
  * Existing players are never touched by the gate. No `players` row exists for a waiting invitee.
  * Tokens, tickets and IPs are only ever stored as SHA-256 hashes.
  */
+import { hasBetaAccess, parseAGodIds, resolveRole } from '../../lib/roles';
 import {
   THROTTLE, WAITING_LIST_FLAG, codeProblem, formatCode, isRequestStatus, newInviteCode, normalizeCode, parseMode, parseWaitingList,
   type CodeKind, type CodeProblem, type RequestStatus,
@@ -24,7 +28,7 @@ type Stmt = {
   run(): Promise<{ meta?: { changes?: number } }>;
 };
 export type InviteDb = { prepare(q: string): Stmt };
-export type InviteEnv = { DB: InviteDb; INVITE_MODE?: string };
+export type InviteEnv = { DB: InviteDb; INVITE_MODE?: string; NES_A_GOD_IDS?: string };
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -76,6 +80,7 @@ const TABLES_SQL = [
 const PLAYER_COLUMNS_SQL = [
   'ALTER TABLE players ADD COLUMN referred_by_player_id TEXT',
   'ALTER TABLE players ADD COLUMN referred_by_invite_code TEXT',
+  'ALTER TABLE players ADD COLUMN referred_by_share_code TEXT',
   'ALTER TABLE players ADD COLUMN referred_at INTEGER',
 ];
 const ensured = new WeakSet<object>();
@@ -122,6 +127,42 @@ export async function waitingListFlag(env: InviteEnv): Promise<WaitingListFlag> 
 export async function inviteMode(env: InviteEnv): Promise<{ mode: 'beta' | 'public'; source: FlagSource }> {
   const f = await waitingListFlag(env);
   return { mode: f.waitingList ? 'beta' : 'public', source: f.source };
+}
+
+
+export const BETA_HEAL_META = 'seed_beta_player_v1';
+
+/** One-shot: every already-registered plain player becomes beta_player. God roles are left alone. */
+export async function healBetaPlayers(db: InviteDb, now: number): Promise<number> {
+  await ensureInviteTables(db);
+  const done = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(BETA_HEAL_META).first<{ value: string }>();
+  if (done) return 0;
+  const r = await db.prepare(
+    "UPDATE players SET role='beta_player', role_updated_at=?, role_updated_by='heal:beta_player' WHERE role='player' AND token_hash IS NOT NULL",
+  ).bind(now).run();
+  await db.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
+    .bind(BETA_HEAL_META, '1', now).run();
+  return Number(r.meta?.changes ?? 0);
+}
+
+/** Grant beta_player without touching a God role. */
+export async function grantBetaPlayer(db: InviteDb, playerId: string, now: number, by: string): Promise<void> {
+  await db.prepare("UPDATE players SET role='beta_player', role_updated_at=?, role_updated_by=? WHERE playerId=? AND role='player'")
+    .bind(now, by, playerId).run();
+}
+
+/** Put a logged-in player (LINE, no invite) on the waiting list so a God can grant beta_player. */
+export async function openWaitingRequest(env: InviteEnv, playerId: string, nickname: string, now: number): Promise<{ ticket: string; requestId: string }> {
+  await ensureInviteTables(env.DB);
+  const existing = await env.DB.prepare('SELECT id, ticket_hash FROM invite_requests WHERE player_id=?').bind(playerId).first<{ id: string; ticket_hash: string }>();
+  if (existing) return { ticket: '', requestId: existing.id };
+  const ticket = newSecret();
+  const id = newId();
+  await env.DB.prepare(
+    `INSERT INTO invite_requests (id, player_id, nickname, code, referrer_player_id, status, ticket_hash, ip_hash, created_at, decided_at, decided_by, decision_note)
+     VALUES (?,?,?,?,'',?,?,NULL,?,NULL,NULL,'')`,
+  ).bind(id, playerId, nickname, 'LINE', 'pending', await sha256Hex(ticket), now).run();
+  return { ticket, requestId: id };
 }
 
 // ---------------------------------------------------------------------------
@@ -176,10 +217,11 @@ export async function personalCode(db: InviteDb, playerId: string, now: number):
 // registration hook
 // ---------------------------------------------------------------------------
 
-export type Referrer = { playerId: string | null; code: string; requestId?: string };
+export type Referrer = { playerId: string | null; code: string; requestId?: string; via?: 'invite' | 'challenge' | 'approved' };
+export type ChallengeRef = { code: string; ownerPlayerId: string };
 export type GateResult =
-  | { allow: true; referrer: Referrer | null }
-  | { allow: false; error: 'invite-required' | 'waiting' | 'rejected'; status: RequestStatus | 'none' };
+  | { allow: true; referrer: Referrer | null; grantBeta: true }
+  | { allow: false; error: 'login-required' | 'invite-required' | 'waiting' | 'rejected'; status: RequestStatus | 'none' };
 
 type RequestRow = {
   id: string; player_id: string; nickname: string; code: string; referrer_player_id: string | null; status: RequestStatus;
@@ -187,30 +229,48 @@ type RequestRow = {
 };
 
 /** Decide whether a NEW player id may register. Never called for ids that already have a token. */
-export async function registerGate(env: InviteEnv, b: { playerId: string; invite?: unknown; ticket?: unknown }, now: number): Promise<GateResult> {
+/** Decide whether a NEW player id may register. Never called for ids that already have a token. */
+export async function registerGate(env: InviteEnv, b: { playerId: string; invite?: unknown; ticket?: unknown; challenge?: ChallengeRef | null }, now: number): Promise<GateResult> {
+  await healBetaPlayers(env.DB, now);
   const { waitingList } = await waitingListFlag(env);
-  if (!waitingList) {
-    const code = normalizeCode(b.invite);
-    if (!code) return { allow: true, referrer: null };
-    const row = await loadCode(env.DB, code);
-    if (!row || codeProblem(row, now) || row.owner_player_id === b.playerId || !(await takeUse(env.DB, code, now))) return { allow: true, referrer: null };
-    return { allow: true, referrer: { playerId: row.owner_player_id, code } };
+  const inviteCode = normalizeCode(b.invite);
+  let inviteRef: Referrer | null = null;
+  if (inviteCode) {
+    const row = await loadCode(env.DB, inviteCode);
+    if (row && !codeProblem(row, now) && row.owner_player_id !== b.playerId && (await takeUse(env.DB, inviteCode, now))) {
+      inviteRef = { playerId: row.owner_player_id, code: inviteCode, via: 'invite' };
+    }
   }
+  const challengeRef: Referrer | null = b.challenge && b.challenge.ownerPlayerId !== b.playerId
+    ? { playerId: b.challenge.ownerPlayerId, code: b.challenge.code, via: 'challenge' }
+    : null;
+  if (!waitingList) return { allow: true, referrer: inviteRef ?? challengeRef, grantBeta: true };
+  if (inviteRef) return { allow: true, referrer: inviteRef, grantBeta: true };
+  if (challengeRef) return { allow: true, referrer: challengeRef, grantBeta: true };
   const ticket = typeof b.ticket === 'string' ? b.ticket : '';
   const req = ticket ? await env.DB.prepare('SELECT * FROM invite_requests WHERE player_id=?').bind(b.playerId).first<RequestRow>() : null;
-  if (!req || req.ticket_hash !== (await sha256Hex(ticket))) return { allow: false, error: 'invite-required', status: 'none' };
-  if (req.status === 'approved') return { allow: true, referrer: { playerId: req.referrer_player_id, code: req.code, requestId: req.id } };
-  return { allow: false, error: req.status === 'rejected' ? 'rejected' : 'waiting', status: req.status };
+  if (req && ticket && req.ticket_hash === (await sha256Hex(ticket))) {
+    if (req.status === 'approved') return { allow: true, referrer: { playerId: req.referrer_player_id, code: req.code, requestId: req.id, via: 'approved' }, grantBeta: true };
+    return { allow: false, error: req.status === 'rejected' ? 'rejected' : 'waiting', status: req.status };
+  }
+  return { allow: false, error: 'login-required', status: 'none' };
 }
 
 /** After the player row exists: keep the referrer on it (first writer wins) and close the waiting-list request. */
 export async function applyReferrer(env: InviteEnv, playerId: string, ref: Referrer | null, now: number): Promise<void> {
   if (!ref) return;
   await ensureInviteTables(env.DB);
+  if (ref.via === 'challenge') {
+    if (ref.playerId && ref.playerId !== playerId) {
+      await env.DB.prepare('UPDATE players SET referred_by_player_id=?, referred_at=? WHERE playerId=? AND referred_at IS NULL')
+        .bind(ref.playerId, now, playerId).run();
+    }
+    return; // share code is written by setReferredByOnRegister
+  }
   if (ref.playerId && ref.playerId !== playerId) {
     await env.DB.prepare('UPDATE players SET referred_by_player_id=?, referred_by_invite_code=?, referred_at=? WHERE playerId=? AND referred_at IS NULL')
       .bind(ref.playerId, ref.code, now, playerId).run();
-  } else {
+  } else if (ref.via === 'invite' || normalizeCode(ref.code)) {
     await env.DB.prepare('UPDATE players SET referred_by_invite_code=?, referred_at=? WHERE playerId=? AND referred_at IS NULL').bind(ref.code, now, playerId).run();
   }
   if (ref.requestId) await env.DB.prepare('UPDATE invite_requests SET registered_at=? WHERE id=? AND registered_at IS NULL').bind(now, ref.requestId).run();
@@ -249,20 +309,8 @@ async function join(req: Request, env: InviteEnv, now: number): Promise<Response
   const problem = codeProblem(row, now);
   if (problem || !row) return fail(problem ?? 'invalid-code');
   if (row.owner_player_id === playerId) return fail('invalid-code');
-  if (!(await takeUse(db, code, now))) return fail('code-exhausted');
-  const ticket = newSecret();
-  const id = newId();
-  const status: RequestStatus = row.auto_approve ? 'approved' : 'pending';
-  try {
-    await db.prepare(
-      `INSERT INTO invite_requests (id, player_id, nickname, code, referrer_player_id, status, ticket_hash, ip_hash, created_at, decided_at, decided_by, decision_note)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,'')`,
-    ).bind(id, playerId, cleanNick(b.nickname), code, row.owner_player_id, status, await sha256Hex(ticket), ip, now, status === 'approved' ? now : null, status === 'approved' ? 'auto-approve' : null).run();
-  } catch {
-    await giveUseBack(db, code);
-    return err(409, 'already-requested');
-  }
-  return json({ ok: true, ...flagView(flag), status, ticket, requestedAt: now });
+  // Do not consume a use here: registerGate takes it when the player actually registers.
+  return json({ ok: true, ...flagView(flag), status: 'open', referrer: row.owner_player_id });
 }
 
 async function status(req: Request, env: InviteEnv, now: number): Promise<Response> {
@@ -297,7 +345,17 @@ export async function inviteApi(req: Request, env: InviteEnv, path: string, play
   if (!path.startsWith('/invite/')) return null;
   const now = Date.now();
   await ensureInviteTables(env.DB);
-  if (path === '/invite/gate' && req.method === 'GET') return json({ ok: true, ...flagView(await waitingListFlag(env)) });
+  if (path === '/invite/gate' && req.method === 'GET') {
+    await healBetaPlayers(env.DB, now);
+    const flag = await waitingListFlag(env);
+    if (!flag.waitingList) return json({ ok: true, ...flagView(flag), canPlay: true });
+    if (playerId) {
+      const row = await env.DB.prepare('SELECT role FROM players WHERE playerId=?').bind(playerId).first<{ role: string }>();
+      const role = resolveRole(row?.role, playerId, parseAGodIds(env.NES_A_GOD_IDS));
+      return json({ ok: true, ...flagView(flag), role, canPlay: hasBetaAccess(role) });
+    }
+    return json({ ok: true, ...flagView(flag), canPlay: false, status: 'login-required' });
+  }
   if (path === '/invite/join' && req.method === 'POST') return join(req, env, now);
   if (path === '/invite/status' && req.method === 'POST') return status(req, env, now);
   if (path === '/invite/me' && req.method === 'GET') return playerId ? me(env, playerId, now) : err(401, 'unauthorized');
@@ -314,6 +372,17 @@ export type InviteActor = { playerId: string | null; label: string };
 type Deny = (action: 'invites:read' | 'invites:moderate' | 'invites:manage') => Promise<Response | null>;
 
 const asInt = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+
+/** How this waiting-list or signup row arrived: LINE login, a challenge (share) link, or an invite code. */
+export function requestSource(code: string | null | undefined, referrerPlayerId?: string | null): 'line' | 'challenge' | 'invite' {
+  const c = (code ?? '').trim();
+  if (c === 'LINE' || c.toLowerCase() === 'line') return 'line';
+  const compact = c.replace(/-/g, '');
+  if (compact.length === 6 || compact.length === 10) return 'challenge';
+  if (c) return 'invite';
+  return referrerPlayerId ? 'invite' : 'line';
+}
+
 
 async function listRequests(env: InviteEnv, url: URL): Promise<Response> {
   const db = env.DB;
@@ -346,6 +415,7 @@ async function listRequests(env: InviteEnv, url: URL): Promise<Response> {
       id: r.id, playerId: r.player_id, nickname: r.nickname, code: r.code, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at,
       decidedBy: r.decided_by, note: r.decision_note, registered: r.registered_at != null,
       referrer: r.referrer_player_id ? { playerId: r.referrer_player_id, nickname: r.referrer_nickname ?? '' } : null,
+      source: requestSource(r.code, r.referrer_player_id),
     })),
   });
 }
@@ -368,6 +438,11 @@ async function decide(env: InviteEnv, id: string, action: 'approve' | 'reject', 
   const noteText = String(b.note ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
   await env.DB.prepare('UPDATE invite_requests SET status=?, decided_at=?, decided_by=?, decision_note=? WHERE id=? AND registered_at IS NULL')
     .bind(next, now, who.playerId ?? who.label, noteText, id).run();
+  if (next === 'approved') {
+    await grantBetaPlayer(env.DB, row.player_id, now, who.playerId ?? who.label ?? 'god');
+    const has = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(row.player_id).first<{ token_hash: string | null }>();
+    if (has?.token_hash) await env.DB.prepare('UPDATE invite_requests SET registered_at=? WHERE id=? AND registered_at IS NULL').bind(now, id).run();
+  }
   return json({ ok: true, status: next, changed: true });
 }
 

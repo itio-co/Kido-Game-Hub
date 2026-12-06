@@ -78,10 +78,10 @@ const L1 = LEVELS.l1;
 const T: Level = { rows: ['...n', '.#..', '....', 'S.b.'], steps: 6, home: false, solution: [] };
 const cell = (r: number, c: number) => r * 4 + c;
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.0, GOD menu label in th + en', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.1, GOD menu label in th + en', () => {
   ok(mod.id === 'squirrel-go-nuts' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0004', 'tags');
-  ok(mod.version === '0.1.0', 'version');
+  ok(mod.version === '0.1.1', 'version');
   ok(!!godTh['god.lab.game.squirrel-go-nuts'] && !!godEn['god.lab.game.squirrel-go-nuts'], 'lab menu label');
 });
 

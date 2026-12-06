@@ -1,5 +1,5 @@
 // Role policy (src/lib/roles.ts): ordering, normalizing, who may change whom, and the lazy column heal. Run by `npm test`.
-import { atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, normalizeStoredRole, parseAGodIds, resolveRole, planSeedSuperGod, playerRoleByTokenHash, SEED_SUPER_GOD_PREFIX, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
+import { hasBetaAccess, isPlayerLike,  atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, normalizeStoredRole, parseAGodIds, resolveRole, planSeedSuperGod, playerRoleByTokenHash, SEED_SUPER_GOD_PREFIX, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -20,7 +20,7 @@ const password: Principal = { role: 'super_god', via: 'password', playerId: null
 const superToken: Principal = { role: 'super_god', via: 'token', playerId: 'super-player-01' };
 const godToken: Principal = { role: 'god', via: 'token', playerId: 'god-player-0001' };
 const playerToken: Principal = { role: 'player', via: 'token', playerId: 'plain-player-01' };
-const target = (role: 'player' | 'god' | 'super_god' | 'a_god', registered = true) => ({ playerId: 'target-player-01', role, registered });
+const target = (role: 'player' | 'beta_player' | 'god' | 'super_god' | 'a_god', registered = true) => ({ playerId: 'target-player-01', role, registered });
 
 await test('roles are ordered player < god < super_god', () => {
   eq(atLeast('player', 'god'), false, 'player>=god');
@@ -193,6 +193,37 @@ await test('a_god only: granting or revoking god / super_god when an a_god is co
   // Not configured: unchanged (super_god manages god and super_god).
   eq(checkRoleChange({ actor: superToken, target: target('player'), next: 'god', superGodCount: 1 }), { ok: true, next: 'god', changed: true }, 'super promotes without a_god');
 });
+
+await test('beta_player is a stored play role at the same rank as player, and hasBetaAccess includes God roles', () => {
+  eq(isPlayerLike('player'), true, 'player');
+  eq(isPlayerLike('beta_player'), true, 'beta');
+  eq(isPlayerLike('god'), false, 'god');
+  eq(atLeast('beta_player', 'player'), true, 'beta >= player');
+  eq(atLeast('beta_player', 'god'), false, 'beta >= god');
+  eq(hasBetaAccess('beta_player'), true, 'beta can play');
+  eq(hasBetaAccess('player'), false, 'plain player cannot');
+  eq(hasBetaAccess('god'), true, 'god can play');
+  eq(hasBetaAccess('super_god'), true, 'super can play');
+  eq(hasBetaAccess('a_god'), true, 'a_god can play');
+  eq(normalizeRole('beta_player'), 'beta_player', 'normalize');
+  eq(normalizeStoredRole('beta_player'), 'beta_player', 'stored');
+});
+
+await test('a god may grant or revoke beta_player on a registered player, but cannot promote to god', () => {
+  const god: Principal = { role: 'god', via: 'token', playerId: 'god-player-01' };
+  eq(checkRoleChange({ actor: god, target: target('player'), next: 'beta_player' }), { ok: true, next: 'beta_player', changed: true }, 'grant');
+  eq(checkRoleChange({ actor: god, target: target('beta_player'), next: 'player' }).ok, true, 'revoke');
+  eq(checkRoleChange({ actor: god, target: target('player'), next: 'god' }), { ok: false, error: 'not-allowed' }, 'cannot promote');
+  eq(checkRoleChange({ actor: { role: 'player', via: 'token', playerId: 'plain-player-01' }, target: target('player'), next: 'beta_player' }), { ok: false, error: 'not-allowed' }, 'player cannot grant');
+  eq(checkRoleChange({ actor: { role: 'super_god', via: 'token', playerId: 'super-player-01' }, target: target('player'), next: 'beta_player' }).ok, true, 'super can grant');
+  eq(checkRoleChange({ actor: god, target: target('player'), next: 'beta_player', aGodConfigured: true }), { ok: true, next: 'beta_player', changed: true }, 'grant still ok when a_god is configured');
+  eq(checkRoleChange({ actor: god, target: target('beta_player'), next: 'player', aGodConfigured: true }).ok, true, 'revoke still ok when a_god is configured');
+  eq(checkRoleChange({ actor: god, target: target('player'), next: 'god', aGodConfigured: true }), { ok: false, error: 'not-allowed' }, 'god still cannot promote');
+  eq(checkRoleChange({ actor: { role: 'super_god', via: 'token', playerId: 'super-player-01' }, target: target('player'), next: 'god', aGodConfigured: true }), { ok: false, error: 'a-god-only' }, 'super promote still a-god-only');
+  eq(checkRoleChange({ actor: god, target: target('player', false), next: 'beta_player' }), { ok: false, error: 'not-allowed' }, 'god cannot grant beta to unclaimed');
+  eq(checkRoleChange({ actor: { role: 'super_god', via: 'token', playerId: 'super-player-01' }, target: target('player', false), next: 'beta_player' }), { ok: false, error: 'not-registered' }, 'super cannot grant beta to unclaimed');
+});
+
 
 if (failed) process.exitCode = 1;
 else console.log('roles: all tests passed');

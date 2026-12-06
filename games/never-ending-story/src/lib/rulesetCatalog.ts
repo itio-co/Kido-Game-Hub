@@ -14,6 +14,9 @@ import { TYPIST_RULESETS, TYPIST_VERSION, typistRuleset, type TypistRuleset } fr
 import { TYPING_RULESETS, TYPING_VERSION, typingRuleset, type TypingRuleset } from '../modules/typing/ruleset';
 import { PIANO_RULESETS, PIANO_VERSION, pianoRuleset, type PianoRuleset } from '../modules/piano/ruleset';
 
+/** Sentinel for GET /api/leaderboard?ruleset=all — best verified run per player across every stored ruleset. Not a pin. */
+export const ALL_RULESETS = 'all';
+
 export const LEGACY_APP = gamesDoc.legacyApp;
 const LEGACY = gamesDoc.legacy as Record<string, string>;
 export const GAME_MODULES = gamesDoc.games as Record<string, string[]>;

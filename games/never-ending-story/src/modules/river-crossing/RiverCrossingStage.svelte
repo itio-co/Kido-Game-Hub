@@ -2,8 +2,12 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import HowToCard from '../minigame-core/HowToCard.svelte';
+  import { howtoCard, resolveRules, type HowToCard as HowToCardModel, type HowToRule } from '../minigame-core/howto.ts';
+  import { readSeenRules, rememberSeenRules } from '../minigame-core/howtoStore.ts';
   import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
+  import { RIVER_HOWTO, RIVER_HOWTO_LEVELS } from './howto.ts';
   import { levelById, riverTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
@@ -27,9 +31,9 @@
   const levelNo = $derived(theme.levels.indexOf(lid) + 1);
   const riverName = $derived(spoken('river'));
   const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
-  // line 1 says what limits the boat: items only on early levels, items and weight on later ones
-  const limitText = $derived(level.weightCap != null ? t('riverCrossing.howtoLimitWeight', { cap: level.capacity, wcap: level.weightCap }) : t('riverCrossing.howtoLimit', { cap: level.capacity }));
-  const howto = $derived(t('riverCrossing.howto', { limit: limitText }).split('\n').map((s) => s.trim()).filter(Boolean));
+  let card = $state<HowToCardModel | null>(null);
+  let overlayRules = $state<HowToRule[] | null>(null);
+  let booted = $state(false);
 
   let s = $state<State>({ near: [], far: [], boat: [], side: 'near', trips: 0 });
   let hints = $state(0);
@@ -62,6 +66,7 @@
 
   function start(): void {
     window.clearTimeout(timer);
+    overlayRules = null;
     s = initState(level);
     hints = 0; hint = null; msg = ''; moving = false; wobble = false; result = null;
     phase = 'play';
@@ -73,6 +78,33 @@
     s = initState(level);
     hint = null; moving = false; wobble = false;
     msg = t('riverCrossing.msg.restart');
+  }
+  function rulesOf(id: string): string[] {
+    return [...(RIVER_HOWTO_LEVELS[id] ?? [])];
+  }
+  function cardOf(id: string, previousId = ''): HowToCardModel {
+    return howtoCard(
+      rulesOf(id),
+      readSeenRules(GAME_ID),
+      RIVER_HOWTO.catalog,
+      previousId ? rulesOf(previousId) : undefined,
+      RIVER_HOWTO.families,
+    );
+  }
+  function acceptHowto(): void {
+    rememberSeenRules(GAME_ID, rulesOf(lid));
+    start();
+  }
+  function beginLevel(id: string): void {
+    const from = lid;
+    levelId = id;
+    overlayRules = null;
+    const next = cardOf(id, from);
+    if (next.kind === 'skip') start();
+    else { card = next; phase = 'intro'; }
+  }
+  function openHowto(): void {
+    overlayRules = resolveRules(rulesOf(lid), RIVER_HOWTO.catalog);
   }
 
   /** A hinted item was moved: keep glowing the rest of the hint, drop it when done or when the player went another way. */
@@ -155,8 +187,7 @@
   }
   function nextLevel(): void {
     const i = theme.levels.indexOf(lid);
-    levelId = theme.levels[(i + 1) % theme.levels.length];
-    start();
+    beginLevel(theme.levels[(i + 1) % theme.levels.length]);
   }
 
 
@@ -174,6 +205,12 @@
   onMount(() => {
     const w = window as Window & { __rcPreviewResult?: typeof previewResult };
     w.__rcPreviewResult = previewResult;
+    if (!booted) {
+      booted = true;
+      const next = cardOf(lid);
+      if (next.kind === 'skip') start();
+      else card = next;
+    }
     return () => { if (w.__rcPreviewResult === previewResult) delete w.__rcPreviewResult; };
   });
 
@@ -181,30 +218,38 @@
 </script>
 
 <div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
-  {#if phase === 'intro'}
+  {#if phase === 'intro' && card && card.kind !== 'skip'}
     <section class="card" data-testid="rc-intro">
       {#if invite.length}
         <div class="bubble">
           {#each invite as row, i (i)}<p>{row}</p>{/each}
         </div>
       {/if}
-      <ul class="howto" data-testid="rc-howto">
-        {#each howto as row, i (i)}<li>{row}</li>{/each}
-      </ul>
-      {#if theme.levels.length > 1}
-        <label class="pick">
-          <span>{t('riverCrossing.levelLabel')}</span>
-          <select bind:value={levelId} data-testid="rc-level">
-            {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      <button type="button" class="primary" data-testid="rc-accept" onclick={start}>{line('accept')}</button>
-      <button type="button" class="ghost" onclick={onExit}>{t('riverCrossing.later')}</button>
+      <HowToCard
+        kind={card.kind}
+        rules={card.rules}
+        changed={card.kind === 'new' ? card.changed : []}
+        startLabel={line('accept')}
+        laterLabel={t('riverCrossing.later')}
+        listTestId="rc-howto"
+        startTestId="rc-accept"
+        onStart={acceptHowto}
+        onLater={onExit}
+      >
+        {#if theme.levels.length > 1}
+          <label class="pick">
+            <span>{t('riverCrossing.levelLabel')}</span>
+            <select bind:value={levelId} data-testid="rc-level" onchange={() => (card = cardOf(levelId))}>
+              {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
+            </select>
+          </label>
+        {/if}
+      </HowToCard>
     </section>
   {:else}
     <div class="bar">
       <b class="name">{t('riverCrossing.levelName', { n: levelNo })}</b>
+      <button type="button" class="chip rc-howto-btn" data-testid="rc-howto-btn" aria-label={t('minigame.howto.help')} onclick={openHowto}>?</button>
       {#if phase === 'play' && theme.hints}
         <button type="button" class="chip" data-testid="rc-hint" disabled={moving} onclick={askHint}>{t('riverCrossing.hint')}</button>
       {/if}
@@ -262,6 +307,7 @@
         <p class="meta" data-testid="rc-result">{t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}</p>
         <div class="rc-row">
           <button type="button" class="ghost" data-testid="rc-retry" onclick={() => afterWin(start)}>{t('riverCrossing.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('riverCrossing.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="primary" data-testid="rc-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('riverCrossing.next') : t('riverCrossing.again')}</button>
         </div>
         <button type="button" class="ghost" data-testid="rc-close" onclick={() => afterWin(onExit)}>{t('riverCrossing.close')}</button>
@@ -269,6 +315,11 @@
     {/if}
   {/if}
 </div>
+{#if overlayRules}
+  <div class="mg-howto-overlay" data-testid="mg-howto-overlay">
+    <HowToCard kind="full" rules={overlayRules} showClose onClose={() => (overlayRules = null)} />
+  </div>
+{/if}
 {#if clearPage}
   <FirstClearPage gameLabel={t('riverCrossing.title')} onContinue={finishClear} />
 {/if}
@@ -287,11 +338,12 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .card { margin: auto 62px auto 2px; padding: 0; background: transparent; border: 0; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow: auto; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
-  .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
-  .howto li { margin: 4px 0; }
+  .mg-howto-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 12px 62px 12px 12px; box-sizing: border-box; background: color-mix(in srgb, var(--scrim, var(--text)) 45%, transparent); }
+  .mg-howto-overlay :global(.mg-howto) { width: min(100%, 360px); max-height: 100%; overflow: auto; }
+  .rc-howto-btn { width: 40px; padding: 0; font-size: 18px; flex: none; }
   .pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
   .primary, .ghost { min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }
@@ -340,5 +392,5 @@
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; align-self: center; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .boat { transition: none; } .hinted, .boat.wobble { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .boat { transition: none; } .hinted, .boat.wobble { animation: none; } .mg-howto-overlay { transition: none; } }
 </style>

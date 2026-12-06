@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature (เกมทดลอง `tags.isLab: true`) |
-| เวอร์ชัน | 0.1.0 |
+| เวอร์ชัน | 0.1.1 (มากับเกม 0.11.0) |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | ที่มา | GDP-0004 «กระรอกเก็บลูกไม้ในจำนวนก้าวจำกัด» (Squirrel Go Nuts) PR [nes-gdp#4](https://github.com/itio-co/nes-gdp/pull/4) (repo itio-co/nes-gdp, `gdp/GDP-0004-squirrel-go-nuts/`) สถานะ `proposed` (เอกสารนี้ไม่เปลี่ยนสถานะหรือมติของ GDP และไม่แก้ `docs/gdp`) คำถามที่ GDP ยังเปิดอยู่ใช้ค่าตั้งต้นตามข้อ 12 |
 | อ้างอิง | `src/modules/color-paths/GDD.md` · `src/modules/river-crossing/GDD.md` · `src/modules/knot-untangle/GDD.md` · `src/modules/connecting-star/GDD.md` (โครงแล็บเดียวกัน) · `src/modules/minigame-core/GDD.md` (ผ่านครั้งแรก ดาวจากคำใบ้) |
@@ -99,6 +99,7 @@ minigame-core ^1.12.1 (`recordClear`, `FirstClearPage`, `starsFromHints`) · gam
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 0.1.1 | 0.11.0 | หัวแล็บใช้ `LabHeader` (ปุ่มเฟืองตั้งค่าของ God, ป้าย LAB ร่วม, ปุ่มปิดขวาสุด) ชื่อเกมไม่มีคำว่า «(แล็บ)» · ปุ่มแชร์ผลมาตรฐาน (`ShareAction`) บนหน้าผล อยู่หลัง `feature:share-every-game` ลิงก์ไม่พาผู้เล่นเข้าแล็บ |
 | 0.1.0 | 0.10.1 | เกมทดลองแรกจาก GDP-0004: วางเส้นทางให้กระรอกเก็บลูกไม้บนตารางภายในก้าวที่กำหนด 6 ด่าน (5×5 ถึง 7×7) กดวิ่งให้กระรอกเดินตามแผน ผ่านเมื่อเก็บลูกไม้ครบ (ด่านยากต้องกลับรัง) โบนัสไม่บังคับ ไม่มีแพ้ ไม่จับเวลา วิ่งไม่ครบแผนเดิมยังอยู่ให้แก้ ดาวตามคำใบ้ตามกติกากลาง คำใบ้เส้นประ 4 ก้าวถัดไป ผ่านครั้งแรกได้ `first-clear:squirrel-go-nuts` ธีมและด่านแยกเป็น `themes.json` `levels.json` ส่ง `NutsResult` ให้อีเวนต์ในอนาคต · ดาวผ่านกติกาดาว `squirrel-go-nuts` (`ruleSets.ts`, โมดูล `star-rules`): ค่าเริ่มต้นเท่ากติกาคำใบ้กลาง (0 = 3 ดาว, 1 = 2 ดาว, มากกว่านั้น 1 ดาว) God ปรับได้ในหน้า «ดาว» (หลัง `feature:rules-admin`) |
 
 ## เครดิต

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { RewardCard } from '../item';
   import {
     BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
   } from './puzzle';
   import { puzzleById, starTheme } from './themes';
+  import { connectingStarSettings } from './settings.ts';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
   let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StarResult) => void; onExit: () => void } = $props();
@@ -25,7 +27,11 @@
 
   type Phase = 'intro' | 'lie' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
-  let difficulty = $state<Difficulty>('easy');
+  /** God settings (module settings, `lab:connecting-star`): read once per mount. Code defaults = what the game did before. */
+  const cfg = connectingStarSettings.get();
+  let difficulty = $state<Difficulty>(cfg.startDifficulty);
+  /** Hint steps: the theme's count, capped by the setting. */
+  const maxHints = $derived(Math.min(theme.maxHints, cfg.maxHints));
   let puzzleId = $state('');
   $effect.pre(() => { if (!puzzleId || !theme.puzzles.includes(puzzleId)) puzzleId = theme.puzzles[0]; });
   const rule = $derived(theme.rules[difficulty]);
@@ -52,6 +58,8 @@
   let svg = $state<SVGSVGElement | undefined>(undefined);
   let timer = 0;
   let flashTimer = 0;
+  /** Extra lines marked after a failing «ตรวจ». Cleared on undo, restart, or a new draw. */
+  let wrongKeys = $state<string[]>([]);
 
   const showOutline = $derived(outline || rule.guide === 'outline');
   const title = $derived(rule.guide === 'none' && phase !== 'reveal' ? t('connectingStar.mystery') : nameOf(board.puzzle));
@@ -59,7 +67,7 @@
   const ends = (k: string) => k.split('-').map(Number) as [number, number];
   function clearAids(): void { blink = null; guide = null; }
   function start(): void {
-    stroke = []; drag = null; refused = null; pointer = null; hints = 0; outline = false; msg = ''; result = null; flashLine = null; flashStar = null;
+    stroke = []; drag = null; refused = null; pointer = null; hints = 0; outline = false; msg = ''; result = null; flashLine = null; flashStar = null; wrongKeys = [];
     clearAids();
     phase = 'lie';
     window.clearTimeout(timer);
@@ -91,7 +99,7 @@
   /** Try one line from `from` to `to` under the one-stroke rule. */
   function draw(from: number, to: number): boolean {
     const move = drawLine(stroke, from, to, board.stars.length);
-    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; clearAids(); return true; }
+    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; wrongKeys = []; clearAids(); maybeSolve(); return true; }
     if (move.reason === 'reuse') { refused = to; refuse(t('connectingStar.msg.reuse'), edgeKey(from, to), null); }
     else if (move.reason === 'notEnd') { refused = to; refuse(t('connectingStar.msg.notEnd'), null, tip); }
     return false;
@@ -101,7 +109,7 @@
     const hit = at(e);
     const star = hit ? nearestStar(board, hit.p, hit.r) : null;
     if (!hit || star === null) return;
-    if (!stroke.length) { stroke = startStroke(stroke, star, board.stars.length); msg = ''; clearAids(); }
+    if (!stroke.length) { stroke = startStroke(stroke, star, board.stars.length); msg = ''; wrongKeys = []; clearAids(); }
     drag = { origin: star, live: star === tip };
     refused = null;
     pointer = hit.p;
@@ -116,7 +124,7 @@
     const star = nearestStar(board, hit.p, hit.r * 0.6);
     if (star === null) { refused = null; return; }
     if (star === refused || star === drag.origin && !drag.live) return;
-    if (drag.live) { if (star !== tip && draw(tip!, star)) drag.origin = star; return; }
+    if (drag.live) { if (star !== tip && draw(tip!, star) && drag) drag.origin = star; return; }
     // the drag began on a star that is not the end star: a line must start at the end star
     refused = star;
     refuse(t('connectingStar.msg.notEnd'), null, tip);
@@ -137,11 +145,11 @@
   }
   function cancel(): void { drag = null; pointer = null; }
 
-  function undo(): void { stroke = undoStroke(stroke); msg = ''; clearAids(); flashLine = null; flashStar = null; }
-  function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; }
+  function undo(): void { stroke = undoStroke(stroke); msg = ''; clearAids(); flashLine = null; flashStar = null; wrongKeys = []; }
+  function restart(): void { stroke = []; msg = ''; clearAids(); flashLine = null; flashStar = null; wrongKeys = []; }
 
   function hint(): void {
-    if (hints >= theme.maxHints) return;
+    if (hints >= maxHints) return;
     const h = hintFor(board, stroke, hints + 1);
     if (!h) return; // already complete: no hint spent
     hints += 1;
@@ -151,17 +159,21 @@
     else { outline = true; msg = t('connectingStar.msg.hint3'); }
   }
 
-  function check(): void {
-    const c = checkLines(board, lines, rule);
-    if (c.status === 'missing') { msg = t('connectingStar.msg.missing', { n: c.missing }); return; }
-    if (c.status === 'extra') { msg = t('connectingStar.msg.extra', { n: c.extra }); return; }
+  /** Auto-check: when the stroke already solves the figure, settle the win. Incomplete or blocked-extra strokes stay in play (no nag). */
+  function settleWin(c: ReturnType<typeof checkLines>): void {
     const res = starResult(themeId, theme, { puzzle: board.puzzle, difficulty, hints, ms: performance.now() - startedAt, check: c });
     result = res;
     // First-clear rule: a solved sky is the win. While the module is tagged isLab the clear is stored but no menu lists it.
     recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.puzzle, stars: res.stars, hints: res.hints, ms: res.ms });
     onResult?.(res);
     drag = null; clearAids();
     phase = 'reveal';
+  }
+  function maybeSolve(): void {
+    if (phase !== 'play') return;
+    const c = checkLines(board, strokeLines(stroke), rule);
+    if (c.status === 'solved') settleWin(c);
   }
 
   let clearPage = $state(false);
@@ -183,6 +195,27 @@
     puzzleId = theme.puzzles[(i + 1) % theme.puzzles.length];
     start();
   }
+
+  /** e2e / result shots: show a win screen without playing. Does not record a first clear. */
+  function previewResult(hintCount = 0): void {
+    window.clearTimeout(timer);
+    window.clearTimeout(flashTimer);
+    const id = puzzleId || theme.puzzles[0];
+    const res = starResult(themeId, theme, {
+      puzzle: id,
+      difficulty,
+      hints: hintCount,
+      ms: 40000,
+      check: { status: 'solved', extra: 0 },
+    });
+    result = res;
+    phase = 'reveal';
+  }
+  onMount(() => {
+    const w = window as Window & { __csPreviewResult?: typeof previewResult };
+    w.__csPreviewResult = previewResult;
+    return () => { if (w.__csPreviewResult === previewResult) delete w.__csPreviewResult; };
+  });
 
   onDestroy(() => { window.clearTimeout(timer); window.clearTimeout(flashTimer); });
 </script>
@@ -219,8 +252,8 @@
   {:else}
     <div class="bar">
       <b class="name" data-testid="cs-name">{title}</b>
-      {#if phase === 'play' && theme.maxHints > 0}
-        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= theme.maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: theme.maxHints - hints })}</button>
+      {#if phase === 'play' && maxHints > 0}
+        <button type="button" class="chip" data-testid="cs-hint" disabled={hints >= maxHints} onclick={hint}>{t('connectingStar.hintLeft', { n: maxHints - hints })}</button>
       {/if}
     </div>
     <div class="sky-wrap">
@@ -248,7 +281,7 @@
           <g class="lines">
             {#each lines as k (k)}
               {@const [a, b] = ends(k)}
-              <line data-testid="cs-line" data-line={k} class:flash={flashLine === k} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
+              <line data-testid="cs-line" data-line={k} class:flash={flashLine === k} class:wrong={wrongKeys.includes(k)} data-wrong={wrongKeys.includes(k) ? '1' : undefined} x1={board.stars[a].x} y1={board.stars[a].y} x2={board.stars[b].x} y2={board.stars[b].y} />
             {/each}
             {#if guide}
               <line class="guide" data-testid="cs-guide" x1={board.stars[guide[0]].x} y1={board.stars[guide[0]].y} x2={board.stars[guide[1]].x} y2={board.stars[guide[1]].y} />
@@ -271,7 +304,6 @@
       <div class="row">
         <button type="button" class="ghost" data-testid="cs-undo" disabled={!stroke.length} onclick={undo}>{t('connectingStar.undo')}</button>
         <button type="button" class="ghost" data-testid="cs-restart" disabled={!stroke.length} onclick={restart}>{t('connectingStar.restart')}</button>
-        <button type="button" class="primary" data-testid="cs-check" disabled={!lines.length} onclick={check}>{t('connectingStar.check')}</button>
       </div>
     {:else if result}
       <section class="win" data-testid="cs-reveal">
@@ -279,16 +311,17 @@
         <p class="stars" data-testid="cs-stars" aria-label={t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}>
           {#each [1, 2, 3] as n (n)}<span class:on={n <= result.stars}>★</span>{/each}
         </p>
-        <div class="sticker" data-testid="cs-sticker">
-          <small>{line('cardTitle')}</small>
-          <b>{t('connectingStar.sticker', { name: nameOf(result.puzzle) })}</b>
-          {#if result.reveal?.kind === 'text'}<p class="value" data-testid="cs-reveal-value">{t(result.reveal.key)}</p>
-          {:else if result.reveal?.kind === 'number'}<p class="value num" data-testid="cs-reveal-value">{result.reveal.value}</p>
-          {:else if result.reveal?.kind === 'image'}<img class="value" data-testid="cs-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
-        </div>
+        <RewardCard event={{ game: GAME_ID, won: result.won, theme: result.theme, puzzle: result.puzzle }} />
+        {#if result.reveal?.kind === 'text'}<p class="value" data-testid="cs-reveal-value">{t(result.reveal.key)}</p>
+        {:else if result.reveal?.kind === 'number'}<p class="value num" data-testid="cs-reveal-value">{result.reveal.value}</p>
+        {:else if result.reveal?.kind === 'image'}<img class="value" data-testid="cs-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
         <p class="meta" data-testid="cs-result">{t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}{#if result.extraLines} · {t('connectingStar.msg.extraOk', { n: result.extraLines })}{/if}</p>
         <div class="row">
-          <button type="button" class="primary" data-testid="cs-again" onclick={() => afterWin(() => (theme.puzzles.length > 1 ? nextPuzzle() : start()))}>{theme.puzzles.length > 1 ? t('connectingStar.next') : t('connectingStar.again')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('connectingStar.title'), stars: result.stars, isLab: true }} />
+          <button type="button" class="primary" data-testid="minigame-win-replay" onclick={() => afterWin(() => start())}>{t('minigame.winReplay')}</button>
+          {#if theme.puzzles.length > 1}
+            <button type="button" class="ghost" data-testid="cs-again" onclick={() => afterWin(nextPuzzle)}>{t('connectingStar.next')}</button>
+          {/if}
           <button type="button" class="ghost" data-testid="cs-close" onclick={() => afterWin(onExit)}>{t('connectingStar.close')}</button>
         </div>
       </section>
@@ -339,6 +372,8 @@
   .lines line { stroke: var(--cstar-line, var(--accent)); stroke-width: 8; stroke-linecap: round; }
   .lines line.drag { stroke-dasharray: 16 14; opacity: 0.8; }
   .lines line.flash { stroke: var(--danger, var(--accent)); stroke-width: 11; }
+  .lines line.wrong { stroke: var(--danger, var(--accent)); stroke-width: 11; animation: wrongFlash 0.55s ease-in-out 2; }
+  @keyframes wrongFlash { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
   .lines line.guide { stroke: var(--cstar-glow, var(--accent)); stroke-dasharray: 8 14; opacity: 0.9; animation: blink 0.8s ease-in-out infinite; }
   .star .halo { fill: var(--cstar-glow, var(--accent)); opacity: 0; transition: opacity 0.15s; }
   .star .dot { fill: var(--cstar-dot, var(--text)); }
@@ -354,11 +389,9 @@
   .say { margin: 0; font-weight: 800; text-align: center; }
   .stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .stars .on { color: var(--coin, var(--accent)); }
-  .sticker { display: grid; justify-items: center; gap: 2px; padding: 8px; border-radius: 12px; border: 2px dashed var(--accent); background: var(--surface); }
-  .sticker small { color: var(--text-muted); font-weight: 700; }
   .value { margin: 0; font-weight: 900; }
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo, .lines line.guide { animation: none; } .star.blink .halo { opacity: 0.6; } }
+  @media (prefers-reduced-motion: reduce) { .lie, .star.blink .halo, .lines line.guide, .lines line.wrong { animation: none; } .star.blink .halo { opacity: 0.6; } }
 </style>

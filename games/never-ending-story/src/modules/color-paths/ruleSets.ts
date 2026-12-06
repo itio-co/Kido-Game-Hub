@@ -6,5 +6,5 @@ export const colorPathsStars = registerStarRule('color-paths', {
   fallback: 'hints',
   flags: [{ id: 'fullCover', label: { th: 'ปูเต็มทุกช่อง', en: 'Cover every cell' } }],
   defaults: { metrics: { hints: { three: 0, two: 1 } }, flags: ['fullCover'] },
-  label: { th: 'ทางใครทางมัน (แล็บ)', en: 'Color Paths (lab)' },
+  label: { th: 'ทางใครทางมัน', en: 'Color Paths' },
 });

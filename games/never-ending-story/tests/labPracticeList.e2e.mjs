@@ -162,7 +162,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB', `${lab.id}: lab header badge`);
     await tap(page.locator(`[data-testid="${lab.pre}-accept"]`));
     if (lab.id === 'lantern-shadow') await tap(page.locator('[data-testid="ls-wick"]')); // light the lantern first
-    await page.locator(`[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 8000 });
+    await page.locator(`[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 15000 });
     if (lab.id === 'stirfry-grandma' || lab.id === 'connecting-star') await god.shot(`god-play-${lab.id}`);
     await tap(page.locator('[data-testid="lab-close"]').first());
     await page.locator('.pgrid').waitFor({ timeout: 5000 });

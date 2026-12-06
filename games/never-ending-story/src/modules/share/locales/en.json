@@ -65,5 +65,12 @@
   "share.og.didIt": "{name} scored",
   "share.og.didItAnon": "A player scored",
   "share.og.dare": "Bet you can't beat it",
-  "share.og.inviteAnon": "A player scored {score} — bet you can't beat it"
+  "share.og.inviteAnon": "A player scored {score} — bet you can't beat it",
+  "share.line": "Share on LINE",
+  "share.sheet.inviteHint": "Copy the link, or share it with a friend on LINE",
+  "share.landing.labLocked": "Open Never Ending Story",
+  "share.result.theme": " ({theme})",
+  "share.result.invite": "Come play Never Ending Story with me!",
+  "share.result.withStars": "I got {stars}★ in {game}",
+  "share.result.cleared": "I cleared {game}"
 }

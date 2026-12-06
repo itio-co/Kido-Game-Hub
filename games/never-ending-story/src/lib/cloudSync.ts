@@ -1,3 +1,4 @@
+import { acceptedNickname } from './nickname';
 import { appStorage, appBase } from './deployment';
 /**
  * Online sync with the Cloudflare Worker API (games.itio.space/never/api).
@@ -5,6 +6,7 @@ import { appStorage, appBase } from './deployment';
  * See docs/online-leaderboard.md.
  */
 import { readPlayerId } from './playerId';
+import { clearForeignProgress, markFreshLogin } from './freshLogin';
 import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, emptyRecord, shouldShowCelebrate, viewOf, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
@@ -12,6 +14,7 @@ import { currentTags, type ClientTags } from './scoreTags';
 import { isOffline, onConnectivity, requestHealthProbe } from './connectivity';
 import { clearInvite, inviteRegisterFields, notifyInviteGate } from './inviteStore';
 import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
+import { ALL_RULESETS } from './rulesetCatalog';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
 const RUNQ_KEY = 'nesg.runQueue.v1';
@@ -106,21 +109,26 @@ function resetSyncMeta(): void {
 export function switchPlayer(playerId: string, token: string | null, nickname: string | null): void {
   appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId, nickname: nickname?.trim() || null }));
   if (token) appStorage.setItem(TOKEN_KEY, token);
+  // Drop the previous player's save, nav and queues so they cannot appear as this player's stage.
+  try {
+    if (typeof localStorage !== 'undefined') clearForeignProgress(localStorage);
+    if (typeof sessionStorage !== 'undefined') clearForeignProgress(sessionStorage);
+  } catch { /* private mode */ }
+  markFreshLogin(appStorage);
   resetSyncMeta();
 }
 
 /** A merged (tombstoned) player's token now authenticates as the primary: follow it so this device loads that save. */
+let following = false;
 function followPlayer(serverId: string | null): void {
   if (!serverId) return;
   const me = readPlayerId();
   if (serverId === me.playerId) return;
+  if (following) return;
+  following = true;
   switchPlayer(serverId, null, null);
-  void (async () => {
-    const res = await call(`players/${encodeURIComponent(serverId)}`, {}, false);
-    if (!res?.ok) return;
-    const nick = ((await res.json()) as { player?: { nickname?: string } }).player?.nickname;
-    if (nick) appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: serverId, nickname: nick }));
-  })();
+  // Reload so the next boot pulls the primary save and consumeFreshLogin opens the room.
+  if (typeof location !== 'undefined' && typeof location.reload === 'function') location.reload();
 }
 
 /** This device's role from the server (GET /players/me). Null when offline, not registered, or the token is rejected. */
@@ -146,8 +154,10 @@ export async function ensureToken(): Promise<string | null> {
   const have = appStorage.getItem(TOKEN_KEY);
   if (have) return have;
   const me = readPlayerId();
+  const nick = acceptedNickname(me.nickname);
+  if (!nick) { notifyInviteGate(); return null; }
   const referredBy = appStorage.getItem('nesg.share.from') || undefined;
-  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '', referredBy, ...inviteRegisterFields() }) }, false);
+  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: nick, referredBy, ...inviteRegisterFields() }) }, false);
   // Open Beta: not approved yet. The app shows the invite / waiting-list screen; nothing is retried here.
   if (res?.status === 403) { notifyInviteGate(); return null; }
   if (!res?.ok) return null;
@@ -334,7 +344,11 @@ async function deliverWins(): Promise<void> {
   if (!pendingStats(me.playerId, 'win').length) appStorage.removeItem(STREAK_PENDING_KEY);
 }
 
-export type OnlineRow = { playerId: string; nickname: string; score: number; timeMs: number };
+export type OnlineRow = {
+  playerId: string; nickname: string; score: number; timeMs: number;
+  seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+  avatarUrl?: string;
+};
 
 /** Last server board per game/difficulty/ruleset, so a board still shows (marked as saved) when the server is unreachable. */
 const BOARD_CACHE_KEY = 'nesg.boardCache.v1';
@@ -357,6 +371,19 @@ export async function onlineTop(game: string, difficulty: string, limit = 20, ru
   const rows = ((await res.json()) as { rows: OnlineRow[] }).rows;
   cacheTop(game, difficulty, ruleset, rows);
   return rows;
+}
+
+export type OnlineMe = OnlineRow & { rank: number };
+export type OnlineBoard = { rows: OnlineRow[]; me: OnlineMe | null; ruleset: string };
+
+/** Combined board (`ruleset=all`) with optional `me` when this device has a player token. */
+export async function onlineBoard(game: string, difficulty: string, limit = 20, ruleset: string = ALL_RULESETS): Promise<OnlineBoard | null> {
+  const q = new URLSearchParams({ game, difficulty, limit: String(limit), ruleset });
+  const res = await call(`leaderboard?${q}`, {}, true);
+  if (!res?.ok) return null;
+  const body = (await res.json()) as { rows: OnlineRow[]; me?: OnlineMe | null; ruleset?: string };
+  cacheTop(game, difficulty, ruleset, body.rows);
+  return { rows: body.rows ?? [], me: body.me ?? null, ruleset: body.ruleset ?? ruleset };
 }
 
 export async function pushNickname(nickname: string): Promise<void> {

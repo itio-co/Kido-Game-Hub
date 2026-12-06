@@ -112,6 +112,7 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="rc-accept"]').innerText(), 'เริ่มเล่น');
   await titleClear();
   await shot('intro');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '01-first-howto.png') });
   await page.locator('[data-testid="rc-accept"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="rc-item"][data-where="near"]').count(), 4);
@@ -188,9 +189,12 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, 'hinted 3-trip clear stays 3 stars');
   await shot('l1-hint-3star');
 
-  // Next: level 2, restart after a wasted trip, then clear by hints only (1 star)
+  // Next: level 2 has the same rules, so the how-to is skipped and play starts immediately
   await page.locator('[data-testid="rc-again"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l2"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-intro"]').count(), 0, 'l2 skips the how-to card');
+  await shot('l2-skip-play');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '02-skipped-level.png') });
   await item('basket').click();
   await sail();
   await sail();
@@ -209,10 +213,32 @@ async function run(name, width, height, mobile) {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'result-l2-1star.png') });
   }
 
-  // Level 3 adds a weight cap: pot (3) + basket (2) is 5, over the cap of 4, but only 2 items (count cap 3)
+  // Level 3 adds new rules (capacity 3 + weight cap): show only those, then play
   await page.locator('[data-testid="rc-again"]').click();
+  const newCard = page.locator('[data-testid="mg-howto"][data-kind="new"]');
+  await newCard.waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-stage"]').getAttribute('data-phase'), 'intro');
+  assert.equal(await page.locator('[data-testid="rc-stage"]').getAttribute('data-level'), 'l3');
+  const newText = await page.locator('[data-testid="rc-howto"]').innerText();
+  assert.match(newText, /กติกาใหม่|เรือรับได้ 3 ชิ้น/);
+  assert.match(newText, /น้ำหนักรวมบนเรือไม่เกิน 4/);
+  assert.match(newText, /ตัวเลขบนของคือน้ำหนัก/);
+  assert.ok(!/พาของทั้งหมดข้ามแม่น้ำ/.test(newText), 'new-rule card omits already-seen rules');
+  await shot('l3-new-rules');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '03-new-rules.png') });
+  await page.locator('[data-testid="rc-accept"]').click();
   await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l3"]').waitFor({ timeout: 5000 });
   await page.waitForTimeout(200);
+  // Reopen the full how-to from the header
+  await page.locator('[data-testid="rc-howto-btn"]').click();
+  await page.locator('[data-testid="mg-howto-overlay"]').waitFor({ timeout: 3000 });
+  const full = await page.locator('[data-testid="mg-howto-overlay"] [data-testid="mg-howto-list"]').innerText();
+  assert.match(full, /พาของทั้งหมดข้ามแม่น้ำด้วยเรือ/);
+  assert.match(full, /น้ำหนักรวมบนเรือไม่เกิน 4/);
+  await shot('l3-reopen-full');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '04-reopened-full.png') });
+  await page.locator('[data-testid="mg-howto-close"]').click();
+  await page.locator('[data-testid="mg-howto-overlay"]').waitFor({ state: 'detached', timeout: 3000 });
   assert.equal(await stage.getAttribute('data-weight-cap'), '4');
   assert.equal(await page.locator('[data-testid="rc-weight"]').count(), 6, 'every item shows its weight');
   assert.match(await page.locator('[data-testid="rc-status-weight"]').innerText(), /น้ำหนัก 0\/4/);
@@ -229,6 +255,28 @@ async function run(name, width, height, mobile) {
   if (name === '412x915') {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'l3-weight-overload.png') });
   }
+
+  // L4 has the same rules as L3 (skip). L5 changes capacity back to 2 and tightens the weight cap.
+  await page.evaluate(() => window.__rcPreviewResult(5));
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="rc-again"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l4"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-intro"]').count(), 0, 'l4 skips the how-to card');
+  await page.evaluate(() => window.__rcPreviewResult(7));
+  await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="rc-again"]').click();
+  const l5Card = page.locator('[data-testid="mg-howto"][data-kind="new"]');
+  await l5Card.waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="rc-stage"]').getAttribute('data-level'), 'l5');
+  const l5Text = await page.locator('[data-testid="rc-howto"]').innerText();
+  assert.match(l5Text, /น้ำหนักรวมบนเรือไม่เกิน 3/);
+  assert.match(l5Text, /เรือรับได้ 2 ชิ้น/);
+  assert.match(l5Text, /เปลี่ยนจากด่านก่อน/);
+  assert.equal(await page.locator('[data-testid="mg-howto-rule"][data-rule="weight-cap-3"]').getAttribute('data-tone'), 'new');
+  assert.equal(await page.locator('[data-testid="mg-howto-rule"][data-rule="boat-capacity-2"]').getAttribute('data-tone'), 'changed');
+  await shot('l5-changed');
+  if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '05-l5-changed.png') });
+
   await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');

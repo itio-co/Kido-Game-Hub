@@ -4,6 +4,7 @@
   "box.useKey": "ใช้กุญแจในกระเป๋า",
   "case.confirmHint": "ตอบ 3 ข้อ แล้วเลือกหลักฐานยืนยัน",
   "event.alreadyHere": "อยู่หน้านี้แล้ว",
+  "event.back": "ย้อนกลับ",
   "event.boxLockedTalk": "กล่องนี้ล็อกอยู่นะ ลองสรุปคดีบนกระดานให้ครบก่อนสิจ๊ะ",
   "event.boxOpenedAlready": "เปิดกล่องนี้แล้ว",
   "event.calRewindTitle": "ปฏิทิน: ย้อนวัน",
@@ -59,6 +60,7 @@
   "event.lock": "ล็อก",
   "event.lockedFromCase": "ยังล็อก — ปลดล็อกจากคดี {n}",
   "event.lockedFromChallenge": "ยังล็อก — เล่นผ่านในโหมดท้าดวล หรือรออีเวนต์",
+  "event.mapLockedHint": "ต่อจิ๊กซอว์แผนผังบ้านให้เสร็จ จึงจะปลดล็อก",
   "event.myRoom": "ห้องของฉัน",
   "event.new": "ใหม่",
   "event.firstClear": "ผ่านแล้วครั้งแรก",
@@ -100,5 +102,6 @@
   "note.flipHint": "แตะโน้ตเพื่อพลิกดูด้านหลัง",
   "trip.body": "เก็บของเหล่านี้เข้าที่เก็บของในห้องของเรา",
   "trip.continue": "เก็บเข้าที่เก็บของ",
-  "trip.title": "ของที่ได้ในทริปนี้"
+  "trip.title": "ของที่ได้ในทริปนี้",
+  "event.gameSettings": "ตั้งค่าเกม"
 }

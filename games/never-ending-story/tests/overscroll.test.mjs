@@ -25,6 +25,12 @@ assert.match(flow, /\.deduce[^}]*overscroll-behavior-y:\s*contain/, 'case board 
 assert.match(flow, /\.note-list[^}]*overscroll-behavior-y:\s*contain/, 'notebook list still scrolls');
 assert.match(flow, /\.time-sheet[^}]*overscroll-behavior-y:\s*contain/, 'clock/calendar sheet still scrolls');
 
+assert.match(appCss, /\.phone\s*\{[^}]*overflow:\s*clip/, '.phone uses overflow:clip so the frame cannot be programmatically scrolled');
+assert.match(appCss, /\.room\s*\{[^}]*overflow:\s*hidden/, '.room contains the scaled bleed image');
+assert.doesNotMatch(flow, /\.scrollIntoView\s*\(/, 'level map must not call scrollIntoView (it scrolls .phone)');
+assert.match(flow, /scrollChildToCenter/, 'level map scrolls only the map scroller');
+console.log('ok overscroll: practice map does not scroll the phone frame');
+
 const god = read('src/modules/god/God.svelte');
 assert.match(god, /:global\(html\)[^{]*\{[^}]*overscroll-behavior-y:\s*auto/, 'god html allows pull-to-refresh');
 assert.match(god, /:global\(body\)[^{]*\{[^}]*overscroll-behavior-y:\s*auto/, 'god body allows pull-to-refresh');

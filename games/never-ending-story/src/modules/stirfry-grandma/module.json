@@ -1,9 +1,9 @@
 {
   "id": "stirfry-grandma",
-  "name": "Stir-Fry with Grandma (lab)",
+  "name": "Stir-Fry with Grandma",
   "kind": "feature",
-  "version": "0.3.0",
-  "description": "Lab game from GDP-0006 seed_rev 7 (nes-gdp#6): a short how-to intro (Grandma's story lines are an optional theme field for an event), a fixed-seed story chart per difficulty on the rhythm engine (story mode) with the stirfry pack, Grandma's wok-rim tap, and a recipe-card reveal with the engine's stars. One input: the ingredient beat is a 3-second mash ring where fast tapping scores exponentially, a play helper shows the current action, and WebAudio sounds follow the rhythm. No fail in the lab theme (winStars 1: the pack has no lose threshold, so finishing the chart wins), no hints (the engine has none), best stars per difficulty kept apart from the practice board and shown on the difficulty buttons. Theme-agnostic: background, portrait, strings, seeds, win rule and reveal come from themes.json. Emits a result for a future event to consume, records the first-clear achievement (clear = StageResult.won) and shows the shared full-screen achievement page after the recipe card. The clear is stored but the game is never listed in the player menu while tagged isLab. GOD only (tags.isLab).",
+  "version": "0.4.0",
+  "description": "Lab game from GDP-0006 seed_rev 7 (nes-gdp#6): a short how-to intro (Grandma's story lines are an optional theme field for an event), a reusable StartCountdown (3-2-1-go) after the how-to, at each level start and on retry so timers and input stay frozen until it ends, a full run-state reset on close or exit (in-progress score, combo, ingredients and resume snapshot; local bests and server rewards stay), a fixed-seed story chart per difficulty on the rhythm engine (story mode) with the stirfry pack, Grandma's wok-rim tap, and a recipe-card reveal with the engine's stars. One input: the ingredient beat is a 3-second mash ring where fast tapping scores exponentially, a play helper shows the current action, and WebAudio sounds follow the rhythm. No fail in the lab theme (winStars 1: the pack has no lose threshold, so finishing the chart wins), no hints (the engine has none), best stars per difficulty kept apart from the practice board and shown on the difficulty buttons. Theme-agnostic: background, portrait, strings, seeds, win rule and reveal come from themes.json. Emits a result for a future event to consume, records the first-clear achievement (clear = StageResult.won) and shows the shared full-screen achievement page after the recipe card. The clear is stored but the game is never listed in the player menu while tagged isLab. GOD only (tags.isLab).",
   "entry": "src/modules/stirfry-grandma/index.ts",
   "publicEntries": [
     "src/modules/stirfry-grandma/index.ts",
@@ -11,10 +11,11 @@
     "src/modules/stirfry-grandma/ruleSets.ts"
   ],
   "dependsOn": {
-    "minigame-core": "^1.12.0",
+    "minigame-core": "^1.13.0",
     "rhythm": "^1.4.0",
     "stirfry": "^1.3.7",
-    "rules": "^0.1.0"
+    "rules": "^0.1.0",
+    "settings": "^0.1.0"
   },
   "tags": {
     "isLab": true,

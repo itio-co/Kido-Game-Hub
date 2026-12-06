@@ -34,10 +34,10 @@ const wall = (id: string, plates: number, angles: number[]) => {
 const target = (id: string) => new Set(figureDots(FIGURES[id]).map(([x, y]) => key([CENTER + x, CENTER + y])));
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((k) => b.has(k));
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.2 (short how-to)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.3 (lab settings gear)', () => {
   ok(mod.id === 'lantern-shadow' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0005', 'tags');
-  ok(mod.version === '0.1.2', 'version');
+  ok(mod.version === '0.1.3', 'version');
   ok(!!godTh['god.lab.game.lantern-shadow'], 'lab menu label');
 });
 
@@ -68,7 +68,7 @@ test('lab theme: valid, every figure, copy in th and en, keys match', () => {
   const howtoTh = th['lanternShadow.howto'].split('\n');
   const howtoEn = en['lanternShadow.howto'].split('\n');
   ok(howtoTh.length === 2 && howtoTh.length === howtoEn.length, 'howto lines');
-  ok(howtoTh[0] === 'แตะเลือกแผ่น แล้วลากเพื่อหมุน' && howtoTh[1] === 'หมุนจนเงาบนผนังเป็นรูป', 'howto is the short Thai pair');
+  ok(howtoTh[0] === 'ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น' && howtoTh[1] === 'หมุนจนเงาบนผนังเป็นรูป', 'howto is the short Thai pair');
   ok(!howtoTh.some((s) => /[123] ดาว|คำใบ้|ไม่มีแพ้/.test(s)), 'howto has no star, hint or no-lose line');
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(themeErrors('x', { ...lab, rules: { ...lab.rules, easy: { ...lab.rules.easy, plates: 1 } } }, FIGURES).some((m) => m.includes('d8')), 'one plate cannot carry 8');

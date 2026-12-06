@@ -49,6 +49,7 @@
   "invite.admin.status.rejected": "ปฏิเสธ",
   "invite.admin.title": "รายชื่อรออนุมัติ",
   "invite.admin.uses": "ใช้แล้ว {uses}/{max}",
+  "invite.admin.viaLine": "เข้าสู่ระบบด้วย LINE",
   "invite.approved.body": "ทีมงานอนุมัติคำขอของคุณแล้ว กดเข้าเล่นได้เลย",
   "invite.approved.go": "เข้าเล่น",
   "invite.approved.title": "อนุมัติแล้ว ยินดีต้อนรับ",
@@ -78,6 +79,10 @@
   "invite.gate.played": "เคยเล่นแล้วใช่ไหม",
   "invite.gate.submit": "ขอเข้าร่วม",
   "invite.gate.title": "เข้าได้เฉพาะผู้ที่ได้รับเชิญ",
+  "invite.login.body": "เข้าได้เฉพาะผู้ที่มาจากลิงก์เชิญหรือลิงก์แข่งขัน ถ้ายังไม่มีลิงก์ ให้เข้าสู่ระบบด้วย LINE แล้วรอทีมงานอนุมัติ",
+  "invite.login.line": "เข้าสู่ระบบด้วย LINE",
+  "invite.login.orCode": "หรือใส่รหัสเชิญ",
+  "invite.login.title": "เข้าสู่ระบบเพื่อเล่น",
   "invite.rejected.body": "ขออภัย ตอนนี้ยังเปิดให้เฉพาะบางกลุ่ม ลองถามเพื่อนที่ชวนคุณ หรือกลับมาตรวจสถานะอีกครั้งภายหลัง",
   "invite.rejected.title": "คำขอยังไม่ผ่านการอนุมัติ",
   "invite.waiting.body": "ทีมงานกำลังตรวจสอบคำขอของคุณ ปิดหน้านี้ได้เลย กลับมากดตรวจสถานะเมื่อไหร่ก็ได้",
@@ -88,5 +93,13 @@
   "invite.waiting.step1": "ส่งคำขอแล้ว",
   "invite.waiting.step2": "รอทีมงานอนุมัติ",
   "invite.waiting.step3": "เข้าเล่นได้",
-  "invite.waiting.title": "คุณอยู่ในรายชื่อรอแล้ว"
+  "invite.waiting.title": "คุณอยู่ในรายชื่อรอแล้ว",
+  "invite.name.title": "ใส่ชื่อก่อนเข้าเกม",
+  "invite.name.label": "ชื่อที่ให้เพื่อนเห็น",
+  "invite.name.body": "ผู้ดูแลและเพื่อนจะได้รู้ว่าเป็นใคร",
+  "invite.name.bodyLine": "ใส่ชื่อที่อยากให้เห็น ดึงมาจาก LINE แล้ว แก้ได้",
+  "invite.name.submit": "เข้าเกม",
+  "invite.admin.source.line": "เข้าสู่ระบบด้วย LINE",
+  "invite.admin.source.challenge": "ลิงก์แข่งขัน{who}",
+  "invite.admin.source.invite": "ชวนโดย {name} · รหัส {code}"
 }

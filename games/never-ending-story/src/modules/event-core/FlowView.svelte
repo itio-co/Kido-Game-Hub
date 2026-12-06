@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LabTag from '../../components/LabTag.svelte';
   import { tick } from 'svelte';
   import { imageUrl } from '../../lib/imageUrl';
   import { LEVEL_COUNT, LEVEL_THEME } from './puzzles';
@@ -21,13 +22,20 @@
   import { artworkFile } from '../cutscene';
   import { ItemBox } from '../item-box';
   import { dockRuntime } from '../dock';
+  import { resetShellScroll, scrollChildToCenter } from './scrollShell';
   import LeaveEventHost from './LeaveEventHost.svelte';
+  import EventBack from './EventBack.svelte';
   import ComicPanel from './ComicPanel.svelte';
   import ImageScene from './ImageScene.svelte';
+  import MapLockedPlaceholder from './MapLockedPlaceholder.svelte';
   import NoteInspect from './NoteInspect.svelte';
   import Minigames from './Minigames.svelte';
 
-  let { session }: { session: FlowSession } = $props();
+  let { session, godSettings }: {
+    session: FlowSession;
+    /** God-only: a settings gear on each practice card that has registered game settings. */
+    godSettings?: { show: (moduleId: string) => boolean; open: (moduleId: string) => void } | null;
+  } = $props();
 
   const storyId = $derived(primaryEventId(session.flow));
   const introPages = $derived(session.flow?.pages.filter((item) => item.eventId === storyId) ?? []);
@@ -57,6 +65,7 @@
   function sceneImage(): string {
     const scene = session.scene;
     if (!scene) return '';
+    if (scene.screen === 'house-map' && !session.mapUnlocked) return '';
     if (scene.floors) return scene.floors.find((item) => item.floor === session.mapFloor)?.image ?? scene.image;
     if (scene.images && session.slot in scene.images) return scene.images[session.slot];
     return scene.image;
@@ -79,20 +88,24 @@
 
   let lvWrapEl: HTMLDivElement | undefined = $state();
 
-  // Center the current/next playable node whenever the level map opens or
-  // progress changes (e.g. returning after clearing a stage).
+  // Center the current/next playable node in the map scroller only. Never use
+  // Element.scrollIntoView — that also scrolls `.phone` (overflow:hidden is still
+  // a scroll container) and hides the shared status bar.
   $effect(() => {
-    if (session.screen !== 'level-map') return;
-    const index = playableLevelIndex();
+    const onMap = session.screen === 'level-map';
+    const index = onMap ? playableLevelIndex() : -1;
     void session.levels[session.lvGame];
     void session.lvGame;
     let cancelled = false;
     void tick().then(() => {
       if (cancelled) return;
-      const node = lvWrapEl?.querySelector<HTMLElement>(`[data-level="${index}"]`);
+      resetShellScroll(lvWrapEl);
+      if (!onMap || !lvWrapEl) return;
+      const node = lvWrapEl.querySelector<HTMLElement>(`[data-level="${index}"]`);
       if (!node) return;
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+      scrollChildToCenter(lvWrapEl, node, reduce ? 'auto' : 'smooth');
+      resetShellScroll(lvWrapEl);
     });
     return () => { cancelled = true; };
   });
@@ -100,19 +113,23 @@
 
 <div class="flow">
   {#if session.scene}
-    <ImageScene
-      scene={session.scene}
-      image={sceneImage()}
-      spots={session.spots}
-      selected={session.selected}
-      hintId={session.hintSpot}
-      evidence={session.evidence}
-      {labelFor}
-      onSpot={(spot) => session.tapSpot(spot)}
-      onMiss={() => session.clearSpot()}
-      floor={session.mapFloor}
-      onFloor={(floor) => session.setMapFloor(floor)}
-    />
+    {#if session.screen === 'house-map' && !session.mapUnlocked}
+      <MapLockedPlaceholder />
+    {:else}
+      <ImageScene
+        scene={session.scene}
+        image={sceneImage()}
+        spots={session.spots}
+        selected={session.selected}
+        hintId={session.hintSpot}
+        evidence={session.evidence}
+        {labelFor}
+        onSpot={(spot) => session.tapSpot(spot)}
+        onMiss={() => session.clearSpot()}
+        floor={session.mapFloor}
+        onFloor={(floor) => session.setMapFloor(floor)}
+      />
+    {/if}
     {#if session.screen === 'star-box' && session.solved}
       <p class="box-state" data-testid="star-box-open">{t('box.opened')}</p>
     {/if}
@@ -197,7 +214,7 @@
               {#if cleared}<i class="medal" data-testid="gcard-cleared" title={t('event.firstClear')} aria-label={t('event.firstClear')}>🏅</i>{/if}
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
               <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
-              <small>{t(`event.group.${practiceGroup(game.group)}`)}{#if labCard} <span class="fvlab-badge" data-testid="gcard-lab">{t('event.labBadge')}</span>{/if}</small>
+              <small>{t(`event.group.${practiceGroup(game.group)}`)}{#if labCard} <LabTag testid="gcard-lab" />{/if}</small>
               {#if !unlocked}
                 {#if game.caseNo === 'soon' || game.future}
                   <small>{t('practice.comingSoon')}</small>
@@ -227,6 +244,9 @@
               </div>
             {:else if unlocked && !labCard}
               <button type="button" class="share" onclick={() => session.copyPracticeLink(game.slug)}>{t('practice.share')}</button>
+            {/if}
+            {#if godSettings?.show(game.game)}
+              <button type="button" class="share" data-testid="gcard-settings" aria-label={t('event.gameSettings')} onclick={() => godSettings?.open(game.game)}>{t('event.gameSettings')}</button>
             {/if}
           </div>
         {/each}
@@ -434,6 +454,7 @@
     </div>
   {/if}
 
+  <EventBack {session} />
   <LeaveEventHost {session} />
 </div>
 
@@ -484,7 +505,6 @@
   .gcardwrap { display: flex; flex-direction: column; gap: 4px; }
   .gcardwrap .share { min-height: 36px; font-size: var(--fs-sm); border-radius: 10px; border: 1px dashed var(--border); background: var(--chip); color: var(--text); font-weight: 700; }
   .gcard { position: relative; background: var(--surface-2); color: var(--text); border: 0; border-radius: 14px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; width: 100%; }
-  .fvlab-badge { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: var(--radius-pill, 999px); padding: 0 7px; font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.06em; }
   .gcard.off { background: var(--surface-2); color: var(--text-muted); }
   .gic { font-size: calc(var(--fs) + 16px); }
   .medal { position: absolute; top: 6px; left: 6px; font-style: normal; font-size: var(--fs-sm); line-height: 1; }

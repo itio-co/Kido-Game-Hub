@@ -5,7 +5,7 @@
  */
 import { appStorage } from '../../lib/deployment.ts';
 import { isRole } from '../../lib/roles.ts';
-import type { GodAccess } from './accessParse.ts';
+import { asGodAccessRole, type GodAccess } from './accessParse.ts';
 
 export const GOD_ACCESS_CACHE_KEY = 'nesg.godAccess.v1';
 
@@ -21,7 +21,7 @@ export function parseCachedGodAccess(raw: string | null): GodAccess | null {
     const data = JSON.parse(raw) as { role?: unknown; actions?: unknown };
     if (!isRole(data.role) || !Array.isArray(data.actions)) return null;
     const actions = data.actions.filter((item): item is string => typeof item === 'string' && item.length > 0 && item.length < 64);
-    return { role: data.role, actions };
+    return { role: asGodAccessRole(data.role), actions };
   } catch {
     return null;
   }

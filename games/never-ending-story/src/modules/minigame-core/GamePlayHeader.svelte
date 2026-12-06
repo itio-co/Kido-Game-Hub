@@ -6,16 +6,22 @@
     showHint = false,
     hintLabel = '',
     onHint,
+    showHowto = false,
+    howtoLabel = '',
+    onHowto,
     meta = null,
   }: {
     timer?: string | null;
     showHint?: boolean;
     hintLabel?: string;
     onHint?: () => void;
+    showHowto?: boolean;
+    howtoLabel?: string;
+    onHowto?: () => void;
     meta?: PlayMeta | null;
   } = $props();
 
-  const hasItems = $derived(!!(showHint && onHint) || !!timer || !!meta?.best || !!meta?.practice);
+  const hasItems = $derived(!!(showHint && onHint) || !!(showHowto && onHowto) || !!timer || !!meta?.best || !!meta?.practice);
 
   let root: HTMLElement | undefined = $state();
 
@@ -49,6 +55,9 @@
         </svg>
       </button>
     {/if}
+    {#if showHowto && onHowto}
+      <button type="button" class="icon howto" data-testid="game-play-howto" aria-label={howtoLabel} onclick={onHowto}>?</button>
+    {/if}
   </div>
   <div class="trail">
     {#if meta?.practice}<span class="prac">{meta.practice}</span>{/if}
@@ -80,7 +89,18 @@
   }
   .lead { flex: 1 1 auto; }
   .trail { flex: 0 1 auto; justify-content: flex-end; flex-wrap: wrap; }
-  .hint, .timer, .best, .prac { pointer-events: auto; }
+  .hint, .howto, .timer, .best, .prac { pointer-events: auto; }
+  .howto {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 800;
+    font-size: 16px;
+    line-height: 1;
+  }
   .timer {
     flex: none;
     min-width: 40px;
