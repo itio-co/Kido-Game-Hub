@@ -89,6 +89,8 @@
   "event.timePower": "Time-rewind power",
   "event.unlockFromCase": "Unlocks from case {n}",
   "event.unlockFromChallenge": "Clear it in a challenge, or wait for an event",
+  "event.labBadge": "LAB",
+  "event.labGame": "Lab game · GOD only",
   "event.unlockedCount": "Unlocked {unlocked}/{total} · New games unlock from the case",
   "event.who.mali": "Grandma Mali",
   "evidence.got": "Found evidence {code}",

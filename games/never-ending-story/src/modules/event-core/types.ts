@@ -179,7 +179,7 @@ export type Dialogue = Identity & {
 
 export type PracticeGame = Identity & {
   kind: 'practice-game';
-  game: 'cross' | 'jig' | 'slide' | 'ex' | 'stirfry' | 'piano' | 'typing' | 'typist' | 'fan' | 'photobox' | 'stirfry-grandma';
+  game: 'cross' | 'jig' | 'slide' | 'ex' | 'stirfry' | 'piano' | 'typing' | 'typist' | 'fan' | 'photobox' | 'stirfry-grandma' | 'connecting-star' | 'lantern-shadow' | 'river-crossing' | 'knot-untangle';
   route?: string;
   icon: string;
   group: PracticeGroup;

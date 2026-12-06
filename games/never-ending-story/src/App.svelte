@@ -14,8 +14,8 @@
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
   import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
-  import { hasFirstClear } from './modules/gamification/firstClear';
-  import { loadLab } from './lib/labGames';
+  import { isHubLabGame } from './modules/event-core/practiceUnlock';
+  import { LAB_GAMES, loadLab } from './lib/labGames';
   import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -55,6 +55,7 @@
   import {
     GodFloat,
     GodLogin,
+    effectiveAccess,
     godButtonVisible,
     godFloatVisible,
     hasGodPet,
@@ -63,10 +64,13 @@
     preferPasswordSession,
     probeWithRetry,
     probeGodAccess,
+    readActAs,
     readCachedGodAccess,
     readStayOut,
     writeCachedGodAccess,
     saveFloatPrefs,
+    validActAs,
+    writeActAs,
     sessionRead,
     sessionRemove,
     sessionWrite,
@@ -127,6 +131,19 @@
   let godRole = $state<Role | null>(cachedAccess?.role ?? null);
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
   const godReady = $derived(hasGodPet(godActions));
+  // "Act as another role": a view-only preview of a LOWER role on this page. Session-only, never sent to a server,
+  // and dropped the moment it is not below the real role. The GOD float and the Settings control stay on the real access.
+  const actStore = { getItem: sessionRead, setItem: sessionWrite, removeItem: sessionRemove };
+  let actingAs = $state<Role | null>(readActAs(actStore, cachedAccess?.role ?? null));
+  const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
+  const effectiveReady = $derived(hasGodPet(effective.actions));
+  function setActingAs(next: Role | null): void {
+    actingAs = validActAs(next, godRole);
+    writeActAs(actStore, actingAs);
+  }
+  $effect(() => {
+    if (actingAs && validActAs(actingAs, godRole) === null) setActingAs(null);
+  });
   let stayOut = $state(readStayOut(sessionRead));
   let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
@@ -150,15 +167,17 @@
   const editing = $derived(route.startsWith('#/editor'));
   const browsing = $derived(route.startsWith('#/assets'));
   const mini = $derived(minigameRoute(route));
-  const playingGrandma = $derived(route.startsWith('#/play/stirfry-grandma'));
-  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingGrandma);
+  /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
+  const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
+  const playingLab = $derived(labRouteId !== null);
+  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingLab);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
   const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingGrandma || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingLab || !!challenge || showingBoard);
   const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
@@ -253,20 +272,25 @@
     }, 2200);
   }
 
-  let GrandmaView = $state<Component<{ onClose: () => void }> | null>(null);
+  /** The practice list shows lab cards only while the GOD float shows: same condition (permission, local toggle, not signed out). */
+  const labListed = $derived(godFloatVisible(effectiveReady, floatPrefs.on, stayOut));
+  $effect(() => session.setLabAccess(labListed));
+
+  let LabView = $state<Component<{ onClose: () => void }> | null>(null);
   $effect(() => {
-    if (!playingGrandma) {
-      GrandmaView = null;
+    const id = labRouteId;
+    if (!id) {
+      LabView = null;
       return;
     }
-    const allow = godReady || hasFirstClear(session.achievements, 'stirfry-grandma') || session.played.includes('flow/practice/stirfry-grandma');
-    if (!allow) {
+    // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
+    if (!effectiveReady) {
       showToast(t('event.lockedFromChallenge'));
       toPractice();
       return;
     }
     let cancelled = false;
-    void loadLab('stirfry-grandma', true).then((view) => { if (!cancelled) GrandmaView = view; });
+    void loadLab(id, true).then((view) => { if (!cancelled) LabView = view; });
     return () => { cancelled = true; };
   });
 
@@ -812,9 +836,10 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
-  {:else if playingGrandma}
-    {#if GrandmaView}
-      <GrandmaView onClose={toPractice} />
+  {:else if playingLab}
+    {#if LabView}
+      <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. -->
+      <div class="applab" data-testid="practice-lab-host"><LabView onClose={toPractice} /></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
@@ -1080,7 +1105,7 @@
     {/if}
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
-    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />
+    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} {actingAs} onActAs={setActingAs} />
   {/if}
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
@@ -1112,6 +1137,7 @@
 </div>
 
 <style>
+  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
   .theme-chip {
     position: absolute;
     left: 12px;
