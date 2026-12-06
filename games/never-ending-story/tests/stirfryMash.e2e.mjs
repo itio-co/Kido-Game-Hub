@@ -66,6 +66,54 @@ async function open(width, height, { sound, touch, video }) {
 const tapAt = async (page, touch, x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 const num = (s) => Number(s);
 
+/** Asset rim of the 640² wok photo, as fractions of the image. */
+const WOK_RIM = { cx: 322 / 640, cy: 304 / 640, r: 276 / 640 };
+
+/** Expected rim in viewport pixels, mapped through the rendered wok image (object-fit: cover). */
+async function expectedRim(page) {
+  return page.evaluate((rim) => {
+    const wok = document.querySelector('[data-testid="rhythm-wok"]') || document.querySelector('.sf .wok');
+    const img = wok.querySelector('[data-testid="wok-pan"] img.on') || wok.querySelector('[data-testid="wok-pan"] img');
+    const wr = wok.getBoundingClientRect();
+    const natW = img.naturalWidth || 640;
+    const natH = img.naturalHeight || 640;
+    const scale = Math.max(wr.width / natW, wr.height / natH);
+    const dispW = natW * scale;
+    const dispH = natH * scale;
+    const ox = wr.left + (wr.width - dispW) / 2;
+    const oy = wr.top + (wr.height - dispH) / 2;
+    return { cx: ox + rim.cx * dispW, cy: oy + rim.cy * dispH, r: rim.r * natW * scale };
+  }, WOK_RIM);
+}
+
+/** Mid-stroke of the orange hit-zone ring. */
+async function hitZone(page) {
+  return page.evaluate(() => {
+    const z = document.querySelector('[data-testid="rhythm-hit-zone"]');
+    const b = z.getBoundingClientRect();
+    const stroke = parseFloat(getComputedStyle(z).borderTopWidth) || 0;
+    return { cx: b.left + b.width / 2, cy: b.top + b.height / 2, r: b.width / 2 - stroke / 2 };
+  });
+}
+
+async function assertRimAlign(page, label) {
+  const exp = await expectedRim(page);
+  const hit = await hitZone(page);
+  const dc = Math.hypot(hit.cx - exp.cx, hit.cy - exp.cy);
+  const dr = Math.abs(hit.r - exp.r);
+  assert.ok(dc <= 2, `${label}: hit-zone centre is ${dc.toFixed(2)}px from the wok centre (need ≤ 2)`);
+  assert.ok(dr <= 3, `${label}: hit-zone radius is ${dr.toFixed(2)}px from the rim (need ≤ 3; hit ${hit.r.toFixed(1)} vs rim ${exp.r.toFixed(1)})`);
+  const rings = await page.evaluate(() => [...document.querySelectorAll('[data-testid="rhythm-approach"]')].map((el) => {
+    const b = el.getBoundingClientRect();
+    return { cx: b.left + b.width / 2, cy: b.top + b.height / 2 };
+  }));
+  for (const [i, ring] of rings.entries()) {
+    const d = Math.hypot(ring.cx - hit.cx, ring.cy - hit.cy);
+    assert.ok(d <= 2, `${label}: approach ring ${i} centre is ${d.toFixed(2)}px off the hit-zone centre`);
+  }
+  return { exp, hit };
+}
+
 async function run(width, height, { touch, video = false }) {
   const name = `${width}x${height}`;
   const { ctx, page } = await open(width, height, { sound: true, touch, video });
@@ -85,7 +133,15 @@ async function run(width, height, { touch, video = false }) {
   const assist = page.locator('[data-testid="rhythm-assist"]');
   assert.equal(await assist.locator('.chip').count(), 2, `${name}: play helper has the two steps`);
   assert.equal(await assist.getAttribute('data-phase'), 'stir', `${name}: starts in stir`);
-  assert.equal(await page.locator('[data-testid="rhythm-mash"]').count(), 0, `${name}: no ring before the first cue`);
+  assert.equal(await page.locator('[data-testid="rhythm-mash"]').count(), 0, `${name}: no mash readout before the first cue`);
+  await assertRimAlign(page, `${name} before mash`);
+  // A ring that has crossed the wok rim fades instead of popping off.
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="rhythm-approach"][data-past="1"]'), { timeout: 8000 });
+  const faded = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="rhythm-approach"][data-past="1"]');
+    return { p: Number(el.dataset.p), op: parseFloat(getComputedStyle(el).opacity) };
+  });
+  assert.ok(faded.p > 1 && faded.op < 1 && faded.op > 0, `${name}: a ring past the rim is fading (p=${faded.p}, op=${faded.op})`);
 
   // A tap anywhere (here the assist bar, not the wok) stirs and is judged.
   const box = await assist.boundingBox();
@@ -102,19 +158,48 @@ async function run(width, height, { touch, video = false }) {
     const cue = await page.locator('.prompt').innerText();
     assert.ok(cue.includes('กดรัว'), `${name} ring ${i + 1}: cue text "${cue}"`);
     if (i === 0) {
-      // Thick band, a different colour from the stir ring, draining.
+      await page.locator('[data-testid="rhythm-mash-band"]').waitFor({ timeout: 2000 });
+      await assertRimAlign(page, `${name} during mash`);
       const look = await page.evaluate(() => {
         const band = document.querySelector('[data-testid="rhythm-mash-band"]');
         const hit = document.querySelector('[data-testid="rhythm-hit-zone"]');
-        const svg = band.ownerSVGElement.getBoundingClientRect();
-        return { stroke: getComputedStyle(band).stroke, hit: getComputedStyle(hit).borderTopColor, widthPx: (parseFloat(getComputedStyle(band).strokeWidth) / 100) * svg.width, size: svg.width };
+        const rings = [...document.querySelectorAll('[data-testid="rhythm-approach"]')].map((el) => {
+          const b = el.getBoundingClientRect();
+          return { p: Number(el.dataset.p), r: b.width / 2, cx: b.left + b.width / 2, cy: b.top + b.height / 2 };
+        });
+        const bb = band.getBoundingClientRect();
+        const cs = getComputedStyle(band);
+        const bg = cs.backgroundColor;
+        let r = 0, g = 0, b = 0, a = 1;
+        const rgb = bg.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?/);
+        const srgb = bg.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?/);
+        if (rgb) { r = +rgb[1]; g = +rgb[2]; b = +rgb[3]; a = rgb[4] !== undefined ? +rgb[4] : 1; }
+        else if (srgb) { r = +srgb[1] * 255; g = +srgb[2] * 255; b = +srgb[3] * 255; a = srgb[4] !== undefined ? +srgb[4] : 1; }
+        return {
+          inner: Number(band.getAttribute('data-inner')),
+          outer: Number(band.getAttribute('data-outer')),
+          overHit: band.getAttribute('data-over-hit'),
+          bg,
+          greenish: g > r && g > b,
+          alpha: a,
+          widthPx: bb.width,
+          hitColor: getComputedStyle(hit).borderTopColor,
+          rings: rings.length,
+          bandCx: bb.left + bb.width / 2,
+          bandCy: bb.top + bb.height / 2,
+        };
       });
-      assert.notEqual(look.stroke, look.hit, `${name}: ring colour differs from the stir ring (${look.stroke} vs ${look.hit})`);
-      assert.ok(look.widthPx >= 18, `${name}: band is thick (${look.widthPx.toFixed(1)}px of ${look.size.toFixed(0)}px)`);
-      const left0 = num(await page.locator('[data-testid="rhythm-mash-band"]').getAttribute('data-left'));
-      await page.waitForTimeout(500);
-      const left1 = num(await page.locator('[data-testid="rhythm-mash-band"]').getAttribute('data-left'));
-      assert.ok(left1 < left0, `${name}: band drains (${left0} -> ${left1})`);
+      assert.equal(look.overHit, '1', `${name}: mash counts while the band is over the rim`);
+      assert.ok(look.inner > look.outer, `${name}: band fills the space between rings (inner p ${look.inner} > outer ${look.outer})`);
+      assert.ok(look.rings >= 1, `${name}: approach rings keep moving during the mash window`);
+      assert.ok(look.greenish && look.alpha < 1, `${name}: band is a translucent green fill (${look.bg})`);
+      assert.ok(look.widthPx >= 40, `${name}: the traveling band is thick (${look.widthPx.toFixed(1)}px)`);
+      const inner0 = look.inner, outer0 = look.outer;
+      await page.waitForTimeout(400);
+      const later = await page.locator('[data-testid="rhythm-mash-band"]').getAttribute('data-inner');
+      const outer1 = await page.locator('[data-testid="rhythm-mash-band"]').getAttribute('data-outer');
+      assert.ok(num(later) >= inner0 - 0.001, `${name}: band inner edge moves inward (${inner0} -> ${later})`);
+      assert.ok(num(outer1) > outer0, `${name}: band outer edge moves inward (${outer0} -> ${outer1})`);
     }
     // Mash: real taps (touch on mobile), alternating the wok and the helper bar to prove any spot works.
     const scoreBefore = num(await page.locator('.score .num').innerText());
@@ -124,7 +209,22 @@ async function run(width, height, { touch, video = false }) {
       const spot = n % 2 ? { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 } : { x: wok.x + wok.width / 2, y: wok.y + wok.height / 2 };
       await tapAt(page, touch, spot.x, spot.y);
       await page.waitForTimeout(touch ? 40 : 60);
-      if (i === 2 && n === 9) await shot('mash-mid');
+      if (i === 2 && n === 9) {
+        await shot('mash-mid');
+        if (SHOTS) {
+          await page.locator('[data-testid="god-float"]').evaluate((el) => { el.style.visibility = 'hidden'; });
+          const box = await page.locator('[data-testid="rhythm-wok"]').boundingBox();
+          if (box) {
+            mkdirSync(SHOTS, { recursive: true });
+            const pad = 8;
+            await page.screenshot({
+              path: join(SHOTS, `after-${name}-wok-closeup.png`),
+              clip: { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + pad * 2, height: box.height + pad * 2 },
+            });
+          }
+          await page.locator('[data-testid="god-float"]').evaluate((el) => { el.style.visibility = ''; });
+        }
+      }
     }
     const taken = num(await ring.getAttribute('data-taps'));
     assert.equal(taken, taps, `${name} ring ${i + 1}: ${taps} taps counted once each (got ${taken})`);

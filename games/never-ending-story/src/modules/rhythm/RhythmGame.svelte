@@ -4,9 +4,9 @@
   import { readPlayerId, setNickname } from '../../lib/playerId';
   import { bestFor, clearRun, defaultRun, readRun, recordBest, starsFor, writeRun, type RhythmRun } from './store';
   import type { Judgement, RhythmPack, RhythmStory, StageProps } from './types';
-  import { APPROACH_BEATS, METRO_LOOKAHEAD_MS, approachMarks, metroAccent, nextMetroBeat, type ApproachMark } from './metro';
+  import { APPROACH_BEATS, APPROACH_STROKE_PX, HIT_STROKE_PX, METRO_LOOKAHEAD_MS, approachMarks, mapHitRim, metroAccent, nextMetroBeat, type ApproachMark, type RimPx } from './metro';
   import { disposeClick, playMetroClick, resumeClick } from './click';
-  import { mashPhase, ringLeft, tapAction, tapGain, type MashPhase } from './mash';
+  import { mashBand, mashPhase, tapAction, tapGain, type MashBand, type MashPhase } from './mash';
   import { readRhythmPrefs, writeRhythmPrefs } from './prefs';
   import { readSave } from '../../lib/save.ts';
   import manifest from './module.json';
@@ -57,11 +57,32 @@
   // Mash beat (story mode only, see mash.ts): one input, a timed ring per ingredient cue.
   const mash = $derived(story?.mash);
   let mashUntil = $state<number | null>(null);
+  let mashStartAt = $state<number | null>(null);
   let mashTaps = $state(0);
   let mashGain = $state(0);
-  let mashLeft = $state(0);
   let mashPh = $state<MashPhase>('stir');
   let mashSoonFired = false;
+  let mashBandView = $state<MashBand | null>(null);
+  let wokEl = $state<HTMLButtonElement | null>(null);
+  let rimPx = $state<RimPx>({ cx: 0, cy: 0, r: 0, span: 0 });
+  let rimObs: ResizeObserver | null = null;
+
+  function measureRim(): void {
+    const wok = wokEl;
+    if (!wok) return;
+    const w = wok.clientWidth;
+    const h = wok.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const img = wok.querySelector<HTMLImageElement>('[data-testid="wok-pan"] img.on, [data-testid="wok-pan"] img');
+    const pan = wok.querySelector<HTMLElement>('[data-testid="wok-pan"]');
+    // Layout box only (ignore the beat-pulse scale transform on the pan).
+    const imgBox = img
+      ? { x: (pan?.offsetLeft ?? 0) + img.offsetLeft, y: (pan?.offsetTop ?? 0) + img.offsetTop, w: img.clientWidth, h: img.clientHeight, natW: img.naturalWidth, natH: img.naturalHeight }
+      : pan
+        ? { x: pan.offsetLeft, y: pan.offsetTop, w: pan.clientWidth, h: pan.clientHeight, natW: pan.clientWidth, natH: pan.clientHeight }
+        : null;
+    rimPx = mapHitRim({ w, h }, pack.hitRim, imgBox);
+  }
 
   function soundEnabled(): boolean {
     try {
@@ -195,10 +216,11 @@
     nextIngAt = playStart + (chart[0] ?? Infinity);
     nextMetro = 0;
     mashUntil = null;
+    mashStartAt = null;
     mashTaps = 0;
-    mashLeft = 0;
     mashPh = 'stir';
     mashSoonFired = false;
+    mashBandView = null;
     resumeClick();
     scheduleMetro(playStart);
     persist();
@@ -364,12 +386,12 @@
     if (run.progress >= 100) finish('done');
   }
 
-  function startMash(ts: number): void {
+  function startMash(startAt: number): void {
     if (!mash) return;
-    mashUntil = ts + mash.durationMs;
+    mashStartAt = startAt;
+    mashUntil = startAt + mash.durationMs;
     mashTaps = 0;
     mashGain = 0;
-    mashLeft = 1;
     msg = '';
     mash.hooks?.onStart?.();
   }
@@ -378,6 +400,8 @@
     if (!mash) return;
     const taps = mashTaps;
     mashUntil = null;
+    mashStartAt = null;
+    mashBandView = null;
     mashSoonFired = false;
     if (taps > 0) {
       run.ingredientHits += 1;
@@ -438,18 +462,18 @@
       nextBeatAt += P.beatMs;
       pack.hooks?.onBeat?.();
     }
-    marks = mashUntil !== null ? [] : approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
+    marks = approachMarks(ts, nextBeatAt, P.beatMs, run.ingredientDue, APPROACH_BEATS);
     scheduleMetro(ts);
 
     if (mash) {
-      if (mashUntil === null && ts >= nextIngAt) startMash(ts);
-      else if (mashUntil !== null) {
-        mashLeft = ringLeft(ts, mashUntil, mash.durationMs);
-        if (ts >= mashUntil) endMash(ts);
-      } else if (nextIngAt - ts <= mash.soonMs && !mashSoonFired) {
+      if (mashUntil === null && Number.isFinite(nextIngAt) && ts >= nextIngAt) startMash(nextIngAt);
+      else if (mashUntil !== null && ts >= mashUntil) endMash(ts);
+      else if (mashUntil === null && nextIngAt - ts <= mash.soonMs && !mashSoonFired) {
         mashSoonFired = true;
         mash.hooks?.onSoon?.();
       }
+      const startAt = mashStartAt ?? (Number.isFinite(nextIngAt) ? nextIngAt : null);
+      mashBandView = startAt !== null ? mashBand(ts, startAt, mash.durationMs, P.beatMs) : null;
       mashPh = mashPhase(ts, nextIngAt, mashUntil, mash.soonMs);
     } else if (run.ingredientDue === null && ts >= nextIngAt) {
       run.ingredientDue = ts + P.extraLeadMs;
@@ -530,8 +554,25 @@
     run = { ...run, difficulty: link.difficulty, seed: link.seed };
   }
 
+  $effect(() => {
+    // Re-measure when the wok button is bound or the window resizes; pack.hitRim is stable per pack.
+    const wok = wokEl;
+    rimObs?.disconnect();
+    rimObs = null;
+    if (!wok) return;
+    measureRim();
+    if (typeof ResizeObserver !== 'undefined') {
+      rimObs = new ResizeObserver(() => measureRim());
+      rimObs.observe(wok);
+    }
+    const img = wok.querySelector('img');
+    if (img && !img.complete) img.addEventListener('load', measureRim, { once: true });
+    return () => rimObs?.disconnect();
+  });
+
   onDestroy(() => {
     removeEventListener('hashchange', applyLink);
+    rimObs?.disconnect();
     window.clearTimeout(msgTimer);
     window.clearTimeout(pulseTimer);
     cancelAnimationFrame(raf);
@@ -595,11 +636,17 @@
         <button
           type="button"
           class="wok"
+          class:ready={rimPx.r > 0}
+          bind:this={wokEl}
           class:flash={beatFlash}
           class:pulse={beatPulse}
           class:due={adding}
           class:mashing={mash && mashUntil !== null}
-          style="--glow:{ringGlow}"
+          style="--glow:{ringGlow};--rim-cx:{rimPx.cx}px;--rim-cy:{rimPx.cy}px;--rim-r:{rimPx.r}px;--approach-span:{rimPx.span}px;--hit-stroke:{HIT_STROKE_PX}px;--approach-stroke:{APPROACH_STROKE_PX}px"
+          data-testid="rhythm-wok"
+          data-rim-cx={rimPx.cx.toFixed(2)}
+          data-rim-cy={rimPx.cy.toFixed(2)}
+          data-rim-r={rimPx.r.toFixed(2)}
           data-judgement={msg ? msgJudgement : ''}
           onclick={mash ? onActKey : run.ingredientDue !== null ? onIngredient : onStir}
           aria-label={mash ? (mashUntil !== null ? mash.labels.mash : mash.labels.stir) : run.ingredientDue !== null ? c('add') : c('stir')}
@@ -610,8 +657,11 @@
               <span
                 class="approach"
                 class:ing={mark.ingredient}
-                style="--p:{mark.p}"
+                class:past={mark.p > 1}
+                style="--p:{mark.p};--op:{mark.op}"
                 data-testid="rhythm-approach"
+                data-p={mark.p.toFixed(3)}
+                data-past={mark.p > 1 ? '1' : '0'}
               ></span>
             {/each}
             <span
@@ -621,12 +671,19 @@
               data-judgement={msg ? msgJudgement : ''}
             ></span>
           </span>
+          {#if mashBandView}
+            <span
+              class="mash-band"
+              data-testid="rhythm-mash-band"
+              data-inner={mashBandView.innerP.toFixed(3)}
+              data-outer={mashBandView.outerP.toFixed(3)}
+              data-over-hit={mashBandView.overHit ? '1' : '0'}
+              style="--inner-p:{mashBandView.innerP};--outer-p:{mashBandView.outerP}"
+              aria-hidden="true"
+            ></span>
+          {/if}
           {#if mash && mashUntil !== null}
             <span class="mash" data-testid="rhythm-mash" data-taps={mashTaps} data-gain={mashGain} aria-hidden="true">
-              <svg viewBox="0 0 100 100">
-                <circle class="mash-track" cx="50" cy="50" r="43" />
-                <circle class="mash-band" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="{(mashLeft * 100).toFixed(2)} 100" data-testid="rhythm-mash-band" data-left={mashLeft.toFixed(3)} />
-              </svg>
               {#key mashTaps}<b class="mash-count" data-testid="rhythm-mash-count">×{mashTaps}</b>{/key}
               <span class="mash-gain" data-testid="rhythm-mash-gain">+{mashGain}</span>
             </span>
@@ -761,11 +818,16 @@
     pointer-events: none;
   }
   .approach {
+    --rad: calc(var(--rim-r) + (1 - var(--p)) * var(--approach-span));
     position: absolute;
-    inset: calc(12% - (1 - var(--p)) * 30%);
+    left: calc(var(--rim-cx) - var(--rad) - var(--approach-stroke) / 2);
+    top: calc(var(--rim-cy) - var(--rad) - var(--approach-stroke) / 2);
+    width: calc(var(--rad) * 2 + var(--approach-stroke));
+    height: calc(var(--rad) * 2 + var(--approach-stroke));
     border-radius: 50%;
-    border: 3px solid color-mix(in srgb, var(--text) 55%, var(--accent));
-    opacity: calc(0.28 + var(--p) * 0.72);
+    border: var(--approach-stroke) solid color-mix(in srgb, var(--text) 55%, var(--accent));
+    opacity: var(--op, calc(0.28 + var(--p) * 0.72));
+    box-sizing: border-box;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 70%, transparent);
   }
   .approach.ing {
@@ -774,9 +836,13 @@
   }
   .hit-zone {
     position: absolute;
-    inset: 12%;
+    left: calc(var(--rim-cx) - var(--rim-r) - var(--hit-stroke) / 2);
+    top: calc(var(--rim-cy) - var(--rim-r) - var(--hit-stroke) / 2);
+    width: calc(var(--rim-r) * 2 + var(--hit-stroke));
+    height: calc(var(--rim-r) * 2 + var(--hit-stroke));
     border-radius: 50%;
-    border: 6px solid var(--accent);
+    border: var(--hit-stroke) solid var(--accent);
+    box-sizing: border-box;
     box-shadow:
       0 0 0 3px var(--surface),
       0 0 0 6px color-mix(in srgb, var(--accent) 65%, transparent),
@@ -823,13 +889,24 @@
   }
   .play.single { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .wok { touch-action: manipulation; }
-  .wok.mashing .lane { opacity: 0; }
+  .wok .lane { visibility: hidden; }
+  .wok.ready .lane { visibility: visible; }
   .wok.mashing :global(.pan) { box-shadow: 0 0 0 4px var(--success), 0 14px 30px var(--scrim); }
-  .mash { position: absolute; inset: -2%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-  .mash svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-  .mash-track, .mash-band { fill: none; stroke-width: 9; }
-  .mash-track { stroke: color-mix(in srgb, var(--surface) 70%, transparent); }
-  .mash-band { stroke: var(--success); stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--success) 70%, transparent)); }
+  .mash-band {
+    --outer-rad: calc(var(--rim-r) + (1 - var(--outer-p)) * var(--approach-span));
+    --inner-rad: calc(var(--rim-r) + (1 - var(--inner-p)) * var(--approach-span));
+    position: absolute;
+    left: calc(var(--rim-cx) - var(--outer-rad));
+    top: calc(var(--rim-cy) - var(--outer-rad));
+    width: calc(var(--outer-rad) * 2);
+    height: calc(var(--outer-rad) * 2);
+    border-radius: 50%;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--success) 38%, transparent);
+    -webkit-mask-image: radial-gradient(circle closest-side at center, transparent calc(var(--inner-rad) / var(--outer-rad) * 100%), var(--text) calc(var(--inner-rad) / var(--outer-rad) * 100%));
+    mask-image: radial-gradient(circle closest-side at center, transparent calc(var(--inner-rad) / var(--outer-rad) * 100%), var(--text) calc(var(--inner-rad) / var(--outer-rad) * 100%));
+  }
+  .mash { position: absolute; left: calc(var(--rim-cx) - var(--rim-r)); top: calc(var(--rim-cy) - var(--rim-r)); width: calc(var(--rim-r) * 2); height: calc(var(--rim-r) * 2); pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
   .mash-count { position: relative; background: var(--hud); color: var(--text); border: 2px solid var(--success); border-radius: 999px; font-weight: 900; padding: 2px 16px; }
   .mash-gain { position: relative; background: var(--hud); color: var(--success); border-radius: 999px; font-weight: 900; font-size: calc(var(--fs) + 2px); padding: 0 12px; font-variant-numeric: tabular-nums; }
   .mash-count { font-size: calc(var(--fs) + 22px); font-variant-numeric: tabular-nums; line-height: 1.15; animation: mash-pop 120ms ease-out; }

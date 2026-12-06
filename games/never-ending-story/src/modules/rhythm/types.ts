@@ -41,6 +41,13 @@ export type RhythmPack = {
   legacyVersion: string;
   rulesets: Record<string, { params: RhythmParams }>;
   theme: { background: string; accent?: string };
+  /**
+   * Optional hit-zone rim as fractions of the pack's stage image (cx, cy, r).
+   * The engine maps this through the rendered image (object-fit: cover) so the
+   * target ring sits on the real subject — for stir-fry, the wok centre and rim.
+   * Absent: the ring is centred on the stage box at the default inset.
+   */
+  hitRim?: { cx: number; cy: number; r: number };
   /** Visual inside the play area, driven by StageProps. */
   Stage: Component<StageProps>;
   hooks?: {

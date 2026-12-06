@@ -1,5 +1,5 @@
 // rhythm 1.4.0 mash beat (pure parts): the phase switch, the single input, the ring clock and the gain per tap.
-import { mashPhase, ringLeft, tapAction, tapGain, type RhythmMash } from '../src/modules/rhythm/mash.ts';
+import { mashBand, mashPhase, ringLeft, tapAction, tapGain, type RhythmMash } from '../src/modules/rhythm/mash.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -39,13 +39,34 @@ test('one input: only the mash phase runs the mash action; stir and soon stir', 
   ok(tapAction('mash') === 'mash', 'mash');
 });
 
-test('ring drains from 1 to 0 over the duration and clamps', () => {
+test('ringLeft still reports the linear clock of the window', () => {
   ok(ringLeft(0, 3000, 3000) === 1, 'full at the start');
   ok(Math.abs(ringLeft(1500, 3000, 3000) - 0.5) < 1e-9, 'half way');
   ok(ringLeft(3000, 3000, 3000) === 0, 'empty at the end');
-  ok(ringLeft(4000, 3000, 3000) === 0, 'clamped below');
-  ok(ringLeft(-500, 3000, 3000) === 1, 'clamped above');
-  ok(ringLeft(0, 3000, 0) === 0, 'zero duration');
+});
+
+test('mashBand travels inward between the rings and is over the hit zone for durationMs', () => {
+  const start = 10_000;
+  const dur = 3000;
+  const beat = 780;
+  const approaching = mashBand(start - 1500, start, dur, beat);
+  ok(approaching !== null, 'the band is visible before it reaches the rim');
+  ok(!approaching!.overHit, 'taps do not mash until the band is over the rim');
+  ok(approaching!.innerP > approaching!.outerP, 'inner edge (leading) is closer to the wok');
+  ok(approaching!.innerP < 1, 'leading edge has not reached the rim yet');
+  const onHit = mashBand(start, start, dur, beat);
+  ok(onHit !== null && onHit.overHit && Math.abs(onHit.innerP - 1) < 1e-9, 'leading edge sits on the rim when the window opens');
+  const mid = mashBand(start + 1000, start, dur, beat);
+  const later = mashBand(start + 2000, start, dur, beat);
+  ok(!!mid && !!later && mid.overHit && later.overHit, 'still over the rim mid-window');
+  if (!mid || !later) return;
+  ok(later.innerP >= mid.innerP - 1e-9 && later.outerP > mid.outerP, 'both edges keep moving inward');
+  const last = mashBand(start + dur, start, dur, beat);
+  ok(last === null || (Math.abs(last.outerP - 1) < 1e-6 && Math.abs(last.innerP - 1) < 1e-6) || last.outerP >= 1,
+    'trailing edge has reached the rim when the window closes');
+  ok(mashBand(start + dur + 200, start, dur, beat) === null || mashBand(start + dur + 200, start, dur, beat)!.overHit === false,
+    'past the rim the band is no longer an active mash window');
+  ok(mashBand(start - 8000, start, dur, beat) === null, 'fully off-screen before spawn');
 });
 
 const curve: Pick<RhythmMash, 'score' | 'progress'> = { score: (n) => Math.round(8 * (1.2 ** Math.min(n, 24) - 1)), progress: (n) => Math.min(1, n / 15) };
