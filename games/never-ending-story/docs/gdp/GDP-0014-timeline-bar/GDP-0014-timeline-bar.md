@@ -2,7 +2,7 @@
 id: GDP-0014
 title: แถบไทม์ไลน์ด้านล่างจอ
 title_en: Timeline Bar
-type: feature
+type: system
 status: proposed
 superseded_by:
 modules: [event-core, echo-sense, timeline-bar, cutscene]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (revision: vision-only storybook flashback on existing event-core cutscene pages; discrete snapshots)
 created: 2026-12-05T18:10:00+07:00
-seed_rev: 3
+seed_rev: 4
 uses: [GDP-0013]
 used_by: [GDP-0010, GDP-0013]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/101
