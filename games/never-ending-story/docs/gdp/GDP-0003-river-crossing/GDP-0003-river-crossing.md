@@ -2,7 +2,7 @@
 id: GDP-0003
 title: ข้ามแม่น้ำและบริหารทรัพยากร
 title_en: River Crossing
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (revision: level-1 4 items, 1-star floor, later weight limit)
 created: 2026-12-05T14:42:00+07:00
-seed_rev: 7
+seed_rev: 8
 uses: []
 used_by: [GDP-0010]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/90
