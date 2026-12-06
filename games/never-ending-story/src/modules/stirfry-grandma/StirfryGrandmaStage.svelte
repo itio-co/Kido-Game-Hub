@@ -7,6 +7,8 @@
   import { stirfryPack } from '../stirfry';
   import { GAME_ID, STAGE_DIFFICULTIES, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
   import { stageTheme } from './themes';
+  import { mashConfig } from './mash';
+  import { mashSounds, stirSound } from './sfx';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (lab only logs it). */
   let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StageResult) => void; onExit: () => void } = $props();
@@ -40,8 +42,19 @@
 
   // url() inside a custom property resolves against the stylesheet, so pass an absolute href.
   const bgHref = $derived(new URL(imageUrl(theme.background), document.baseURI).href);
-  const pack = $derived<RhythmPack>({ ...stirfryPack, storageKey: theme.storageKey, theme: { background: imageUrl(theme.background) } });
-  const story = $derived({ difficulty, seed: seedFor(theme, difficulty), onResult: finished });
+  // Sound follows the rhythm: stir hits knock, taps on the ingredient ring pop (sfx.ts; silent when the player's sound is off).
+  const pack = $derived<RhythmPack>({
+    ...stirfryPack,
+    storageKey: theme.storageKey,
+    theme: { background: imageUrl(theme.background) },
+    hooks: { onJudge: (j) => stirSound(j) },
+  });
+  // One input + the ingredient mash ring (rhythm story `mash`): the play helper replaces the two buttons.
+  const mash = mashConfig(
+    { stir: t('stirfryGrandma.assist.stir'), mash: t('stirfryGrandma.assist.mash'), soon: t('stirfryGrandma.assist.soon'), cue: t('stirfryGrandma.mash.cue') },
+    { onSoon: mashSounds.soon, onStart: mashSounds.start, onTap: mashSounds.tap, onEnd: mashSounds.end },
+  );
+  const story = $derived({ difficulty, seed: seedFor(theme, difficulty), onResult: finished, mash });
 
   function accept(): void {
     result = null;

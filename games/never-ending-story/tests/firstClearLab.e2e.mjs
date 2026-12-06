@@ -67,12 +67,21 @@ await page.locator('[data-testid="sfg-accept"]').tap();
 const stage = page.locator('[data-testid="sfg-stage"]');
 await tickUntil(page.locator('[data-testid="sfg-stage"][data-phase="play"] .wok'), 'rhythm round');
 
-// Bot: the round starts on the click above; stir on every beat (an ingredient prompt is answered instead of the stir).
+// Bot: the round starts on the click above; stir on every beat. One input (0.2.0): when the ingredient ring opens the
+// same tap mashes, so the bot taps 18 times, 130 ms apart = exactly 3 beats, which keeps it on the beat grid afterwards.
 const wok = page.locator('.wok');
 let beats = 0;
 while ((await stage.getAttribute('data-phase')) === 'play' && beats < 120) {
   await page.clock.runFor(BEAT_MS);
   if ((await stage.getAttribute('data-phase')) !== 'play') break;
+  if (await page.locator('[data-testid="rhythm-mash"]').count()) {
+    for (let i = 0; i < 18 && (await page.locator('[data-testid="rhythm-mash"]').count()); i++) {
+      await wok.dispatchEvent('click');
+      await page.clock.runFor(130);
+    }
+    beats += 3;
+    continue;
+  }
   await wok.dispatchEvent('click');
   beats += 1;
 }
