@@ -55,7 +55,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      const h2 = document.querySelector('[data-overlay-host] header h2');
+      const h2 = document.querySelector('[data-testid="game-status-title"]');
       const f = document.querySelector('[data-testid="god-float"]');
       return { a: box(h2), b: box(f) };
     });
@@ -93,7 +93,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), difficulty (plate count), figure picker
   await page.locator('[data-testid="ls-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="ls-puzzle"]').inputValue(), 'heart', 'lab opens on the heart');
   const howto = await page.locator('[data-testid="ls-howto"]').innerText();
   assert.match(howto, /ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น/);
@@ -144,7 +144,8 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'หัวใจ');
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 2, '1 hint -> 2 stars');
   assert.match(await page.locator('[data-testid="ls-sticker"]').innerText(), /สติกเกอร์เงาหัวใจ/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /heart · won · easy · 2/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="ls-result"]').innerText(), /ได้ 2 ดาว/);
   await noOverflow('reveal');
   await shot('win');
 

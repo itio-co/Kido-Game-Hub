@@ -9,6 +9,8 @@
   import { renderMarkdown } from '../../lib/markdown';
   import { isLab } from '../../lib/moduleTags';
   import { GROUP_ICON, depsBad, groupOf, usedBy } from './modulesView';
+  import { listSettingsFor } from '../settings/registry.ts';
+  import '../settings/discover.ts';
 
   type Row = Record<string, any>;
   /** `back` picks the back link: the Modules list or the Games page (both open this sub-page). */
@@ -44,6 +46,7 @@
   const diffName = (d: string) => (d === 'normal' ? t('god.games.normal') : t(`challenge.diff.${d}`));
   const users = $derived<string[]>(reg?.modules ? usedBy(reg.modules, id) : []);
   const hist = $derived<Row[]>(Array.isArray(mod?.history) ? mod.history : []);
+  const hasSettings = $derived(listSettingsFor(id).length > 0);
   const galleryKind = $derived(mod?.kind === 'character' || mod?.kind === 'cutscene');
   async function copyText(text: string): Promise<void> {
     try {
@@ -106,7 +109,9 @@
       {#if depsBad(mod)}<span class="mtag bad">✗ {t('god.mod.depsBad')}</span>{:else}<span class="mtag ok">✓ {t('god.mod.depsOk')}</span>{/if}
       {#if users.length}<span class="mtag">{t('god.mod.usedByN', { n: users.length })}</span>{/if}
     </div>
-    <div class="acts"><button type="button" class="chip" onclick={() => copyText(mod.id)}>{copied === mod.id ? t('god.art.copied') : t('god.mod.copyId')}</button></div>
+    <div class="acts"><button type="button" class="chip" onclick={() => copyText(mod.id)}>{copied === mod.id ? t('god.art.copied') : t('god.mod.copyId')}</button>
+      {#if hasSettings}<a class="chip" href="#/settings/{encodeURIComponent(id)}" data-testid="mod-settings">{t('cfg.settings')}</a>{/if}
+    </div>
   </section>
   <div class="tabs seg" role="tablist">
     {#each ['overview', 'versions', 'board', 'gallery', 'gdd'] as k (k)}

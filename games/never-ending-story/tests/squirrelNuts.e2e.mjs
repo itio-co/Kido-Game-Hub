@@ -74,7 +74,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+      return { a: box(document.querySelector('[data-testid="game-status-title"]')), b: box(document.querySelector('[data-testid="god-float"]')) };
     });
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
@@ -116,7 +116,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to only (no story, no stars/hints), level picker, GOD bubble clear
   await page.locator('[data-testid="sq-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="sq-level"]').inputValue(), 'l1');
   assert.equal(await page.locator('[data-testid="sq-level"] option').count(), 6, 'six levels');
   const howto = await page.locator('[data-testid="sq-howto"]').innerText();
@@ -126,8 +126,8 @@ async function run(name, width, height, mobile) {
   assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('[data-testid="sq-accept"]').innerText(), 'เริ่มเล่น');
   // close is rightmost in the lab header
-  const hb = await page.evaluate(() => { const h = document.querySelector('[data-overlay-host] header'); const c = h.querySelector('[data-testid="lab-close"]').getBoundingClientRect(); const t = h.querySelector('h2').getBoundingClientRect(); return { c: c.right, t: t.right, hr: h.getBoundingClientRect().right }; });
-  assert.ok(hb.c > hb.t && hb.c <= hb.hr + 1, `${name}: close button is rightmost ${JSON.stringify(hb)}`);
+  assert.equal(await page.locator('[data-testid="lab-close"]').count(), 0);
+  assert.ok(await page.locator('[data-testid="game-status-back"]').count());
   await titleClear();
   await shot('intro');
   await page.locator('[data-testid="sq-accept"]').click();
@@ -241,7 +241,8 @@ async function run(name, width, height, mobile) {
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 15000 });
   assert.equal(await page.locator('[data-testid="sq-stars"] .on').count(), 3, 'no hint -> 3 stars');
   assert.match(await page.locator('[data-testid="sq-result"]').innerText(), /ได้ 3 ดาว · ใช้ 7 จาก 10 ก้าว/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 ดาว/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="sq-result"]').innerText(), /ได้ 3 ดาว/);
   await noOverflow('reveal');
   await buttonsReachable('reveal');
   await shot('clear-3stars');
@@ -287,7 +288,7 @@ async function run(name, width, height, mobile) {
   await shot(`clear-${expected}star-hints`);
 
   // A wasteful plan: the hint says to clear it and shows the way from the nest
-  await page.locator('[data-testid="lab-close"]').click();
+  await page.locator('[data-testid="sq-close"]').click();
   await goto('l6');
   assert.equal(await page.locator('[data-testid="sq-cell"]').count(), 49);
   assert.equal(await page.locator('[data-testid="sq-bonus-count"]').count(), 1, 'bonus counter on a level with bonus nuts');
@@ -307,7 +308,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="sq-clear"]').click();
 
   // Home level (l4): collecting every nut but ending away from the nest falls short with its own message; the full route clears with the bonus line
-  await page.locator('[data-testid="lab-close"]').click();
+  await page.locator('[data-testid="game-status-back"]').click();
   await goto('l4');
   const l4 = LEVELS.l4, n4 = startOf(l4);
   const end = l4.solution.length - 1;

@@ -72,7 +72,7 @@
   function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
     const stage = root?.offsetParent as HTMLElement | null;
     if (!stage) return null;
-    const header = stage.querySelector('[data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    const header = stage.querySelector('[data-testid="game-status-bar"], [data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
     if (!header) return null;
     const s = stage.getBoundingClientRect();
     const h = header.getBoundingClientRect();

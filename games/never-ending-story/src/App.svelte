@@ -15,7 +15,7 @@
   import { ItemBox } from './modules/item-box';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
-  import { LAB_GAMES, loadLab } from './lib/labGames';
+  import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
   import { GameSettingsSheet, setGodSettingsCtx, listSettingsFor, godCall, settingsErrorCode } from './modules/settings';
   import type { Component } from 'svelte';
@@ -548,6 +548,10 @@
   );
   const appBarTitle = $derived.by(() => {
     if (barTitleOverride) return barTitleOverride;
+    if (playingLab && labRouteId) {
+      const key = LAB_TITLE_KEYS[labRouteId];
+      if (key) return t(key);
+    }
     if (playingStirfry) return gameLabel('stirfry');
     if (playingPiano) return gameLabel('piano');
     if (playingTyping) return gameLabel('typing');
@@ -563,6 +567,8 @@
   });
   const appBarBack = $derived.by(() => {
     if (barBackOverride) return barBackOverride;
+    // Lab games are hash routes; session.back() would leave the hash and remount the lab.
+    if (playingLab) return toPractice;
     if (showingBoard) return toPractice;
     if (landingCode) return () => dismissLanding(true);
     if (atRootHome) return undefined;
@@ -908,7 +914,7 @@
   {:else if playingLab}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
-      <div class="applab" data-testid="practice-lab-host" data-overlay-host><LabView onClose={toPractice} /></div>
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={toPractice} /></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
@@ -1240,7 +1246,7 @@
 {/if}
 
 <style>
-  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
+  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
   .theme-chip {
     position: absolute;
     left: 12px;

@@ -1,32 +1,24 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../../lib/i18n';
+  import { portalToPhone } from './portalToPhone';
 
   let { gameLabel, onContinue }: { gameLabel: string; onContinue: () => void } = $props();
 
-  let root = $state<HTMLDivElement | undefined>(undefined);
   let goBtn = $state<HTMLButtonElement | undefined>(undefined);
 
-  /**
-   * Render on `.phone`, outside any translated event view, matching WinResultDialog.
-   * Inside an overlay that marks itself `data-overlay-host` (the GOD Lab layer sits above `.phone` content),
-   * stay in that overlay instead, or the page would open underneath it.
-   */
+  /** Portals onto `.phone` at z-index 230, above LabDialog (220) and the GOD bubble (200). */
   $effect(() => {
-    const node = root;
-    if (!node) return;
-    const host = node.parentElement?.closest('[data-overlay-host]') ?? document.querySelector('.phone');
-    if (host && node.parentElement !== host) host.appendChild(node);
-    goBtn?.focus();
-    return () => {
-      node.remove();
-    };
+    const btn = goBtn;
+    if (!btn) return;
+    void tick().then(() => btn.focus());
   });
 </script>
 
 <div
-  bind:this={root}
   class="clear-page"
   data-testid="first-clear-page"
+  use:portalToPhone
   role="dialog"
   aria-modal="true"
   aria-labelledby="first-clear-title"
@@ -45,7 +37,7 @@
   .clear-page {
     position: absolute;
     inset: 0;
-    z-index: 40;
+    z-index: 230;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -56,6 +48,7 @@
     background: var(--surface);
     color: var(--text);
     text-align: center;
+    overscroll-behavior-y: none;
   }
   .medal {
     margin: 0;

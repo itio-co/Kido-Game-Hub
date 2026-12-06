@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, LockWheel, nearestIndex, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LockWheel, nearestIndex, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     BOARD, CENTER, DIFFICULTIES, GAME_ID, STEP_DEG, buildLantern, checkPlates, figureDots, hintFor, norm, settle, shadowResult, snapRule, spot,
     type Difficulty, type ShadowResult,
@@ -128,8 +128,9 @@
   }
 </script>
 
-<div class="ls" data-testid="ls-stage" data-phase={phase} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
+<div class="ls" data-gameplay="minigame" data-testid="ls-stage" data-phase={phase} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
   {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
     <section class="card" data-testid="ls-intro">
       {#if invite.length}
         <div class="bubble">
@@ -155,6 +156,7 @@
       <button type="button" class="primary" data-testid="ls-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ghost" onclick={onExit}>{t('lanternShadow.later')}</button>
     </section>
+    </LabDialog>
   {:else if phase === 'light'}
     <button type="button" class="wick" data-testid="ls-wick" onclick={play}>
       <svg viewBox="0 0 {DIAL} {DIAL}" aria-hidden="true" class="dial dark">
@@ -215,6 +217,7 @@
       </div>
       <p class="msg" data-testid="ls-msg" aria-live="polite">{msg || t('lanternShadow.help', { n: sel + 1, total: lantern.plates })}</p>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="win" data-testid="ls-reveal">
         <p class="say">{line('win', { name: nameOf(result.puzzle) })}</p>
         <p class="stars" data-testid="ls-stars" aria-label={t('lanternShadow.resultLine', { stars: result.stars, hints: result.hints })}>
@@ -234,6 +237,7 @@
           <button type="button" class="ghost" data-testid="ls-close" onclick={() => afterWin(onExit)}>{t('lanternShadow.close')}</button>
         </div>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -255,7 +259,7 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .card { margin: auto 16px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
   .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

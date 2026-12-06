@@ -27,6 +27,7 @@ export { default as MinigameHost } from './MinigameHost.svelte';
 export { default as GameStatusBar } from './GameStatusBar.svelte';
 export { default as GamePlayHeader } from './GamePlayHeader.svelte';
 export { default as HowToCard } from './HowToCard.svelte';
+export { default as LabDialog } from './LabDialog.svelte';
 export { default as MinigameSettingsSheet } from './MinigameSettingsSheet.svelte';
 export { default as LockWheel } from './LockWheel.svelte';
 export {

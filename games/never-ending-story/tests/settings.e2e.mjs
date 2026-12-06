@@ -1,5 +1,5 @@
 // God settings (module settings) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
-// main entry is the God-only gear on the game (lab header, close rightmost) and on the practice-list card; the per-game
+// main entry is the God admin page (#/settings/<id>, and a link on the module page) and the practice-list card; the play screen has no per-game gear; the per-game
 // sheet lists that game's settings together (general + star rules). #/settings is a thin index. Star rules lists shared
 // first then per-game links, still the generic form. A river save writes the rule set the game then follows (5 trips = 3
 // stars). Connecting Star follows its lab settings. Hard mode: after «ตรวจ», wrong lines flash red, no outline. Without
@@ -122,16 +122,6 @@ async function openApp(page) {
   await page.waitForTimeout(500);
 }
 const ownerBtn = (page, id) => page.locator(`[data-testid="stg-owner"][data-owner="${id}"]`);
-async function labCloseRightmost(page, label) {
-  const head = await page.locator('[data-testid="lab-header"]').evaluate((el) => {
-    const acts = el.querySelector('.labh-actions');
-    const kids = [...(acts ? acts.children : el.children)].map((c) => ({ testid: c.getAttribute('data-testid'), right: c.getBoundingClientRect().right }));
-    return kids;
-  });
-  assert.equal(head.at(-1).testid, 'lab-close', `${label}: close is the last action`);
-  assert.ok(head.at(-1).right >= Math.max(...head.map((h) => h.right)) - 0.5, `${label}: close is rightmost ${JSON.stringify(head)}`);
-}
-
 for (const vp of VIEWPORTS) {
   const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(200); await page.screenshot({ path: join(SHOTS, `${vp.name}-${name}.png`) }); } };
   const errors = [];
@@ -263,18 +253,9 @@ for (const vp of VIEWPORTS) {
   await page.evaluate(() => { window.location.hash = '#/play/connecting-star'; });
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="cs-stage"]').getAttribute('data-difficulty'), 'hard', `${vp.name}: starting difficulty from the setting`);
-  await labCloseRightmost(page, `${vp.name} connecting-star header`);
-  assert.equal(await page.locator('[data-testid="lab-settings"]').count(), 1, `${vp.name}: God settings gear on the game`);
-  await shot(page, '8-in-game-gear');
-  await page.locator('[data-testid="lab-settings"]').click();
-  await page.locator('[data-testid="god-game-settings"][data-owner="connecting-star"]').waitFor();
-  assert.equal(await card(page, 'lab:connecting-star').count(), 1);
-  assert.equal(await card(page, 'stars:connecting-star').count(), 1);
-  const ownerHead = await page.locator('[data-testid="god-game-settings"] .stg-shead').first().evaluate((el) => [...el.children].map((c) => ({ tag: c.tagName, testid: c.getAttribute('data-testid'), right: c.getBoundingClientRect().right })));
-  assert.equal(ownerHead.at(-1).testid, 'stg-owner-close', `${vp.name}: game-sheet close is last`);
-  await shot(page, '8b-in-game-sheet');
-  await page.locator('[data-testid="stg-owner-close"]').click();
-  await page.locator('[data-testid="god-game-settings"]').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-testid="lab-settings"]').count(), 0, `${vp.name}: no per-game settings gear on the play screen`);
+  assert.ok(await page.locator('[data-testid="game-status-title"]').innerText(), `${vp.name}: game title is in the status bar`);
+  await shot(page, '8-play-no-gear');
   await page.locator('[data-testid="cs-accept"]').click();
   await page.locator('[data-testid="cs-stage"][data-phase="play"]').waitFor({ timeout: 8000 });
   assert.match(await page.locator('[data-testid="cs-hint"]').innerText(), /1/, `${vp.name}: one hint step`);

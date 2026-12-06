@@ -55,7 +55,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+      return { a: box(document.querySelector('[data-testid="game-status-title"]')), b: box(document.querySelector('[data-testid="god-float"]')) };
     });
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
@@ -102,7 +102,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), level picker (level 1: 4 items, boat holds 2)
   await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="rc-level"]').inputValue(), 'l1');
   const howto = await page.locator('[data-testid="rc-howto"]').innerText();
   assert.match(howto, /พาของทั้งหมดข้ามแม่น้ำด้วยเรือ/);
@@ -142,7 +142,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="rc-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), 3, '3 trips, no hint -> 3 stars');
   assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ใช้ 3 รอบ \(น้อยสุด 3 รอบ\)/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 รอบ · 3/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="rc-result"]').innerText(), /ได้ 3 ดาว · ใช้ 3 รอบ/);
   await noOverflow('reveal');
   await shot('win');
   if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, 'result-3star.png') });
@@ -277,7 +278,8 @@ async function run(name, width, height, mobile) {
   await shot('l5-changed');
   if (name === '412x915' && SHOTS) await page.screenshot({ path: join(SHOTS, '05-l5-changed.png') });
 
-  await page.locator('[data-testid="lab-close"]').click();
+  // L5 how-to dialog covers the status-bar back control.
+  await page.locator('[data-testid="mg-howto-later"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   await page.locator('.pgrid').waitFor({ timeout: 3000 });

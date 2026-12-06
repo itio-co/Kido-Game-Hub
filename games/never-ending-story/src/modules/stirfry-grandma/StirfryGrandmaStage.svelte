@@ -2,7 +2,7 @@
   import { onDestroy, tick } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, StartCountdown, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, StartCountdown, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
@@ -131,6 +131,7 @@
 
 <div class="sfg" data-gameplay="minigame" data-testid="sfg-stage" data-phase={phase} data-theme={themeId} style="--sfg-bg:url('{bgHref}')">
   {#if phase === 'intro' || phase === 'lose'}
+    <LabDialog testid="mg-howto-intro">
     <section class="sfg-card" data-testid="sfg-intro">
       {#if phase === 'lose' || invite.length}
         <div class="sfg-who">
@@ -161,6 +162,7 @@
       <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
       <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
     </section>
+    </LabDialog>
   {:else if phase === 'countdown'}
     <div class="sfg-play">
       <StartCountdown onDone={beginPlay} />
@@ -172,6 +174,7 @@
       {/key}
     </div>
   {:else}
+      <LabDialog testid="mg-lab-win">
     <section class="sfg-card sfg-reveal" data-testid="sfg-reveal">
       <div class="sfg-wok" class:tap={phase === 'rim'} data-taps={rimTap}>
         {#key rimTap}<img src={imageUrl(theme.dish)} alt="" />{/key}
@@ -204,6 +207,7 @@
         </div>
       {/if}
     </section>
+      </LabDialog>
   {/if}
 </div>
 {#if clearPage}
@@ -226,9 +230,8 @@
   .sfg-play { position: relative; flex: 1; min-height: 0; }
   .sfg-play :global(.sf.sf) { background-color: transparent; background-image: none; }
   .sfg-play :global(.sf.sf .meters), .sfg-play :global(.sf.sf .prompt) { background: var(--hud); border-radius: 12px; padding: 6px 10px; }
-  /* right inset (72px = the 64px GOD bubble + its edge gap) keeps the bubble parked on the right edge off the cards and their buttons, like the other labs */
   .sfg-card {
-    margin: auto 72px auto 10px;
+    margin: auto 16px;
     padding: 14px;
     border-radius: 18px;
     background: var(--hud);

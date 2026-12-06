@@ -56,7 +56,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+      return { a: box(document.querySelector('[data-testid="game-status-title"]')), b: box(document.querySelector('[data-testid="god-float"]')) };
     });
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
@@ -113,7 +113,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), level picker (easy 6 points first), the level rule line
   await page.locator('[data-testid="ku-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="ku-level"]').inputValue(), 'easy6');
   assert.deepEqual(await page.locator('[data-testid="ku-level"] option').allInnerTexts(), ['ง่าย · 6 จุด', 'ปานกลาง · 9 จุด', 'ยาก · 13 จุด']);
   const howto = await page.locator('[data-testid="ku-howto"]').innerText();
@@ -172,10 +172,11 @@ async function run(name, width, height, mobile) {
   assert.equal(await attr('crossings'), '0');
   assert.equal(await attr('hooked'), 'true');
   assert.match(await page.locator('[data-testid="ku-result"]').innerText(), /คำใบ้ 1 ครั้ง/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /easy6 · won · ย้าย \d+ ครั้ง · คำใบ้ 1/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="ku-result"]').innerText(), /ย้าย \d+ ครั้ง · คำใบ้ 1/);
   assert.equal(await page.locator('[data-testid="ku-stars"]').count(), 0, 'no stars (GDP §8)');
   await noOverflow('reveal');
-  await floatClear('reveal', ['ku-reveal', 'ku-retry', 'ku-again', 'ku-close', 'lab-meta']);
+  await floatClear('reveal', ['ku-reveal', 'ku-retry', 'ku-again', 'ku-close']);
   await shot('win');
 
   // First clear: the shared page once, then the normal level
@@ -219,7 +220,7 @@ async function run(name, width, height, mobile) {
   await page.mouse.up();
   assert.ok(Number(await attr('frames')) > f0 + 30 && hardMs < 8, `hard frame cost ${hardMs} ms`);
   console.log(`  ${name}: hard frame cost ${hardMs.toFixed(3)} ms while dragging`);
-  await page.locator('[data-testid="lab-close"]').click();
+  await page.locator('[data-testid="game-status-back"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   await page.locator('.pgrid').waitFor({ timeout: 3000 });

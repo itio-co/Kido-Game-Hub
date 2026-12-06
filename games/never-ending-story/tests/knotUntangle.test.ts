@@ -38,10 +38,10 @@ function solveByDrag(s: RopeSim, l: Level): void {
   });
 }
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.2 (LabHeader)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.3 (LabHeader)', () => {
   ok(mod.id === 'knot-untangle' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0016', 'tags');
-  ok(mod.version === '0.1.2', 'version');
+  ok(mod.version === '0.1.3', 'version');
   ok(!!godTh['god.lab.game.knot-untangle'], 'lab menu label');
 });
 

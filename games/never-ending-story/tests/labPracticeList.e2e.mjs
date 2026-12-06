@@ -159,13 +159,13 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await gc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await tap(gc);
     await page.locator(`[data-testid="${lab.invite}"]`).waitFor({ timeout: 20000 });
-    assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB', `${lab.id}: lab header badge`);
+    assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, `${lab.id}: no LAB badge on the play screen`);
     await tap(page.locator(`[data-testid="${lab.pre}-accept"]`));
     if (lab.id === 'lantern-shadow') await tap(page.locator('[data-testid="ls-wick"]')); // light the lantern first
     await page.locator(`[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 15000 });
     if (lab.id === 'stirfry-grandma' || lab.id === 'connecting-star') await god.shot(`god-play-${lab.id}`);
-    await tap(page.locator('[data-testid="lab-close"]').first());
-    await page.locator('.pgrid').waitFor({ timeout: 5000 });
+    await tap(page.locator('[data-testid="game-status-back"]').first());
+    await page.locator('.pgrid').waitFor({ timeout: 15000 });
     await assertLabs(page, `god ${width} after ${lab.id}`);
   }
   console.log(`ok ${width} god: seven lab cards with LAB, each opens and plays, count 11/22`);
