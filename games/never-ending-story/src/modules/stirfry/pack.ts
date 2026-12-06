@@ -3,6 +3,10 @@ import { readRun, type RhythmPack } from '../rhythm';
 import { STIRFRY_RULESETS, STIRFRY_VERSION, type StirfryRuleset } from './ruleset';
 import WokStage from './WokStage.svelte';
 
+/** Rim of the wok photo, as fractions of the 640×640 asset (measured on wok-raw/half/cooked).
+ *  The orange hit-zone and the approach rings use this, mapped through the rendered image. */
+export const WOK_RIM = { cx: 322 / 640, cy: 304 / 640, r: 276 / 640 };
+
 /** Wok frames in cook order; "burnt" and "toss" are overlays. */
 export const WOK_FRAMES = ['raw', 'half', 'cooked'] as const;
 export type CookStage = (typeof WOK_FRAMES)[number];
@@ -32,6 +36,7 @@ export const stirfryPack: RhythmPack = {
   legacyVersion: '1.2.0',
   rulesets: STIRFRY_RULESETS,
   theme: { background: imageUrl('stirfry/kitchen.webp') },
+  hitRim: WOK_RIM,
   Stage: WokStage,
 };
 

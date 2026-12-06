@@ -4,6 +4,8 @@ import type { FaceMask } from './bubbleLayout';
 
 export type PracticeGroup = 'all' | 'words' | 'pictures' | 'logic' | 'skill';
 export const PRACTICE_GROUPS: PracticeGroup[] = ['all', 'words', 'pictures', 'logic', 'skill'];
+/** The practice list filter: a game group, or `lab` (only the LAB-badged games; the chip needs the `lab:view` policy). */
+export type PracticeFilter = PracticeGroup | 'lab';
 
 export function practiceGroup(value: string | undefined | null): PracticeGroup {
   switch (value) {
@@ -179,7 +181,7 @@ export type Dialogue = Identity & {
 
 export type PracticeGame = Identity & {
   kind: 'practice-game';
-  game: 'cross' | 'jig' | 'slide' | 'ex' | 'stirfry' | 'piano' | 'typing' | 'typist' | 'fan' | 'photobox';
+  game: 'cross' | 'jig' | 'slide' | 'ex' | 'stirfry' | 'piano' | 'typing' | 'typist' | 'fan' | 'photobox' | 'stirfry-grandma' | 'connecting-star' | 'lantern-shadow' | 'river-crossing' | 'knot-untangle';
   route?: string;
   icon: string;
   group: PracticeGroup;

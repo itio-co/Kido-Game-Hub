@@ -10,6 +10,7 @@ import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
 import { currentTags, type ClientTags } from './scoreTags';
 import { isOffline, onConnectivity, requestHealthProbe } from './connectivity';
+import { clearInvite, inviteRegisterFields, notifyInviteGate } from './inviteStore';
 import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
@@ -146,10 +147,12 @@ export async function ensureToken(): Promise<string | null> {
   if (have) return have;
   const me = readPlayerId();
   const referredBy = appStorage.getItem('nesg.share.from') || undefined;
-  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '', referredBy }) }, false);
+  const res = await call('players/register', { method: 'POST', body: JSON.stringify({ playerId: me.playerId, nickname: me.nickname ?? '', referredBy, ...inviteRegisterFields() }) }, false);
+  // Open Beta: not approved yet. The app shows the invite / waiting-list screen; nothing is retried here.
+  if (res?.status === 403) { notifyInviteGate(); return null; }
   if (!res?.ok) return null;
   const data = (await res.json()) as { token?: string };
-  if (data.token) appStorage.setItem(TOKEN_KEY, data.token);
+  if (data.token) { appStorage.setItem(TOKEN_KEY, data.token); clearInvite(); }
   return data.token ?? null;
 }
 

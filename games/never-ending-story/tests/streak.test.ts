@@ -195,5 +195,37 @@ await test('tampered, foreign, stale and missing tokens are reported', async () 
   eq(await openStreak(KEY, 'st1.!!.??'), null, 'junk');
 });
 
+// "N Streak in a Row" progress (gamification 1.2.0): clean = won days in a row with no battery used.
+await test('clean days: 7 clean days, a battery resets the count, a broken streak starts over', () => {
+  let rec = emptyRecord();
+  for (let d = 100; d < 107; d++) rec = applyWin(rec, d).record;
+  eq(rec.clean, 7, '7 clean days');
+  eq(viewOf(rec, 106).clean, 7, 'view shows it');
+  // Day 107 missed: a battery covers it, the streak goes on, the clean count restarts at the next win (day 108 = 1).
+  eq(viewOf(rec, 108).clean, 0, 'projected 0 once the battery is spent');
+  rec = applyWin(rec, 108).record;
+  eq(rec.count, 8, 'streak continues');
+  eq(rec.clean, 1, 'clean restarts at 1');
+  eq(rec.batteries, 2, 'one battery spent, one granted by the win');
+  // A battery on day 5 of a run: 4 wins, battery, then clean count never reaches the 7 of the first run.
+  let r2 = emptyRecord();
+  for (let d = 0; d < 4; d++) r2 = applyWin(r2, 10 + d).record;
+  eq(r2.clean, 4, 'four clean days');
+  r2 = applyWin(r2, 15).record; // day 14 missed
+  eq(r2.clean, 1, 'battery used on day 5: back to 1');
+  // Too many missed days: the streak itself resets, so does the count.
+  const r3 = applyWin(applyWin(emptyRecord(), 1).record, 10).record;
+  eq(r3.count, 1, 'reset'); eq(r3.clean, 1, 'restarted');
+  // Same-day win again does not add a clean day.
+  eq(applyWin(rec, 108).record.clean, 1, 'idempotent per day');
+});
+await test('clean days: old records read as 0, never above the streak count, and survive JSON', () => {
+  const old = { count: 8, best: 8, batteries: 2, lastDay: 50, totalWins: 8, winsDay: 50, winsToday: 1, days: [] };
+  eq(readRecord(old).clean, 0, 'records saved before 0.9.3 start at 0 clean days');
+  eq(readRecord({ ...old, clean: 99 }).clean, 8, 'clamped to count');
+  eq(readRecord(JSON.parse(JSON.stringify(applyWin(emptyRecord(), 5).record))).clean, 1, 'round trip');
+  eq(viewOf(emptyRecord(), 5).clean, 0, 'new player');
+});
+
 if (failed) process.exitCode = 1;
 else console.log('streak: all tests passed');

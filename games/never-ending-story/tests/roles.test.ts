@@ -1,5 +1,5 @@
 // Role policy (src/lib/roles.ts): ordering, normalizing, who may change whom, and the lazy column heal. Run by `npm test`.
-import { atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, planSeedSuperGod, playerRoleByTokenHash, SEED_SUPER_GOD_PREFIX, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
+import { atLeast, checkRoleChange, ensureRoleColumns, isRole, normalizeRole, normalizeStoredRole, parseAGodIds, resolveRole, planSeedSuperGod, playerRoleByTokenHash, SEED_SUPER_GOD_PREFIX, withRoleColumns, type Principal, type RoleDb } from '../src/lib/roles.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -20,7 +20,7 @@ const password: Principal = { role: 'super_god', via: 'password', playerId: null
 const superToken: Principal = { role: 'super_god', via: 'token', playerId: 'super-player-01' };
 const godToken: Principal = { role: 'god', via: 'token', playerId: 'god-player-0001' };
 const playerToken: Principal = { role: 'player', via: 'token', playerId: 'plain-player-01' };
-const target = (role: 'player' | 'god' | 'super_god', registered = true) => ({ playerId: 'target-player-01', role, registered });
+const target = (role: 'player' | 'god' | 'super_god' | 'a_god', registered = true) => ({ playerId: 'target-player-01', role, registered });
 
 await test('roles are ordered player < god < super_god', () => {
   eq(atLeast('player', 'god'), false, 'player>=god');
@@ -159,6 +159,39 @@ await test('other database errors are not swallowed', async () => {
   let threw = false;
   try { await withRoleColumns({ prepare: () => { throw new Error('boom'); } } as unknown as RoleDb, async () => { throw new Error('boom'); }); } catch { threw = true; }
   eq(threw, true, 'rethrown');
+});
+
+const aGod: Principal = { role: 'a_god', via: 'token', playerId: 'agod0000-1111-2222-3333-444455556666' };
+
+await test('a_god ranks above super_god and is never a stored role', () => {
+  eq(atLeast('a_god', 'super_god'), true, 'a_god>=super');
+  eq(atLeast('super_god', 'a_god'), false, 'super>=a_god');
+  eq(normalizeRole('a_god'), 'a_god', 'server-sent role');
+  eq(normalizeStoredRole('a_god'), 'player', 'stored a_god is not honoured');
+  eq(normalizeStoredRole('super_god'), 'super_god', 'stored super_god');
+});
+
+await test('NES_A_GOD_IDS: full ids only, trimmed; empty or missing gives none', () => {
+  eq([...parseAGodIds(' agod0000-1111-2222-3333-444455556666 , 1eebd11c ,bad id!,')], ['agod0000-1111-2222-3333-444455556666'], 'parsed');
+  eq(parseAGodIds('').size, 0, 'empty');
+  eq(parseAGodIds(undefined).size, 0, 'missing');
+  const ids = parseAGodIds('agod0000-1111-2222-3333-444455556666');
+  eq(resolveRole('player', 'agod0000-1111-2222-3333-444455556666', ids), 'a_god', 'listed');
+  eq(resolveRole('super_god', 'someone-else-000000000000000000000', ids), 'super_god', 'not listed');
+  eq(resolveRole('a_god', 'someone-else-000000000000000000000', ids), 'player', 'stored a_god ignored');
+});
+
+await test('a_god only: granting or revoking god / super_god when an a_god is configured', () => {
+  const on = { aGodConfigured: true, superGodCount: 1 };
+  eq(checkRoleChange({ actor: superToken, target: target('player'), next: 'god', ...on }), { ok: false, error: 'a-god-only' }, 'super cannot promote');
+  eq(checkRoleChange({ actor: password, target: target('god'), next: 'player', ...on }), { ok: false, error: 'a-god-only' }, 'password cannot demote');
+  eq(checkRoleChange({ actor: aGod, target: target('player'), next: 'super_god', ...on }), { ok: true, next: 'super_god', changed: true }, 'a_god promotes');
+  eq(checkRoleChange({ actor: aGod, target: target('super_god'), next: 'god', confirmSuperGod: true, ...on }), { ok: true, next: 'god', changed: true }, 'a_god demotes the last super');
+  eq(checkRoleChange({ actor: aGod, target: target('player'), next: 'a_god', ...on }), { ok: false, error: 'bad-role' }, 'a_god is not grantable');
+  eq(checkRoleChange({ actor: superToken, target: target('a_god'), next: 'player', ...on }), { ok: false, error: 'a-god-locked' }, 'a_god locked');
+  eq(checkRoleChange({ actor: godToken, target: { playerId: godToken.playerId!, role: 'god', registered: true }, next: 'super_god', superGodExists: false, aGodConfigured: true }), { ok: false, error: 'not-allowed' }, 'no bootstrap with an a_god');
+  // Not configured: unchanged (super_god manages god and super_god).
+  eq(checkRoleChange({ actor: superToken, target: target('player'), next: 'god', superGodCount: 1 }), { ok: true, next: 'god', changed: true }, 'super promotes without a_god');
 });
 
 if (failed) process.exitCode = 1;
