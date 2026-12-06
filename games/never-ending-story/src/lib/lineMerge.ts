@@ -41,7 +41,7 @@ function orFlags(p: unknown, s: unknown): Obj {
 }
 
 const OR_FLOW = ['solved', 'deduced', 'reward', 'poster', 'caseDone', 'cleared', 'mapUnlocked'];
-const UNION_FLOW = ['evidence', 'played', 'seen', 'bag', 'clearedPuzzles', 'storage', 'tripLoot'];
+const UNION_FLOW = ['evidence', 'played', 'achievements', 'seen', 'bag', 'clearedPuzzles', 'storage', 'tripLoot'];
 
 /** `nesg.player.v1`: progress is OR / union / max; preferences, nickname-like fields and navigation stay the primary's. */
 export function mergeSave(primary: unknown, source: unknown): Obj | null {

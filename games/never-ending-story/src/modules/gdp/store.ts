@@ -6,6 +6,7 @@
  */
 import { GDP_SEEDS, type GdpSeed } from './seeds.generated';
 import { GDD_LINK_STATUSES, GDP_ID_RE, GDP_STATUSES, type GdpStatus } from './statuses';
+import { GDP_TYPES, isGdpType, type GdpType } from './types';
 
 interface Stmt {
   bind(...args: unknown[]): Stmt;
@@ -18,6 +19,7 @@ export interface GdpDb {
 }
 
 export { GDP_STATUSES, GDD_LINK_STATUSES, GDP_ID_RE, type GdpStatus };
+export { GDP_TYPES, isGdpType, type GdpType };
 
 const MODULE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const WISH_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -34,6 +36,7 @@ export const GDP_TABLES_SQL = [
   id                   TEXT PRIMARY KEY,
   title                TEXT NOT NULL,
   status               TEXT NOT NULL DEFAULT 'proposed',
+  type                 TEXT NOT NULL DEFAULT '',
   superseded_by        TEXT,
   modules_json         TEXT NOT NULL DEFAULT '[]',
   gdd_modules_json     TEXT NOT NULL DEFAULT '[]',
@@ -77,6 +80,7 @@ export type Gdp = {
   id: string;
   title: string;
   status: GdpStatus;
+  type: GdpType | null;
   supersededBy: string | null;
   modules: string[];
   gddModules: string[];
@@ -122,6 +126,7 @@ export const parseWishIds = (raw: unknown) => parseIdList(raw, WISH_ID_RE, GDP_M
 export type GdpFields = {
   title: string;
   body: string;
+  type: GdpType | null;
   modules: string[];
   gddModules: string[];
   sourceWishIds: string[];
@@ -147,6 +152,12 @@ export function parseGdpFields(input: unknown, partial: boolean): { ok: true; fi
     if (body.length > GDP_MAX_BODY) return { ok: false, error: 'body-too-large' };
     fields.body = body;
   } else if (!partial) fields.body = '';
+  if (has('type') || !partial) {
+    const raw = o.type;
+    if (raw == null || raw === '') fields.type = null;
+    else if (isGdpType(raw)) fields.type = raw;
+    else return { ok: false, error: 'bad-type' };
+  }
   for (const [key, name, parse] of [['modules', 'modules', parseModules], ['gddModules', 'gdd-modules', parseModules], ['sourceWishIds', 'source-wish-ids', parseWishIds]] as const) {
     if (has(key)) {
       const list = parse(o[key]);
@@ -199,6 +210,7 @@ export function rowToGdp(row: Record<string, unknown>, withBody: boolean): Gdp {
     id: String(row.id),
     title: String(row.title ?? ''),
     status: isGdpStatus(row.status) ? row.status : 'proposed',
+    type: isGdpType(row.type) ? row.type : null,
     supersededBy: row.superseded_by ? String(row.superseded_by) : null,
     modules: parseJsonList(row.modules_json),
     gddModules: parseJsonList(row.gdd_modules_json),
@@ -220,19 +232,24 @@ const ensured = new WeakSet<object>();
 export async function ensureGdpTables(db: GdpDb, seeds: readonly GdpSeed[] = GDP_SEEDS, nowMs: number = Date.now()): Promise<void> {
   if (ensured.has(db as object)) return;
   for (const sql of GDP_TABLES_SQL) await db.prepare(sql).run();
+  try {
+    await db.prepare(`ALTER TABLE gdp_proposals ADD COLUMN type TEXT NOT NULL DEFAULT ''`).run();
+  } catch (e) {
+    if (!/duplicate column/i.test(String((e as Error)?.message ?? e))) throw e;
+  }
   for (const s of seeds) await applySeed(db, s, nowMs);
   ensured.add(db as object);
 }
 
 /** Insert a seed, or refresh a still-seeded row from a newer seed_rev. Edited rows (seed_rev NULL) are never touched. */
 export async function applySeed(db: GdpDb, s: GdpSeed, nowMs: number): Promise<boolean> {
-  const r = await db.prepare(`INSERT INTO gdp_proposals (id, title, status, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-ON CONFLICT(id) DO UPDATE SET title=excluded.title, status=excluded.status, superseded_by=excluded.superseded_by, modules_json=excluded.modules_json,
+  const r = await db.prepare(`INSERT INTO gdp_proposals (id, title, status, type, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ON CONFLICT(id) DO UPDATE SET title=excluded.title, status=excluded.status, type=excluded.type, superseded_by=excluded.superseded_by, modules_json=excluded.modules_json,
   gdd_modules_json=excluded.gdd_modules_json, source_wish_ids_json=excluded.source_wish_ids_json, target_version=excluded.target_version,
   author=excluded.author, body=excluded.body, updated_at=excluded.updated_at, updated_by='seed', seed_rev=excluded.seed_rev
 WHERE gdp_proposals.seed_rev IS NOT NULL AND gdp_proposals.seed_rev < excluded.seed_rev`)
-    .bind(s.id, s.title, s.status, s.supersededBy, JSON.stringify(s.modules), JSON.stringify(s.gddModules), JSON.stringify(s.sourceWishIds), s.targetVersion, s.author, s.body, s.createdAt, nowMs, 'seed', 'seed', s.seedRev)
+    .bind(s.id, s.title, s.status, s.type ?? '', s.supersededBy, JSON.stringify(s.modules), JSON.stringify(s.gddModules), JSON.stringify(s.sourceWishIds), s.targetVersion, s.author, s.body, s.createdAt, nowMs, 'seed', 'seed', s.seedRev)
     .run();
   if (!r.meta.changes) return false;
   await event(db, s.id, nowMs, 'seed', 'seed', null, s.status, `seed_rev ${s.seedRev}`);
@@ -243,7 +260,7 @@ async function event(db: GdpDb, id: string, at: number, actor: string, action: s
   await db.prepare('INSERT INTO gdp_events (gdp_id, at, actor, action, from_status, to_status, note) VALUES (?,?,?,?,?,?,?)').bind(id, at, actor, action, from, to, note).run();
 }
 
-const COLS = 'id, title, status, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, created_at, updated_at, updated_by, seed_rev';
+const COLS = 'id, title, status, type, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, created_at, updated_at, updated_by, seed_rev';
 
 async function readRow(db: GdpDb, id: string): Promise<Record<string, unknown> | null> {
   return db.prepare(`SELECT ${COLS}, body FROM gdp_proposals WHERE id=?`).bind(id).first();
@@ -285,9 +302,9 @@ export async function createGdp(db: GdpDb, input: unknown, actor: string, nowMs:
     const next = gdpIdOf((top ? Number(top.id.slice(4)) : 0) + 1);
     if (Number(next.slice(4)) > 9999) return bad(409, 'id-space-full');
     try {
-      await db.prepare(`INSERT INTO gdp_proposals (id, title, status, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`)
-        .bind(next, f.title, 'proposed', null, JSON.stringify(f.modules), JSON.stringify(f.gddModules), JSON.stringify(f.sourceWishIds), f.targetVersion, author, f.body, nowMs, nowMs, actor, actor)
+      await db.prepare(`INSERT INTO gdp_proposals (id, title, status, type, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`)
+        .bind(next, f.title, 'proposed', f.type ?? '', null, JSON.stringify(f.modules), JSON.stringify(f.gddModules), JSON.stringify(f.sourceWishIds), f.targetVersion, author, f.body, nowMs, nowMs, actor, actor)
         .run();
     } catch (e) {
       if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) continue;
@@ -314,14 +331,15 @@ export async function updateGdp(db: GdpDb, id: string, input: unknown, actor: st
   const next = {
     title: f.title ?? cur.title,
     body: f.body ?? cur.body ?? '',
+    type: f.type !== undefined ? f.type : cur.type,
     modules: f.modules ?? cur.modules,
     gddModules: f.gddModules ?? cur.gddModules,
     sourceWishIds: f.sourceWishIds ?? cur.sourceWishIds,
     targetVersion: f.targetVersion !== undefined ? f.targetVersion : cur.targetVersion,
     author: f.author !== undefined ? f.author : cur.author,
   };
-  await db.prepare(`UPDATE gdp_proposals SET title=?, body=?, modules_json=?, gdd_modules_json=?, source_wish_ids_json=?, target_version=?, author=?, updated_at=?, updated_by=?, seed_rev=NULL WHERE id=?`)
-    .bind(next.title, next.body, JSON.stringify(next.modules), JSON.stringify(next.gddModules), JSON.stringify(next.sourceWishIds), next.targetVersion, next.author, nowMs, actor, id)
+  await db.prepare(`UPDATE gdp_proposals SET title=?, body=?, type=?, modules_json=?, gdd_modules_json=?, source_wish_ids_json=?, target_version=?, author=?, updated_at=?, updated_by=?, seed_rev=NULL WHERE id=?`)
+    .bind(next.title, next.body, next.type ?? '', JSON.stringify(next.modules), JSON.stringify(next.gddModules), JSON.stringify(next.sourceWishIds), next.targetVersion, next.author, nowMs, actor, id)
     .run();
   await event(db, id, nowMs, actor, 'edit', null, null, null);
   return ok({ gdp: rowToGdp((await readRow(db, id))!, true) });

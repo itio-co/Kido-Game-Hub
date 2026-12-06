@@ -3,12 +3,12 @@
  * Every award links back through gam_events to the row that caused it; evidence is append-only (DB triggers).
  * Callers wrap these in try/catch: a database without migration 015 keeps the game working, nothing is awarded.
  */
-import { dayLabel } from '../../lib/streak';
-import { parseDayLabel } from '../../lib/streak';
-import { blockPeriodKey, definitionsText, provenBlocks, runChain, streakBlockDef, type DayKind, type RunRecord } from './rules';
+import { bangkokDay, dayLabel, parseDayLabel } from '../../lib/streak';
+import { definitionsText, grantKey, reached, rewardCurrency, rulesFor, runChain, seedRules, type AchievementRule, type DayKind, type RunRecord } from './rules';
+import { LEGACY_KIND_METRIC, OPERATORS, STREAK_METRIC, metricOf, type Operator } from './metrics';
 import { GAM_VERSION } from './version';
 
-type Stmt = {
+export type Stmt = {
   bind(...a: unknown[]): Stmt;
   first<T = Record<string, unknown>>(): Promise<T | null>;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
@@ -16,7 +16,8 @@ type Stmt = {
 };
 export type GamDb = { prepare(sql: string): Stmt; batch(list: Stmt[]): Promise<unknown[]> };
 
-export type Unlock = { achievementId: string; periodKey: string; badge: boolean; coins: { currency: string; amount: number } };
+/** `coins` is null for an achievement with no reward yet; `threshold` is the tier's condition (days for a streak tier). */
+export type Unlock = { achievementId: string; metricKey: string; periodKey: string; badge: boolean; threshold: number; coins: { currency: string; amount: number } | null };
 export type Actor = { role: string; via: 'password' | 'token' | 'system-account' | 'server'; playerId: string | null };
 
 async function sha256Hex(s: string): Promise<string> {
@@ -113,7 +114,10 @@ export async function recordStreakEvidence(
        FROM streak_days s WHERE s.player_id=? AND s.day_bkk=? AND NOT EXISTS (SELECT 1 FROM gam_events e WHERE e.streak_day_id = s.id) ON CONFLICT DO NOTHING`,
     ).bind(payload, await sha256Hex(payload), GAM_VERSION, appVersion, source === 'live' ? 'server' : 'backfill', now, pid, label).run();
   }
-  return awardStreakBlocks(db, pid, start, today - start + 1, now);
+  // Tiers count over the clean run (won days since the last battery use or reset), not the whole streak run.
+  // 1.2.0: the streak code only updates the metric `streak_in_a_row`; setMetric evaluates its tiers.
+  const clean = Math.min(Math.max(0, Math.floor(rec.clean ?? 0)), today - start + 1);
+  return streakMetric(db, pid, today - clean + 1, clean, now);
 }
 
 /**
@@ -131,61 +135,276 @@ async function runStart(db: GamDb, pid: string, chain: ReturnType<typeof runChai
 
 type KnownRow = { day_bkk: string; kind: DayKind; event_id: number };
 
-async function awardStreakBlocks(db: GamDb, pid: string, start: number, position: number, now: number): Promise<Unlock[]> {
-  const def = streakBlockDef(GAM_VERSION);
-  const from = dayLabel(start);
-  const to = dayLabel(start + position - 1);
+/**
+ * The streak feature's metric update: `streak_in_a_row` = clean days, run_key = the first clean day. Proof of a tier = the
+ * streak.day events of its first N clean days (all real wins). A new run (battery use or break) has a new run_key, so
+ * every tier can be earned again.
+ */
+async function streakMetric(db: GamDb, pid: string, cleanStart: number, clean: number, now: number): Promise<Unlock[]> {
+  if (clean <= 0) return (await setMetric(db, pid, STREAK_METRIC, 0, { now })).unlocks;
   const { results } = await db.prepare(
     `SELECT s.day_bkk, s.kind, e.id AS event_id FROM streak_days s JOIN gam_events e ON e.streak_day_id = s.id
      WHERE s.player_id=? AND s.day_bkk BETWEEN ? AND ?`,
-  ).bind(pid, from, to).all<KnownRow>();
+  ).bind(pid, dayLabel(cleanStart), dayLabel(cleanStart + clean - 1)).all<KnownRow>();
   const byLabel = new Map(results.map((r) => [r.day_bkk, r]));
-  const known = new Map<number, DayKind>();
-  for (let day = start; day < start + position; day++) {
-    const row = byLabel.get(dayLabel(day));
-    if (row) known.set(day, row.kind);
+  const out = await setMetric(db, pid, STREAK_METRIC, clean, {
+    runKey: dayLabel(cleanStart),
+    now,
+    proofFor: (rule) => {
+      const ids: number[] = [];
+      for (let day = cleanStart; day < cleanStart + rule.threshold; day++) {
+        const row = byLabel.get(dayLabel(day));
+        if (!row || row.kind !== 'win') return null; // a day without evidence leaves the tier unpaid
+        ids.push(row.event_id);
+      }
+      return { ids, start: dayLabel(cleanStart), end: dayLabel(cleanStart + rule.threshold - 1) };
+    },
+  });
+  return out.unlocks;
+}
+
+/** What a feature reports to `evaluate`: the metric's current value and how to prove a given tier. */
+export type Progress = {
+  value: number;
+  /** Identifies the run for a repeatable rule without a period (a streak: its first day). A new run_key lets every tier be earned again. */
+  runKey?: string;
+  /** e.g. a game id, for rules with scope_key or per-key uniqueness. */
+  scopeKey?: string;
+  now: number;
+  /** gam_events ids proving the rule (the last one triggers it), with the covered days; null = cannot prove, leave unpaid. */
+  proofFor: (rule: AchievementRule) => { ids: number[]; start?: string; end?: string } | null;
+};
+
+export type RuleRow = {
+  key: string; kind: string; metric_key?: string | null; operator?: string | null; tier?: number | null;
+  threshold: number; scope: string; scope_key: string | null; period: string; repeatable: number;
+  unique_winner: number; reward_type: string | null; reward_amount: number | null; active: number; sort: number;
+};
+
+/**
+ * Achievement rules: rows of D1 `achievement_defs` (migration 020), so an admin can change tiers and rewards without
+ * a deploy. Before the migration the built-in seed of this module version is used. Includes inactive rows (callers filter).
+ */
+export async function loadRules(db: GamDb, now: number = Date.now()): Promise<AchievementRule[]> {
+  const hit = rulesCache.get(db);
+  if (hit && now - hit.at >= 0 && now - hit.at < RULES_TTL_MS) return hit.rules;
+  const base = '"key", kind, threshold, scope, scope_key, period, repeatable, unique_winner, reward_type, reward_amount, active, sort';
+  // After migration 021 the metric columns exist; with only 020 the legacy `kind` names the metric (ruleOf maps it).
+  for (const cols of [`${base}, metric_key, operator, tier`, base]) {
+    try {
+      const { results } = await db.prepare(`SELECT ${cols} FROM achievement_defs ORDER BY sort, ${cols.includes('tier') ? 'tier, ' : ''}threshold`).all<RuleRow>();
+      const seen = new Map<string, number>();
+      // Without the tier column (only 020): the ordinal within the metric, in threshold order.
+      const rules = results.map((r) => { const n = (seen.get(r.metric_key || r.kind) ?? 0) + 1; seen.set(r.metric_key || r.kind, n); return ruleOf(r, n); });
+      rulesCache.set(db, { at: now, rules });
+      return rules;
+    } catch { /* try the older column set */ }
   }
-  const unlocks: Unlock[] = [];
-  for (const block of provenBlocks(start, position, known, def)) {
-    const periodKey = blockPeriodKey(from, block.index);
-    const paid = await db.prepare('SELECT 1 AS ok FROM player_achievements WHERE player_id=? AND achievement_id=? AND period_key=?')
-      .bind(pid, def.id, periodKey).first<{ ok: number }>();
-    if (paid) continue;
-    const proof: number[] = [];
-    for (let day = block.startDay; day <= block.endDay; day++) proof.push(byLabel.get(dayLabel(day))!.event_id);
-    const trigger = proof[proof.length - 1]!;
-    const key = 'pa.origin_player_id=? AND pa.achievement_id=? AND pa.tier=1 AND pa.period_key=?';
-    const keyArgs = [pid, def.id, periodKey];
-    const { currency, amount } = def.reward;
-    const stmts: Stmt[] = [];
-    stmts.push(db.prepare(
-      `INSERT INTO player_achievements (player_id, origin_player_id, achievement_id, tier, period_key, period_start, period_end, def_version, trigger_event_id, completed_at)
-       VALUES (?,?,?,1,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
-    ).bind(pid, pid, def.id, periodKey, dayLabel(block.startDay), dayLabel(block.endDay), GAM_VERSION, trigger, now));
-    proof.forEach((eventId, i) => stmts.push(db.prepare(
-      `INSERT INTO achievement_evidence (completion_id, event_id, ordinal, role)
-       SELECT pa.id, ?, ?, ? FROM player_achievements pa WHERE ${key} ON CONFLICT DO NOTHING`,
-    ).bind(eventId, i + 1, eventId === trigger ? 'trigger' : 'proof', ...keyArgs)));
-    stmts.push(db.prepare(
-      `INSERT INTO player_badges (player_id, badge_id, action, completion_id, created_at)
-       SELECT ?, ?, 'grant', pa.id, ? FROM player_achievements pa WHERE ${key}
-         AND NOT EXISTS (SELECT 1 FROM player_badges b WHERE b.player_id=? AND b.badge_id=? AND b.action='grant'
-                         AND NOT EXISTS (SELECT 1 FROM player_badges r WHERE r.reverses_id = b.id)) ON CONFLICT DO NOTHING`,
-    ).bind(pid, def.badge, now, ...keyArgs, pid, def.badge));
+  return seedRules(GAM_VERSION); // before migration 020: not cached, so applying it takes effect at once
+}
+
+/** The rules read for this long (ms) are reused. An admin edit clears the cache of the isolate that handled it; the others catch up within this time. */
+export const RULES_TTL_MS = 10_000;
+const rulesCache = new WeakMap<object, { at: number; rules: AchievementRule[] }>();
+
+/** Drop the cached rules of this database handle (the admin API calls this after every write). */
+export function invalidateRules(db: GamDb): void {
+  rulesCache.delete(db);
+}
+
+export function ruleOf(r: RuleRow, ordinal = 1): AchievementRule {
+  return {
+    key: r.key, metricKey: r.metric_key || LEGACY_KIND_METRIC[r.kind] || r.kind,
+    operator: (OPERATORS as readonly string[]).includes(String(r.operator)) ? (r.operator as Operator) : '>=',
+    threshold: Number(r.threshold), tier: r.tier ? Number(r.tier) : ordinal,
+    scope: r.scope === 'global' ? 'global' : 'player', scopeKey: r.scope_key ?? null,
+    period: (['day', 'week', 'month'].includes(r.period) ? r.period : 'none') as AchievementRule['period'],
+    repeatable: !!r.repeatable, uniqueWinner: !!r.unique_winner,
+    reward: r.reward_type && r.reward_amount ? { type: r.reward_type, amount: Number(r.reward_amount) } : null,
+    active: !!r.active, sort: Number(r.sort),
+  };
+}
+
+const grantColumns = new WeakMap<object, boolean>();
+/** True once migration 020 added player_achievements.scope_key / exclusive. Only a positive answer is cached (per database handle). */
+async function hasGrantColumns(db: GamDb): Promise<boolean> {
+  if (grantColumns.get(db)) return true;
+  try {
+    const r = await db.prepare("SELECT 1 AS ok FROM pragma_table_info('player_achievements') WHERE name='exclusive'").first<{ ok: number }>();
+    if (r?.ok) grantColumns.set(db, true);
+    return !!r?.ok;
+  } catch { return false; }
+}
+
+/**
+ * Evaluate the tiers of one metric (setMetric calls this): every active achievement on `metricKey` whose condition the value
+ * meets (and not yet granted for this run / window) is granted, with evidence, badge and reward. Idempotent: the same
+ * progress again grants nothing. Never throws for "nothing to do"; callers wrap it so a failure cannot break the game.
+ */
+export async function evaluate(db: GamDb, pid: string, metricKey: string, p: Progress): Promise<Unlock[]> {
+  const rules = rulesFor(await loadRules(db), metricKey, p.scopeKey).filter((r) => reached(r, p.value));
+  if (!rules.length) return [];
+  const columns = await hasGrantColumns(db);
+  const out: Unlock[] = [];
+  for (const rule of rules) {
+    if (rule.uniqueWinner && !columns) continue; // needs migration 020
+    const periodKey = grantKey(rule, { runKey: p.runKey, scopeKey: p.scopeKey, now: p.now });
+    const scopeKey = p.scopeKey ?? '';
+    const taken = rule.uniqueWinner
+      ? await db.prepare('SELECT 1 AS ok FROM player_achievements WHERE achievement_id=? AND tier=1 AND scope_key=? AND period_key=? AND exclusive=1')
+        .bind(rule.key, scopeKey, periodKey).first<{ ok: number }>()
+      : await db.prepare('SELECT 1 AS ok FROM player_achievements WHERE player_id=? AND achievement_id=? AND period_key=?')
+        .bind(pid, rule.key, periodKey).first<{ ok: number }>();
+    if (taken) continue;
+    const proof = p.proofFor(rule);
+    if (!proof || !proof.ids.length) continue;
+    const unlock = await grant(db, pid, rule, { periodKey, scopeKey, proof, columns, now: p.now });
+    if (unlock) out.push(unlock);
+  }
+  return out;
+}
+
+async function grant(
+  db: GamDb, pid: string, rule: AchievementRule,
+  g: { periodKey: string; scopeKey: string; proof: { ids: number[]; start?: string; end?: string }; columns: boolean; now: number },
+): Promise<Unlock | null> {
+  const { periodKey, proof, now } = g;
+  const trigger = proof.ids[proof.ids.length - 1]!;
+  const key = 'pa.origin_player_id=? AND pa.achievement_id=? AND pa.tier=1 AND pa.period_key=?';
+  const keyArgs = [pid, rule.key, periodKey];
+  const day = dayLabel(bangkokDay(now));
+  const stmts: Stmt[] = [];
+  stmts.push(db.prepare(
+    `INSERT INTO player_achievements (player_id, origin_player_id, achievement_id, tier, period_key, period_start, period_end, def_version, trigger_event_id, completed_at${g.columns ? ', scope_key, exclusive' : ''})
+     VALUES (?,?,?,1,?,?,?,?,?,?${g.columns ? ',?,?' : ''}) ON CONFLICT DO NOTHING`,
+  ).bind(pid, pid, rule.key, periodKey, proof.start ?? day, proof.end ?? day, GAM_VERSION, trigger, now, ...(g.columns ? [g.scopeKey, rule.uniqueWinner ? 1 : 0] : [])));
+  proof.ids.forEach((eventId, i) => stmts.push(db.prepare(
+    `INSERT INTO achievement_evidence (completion_id, event_id, ordinal, role)
+     SELECT pa.id, ?, ?, ? FROM player_achievements pa WHERE ${key} ON CONFLICT DO NOTHING`,
+  ).bind(eventId, i + 1, eventId === trigger ? 'trigger' : 'proof', ...keyArgs)));
+  stmts.push(db.prepare(
+    `INSERT INTO player_badges (player_id, badge_id, action, completion_id, created_at)
+     SELECT ?, ?, 'grant', pa.id, ? FROM player_achievements pa WHERE ${key}
+       AND NOT EXISTS (SELECT 1 FROM player_badges b WHERE b.player_id=? AND b.badge_id=? AND b.action='grant'
+                       AND NOT EXISTS (SELECT 1 FROM player_badges r WHERE r.reverses_id = b.id)) ON CONFLICT DO NOTHING`,
+  ).bind(pid, rule.key, now, ...keyArgs, pid, rule.key));
+  const currency = rule.reward ? rewardCurrency(rule.reward.type) : null;
+  if (rule.reward && !currency) console.warn('gamification: unknown reward type', rule.reward.type);
+  const coins = rule.reward && currency ? { currency, amount: rule.reward.amount } : null;
+  if (coins) {
     stmts.push(db.prepare(
       `INSERT INTO coin_ledger (player_id, origin_player_id, currency, delta, kind, completion_id, balance_after, idem_key, created_at)
        SELECT ?, ?, ?, ?, 'earn', pa.id, COALESCE((SELECT balance FROM player_wallet WHERE player_id=? AND currency=?), 0) + ?,
               'earn:completion:' || pa.id || ':' || ?, ?
        FROM player_achievements pa WHERE ${key} ON CONFLICT DO NOTHING`,
-    ).bind(pid, pid, currency, amount, pid, currency, amount, currency, now, ...keyArgs));
-    stmts.push(walletSync(db, pid, currency, now));
-    await db.batch(stmts);
-    const badge = await db.prepare(
-      `SELECT 1 AS ok FROM player_badges b JOIN player_achievements pa ON pa.id = b.completion_id WHERE ${key} AND b.action='grant'`,
-    ).bind(...keyArgs).first<{ ok: number }>();
-    unlocks.push({ achievementId: def.id, periodKey, badge: !!badge, coins: { currency, amount } });
+    ).bind(pid, pid, coins.currency, coins.amount, pid, coins.currency, coins.amount, coins.currency, now, ...keyArgs));
+    stmts.push(walletSync(db, pid, coins.currency, now));
   }
-  return unlocks;
+  const res = await db.batch(stmts);
+  // A concurrent request (or, for a unique-winner rule, another player) may have inserted first: then nothing of ours was written.
+  if (!((res[0] as { meta?: { changes?: number } } | undefined)?.meta?.changes ?? 0)) return null;
+  const mine = await db.prepare(`SELECT pa.id FROM player_achievements pa WHERE ${key}`).bind(...keyArgs).first<{ id: number }>();
+  if (!mine) return null;
+  const badge = await db.prepare(`SELECT 1 AS ok FROM player_badges b WHERE b.completion_id=? AND b.action='grant'`).bind(mine.id).first<{ ok: number }>();
+  return { achievementId: rule.key, metricKey: rule.metricKey, periodKey, badge: !!badge, threshold: rule.threshold, coins };
+}
+
+const metricsTable = new WeakMap<object, boolean>();
+/** True once migration 021 created player_metrics. Only a positive answer is cached (per database handle). */
+export async function hasMetricsTable(db: GamDb): Promise<boolean> {
+  if (metricsTable.get(db)) return true;
+  try {
+    const r = await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='player_metrics'").first<{ ok: number }>();
+    if (r?.ok) metricsTable.set(db, true);
+    return !!r?.ok;
+  } catch { return false; }
+}
+
+/** What a feature may pass when it updates a metric. Without `proofFor` the value is only stored (nothing can be granted). */
+export type MetricUpdate = {
+  /** Identifies the current run of the metric (a streak: its first clean day). A change starts a new run: tiers can be earned again. */
+  runKey?: string;
+  scopeKey?: string;
+  now?: number;
+  /** How to prove a tier (gam_events ids). Required for a grant: an unproven tier stays unpaid. */
+  proofFor?: Progress['proofFor'];
+};
+export type MetricResult = { value: number; unlocks: Unlock[] };
+
+function knownMetric(key: string): void {
+  if (!metricOf(key)) throw new Error(`unknown metric ${key}`);
+}
+
+/**
+ * The only way a feature changes a metric: store `value` (floored, never below 0) with its run key, then evaluate the
+ * tiers of that metric. Storing before migration 021 is skipped silently, so the game and the grants keep working.
+ * Idempotent: the same value again grants nothing new.
+ */
+export async function setMetric(db: GamDb, pid: string, key: string, value: number, u: MetricUpdate = {}): Promise<MetricResult> {
+  knownMetric(key);
+  const now = u.now ?? Date.now();
+  const v = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+  if (await hasMetricsTable(db)) {
+    await db.prepare(
+      `INSERT INTO player_metrics (player_id, metric_key, value, run_key, updated_at) VALUES (?,?,?,?,?)
+       ON CONFLICT(player_id, metric_key) DO UPDATE SET value=excluded.value, run_key=excluded.run_key, updated_at=excluded.updated_at`,
+    ).bind(pid, key, v, u.runKey ?? '', now).run();
+  }
+  const unlocks = u.proofFor && v > 0 ? await evaluate(db, pid, key, { value: v, runKey: u.runKey, scopeKey: u.scopeKey, now, proofFor: u.proofFor }) : [];
+  return { value: v, unlocks };
+}
+
+/** Add `by` (>= 1) to a metric in one statement (race-safe), then evaluate. A given `runKey` that differs from the stored one starts the run at `by`. */
+export async function incrementMetric(db: GamDb, pid: string, key: string, by: number, u: MetricUpdate = {}): Promise<MetricResult> {
+  knownMetric(key);
+  const n = Math.floor(by);
+  if (!(n >= 1)) throw new Error('increment must be at least 1');
+  const now = u.now ?? Date.now();
+  if (!(await hasMetricsTable(db))) return { value: 0, unlocks: [] };
+  const row = await db.prepare(
+    `INSERT INTO player_metrics (player_id, metric_key, value, run_key, updated_at) VALUES (?,?,?,?,?)
+     ON CONFLICT(player_id, metric_key) DO UPDATE SET
+       value = CASE WHEN ? IS NOT NULL AND player_metrics.run_key <> ? THEN excluded.value ELSE player_metrics.value + excluded.value END,
+       run_key = CASE WHEN ? IS NOT NULL THEN ? ELSE player_metrics.run_key END, updated_at = excluded.updated_at
+     RETURNING value, run_key`,
+  ).bind(pid, key, n, u.runKey ?? '', now, u.runKey ?? null, u.runKey ?? null, u.runKey ?? null, u.runKey ?? null).first<{ value: number; run_key: string }>();
+  const v = Number(row?.value ?? 0);
+  const unlocks = u.proofFor ? await evaluate(db, pid, key, { value: v, runKey: row?.run_key || undefined, scopeKey: u.scopeKey, now, proofFor: u.proofFor }) : [];
+  return { value: v, unlocks };
+}
+
+/** Stored value and run key of one metric of one player (0 / '' when never set or before migration 021). */
+export async function getMetric(db: GamDb, pid: string, key: string): Promise<{ value: number; runKey: string; updatedAt: number | null }> {
+  try {
+    const r = await db.prepare('SELECT value, run_key, updated_at FROM player_metrics WHERE player_id=? AND metric_key=?').bind(pid, key).first<{ value: number; run_key: string; updated_at: number }>();
+    return r ? { value: Number(r.value), runKey: r.run_key, updatedAt: Number(r.updated_at) } : { value: 0, runKey: '', updatedAt: null };
+  } catch { return { value: 0, runKey: '', updatedAt: null }; }
+}
+
+export type AchievementRow = {
+  key: string; metricKey: string; operator: Operator; threshold: number; tier: number; repeatable: boolean; uniqueWinner: boolean;
+  reward: { type: string; amount: number } | null;
+  /** Current value of the metric (e.g. clean streak days), as the caller knows it. */
+  value: number;
+  /** Times this player earned it (reversed completions not counted). */
+  earned: number;
+};
+
+/** Active rules with this player's progress and earn counts, for `GET /players/me/achievements`. `values` = metric value per metric key. */
+export async function playerAchievements(db: GamDb, pid: string, values: Record<string, number>): Promise<AchievementRow[]> {
+  const rules = (await loadRules(db)).filter((r) => r.active);
+  let earned: Record<string, number> = {};
+  try {
+    const { results } = await db.prepare(
+      `SELECT pa.achievement_id, count(*) AS n FROM player_achievements pa
+       WHERE pa.player_id=? AND NOT EXISTS (SELECT 1 FROM achievement_reversals r WHERE r.completion_id = pa.id) GROUP BY pa.achievement_id`,
+    ).bind(pid).all<{ achievement_id: string; n: number }>();
+    earned = Object.fromEntries(results.map((r) => [r.achievement_id, Number(r.n)]));
+  } catch { /* before migration 015a: nothing earned */ }
+  return rules.map((r) => ({
+    key: r.key, metricKey: r.metricKey, operator: r.operator, threshold: r.threshold, tier: r.tier, repeatable: r.repeatable, uniqueWinner: r.uniqueWinner,
+    reward: r.reward, value: Math.max(0, Math.floor(values[r.metricKey] ?? 0)), earned: earned[r.key] ?? 0,
+  }));
 }
 
 /** Bring the wallet cache up to the newest ledger row (its balance_after). No-op when already there. */
@@ -222,7 +441,7 @@ function actorFields(actor: Actor): { via: string; label: string } {
   return { via, label };
 }
 
-function auditInsert(db: GamDb, actor: Actor, action: string, target: string | null, reason: string, before: unknown, after: unknown, now: number, mergeId: string | null = null): Stmt {
+export function auditInsert(db: GamDb, actor: Actor, action: string, target: string | null, reason: string, before: unknown, after: unknown, now: number, mergeId: string | null = null): Stmt {
   const { via, label } = actorFields(actor);
   return db.prepare(
     `INSERT INTO gam_audit (actor_player_id, actor_via, actor_label, action, target_player_id, reason, before_json, after_json, merge_id, created_at)
@@ -245,6 +464,7 @@ export async function eraseStatements(db: GamDb, pid: string, actor: Actor, now 
   }
   const wallet = (await db.prepare('SELECT currency, balance FROM player_wallet WHERE player_id=?').bind(pid).all()).results;
   const del = (sql: string) => db.prepare(sql).bind(pid);
+  const metrics = (await hasMetricsTable(db)) ? [del('DELETE FROM player_metrics WHERE player_id=?')] : [];
   return [
     auditInsert(db, actor, 'erase-player', pid, 'God deleted player', { counts, wallet }, null, now),
     del('DELETE FROM achievement_evidence WHERE completion_id IN (SELECT id FROM player_achievements WHERE player_id=?)'),
@@ -259,30 +479,49 @@ export async function eraseStatements(db: GamDb, pid: string, actor: Actor, now 
     del('DELETE FROM player_achievements WHERE player_id=?'),
     del('DELETE FROM gam_events WHERE player_id=?'),
     del('DELETE FROM streak_days WHERE player_id=?'),
+    ...metrics,
   ];
 }
 
 /**
- * LINE merge: move every gamification row from source to primary (origin_player_id stays the earner), rebuild the
- * primary's wallet from its ledger, and leave a 'merge' audit row linked to player_merges. Run after player_merges exists.
+ * Merge: the statements that move every gamification row from source to primary (origin_player_id stays the earner),
+ * rebuild the primary's wallet from its ledger and its counters from counter_deltas, and leave a 'merge' audit row linked
+ * to player_merges. Empty before 015a. The player_merges row (source -> primary) must exist before the batch runs
+ * (the append-only triggers check it). `actor`/`reason` default to the server and the LINE merge text (1.2.0: admin merge).
  */
-export async function mergeGamification(db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now()): Promise<void> {
-  if (!(await gamReady(db))) return;
+export async function mergeGamificationStatements(
+  db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now(),
+  actor: Actor = { role: 'server', via: 'server', playerId: null }, reason = `LINE merge of ${sourceId.slice(0, 8)}`,
+): Promise<Stmt[]> {
+  if (!(await gamReady(db))) return [];
   const before = (await db.prepare('SELECT player_id, currency, balance FROM player_wallet WHERE player_id IN (?,?)').bind(primaryId, sourceId).all()).results;
   const moved: Record<string, number> = {};
   for (const t of OWNED) {
     const r = await db.prepare(`SELECT count(*) AS n FROM ${t} WHERE player_id=?`).bind(sourceId).first<{ n: number }>();
     moved[t] = Number(r?.n ?? 0);
   }
-  const stmts: Stmt[] = [auditInsert(db, { role: 'server', via: 'server', playerId: null }, 'merge', primaryId, `LINE merge of ${sourceId.slice(0, 8)}`, { wallets: before }, { moved, sourceId }, now, mergeId)];
+  const stmts: Stmt[] = [auditInsert(db, actor, 'merge', primaryId, reason, { wallets: before }, { moved, sourceId }, now, mergeId)];
   for (const t of OWNED) stmts.push(db.prepare(`UPDATE ${t} SET player_id=? WHERE player_id=?`).bind(primaryId, sourceId));
   stmts.push(db.prepare('DELETE FROM player_wallet WHERE player_id IN (?,?)').bind(sourceId, primaryId));
-  stmts.push(db.prepare('DELETE FROM player_counters WHERE player_id=?').bind(sourceId));
+  stmts.push(db.prepare('DELETE FROM player_counters WHERE player_id IN (?,?)').bind(sourceId, primaryId));
+  // A metric is derived from the player's own play (the streak record is merged elsewhere): the source's values are dropped, the primary's kept.
+  if (await hasMetricsTable(db)) stmts.push(db.prepare('DELETE FROM player_metrics WHERE player_id=?').bind(sourceId));
   stmts.push(db.prepare(
     `INSERT INTO player_wallet (player_id, currency, balance, last_ledger_id, updated_at)
      SELECT ?, currency, SUM(delta), MAX(id), ? FROM coin_ledger WHERE player_id=? GROUP BY currency`,
   ).bind(primaryId, now, primaryId));
-  await db.batch(stmts);
+  // 1.2.0: counters are rebuilt from the (moved) deltas instead of dropped.
+  stmts.push(db.prepare(
+    `INSERT INTO player_counters (player_id, counter, value, last_delta_id, updated_at)
+     SELECT ?, counter, SUM(delta), MAX(id), ? FROM counter_deltas WHERE player_id=? GROUP BY counter`,
+  ).bind(primaryId, now, primaryId));
+  return stmts;
+}
+
+/** Same statements, run as their own batch (the LINE merge: a failure there is logged by the caller and never blocks the merge). */
+export async function mergeGamification(db: GamDb, primaryId: string, sourceId: string, mergeId: string, now = Date.now()): Promise<void> {
+  const stmts = await mergeGamificationStatements(db, primaryId, sourceId, mergeId, now);
+  if (stmts.length) await db.batch(stmts);
 }
 
 /** Does any evidence point at this run? Then it must be voided, not deleted (the FK would refuse). */

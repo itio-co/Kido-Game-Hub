@@ -1,6 +1,7 @@
 ---
 id: GDP-0001
 title: อีเวนต์ก่อนคริสต์มาส สู่รุ่น 1.0.0
+type: event
 status: proposed
 superseded_by:
 modules: [event-core, event-01, gamification, item-box]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version: 1.0.0
 author: Grok Bot (story nes-090-event-proposal)
 created: 2026-12-05T14:35:00+07:00
-seed_rev: 1
+seed_rev: 2
 ---
 
 | ฟิลด์ | ค่า |

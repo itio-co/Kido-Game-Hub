@@ -1,6 +1,6 @@
 /** Pure /me parsing, kept free of API imports so unit tests can load this file directly. */
 
-export type GodAccessRole = 'player' | 'god' | 'super_god';
+export type GodAccessRole = 'player' | 'god' | 'super_god' | 'a_god';
 export type GodAccess = { role: GodAccessRole; actions: string[] };
 
 /** 401 or 403 means this device must hide the GOD bubble and Settings control. */
@@ -9,7 +9,7 @@ export function isAccessDenied(status: number): boolean {
 }
 
 function roleOf(value: unknown): GodAccessRole {
-  return value === 'god' || value === 'super_god' ? value : 'player';
+  return value === 'god' || value === 'super_god' || value === 'a_god' ? value : 'player';
 }
 
 /** Parse a GET /me body. Never reads or returns a token. Unknown roles are `player`. */
