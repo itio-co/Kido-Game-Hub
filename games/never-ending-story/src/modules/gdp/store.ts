@@ -1,8 +1,8 @@
 /**
- * Game Design Proposals (GDP): validation and D1 storage. D1 is the source of truth; markdown in itio-co/nes-gdp
+ * Game Design Proposals (GDP): validation and D1 storage. D1 is the source of truth; markdown in itio-co/nes-gdp-game
  * is compiled into seeds.generated.ts and only seeds rows. A seeded row is refreshed from a newer seed_rev until someone edits it
- * in God (an edit or status change clears seed_rev). Tables come from migrations/017_gdp.sql; ensureGdpTables also
- * creates them so a Worker deployed before the SQL still works.
+ * in God (an edit or status change clears seed_rev). A seed refresh never overwrites status or superseded_by: God owns those.
+ * Tables come from migrations/017_gdp.sql; ensureGdpTables also creates them so a Worker deployed before the SQL still works.
  */
 import { GDP_SEEDS, type GdpSeed } from './seeds.generated';
 import { GDD_LINK_STATUSES, GDP_ID_RE, GDP_STATUSES, type GdpStatus } from './statuses';
@@ -332,16 +332,41 @@ export async function ensureGdpTables(db: GdpDb, seeds: readonly GdpSeed[] = GDP
   await healGdpIds(db);
   await db.prepare('CREATE INDEX IF NOT EXISTS gdp_proposals_kind ON gdp_proposals (kind, id)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS gdp_proposals_legacy ON gdp_proposals (legacy_id)').run();
+  await healNullGameSeedRev(db, seeds, nowMs);
   for (const s of seeds) if (/^GAME-\d{4}$/.test(s.id)) await applySeed(db, s, nowMs);
   ensured.add(db as object);
 }
 
-/** Insert a seed, or refresh a still-seeded row from a newer seed_rev. Edited rows (seed_rev NULL) are never touched. */
+/** One-shot flag: prod GAME rows had seed_rev cleared by a God status change or a never-gdp PUT, so applySeed would skip them. */
+export const GDP_GAME_NULL_SEED_REV_HEAL = 'gdp_game_null_seed_rev_heal_v1';
+
+/**
+ * Reclaim GAME seed rows whose seed_rev is NULL, once. Sets seed_rev=0 so applySeed can refresh content.
+ * Status stays untouched (applySeed does not write status on conflict). Later God edits clear seed_rev again
+ * and stay protected because this flag is already set.
+ */
+async function healNullGameSeedRev(db: GdpDb, seeds: readonly GdpSeed[], nowMs: number): Promise<void> {
+  try {
+    await db.prepare('CREATE TABLE IF NOT EXISTS god_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
+  } catch (e) {
+    if (!isDup(e) && !/already exists/i.test(String((e as Error)?.message ?? e))) throw e;
+  }
+  const meta = await db.prepare('SELECT value FROM god_meta WHERE key=?').bind(GDP_GAME_NULL_SEED_REV_HEAL).first<{ value: string }>();
+  if (meta) return;
+  for (const s of seeds) {
+    if (!/^GAME-\d{4}$/.test(s.id)) continue;
+    await db.prepare('UPDATE gdp_proposals SET seed_rev=0 WHERE id=? AND seed_rev IS NULL').bind(s.id).run();
+  }
+  await db.prepare('INSERT INTO god_meta (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO NOTHING')
+    .bind(GDP_GAME_NULL_SEED_REV_HEAL, '1', nowMs).run();
+}
+
+/** Insert a seed, or refresh a still-seeded row from a newer seed_rev. Edited rows (seed_rev NULL) are never touched. A refresh never overwrites status or superseded_by. */
 export async function applySeed(db: GdpDb, s: GdpSeed, nowMs: number): Promise<boolean> {
   const kind = gdpKindOf(s.id) ?? 'game';
   const r = await db.prepare(`INSERT INTO gdp_proposals (id, title, status, type, kind, legacy_id, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-ON CONFLICT(id) DO UPDATE SET title=excluded.title, status=excluded.status, type=excluded.type, kind=excluded.kind, legacy_id=COALESCE(excluded.legacy_id, gdp_proposals.legacy_id), superseded_by=excluded.superseded_by, modules_json=excluded.modules_json,
+ON CONFLICT(id) DO UPDATE SET title=excluded.title, type=excluded.type, kind=excluded.kind, legacy_id=COALESCE(excluded.legacy_id, gdp_proposals.legacy_id), modules_json=excluded.modules_json,
   gdd_modules_json=excluded.gdd_modules_json, source_wish_ids_json=excluded.source_wish_ids_json, target_version=excluded.target_version,
   author=excluded.author, body=excluded.body, updated_at=excluded.updated_at, updated_by='seed', seed_rev=excluded.seed_rev
 WHERE gdp_proposals.seed_rev IS NOT NULL AND gdp_proposals.seed_rev < excluded.seed_rev`)
