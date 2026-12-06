@@ -17,7 +17,7 @@ assert.match(float, /data-testid="god-float-capture"/);
 assert.match(float, /captureMode/);
 assert.match(float, /appendShot/);
 assert.match(float, /onclick=\{choose\(openList\)\}/, 'the menu opens the wish list');
-assert.match(float, /onMakeWish=\{godWishVisible\(actions\) \? openWish : undefined\}/, 'the list button starts a new request only when the player can create');
+assert.match(float, /onMakeWish=\{may\('wishes:create'\) \? openWish : undefined\}/, 'the list button starts a new request only when the player can create');
 assert.match(float, /draft = emptyDraft\(\)/, 'Make a Wish opens a blank request, with no capture yet');
 const openWishSrc = float.match(/function openWish[\s\S]*?\n  \}\n/);
 assert.ok(openWishSrc, 'openWish is a short function');

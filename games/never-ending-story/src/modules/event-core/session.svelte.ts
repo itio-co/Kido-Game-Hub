@@ -43,7 +43,7 @@ import { replayEventRun } from './replay';
 import { t, getLocale } from '../../lib/i18n';
 import { localizedField } from '../../lib/localized';
 import { flowDifficulty } from '../../lib/flowDifficulty';
-import { practiceGroup, type PracticeGroup } from './types';
+import { practiceGroup, type PracticeFilter } from './types';
 import {
   CASE_KEY_ID,
   CASE_PHOTO_ID,
@@ -157,7 +157,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let context = $state<NavContext>('hub');
   let lvGame = $state<PuzzleKey>('cross');
   let lvN = $state(1);
-  let category = $state<PracticeGroup>('all');
+  let category = $state<PracticeFilter>('all');
   let page = $state(0);
   let hints = $state(0);
   let hintTier = $state(0);
@@ -1490,7 +1490,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       history = ['player-room', 'event-select'];
       void go('living-room', true, false);
     },
-    setCategory(next: PracticeGroup | string) { category = practiceGroup(next); },
+    setCategory(next: PracticeFilter | string) { category = next === 'lab' ? 'lab' : practiceGroup(next); },
     async openPractice(slug: string) {
       const card = flow?.practice.find((item) => item.slug === slug);
       if (!card) return;

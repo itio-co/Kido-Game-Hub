@@ -173,16 +173,19 @@
     {@const menu = (session.flow?.practice ?? []).filter((game) => session.cardVisible(game))}
     {@const unlockedCount = menu.filter((game) => session.cardUnlocked(game)).length}
     {@const totalCount = menu.length}
+    {@const labChip = session.labAccess}
+    {@const category = session.category === 'lab' && !labChip ? 'all' : session.category}
     <div class="pgrid">
       <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
-      <div class="chips">
+      <div class="chips" data-testid="practice-chips">
         {#each groups as group (group)}
-          <button type="button" class:on={session.category === group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
+          <button type="button" class:on={category === group} data-chip={group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
         {/each}
+        {#if labChip}<button type="button" class:on={category === 'lab'} data-chip="lab" data-testid="practice-chip-lab" onclick={() => session.setCategory('lab')}>{t('event.group.lab')}</button>{/if}
       </div>
       <div class="cards">
-        {#each menu.filter((game) => session.category === 'all' || practiceGroup(game.group) === session.category) as game (game.id)}
+        {#each menu.filter((game) => category === 'all' || (category === 'lab' ? session.cardIsLab(game) : practiceGroup(game.group) === category)) as game (game.id)}
           {@const unlocked = session.cardUnlocked(game)}
           {@const cleared = hasFirstClear(session.achievements, game.game)}
           {@const labCard = session.cardIsLab(game)}

@@ -5,7 +5,7 @@
  * the real identity from the bearer token / admin cookie every time. Kept in sessionStorage, so a closed tab drops it.
  */
 import { ROLES, atLeast, isRole, type Role } from '../../lib/roles.ts';
-import { GOD_GDP_SEED_ACTIONS, GOD_SEED_ACTIONS } from '../../lib/policies.ts';
+import { BUILTIN_ACTIONS, defaultActionsFor } from '../../lib/policies.ts';
 
 export const ACT_AS_KEY = 'nesg.god.actAs.v1';
 
@@ -21,19 +21,21 @@ export function validActAs(value: unknown, real: string | null | undefined): Rol
 }
 
 /**
- * The role and actions this page should act on. A player has none of the GOD actions. A god, seen from a super god,
- * has the actions a seeded god has (GOD_SEED_ACTIONS + the GDP seed) that the real session also holds, so the preview
- * can never show more than the real session may do.
+ * The role and actions this page should act on. Everyone has the public built-in grants (BUILTIN_ACTIONS.player), signed in or not.
+ * A player acting has only those. A god, seen from a super god, has the actions a default god has (seeded policies + built-ins)
+ * that the real session also holds, so the preview can never show more than the real session may do.
  */
 export function effectiveAccess(
   real: { role: Role | null; actions: readonly string[] },
   acting: Role | null,
 ): { role: Role | null; actions: string[] } {
   const role = validActAs(acting, real.role);
-  if (!role) return { role: real.role, actions: [...real.actions] };
-  if (role === 'player') return { role, actions: [] };
-  const seeded = new Set<string>([...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS]);
-  return { role, actions: real.actions.filter((action) => seeded.has(action)) };
+  const open = BUILTIN_ACTIONS.player as readonly string[];
+  const union = (actions: readonly string[]) => [...new Set([...actions, ...open])];
+  if (!role) return { role: real.role, actions: union(real.actions) };
+  if (role === 'player') return { role, actions: [...open] };
+  const defaults = new Set<string>(defaultActionsFor('god'));
+  return { role, actions: union(real.actions.filter((action) => defaults.has(action))) };
 }
 
 export type ActAsStore = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };

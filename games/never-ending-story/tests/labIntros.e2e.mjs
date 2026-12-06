@@ -39,7 +39,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.route('**/api/**', async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'inspect:use'] }) });
+      if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
       return route.abort();
     });
     await page.addInitScript(([s, yy]) => {
@@ -53,9 +53,7 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
       const float = page.locator('[data-testid="god-float"]');
       await float.waitFor({ timeout: 20000 });
       await page.waitForTimeout(400);
-      await float.click();
-      await page.locator('[data-testid="god-float-lab"]').click({ timeout: 5000 });
-      await page.locator(`[data-testid="god-lab-${g.id}"]`).click({ timeout: 5000 });
+      await page.evaluate((id) => { window.location.hash = `#/play/${id}`; }, g.id);
       const intro = page.locator(`[data-testid="${g.pre}-intro"]`);
       await intro.waitFor({ timeout: 8000 });
       await page.waitForTimeout(300);
