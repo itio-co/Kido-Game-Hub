@@ -17,6 +17,12 @@ export function cleanNickname(raw: string): string {
   return raw.trim().replace(/\s+/g, ' ');
 }
 
+/** A display name that passes the same rules as Settings / the prologue, or null. */
+export function acceptedNickname(raw: unknown): string | null {
+  const value = cleanNickname(String(raw ?? ''));
+  return nicknameError(value) ? null : value;
+}
+
 /** Common Thai ชื่อเล่น people actually use (not formal given names). */
 export const TH_NICKNAMES: readonly string[] = [
   'ต้น', 'แบงค์', 'มายด์', 'ฝน', 'บอล', 'เมย์', 'มิ้นท์', 'เบล', 'กิ๊ฟ', 'เฟิร์น',

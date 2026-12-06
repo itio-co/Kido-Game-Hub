@@ -29,21 +29,34 @@ function makeDb({ legacy = false } = {}) {
     return {
       bind(...a) { args = a; return this; },
       async first() {
+                if (s.startsWith('SELECT playerId FROM players WHERE token_hash=?')) {
+          for (const [id, p] of players) if (p.token_hash === args[0]) return { playerId: id };
+          return null;
+        }
+
         if (s.startsWith('SELECT playerId, role FROM players WHERE token_hash=?')) {
           needCols();
           for (const [id, p] of players) if (p.token_hash === args[0]) return { playerId: id, role: p.role ?? 'player' };
           return null;
         }
+        
+        if (s.startsWith('SELECT role FROM players WHERE playerId=?')) {
+          needCols();
+          const p = players.get(args[0]);
+          return p ? { role: p.role ?? 'player' } : null;
+        }
+
         if (s.startsWith('SELECT token_hash FROM players WHERE playerId=?')) return players.get(args[0]) ? { token_hash: players.get(args[0]).token_hash } : null;
         if (s.startsWith('SELECT role, (token_hash IS NOT NULL) AS registered FROM players WHERE playerId=?')) {
           needCols();
           const p = players.get(args[0]);
           return p ? { role: p.role ?? 'player', registered: p.token_hash ? 1 : 0 } : null;
         }
-        if (s.startsWith('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role,')) {
+        if (s.startsWith('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role,')
+          || (s.startsWith('SELECT p.playerId, p.nickname, p.created_at, p.last_seen, (p.token_hash IS NOT NULL) AS registered, p.role') && s.includes('WHERE p.playerId=?'))) {
           needCols();
           const p = players.get(args[0]);
-          return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null } : null;
+          return p ? { playerId: args[0], nickname: p.nickname, created_at: 1, last_seen: 1, registered: p.token_hash ? 1 : 0, role: p.role ?? 'player', role_updated_at: p.role_updated_at ?? null, role_updated_by: p.role_updated_by ?? null, referred_by_player_id: null, referred_by_invite_code: null, referred_by_share_code: null, referred_at: null, invited_by_nickname: null, line_linked: 0 } : null;
         }
         if (s.includes("FROM players WHERE role='super_god'") && /count\(\*\)/.test(s)) {
           needCols();
@@ -91,7 +104,7 @@ function makeDb({ legacy = false } = {}) {
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
         // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
-        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
+        if (/^CREATE (TABLE|INDEX) IF NOT EXISTS/.test(s) || /^ALTER TABLE players ADD COLUMN referred_/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) {
           meta.set(args[0], args[1]);
@@ -102,6 +115,7 @@ function makeDb({ legacy = false } = {}) {
           audit.push({ id: audit.length + 1, at, player_id, from_role, to_role, actor_id, via, reason });
           return { meta: { changes: 1 } };
         }
+        if (/^ALTER TABLE \w+ ADD COLUMN/.test(s) && !s.startsWith('ALTER TABLE players ADD COLUMN')) return { meta: { changes: 0 } };
         if (s.startsWith('ALTER TABLE players ADD COLUMN')) {
           state.alters++;
           if (s.includes('ADD COLUMN role TEXT')) {
@@ -131,6 +145,27 @@ function makeDb({ legacy = false } = {}) {
           if (p) p.nickname = args[0];
           return { meta: { changes: p ? 1 : 0 } };
         }
+
+        if (s.startsWith("UPDATE players SET role='beta_player'")) {
+          // One-shot heal (all registered players) or grantBetaPlayer (one id).
+          const now = args[0];
+          if (s.includes('WHERE playerId=?')) {
+            const id = args[2];
+            const p = players.get(id);
+            if (!p || (p.role ?? 'player') !== 'player') return { meta: { changes: 0 } };
+            Object.assign(p, { role: 'beta_player', role_updated_at: now, role_updated_by: args[1] });
+            return { meta: { changes: 1 } };
+          }
+          let n = 0;
+          for (const p of players.values()) {
+            if ((p.role ?? 'player') === 'player' && p.token_hash) {
+              Object.assign(p, { role: 'beta_player', role_updated_at: now, role_updated_by: 'heal:beta_player' });
+              n += 1;
+            }
+          }
+          return { meta: { changes: n } };
+        }
+
         throw new Error('unexpected run: ' + s);
       },
     };
@@ -174,7 +209,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const admin = { cookie: await adminCookie(env) };
 
   // Default role, and a role in the register body is ignored.
-  assert.equal(await meRole(env, tokA), 'player', 'new players are players, even if the client asked for super_god');
+  assert.equal(await meRole(env, tokA), 'beta_player', 'new players get beta_player (the client cannot ask for super_god)');
   assert.equal((await call(env, '/players/me')).status, 401, 'me needs a token');
   assert.equal((await call(env, '/players/me', { headers: bearer('not-a-real-token') })).status, 401, 'bad token');
   const me = await (await call(env, '/players/me', { headers: bearer(tokA) })).json();
@@ -187,7 +222,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const pMe = await call(env, '/god/me', { headers: bearer(tokA) });
   assert.equal(pMe.status, 200, 'player may call /me');
   const pMeBody = await pMe.json();
-  assert.equal(pMeBody.role, 'player');
+  assert.equal(pMeBody.role, 'beta_player');
   assert.equal(pMeBody.actions.includes('admin:access'), false, 'player has no admin:access');
   assert.equal(JSON.stringify(pMeBody).includes(tokA), false, 'no token in /me');
   for (const [method, path] of [['GET', '/god/players'], ['GET', '/god/dashboard'], ['GET', '/god/modules'], ['GET', '/god/snapshots'], ['GET', '/god/events']]) {
@@ -201,22 +236,22 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal((await roleCall(env, bearer(tokA), B, { role: 'god' })).status, 403, 'player cannot promote others');
   const patch = await call(env, `/players/${A}`, { method: 'PATCH', headers: { ...JSON_H, ...bearer(tokA) }, body: JSON.stringify({ nickname: 'x-nick', role: 'super_god' }) });
   assert.equal(patch.status, 200);
-  assert.equal(await meRole(env, tokA), 'player', 'PATCH cannot set a role');
+  assert.equal(await meRole(env, tokA), 'beta_player', 'PATCH cannot set a role');
   for (const path of ['/players/me', '/players/me/role', `/players/${A}/role`]) {
     const res = await call(env, path, { method: 'PUT', headers: { ...JSON_H, ...bearer(tokA) }, body: JSON.stringify({ role: 'god' }) });
     assert.ok(res.status >= 400, `no self-service role endpoint ${path}`);
-    assert.equal(await meRole(env, tokA), 'player');
+    assert.equal(await meRole(env, tokA), 'beta_player');
   }
   assert.equal((await call(env, '/god/players', { headers: { cookie: 'nes_god=1.forged' } })).status, 401, 'forged cookie');
 
   // Cross-site writes are refused before anything else.
   const xsite = await roleCall(env, admin, A, { role: 'god' }, { headers: { ...JSON_H, ...admin, origin: 'https://evil.example' } });
   assert.equal(xsite.status, 403);
-  assert.equal(await meRole(env, tokA), 'player');
+  assert.equal(await meRole(env, tokA), 'beta_player');
 
   // The password session lists roles and promotes.
   const listed = await (await call(env, '/god/players', { headers: admin })).json();
-  assert.ok(listed.players.length === 3 && listed.players.every((p) => p.role === 'player'), 'list shows role');
+  assert.ok(listed.players.length === 3 && listed.players.every((p) => p.role === 'beta_player'), 'list shows role');
   const me0 = await (await call(env, '/god/me', { headers: admin })).json();
   assert.deepEqual([me0.role, me0.via], ['super_god', 'password'], 'password session is super god');
   assert.equal((await roleCall(env, admin, A, { role: 'root' })).status, 400, 'bad role');
@@ -226,7 +261,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const promoted = await roleCall(env, admin, A, { role: 'god' });
   assert.equal(promoted.status, 200);
   const pj = await promoted.json();
-  assert.deepEqual([pj.role, pj.previous, pj.changed], ['god', 'player', true]);
+  assert.deepEqual([pj.role, pj.previous, pj.changed], ['god', 'beta_player', true]);
   assert.equal(players.get(A).role_updated_by, 'password', 'audit: who');
   assert.ok(Math.abs(players.get(A).role_updated_at - Date.now()) < 5000, 'audit: when');
   assert.equal(await meRole(env, tokA), 'god', 'player now sees role god');
@@ -257,7 +292,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   }
   assert.equal((await roleCall(env, bearer(tokA), B, { role: 'god' })).status, 403, 'god cannot promote others');
   assert.equal((await call(env, '/god/roles/audit', { headers: bearer(tokA) })).status, 403, 'god cannot read the audit');
-  assert.equal(await meRole(env, tokB), 'player');
+  assert.equal(await meRole(env, tokB), 'beta_player');
 
   // Demote.
   const demoted = await roleCall(env, admin, A, { role: 'player' });
@@ -316,10 +351,10 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const A = 'role-legacy-player-a1';
   const tok = await register(env, A);
   assert.equal(state.columns, false, 'registering does not need the columns');
-  assert.equal(await meRole(env, tok), 'player', 'legacy rows read as player');
+  assert.equal(await meRole(env, tok), 'beta_player', 'legacy registered rows are healed to beta_player');
   assert.equal(state.columns, true, 'columns were added on first role read');
   const first = state.alters;
-  assert.equal(await meRole(env, tok), 'player');
+  assert.equal(await meRole(env, tok), 'beta_player');
   assert.equal(state.alters, first, 'no more ALTERs afterwards');
   const admin = { cookie: await adminCookie(env) };
   assert.equal((await roleCall(env, admin, A, { role: 'god' })).status, 200);
@@ -370,7 +405,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   const env = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
   const id = '1eebd11c-seed-player-01';
   const tok = await register(env, id);
-  assert.equal(await meRole(env, tok), 'player');
+  assert.equal(await meRole(env, tok), 'beta_player');
   const me = await (await call(env, '/god/me', { headers: bearer(tok) })).json();
   assert.deepEqual([me.role, me.via], ['super_god', 'token'], 'seed appoints on first god API call');
   assert.equal(players.get(id).role_updated_by, 'seed');
@@ -394,7 +429,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   await register(env, '1eebd11c-two-bbbbbbb2');
   assert.equal((await call(env, '/god/me')).status, 401);
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-ambiguous', 'two prefix matches are not appointed');
-  assert.equal(await meRole(env, tok1), 'player');
+  assert.equal(await meRole(env, tok1), 'beta_player');
 }
 
 // --- No prefix match: skip and do not appoint a later match.
@@ -404,9 +439,9 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal((await call(env, '/god/me')).status, 401);
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing', 'no prefix match is skipped, not retried');
   const tok = await register(env, '1eebd11c-late-player-01');
-  assert.equal(await meRole(env, tok), 'player');
+  assert.equal(await meRole(env, tok), 'beta_player');
   await call(env, '/god/me', { headers: bearer(tok) });
-  assert.equal(await meRole(env, tok), 'player', 'a later prefix match is not appointed after skip-missing');
+  assert.equal(await meRole(env, tok), 'beta_player', 'a later prefix match is not appointed after skip-missing');
   assert.equal(meta.get('seed_super_god_1eebd11c'), 'skip-missing');
 }
 
@@ -434,7 +469,7 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.equal(res.status, 200, 'token /me does not need the admin password');
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.role, 'player');
+  assert.equal(body.role, 'beta_player');
   assert.equal(JSON.stringify(body).includes(tok), false, 'token is not returned');
 }
 
@@ -464,16 +499,16 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   await register(env, 'agod-plain-player01');
   players.get('agod-super-player01').role = 'super_god';
   players.get('agod-god-player0001').role = 'god';
-  assert.equal(players.get(A).role ?? 'player', 'player', 'a_god is not written to D1');
+  assert.equal(players.get(A).role ?? 'player', 'beta_player', 'a_god is not written to D1');
   assert.equal(await meRole(env, tA), 'a_god', 'GET /players/me resolves a_god from the env');
   const me = await (await call(env, '/god/me', { headers: bearer(tA) })).json();
   assert.equal(me.role, 'a_god');
   assert.ok(me.actions.includes('rbac:manage') && me.actions.includes('users:set_role'), 'a_god holds every super_god action');
   // The prefix entry `agod0000` is ignored (full ids only).
-  assert.equal(await meRole(env, await register(env, 'agod0000')), 'player', 'a prefix entry never matches');
+  assert.equal(await meRole(env, await register(env, 'agod0000')), 'beta_player', 'a prefix entry never matches');
   // Without the env var nothing changes.
-  assert.equal(await meRole(base, tA), 'player', 'missing NES_A_GOD_IDS: no a_god');
-  assert.equal(await meRole({ ...base, NES_A_GOD_IDS: '' }, tA), 'player', 'empty NES_A_GOD_IDS: no a_god');
+  assert.equal(await meRole(base, tA), 'beta_player', 'missing NES_A_GOD_IDS: no a_god');
+  assert.equal(await meRole({ ...base, NES_A_GOD_IDS: '' }, tA), 'beta_player', 'empty NES_A_GOD_IDS: no a_god');
   // a_god is the only one who grants / revokes god and super_god once configured.
   let r = await roleCall(env, bearer(tS), 'agod-plain-player01', { role: 'god' });
   assert.equal(r.status, 403); assert.equal((await r.json()).error, 'a-god-only');

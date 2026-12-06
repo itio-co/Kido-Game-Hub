@@ -423,6 +423,12 @@
   "god.player.roleOnDetail": "เปลี่ยนบทบาทได้ในหน้ารายละเอียดของผู้เล่นแต่ละคน",
   "god.lang.enShort": "EN",
   "god.role.err.last-super-god": "ลด SUPER GOD คนสุดท้ายไม่ได้ เพราะจะถูกล็อกออกจากระบบ",
+  "god.role.beta_player": "ผู้เล่น Beta",
+  "god.role.demoteBeta": "ลดเป็นผู้เล่น Beta",
+  "god.role.grantBeta": "ให้บทบาท Beta",
+  "god.role.noteRevokeBeta": "ถ้าเปิดรายชื่อรอ ผู้นี้จะต้องรออนุมัติอีกครั้ง",
+  "god.role.noteToBeta": "จะเล่นได้เมื่อเปิดรายชื่อรอ และยังไม่ใช่ GOD",
+  "god.role.revokeBeta": "ถอนบทบาท Beta",
   "god.nav.policies": "นโยบาย",
   "god.policies.title": "นโยบายสิทธิ์",
   "god.policies.blurb": "กำหนดว่าใครทำอะไรได้บ้าง ทั้งแบบอนุญาตและแบบห้าม ถ้าขัดกันแบบห้ามชนะ Super God ผ่านทุกอย่างและล็อกออกไม่ได้ เงื่อนไขเวลาใช้ชั่วโมง UTC (0–23)",
@@ -739,5 +745,9 @@
   "god.actionGroup.config": "กติกาและการตั้งค่ามินิเกม",
   "god.action.rules:configure": "แก้ชุดกติกาใดก็ได้ในหน้ากติกา",
   "god.action.minigame:configure": "แก้การตั้งค่ามินิเกม เช่น เงื่อนไขดาว",
-  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว"
+  "god.action.feature:rules-admin": "Flag: หน้ากติกาและเงื่อนไขดาว",
+  "god.col.origin": "ที่มา",
+  "god.player.viaLine": "เข้าสู่ระบบด้วย LINE",
+  "god.player.viaChallenge": "ลิงก์แข่งขัน{who}",
+  "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}"
 }

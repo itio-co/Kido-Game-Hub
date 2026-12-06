@@ -486,7 +486,7 @@
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies' || section === 'groups'}
-        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} canToggleBeta={true} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}

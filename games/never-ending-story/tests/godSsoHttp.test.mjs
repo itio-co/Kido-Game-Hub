@@ -25,6 +25,12 @@ function makeDb() {
           for (const [id, p] of players) if (p.token_hash === args[0]) return { playerId: id, role: p.role ?? 'player' };
           return null;
         }
+        
+        if (s.startsWith('SELECT role FROM players WHERE playerId=?')) {
+          const p = players.get(args[0]);
+          return p ? { role: p.role ?? 'player' } : null;
+        }
+
         if (s.startsWith('SELECT token_hash FROM players WHERE playerId=?')) return players.get(args[0]) ? { token_hash: players.get(args[0]).token_hash } : null;
         if (s.startsWith("SELECT 1 AS n FROM players WHERE role='super_god'")) {
           for (const p of players.values()) if ((p.role ?? 'player') === 'super_god') return { n: 1 };
@@ -54,7 +60,7 @@ function makeDb() {
       async run() {
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_login') || s.startsWith('DELETE FROM god_login')) return { meta: { changes: 0 } };
         // Open Beta invites (module invite): tables are created on first use; this fake has no use for them.
-        if (/^(CREATE (TABLE|INDEX) IF NOT EXISTS invite_|ALTER TABLE players ADD COLUMN referred_)/.test(s)) return { meta: { changes: 0 } };
+        if (/^CREATE (TABLE|INDEX) IF NOT EXISTS/.test(s) || /^ALTER TABLE players ADD COLUMN referred_/.test(s)) return { meta: { changes: 0 } };
         if (s.startsWith('CREATE TABLE IF NOT EXISTS god_meta') || s.startsWith('CREATE TABLE IF NOT EXISTS god_role_audit') || s.startsWith('CREATE INDEX IF NOT EXISTS god_role_audit_at')) return { meta: { changes: 0 } };
         if (s.startsWith('INSERT INTO god_meta')) { meta.set(args[0], args[1]); return { meta: { changes: 1 } }; }
         if (s.startsWith('INSERT INTO god_role_audit')) return { meta: { changes: 1 } };
@@ -72,6 +78,27 @@ function makeDb() {
           Object.assign(p, { role, role_updated_at: at, role_updated_by: by });
           return { meta: { changes: 1 } };
         }
+
+        if (s.startsWith("UPDATE players SET role='beta_player'")) {
+          // One-shot heal (all registered players) or grantBetaPlayer (one id).
+          const now = args[0];
+          if (s.includes('WHERE playerId=?')) {
+            const id = args[2];
+            const p = players.get(id);
+            if (!p || (p.role ?? 'player') !== 'player') return { meta: { changes: 0 } };
+            Object.assign(p, { role: 'beta_player', role_updated_at: now, role_updated_by: args[1] });
+            return { meta: { changes: 1 } };
+          }
+          let n = 0;
+          for (const p of players.values()) {
+            if ((p.role ?? 'player') === 'player' && p.token_hash) {
+              Object.assign(p, { role: 'beta_player', role_updated_at: now, role_updated_by: 'heal:beta_player' });
+              n += 1;
+            }
+          }
+          return { meta: { changes: n } };
+        }
+
         throw new Error('unexpected run: ' + s);
       },
     };
@@ -126,7 +153,7 @@ function assertNoSecrets(value, token) {
   assert.equal(pMe.status, 200, 'player may call /me');
   const pBody = await pMe.json();
   assert.equal(pBody.ok, true);
-  assert.equal(pBody.role, 'player');
+  assert.equal(pBody.role, 'beta_player');
   assert.equal(pBody.via, 'token');
   assert.equal(pBody.playerId, P);
   assert.equal(pBody.actions.includes('admin:access'), false, 'player has no admin');
@@ -156,7 +183,7 @@ function assertNoSecrets(value, token) {
   const bothPlayer = await call(env, '/god/me', { headers: { ...bearer(tokP), cookie } });
   assert.equal(bothPlayer.status, 200);
   const bothPlayerBody = await bothPlayer.json();
-  assert.deepEqual([bothPlayerBody.role, bothPlayerBody.via, bothPlayerBody.playerId], ['player', 'token', P], 'token wins over cookie');
+  assert.deepEqual([bothPlayerBody.role, bothPlayerBody.via, bothPlayerBody.playerId], ['beta_player', 'token', P], 'token wins over cookie');
   assertNoSecrets(bothPlayerBody, tokP);
   assert.equal((await call(env, '/god/dashboard', { headers: { ...bearer(tokP), cookie } })).status, 403, 'leftover cookie cannot elevate a player');
 

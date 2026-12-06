@@ -1,8 +1,8 @@
 import { ApiError, god } from '../god/api';
-import { isAccessDenied, parseGodAccess, type GodAccess } from './accessParse';
+import { isAccessDenied, parseGodAccess, type GodAccess } from './accessParse.ts';
 import type { Role } from '../../lib/roles';
 
-export type { GodAccess } from './accessParse';
+export type { GodAccess } from './accessParse.ts';
 export { isAccessDenied, parseGodAccess };
 export { PROBE_RETRY_MS, probeWithRetry } from './accessRetry';
 

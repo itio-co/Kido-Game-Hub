@@ -8,7 +8,7 @@
   import PlayerMerge from './PlayerMerge.svelte';
 
   type Row = Record<string, any>;
-  type RoleName = 'player' | 'god' | 'super_god';
+  type RoleName = 'player' | 'beta_player' | 'god' | 'super_god';
   type Section = 'players' | 'line' | 'accounts' | 'roles' | 'policies' | 'groups';
 
   let {
@@ -16,6 +16,7 @@
     playerId,
     wide,
     canManageRoles,
+    canToggleBeta = false,
     canMerge = false,
     canLink = false,
     isSuper = false,
@@ -28,6 +29,7 @@
     playerId: string | null;
     wide: boolean;
     canManageRoles: boolean;
+    canToggleBeta?: boolean;
     canMerge?: boolean;
     canLink?: boolean;
     isSuper?: boolean;
@@ -88,7 +90,7 @@
     } catch (e) { loadError = errText(e); }
   }
 
-  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' || r === 'a_god' ? r : 'player'}`);
+  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' || r === 'a_god' || r === 'beta_player' ? r : 'player'}`);
   const saRoleName = (r: unknown) => {
     const k = `god.role.${r}`;
     const v = t(k);
@@ -97,8 +99,30 @@
   const roleMoves = (r: unknown): { to: RoleName; label: string }[] =>
     r === 'a_god' ? []
     : r === 'super_god' ? [{ to: 'god', label: t('god.role.demoteGod') }]
-    : r === 'god' ? [{ to: 'player', label: t('god.role.demotePlayer') }, { to: 'super_god', label: t('god.role.makeSuper') }]
-    : [{ to: 'god', label: t('god.role.promoteGod') }];
+    : r === 'god' ? [{ to: 'beta_player', label: t('god.role.demoteBeta') }, { to: 'player', label: t('god.role.demotePlayer') }, { to: 'super_god', label: t('god.role.makeSuper') }]
+    : r === 'beta_player' ? [{ to: 'player', label: t('god.role.revokeBeta') }, { to: 'god', label: t('god.role.promoteGod') }]
+    : [{ to: 'beta_player', label: t('god.role.grantBeta') }, { to: 'god', label: t('god.role.promoteGod') }];
+  const isBetaToggle = (from: unknown, to: RoleName) => (from === 'player' || from === 'beta_player') && (to === 'player' || to === 'beta_player');
+  const visibleMoves = (r: unknown) => roleMoves(r).filter((m) => isBetaToggle(r, m.to) ? (canToggleBeta || canManageRoles) : canManageRoles);
+  const canActOn = (r: unknown) => visibleMoves(r).length > 0;
+  function originText(p: Row): string {
+    if (p.referred_by_share_code) {
+      const who = p.invited_by_nickname ? ` · ${p.invited_by_nickname}` : '';
+      return t('god.player.viaChallenge', { who });
+    }
+    if (p.referred_by_invite_code) {
+      return t('god.player.viaInvite', { name: p.invited_by_nickname || t('god.noName'), code: p.referred_by_invite_code });
+    }
+    if (Number(p.line_linked)) return t('god.player.viaLine');
+    return '';
+  }
+  function originWhen(p: Row): string {
+    const line = originText(p);
+    if (!line) return '';
+    const at = p.referred_at ? fmtDate(p.referred_at) : fmtDate(p.created_at);
+    return at ? `${line} · ${at}` : line;
+  }
+
   const askRole = (p: Row, to: RoleName) => { roleAsk = { id: String(p.playerId), nick: String(p.nickname || t('god.noName')), from: (p.role ?? 'player') as RoleName, to }; };
   async function applyRole() {
     const ask = roleAsk;
@@ -113,7 +137,7 @@
     } finally { roleBusy = false; }
   }
   const roleNote = (a: { from: RoleName; to: RoleName }) =>
-    a.from === 'super_god' ? t('god.role.noteFromSuper') : a.to === 'super_god' ? t('god.role.noteToSuper') : a.to === 'god' ? t('god.role.noteToGod') : t('god.role.noteToPlayer');
+    a.from === 'super_god' ? t('god.role.noteFromSuper') : a.to === 'super_god' ? t('god.role.noteToSuper') : a.to === 'god' ? t('god.role.noteToGod') : a.to === 'beta_player' ? t('god.role.noteToBeta') : a.from === 'beta_player' ? t('god.role.noteRevokeBeta') : t('god.role.noteToPlayer');
 
   const gameName = (g: string) => {
     const k = `god.game.${g}`;
@@ -223,14 +247,14 @@
           {#if wide}
             <table class="wide"><thead><tr><th>{t('god.col.nick')}</th><th>ID</th><th>{t('god.col.role')}</th><th>{t('god.col.created')}</th><th>{t('god.col.lastSeen')}</th><th>{t('god.col.runs')}</th><th>{t('god.col.best')}</th><th>{t('god.col.events')}</th></tr></thead>
               <tbody>{#each data.players as p (p.playerId)}
-                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canManageRoles && p.registered}{@const move = roleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canManageRoles}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
+                <tr><td><a href="#/players/{encodeURIComponent(p.playerId)}">{p.nickname || t('god.noName')}</a>{#if !p.registered}<span class="tag">{t('god.player.unclaimed')}</span>{/if}{#if originWhen(p)}<div class="origin" data-testid="player-origin">{originWhen(p)}</div>{/if}</td><td><code>{short(p.playerId)}</code></td><td><div class="role-cell"><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span>{#if canActOn(p.role) && p.registered}{@const move = visibleMoves(p.role)[0]}<button type="button" class="sm role-act" data-testid="role-action" onclick={() => askRole(p, move.to)}>{move.label}</button>{:else if canActOn(p.role)}<small class="note" title={t('god.role.needRegistered')}>–</small>{/if}</div></td><td>{fmtDate(p.created_at)}</td><td>{@render when(p.last_seen)}</td><td>{p.runs}</td><td>{p.best ?? '–'}</td><td>{p.events ? String(p.events).split(',').map((s) => { const [id, st] = s.split(':'); return `${id} ${t(`god.status.${st}`)}`; }).join(', ') : '–'}</td></tr>
               {:else}<tr><td colspan="8">{t('god.empty')}</td></tr>{/each}</tbody></table>
           {:else}
-            {#if canManageRoles}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
+            {#if canManageRoles || canToggleBeta}<p class="note" data-testid="role-on-detail">{t('god.player.roleOnDetail')}</p>{/if}
             <ul class="pcards" data-testid="player-cards">
               {#each data.players as p (p.playerId)}
                 <li><a class="pcard" href="#/players/{encodeURIComponent(p.playerId)}" data-testid="player-card">
-                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code></div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
+                  <div class="head"><span class="av" aria-hidden="true">{initial(p.nickname)}</span><div class="t"><b>{p.nickname || t('god.noName')}{#if !p.registered} <span class="tag">{t('god.player.unclaimed')}</span>{/if}</b><code>{short(p.playerId)}</code>{#if originWhen(p)}<small class="origin" data-testid="player-origin">{originWhen(p)}</small>{/if}</div><span class="role {p.role}" data-testid="role-badge" data-role={p.role}>{roleName(p.role)}</span></div>
                   <div class="kv"><div>{t('god.col.lastSeen')}<b>{@render when(p.last_seen)}</b></div><div>{t('god.col.runs')}<b>{p.runs}</b></div><div>{t('god.col.best')}<b>{p.best ?? '–'}</b></div><div data-testid="player-joined">{t('god.col.created')}<b>{fmtDate(p.created_at)}</b></div></div>
                   {#if p.events}<div class="tags">{#each String(p.events).split(',') as ev (ev)}{@const [id, st] = ev.split(':')}<span class="tag">{id} {t(`god.status.${st}`)}</span>{/each}</div>{/if}
                 </a></li>
@@ -251,6 +275,7 @@
         <h2>{detail.player.nickname || t('god.noName')} <code>{detail.player.playerId}</code></h2>
         <div class="cards">
           <div class="card"><small>{t('god.col.created')}</small><strong class="sm">{fmtDate(detail.player.created_at)}</strong></div>
+          {#if originWhen(detail.player)}<div class="card" data-testid="player-origin"><small>{t('god.col.origin')}</small><strong class="sm">{originWhen(detail.player)}</strong></div>{/if}
           <div class="card"><small>{t('god.col.lastSeen')}</small><strong class="sm">{@render when(detail.player.last_seen)}</strong></div>
           <div class="card"><small>{t('god.col.runs')}</small><strong>{detail.runs.length}</strong></div>
           <div class="card"><small>{t('god.player.registered')}</small><strong class="sm">{detail.player.registered ? t('god.yes') : t('god.no')}</strong></div>
@@ -261,9 +286,9 @@
           <p class="note">{t('god.role.help')}</p>
           {#if detail.player.role_updated_at}<p class="note">{t('god.role.updated', { at: fmtDate(detail.player.role_updated_at) })} · {t('god.role.updatedBy', { by: detail.player.role_updated_by === 'password' ? t('god.role.byPassword') : short(detail.player.role_updated_by) })}</p>{/if}
           {#if detail.player.role === 'a_god'}<p class="note" data-testid="role-a-god-note">{t('god.role.aGodNote')}</p>{/if}
-          {#if canManageRoles}
+          {#if visibleMoves(detail.player.role).length}
           <div class="role-row">
-            {#each roleMoves(detail.player.role) as mv (mv.to)}
+            {#each visibleMoves(detail.player.role) as mv (mv.to)}
               <button type="button" data-testid="role-action-{mv.to}" disabled={!detail.player.registered} onclick={() => askRole(detail!.player, mv.to)}>{mv.label}</button>
             {/each}
           </div>
@@ -454,6 +479,7 @@
   .danger-note { color: var(--text); font-size: 0.9em; }
   .gback { display: inline-block; margin-bottom: 8px; }
   .role { display: inline-block; font-size: 0.75em; font-weight: 800; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--text); }
+  .role.beta_player { background: var(--surface); color: var(--accent); }
   .role.god { background: var(--surface); color: var(--accent); }
   .role.super_god { background: var(--surface); color: var(--text); }
   .role-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

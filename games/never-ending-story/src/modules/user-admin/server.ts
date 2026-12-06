@@ -1,6 +1,7 @@
-import { atLeast, checkRoleChange, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { atLeast, checkRoleChange, isPlayerLike, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { groupsApi, type GroupsEnv } from './groupsApi';
-import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
+import { ensureLineTables, godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
+import { ensureInviteTables, type InviteEnv } from '../invite/server';
 import { adminMerge, listDuplicates, previewMerge } from '../../lib/playerMerge';
 import { ACTION_GROUPS, POLICY_ACTIONS, actionsFor as actionsFromPolicies, effectiveMatrix } from '../../lib/policies';
 import {
@@ -79,7 +80,14 @@ async function listRoleAudit(env: UserAdminEnv, url: URL): Promise<Response> {
   return json({ ok: true, grants: results, total, page, pageSize });
 }
 
+async function ensureOriginColumns(env: UserAdminEnv): Promise<void> {
+  await ensureInviteTables(env.DB as InviteEnv['DB']);
+  await ensureLineTables(env.DB as unknown as LineDb);
+}
+
 async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
+  await ensureOriginColumns(env);
+
   const { q, page, pageSize, filter, sort } = playerPageParams(url);
   const like = `%${q.replace(/[%_]/g, '')}%`;
   const where = `(?='' OR p.nickname LIKE ? OR p.playerId LIKE ?)${playerFilterSql(filter)}`;
@@ -89,12 +97,16 @@ async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
   const offset = (page - 1) * pageSize;
   const { results } = await withRoleColumns(env.DB, () => env.DB.prepare(
     `SELECT p.playerId, p.nickname, p.created_at, p.last_seen, (p.token_hash IS NOT NULL) AS registered, p.role, p.role_updated_at,
+       p.referred_by_player_id, p.referred_by_invite_code, p.referred_by_share_code, p.referred_at,
+       inv.nickname AS invited_by_nickname,
+       EXISTS(SELECT 1 FROM player_line_links l WHERE l.playerId=p.playerId) AS line_linked,
        (SELECT count(*) FROM runs r WHERE r.playerId=p.playerId) AS runs,
        (SELECT max(score) FROM runs r WHERE r.playerId=p.playerId) AS best,
        (SELECT group_concat(e.eventId || ':' || e.status) FROM player_events e WHERE e.playerId=p.playerId) AS events,
        EXISTS(SELECT 1 FROM player_state s WHERE s.playerId=p.playerId) AS hasState,
        EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome
-     FROM players p WHERE ${where} ORDER BY ${playerOrderSql(sort)} LIMIT ? OFFSET ?`,
+     FROM players p LEFT JOIN players inv ON inv.playerId = p.referred_by_player_id
+     WHERE ${where} ORDER BY ${playerOrderSql(sort)} LIMIT ? OFFSET ?`,
   ).bind(q, like, like, ...extra, pageSize, offset).all());
   const aGods = parseAGodIds(env.NES_A_GOD_IDS);
   return json({ ok: true, players: results.map((p) => ({ ...p, role: resolveRole(p.role, String(p.playerId), aGods) })), total, page, pageSize, filter, sort });
@@ -141,7 +153,7 @@ async function setRole(req: Request, env: UserAdminEnv, who: Principal, id: stri
   if (!verdict.changed) return json({ ok: true, playerId: id, role: current, changed: false });
   const now = Date.now();
   const actorId = actorOf(who);
-  const reason = verdict.bootstrap ? 'bootstrap' : (atLeast(verdict.next, current) && verdict.next !== current && !(current === 'super_god') ? 'promote' : 'demote');
+  const reason = verdict.bootstrap ? 'bootstrap' : (current === 'player' && verdict.next === 'beta_player') ? 'promote' : (current === 'beta_player' && verdict.next === 'player') ? 'demote' : (atLeast(verdict.next, current) && verdict.next !== current && current !== 'super_god' ? 'promote' : 'demote');
   const res = verdict.bootstrap
     ? await env.DB.prepare('UPDATE players SET role=?, role_updated_at=?, role_updated_by=? WHERE playerId=? AND role=? AND NOT EXISTS (SELECT 1 FROM players WHERE role=?)')
       .bind(verdict.next, now, actorId, id, current, 'super_god').run()
@@ -172,7 +184,16 @@ function summarizeState(doc: unknown): Record<string, unknown> | null {
 }
 
 async function playerDetail(env: UserAdminEnv, id: string): Promise<Response> {
-  const found = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role, role_updated_at, role_updated_by FROM players WHERE playerId=?').bind(id).first());
+  await ensureOriginColumns(env);
+
+  const found = await withRoleColumns(env.DB, () => env.DB.prepare(
+    `SELECT p.playerId, p.nickname, p.created_at, p.last_seen, (p.token_hash IS NOT NULL) AS registered, p.role, p.role_updated_at, p.role_updated_by,
+            p.referred_by_player_id, p.referred_by_invite_code, p.referred_by_share_code, p.referred_at,
+            inv.nickname AS invited_by_nickname,
+            EXISTS(SELECT 1 FROM player_line_links l WHERE l.playerId=p.playerId) AS line_linked
+       FROM players p LEFT JOIN players inv ON inv.playerId = p.referred_by_player_id
+      WHERE p.playerId=?`,
+  ).bind(id).first());
   if (!found) return fail(404, 'not-found');
   const player = { ...found, role: resolveRole(found.role, id, parseAGodIds(env.NES_A_GOD_IDS)) };
   const runs = await withTags((tags) => env.DB.prepare(`SELECT sessionId, game, difficulty, score, timeMs, verified, integrity_ok, version, ts${tags} FROM runs WHERE playerId=? ORDER BY ts DESC LIMIT 100`).bind(id).all());
@@ -299,9 +320,19 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
   if (rolePath && req.method === 'POST') {
     const id = decodeURIComponent(rolePath[1]);
     if (!ID_RE.test(id)) return fail(400, 'bad-id');
-    const blocked = await unlessCan(env, who, 'users:set_role');
-    if (blocked) return blocked;
-    return setRole(req, env, who, id);
+    let body: { role?: unknown; confirmSuperGod?: unknown };
+    try { body = (await req.json()) as { role?: unknown; confirmSuperGod?: unknown }; } catch { return fail(400, 'bad-json'); }
+    const row = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT role FROM players WHERE playerId=?').bind(id).first<{ role: unknown }>());
+    if (!row) return fail(404, 'not-found');
+    const current = resolveRole(row.role, id, parseAGodIds(env.NES_A_GOD_IDS));
+    const betaToggle = isPlayerLike(current) && (body.role === 'player' || body.role === 'beta_player');
+    if (betaToggle) {
+      if (!atLeast(who.role, 'god')) return fail(403, 'not-allowed');
+    } else {
+      const blocked = await unlessCan(env, who, 'users:set_role');
+      if (blocked) return blocked;
+    }
+    return setRole(req, env, who, id, body);
   }
   if (path === '/bootstrap-super' && req.method === 'POST') {
     if (!who.playerId) return fail(403, 'not-allowed');

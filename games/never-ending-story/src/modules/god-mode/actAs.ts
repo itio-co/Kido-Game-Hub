@@ -12,7 +12,7 @@ export const ACT_AS_KEY = 'nesg.god.actAs.v1';
 /** Roles strictly below `real`, lowest first. An unknown or lowest role has none, so nothing can be escalated. */
 export function actAsOptions(real: string | null | undefined): Role[] {
   if (!real || !isRole(real)) return [];
-  return ROLES.filter((role) => role !== real && atLeast(real, role));
+  return ROLES.filter((role) => role !== 'beta_player' && role !== real && atLeast(real, role));
 }
 
 /** A stored or requested acting role counts only while it is still below the real role; anything else is no acting. */

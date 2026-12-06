@@ -1,4 +1,4 @@
-import type { GodAccess } from './accessParse';
+import { asGodAccessRole, type GodAccess } from './accessParse.ts';
 import type { Role } from '../../lib/roles';
 
 /** Cookie-only /me result; same shape as GodAccessProbe, kept free of the API client. */
@@ -30,7 +30,7 @@ export async function planVersionUnlock(input: {
 }): Promise<UnlockPlan> {
   if (input.offline) return { kind: 'offline' };
   if (hasPet(input.actions)) {
-    return { kind: 'bubble', access: { role: input.role ?? 'player', actions: [...input.actions] }, preferCookie: false };
+    return { kind: 'bubble', access: { role: asGodAccessRole(input.role ?? 'player'), actions: [...input.actions] }, preferCookie: false };
   }
   const probe = await input.probeCookie();
   if (probe.kind === 'ok' && hasPet(probe.access.actions)) {
