@@ -1,6 +1,7 @@
 ---
 id: GDP-0006
 title: ผัดกับย่าด่านกลางคืน — เคาะจังหวะได้หลักที่ 4
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, stirfry, rhythm]
@@ -9,7 +10,7 @@ source_wish_ids: []
 target_version: 0.9.0
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T15:17:00+07:00
-seed_rev: 1
+seed_rev: 2
 ---
 
 # GDP-0006: ผัดกับย่าด่านกลางคืน (`stirfry-night`)

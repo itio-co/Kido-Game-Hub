@@ -11,6 +11,7 @@ const wranglerPath = 'wrangler.jsonc';
 const wrangler = JSON.parse(stripJsonc(fs.readFileSync(wranglerPath, 'utf8')));
 assert.equal(wrangler.name, 'nes-game');
 assert.ok(!('vars' in wrangler) || !wrangler.vars?.APP_BASE, 'production wrangler omits APP_BASE');
+assert.match(String(wrangler.vars?.NES_A_GOD_IDS ?? ''), /^[A-Za-z0-9-]{32,64}(,[A-Za-z0-9-]{32,64})*$/, 'NES_A_GOD_IDS is full player ids (plain text)');
 const dumped = JSON.stringify(wrangler);
 assert.ok(!/\/dev\/never/i.test(dumped), 'no dev APP_BASE in wrangler.jsonc');
 assert.ok(!/nes-game-dev/.test(dumped), 'wrangler.jsonc must not target the dev Worker');

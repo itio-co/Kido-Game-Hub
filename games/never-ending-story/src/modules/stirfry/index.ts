@@ -9,6 +9,6 @@ export const stirfryGame = defineMinigame({
   leaderboardId: 'stirfry',
 });
 export { default as StirFryGame } from './StirFryGame.svelte';
-export { readStirFry, stirfryPack } from './pack';
+export { readStirFry, stirfryPack, WOK_RIM } from './pack';
 export { STIRFRY_RULESETS, STIRFRY_VERSION, stirfryRuleset, type StirfryRuleset } from './ruleset';
 export type { RhythmRun as StirFryRun } from '../rhythm';

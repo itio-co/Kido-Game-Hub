@@ -5,7 +5,9 @@ export const WISH_SWIPE_SLOP_PX = 24;
 
 export type WishPin = { id: string; x: number; y: number; comment: string; confirmed: boolean };
 export type WishShot = { id: string; src: string; pins: WishPin[] };
-export type WishDraft = { shots: WishShot[]; index: number; text: string; selectedPinId: string | null };
+/** Wizard step: write the wish, tag spots on the photos, review before sending. */
+export type WishStep = 'write' | 'tag' | 'review';
+export type WishDraft = { shots: WishShot[]; index: number; text: string; selectedPinId: string | null; step?: WishStep };
 
 export type ContentBox = { left: number; top: number; width: number; height: number };
 
@@ -14,7 +16,7 @@ function nid(prefix: string): string {
 }
 
 export function emptyDraft(): WishDraft {
-  return { shots: [], index: 0, text: '', selectedPinId: null };
+  return { shots: [], index: 0, text: '', selectedPinId: null, step: 'write' };
 }
 
 /** True while the wish can take another image (the Worker allows WISH_MAX_IMAGES). */
@@ -28,6 +30,15 @@ export function appendShot(draft: WishDraft, src: string | null): WishDraft {
   const shot: WishShot = { id: nid('shot'), src, pins: [] };
   const shots = [...base.shots, shot];
   return { ...base, shots, index: shots.length - 1, selectedPinId: null };
+}
+
+/** Drop one photo with its pins. The current index follows the list. */
+export function removeShot(draft: WishDraft, index: number): WishDraft {
+  const base = settlePin(draft);
+  if (index < 0 || index >= base.shots.length) return base;
+  const shots = base.shots.filter((_, i) => i !== index);
+  const next = Math.min(Math.max(0, shots.length - 1), index < base.index ? base.index - 1 : base.index);
+  return { ...base, shots, index: next, selectedPinId: null };
 }
 
 export function selectShot(draft: WishDraft, index: number): WishDraft {

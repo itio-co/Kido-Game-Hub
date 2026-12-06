@@ -185,7 +185,7 @@ await test('progress check: a fresh save (even after the prologue) has none; evi
 });
 
 // ---------- Worker end to end (real SQL) ----------
-const ENV = { DB, ASSETS_KV: { get: async () => null, put: async () => {}, delete: async () => {} }, GOD_ADMIN_PASSWORD: 'test-only-password' };
+const ENV = { INVITE_MODE: 'public', DB, ASSETS_KV: { get: async () => null, put: async () => {}, delete: async () => {} }, GOD_ADMIN_PASSWORD: 'test-only-password' };
 const ORIGIN = 'https://games.itio.space';
 async function call(method, path, { token, body } = {}) {
   const headers = { origin: ORIGIN };
