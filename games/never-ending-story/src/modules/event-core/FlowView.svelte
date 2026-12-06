@@ -24,6 +24,7 @@
   import LeaveEventHost from './LeaveEventHost.svelte';
   import ComicPanel from './ComicPanel.svelte';
   import ImageScene from './ImageScene.svelte';
+  import MapLockedPlaceholder from './MapLockedPlaceholder.svelte';
   import NoteInspect from './NoteInspect.svelte';
   import Minigames from './Minigames.svelte';
 
@@ -57,6 +58,7 @@
   function sceneImage(): string {
     const scene = session.scene;
     if (!scene) return '';
+    if (scene.screen === 'house-map' && !session.mapUnlocked) return '';
     if (scene.floors) return scene.floors.find((item) => item.floor === session.mapFloor)?.image ?? scene.image;
     if (scene.images && session.slot in scene.images) return scene.images[session.slot];
     return scene.image;
@@ -100,19 +102,23 @@
 
 <div class="flow">
   {#if session.scene}
-    <ImageScene
-      scene={session.scene}
-      image={sceneImage()}
-      spots={session.spots}
-      selected={session.selected}
-      hintId={session.hintSpot}
-      evidence={session.evidence}
-      {labelFor}
-      onSpot={(spot) => session.tapSpot(spot)}
-      onMiss={() => session.clearSpot()}
-      floor={session.mapFloor}
-      onFloor={(floor) => session.setMapFloor(floor)}
-    />
+    {#if session.screen === 'house-map' && !session.mapUnlocked}
+      <MapLockedPlaceholder />
+    {:else}
+      <ImageScene
+        scene={session.scene}
+        image={sceneImage()}
+        spots={session.spots}
+        selected={session.selected}
+        hintId={session.hintSpot}
+        evidence={session.evidence}
+        {labelFor}
+        onSpot={(spot) => session.tapSpot(spot)}
+        onMiss={() => session.clearSpot()}
+        floor={session.mapFloor}
+        onFloor={(floor) => session.setMapFloor(floor)}
+      />
+    {/if}
     {#if session.screen === 'star-box' && session.solved}
       <p class="box-state" data-testid="star-box-open">{t('box.opened')}</p>
     {/if}

@@ -59,6 +59,7 @@
   "event.lock": "ล็อก",
   "event.lockedFromCase": "ยังล็อก — ปลดล็อกจากคดี {n}",
   "event.lockedFromChallenge": "ยังล็อก — เล่นผ่านในโหมดท้าดวล หรือรออีเวนต์",
+  "event.mapLockedHint": "ต่อจิ๊กซอว์แผนผังบ้านให้เสร็จ จึงจะปลดล็อก",
   "event.myRoom": "ห้องของฉัน",
   "event.new": "ใหม่",
   "event.firstClear": "ผ่านแล้วครั้งแรก",

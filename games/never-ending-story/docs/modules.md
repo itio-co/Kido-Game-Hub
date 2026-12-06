@@ -102,6 +102,8 @@ Games may declare a `compatibility` profile on `defineMinigame` (orientation, op
 
 `event-core` plays whatever story pack is loaded. `event-01` only names the case (`EVENT_ID`, ending id, image list) and the JSON in `public/data/case-flow.json`. The first unlocked event is still `case-01`, and its ending pages are still `case-01-ending`.
 
+While a house map is locked, `event-core` shows a placeholder in the map panel and on the `house-map` scene. It does not render the plan image, room layout, or floor toggle.
+
 ## Rulesets
 
 Gameplay params (chart generation, timing windows, scoring, pack thresholds) live in `src/modules/<id>/ruleset.json`, one entry per module version that must stay playable. `ruleset.ts` next to it is a public entry.

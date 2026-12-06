@@ -59,6 +59,7 @@
   "event.lock": "Locked",
   "event.lockedFromCase": "Still locked — unlocks from case {n}",
   "event.lockedFromChallenge": "Still locked — clear it in a challenge, or wait for an event",
+  "event.mapLockedHint": "Finish the house-plan jigsaw to unlock the map.",
   "event.myRoom": "My room",
   "event.new": "New",
   "event.firstClear": "Cleared",
