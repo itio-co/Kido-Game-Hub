@@ -322,9 +322,9 @@
     background: linear-gradient(180deg, var(--surface-2) 0%, transparent 26%, transparent 74%, var(--surface-2) 100%);
   }
   .mgc-lw-label {
-    font-size: var(--fs-sm, 13px);
-    font-weight: 700;
-    color: var(--text);
+    font-size: var(--fs, 16px);
+    font-weight: 800;
+    color: inherit;
     text-align: center;
     line-height: 1.25;
   }
