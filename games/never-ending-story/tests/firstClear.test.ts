@@ -144,7 +144,7 @@ test('practice menu: hub lab games list locked until first clear; GOD-only lab g
 });
 
 test('practice menu: while GOD is active the lab games list and open whatever their lock state', () => {
-  const ids = ['stirfry-grandma', 'connecting-star', 'lantern-shadow', 'river-crossing', 'knot-untangle'];
+  const ids = ['stirfry-grandma', 'connecting-star', 'lantern-shadow', 'river-crossing', 'knot-untangle', 'color-paths'];
   const labIds = ['stirfry', 'piano', 'typing', 'typist', ...ids];
   const lab = (id: string) => labIds.includes(id);
   const card = (game: string) => ({ game, slug: `flow/practice/${game}`, future: false, caseNo: 'lab' });

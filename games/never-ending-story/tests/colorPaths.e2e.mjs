@@ -1,0 +1,300 @@
+// Color Paths lab (GDP-0011): GOD opens it from the practice list / #/play route, drags paths, cuts, hints, clears, first clear.
+// /api is mocked. 412x915 (touch) and 1280x800. Not in `npm test` (needs a browser and a static or Vite server):
+//   BASE=http://127.0.0.1:4731/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-color-paths node tests/colorPaths.e2e.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { solve, solved } from '../src/modules/color-paths/paths.ts';
+
+const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
+const SHOTS = process.env.SHOTS ?? '';
+const LEVELS = JSON.parse(readFileSync(new URL('../src/modules/color-paths/levels.json', import.meta.url), 'utf8'));
+const mkSeed = (screen) => JSON.stringify({
+  version: 1,
+  player: { onboardingComplete: true, prologueSeen: true, textSize: 'md', soundEnabled: false, calendarTheme: null, decor: {}, room: { calendar: 'original', grandpaPhoto: 'shelf' } },
+  knowledge: { evidence: [], solvedCaseIds: [], exploreHints: 0 },
+  caseState: { facts: {} },
+  flow: {
+    evidence: [], solved: false, deduced: false, reward: false, poster: false, caseDone: false, cleared: false, mapUnlocked: false,
+    difficulty: 'ง่าย', played: [], seen: [], levels: { cross: [], jig: [], slide: [] }, bag: [],
+    nav: { slot: 'now', page: 0, talkSlug: null, schema: 2, practice: false, screen, history: [], context: 'hub' },
+  },
+});
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
+
+async function run(name, width, height, mobile) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', locale: 'th-TH' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
+    return route.abort();
+  });
+  const seedFor = async (screen) => page.addInitScript(([s]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem('nesg.player.v1', s);
+    // park the GOD bubble on the right edge, clear of the board and buttons
+    localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.97, y: 0.965 }));
+    sessionStorage.setItem('seeded', '1');
+  }, [mkSeed(screen)]);
+  let n = 0;
+  const shot = async (label) => {
+    if (!SHOTS) return;
+    mkdirSync(SHOTS, { recursive: true });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(SHOTS, `${name}-${String(++n).padStart(2, '0')}-${label}.png`) });
+  };
+  const stage = page.locator('[data-testid="cp-stage"]');
+  const attr = async (a) => stage.getAttribute(a);
+  const paths = async () => JSON.parse(await page.locator('[data-testid="cp-board"]').getAttribute('data-paths'));
+  const noOverflow = async (label) => {
+    const o = await page.evaluate(() => {
+      const s = document.querySelector('[data-testid="cp-stage"]');
+      const b = document.querySelector('[data-testid="cp-board"]')?.getBoundingClientRect();
+      const r = s?.getBoundingClientRect();
+      return s ? { sw: s.scrollWidth, w: s.clientWidth, sh: s.scrollHeight, h: s.clientHeight, board: b && { l: b.left, t: b.top, r: b.right, b: b.bottom }, stage: r && { l: r.left, t: r.top, r: r.right, b: r.bottom } } : null;
+    });
+    assert.ok(o && o.sw <= o.w + 1 && o.sh <= o.h + 1, `${name} ${label}: stage overflows ${JSON.stringify(o)}`);
+    assert.ok(o.board.l >= o.stage.l - 1 && o.board.r <= o.stage.r + 1 && o.board.t >= o.stage.t - 1 && o.board.b <= o.stage.b + 1, `${name} ${label}: board outside the stage ${JSON.stringify(o)}`);
+    assert.ok(o.board.r - o.board.l >= 200 && o.board.b - o.board.t >= 200, `${name} ${label}: board too small ${JSON.stringify(o)}`);
+  };
+  const titleClear = async () => {
+    const r = await page.evaluate(() => {
+      const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+    });
+    const { a, b } = r;
+    assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
+  };
+  /** Centre of a grid cell in page coordinates. */
+  const centerOf = async (cell) => {
+    const b = await page.locator(`[data-testid="cp-cell"][data-cell="${cell}"]`).boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** Press on the first cell and drag through the rest (a real finger/mouse), optionally leaving the pointer down. */
+  const drag = async (cells, hold = false) => {
+    const p0 = await centerOf(cells[0]);
+    await page.mouse.move(p0.x, p0.y);
+    await page.mouse.down();
+    for (const c of cells.slice(1)) { const p = await centerOf(c); await page.mouse.move(p.x, p.y, { steps: 3 }); }
+    if (!hold) await page.mouse.up();
+  };
+  const drawLevel = async (id, sol) => {
+    for (const p of LEVELS[id].pairs) await drag(sol[p.id]);
+  };
+  const phase = () => attr('data-phase');
+
+  await seedFor('player-room');
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(400);
+  // No Lab button: the game opens from the practice list for a role with lab:view (here by its #/play route).
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+
+  // Intro: how-to only (no story, no stars/hints), level picker, GOD bubble clear
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="cp-level"]').inputValue(), 'l1');
+  const howto = await page.locator('[data-testid="cp-howto"]').innerText();
+  assert.match(howto, /ลากทางจากแต่ละรูปไปหารูปคู่ของมัน/);
+  assert.match(howto, /ทางห้ามตัดกัน/);
+  assert.equal(await page.locator('[data-testid="cp-howto"] li').count(), 2, 'two how-to lines');
+  assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
+  assert.equal(await page.locator('[data-testid="cp-accept"]').innerText(), 'เริ่มเล่น');
+  // close is rightmost in the lab header
+  const hb = await page.evaluate(() => { const h = document.querySelector('[data-overlay-host] header'); const c = h.querySelector('[data-testid="lab-close"]').getBoundingClientRect(); const t = h.querySelector('h2').getBoundingClientRect(); return { c: c.right, t: t.right, hr: h.getBoundingClientRect().right }; });
+  assert.ok(hb.c > hb.t && hb.c <= hb.hr + 1, `${name}: close button is rightmost ${JSON.stringify(hb)}`);
+  await titleClear();
+  await shot('intro');
+  await page.locator('[data-testid="cp-accept"]').click();
+  await stage.and(page.locator('[data-phase="play"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-end"]').count(), 8, 'four pairs, eight ends');
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 25);
+  assert.equal(new Set(await page.locator('[data-testid="cp-end"]').evaluateAll((els) => els.map((e) => e.dataset.shape))).size, 4, 'four distinct shapes');
+  assert.match(await page.locator('[data-testid="cp-status"]').innerText(), /เชื่อมแล้ว 0\/4[\s\S]*ช่อง 0\/25/);
+  assert.equal(await page.locator('[data-testid="cp-hint"]').count(), 1, 'hint button on a level with hints');
+  await noOverflow('play');
+  await shot('play-start');
+
+  // Drag: c1 half way, finger still down (mid-play shot), then lift; the path stays
+  const sol1 = LEVELS.l1.solution;
+  await drag(sol1.c1.slice(0, 4), true);
+  assert.deepEqual((await paths()).c1, sol1.c1.slice(0, 4), 'path follows the finger');
+  assert.equal(await page.locator('[data-testid="cp-path"][data-color="c1"]').count(), 1);
+  await shot('mid-drag');
+  await page.mouse.up();
+  assert.deepEqual((await paths()).c1, sol1.c1.slice(0, 4), 'path stays after lifting');
+  // resume from the tip (press a path cell) and finish c1: joined
+  await drag(sol1.c1.slice(3));
+  assert.deepEqual((await paths()).c1, sol1.c1, 'resumed from the tip and joined');
+  assert.equal(await attr('data-joined'), '1');
+  assert.match(await page.locator('[data-testid="cp-msg"]').innerText(), /เชื่อมกันแล้ว/);
+
+  // Cut: c2 dragged into the middle of c1's joined path cuts c1 back and takes the cell; the board never overlaps
+  const ends = new Set(LEVELS.l1.pairs.flatMap((p) => [p.a, p.b]));
+  const nbrs = (c) => [c - 5, c + 5, ...(c % 5 ? [c - 1] : []), ...(c % 5 < 4 ? [c + 1] : [])].filter((x) => x >= 0 && x < 25);
+  const free = (c) => !sol1.c1.includes(c) && (!ends.has(c) || c === LEVELS.l1.pairs[1].a);
+  const bfs = (crossAt) => { // shortest free route from c2's start to a free neighbour of the cut cell
+    const from = LEVELS.l1.pairs[1].a, prev = new Map([[from, -1]]), queue = [from];
+    while (queue.length) {
+      const c = queue.shift();
+      if (nbrs(c).includes(crossAt)) { const out = []; for (let x = c; x !== -1; x = prev.get(x)) out.unshift(x); return out; }
+      for (const m of nbrs(c)) if (!prev.has(m) && free(m)) { prev.set(m, c); queue.push(m); }
+    }
+    return null;
+  };
+  const idx = [3, 2, 4, 1].find((i) => bfs(sol1.c1[i]));
+  assert.ok(idx, 'a free route to a cut cell exists');
+  const crossAt = sol1.c1[idx];
+  const way = bfs(crossAt);
+  await drag([...way, crossAt]);
+  const cutPaths = await paths();
+  assert.equal(cutPaths.c2.at(-1), crossAt, 'c2 took the cell');
+  assert.ok(!cutPaths.c1.includes(crossAt) && cutPaths.c1.length === idx, 'c1 was cut back to the cell before');
+  assert.equal(await attr('data-joined'), '0', 'the cut path lost its join');
+  assert.match(await page.locator('[data-testid="cp-msg"]').innerText(), /ตัดกันไม่ได้/);
+  await shot('cut');
+  const seen = new Set();
+  for (const cs of Object.values(cutPaths)) for (const c of cs) { assert.ok(!seen.has(c), 'no overlap'); seen.add(c); }
+  // a foreign end blocks: c2's tip dragged onto the start of c1's twin does not enter it
+  await drag([crossAt, LEVELS.l1.pairs[0].b]);
+  assert.ok(!(await paths()).c2.includes(LEVELS.l1.pairs[0].b), 'another colour\'s end is never entered');
+
+  // Tap on a start clears that colour
+  await page.locator(`[data-testid="cp-cell"][data-cell="${LEVELS.l1.pairs[0].a}"]`).click();
+  assert.equal((await paths()).c1.length, 1, 'tap on a start clears the colour');
+  // Reset clears everything
+  await page.locator('[data-testid="cp-reset"]').click();
+  assert.deepEqual(await paths(), {}, 'clear all');
+  assert.equal(await attr('data-hints'), '0');
+
+  // Clear level 1 with no hint: 3 stars
+  await drawLevel('l1', sol1);
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'no hint -> 3 stars');
+  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ได้ 3 ดาว · เชื่อมครบ 4 คู่/);
+  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 ดาว/);
+  await noOverflow('reveal');
+  await shot('clear-3stars');
+  // close is the last button of the result card
+  const order = await page.locator('[data-testid="cp-reveal"] button').evaluateAll((els) => els.map((e) => e.dataset.testid));
+  assert.equal(order[order.length - 1], 'cp-close', 'close is the last button');
+
+  // First clear shows the shared achievement page once
+  await page.locator('[data-testid="cp-retry"]').click();
+  await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 5000 });
+  const saved = await page.evaluate(() => localStorage.getItem('nesg.player.v1'));
+  assert.ok(saved.includes('first-clear:color-paths'), 'first clear saved');
+  await shot('first-clear-unlock');
+  await page.locator('[data-testid="first-clear-continue"]').click();
+  await stage.and(page.locator('[data-phase="play"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0);
+
+  // Level 2 by hints: the ghost route shows, hints are counted, following them clears; stars follow the shared hint rule
+  await drawLevel('l1', sol1); // second clear, no first-clear page this time
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="cp-again"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l2"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'first clear page only once');
+  await page.locator('[data-testid="cp-hint"]').click();
+  assert.equal(await page.locator('[data-testid="cp-hint-line"]').count(), 1, 'ghost route drawn');
+  assert.equal(await attr('data-hints'), '1');
+  await shot('hint');
+  for (let i = 0; i < 8 && (await phase()) === 'play'; i++) {
+    if (await page.locator('[data-testid="cp-hint-line"]').count() === 0) await page.locator('[data-testid="cp-hint"]').click();
+    const pts = await page.locator('[data-testid="cp-hint-line"]').getAttribute('points');
+    const color = await page.locator('[data-testid="cp-hint-line"]').getAttribute('data-color');
+    // the hint draws as the stored route of the hinted colour; replay it as a drag
+    const cells = pts.split(' ').map((pt) => { const [x, y] = pt.split(',').map(Number); return Math.floor(y / 100) * LEVELS.l2.w + Math.floor(x / 100); });
+    await drag(cells);
+    assert.ok(color);
+  }
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  const hintsUsed = Number(await attr('data-hints'));
+  const expected = hintsUsed === 0 ? 3 : hintsUsed === 1 ? 2 : 1;
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), expected, `${hintsUsed} hints -> ${expected} stars`);
+  await shot(`clear-${expected}star-hints`);
+
+  // Hard level 5 (7x7): clear without covering every cell -> at most 2 stars and a note about the bonus; then fill it -> 3
+  await page.locator('[data-testid="cp-again"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l3"]')).waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="lab-close"]').click();
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  await page.locator('[data-testid="cp-level"]').selectOption('l5');
+  await page.locator('[data-testid="cp-accept"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l5"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 49);
+  await noOverflow('l5-play');
+  const partial = solve(LEVELS.l5, { fill: false });
+  assert.ok(partial && solved(LEVELS.l5, partial));
+  const covered = Object.values(partial).reduce((a, p) => a + p.length, 0);
+  assert.ok(covered < 49, 'the non-fill solution leaves cells uncovered');
+  await drawLevel('l5', partial);
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 2, 'hard, not filled -> 2 stars');
+  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ปูให้เต็มทุกช่องจะได้ดาวที่ 3/);
+  await noOverflow('l5-2star');
+  await shot('l5-clear-2stars-not-filled');
+  await page.locator('[data-testid="cp-retry"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l5"]')).waitFor({ timeout: 5000 });
+  await drawLevel('l5', LEVELS.l5.solution);
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'hard, filled, no hint -> 3 stars');
+  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ปูเต็มทุกช่อง/);
+  await shot('l5-clear-3stars-filled');
+
+  // Biggest level fits the screen
+  await page.locator('[data-testid="cp-again"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l6"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 64);
+  await noOverflow('l6-play');
+  await drawLevel('l6', LEVELS.l6.solution);
+  await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, '8x8 clear');
+  await page.locator('[data-testid="cp-close"]').click();
+  await page.locator('[data-testid="cp-stage"]').waitFor({ state: 'detached', timeout: 5000 });
+
+  assert.deepEqual(errors, [], `${name}: no page errors`);
+  await ctx.close();
+
+  // Practice list: the card shows for GOD with a LAB badge, opens the game
+  const ctx2 = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', locale: 'th-TH' });
+  const p2 = await ctx2.newPage();
+  await p2.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'super_god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
+    return route.abort();
+  });
+  await p2.addInitScript(([s]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem('nesg.player.v1', s);
+    localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.9, y: 0.9 }));
+    sessionStorage.setItem('seeded', '1');
+  }, [mkSeed('practice')]);
+  await p2.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await p2.locator('.pgrid').waitFor({ timeout: 20000 });
+  const chip = p2.locator('[data-testid="practice-chip-lab"]');
+  await chip.waitFor({ timeout: 20000 });
+  await (mobile ? chip.tap() : chip.click());
+  const card = p2.locator('.gcardwrap[data-game="color-paths"]');
+  await card.waitFor({ timeout: 5000 });
+  assert.equal(await card.locator('[data-testid="gcard-lab"]').innerText(), 'LAB');
+  assert.notEqual(await card.locator('.gic').innerText(), '🔒');
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await p2.waitForTimeout(500);
+  if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p2.screenshot({ path: join(SHOTS, `${name}-lab-list.png`) }); }
+  await (mobile ? card.locator('.gcard').tap() : card.locator('.gcard').click());
+  await p2.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  await ctx2.close();
+  console.log(`ok ${name}`);
+}
+
+await run('412x915', 412, 915, true);
+await run('1280x800', 1280, 800, false);
+await browser.close();
+console.log('colorPaths e2e ok');
