@@ -8,7 +8,7 @@
 /** Set by switchPlayer; consumed once on the next boot to open the player's room. */
 export const FRESH_LOGIN_KEY = 'nesg.resumeHome.v1';
 
-/** Set by nes-logout (`src/lib/logout.ts` on branch cursor/nes-logout). Same key so the two branches merge cleanly. */
+/** Set by logout (`src/lib/logout.ts` re-exports it) so the next load opens the LINE login landing. */
 export const RESUME_LOGIN_KEY = 'nesg.resumeLogin.v1';
 
 /** Device prefs that are not a player identity. Kept on account switch (matches nes-logout LOGOUT_KEEP_KEYS). */

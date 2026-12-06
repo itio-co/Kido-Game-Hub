@@ -293,5 +293,11 @@
   "settings.playerId.copied": "คัดลอกแล้ว",
   "prologue.line.startFresh": "เริ่มใหม่",
   "prologue.line.titleLogin": "เข้าสู่ระบบ",
-  "prologue.line.bodyLogin": "เข้าด้วยบัญชี LINE เพื่อเล่นต่อในห้องของตัวเอง หรือเริ่มใหม่แล้วตั้งชื่อ"
+  "prologue.line.bodyLogin": "เข้าด้วยบัญชี LINE เพื่อเล่นต่อในห้องของตัวเอง หรือเริ่มใหม่แล้วตั้งชื่อ",
+  "settings.logout": "ออกจากระบบ",
+  "settings.logout.cancel": "ยกเลิก",
+  "settings.logout.confirm": "ออกจากระบบ",
+  "settings.logout.confirmBody": "เซสชันบนเครื่องนี้จะถูกยกเลิก คุณเข้าสู่ระบบด้วย LINE อีกครั้งได้ และความคืบหน้ายังอยู่กับบัญชีเดิม",
+  "settings.logout.confirmTitle": "ออกจากระบบ?",
+  "settings.logout.error": "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง"
 }

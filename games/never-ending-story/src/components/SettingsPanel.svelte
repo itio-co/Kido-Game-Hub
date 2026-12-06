@@ -6,6 +6,7 @@
   import { shortPlayerId } from '../lib/freshLogin';
   import LineAccount from './LineAccount.svelte';
   import type { LineStatus } from '../lib/lineAuth';
+  import LogoutControl from './LogoutControl.svelte';
   import { InviteCard } from '../modules/invite';
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
@@ -217,6 +218,8 @@
 
 {#snippet connectBlock()}
   <LineAccount onStatus={(s) => (lineState = s)} />
+
+  <LogoutControl />
 
   <InviteCard />
 {/snippet}

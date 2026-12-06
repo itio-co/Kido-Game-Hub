@@ -15,7 +15,7 @@ import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
-import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink, revokeOwnToken } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { publicSettings } from '../src/modules/settings/server';
@@ -298,6 +298,12 @@ async function winReportIdFor(env: Env, pid: string, clientId: string | null): P
 }
 
 async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
+  // End only the caller's own session. The LINE link and other devices stay.
+  if (path === '/logout' && req.method === 'POST') {
+    const token = bearer(req);
+    if (!token || !(await revokeOwnToken(env.DB, token))) return err(401, 'unauthorized');
+    return json({ ok: true });
+  }
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');

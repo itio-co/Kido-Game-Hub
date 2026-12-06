@@ -210,6 +210,32 @@ export async function mintDeviceToken(db: LineDb, pid: string, kind = 'line', no
   return token;
 }
 
+/**
+ * Revoke only this device's session token. Other devices and the LINE link stay.
+ * A primary `players.token_hash` is replaced with a discarded hash (non-null, so the
+ * player id cannot be re-registered); an extra `player_tokens` row is deleted.
+ * Returns false when the token matches no session.
+ */
+export async function revokeOwnToken(db: LineDb, token: string, now = Date.now()): Promise<boolean> {
+  if (!token) return false;
+  const h = await sha256Hex(token);
+  let changed = false;
+  const row = await db.prepare('SELECT playerId FROM players WHERE token_hash=?').bind(h).first<{ playerId: string }>();
+  if (row?.playerId) {
+    const discarded = await sha256Hex(newToken());
+    await db.prepare('UPDATE players SET token_hash=?, last_seen=? WHERE playerId=? AND token_hash=?').bind(discarded, now, row.playerId, h).run();
+    changed = true;
+  }
+  try {
+    const extra = await db.prepare('SELECT playerId FROM player_tokens WHERE token_hash=?').bind(h).first<{ playerId: string }>();
+    if (extra?.playerId) {
+      await db.prepare('DELETE FROM player_tokens WHERE token_hash=?').bind(h).run();
+      changed = true;
+    }
+  } catch { /* table missing on pre-NEG-40 databases */ }
+  return changed;
+}
+
 type PlayerRow = { playerId: string; nickname: string; role: string | null; merged_into: string | null; token_hash: string | null };
 
 export async function playerRow(db: LineDb, pid: string): Promise<PlayerRow | null> {
