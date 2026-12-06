@@ -63,7 +63,7 @@ async function run(width, height) {
   const float = page.locator('[data-testid="god-float"]');
   await float.waitFor({ timeout: 20000 });
   await page.waitForTimeout(400);
-  for (const [game, ready] of [['connecting-star', 'cs-intro'], ['stirfry-grandma', 'sfg-invite']]) {
+  for (const [game, ready] of [['connecting-star', 'cs-intro'], ['stirfry-grandma', 'sfg-intro']]) {
     await page.evaluate((id) => { window.location.hash = `#/play/${id}`; }, game);
     await page.locator(`[data-testid="${ready}"]`).waitFor({ timeout: 20000 });
     await clear(page, `${name} ${game}`);

@@ -56,7 +56,7 @@ async function run(width, height, god) {
     assert.equal(await page.locator('[data-testid="god-float-lab"], [data-testid="god-lab"]').count(), 0, 'player: no lab entry');
     await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
     await page.waitForTimeout(800);
-    assert.equal(await page.locator('[data-testid="sfg-invite"]').count(), 0, 'player: the lab deep link is refused');
+    assert.equal(await page.locator('[data-testid="sfg-intro"]').count(), 0, 'player: the lab deep link is refused');
     await shot('room');
     assert.deepEqual(lazy, [], 'player: no lab chunk or wasm downloaded');
     await ctx.close();
@@ -74,7 +74,7 @@ async function run(width, height, god) {
   assert.deepEqual(lazy, [], 'god: nothing lab-related until a lab game opens');
   // The practice list (lab:view) is the door; here the #/play route it links to.
   await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
-  await page.locator('[data-testid="sfg-invite"]').waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="sfg-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
   assert.ok(lazy.some((p) => /\/lab-/.test(p)), `god: lab chunk loads on open (${lazy})`);
   await shot('3-invite');

@@ -1,4 +1,4 @@
-// The four Lab intros (how-to cards): the GOD bubble must never cover the card or its start button, wherever it is parked on
+// The Lab intros (how-to cards): the GOD bubble must never cover the card or its start button, wherever it is parked on
 // the right edge (the 64px bubble can sit at any height). 412x915 and 360x800 touch. /api is mocked.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4611/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-labs-integration/shots/final node tests/labIntros.e2e.mjs
@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4611/';
 const SHOTS = process.env.SHOTS ?? '';
 const GAMES = [
+  { id: 'stirfry-grandma', pre: 'sfg' },
   { id: 'connecting-star', pre: 'cs' },
   { id: 'lantern-shadow', pre: 'ls' },
   { id: 'river-crossing', pre: 'rc' },

@@ -20,9 +20,17 @@ export type StoryReveal =
   | { kind: 'number'; value: number }
   | { kind: 'image'; src: string; altKey: string };
 
+/** Lab rule: the intro is a short how-to (these three lines), never story. */
+export const HOWTO_LINES = ['howto1', 'howto2', 'howto3'] as const;
+/** Theme lines every theme must have (plus invite1..N when `invite` > 0, and reveal for kind text). */
+export const THEME_LINES = [...HOWTO_LINES, 'accept', 'rim', 'cardTitle', 'win', 'lose'] as const;
+export const INVITE_MAX = 4;
+
 export type StageTheme = {
-  /** i18n prefix for theme lines: invite1, invite2, accept, rim, cardTitle, win, lose (and reveal for kind text). */
+  /** i18n prefix for theme lines: howto1..3, accept, rim, cardTitle, win, lose, invite1..N (and reveal for kind text). */
   copy: string;
+  /** Optional story lines (invite1..N) shown with Grandma's portrait above the how-to. Event themes only; the lab has none. */
+  invite?: number;
   /** Image paths under public/img. */
   background: string;
   portrait: string;
@@ -31,7 +39,7 @@ export type StageTheme = {
   storageKey: string;
   /** Fixed chart seed per difficulty: the same chart every time this theme is played. */
   seeds: Record<StageDifficulty, number>;
-  /** Minimum stars (1..3) that count as a win. */
+  /** Minimum stars (1..3) that count as a win. 1 = every finished chart wins (the pack has no lose threshold, GDP-0006 §4.3). */
   winStars: 1 | 2 | 3;
   /** Grandma's taps on the wok rim before the card flips (story beat, not a counter). */
   rimTaps: number;
@@ -59,6 +67,24 @@ export function pickTheme(themes: Record<string, StageTheme>, id: string): Stage
 
 export const seedFor = (theme: StageTheme, diff: StageDifficulty): number => theme.seeds[diff];
 
+/**
+ * Where the stage keeps the theme's best stars per difficulty (`{ easy: { bestScore, bestStars }, ... }`).
+ * Not the engine's run store (`storageKey`): rhythm 1.4.0 story mode rewrites that store on teardown with the state from
+ * before the finish (Svelte teardown reads pre-update state), which drops the bests. Kept apart from the practice store too.
+ */
+export const bestsKey = (theme: StageTheme): string => `${theme.storageKey}.bests`;
+
+/** i18n keys of the theme's invite lines (empty for the lab theme). */
+export const inviteKeys = (theme: StageTheme): string[] => Array.from({ length: theme.invite ?? 0 }, (_, i) => `${theme.copy}.invite${i + 1}`);
+
+/** Every i18n key a theme needs (tests check th and en have them all). */
+export function themeKeys(theme: StageTheme): string[] {
+  const keys = [...THEME_LINES.map((k) => `${theme.copy}.${k}`), ...inviteKeys(theme)];
+  if (theme.reveal?.kind === 'text') keys.push(theme.reveal.key);
+  if (theme.reveal?.kind === 'image') keys.push(theme.reveal.altKey);
+  return keys;
+}
+
 /** A run wins when it reaches the theme's star bar. The reveal is attached only on a win. */
 export function stageResult(
   themeId: string,
@@ -83,6 +109,7 @@ export function themeErrors(id: string, theme: StageTheme): string[] {
   });
   if (new Set(seeds).size !== seeds.length) errors.push(`${id}.seeds must differ per difficulty`);
   if (![1, 2, 3].includes(theme.winStars)) errors.push(`${id}.winStars must be 1, 2 or 3`);
+  if (theme.invite !== undefined && (!Number.isInteger(theme.invite) || theme.invite < 0 || theme.invite > INVITE_MAX)) errors.push(`${id}.invite must be 0..${INVITE_MAX}`);
   if (!Number.isInteger(theme.rimTaps) || theme.rimTaps < 1 || theme.rimTaps > 6) errors.push(`${id}.rimTaps must be 1..6`);
   const r = theme.reveal;
   if (!r || !['text', 'number', 'image'].includes(r.kind)) errors.push(`${id}.reveal.kind invalid`);
