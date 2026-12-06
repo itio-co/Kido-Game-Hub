@@ -2,7 +2,7 @@
   "id": "invite",
   "name": "Invites & waiting list",
   "kind": "feature",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Personal invite link per player. Flag feature:referral-waiting-list (default ON): new players join a waiting list a God approves or rejects; when OFF the link only records the referrer. God (super god) can mint special codes (max uses, expiry, note, auto-approve, revoke) and toggle the flag. Referrer saved on the player for a future Referrals Program.",
   "entry": "src/modules/invite/index.ts",
   "publicEntries": [

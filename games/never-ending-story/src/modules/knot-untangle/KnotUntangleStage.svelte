@@ -2,7 +2,7 @@
   import { flushSync, onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import { BOARD, GAME_ID, NODE_R, PHYS, RopeSim, SETTLE_STEPS, hintFor, hintsLeft, knotResult, scramble, type KnotResult, type Pt } from './knot';
   import { knotTheme, levelById } from './themes';
 
@@ -329,6 +329,7 @@
         <p class="ku-meta" data-testid="ku-result">{t('knotUntangle.resultLine', { start: result.startCrossings, moves: result.moves, hints: result.hints })}</p>
         <div class="ku-row">
           <button type="button" class="ku-ghost" data-testid="ku-retry" onclick={() => afterWin(start)}>{t('knotUntangle.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('knotUntangle.title'), timeMs: result.ms, isLab: true }} />
           <button type="button" class="ku-primary" data-testid="ku-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('knotUntangle.next') : t('knotUntangle.again')}</button>
         </div>
         <button type="button" class="ku-ghost" data-testid="ku-close" onclick={() => afterWin(onExit)}>{t('knotUntangle.close')}</button>

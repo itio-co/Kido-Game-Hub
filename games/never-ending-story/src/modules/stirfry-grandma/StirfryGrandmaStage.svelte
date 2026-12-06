@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
@@ -176,6 +176,7 @@
         </p>
         <p class="sfg-meta" data-testid="sfg-result">{t('stirfryGrandma.resultLine', { stars: result.stars, score: result.score })}</p>
         <div class="sfg-row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('stirfryGrandma.title'), stars: result.stars, score: result.score, isLab: true }} />
           <button type="button" class="sfg-primary" data-testid="sfg-again" onclick={() => afterWin(() => (phase = 'intro'))}>{t('stirfryGrandma.again')}</button>
           <button type="button" class="sfg-ghost" data-testid="sfg-close" onclick={() => afterWin(onExit)}>{t('stirfryGrandma.close')}</button>
         </div>

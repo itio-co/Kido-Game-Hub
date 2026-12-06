@@ -13,9 +13,9 @@ import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
  * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
- * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. See src/modules/policy/GDD.md.
+ * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. `feature:share-every-game` (share 1.3.0, minigame-core 1.13.0) adds a standard share button on result screens that did not already have one; players never have it. See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin'] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin', 'feature:share-every-game'] as const;
 
 /**
  * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants

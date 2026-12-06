@@ -85,3 +85,18 @@ export async function fetchMyInvite(): Promise<MyInvite | null> {
   const data = await json<MyInvite & { ok?: boolean }>(await apiCall('invite/me'));
   return data?.ok ? data : null;
 }
+
+let cachedCode: string | null | undefined;
+
+/** The signed-in player's personal invite code, cached after the first fetch. Never logs the code. */
+export async function peekMyInviteCode(): Promise<string | null> {
+  if (cachedCode !== undefined) return cachedCode;
+  const mine = await fetchMyInvite();
+  cachedCode = mine?.code ?? null;
+  return cachedCode;
+}
+
+/** Test helper: prime or clear the cache. */
+export function setCachedInviteCode(code: string | null | undefined): void {
+  cachedCode = code;
+}

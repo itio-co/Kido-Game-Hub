@@ -51,3 +51,16 @@ export {
   type BestStore,
   type WinResult,
 } from './result';
+
+export { default as ShareAction } from './ShareAction.svelte';
+export {
+  SHARE_EVERY_GAME_FLAG,
+  shareEveryGameEnabled,
+  setShareEveryGameEnabled,
+  isShareEveryGameEnabled,
+  registerWinShareHandler,
+  getWinShareHandler,
+  shouldAutoShare,
+  type ResultSharePayload,
+  type WinShareHandler,
+} from './shareHook';

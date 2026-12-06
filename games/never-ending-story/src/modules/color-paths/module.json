@@ -2,7 +2,7 @@
   "id": "color-paths",
   "name": "Color Paths (lab)",
   "kind": "feature",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lab game from GDP-0011 (Color Paths): on a grid, drag a path from each coloured start to the matching target through neighbouring cells; paths never cross or overlap (pushing into another path cuts that path back, so the board is always valid), and a tap on a start clears that colour. Every pair joined is a clear; no fail and no timer. Stars follow the shared minigame rule (3 with no hint, 2 with one, 1 with more) and, on the hard levels, covering every cell is the bonus for the third star (GDP open question 2 default). Colour is never the only cue: every pair also has its own shape. A hint ghosts the route of one colour, re-solved around the paths already joined. Six lab levels (5x5 with 4 colours up to 8x8 with 6), each checked solvable by the tests. Solo play; the co-op mode is GDP-0009. Theme-agnostic: levels, colour shapes, copy and an optional fixed reveal come from themes.json and levels.json; emits PathsResult for a future event (GDP-0008, GDP-0009). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/color-paths/index.ts",
   "publicEntries": [

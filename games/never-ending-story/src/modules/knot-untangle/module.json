@@ -2,7 +2,7 @@
   "id": "knot-untangle",
   "name": "Knot Untangle (lab)",
   "kind": "feature",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Lab game from GDP-0016 seed_rev 3: drag the points on a rope until no rope piece crosses another, then the free end hooks onto its target. Own 2D Verlet rope physics in SVG (no Three.js): a rope sags when slack, pulls only at full length and never tightens by itself. Difficulty comes from the point count (easy 6, normal 9, hard 13 with a loop and a second rope), plus pins, crossing highlight and hints. Crossing counter always on screen, no fail, no timer, no stars; a rearrange button that is not a loss. Levels start from a planar layout and are scrambled, so every level can be untangled. Theme-agnostic: levels, copy and an optional fixed reveal come from themes.json and levels.json; emits KnotResult for a future event (Case 02 E26 lantern rope, GDP-0010). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/knot-untangle/index.ts",
   "publicEntries": [
