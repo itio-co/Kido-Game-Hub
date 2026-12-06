@@ -7,6 +7,16 @@ import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 function modulesPlugin(): Plugin {
   return {
     name: 'nesg-modules',
+    // `virtual:nes-module-tags`: { [moduleId]: tags } for modules with tags only (no other manifest fields reach players).
+    resolveId(id) {
+      return id === 'virtual:nes-module-tags' ? '\0virtual:nes-module-tags' : null;
+    },
+    async load(id) {
+      if (id !== '\0virtual:nes-module-tags') return null;
+      // @ts-expect-error module has no types
+      const mod = (await import('./scripts/modules.mjs')) as { moduleTags(): Record<string, Record<string, boolean | string>> };
+      return `export default ${JSON.stringify(mod.moduleTags())};`;
+    },
     async buildStart() {
       // @ts-expect-error module has no types
       const mod = (await import('./scripts/modules.mjs')) as { checkBoundaries(): string[] };

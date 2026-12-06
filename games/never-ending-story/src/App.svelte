@@ -13,7 +13,11 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
-  import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
+  import { fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type AchievementRowData, type Wallet } from './modules/gamification';
+  import { isHubLabGame } from './modules/event-core/practiceUnlock';
+  import { LAB_GAMES, loadLab } from './lib/labGames';
+  import { can } from './modules/policy';
+  import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
   import Onboarding from './components/Onboarding.svelte';
@@ -33,13 +37,14 @@
   import { shouldAskLine } from './lib/lineAsk';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
   import { TypingGame } from './modules/typing';
   import { TypistGame } from './modules/typist';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
+  import { InviteGate } from './modules/invite';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
   import { ChallengeView, LeaderboardView, parseChallengeHash } from './modules/challenge';
   import { minigameRoute } from './modules/minigame-core';
@@ -52,6 +57,7 @@
   import {
     GodFloat,
     GodLogin,
+    effectiveAccess,
     godButtonVisible,
     godFloatVisible,
     hasGodPet,
@@ -60,10 +66,13 @@
     preferPasswordSession,
     probeWithRetry,
     probeGodAccess,
+    readActAs,
     readCachedGodAccess,
     readStayOut,
     writeCachedGodAccess,
     saveFloatPrefs,
+    validActAs,
+    writeActAs,
     sessionRead,
     sessionRemove,
     sessionWrite,
@@ -88,6 +97,9 @@
   /** Coins from the server wallet (gamification); cached copy until the server answers. */
   let wallet = $state<Wallet>(readWallet());
   const coinStacks = $derived(walletStacks(wallet));
+  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers. */
+  let achievements = $state<AchievementRowData[]>(readAchievements());
+  const streakCoins = $derived(wallet.balances['streak-coin'] ?? 0);
   const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
@@ -99,6 +111,8 @@
   const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
+    void fetchWallet().then((w) => (wallet = w));
+    void fetchAchievements().then((rows) => (achievements = rows));
     void refreshStreak().then((next) => {
       streak = next;
     });
@@ -124,6 +138,20 @@
   let godRole = $state<Role | null>(cachedAccess?.role ?? null);
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
   const godReady = $derived(hasGodPet(godActions));
+  // "Act as another role": a view-only preview of a LOWER role on this page. Session-only, never sent to a server,
+  // and dropped the moment it is not below the real role. The GOD float and the Settings control stay on the real access.
+  const actStore = { getItem: sessionRead, setItem: sessionWrite, removeItem: sessionRemove };
+  let actingAs = $state<Role | null>(readActAs(actStore, cachedAccess?.role ?? null));
+  const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
+  /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
+  const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
+  function setActingAs(next: Role | null): void {
+    actingAs = validActAs(next, godRole);
+    writeActAs(actStore, actingAs);
+  }
+  $effect(() => {
+    if (actingAs && validActAs(actingAs, godRole) === null) setActingAs(null);
+  });
   let stayOut = $state(readStayOut(sessionRead));
   let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
@@ -147,14 +175,17 @@
   const editing = $derived(route.startsWith('#/editor'));
   const browsing = $derived(route.startsWith('#/assets'));
   const mini = $derived(minigameRoute(route));
-  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry'));
+  /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
+  const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
+  const playingLab = $derived(labRouteId !== null);
+  const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingLab);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
   const playingTypist = $derived(mini === 'rhythm' && route.startsWith('#/play/typist'));
   const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingLab || !!challenge || showingBoard);
   const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
@@ -248,6 +279,28 @@
       toast = null;
     }, 2200);
   }
+
+  /** The practice list shows lab cards while the role has lab:view and the GOD float shows (local toggle on, not signed out). No Lab button: the list is the only door. */
+  const labListed = $derived(labAllowed && floatPrefs.on && !stayOut);
+  $effect(() => session.setLabAccess(labListed));
+
+  let LabView = $state<Component<{ onClose: () => void }> | null>(null);
+  $effect(() => {
+    const id = labRouteId;
+    if (!id) {
+      LabView = null;
+      return;
+    }
+    // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
+    if (!labAllowed) {
+      showToast(t('event.lockedFromChallenge'));
+      toPractice();
+      return;
+    }
+    let cancelled = false;
+    void loadLab(id, true).then((view) => { if (!cancelled) LabView = view; });
+    return () => { cancelled = true; };
+  });
 
   function onCalendarEntry(message: string, kind?: string): void {
     if (kind === 'daily-practice') {
@@ -660,12 +713,17 @@
       if (offer) offerCelebrate(offer);
       const unlocks = unlocksOf(detail);
       if (unlocks.length) {
-        const n = unlocks.reduce((a, u) => a + u.coins.amount, 0);
-        showToast(t('gam.toast.coins', { name: t(`gam.ach.${unlocks[0]!.achievementId}.name`), n }));
+        const n = unlocks.reduce((a, u) => a + (u.coins?.amount ?? 0), 0);
+        const name = unlocks.map((u) => t(`gam.ach.${u.metricKey}.name`, { n: u.threshold })).join(', ');
+        showToast(n > 0 ? t('gam.toast.coins', { name, n }) : t('gam.toast.achieved', { name }));
         void fetchWallet().then((w) => (wallet = w));
+        void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
+    // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
+    // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
+    setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
     const onWallet = () => { wallet = readWallet(); };
     window.addEventListener(WALLET_EVENT, onWallet);
     void fetchWallet().then((w) => {
@@ -692,6 +750,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
+      setFirstClearStore(null);
       window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
@@ -723,6 +782,8 @@
   {/if}
   <ShareSheet />
   <PullRefresh />
+  <!-- Open Beta: covers the app while this device is not approved (renders nothing otherwise). -->
+  <InviteGate />
   {#if celebrate}
     <StreakCelebrateDialog
       view={celebrate.view}
@@ -787,6 +848,11 @@
         <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
       {/snippet}
     </MinigameHost>
+  {:else if playingLab}
+    {#if LabView}
+      <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host><LabView onClose={toPractice} /></div>
+    {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
       {#snippet children()}
@@ -1007,7 +1073,7 @@
       />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
-      <StreakPanel view={streakView} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
+      <StreakPanel view={streakView} coins={streakCoins} {achievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
         calendar={calendar}
@@ -1051,7 +1117,7 @@
     {/if}
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
-    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} />
+    <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} {actingAs} onActAs={setActingAs} />
   {/if}
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
@@ -1083,6 +1149,7 @@
 </div>
 
 <style>
+  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
   .theme-chip {
     position: absolute;
     left: 12px;
@@ -1117,8 +1184,8 @@
     z-index: 5;
     right: 12px;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
-    height: 64px;
-    min-width: 64px;
+    height: clamp(44px, 18cqi, 64px);
+    min-width: clamp(44px, 18cqi, 64px);
     padding: 0 16px 0 12px;
     border-radius: 32px;
     border: 3px solid var(--cyan);
@@ -1134,7 +1201,7 @@
     right: 12px;
     left: auto;
     z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 64px + 12px);
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
   }
   .room-bag .coin-dot {
     position: absolute;

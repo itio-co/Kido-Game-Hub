@@ -1,0 +1,14 @@
+{
+  "lab": {
+    "copy": "connectingStar.theme.lab",
+    "puzzles": ["house", "fish", "bird", "boat", "teapot", "cat", "ladle", "aries", "cancer", "libra", "capricorn", "taurus", "gemini", "aquarius", "virgo", "pisces", "sagittarius", "leo", "scorpio"],
+    "rules": {
+      "easy": { "snapPx": 24, "decoys": 2, "blockExtra": false, "guide": "outline" },
+      "normal": { "snapPx": 16, "decoys": 5, "blockExtra": true, "guide": "name" },
+      "hard": { "snapPx": 12, "decoys": 9, "blockExtra": true, "guide": "none" }
+    },
+    "maxHints": 3,
+    "seed": 20002,
+    "reveal": null
+  }
+}
