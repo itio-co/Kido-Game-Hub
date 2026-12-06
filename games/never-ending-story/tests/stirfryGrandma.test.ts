@@ -1,7 +1,8 @@
 // stirfry-grandma (GDP-0006 lab): themes are valid, every difficulty has a fixed chart that can be finished,
 // the lab theme never fails (winStars 1), a theme with a higher bar can lose and then reveals nothing, the reveal is fixed.
 import { MASH_BASE, MASH_COOL_PER_TAP, MASH_DURATION_MS, MASH_FACTOR, MASH_FULL_TAPS, MASH_REST_MS, MASH_SOON_MS, MASH_TAP_CAP, mashConfig, mashProgress, mashScore, tapFreq } from '../src/modules/stirfry-grandma/mash.ts';
-import { HOWTO_LINES, STAGE_DIFFICULTIES, inviteKeys, pickTheme, seedFor, stageResult, themeErrors, themeKeys, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
+import { HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, isFreshRunPayload, pickTheme, resetRunState, seedFor, stageResult, themeErrors, themeKeys, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
+import { startCountdown, tickCountdown, tickGameClock } from '../src/modules/minigame-core/startCountdown.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
 const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -130,6 +131,37 @@ test('mash strings exist in th and en, and the old two-button strings are not re
   for (const key of ['assist.stir', 'assist.mash', 'assist.soon', 'mash.cue']) {
     ok(!!th[`stirfryGrandma.${key}`] && !!en[`stirfryGrandma.${key}`], `missing ${key}`);
   }
+});
+
+
+test('the stage timer does not run during the start countdown', () => {
+  let c = startCountdown();
+  let timeLeft = 60;
+  for (let ms = 0; ms < 4000; ms += 250) {
+    c = tickCountdown(c, 250);
+    if (c.done) break;
+    const next = tickGameClock(0, c, 250);
+    timeLeft -= next / 1000;
+  }
+  ok(c.done, 'countdown ends after 4s');
+  ok(timeLeft === 60, `timer stayed at 60 during countdown, got ${timeLeft}`);
+});
+
+test('exit then reopen gives a fresh run and keeps saved bests', () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, removeItem: (k: string) => { mem.delete(k); }, setItem: (k: string, v: string) => { mem.set(k, v); } };
+  const mid = JSON.stringify({
+    phase: 'play', timeLeft: 22, score: 900, combo: 8, heat: 80, progress: 40,
+    stirBeat: 2, ingredientDue: 12, ingredientHits: 3, ingredientMiss: 1,
+    startedAt: 1_700_000_000_000, cue: 5, difficulty: 'hard', seed: 9,
+  });
+  storage.setItem(lab.storageKey, mid);
+  storage.setItem(bestsKey(lab), JSON.stringify({ easy: { bestScore: 1200, bestStars: 3 } }));
+  ok(!isFreshRunPayload(storage.getItem(lab.storageKey)), 'mid-run is not fresh');
+  resetRunState(lab, storage);
+  ok(isFreshRunPayload(storage.getItem(lab.storageKey)), 'run wiped on exit');
+  const kept = JSON.parse(storage.getItem(bestsKey(lab)) ?? 'null');
+  ok(kept.easy.bestScore === 1200 && kept.easy.bestStars === 3, 'local bests stay');
 });
 
 if (failed) process.exitCode = 1;

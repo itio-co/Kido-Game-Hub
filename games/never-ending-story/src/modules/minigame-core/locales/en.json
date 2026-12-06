@@ -44,5 +44,6 @@
   "minigame.howto.help": "How to play",
   "minigame.howto.later": "Later",
   "minigame.bar.howto": "How to play",
-  "minigame.howto.changed": "Changed from the previous level"
+  "minigame.howto.changed": "Changed from the previous level",
+  "minigame.countdown.go": "Go!"
 }

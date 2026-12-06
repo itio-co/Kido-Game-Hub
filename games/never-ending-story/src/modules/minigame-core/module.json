@@ -31,7 +31,9 @@
     "src/modules/minigame-core/HowToCard.svelte",
     "src/modules/minigame-core/lockWheel.ts",
     "src/modules/minigame-core/LockWheel.svelte",
-    "src/modules/minigame-core/resultEvent.ts"
+    "src/modules/minigame-core/resultEvent.ts",
+    "src/modules/minigame-core/startCountdown.ts",
+    "src/modules/minigame-core/StartCountdown.svelte"
   ],
   "dependsOn": {
     "core": ">=0.6.12",

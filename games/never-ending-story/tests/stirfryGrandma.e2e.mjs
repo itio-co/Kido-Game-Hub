@@ -91,6 +91,8 @@ async function run(width, height, { touch, difficulty, idle = false }) {
 
   await press(page.locator('[data-testid="sfg-accept"]'));
   const stage = page.locator('[data-testid="sfg-stage"]');
+  await tickUntil(page.locator('[data-testid="mgc-countdown"]'), 'start countdown');
+  await page.clock.runFor(4000);
   await tickUntil(page.locator('[data-testid="sfg-stage"][data-phase="play"] .wok'), 'rhythm round');
   await page.clock.runFor(200);
   await shot('03-play-start');

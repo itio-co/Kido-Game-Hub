@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, StartCountdown, takeFirstClearPage } from '../minigame-core';
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
-  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
+  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, resetRunState, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
   import { stageTheme } from './themes';
   import { mashConfig } from './mash';
   import { mashSounds, stirSound } from './sfx';
@@ -17,7 +17,7 @@
   const theme = $derived(stageTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
 
-  type Phase = 'intro' | 'play' | 'rim' | 'reveal' | 'lose';
+  type Phase = 'intro' | 'countdown' | 'play' | 'rim' | 'reveal' | 'lose';
   let phase = $state<Phase>('intro');
   let difficulty = $state<StageDifficulty>('easy');
   let result = $state<StageResult | null>(null);
@@ -76,7 +76,22 @@
   function accept(): void {
     result = null;
     rimTap = 0;
-    phase = 'play';
+    window.clearTimeout(timer);
+    phase = 'countdown';
+  }
+
+  function beginPlay(): void {
+    if (phase === 'countdown') phase = 'play';
+  }
+
+  /** Leave a run and return to the how-to. The engine may persist mid-play on unmount, so clear after that. */
+  function leaveToIntro(): void {
+    window.clearTimeout(timer);
+    result = null;
+    rimTap = 0;
+    difficulty = 'easy';
+    phase = 'intro';
+    void tick().then(() => resetRunState(theme));
   }
 
   function finished(run: RhythmStoryResult): void {
@@ -108,7 +123,10 @@
     }, 420);
   }
 
-  onDestroy(() => window.clearTimeout(timer));
+  onDestroy(() => {
+    window.clearTimeout(timer);
+    resetRunState(theme);
+  });
 </script>
 
 <div class="sfg" data-gameplay="minigame" data-testid="sfg-stage" data-phase={phase} data-theme={themeId} style="--sfg-bg:url('{bgHref}')">
@@ -143,10 +161,14 @@
       <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
       <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
     </section>
+  {:else if phase === 'countdown'}
+    <div class="sfg-play">
+      <StartCountdown onDone={beginPlay} />
+    </div>
   {:else if phase === 'play'}
     <div class="sfg-play">
       {#key `${difficulty}:${story.seed}:${result ? 1 : 0}`}
-        <RhythmGame {pack} {story} onExit={() => (phase = 'intro')} />
+        <RhythmGame {pack} {story} onExit={leaveToIntro} />
       {/key}
     </div>
   {:else}

@@ -45,6 +45,17 @@ export {
   type SettleOpts,
 } from './lockWheel';
 export { default as CompatibilityGate } from './CompatibilityGate.svelte';
+export { default as StartCountdown } from './StartCountdown.svelte';
+export {
+  START_COUNTDOWN_STEPS,
+  START_COUNTDOWN_STEP_MS,
+  startCountdown,
+  countdownStep,
+  tickCountdown,
+  tickGameClock,
+  type StartCountdownStep,
+  type StartCountdownState,
+} from './startCountdown';
 export { HOST_KEY, COMPAT_KEY, STATUS_BAR_KEY, MINIGAME_SETTINGS_KEY, type MinigameHostApi, type CompatStatus, type StatusBarApi, type PlayMeta, type MetroControl, type MinigameSettingsApi } from './host';
 export { runNextRound, SPLASH_MIN_MS, STREAK_SETTLE_MS, type RoundStep } from './nextRound';
 export {
