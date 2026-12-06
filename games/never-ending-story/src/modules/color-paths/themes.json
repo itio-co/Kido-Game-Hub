@@ -1,0 +1,16 @@
+{
+  "lab": {
+    "copy": "colorPaths.theme.lab",
+    "levels": ["l1", "l2", "l3", "l4", "l5", "l6"],
+    "colors": {
+      "c1": { "shape": "circle" },
+      "c2": { "shape": "square" },
+      "c3": { "shape": "triangle" },
+      "c4": { "shape": "diamond" },
+      "c5": { "shape": "star" },
+      "c6": { "shape": "cross" }
+    },
+    "hints": true,
+    "reveal": null
+  }
+}

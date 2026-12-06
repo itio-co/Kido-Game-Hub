@@ -14,7 +14,7 @@ for (const m of readManifests()) assert.deepEqual(tagErrors(m), [], `${m.id} tag
 const reg = buildRegistry();
 for (const m of reg.modules) assert.equal(typeof m.tags, 'object', `${m.id} has tags in the registry`);
 const labs = reg.modules.filter((m) => m.tags.isLab === true).map((m) => m.id);
-assert.deepEqual(labs, ['connecting-star', 'knot-untangle', 'lantern-shadow', 'piano', 'river-crossing', 'stirfry', 'stirfry-grandma', 'typing', 'typist'], 'lab modules come from tags.isLab');
+assert.deepEqual(labs, ['color-paths', 'connecting-star', 'knot-untangle', 'lantern-shadow', 'piano', 'river-crossing', 'stirfry', 'stirfry-grandma', 'typing', 'typist'], 'lab modules come from tags.isLab');
 assert.deepEqual(reg.modules.find((m) => m.id === 'crossword').tags, {}, 'default {}');
 // The four hub games are Lab games through core (src/lib/coreLabGames.json); their module.json stays untagged so they need no bump.
 assert.deepEqual([...CORE_LAB_GAMES].sort(), ['piano', 'stirfry', 'typing', 'typist']);
