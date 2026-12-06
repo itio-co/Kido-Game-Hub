@@ -2,7 +2,7 @@
 id: GDP-0013
 title: ความทรงจำของที่ — สัมผัสของน้องหนู
 title_en: Echo Sense
-type: feature
+type: system
 status: proposed
 superseded_by:
 modules: [event-core, echo-sense]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (revision: case 02 proposal line uses ปู่/ย่า)
 created: 2026-12-05T18:05:00+07:00
-seed_rev: 4
+seed_rev: 5
 uses: [GDP-0014]
 used_by: [GDP-0010]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/100
