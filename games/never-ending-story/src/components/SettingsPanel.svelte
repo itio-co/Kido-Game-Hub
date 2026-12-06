@@ -4,6 +4,7 @@
   import { NICK_MAX, cleanNickname, nicknameError, randomNickname } from '../lib/nickname';
   import { readPlayerId, setNickname } from '../lib/playerId';
   import LineAccount from './LineAccount.svelte';
+  import LogoutControl from './LogoutControl.svelte';
   import { InviteCard } from '../modules/invite';
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
@@ -166,6 +167,8 @@
     </section>
 
     <LineAccount />
+
+    <LogoutControl />
 
     <InviteCard />
 

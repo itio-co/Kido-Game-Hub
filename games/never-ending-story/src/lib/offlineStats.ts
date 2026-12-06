@@ -186,3 +186,24 @@ export function _resetStatsForTest(): void {
   db = null;
   hydrated = false;
 }
+
+/** Wipe the in-memory ledger and the IndexedDB database (player logout). */
+export async function clearLocalStats(): Promise<void> {
+  mem.clear();
+  hydrated = false;
+  if (db) {
+    try { db.close(); } catch { /* already closed */ }
+    db = null;
+  }
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve) => {
+    try {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+      req.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}

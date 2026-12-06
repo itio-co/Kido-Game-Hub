@@ -35,6 +35,7 @@
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
   import { shouldAskLine } from './lib/lineAsk';
+  import { consumeResumeLogin } from './lib/logout';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
@@ -157,10 +158,13 @@
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
-  let showPrologue = $state(homeEntry && !save.player.prologueSeen);
+  const resumeLogin = consumeResumeLogin();
+  let showPrologue = $state(homeEntry && (!save.player.prologueSeen || resumeLogin));
   let prologueKey = $state(0);
   // First run only: a replay from Settings never asks about LINE (Settings -> Connect covers it).
-  let askLine = $state(showPrologue && shouldAskLine());
+  // After logout, resumeLogin opens the LINE step directly instead of the opening comics.
+  let askLine = $state(showPrologue && (shouldAskLine() || resumeLogin));
+  const startAtLine = resumeLogin && askLine;
   /** Leaving for LINE sign-in from the prologue: keep it marked seen so a bound (not adopted) save does not replay it. */
   function markPrologueSeen(): void {
     save.player.prologueSeen = true;
@@ -1108,7 +1112,7 @@
 
     {#if showPrologue && session.screen === 'player-room'}
       {#key prologueKey}
-        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} onLineStart={markPrologueSeen} />
+        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} startAtLine={startAtLine && prologueKey === 0} onLineStart={markPrologueSeen} />
       {/key}
     {/if}
 

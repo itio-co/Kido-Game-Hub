@@ -10,12 +10,12 @@
   import LineMark from './LineMark.svelte';
 
   // askLine: first run only. Opening scenes -> "log in with LINE?" -> name. onLineStart marks the prologue seen before we leave for LINE.
-  let { onDone, askLine = false, onLineStart = () => {} }: { onDone: () => void; askLine?: boolean; onLineStart?: () => void } = $props();
+  let { onDone, askLine = false, startAtLine = false, onLineStart = () => {} }: { onDone: () => void; askLine?: boolean; startAtLine?: boolean; onLineStart?: () => void } = $props();
 
   const profile = readPlayerId();
   let page = $state(0);
   let naming = $state(false);
-  let asking = $state(false);
+  let asking = $state(!!(startAtLine && askLine));
   let skipped = false;
   let busy = $state(false);
   let lineFailed = $state(false);
