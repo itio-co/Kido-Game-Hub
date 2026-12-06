@@ -2,7 +2,7 @@
 id: GDP-0011
 title: ทางใครทางมัน — ลากทางเดินสีไม่ให้ตัดกัน
 title_en: Color Paths
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core, event-core, color-paths]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (extracted from GDP-0008 so the event can reference a game)
 created: 2026-12-05T16:45:00+07:00
-seed_rev: 2
+seed_rev: 3
 uses: []
 used_by: [GDP-0008, GDP-0009]
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/98
