@@ -3,7 +3,7 @@
   "name": "Game Design Proposals",
   "kind": "admin",
   "version": "1.1.0",
-  "description": "Game Design Proposals (GDP-0001 …): design ideas and decisions with a status (proposed, accepted, rejected, implemented, superseded), related modules, a type (minigame, event, episode, mode, or system), the GDDs an accepted proposal changes, source wish ids, target version and a Thai markdown body. D1 table gdp_proposals is the source of truth; docs/gdp/*.md seed it. God admin page #/gdp behind gdp:read / gdp:write. Discussion comes from the GDP's pull request on GitHub (read-only, cached 5 min); D1 comments are kept as legacy. Separate from each module's GDD.",
+  "description": "Game Design Proposals (GDP-0001 …): design ideas and decisions with a status (proposed, accepted, rejected, implemented, superseded), related modules, a type (minigame, event, episode, mode, or system), the GDDs an accepted proposal changes, source wish ids, target version and a Thai markdown body. D1 table gdp_proposals is the source of truth; seeds.generated.ts (from itio-co/nes-gdp via scripts/gdp-sync.sh) seeds it. God admin page #/gdp behind gdp:read / gdp:write. Discussion comes from the GDP's pull request on GitHub (read-only, cached 5 min); D1 comments are kept as legacy. Separate from each module's GDD.",
   "entry": "src/modules/gdp/index.ts",
   "publicEntries": [
     "src/modules/gdp/index.ts",

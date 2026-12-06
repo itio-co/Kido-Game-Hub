@@ -782,7 +782,7 @@ CREATE TABLE IF NOT EXISTS gdp_proposals (
   updated_at           INTEGER NOT NULL,
   created_by           TEXT NOT NULL,              -- 'seed' | 'password' | '<role>:<playerId>' (never returned whole)
   updated_by           TEXT NOT NULL,
-  seed_rev             INTEGER                     -- set while the row still mirrors docs/gdp; NULL after an edit in God
+  seed_rev             INTEGER                     -- set while the row still mirrors the nes-gdp seed; NULL after an edit in God
 );
 CREATE INDEX IF NOT EXISTS gdp_proposals_status ON gdp_proposals (status, id);
 CREATE TABLE IF NOT EXISTS gdp_events (

@@ -9,13 +9,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { rolldown } from 'rolldown';
-import { listProposalFiles, seedOf } from '../scripts/gdp-seeds.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4173/';
 const SHOTS = process.env.SHOTS ?? '';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome-stable';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SEEDS = listProposalFiles().map((f) => seedOf(f, readFileSync(f, 'utf8')));
+const SEEDS = (await (async () => {
+  const b = await rolldown({ input: join(ROOT, 'src/modules/gdp/seeds.generated.ts') });
+  const { output } = await b.generate({ format: 'esm' });
+  await b.close();
+  return import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+})()).GDP_SEEDS;
 const ACTIONS = ['admin:access', 'dashboard:read', 'users:read', 'wishes:read', 'games:read', 'modules:read', 'gdp:read', 'gdp:write', 'gdp:comment'];
 const VIEWPORTS = [
   { name: '412x915', width: 412, height: 915, mobile: true },

@@ -2,7 +2,7 @@
 // Run by `npm test`. No secrets.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,14 +18,10 @@ const store = await load('src/modules/gdp/store.ts');
 const seedsGen = await import('../scripts/gdp-seeds.mjs');
 const policies = await load('src/lib/policies.ts');
 
-// ---- seeds file is in sync with docs/gdp (unique, sorted, every proposal file covered)
-execFileSync(process.execPath, ['scripts/gdp-seeds.mjs', '--check'], { stdio: 'pipe' });
+// ---- committed seeds.generated.ts stays valid offline (unique, sorted); not checked against a live clone
 const seeds = (await load('src/modules/gdp/seeds.generated.ts')).GDP_SEEDS;
-const proposalFiles = seedsGen.listProposalFiles();
-assert.equal(seeds.length, proposalFiles.length, 'generated seeds cover every proposal file');
+assert.ok(seeds.length >= 1, 'committed seeds file is not empty');
 const ids = seeds.map((s) => s.id);
-const idsFromFiles = proposalFiles.map((f) => path.basename(f).match(/^(GDP-\d{4})-/)[1]);
-assert.deepEqual(ids, idsFromFiles);
 assert.equal(new Set(ids).size, ids.length, 'unique ids');
 assert.deepEqual(ids, [...ids].sort(), 'sorted by id');
 for (const s of seeds) {
@@ -36,7 +32,7 @@ for (const s of seeds) {
 assert.equal(seeds.find((s) => s.id === 'GDP-0001').targetVersion, '1.0.0');
 assert.deepEqual(store.GDP_TYPES, ['minigame', 'event', 'episode', 'mode', 'system']);
 
-// ---- folder GDP with a companion file (temp fixture; does not touch docs/gdp)
+// ---- folder GDP with a companion file (temp fixture; no in-repo docs/gdp)
 function fixtureProposal(id, slug, title = 'Fixture title') {
   return `---
 id: ${id}
@@ -90,6 +86,70 @@ withTempGdpDir((dir) => {
   writeFileSync(path.join(dir, 'GDP-0098-empty', 'storyboard-case-02.md'), '# companion only\n');
   assert.throws(() => seedsGen.listProposalFiles(dir), /missing GDP-0098-\*\.md proposal/);
 });
+
+function runSeeds(args, env = {}) {
+  try {
+    const stdout = execFileSync(process.execPath, ['scripts/gdp-seeds.mjs', ...args], {
+      encoding: 'utf8', stdio: 'pipe', env: { ...process.env, ...env },
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (e) {
+    return { status: e.status ?? 1, stdout: e.stdout || '', stderr: e.stderr || '' };
+  }
+}
+
+// ---- repo layout: scan <dir>/gdp/, skip .gitkeep and README.md
+withTempGdpDir((dir) => {
+  const gdp = path.join(dir, 'gdp');
+  mkdirSync(path.join(gdp, 'GDP-0099-folder-fixture'), { recursive: true });
+  writeFileSync(path.join(gdp, 'GDP-0099-folder-fixture', 'GDP-0099-folder-fixture.md'), fixtureProposal('GDP-0099', 'folder-fixture'));
+  writeFileSync(path.join(gdp, 'GDP-0099-folder-fixture', 'storyboard-case-02.md'), '# companion, ignored\n');
+  writeFileSync(path.join(gdp, 'README.md'), '# not a proposal\n');
+  writeFileSync(path.join(gdp, '.gitkeep'), '');
+  writeFileSync(path.join(dir, 'README.md'), '# repo readme, ignored\n');
+  assert.equal(seedsGen.resolveSourceDir(dir), gdp);
+  assert.equal(seedsGen.resolveSourceDir(gdp), gdp);
+  const files = seedsGen.listProposalFiles(dir);
+  assert.equal(files.length, 1);
+  assert.equal(path.basename(files[0]), 'GDP-0099-folder-fixture.md');
+  assert.deepEqual(seedsGen.loadSeeds(dir).map((s) => s.id), ['GDP-0099']);
+  const out = path.join(dir, 'seeds.ts');
+  const written = runSeeds(['--dir', dir, '--out', out]);
+  assert.equal(written.status, 0, written.stderr);
+  assert.ok(existsSync(out));
+  const check = runSeeds(['--check', '--dir', dir, '--out', out]);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /ok gdp seeds in sync/);
+  const envRun = runSeeds(['--out', out, '--check'], { GDP_DIR: dir });
+  assert.equal(envRun.status, 0, envRun.stderr);
+});
+
+// ---- empty source must not overwrite the seeds file (unless --allow-empty)
+withTempGdpDir((dir) => {
+  writeFileSync(path.join(dir, 'README.md'), '# empty clone\n');
+  writeFileSync(path.join(dir, '.gitkeep'), '');
+  mkdirSync(path.join(dir, 'gdp'));
+  writeFileSync(path.join(dir, 'gdp', 'README.md'), '# no proposals yet\n');
+  writeFileSync(path.join(dir, 'gdp', '.gitkeep'), '');
+  assert.deepEqual(seedsGen.listProposalFiles(dir), []);
+  const out = path.join(dir, 'seeds.generated.ts');
+  writeFileSync(out, 'KEEP ME\n');
+  const refused = runSeeds(['--dir', dir, '--out', out]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /no GDP proposals found/);
+  assert.equal(readFileSync(out, 'utf8'), 'KEEP ME\n');
+  const checkEmpty = runSeeds(['--check', '--dir', dir, '--out', out]);
+  assert.equal(checkEmpty.status, 1);
+  assert.match(checkEmpty.stderr, /no GDP proposals found/);
+  assert.equal(readFileSync(out, 'utf8'), 'KEEP ME\n');
+  const allowed = runSeeds(['--dir', dir, '--out', out, '--allow-empty']);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.match(readFileSync(out, 'utf8'), /export const GDP_SEEDS: GdpSeed\[] = \[];/);
+});
+
+// ---- default dir is the gitignored clone folder, not docs/gdp
+assert.ok(seedsGen.DEFAULT_DIR.endsWith(`${path.sep}.gdp-src`));
+assert.ok(!seedsGen.DEFAULT_DIR.includes(`${path.sep}docs${path.sep}gdp`));
 
 // ---- frontmatter parser
 const fm = seedsGen.parseFrontmatter('---\nid: GDP-0009\ntitle: "x"\nmodules: [a, b-c]\ngdd_modules: []\n---\n\n# body\n');
