@@ -1,6 +1,6 @@
 // river-crossing (GDP-0003 rev 6 lab): levels, load/unload, overload, trips, stricter stars (3 at best with no hint, 2 if slower, 1 only when a hint is used), hints, result, first clear.
 import {
-  GAME_ID, cross, crossingResult, hintFor, initState, levelErrors, load, minTrips, solved, starsFor, themeErrors, thresholds, unload,
+  GAME_ID, cargoWeight, countTrips, cross, crossingResult, hintFor, initState, itemWeight, levelErrors, load, minTrips, overload, solved, starsFor, themeErrors, thresholds, unload,
   type Level, type RiverTheme, type State,
 } from '../src/modules/river-crossing/crossing.ts';
 import { withFirstClear } from '../src/modules/gamification/firstClear.ts';
@@ -24,7 +24,7 @@ function test(name: string, fn: () => void): void {
 function ok(c: boolean, msg: string): void { if (!c) throw new Error(msg); }
 
 const lab = THEMES.lab;
-const L1 = LEVELS.l1;
+const L1 = LEVELS.l1, L2 = LEVELS.l2;
 const go = (s: State, l: Level) => { const r = cross(s, l); if (!r.ok) throw new Error('overload'); return r.state; };
 /** Follow the hint until solved; returns the final state. */
 function playByHints(l: Level): State {
@@ -48,13 +48,14 @@ test('module: lab, GOD only, id is the first-clear game id, starts at 0.1.0', ()
 
 test('GDP §4 level 1: 4 items, boat holds 2, best is 3 trips; lab theme valid; copy and items in th + en', () => {
   ok(L1.items.length === 4 && L1.capacity === 2 && L1.mode === 'boat', JSON.stringify(L1));
-  ok(minTrips(4, 2) === 3 && lab.levels[0] === 'l1', 'par 3');
+  ok(minTrips(L1) === 3 && countTrips(4, 2) === 3 && lab.levels[0] === 'l1', 'par 3');
   const e = themeErrors('lab', lab, LEVELS);
   ok(!e.length, e.join('; '));
   for (const k of ['invite1', 'invite2', 'accept', 'near', 'far', 'win']) ok(!!th[`${lab.copy}.${k}`] && !!en[`${lab.copy}.${k}`], `copy ${k}`);
   for (const id of Object.keys(lab.items)) ok(!!th[`riverCrossing.item.${id}`] && !!en[`riverCrossing.item.${id}`], `item ${id}`);
   ok(JSON.stringify(Object.keys(th).sort()) === JSON.stringify(Object.keys(en).sort()), 'th/en keys');
   ok(th['riverCrossing.rule'].includes('ใช้คำใบ้ได้ 1 ดาว') && en['riverCrossing.rule'].includes('any hint for 1 star'), 'rule mentions hint cost');
+  ok(!!th['riverCrossing.ruleWeight'] && !!th['riverCrossing.msg.overWeight'] && !!th['riverCrossing.status.weight'], 'weight copy');
 });
 
 test('validators: bridge mode not built yet, bad capacity, unknown item, too easy, bad stars', () => {
@@ -72,7 +73,7 @@ test('load, unload, overload: the boat will not leave over capacity and no trip 
   s = load(s, 'basket'); s = load(s, 'pot'); s = load(s, 'box');
   ok(s.boat.length === 3 && s.near.length === 1, 'overloading is allowed');
   const r = cross(s, L1);
-  ok(!r.ok && r.state.trips === 0 && r.state.side === 'near', 'blocked');
+  ok(!r.ok && r.reason === 'count' && r.state.trips === 0 && r.state.side === 'near', 'blocked');
   s = unload(s, 'box');
   ok(s.boat.length === 2 && s.near.includes('box'), 'unload back to this bank');
   ok(load(s, 'ufo') === s && unload(s, 'ufo') === s, 'unknown ids are ignored');
@@ -95,17 +96,17 @@ test('trips and stars: no hint at best = 3; no hint slower = 2; any hint = 1 (ne
   ok(solved(s, L1) && s.trips === 7 && starsFor(s.trips, L1) === 2 && starsFor(s.trips, L1, 1) === 1, `slow clear ${s.trips}`);
   for (const id of lab.levels) {
     const l = LEVELS[id];
-    const par = minTrips(l.items.length, l.capacity);
+    const par = minTrips(l);
     ok(starsFor(par, l) === 3 && starsFor(par + 2, l) === 2 && starsFor(par, l, 1) === 1, `${id} par ${par}`);
   }
-  for (const n of [1, 2, 3, 4, 5, 8]) for (const c of [1, 2, 3]) ok(minTrips(n, c) === 2 * Math.ceil(n / c) - 1, `minTrips ${n}/${c}`);
+  for (const n of [1, 2, 3, 4, 5, 8]) for (const c of [1, 2, 3]) ok(countTrips(n, c) === 2 * Math.ceil(n / c) - 1, `countTrips ${n}/${c}`);
 });
 
 test('hints: following them clears every lab level in the fewest trips', () => {
   for (const id of lab.levels) {
     const l = LEVELS[id];
     const s = playByHints(l);
-    ok(solved(s, l) && s.trips === minTrips(l.items.length, l.capacity), `${id}: ${s.trips}`);
+    ok(solved(s, l) && s.trips === minTrips(l), `${id}: ${s.trips} (par ${minTrips(l)})`);
   }
   let s = initState(L1);
   for (const it of ['basket', 'pot', 'box']) s = load(s, it);
@@ -125,6 +126,51 @@ test('result: won only when everything is across; a hinted best-trip clear is 1 
   const event: RiverTheme = { ...lab, levels: ['l1'], reveal: { kind: 'number', value: 3 } };
   ok(crossingResult('case', event, { level: 'l1', def: L1, state: done, hints: 0, ms: 1 }).reveal?.kind === 'number', 'fixed reveal');
   ok(!crossingResult('case', event, { level: 'l1', def: L1, state: initState(L1), hints: 0, ms: 1 }).won, 'not across: not won');
+});
+
+
+test('levels 1–2 are count-only; 3–5 add a weight cap that actually binds', () => {
+  const L3 = LEVELS.l3, L4 = LEVELS.l4, L5 = LEVELS.l5;
+  ok(L1.weightCap == null && L2.weightCap == null, 'early levels count-only');
+  ok(L3.weightCap === 4 && L4.weightCap === 4 && L5.weightCap === 3, 'later weight caps');
+  ok(minTrips(L1) === 3 && minTrips(L2) === 5, 'early par matches count');
+  ok(minTrips(L3) === 5 && countTrips(L3.items.length, L3.capacity) === 3, 'L3 weight raises par 3→5');
+  ok(minTrips(L4) === 7 && countTrips(L4.items.length, L4.capacity) === 5, 'L4 weight raises par 5→7');
+  ok(minTrips(L5) === 9 && countTrips(L5.items.length, L5.capacity) === 7, 'L5 weight raises par 7→9');
+  ok(itemWeight(L3, 'pot') === 3 && itemWeight(L3, 'umbrella') === 1 && cargoWeight(['pot', 'basket'], L3) === 5, 'weights');
+});
+
+test('weight cap: the boat will not leave when it is too heavy, too full, or both; messages distinguish them', () => {
+  const L3 = LEVELS.l3;
+  let s = initState(L3);
+  s = load(s, 'pot'); s = load(s, 'basket'); // 3+2=5 > 4, count 2 <= 3
+  ok(overload(s, L3).weight && !overload(s, L3).count, 'heavy only');
+  const heavy = cross(s, L3);
+  ok(!heavy.ok && heavy.reason === 'weight' && heavy.state.trips === 0, 'blocked by weight');
+  s = load(s, 'umbrella'); s = load(s, 'doll'); // 4 items, still heavy
+  ok(overload(s, L3).count && overload(s, L3).weight, 'both');
+  const both = cross(s, L3);
+  ok(!both.ok && both.reason === 'both', 'blocked by both');
+  // count only (L5: cap 2 items, weight 3): three lights are 3 items and weight 3
+  const L5 = LEVELS.l5;
+  s = initState(L5);
+  s = load(s, 'umbrella'); s = load(s, 'doll'); s = load(s, 'pillow');
+  ok(overload(s, L5).count && !overload(s, L5).weight, 'count only');
+  const full = cross(s, L5);
+  ok(!full.ok && full.reason === 'count', 'blocked by count');
+  // a legal load still crosses
+  s = initState(L3);
+  s = load(s, 'pot'); s = load(s, 'umbrella');
+  const okx = cross(s, L3);
+  ok(okx.ok && okx.state.trips === 1 && okx.state.far.includes('pot'), 'legal heavy+light sails');
+});
+
+test('levelErrors catches a missing weight, an item heavier than the boat, and a cap that never binds', () => {
+  const L3 = LEVELS.l3, items = lab.items;
+  ok(levelErrors('x', { ...L3, weights: { ...L3.weights, pot: undefined as never } }, items).some((m) => m.includes('weight for pot')), 'missing');
+  ok(levelErrors('x', { ...L3, weights: { ...L3.weights, pot: 9 } }, items).some((m) => m.includes('heavier')), 'too heavy');
+  ok(levelErrors('x', { ...L3, weightCap: 99 }, items).some((m) => m.includes('never binds')), 'slack cap');
+  ok(levelErrors('lab.l3', L3, items).length === 0, 'l3 valid');
 });
 
 test('first clear: everything across grants first-clear:river-crossing once', () => {

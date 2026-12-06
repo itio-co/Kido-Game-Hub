@@ -1,7 +1,92 @@
 {
-  "l1": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella"], "capacity": 2 },
-  "l2": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll"], "capacity": 2 },
-  "l3": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow"], "capacity": 3 },
-  "l4": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow", "bucket"], "capacity": 3 },
-  "l5": { "mode": "boat", "items": ["basket", "pot", "box", "umbrella", "doll", "pillow", "bucket", "books"], "capacity": 2 }
+  "l1": {
+    "mode": "boat",
+    "items": [
+      "basket",
+      "pot",
+      "box",
+      "umbrella"
+    ],
+    "capacity": 2
+  },
+  "l2": {
+    "mode": "boat",
+    "items": [
+      "basket",
+      "pot",
+      "box",
+      "umbrella",
+      "doll"
+    ],
+    "capacity": 2
+  },
+  "l3": {
+    "mode": "boat",
+    "items": [
+      "basket",
+      "pot",
+      "box",
+      "umbrella",
+      "doll",
+      "pillow"
+    ],
+    "capacity": 3,
+    "weightCap": 4,
+    "weights": {
+      "basket": 2,
+      "pot": 3,
+      "box": 2,
+      "umbrella": 1,
+      "doll": 1,
+      "pillow": 1
+    }
+  },
+  "l4": {
+    "mode": "boat",
+    "items": [
+      "basket",
+      "pot",
+      "box",
+      "umbrella",
+      "doll",
+      "pillow",
+      "bucket"
+    ],
+    "capacity": 3,
+    "weightCap": 4,
+    "weights": {
+      "basket": 2,
+      "pot": 3,
+      "box": 2,
+      "umbrella": 1,
+      "doll": 1,
+      "pillow": 1,
+      "bucket": 3
+    }
+  },
+  "l5": {
+    "mode": "boat",
+    "items": [
+      "basket",
+      "pot",
+      "box",
+      "umbrella",
+      "doll",
+      "pillow",
+      "bucket",
+      "books"
+    ],
+    "capacity": 2,
+    "weightCap": 3,
+    "weights": {
+      "basket": 2,
+      "pot": 3,
+      "box": 2,
+      "umbrella": 1,
+      "doll": 1,
+      "pillow": 1,
+      "bucket": 3,
+      "books": 2
+    }
+  }
 }

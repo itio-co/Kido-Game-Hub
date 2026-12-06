@@ -3,7 +3,7 @@
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
-  import { GAME_ID, cross, crossingResult, hintFor, initState, load, minTrips, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
+  import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, minTrips, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
   import { levelById, riverTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
@@ -32,7 +32,23 @@
   let result = $state<CrossingResult | null>(null);
   let timer = 0;
 
-  const over = $derived(s.boat.length > level.capacity);
+  const caps = $derived(overload(s, level));
+  const over = $derived(caps.count || caps.weight);
+  const weighed = $derived(level.weightCap != null);
+  const boatW = $derived(cargoWeight(s.boat, level));
+  const capMsg = (): string => {
+    if (caps.count && caps.weight) return t('riverCrossing.msg.overBoth', { n: level.capacity, w: level.weightCap! });
+    if (caps.weight) return t('riverCrossing.msg.overWeight', { w: level.weightCap! });
+    if (caps.count) return t('riverCrossing.msg.over', { n: level.capacity });
+    return '';
+  };
+  const optionOf = (id: string, i: number) => {
+    const l = levelById(id);
+    return l.weightCap != null
+      ? t('riverCrossing.levelOptionWeight', { n: i + 1, items: l.items.length, cap: l.capacity, wcap: l.weightCap })
+      : t('riverCrossing.levelOption', { n: i + 1, items: l.items.length, cap: l.capacity });
+  };
+  const labelOf = (id: string) => weighed ? t('riverCrossing.weightOf', { name: nameOf(id), w: itemWeight(level, id) }) : nameOf(id);
   const hinted = (id: string) => (hint?.kind === 'load' || hint?.kind === 'unload') && hint.items.includes(id);
 
   function start(): void {
@@ -63,7 +79,7 @@
     if (side !== s.side) { msg = t('riverCrossing.msg.otherSide'); return; }
     s = load(s, id);
     hint = followed(id);
-    msg = s.boat.length > level.capacity ? t('riverCrossing.msg.over', { n: level.capacity }) : '';
+    msg = capMsg();
   }
   function tapBoat(id: string): void {
     if (moving || phase !== 'play') return;
@@ -75,7 +91,7 @@
     if (moving || phase !== 'play') return;
     const r = cross(s, level);
     if (!r.ok) {
-      msg = t('riverCrossing.msg.over', { n: level.capacity });
+      msg = capMsg();
       wobble = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => (wobble = false), 450);
@@ -137,7 +153,7 @@
   onDestroy(() => window.clearTimeout(timer));
 </script>
 
-<div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips}>
+<div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
   {#if phase === 'intro'}
     <section class="card" data-testid="rc-intro">
       <div class="bubble">
@@ -148,11 +164,11 @@
         <label class="pick">
           <span>{t('riverCrossing.levelLabel')}</span>
           <select bind:value={levelId} data-testid="rc-level">
-            {#each theme.levels as id, i (id)}<option value={id}>{t('riverCrossing.levelOption', { n: i + 1, items: levelById(id).items.length, cap: levelById(id).capacity })}</option>{/each}
+            {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
           </select>
         </label>
       {/if}
-      <p class="rc-note">{t('riverCrossing.rule', { cap: level.capacity, par: minTrips(level.items.length, level.capacity) })}</p>
+      <p class="rc-note">{weighed ? t('riverCrossing.ruleWeight', { cap: level.capacity, wcap: level.weightCap!, par: minTrips(level) }) : t('riverCrossing.rule', { cap: level.capacity, par: minTrips(level) })}</p>
       <button type="button" class="primary" data-testid="rc-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ghost" onclick={onExit}>{t('riverCrossing.later')}</button>
     </section>
@@ -165,7 +181,8 @@
     </div>
     <p class="rc-status" data-testid="rc-status">
       <span>{t('riverCrossing.status.done', { n: s.far.length, total: level.items.length })}</span>
-      <span class:warn={over}>{t('riverCrossing.status.boat', { n: s.boat.length, cap: level.capacity })}</span>
+      <span class:warn={caps.count}>{t('riverCrossing.status.boat', { n: s.boat.length, cap: level.capacity })}</span>
+      {#if weighed}<span class:warn={caps.weight} data-testid="rc-status-weight">{t('riverCrossing.status.weight', { w: boatW, cap: level.weightCap! })}</span>{/if}
       <span>{t('riverCrossing.status.trips', { n: s.trips })}</span>
     </p>
     <div class="board">
@@ -173,15 +190,15 @@
         <small>{line('far')}</small>
         <div class="items">
           {#each s.far as id (id)}
-            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={nameOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span><small>{nameOf(id)}</small></button>
+            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
         </div>
       </section>
       <div class="river">
-        <div class="boat" class:at-far={s.side === 'far'} class:over class:wobble data-testid="rc-boat" data-load={s.boat.length}>
+        <div class="boat" class:at-far={s.side === 'far'} class:over class:wobble data-testid="rc-boat" data-load={s.boat.length} data-weight={boatW}>
           <div class="slots">
             {#each s.boat as id (id)}
-              <button type="button" class="item in" class:hinted={hinted(id)} data-testid="rc-boat-item" data-item={id} aria-label={t('riverCrossing.takeOff', { name: nameOf(id) })} disabled={phase !== 'play'} onclick={() => tapBoat(id)}><span aria-hidden="true">{iconOf(id)}</span></button>
+              <button type="button" class="item in" class:hinted={hinted(id)} data-testid="rc-boat-item" data-item={id} aria-label={t('riverCrossing.takeOff', { name: labelOf(id) })} disabled={phase !== 'play'} onclick={() => tapBoat(id)}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}</button>
             {/each}
             {#each Array.from({ length: Math.max(0, level.capacity - s.boat.length) }) as _, i (i)}<span class="slot" aria-hidden="true"></span>{/each}
           </div>
@@ -190,14 +207,14 @@
       <section class="bank near" class:here={s.side === 'near' && !moving} aria-label={line('near')} data-testid="rc-near">
         <div class="items">
           {#each s.near as id (id)}
-            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={nameOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span><small>{nameOf(id)}</small></button>
+            <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
         </div>
         <small>{line('near')}</small>
       </section>
     </div>
     {#if phase === 'play'}
-      <p class="msg" data-testid="rc-msg" aria-live="polite">{msg || t('riverCrossing.help', { cap: level.capacity })}</p>
+      <p class="msg" data-testid="rc-msg" aria-live="polite">{msg || (weighed ? t('riverCrossing.helpWeight', { cap: level.capacity, wcap: level.weightCap! }) : t('riverCrossing.help', { cap: level.capacity }))}</p>
       <div class="rc-row">
         <button type="button" class="ghost" data-testid="rc-restart" disabled={moving || s.trips === 0 && s.boat.length === 0} onclick={restart}>{t('riverCrossing.restart')}</button>
         <button type="button" class="primary" class:hinted={hint?.kind === 'cross'} data-testid="rc-cross" disabled={moving} onclick={go}>{s.side === 'near' ? t('riverCrossing.cross') : t('riverCrossing.back')}</button>
@@ -260,7 +277,9 @@
   .bank.here { box-shadow: inset 0 0 0 3px var(--river-boat, var(--accent)); }
   .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
   .items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
-  .item { display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
+  .item { position: relative; display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
+  .rc-weight { display: inline-block; min-width: 16px; padding: 0 5px; margin-top: 1px; border-radius: var(--radius-pill, 999px); background: var(--chip, var(--surface-2)); color: var(--chip-ink, var(--text)); border: 1px solid var(--border); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 16px; }
+  .item.in .rc-weight { margin-top: 0; }
   .item span { font-size: 26px; line-height: 1.2; }
   .item small { font-size: 11px; font-weight: 700; line-height: 1.1; }
   .item.in { width: 48px; min-height: 48px; place-items: center; background: var(--river-slot, var(--surface)); }

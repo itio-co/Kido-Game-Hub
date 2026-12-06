@@ -174,12 +174,33 @@ async function run(name, width, height, mobile) {
     mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });
     await page.screenshot({ path: '/workspace/nes-labs-integration/shots/river-1star-hint.png' });
   }
-  await page.locator('[data-testid="rc-close"]').click();
+
+  // Level 3 adds a weight cap: pot (3) + basket (2) is 5, over the cap of 4, but only 2 items (count cap 3)
+  await page.locator('[data-testid="rc-again"]').click();
+  await page.locator('[data-testid="rc-stage"][data-phase="play"][data-level="l3"]').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(200);
+  assert.equal(await stage.getAttribute('data-weight-cap'), '4');
+  assert.equal(await page.locator('[data-testid="rc-weight"]').count(), 6, 'every item shows its weight');
+  assert.match(await page.locator('[data-testid="rc-status-weight"]').innerText(), /น้ำหนัก 0\/4/);
+  await item('pot').click();
+  await item('basket').click();
+  assert.match(await page.locator('[data-testid="rc-status-weight"]').innerText(), /น้ำหนัก 5\/4/);
+  await crossBtn.click();
+  await page.waitForTimeout(150);
+  assert.equal(await trips(), 0, 'no trip when over weight');
+  assert.match(await page.locator('[data-testid="rc-msg"]').innerText(), /น้ำหนักได้แค่ 4/);
+  await noOverflow('weight-overload');
+  await shot('weight-overload');
+  if (name === '412x915') {
+    mkdirSync('/workspace/nes-labs-integration/shots', { recursive: true });
+    await page.screenshot({ path: '/workspace/nes-labs-integration/shots/river-weight.png' });
+  }
+  await page.locator('[data-testid="lab-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   await page.locator('[data-testid="god-lab"]').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, overload, no-hint 3-star and 5-trip 2-star, first clear once, restart, hinted 1-star clear`);
+  console.log(`ok ${name}: lab entry, overload, no-hint 3-star and 5-trip 2-star, first clear once, restart, hinted 1-star, L3 weight overload`);
   await ctx.close();
 }
 

@@ -3,7 +3,7 @@
   "name": "River Crossing (lab)",
   "kind": "feature",
   "version": "0.1.0",
-  "description": "Lab game from GDP-0003 seed_rev 6 (boat only): load items onto one boat that carries a fixed count per trip and cross until everything is on the far bank. Every crossing is a trip; no hints and a best-trip clear is 3 stars, more trips is 2, any hint is 1 star, never a fail; an unlimited loading-order hint; restart any time. Five lab levels (4-8 items, capacity 2-3). Theme-agnostic: levels, items, copy and an optional fixed reveal come from themes.json and levels.json; a level's mode is 'boat' (the bridge stage is a later mode). Emits CrossingResult for a future event (Case 02, GDP-0010). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
+  "description": "Lab game from GDP-0003 seed_rev 7 (boat only): load items onto one boat that carries a fixed count per trip and cross until everything is on the far bank. Every crossing is a trip; no hints and a best-trip clear is 3 stars, more trips is 2, any hint is 1 star, never a fail; an unlimited loading-order hint; early levels cap the boat by item count, later levels add a weight cap (both must be respected, and the solver and hints use both); restart any time. Five lab levels (4-8 items, capacity 2-3). Theme-agnostic: levels, items, copy and an optional fixed reveal come from themes.json and levels.json; a level's mode is 'boat' (the bridge stage is a later mode). Emits CrossingResult for a future event (Case 02, GDP-0010). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/river-crossing/index.ts",
   "publicEntries": [
     "src/modules/river-crossing/index.ts",
