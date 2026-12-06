@@ -41,5 +41,28 @@
         "reward": null
       }
     ]
+  },
+  "1.2.0": {
+    "currencies": [
+      { "id": "streak-coin", "itemSlug": "streak-coin" }
+    ],
+    "achievements": [
+      {
+        "id": "first-clear",
+        "kind": "first-clear",
+        "authority": "client",
+        "badge": null,
+        "repeatable": false,
+        "perGame": true,
+        "reward": null
+      }
+    ],
+    "rules": [
+      {"key": "streak-7-row", "kind": "streak_days", "threshold": 7, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": {"type": "streak_coin", "amount": 1}, "active": true, "sort": 10},
+      {"key": "streak-14-row", "kind": "streak_days", "threshold": 14, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 20},
+      {"key": "streak-30-row", "kind": "streak_days", "threshold": 30, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 30},
+      {"key": "streak-60-row", "kind": "streak_days", "threshold": 60, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 40},
+      {"key": "streak-90-row", "kind": "streak_days", "threshold": 90, "scope": "player", "scopeKey": null, "period": "none", "repeatable": true, "uniqueWinner": false, "reward": null, "active": true, "sort": 50}
+    ]
   }
 }

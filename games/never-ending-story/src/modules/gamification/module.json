@@ -2,15 +2,16 @@
   "id": "gamification",
   "name": "Gamification",
   "kind": "feature",
-  "version": "1.1.0",
-  "description": "Achievements, badges and coins. 1.0.0: evidence-backed 'Collect streak 7 days in a row' (rolling 7-day streak blocks) paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle. 1.1.0: first-clear achievement for every minigame (client-held in the player's save, no coins) that unlocks the game in the minigame menu.",
+  "version": "1.2.0",
+  "description": "Achievements, badges and coins. 1.0.0: evidence-backed streak achievement paying Streak Coins into the player's bag; server-authoritative append-only ledger and wallet; God erase / LINE merge / run void lifecycle. 1.1.0: first-clear achievement for every minigame (client-held in the player's save, no coins). 1.2.0: general, table-driven achievements (D1 achievement_defs: kind, threshold, scope, period, repeatable, unique winner, reward type/amount, active) with `evaluate(db, player, kind, progress)` for any feature; first consumer is the streak: '7 Streak in a Row' pays 1 Streak Coin per 7 won days with no battery used, tiers 14/30/60/90 have no reward yet; reusable AchievementList rows.",
   "entry": "src/modules/gamification/index.ts",
   "publicEntries": [
     "src/modules/gamification/index.ts",
     "src/modules/gamification/rules.ts",
     "src/modules/gamification/firstClear.ts",
     "src/modules/gamification/server.ts",
-    "src/modules/gamification/version.ts"
+    "src/modules/gamification/version.ts",
+    "src/modules/gamification/AchievementList.svelte"
   ],
   "dependsOn": {
     "core": ">=0.8.6",

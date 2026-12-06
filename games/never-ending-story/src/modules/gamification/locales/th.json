@@ -1,10 +1,19 @@
 {
-  "gam.ach.streak-7-row.name": "เก็บ streak 7 วันติดกัน",
-  "gam.ach.streak-7-row.desc": "เล่นต่อ streak ให้ครบ 7 วันติดกัน เริ่มวันไหนก็ได้ ครบทุก 7 วันได้เหรียญ Streak",
   "gam.ach.first-clear.name": "ผ่านเกมครั้งแรก",
   "gam.ach.first-clear.desc": "ผ่านมินิเกมใดก็ได้เป็นครั้งแรก เกมนั้นจะปลดล็อกในเมนูมินิเกมให้เล่นซ้ำได้ ใช้กับทุกเกม",
-  "gam.toast.coins": "{name} สำเร็จ! ได้เหรียญ Streak +{n}",
+  "gam.toast.coins": "{name} สำเร็จ! ได้เหรียญสตรีค +{n}",
   "gam.toast.firstClear": "ความสำเร็จใหม่: ผ่าน {game} ครั้งแรก! เล่นซ้ำได้ในเมนูมินิเกม",
   "gam.bag.coinCount": "เหรียญ {n} เหรียญ",
-  "gam.bag.offline": "ยอดเหรียญล่าสุดที่เคยโหลดไว้"
+  "gam.bag.offline": "ยอดเหรียญล่าสุดที่เคยโหลดไว้",
+  "gam.ach.streak_days.name": "สตรีค {n} วันติด",
+  "gam.ach.streak_days.desc": "ชนะมินิเกมครบ {n} วันติดกันโดยไม่ใช้ถ่าน ถ้าใช้ถ่านหรือขาดวัน การนับเริ่มใหม่ ครบแล้วเก็บได้อีกในรอบถัดไป",
+  "gam.toast.achieved": "{name} สำเร็จ!",
+  "gam.row.reward": "รางวัล เหรียญสตรีค {n} เหรียญ",
+  "gam.row.earned": "ได้แล้ว {n} ครั้ง",
+  "gam.row.progress": "นับแล้ว {done} จาก {total}",
+  "gam.streakRow.label": "เหรียญสตรีค",
+  "gam.streakRow.coins": "เหรียญสตรีค {n} เหรียญ",
+  "gam.streakRow.next": "อีก {n} วันได้เหรียญถัดไป (ไม่ใช้ถ่าน)",
+  "gam.streakRow.nextOne": "อีก 1 วันได้เหรียญถัดไป (ไม่ใช้ถ่าน)",
+  "gam.streakRow.gotIt": "รอบนี้ได้เหรียญแล้ว ถ้าสตรีคขาดหรือใช้ถ่าน เริ่มนับใหม่"
 }

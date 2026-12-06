@@ -7,10 +7,11 @@ import { apiCall } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { readPlayerId } from '../../lib/playerId';
 import catalog from './items.json' with { type: 'json' };
-import { definitionsFor } from './rules';
+import { definitionsFor, seedRules } from './rules';
 
 export { GAM_VERSION } from './version';
 export { definitionsFor, streakBlockDef, type StreakBlockDef } from './rules';
+export { default as AchievementList } from './AchievementList.svelte';
 
 registerKinds(catalog.kinds as ItemKindRecord[]);
 registerItems(catalog.items as Item[]);
@@ -20,7 +21,12 @@ export const CURRENCY_ITEMS: Readonly<Record<string, string>> = Object.fromEntri
   definitionsFor().currencies.map((c) => [c.id, c.itemSlug]),
 );
 
-export type Unlock = { achievementId: string; periodKey: string; badge: boolean; coins: { currency: string; amount: number } };
+export type Unlock = { achievementId: string; kind: string; periodKey: string; badge: boolean; threshold: number; coins: { currency: string; amount: number } | null };
+/** One row of the achievement list (server `GET /players/me/achievements`). `value` = progress for the kind; `earned` = times earned. */
+export type AchievementRowData = {
+  key: string; kind: string; threshold: number; repeatable: boolean;
+  reward: { type: string; amount: number } | null; value: number; earned: number;
+};
 export type Wallet = { balances: Record<string, number>; at: number; stale: boolean };
 
 export const WALLET_KEY = 'nesg.wallet.v1';
@@ -63,6 +69,46 @@ export async function fetchWallet(): Promise<Wallet> {
   }
 }
 
+export const ACHIEVEMENTS_KEY = 'nesg.achievements.v1';
+
+function cleanRows(raw: unknown): AchievementRowData[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AchievementRowData[] = [];
+  for (const r of raw as Record<string, unknown>[]) {
+    if (!r || typeof r.key !== 'string' || typeof r.kind !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(r.key + '') || !Number.isFinite(Number(r.threshold)) || Number(r.threshold) < 1) continue;
+    const reward = r.reward && typeof r.reward === 'object' && Number((r.reward as { amount?: unknown }).amount) >= 1 && typeof (r.reward as { type?: unknown }).type === 'string'
+      ? { type: (r.reward as { type: string }).type, amount: Math.floor(Number((r.reward as { amount: unknown }).amount)) } : null;
+    out.push({ key: r.key, kind: r.kind, threshold: Math.floor(Number(r.threshold)), repeatable: !!r.repeatable, reward, value: Math.max(0, Math.floor(Number(r.value) || 0)), earned: Math.max(0, Math.floor(Number(r.earned) || 0)) });
+  }
+  return out;
+}
+
+/** Last achievement list loaded for this player; before the first load (or offline on a new device) the built-in seed rules with nothing earned. */
+export function readAchievements(): AchievementRowData[] {
+  try {
+    const c = JSON.parse(appStorage.getItem(ACHIEVEMENTS_KEY) ?? 'null') as { playerId: string; rows: unknown } | null;
+    if (c && c.playerId === readPlayerId().playerId) {
+      const rows = cleanRows(c.rows);
+      if (rows.length) return rows;
+    }
+  } catch { /* no storage or bad JSON */ }
+  return seedRules().filter((r) => r.active).map((r) => ({ key: r.key, kind: r.kind, threshold: r.threshold, repeatable: r.repeatable, reward: r.reward, value: 0, earned: 0 }));
+}
+
+/** GET /players/me/achievements. Offline or before the server knows the player: the cached list. */
+export async function fetchAchievements(): Promise<AchievementRowData[]> {
+  const res = await apiCall('players/me/achievements');
+  if (!res || !res.ok) return readAchievements();
+  try {
+    const rows = cleanRows(((await res.json()) as { rows?: unknown }).rows);
+    if (!rows.length) return readAchievements();
+    try { appStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify({ playerId: readPlayerId().playerId, rows })); } catch { /* full */ }
+    return rows;
+  } catch {
+    return readAchievements();
+  }
+}
+
 /** Bag view of a wallet: item slugs to show and their stack counts (coins with a zero balance are hidden). */
 export function walletStacks(w: Wallet): { ids: string[]; counts: Record<string, number> } {
   const ids: string[] = [];
@@ -78,5 +124,5 @@ export function walletStacks(w: Wallet): { ids: string[]; counts: Record<string,
 export function unlocksOf(detail: unknown): Unlock[] {
   const raw = (detail as { unlocks?: unknown } | null)?.unlocks;
   if (!Array.isArray(raw)) return [];
-  return raw.filter((u): u is Unlock => !!u && typeof (u as Unlock).achievementId === 'string' && typeof (u as Unlock).coins?.amount === 'number');
+  return raw.filter((u): u is Unlock => !!u && typeof (u as Unlock).achievementId === 'string' && ((u as Unlock).coins === null || typeof (u as Unlock).coins?.amount === 'number'));
 }

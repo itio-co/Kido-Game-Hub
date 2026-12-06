@@ -13,7 +13,7 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
-  import { fetchWallet, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type Wallet } from './modules/gamification';
+  import { fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type AchievementRowData, type Wallet } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { LAB_GAMES, loadLab } from './lib/labGames';
   import type { Component } from 'svelte';
@@ -95,6 +95,9 @@
   /** Coins from the server wallet (gamification); cached copy until the server answers. */
   let wallet = $state<Wallet>(readWallet());
   const coinStacks = $derived(walletStacks(wallet));
+  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers. */
+  let achievements = $state<AchievementRowData[]>(readAchievements());
+  const streakCoins = $derived(wallet.balances['streak-coin'] ?? 0);
   const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
@@ -106,6 +109,8 @@
   const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
+    void fetchWallet().then((w) => (wallet = w));
+    void fetchAchievements().then((rows) => (achievements = rows));
     void refreshStreak().then((next) => {
       streak = next;
     });
@@ -705,9 +710,11 @@
       if (offer) offerCelebrate(offer);
       const unlocks = unlocksOf(detail);
       if (unlocks.length) {
-        const n = unlocks.reduce((a, u) => a + u.coins.amount, 0);
-        showToast(t('gam.toast.coins', { name: t(`gam.ach.${unlocks[0]!.achievementId}.name`), n }));
+        const n = unlocks.reduce((a, u) => a + (u.coins?.amount ?? 0), 0);
+        const name = unlocks.map((u) => t(`gam.ach.${u.kind}.name`, { n: u.threshold })).join(', ');
+        showToast(n > 0 ? t('gam.toast.coins', { name, n }) : t('gam.toast.achieved', { name }));
         void fetchWallet().then((w) => (wallet = w));
+        void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
     window.addEventListener(STREAK_EVENT, onStreak);
@@ -1061,7 +1068,7 @@
       />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
-      <StreakPanel view={streakView} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
+      <StreakPanel view={streakView} coins={streakCoins} {achievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
         calendar={calendar}

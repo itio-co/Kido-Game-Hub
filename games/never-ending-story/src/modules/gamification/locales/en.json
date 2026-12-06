@@ -1,10 +1,19 @@
 {
-  "gam.ach.streak-7-row.name": "Collect streak 7 days in a row",
-  "gam.ach.streak-7-row.desc": "Keep your streak going 7 days in a row, starting any day. Every 7 days earns Streak Coins.",
   "gam.ach.first-clear.name": "First clear",
   "gam.ach.first-clear.desc": "Clear any minigame for the first time. That game unlocks in the minigame menu so you can replay it. Applies to every game.",
-  "gam.toast.coins": "{name} done! +{n} Streak Coins",
+  "gam.toast.coins": "{name} done! +{n} Streak Coin",
   "gam.toast.firstClear": "New achievement: cleared {game} for the first time! Replay it from the minigame menu.",
   "gam.bag.coinCount": "{n} coins",
-  "gam.bag.offline": "Last loaded coin balance"
+  "gam.bag.offline": "Last loaded coin balance",
+  "gam.ach.streak_days.name": "{n} Streak in a Row",
+  "gam.ach.streak_days.desc": "Win a minigame {n} days in a row without using a battery. Using a battery or missing a day restarts the count; you can earn it again next run.",
+  "gam.toast.achieved": "{name} done!",
+  "gam.row.reward": "Reward: {n} Streak Coins",
+  "gam.row.earned": "Earned {n} times",
+  "gam.row.progress": "{done} of {total} counted",
+  "gam.streakRow.label": "Streak Coins",
+  "gam.streakRow.coins": "{n} Streak Coins",
+  "gam.streakRow.next": "{n} more days to the next coin (no battery)",
+  "gam.streakRow.nextOne": "1 more day to the next coin (no battery)",
+  "gam.streakRow.gotIt": "Coin earned this run. A battery or a missed day restarts the count."
 }
