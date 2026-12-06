@@ -2,7 +2,8 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { RewardCard } from '../item';
   import {
     BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
@@ -91,7 +92,7 @@
   /** Try one line from `from` to `to` under the one-stroke rule. */
   function draw(from: number, to: number): boolean {
     const move = drawLine(stroke, from, to, board.stars.length);
-    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; clearAids(); return true; }
+    if (move.ok) { stroke = move.stroke; msg = ''; flashLine = null; flashStar = null; clearAids(); maybeSolve(); return true; }
     if (move.reason === 'reuse') { refused = to; refuse(t('connectingStar.msg.reuse'), edgeKey(from, to), null); }
     else if (move.reason === 'notEnd') { refused = to; refuse(t('connectingStar.msg.notEnd'), null, tip); }
     return false;
@@ -116,7 +117,7 @@
     const star = nearestStar(board, hit.p, hit.r * 0.6);
     if (star === null) { refused = null; return; }
     if (star === refused || star === drag.origin && !drag.live) return;
-    if (drag.live) { if (star !== tip && draw(tip!, star)) drag.origin = star; return; }
+    if (drag.live) { if (star !== tip && draw(tip!, star) && drag) drag.origin = star; return; }
     // the drag began on a star that is not the end star: a line must start at the end star
     refused = star;
     refuse(t('connectingStar.msg.notEnd'), null, tip);
@@ -151,17 +152,21 @@
     else { outline = true; msg = t('connectingStar.msg.hint3'); }
   }
 
-  function check(): void {
-    const c = checkLines(board, lines, rule);
-    if (c.status === 'missing') { msg = t('connectingStar.msg.missing', { n: c.missing }); return; }
-    if (c.status === 'extra') { msg = t('connectingStar.msg.extra', { n: c.extra }); return; }
+  /** Auto-check: when the stroke already solves the figure, settle the win. Incomplete or blocked-extra strokes stay in play (no nag). */
+  function settleWin(c: ReturnType<typeof checkLines>): void {
     const res = starResult(themeId, theme, { puzzle: board.puzzle, difficulty, hints, ms: performance.now() - startedAt, check: c });
     result = res;
     // First-clear rule: a solved sky is the win. While the module is tagged isLab the clear is stored but no menu lists it.
     recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.puzzle, stars: res.stars, hints: res.hints, ms: res.ms });
     onResult?.(res);
     drag = null; clearAids();
     phase = 'reveal';
+  }
+  function maybeSolve(): void {
+    if (phase !== 'play') return;
+    const c = checkLines(board, strokeLines(stroke), rule);
+    if (c.status === 'solved') settleWin(c);
   }
 
   let clearPage = $state(false);
@@ -271,7 +276,6 @@
       <div class="row">
         <button type="button" class="ghost" data-testid="cs-undo" disabled={!stroke.length} onclick={undo}>{t('connectingStar.undo')}</button>
         <button type="button" class="ghost" data-testid="cs-restart" disabled={!stroke.length} onclick={restart}>{t('connectingStar.restart')}</button>
-        <button type="button" class="primary" data-testid="cs-check" disabled={!lines.length} onclick={check}>{t('connectingStar.check')}</button>
       </div>
     {:else if result}
       <section class="win" data-testid="cs-reveal">
@@ -279,16 +283,16 @@
         <p class="stars" data-testid="cs-stars" aria-label={t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}>
           {#each [1, 2, 3] as n (n)}<span class:on={n <= result.stars}>★</span>{/each}
         </p>
-        <div class="sticker" data-testid="cs-sticker">
-          <small>{line('cardTitle')}</small>
-          <b>{t('connectingStar.sticker', { name: nameOf(result.puzzle) })}</b>
-          {#if result.reveal?.kind === 'text'}<p class="value" data-testid="cs-reveal-value">{t(result.reveal.key)}</p>
-          {:else if result.reveal?.kind === 'number'}<p class="value num" data-testid="cs-reveal-value">{result.reveal.value}</p>
-          {:else if result.reveal?.kind === 'image'}<img class="value" data-testid="cs-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
-        </div>
+        <RewardCard event={{ game: GAME_ID, won: result.won, theme: result.theme, puzzle: result.puzzle }} />
+        {#if result.reveal?.kind === 'text'}<p class="value" data-testid="cs-reveal-value">{t(result.reveal.key)}</p>
+        {:else if result.reveal?.kind === 'number'}<p class="value num" data-testid="cs-reveal-value">{result.reveal.value}</p>
+        {:else if result.reveal?.kind === 'image'}<img class="value" data-testid="cs-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
         <p class="meta" data-testid="cs-result">{t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}{#if result.extraLines} · {t('connectingStar.msg.extraOk', { n: result.extraLines })}{/if}</p>
         <div class="row">
-          <button type="button" class="primary" data-testid="cs-again" onclick={() => afterWin(() => (theme.puzzles.length > 1 ? nextPuzzle() : start()))}>{theme.puzzles.length > 1 ? t('connectingStar.next') : t('connectingStar.again')}</button>
+          <button type="button" class="primary" data-testid="minigame-win-replay" onclick={() => afterWin(() => start())}>{t('minigame.winReplay')}</button>
+          {#if theme.puzzles.length > 1}
+            <button type="button" class="ghost" data-testid="cs-again" onclick={() => afterWin(nextPuzzle)}>{t('connectingStar.next')}</button>
+          {/if}
           <button type="button" class="ghost" data-testid="cs-close" onclick={() => afterWin(onExit)}>{t('connectingStar.close')}</button>
         </div>
       </section>
@@ -354,8 +358,6 @@
   .say { margin: 0; font-weight: 800; text-align: center; }
   .stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .stars .on { color: var(--coin, var(--accent)); }
-  .sticker { display: grid; justify-items: center; gap: 2px; padding: 8px; border-radius: 12px; border: 2px dashed var(--accent); background: var(--surface); }
-  .sticker small { color: var(--text-muted); font-weight: 700; }
   .value { margin: 0; font-weight: 900; }
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; }

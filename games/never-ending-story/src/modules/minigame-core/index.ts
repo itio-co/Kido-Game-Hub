@@ -18,6 +18,7 @@ export {
 export * from './framework';
 export { reportWin, submitFinishedRun } from './report';
 export { recordClear, setFirstClearStore, peekFirstClearPage, takeFirstClearPage, type FirstClearStore } from './firstClear';
+export { publishResult, onMinigameResult, clearMinigameResultHandlers, type MinigameResultEvent, type MinigameResultHandler } from './resultEvent';
 export { default as FirstClearPage } from './FirstClearPage.svelte';
 export { default as RulesetBanner } from './RulesetBanner.svelte';
 export { default as UnsupportedRuleset } from './UnsupportedRuleset.svelte';

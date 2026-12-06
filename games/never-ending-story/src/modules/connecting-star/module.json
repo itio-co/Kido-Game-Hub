@@ -2,17 +2,19 @@
   "id": "connecting-star",
   "name": "Connecting Star (lab)",
   "kind": "feature",
-  "version": "0.2.2",
-  "description": "Lab game from GDP-0002: lie on the porch chair and draw a constellation (7 animals/things, 12 zodiac signs) in ONE stroke: one continuous path through the stars, each line passed once, every puzzle has an Euler path. Order-free answer edges, per-difficulty snap radius, decoy stars and extra-line rule, undo and start over, three hint steps (a valid start star, the next line, the outline) that cost stars, a constellation sticker on a win. Theme-agnostic: puzzles, rules, copy and an optional fixed reveal come from themes.json; emits StarResult for a future event (Case 02 closing game). Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
+  "version": "0.3.0",
+  "description": "Lab game from GDP-0002: lie on the porch chair and draw a constellation (7 animals/things, 12 zodiac signs) in ONE stroke: one continuous path through the stars, each line passed once, every puzzle has an Euler path. Order-free answer edges, per-difficulty snap radius, decoy stars and extra-line rule, undo and start over, three hint steps (a valid start star, the next line, the outline) that cost stars. The solution is checked automatically while drawing (no Check button). A win shows the success state with Replay (restart this level). Theme-agnostic: puzzles, rules, copy and an optional fixed reveal come from themes.json; emits StarResult and publishResult for a future event (Case 02 closing game). Constellation stickers are awarded by the item module (rewards.ts registry), not by this game. Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/connecting-star/index.ts",
   "publicEntries": [
     "src/modules/connecting-star/index.ts",
     "src/modules/connecting-star/lab.ts",
-    "src/modules/connecting-star/ruleSets.ts"
+    "src/modules/connecting-star/ruleSets.ts",
+    "src/modules/connecting-star/rewards.ts"
   ],
   "dependsOn": {
     "minigame-core": "^1.12.1",
-    "star-rules": "^0.1.0"
+    "star-rules": "^0.1.0",
+    "item": "^1.2.0"
   },
   "tags": {
     "isLab": true,
