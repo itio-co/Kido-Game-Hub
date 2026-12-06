@@ -2,7 +2,7 @@
 id: GDP-0004
 title: กระรอกเก็บลูกไม้ในจำนวนก้าวจำกัด
 title_en: Squirrel Go Nuts
-type: game
+type: minigame
 status: proposed
 superseded_by:
 modules: [minigame-core]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (story nes-090-case02-drawer7-gdd)
 created: 2026-12-05T14:42:00+07:00
-seed_rev: 3
+seed_rev: 4
 uses: []
 used_by: []
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/91
