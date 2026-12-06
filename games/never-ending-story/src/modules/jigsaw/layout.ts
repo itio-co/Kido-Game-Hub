@@ -1,5 +1,6 @@
 /** Pixel layout: a large centred board with loose pieces around its perimeter. */
 import { tabDepth } from './edges.ts';
+import { mulberry32, type Rng } from './rng.ts';
 
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
@@ -38,6 +39,8 @@ export const GOD_PAD = 6;
 /** Fixed loose-piece scale while undragged (full size when picked up or locked). */
 export const LOOSE_SCALE = 0.75;
 export const DEFAULT_LOOSE_SCALE = LOOSE_SCALE;
+/** Max intersection / min(area) allowed between a pair of loose pieces when the play area is tight. */
+export const MAX_PAIR_OVERLAP = 0.3;
 
 /** Play area of a 412×915 event/practice screen, used when no DOM is available. */
 export const DEFAULT_PLAY = { playW: 388, playH: 671, aspect: 0.75 };
@@ -59,130 +62,221 @@ export function inflateRect(rect: PixelRect, pad: number): PixelRect {
   return { x: rect.x - pad, y: rect.y - pad, w: rect.w + pad * 2, h: rect.h + pad * 2 };
 }
 
-function packRing(
+export function intersectionArea(a: PixelRect, b: PixelRect): number {
+  const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return w * h;
+}
+
+/** Intersection area divided by the smaller rectangle's area. 0 means no overlap. */
+export function pairOverlapRatio(a: PixelRect, b: PixelRect): number {
+  const inter = intersectionArea(a, b);
+  if (inter <= 0) return 0;
+  const minArea = Math.min(a.w * a.h, b.w * b.h);
+  return minArea <= 0 ? 0 : inter / minArea;
+}
+
+function boxAt(cx: number, cy: number, w: number, h: number): PixelRect {
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+function shuffleInPlace<T>(items: T[], rng: Rng): void {
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const swap = items[i];
+    items[i] = items[j];
+    items[j] = swap;
+  }
+}
+
+function canPlace(
+  box: PixelRect,
+  play: PixelRect,
+  board: PixelRect,
+  avoid: PixelRect[],
+  occupied: PixelRect[],
+  maxOverlap: number,
+  gap: number,
+): boolean {
+  if (!rectContains(play, box, 0.5)) return false;
+  if (rectsOverlap(box, board, 1)) return false;
+  if (avoid.some((item) => rectsOverlap(box, item, 0))) return false;
+  if (maxOverlap <= 0) return occupied.every((item) => !rectsOverlap(box, item, gap));
+  return occupied.every((item) => pairOverlapRatio(box, item) <= maxOverlap + 1e-6);
+}
+
+type Side = 'top' | 'right' | 'bottom' | 'left';
+
+type Band = { side: Side; x0: number; x1: number; y0: number; y1: number };
+
+function bandsAround(play: PixelRect, board: PixelRect, pieceW: number, pieceH: number, clearance: number): Band[] {
+  const minCX = play.x + pieceW / 2;
+  const maxCX = play.x + play.w - pieceW / 2;
+  const minCY = play.y + pieceH / 2;
+  const maxCY = play.y + play.h - pieceH / 2;
+  const topY1 = board.y - RING_GAP - pieceH / 2;
+  const botY0 = board.y + board.h + RING_GAP + pieceH / 2;
+  const leftX1 = board.x - RING_GAP - pieceW / 2;
+  const rightX0 = board.x + board.w + RING_GAP + pieceW / 2;
+  const hasTop = topY1 >= minCY - 0.5;
+  const hasBot = botY0 <= maxCY + 0.5;
+  const hasLeft = leftX1 >= minCX - 0.5;
+  const hasRight = rightX0 <= maxCX + 0.5;
+  const out: Band[] = [];
+  if (hasTop) out.push({ side: 'top', x0: minCX, x1: maxCX, y0: minCY, y1: topY1 });
+  if (hasBot) out.push({ side: 'bottom', x0: minCX, x1: maxCX, y0: botY0, y1: maxCY });
+  // Inset left/right so they do not collide with the top/bottom corner pieces.
+  const sideY0 = Math.max(minCY, board.y, hasTop ? topY1 + clearance : minCY);
+  const sideY1 = Math.min(maxCY, board.y + board.h, hasBot ? botY0 - clearance : maxCY);
+  if (hasLeft && sideY1 >= sideY0 - 0.5) out.push({ side: 'left', x0: minCX, x1: leftX1, y0: sideY0, y1: sideY1 });
+  if (hasRight && sideY1 >= sideY0 - 0.5) out.push({ side: 'right', x0: rightX0, x1: maxCX, y0: sideY0, y1: sideY1 });
+  return out;
+}
+
+function gridCenters(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  stepX: number,
+  stepY: number,
+  hug?: { x?: 'low' | 'high'; y?: 'low' | 'high' },
+): { x: number; y: number }[] {
+  const spanX = x1 - x0;
+  const spanY = y1 - y0;
+  const nx = Math.max(1, Math.floor(spanX / Math.max(stepX, 1e-6) + 1e-6) + (spanX >= 0 ? 1 : 0));
+  const ny = Math.max(1, Math.floor(spanY / Math.max(stepY, 1e-6) + 1e-6) + (spanY >= 0 ? 1 : 0));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  if (nx <= 1 || spanX <= 0) xs.push(hug?.x === 'low' ? x0 : hug?.x === 'high' ? x1 : (x0 + x1) / 2);
+  else for (let i = 0; i < nx; i += 1) xs.push(x0 + (spanX * i) / (nx - 1));
+  if (ny <= 1 || spanY <= 0) ys.push(hug?.y === 'low' ? y0 : hug?.y === 'high' ? y1 : (y0 + y1) / 2);
+  else for (let i = 0; i < ny; i += 1) ys.push(y0 + (spanY * i) / (ny - 1));
+  const out: { x: number; y: number }[] = [];
+  for (const y of ys) {
+    for (const x of xs) out.push({ x, y });
+  }
+  return out;
+}
+
+function share(caps: number[], want: number): number[] {
+  const n = caps.length;
+  const out = caps.map(() => 0);
+  if (want <= 0 || n === 0) return out;
+  let left = want;
+  // Put at least one piece on every side that has room, so the ring is not stacked on two edges.
+  if (want >= caps.filter((c) => c > 0).length) {
+    for (let i = 0; i < n && left > 0; i += 1) {
+      if (caps[i] > 0) {
+        out[i] = 1;
+        left -= 1;
+      }
+    }
+  }
+  // Remaining pieces go to the sides with the most leftover room (top/bottom first on a tie).
+  while (left > 0) {
+    let best = -1;
+    let bestRoom = 0;
+    for (let i = 0; i < n; i += 1) {
+      const room = caps[i] - out[i];
+      if (room > bestRoom) {
+        best = i;
+        bestRoom = room;
+      }
+    }
+    if (best < 0) break;
+    out[best] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+function pickSpread(candidates: { x: number; y: number }[], n: number): { x: number; y: number }[] {
+  if (n <= 0 || candidates.length === 0) return [];
+  if (n >= candidates.length) return candidates.map((slot) => ({ ...slot }));
+  if (n === 1) return [{ ...candidates[Math.floor(candidates.length / 2)] }];
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const index = Math.round((i * (candidates.length - 1)) / (n - 1));
+    out.push({ ...candidates[index] });
+  }
+  return out;
+}
+
+/**
+ * Place loose-piece centres (pixels) in the free bands around the board.
+ * Tries zero overlap first; if that cannot fit `count` pieces, retries with up to `maxOverlap`
+ * (default 30% of the smaller piece area, per pair). Deterministic when `seed` is set.
+ */
+export function scatterLooseSlots(
   play: PixelRect,
   board: PixelRect,
   pieceW: number,
   pieceH: number,
-  gap: number,
   count: number,
-  avoid: PixelRect[],
+  opts?: { avoid?: PixelRect[]; seed?: number; gap?: number; maxOverlap?: number },
 ): { x: number; y: number }[] {
   if (count <= 0) return [];
-  const slots: { x: number; y: number }[] = [];
-  const occupied: PixelRect[] = [];
+  const gap = opts?.gap ?? PIECE_GAP;
+  const cap = opts?.maxOverlap ?? MAX_PAIR_OVERLAP;
+  const avoid = opts?.avoid ?? [];
+  const rng = opts?.seed != null ? mulberry32(opts.seed >>> 0) : null;
 
-  function tryAdd(x: number, y: number): boolean {
-    if (slots.length >= count) return false;
-    const box: PixelRect = { x: x - pieceW / 2, y: y - pieceH / 2, w: pieceW, h: pieceH };
-    if (!rectContains(play, box, 0.5)) return false;
-    if (rectsOverlap(box, board, 1)) return false;
-    if (avoid.some((item) => rectsOverlap(box, item, 0))) return false;
-    if (occupied.some((item) => rectsOverlap(box, item, gap))) return false;
-    slots.push({ x, y });
-    occupied.push(box);
-    return true;
-  }
+  const tryPack = (maxOverlap: number): { x: number; y: number }[] => {
+    const stepX = maxOverlap <= 0 ? pieceW + gap : Math.max(8, pieceW * (1 - maxOverlap));
+    const stepY = maxOverlap <= 0 ? pieceH + gap : Math.max(8, pieceH * (1 - maxOverlap));
+    const clearance = maxOverlap <= 0 ? Math.max(pieceW, pieceH) + gap : Math.max(pieceW, pieceH) * (1 - maxOverlap);
+    const found = bandsAround(play, board, pieceW, pieceH, clearance);
+    const sideOrder: Side[] = ['top', 'right', 'bottom', 'left'];
+    const hugFor: Record<Side, { x?: 'low' | 'high'; y?: 'low' | 'high' }> = {
+      top: { y: 'high' },
+      bottom: { y: 'low' },
+      left: { x: 'high' },
+      right: { x: 'low' },
+    };
+    const perSide = sideOrder.map((side) => {
+      const band = found.find((item) => item.side === side);
+      if (!band) return [] as { x: number; y: number }[];
+      const raw = gridCenters(band.x0, band.x1, band.y0, band.y1, stepX, stepY, hugFor[side]);
+      return raw.filter((slot) => canPlace(boxAt(slot.x, slot.y, pieceW, pieceH), play, board, avoid, [], maxOverlap, gap));
+    });
+    const caps = perSide.map((list) => list.length);
+    const want = share(caps, count);
+    const slots: { x: number; y: number }[] = [];
+    const occupied: PixelRect[] = [];
 
-  function capacity(span: number, size: number): number {
-    if (span < -0.5) return 0;
-    return Math.max(1, Math.floor(span / (size + gap)) + 1);
-  }
-
-  function placeX(y: number, start: number, end: number, n: number): void {
-    if (n <= 0) return;
-    const span = end - start;
-    if (n === 1 || span <= 0) {
-      tryAdd((start + end) / 2, y);
-      return;
+    function accept(slot: { x: number; y: number }): boolean {
+      const box = boxAt(slot.x, slot.y, pieceW, pieceH);
+      if (!canPlace(box, play, board, avoid, occupied, maxOverlap, gap)) return false;
+      slots.push(slot);
+      occupied.push(box);
+      return true;
     }
-    for (let i = 0; i < n && slots.length < count; i += 1) {
-      tryAdd(start + (span * i) / (n - 1), y);
-    }
-  }
 
-  function placeY(x: number, start: number, end: number, n: number): void {
-    if (n <= 0) return;
-    const span = end - start;
-    if (n === 1 || span <= 0) {
-      tryAdd(x, (start + end) / 2);
-      return;
+    for (let s = 0; s < sideOrder.length; s += 1) {
+      const chosen = pickSpread(perSide[s], want[s]);
+      for (const slot of chosen) accept(slot);
     }
-    for (let i = 0; i < n && slots.length < count; i += 1) {
-      tryAdd(x, start + (span * i) / (n - 1));
-    }
-  }
 
-  function share(caps: number[], want: number): number[] {
-    const n = caps.length;
-    const out = caps.map(() => 0);
-    if (want <= 0 || n === 0) return out;
-    let left = want;
-    // Put at least one piece on every side that has room, so the ring is not stacked on two edges.
-    if (want >= caps.filter((c) => c > 0).length) {
-      for (let i = 0; i < n && left > 0; i += 1) {
-        if (caps[i] > 0) {
-          out[i] = 1;
-          left -= 1;
-        }
+    if (slots.length < count) {
+      const leftover: { x: number; y: number }[] = [];
+      for (let s = 0; s < sideOrder.length; s += 1) {
+        for (const slot of perSide[s]) leftover.push(slot);
+      }
+      for (const slot of leftover) {
+        if (slots.length >= count) break;
+        accept(slot);
       }
     }
-    // Remaining pieces go to the sides with the most leftover room (top/bottom first on a tie).
-    while (left > 0) {
-      let best = -1;
-      let bestRoom = 0;
-      for (let i = 0; i < n; i += 1) {
-        const room = caps[i] - out[i];
-        if (room > bestRoom) {
-          best = i;
-          bestRoom = room;
-        }
-      }
-      if (best < 0) break;
-      out[best] += 1;
-      left -= 1;
-    }
-    return out;
-  }
 
-  // Hug the board: centres sit one half-piece plus a small gap outside the frame.
-  const topY = board.y - RING_GAP - pieceH / 2;
-  const bottomY = board.y + board.h + RING_GAP + pieceH / 2;
-  const leftX = board.x - RING_GAP - pieceW / 2;
-  const rightX = board.x + board.w + RING_GAP + pieceW / 2;
-  const x0 = Math.max(play.x + pieceW / 2, leftX);
-  const x1 = Math.min(play.x + play.w - pieceW / 2, rightX);
-  const y0 = Math.max(play.y + pieceH / 2, topY);
-  const y1 = Math.min(play.y + play.h - pieceH / 2, bottomY);
-  const innerY0 = y0 + pieceH + gap;
-  const innerY1 = y1 - pieceH - gap;
+    return slots;
+  };
 
-  const capT = capacity(x1 - x0, pieceW);
-  const capB = capacity(x1 - x0, pieceW);
-  const capR = capacity(innerY1 - innerY0, pieceH);
-  const capL = capacity(innerY1 - innerY0, pieceH);
-  const [nT, nR, nB, nL] = share([capT, capR, capB, capL], count);
+  let slots = tryPack(0);
+  if (slots.length < count) slots = tryPack(cap);
 
-  placeX(topY, x0, x1, nT);
-  placeY(rightX, innerY0, innerY1, nR);
-  placeX(bottomY, x0, x1, nB);
-  placeY(leftX, innerY0, innerY1, nL);
-
-  // Overflow (or a missed slot) goes to a second row on the long top/bottom edges, then the sides.
-  if (slots.length < count) {
-    const extraTop = topY - (pieceH + gap);
-    const extraBot = bottomY + (pieceH + gap);
-    const extraLeft = leftX - (pieceW + gap);
-    const extraRight = rightX + (pieceW + gap);
-    const leftover = count - slots.length;
-    const [eT, eR, eB, eL] = share([capT, capR, capB, capL], leftover);
-    placeX(extraTop, x0, x1, eT);
-    placeY(extraRight, innerY0, innerY1, eR);
-    placeX(extraBot, x0, x1, eB);
-    placeY(extraLeft, innerY0, innerY1, eL);
-  }
-
-  return slots;
+  if (rng) shuffleInPlace(slots, rng);
+  return slots.slice(0, Math.min(count, slots.length));
 }
 
 type LayoutOpts = {
@@ -193,6 +287,7 @@ type LayoutOpts = {
   playH: number;
   aspect: number;
   god?: PixelRect | null;
+  seed?: number;
 };
 
 function fitBoard(scale: number, opts: LayoutOpts): { width: number; height: number; cellW: number; cellH: number; tab: number; looseW: number; looseH: number } | null {
@@ -236,7 +331,7 @@ function fitBoard(scale: number, opts: LayoutOpts): { width: number; height: num
   };
 }
 
-function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: boolean): JigPlayLayout | null {
+function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: boolean, allowOverlap: boolean): JigPlayLayout | null {
   const fitted = boardH == null
     ? fitBoard(scale, opts)
     : (() => {
@@ -263,7 +358,7 @@ function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: 
   const needX = looseW + RING_GAP + PLAY_PAD;
   const needY = looseH + RING_GAP + PLAY_PAD;
   if (opts.playW - width < 2 * needX - 0.5 || opts.playH - height < 2 * needY - 0.5) {
-    if (!force) return null;
+    if (!force && !allowOverlap) return null;
   }
 
   const boardX = (opts.playW - width) / 2;
@@ -273,7 +368,11 @@ function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: 
   const avoid: PixelRect[] = [];
   if (opts.god && opts.god.w > 0 && opts.god.h > 0) avoid.push(inflateRect(opts.god, GOD_PAD));
 
-  const slotsPx = packRing(playRect, boardRect, looseW, looseH, PIECE_GAP, opts.looseCount, avoid);
+  const slotsPx = scatterLooseSlots(playRect, boardRect, looseW, looseH, opts.looseCount, {
+    avoid,
+    seed: opts.seed,
+    maxOverlap: allowOverlap || force ? MAX_PAIR_OVERLAP : 0,
+  });
   if (slotsPx.length < opts.looseCount && !force) return null;
 
   const halfW = ((cellW + tab * 2) / 2) * Math.SQRT2;
@@ -311,16 +410,23 @@ function attempt(boardH: number | null, scale: number, opts: LayoutOpts, force: 
 
 function search(opts: LayoutOpts, force: boolean): JigPlayLayout | null {
   const scale = LOOSE_SCALE;
-  const fittedMax = attempt(null, scale, opts, false);
+  const fittedMax = attempt(null, scale, opts, false, false);
   if (fittedMax) return fittedMax;
-  // Not enough ring slots at max size: shrink the board until they fit.
+  // Not enough zero-overlap slots at max size: shrink the board until they fit.
   const fitted = fitBoard(scale, opts);
   const maxH = fitted ? fitted.height : Math.max(MIN_BOARD, opts.playH - 2 * PLAY_PAD);
   for (let height = maxH - 4; height >= MIN_BOARD; height -= 4) {
-    const layout = attempt(height, scale, opts, false);
+    const layout = attempt(height, scale, opts, false, false);
     if (layout) return layout;
   }
-  if (force) return attempt(MIN_BOARD, scale, opts, true);
+  // Still tight: keep the largest board that fits with at most 30% pairwise overlap.
+  const overlappedMax = attempt(null, scale, opts, false, true);
+  if (overlappedMax) return overlappedMax;
+  for (let height = maxH - 4; height >= MIN_BOARD; height -= 4) {
+    const layout = attempt(height, scale, opts, false, true);
+    if (layout) return layout;
+  }
+  if (force) return attempt(MIN_BOARD, scale, opts, true, true);
   return null;
 }
 
@@ -332,6 +438,7 @@ export function jigPlayLayout(opts: {
   playH: number;
   aspect: number;
   god?: PixelRect | null;
+  seed?: number;
 }): JigPlayLayout {
   const found = search(opts, false) ?? search(opts, true);
   if (found) return found;
@@ -355,7 +462,13 @@ export function jigPlayLayout(opts: {
   };
 }
 
-export function defaultJigPlayLayout(cols: number, rows: number, looseCount: number, aspect: number = DEFAULT_PLAY.aspect): JigPlayLayout {
+export function defaultJigPlayLayout(
+  cols: number,
+  rows: number,
+  looseCount: number,
+  aspect: number = DEFAULT_PLAY.aspect,
+  seed?: number,
+): JigPlayLayout {
   return jigPlayLayout({
     cols,
     rows,
@@ -363,6 +476,7 @@ export function defaultJigPlayLayout(cols: number, rows: number, looseCount: num
     playW: DEFAULT_PLAY.playW,
     playH: DEFAULT_PLAY.playH,
     aspect,
+    seed,
   });
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Reusable free-drag jigsaw board. Pieces are real tab/blank shapes; difficulty comes from the profile. */
-  import { applyTraySlots, jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
+  import { untrack } from 'svelte';
+  import { clampLoosePieces, jigComplete, isJigBoard, movePiece, selectPiece, setPieceAngle, settlePlayLayout, tapRotate, trySnapPiece, type JigBoard, type JigState } from './board.ts';
   import { piecePath, tabDepth } from './edges.ts';
   import { DEFAULT_LOOSE_SCALE, jigPlayLayout, type PlayBounds } from './layout.ts';
   import { jigProfile, type JigProfile } from './ruleset.ts';
@@ -36,8 +37,10 @@
   let tray = $state({ x: 20, y: 260, w: 260, h: 120 });
   let playBounds = $state<PlayBounds | null>(null);
   let looseScale = $state(DEFAULT_LOOSE_SCALE);
-  let packedKey = '';
   let laidOut = $state(false);
+  /** Loose-piece count used to size the board at first scatter; kept stable so snaps do not resize it. */
+  let scatterLoose = 0;
+  let lastPlayKey = '';
 
   const cellW = $derived(board && board.cols ? boardW / board.cols : 1);
   const cellH = $derived(board && board.rows ? boardH / board.rows : 1);
@@ -64,24 +67,13 @@
     return Math.max(120, height);
   }
 
-  function layoutKey(next: JigBoard): string {
-    const locked = next.pieces.filter((piece) => piece.locked).map((piece) => piece.id).join(',');
-    return `${next.seed}:${next.cols}x${next.rows}:${locked}`;
-  }
-
-  function positionsMatch(next: JigBoard, slots: { x: number; y: number }[]): boolean {
-    const loose = next.pieces.filter((piece) => !piece.locked);
-    if (loose.length !== slots.length) return false;
-    return loose.every((piece, index) => (
-      Math.abs(piece.x - slots[index].x) < 0.02 && Math.abs(piece.y - slots[index].y) < 0.02
-    ));
-  }
-
   function layoutPlay(): void {
     if (!playEl || !board) return;
     const play = playEl.getBoundingClientRect();
     if (play.width <= 0 || play.height <= 0) return;
-    const looseCount = board.pieces.filter((piece) => !piece.locked).length;
+    const looseNow = board.pieces.filter((piece) => !piece.locked).length;
+    if (!board.scattered) scatterLoose = looseNow;
+    const looseCount = board.scattered && scatterLoose > 0 ? scatterLoose : looseNow;
     const playHUse = usablePlayHeight(play);
     const layout = jigPlayLayout({
       cols: board.cols,
@@ -91,6 +83,7 @@
       playH: playHUse,
       aspect,
       god: overlayRect(play, '[data-testid="god-float"]'),
+      seed: board.seed,
     });
     playW = play.width;
     playH = playHUse;
@@ -102,19 +95,34 @@
     playBounds = layout.bounds;
     looseScale = layout.looseScale;
     laidOut = true;
-    const key = layoutKey(board);
-    if (packedKey !== key) {
-      packedKey = key;
-      if (!positionsMatch(board, layout.slots)) emit(applyTraySlots(board, layout.slots));
+    const sizeKey = `${play.width}x${playHUse}`;
+    if (!board.scattered) {
+      lastPlayKey = sizeKey;
+      const next = settlePlayLayout(board, layout);
+      if (next !== board) emit(next);
+      return;
+    }
+    if (sizeKey !== lastPlayKey) {
+      lastPlayKey = sizeKey;
+      const next = clampLoosePieces(board, layout.bounds);
+      if (next !== board) emit(next);
     }
   }
 
   $effect(() => {
-    if (!playEl || !board) return;
-    layoutPlay();
-    const ro = new ResizeObserver(() => layoutPlay());
+    if (!playEl) return;
+    const ro = new ResizeObserver(() => untrack(() => layoutPlay()));
     ro.observe(playEl);
     return () => ro.disconnect();
+  });
+
+  $effect(() => {
+    if (!playEl || !board) return;
+    void board.seed;
+    void board.cols;
+    void board.rows;
+    void board.scattered;
+    untrack(() => layoutPlay());
   });
 
   let completeFired = false;
@@ -350,6 +358,7 @@
     data-complete={jigComplete(board) ? 'true' : 'false'}
     data-seed={board.seed}
     data-laid-out={laidOut ? 'true' : 'false'}
+    data-scattered={board.scattered ? 'true' : 'false'}
     data-loose-scale={looseScale}
     data-placement="around"
     class:laid={laidOut}

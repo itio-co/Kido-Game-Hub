@@ -7,8 +7,10 @@ import {
   clampPieceCenter,
   defaultPieceBounds,
   movePiece,
+  clampLoosePieces,
   packLooseInTray,
   setPieceAngle,
+  settlePlayLayout,
   snapQuarter,
   startJigsaw,
   startPracticeJig,
@@ -17,7 +19,7 @@ import {
   type JigPiece,
 } from '../src/modules/jigsaw/board.ts';
 import { generateEdges, pathHasTabs, piecePath, tabDepth } from '../src/modules/jigsaw/edges.ts';
-import { jigPlayLayout, rectsOverlap } from '../src/modules/jigsaw/layout.ts';
+import { jigPlayLayout, MAX_PAIR_OVERLAP, pairOverlapRatio, rectsOverlap, scatterLooseSlots } from '../src/modules/jigsaw/layout.ts';
 import { jigDiffFromLabel, jigProfile, jigProfileForLabel, jigRules } from '../src/modules/jigsaw/ruleset.ts';
 
 declare const process: { exitCode?: number };
@@ -223,6 +225,7 @@ test('ring layout at 412 and 360 keeps loose pieces around a large board and on-
     ok(layout.boardH >= item.minH, `${item.label} boardH ${layout.boardH} < ${item.minH}`);
     const board = { x: layout.boardX, y: layout.boardY, w: layout.boardW, h: layout.boardH };
     let top = 0, bottom = 0, left = 0, right = 0;
+    const boxes: { x: number; y: number; w: number; h: number }[] = [];
     for (const slot of layout.slots) {
       const full = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
       const box = {
@@ -236,6 +239,7 @@ test('ring layout at 412 and 360 keeps loose pieces around a large board and on-
         box.x >= -0.5 && box.y >= -0.5 && box.x + box.w <= item.playW + 0.5 && box.y + box.h <= item.playH + 0.5,
         `${item.label} piece leaves play`,
       );
+      boxes.push(box);
       const cx = box.x + box.w / 2;
       const cy = box.y + box.h / 2;
       if (cy < board.y) top += 1;
@@ -243,7 +247,11 @@ test('ring layout at 412 and 360 keeps loose pieces around a large board and on-
       if (cx < board.x) left += 1;
       else if (cx > board.x + board.w) right += 1;
     }
-    const sides = [top, bottom, left, right].filter((n) => n > 0).length;
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        ok(pairOverlapRatio(boxes[i], boxes[j]) === 0, `${item.label} pieces ${i} and ${j} overlap when there is room`);
+      }
+    }
     ok(top > 0 && bottom > 0 && left > 0 && right > 0, `${item.label} should use all four sides (t${top} b${bottom} l${left} r${right})`);
   }
 });
@@ -307,6 +315,134 @@ test('a challenge seed rebuilds the same free-drag board per difficulty', () => 
     eq(JSON.stringify(a.pieces), JSON.stringify(b.pieces), `${diff} pieces`);
     eq(JSON.stringify(a.edges), JSON.stringify(b.edges), `${diff} edges`);
   }
+});
+
+test('the same seed scatters the same slots', () => {
+  const a = jigPlayLayout({ cols: 3, rows: 3, looseCount: 9, playW: 388, playH: 671, aspect: 0.75, seed: 1101 });
+  const b = jigPlayLayout({ cols: 3, rows: 3, looseCount: 9, playW: 388, playH: 671, aspect: 0.75, seed: 1101 });
+  const c = jigPlayLayout({ cols: 3, rows: 3, looseCount: 9, playW: 388, playH: 671, aspect: 0.75, seed: 2202 });
+  eq(JSON.stringify(a.slots), JSON.stringify(b.slots), 'same seed');
+  ok(JSON.stringify(a.slots) !== JSON.stringify(c.slots), 'different seeds should shuffle slots');
+});
+
+test('snapping one piece does not re-layout the other loose pieces', () => {
+  let board = startJigsaw('ง่าย', { seed: 1101, version: '1.3.1' });
+  const layout = jigPlayLayout({
+    cols: board.cols,
+    rows: board.rows,
+    looseCount: board.pieces.length,
+    playW: 388,
+    playH: 671,
+    aspect: 0.75,
+    seed: board.seed,
+  });
+  board = settlePlayLayout(board, layout);
+  ok(board.scattered === true, 'marked scattered');
+  const before = board.pieces.map((piece) => ({ id: piece.id, x: piece.x, y: piece.y, locked: piece.locked }));
+  const target = board.pieces.find((piece) => !piece.locked)!;
+  let next = movePiece(board, target.id, target.col + 0.5, target.row + 0.5, layout.bounds);
+  next = trySnapPiece(next, target.id, jigProfile('easy', '1.3.1'), layout.cellW, layout.cellH);
+  ok(next.pieces.find((piece) => piece.id === target.id)!.locked, 'snapped');
+  const settled = settlePlayLayout(next, layout);
+  eq(settled, next, 'settle after scatter is a no-op');
+  next = settled;
+  for (const piece of next.pieces) {
+    if (piece.id === target.id) continue;
+    const prev = before.find((item) => item.id === piece.id)!;
+    eq(piece.x, prev.x, `piece ${piece.id} x moved after snap`);
+    eq(piece.y, prev.y, `piece ${piece.id} y moved after snap`);
+    eq(piece.locked, prev.locked, `piece ${piece.id} lock changed`);
+  }
+});
+
+test('crowded scatter keeps pieces in bounds and overlaps at most 30% per pair', () => {
+  const play = { x: 0, y: 0, w: 240, h: 240 };
+  const board = { x: 70, y: 70, w: 100, h: 100 };
+  const pieceW = 55;
+  const pieceH = 55;
+  const slots = scatterLooseSlots(play, board, pieceW, pieceH, 16, { seed: 3303, maxOverlap: MAX_PAIR_OVERLAP });
+  eq(slots.length, 16, 'placed all 16 in a tight frame');
+  const boxes = slots.map((slot) => ({ x: slot.x - pieceW / 2, y: slot.y - pieceH / 2, w: pieceW, h: pieceH }));
+  for (let i = 0; i < boxes.length; i += 1) {
+    ok(
+      boxes[i].x >= -0.5 && boxes[i].y >= -0.5 && boxes[i].x + boxes[i].w <= play.w + 0.5 && boxes[i].y + boxes[i].h <= play.h + 0.5,
+      `crowded piece ${i} left play`,
+    );
+    ok(!rectsOverlap(boxes[i], board, -0.5), `crowded piece ${i} overlaps board`);
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const ratio = pairOverlapRatio(boxes[i], boxes[j]);
+      ok(ratio <= MAX_PAIR_OVERLAP + 1e-6, `pair ${i},${j} overlap ${ratio} > 30%`);
+    }
+  }
+  ok(boxes.some((box, i) => boxes.slice(i + 1).some((other) => pairOverlapRatio(box, other) > 0)), 'crowded pack should need some overlap');
+});
+
+test('a hard 4x4 on a small viewport stays in bounds with at most 30% overlap', () => {
+  const layout = jigPlayLayout({
+    cols: 4,
+    rows: 4,
+    looseCount: 16,
+    playW: 240,
+    playH: 280,
+    aspect: 0.75,
+    seed: 3303,
+  });
+  eq(layout.slots.length, 16, 'hard small viewport slot count');
+  const board = { x: layout.boardX, y: layout.boardY, w: layout.boardW, h: layout.boardH };
+  const boxes = layout.slots.map((slot) => {
+    const full = pieceBox(slot.x, slot.y, layout.cellW, layout.cellH, layout.tab);
+    return {
+      x: layout.boardX + slot.x * layout.cellW - (full.w * layout.looseScale) / 2,
+      y: layout.boardY + slot.y * layout.cellH - (full.h * layout.looseScale) / 2,
+      w: full.w * layout.looseScale,
+      h: full.h * layout.looseScale,
+    };
+  });
+  for (let i = 0; i < boxes.length; i += 1) {
+    ok(
+      boxes[i].x >= -0.5 && boxes[i].y >= -0.5 && boxes[i].x + boxes[i].w <= 240.5 && boxes[i].y + boxes[i].h <= 280.5,
+      `hard-small piece ${i} left play`,
+    );
+    ok(!rectsOverlap(boxes[i], board, -0.5), `hard-small piece ${i} overlaps board`);
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const ratio = pairOverlapRatio(boxes[i], boxes[j]);
+      ok(ratio <= MAX_PAIR_OVERLAP + 1e-6, `hard-small pair ${i},${j} overlap ${ratio} > 30%`);
+    }
+  }
+});
+
+test('resize clamps only pieces that left the new bounds', () => {
+  let board = startJigsaw('ง่าย', { seed: 1101, version: '1.3.1' });
+  const layout = jigPlayLayout({
+    cols: board.cols,
+    rows: board.rows,
+    looseCount: board.pieces.length,
+    playW: 388,
+    playH: 671,
+    aspect: 0.75,
+    seed: board.seed,
+  });
+  board = settlePlayLayout(board, layout);
+  const loose = board.pieces.filter((piece) => !piece.locked);
+  const movedId = loose[0].id;
+  const untouchedId = loose[1].id;
+  const midX = (layout.bounds.minX + layout.bounds.maxX) / 2;
+  const midY = (layout.bounds.minY + layout.bounds.maxY) / 2;
+  const out = {
+    ...board,
+    scattered: true,
+    pieces: board.pieces.map((piece) => {
+      if (piece.id === movedId) return { ...piece, x: layout.bounds.minX - 8, y: layout.bounds.maxY + 8 };
+      if (piece.id === untouchedId) return { ...piece, x: midX, y: midY };
+      return piece;
+    }),
+  };
+  const next = clampLoosePieces(out, layout.bounds);
+  const moved = next.pieces.find((piece) => piece.id === movedId)!;
+  const untouched = next.pieces.find((piece) => piece.id === untouchedId)!;
+  ok(moved.x >= layout.bounds.minX && moved.x <= layout.bounds.maxX && moved.y >= layout.bounds.minY && moved.y <= layout.bounds.maxY, 'out-of-bounds piece clamped');
+  eq(untouched.x, midX, 'in-bounds piece x stayed');
+  eq(untouched.y, midY, 'in-bounds piece y stayed');
 });
 
 if (failed) process.exitCode = 1;

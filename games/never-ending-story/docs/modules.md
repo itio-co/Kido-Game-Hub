@@ -8,7 +8,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `theme` | shell | swappable design tokens (default `console`); event packs may declare a theme; the player's room picker is saved on the player |
 | `dock` | shell | side-panel layout framework (expand vs collapse, player presets, YAML); independent of event-core and minigame-core |
 | `minigame-core` | minigame-core | shared minigame framework: first-clear hook (`recordClear`), lifecycle, play mode, ruleset key, share paths, run token, ruleset HUD shells, win dialog, host, and a generic compatibility profile (`orientation`, `orientationLock`, `devices`, `minViewport`, `input`) that each game declares and the host enforces |
-| `crossword`, `jigsaw`, `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
+| `crossword`, `jigsaw` (1.3.1: one-shot scatter around the board, no re-layout on snap, overlap at most 30% when crowded), `slide` | minigame | puzzle rules + board state; depend on `minigame-core` |
 | `rhythm` | engine | rhythm mechanism (optional story `mash` beat: single input and timed ingredient ring); depends on `minigame-core` |
 | `piano` | minigame | Piano: landscape keyboard that shows as many octaves as the screen width allows, falling-note songs, free play, physical keyboard with two hands; depends on `minigame-core` |
 | `typing` | minigame | Typing: type-along prompts with per-character errors, WPM/accuracy/combo/stars, physical and soft keyboards, plus the Typist lessons sub-game reading `.typ` lesson files through a source adapter; depends on `minigame-core` |
