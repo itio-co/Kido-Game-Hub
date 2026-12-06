@@ -299,5 +299,22 @@
   "settings.logout.confirm": "Log out",
   "settings.logout.confirmBody": "This device's session will end. Sign in with LINE again to return to the same account and progress.",
   "settings.logout.confirmTitle": "Log out?",
-  "settings.logout.error": "Could not log out. Try again."
+  "settings.logout.error": "Could not log out. Try again.",
+  "board.error": "Could not load the board",
+  "board.retry": "Try again",
+  "board.points": "pts",
+  "board.allNote": "Best score per player, across every rules version",
+  "board.pinned": "Your place",
+  "board.rowLabel": "Rank {rank} {name} {score} pts",
+  "board.detail.title": "Score details",
+  "board.detail.close": "Close",
+  "board.detail.rank": "Rank",
+  "board.detail.score": "Score",
+  "board.detail.timeUsed": "Time used",
+  "board.detail.difficulty": "Difficulty",
+  "board.detail.playedAt": "Played",
+  "board.detail.ruleset": "Rules",
+  "board.detail.version": "Game version",
+  "board.detail.seed": "Seed",
+  "board.detail.pending": "Not uploaded yet"
 }

@@ -167,7 +167,8 @@ CREATE TABLE IF NOT EXISTS player_line_links (
   playerId      TEXT NOT NULL,
   kido_sub      TEXT,
   bound_at      INTEGER NOT NULL,
-  last_login_at INTEGER
+  last_login_at INTEGER,
+  picture_url   TEXT
 );
 CREATE INDEX IF NOT EXISTS player_line_links_player ON player_line_links (playerId);
 CREATE TABLE IF NOT EXISTS player_line_pending (

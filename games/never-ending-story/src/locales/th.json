@@ -299,5 +299,22 @@
   "settings.logout.confirm": "ออกจากระบบ",
   "settings.logout.confirmBody": "เซสชันบนเครื่องนี้จะถูกยกเลิก คุณเข้าสู่ระบบด้วย LINE อีกครั้งได้ และความคืบหน้ายังอยู่กับบัญชีเดิม",
   "settings.logout.confirmTitle": "ออกจากระบบ?",
-  "settings.logout.error": "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง"
+  "settings.logout.error": "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง",
+  "board.error": "โหลดกระดานไม่สำเร็จ",
+  "board.retry": "ลองอีกครั้ง",
+  "board.points": "คะแนน",
+  "board.allNote": "คะแนนดีที่สุดของแต่ละคน จากทุกกติกา",
+  "board.pinned": "อันดับของคุณ",
+  "board.rowLabel": "อันดับ {rank} {name} {score} คะแนน",
+  "board.detail.title": "รายละเอียดคะแนน",
+  "board.detail.close": "ปิด",
+  "board.detail.rank": "อันดับ",
+  "board.detail.score": "คะแนน",
+  "board.detail.timeUsed": "เวลาที่ใช้",
+  "board.detail.difficulty": "ระดับ",
+  "board.detail.playedAt": "เล่นเมื่อ",
+  "board.detail.ruleset": "กติกา",
+  "board.detail.version": "เวอร์ชันเกม",
+  "board.detail.seed": "รหัสรอบ",
+  "board.detail.pending": "ยังไม่อัปโหลด"
 }

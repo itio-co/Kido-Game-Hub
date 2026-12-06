@@ -756,5 +756,6 @@
   "god.action.feature:achievements-page": "Flag: Achievement page and its My Room button",
   "god.action.feature:settings-menu": "Flag: categorised Settings menu (category list, then a detail page)",
   "god.action.feature:first-run-login": "Flag: first-run sign-in screen (LINE or start fresh)",
-  "god.action.feature:share-every-game": "Flag: share button on every game result"
+  "god.action.feature:share-every-game": "Flag: share button on every game result",
+  "god.action.feature:leaderboard-v2": "Flag: redesigned leaderboard (no version split)"
 }

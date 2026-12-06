@@ -8,13 +8,14 @@
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
-import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
+import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { acceptedNickname } from '../src/lib/nickname';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
+import { allowedLinePictureUrl } from '../src/lib/linePicture';
 import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink, revokeOwnToken } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
@@ -201,7 +202,7 @@ async function lineApi(req: Request, env: Env, path: string): Promise<Response |
     }
     const code = String(b.code ?? '');
     if (!code || code.length > 512) return err(400, 'bad code');
-    let id: { subject: string; kidoSub: string; displayName: string };
+    let id: { subject: string; kidoSub: string; displayName: string; picture: string | null };
     try { id = await lineIdentity(code, callbackUri(req, env), cfg); } catch (e) {
       return e instanceof AuthError ? err(e.status, e.code) : err(502, 'auth-unavailable');
     }
@@ -216,7 +217,7 @@ async function lineApi(req: Request, env: Env, path: string): Promise<Response |
       }
       return json({ ok: true, status: 'need-name', ticket: start.ticket, suggestedName: start.suggestedName });
     }
-    const out = await lineSession(env, id.subject, id.kidoSub, local);
+    const out = await lineSession(env, id.subject, id.kidoSub, local, Date.now(), id.picture);
     if (out.status === 'error') return err(out.httpStatus, out.error);
     return json({ ok: true, ...out });
   }
@@ -374,6 +375,44 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
   return err(404, 'no such endpoint');
 }
 
+
+/** Cached: picture_url exists only after migration 026 / ensureLineTables. */
+let linePictureCol: boolean | null = null;
+async function linePictureJoin(db: { prepare: (q: string) => { first: () => Promise<unknown> } }): Promise<{ select: string; join: string }> {
+  if (linePictureCol === null) {
+    try {
+      await db.prepare('SELECT picture_url FROM player_line_links LIMIT 0').first();
+      linePictureCol = true;
+    } catch { linePictureCol = false; }
+  }
+  if (!linePictureCol) return { select: 'NULL', join: '' };
+  return {
+    select: 'l.picture_url',
+    join: 'LEFT JOIN (SELECT playerId, MAX(picture_url) AS picture_url FROM player_line_links GROUP BY playerId) l ON l.playerId=x.playerId',
+  };
+}
+
+function publicBoardRow(r: {
+  playerId: string; nickname: string; score: number; timeMs: number;
+  seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+  picture_url?: string | null;
+}) {
+  const avatarUrl = allowedLinePictureUrl(r.picture_url) ?? undefined;
+  return {
+    playerId: r.playerId,
+    nickname: r.nickname,
+    score: r.score,
+    timeMs: r.timeMs,
+    seed: r.seed ?? undefined,
+    ts: r.ts ?? undefined,
+    ruleset: r.ruleset ?? undefined,
+    version: r.version ?? undefined,
+    game: r.game ?? undefined,
+    difficulty: r.difficulty ?? undefined,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
+
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   // Liveness probe for the client circuit breaker. No auth, no D1, never cached.
   if (path === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -524,17 +563,40 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const diff = u.searchParams.get('difficulty') ?? 'easy';
     if (!BOARD_GAMES[game]?.includes(diff)) return err(400, 'bad game/difficulty');
     const requested = u.searchParams.get('ruleset');
-    const ruleset = acceptRuleset(game, requested);
+    const across = requested === ALL_RULESETS;
+    const ruleset = across ? ALL_RULESETS : acceptRuleset(game, requested);
     if (!ruleset) return err(400, 'unsupported ruleset');
     const limit = Math.min(100, Math.max(1, Number(u.searchParams.get('limit')) || 20));
-    const { results } = await env.DB.prepare(
-      `SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts
+    const live = await liveRunFilter(env.DB as unknown as GamDb);
+    const rulesetClause = across ? '' : ' AND r.ruleset=?';
+    const rankOrder = across ? 'x.score DESC' : 'x.score DESC, x.timeMs ASC';
+    const listOrder = across ? 'score DESC, playerId ASC' : 'score DESC, timeMs ASC';
+    const picJoin = await linePictureJoin(env.DB);
+    const rankedSql = `SELECT playerId, nickname, score, timeMs, seed, ts, ruleset, version, game, difficulty, picture_url, rank FROM (
+       SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts,
+         x.ruleset, x.version, x.game, x.difficulty, ${picJoin.select} AS picture_url,
+         RANK() OVER (ORDER BY ${rankOrder}) AS rank
        FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.playerId ORDER BY r.score DESC, r.timeMs ASC) AS rn
-             FROM runs r WHERE r.game=? AND r.difficulty=? AND r.ruleset=? AND r.verified=1${await liveRunFilter(env.DB as unknown as GamDb)}) x
+             FROM runs r WHERE r.game=? AND r.difficulty=?${rulesetClause} AND r.verified=1${live}) x
        LEFT JOIN players p ON p.playerId=x.playerId
-       WHERE x.rn=1 ORDER BY x.score DESC, x.timeMs ASC LIMIT ?`,
-    ).bind(game, diff, ruleset, limit).all();
-    return json({ ok: true, game, difficulty: diff, ruleset, rows: results });
+       ${picJoin.join}
+       WHERE x.rn=1
+     )`;
+    const binds = across ? [game, diff] : [game, diff, ruleset];
+    const { results } = await env.DB.prepare(`${rankedSql} ORDER BY ${listOrder} LIMIT ?`).bind(...binds, limit).all();
+    type BoardHit = {
+      playerId: string; nickname: string; score: number; timeMs: number;
+      seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+      picture_url?: string | null; rank?: number;
+    };
+    const rows = (results as BoardHit[]).map((r) => publicBoardRow(r));
+    const meId = await playerFromToken(env, req);
+    let me: (ReturnType<typeof publicBoardRow> & { rank: number }) | null | undefined;
+    if (meId) {
+      const hit = await env.DB.prepare(`${rankedSql} WHERE playerId=?`).bind(...binds, meId).first<BoardHit>();
+      me = hit ? { ...publicBoardRow(hit), rank: Number(hit.rank) } : null;
+    }
+    return json({ ok: true, game, difficulty: diff, ruleset, rows, ...(me !== undefined ? { me } : {}) });
   }
 
   const share = await shareApi(req, env, path);

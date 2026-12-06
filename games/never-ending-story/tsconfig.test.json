@@ -17,6 +17,8 @@
     "src/lib/lineReturn.ts"
   ],
   "exclude": [
-    "tests/i18n.test.ts"
+    "tests/i18n.test.ts",
+    "tests/leaderboardAll.test.ts",
+    "tests/linePicture.test.ts"
   ]
 }
