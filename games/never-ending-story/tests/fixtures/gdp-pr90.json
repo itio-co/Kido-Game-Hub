@@ -1,0 +1,137 @@
+{
+  "note": "Real GitHub API shapes captured 2026-12-06 from itio-co/Kido-Game-Hub (public). pulls is trimmed to the fields the mapper reads.",
+  "issueComments90": [
+    {
+      "url": "https://api.github.com/repos/itio-co/Kido-Game-Hub/issues/comments/7441659929",
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/90#issuecomment-7441659929",
+      "issue_url": "https://api.github.com/repos/itio-co/Kido-Game-Hub/issues/90",
+      "id": 7441659929,
+      "node_id": "IC_kwDOVTJOnc8AAAABu464GQ",
+      "user": {
+        "login": "nguansak",
+        "id": 1378448,
+        "node_id": "MDQ6VXNlcjEzNzg0NDg=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1378448?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/nguansak",
+        "html_url": "https://github.com/nguansak",
+        "followers_url": "https://api.github.com/users/nguansak/followers",
+        "following_url": "https://api.github.com/users/nguansak/following{/other_user}",
+        "gists_url": "https://api.github.com/users/nguansak/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/nguansak/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/nguansak/subscriptions",
+        "organizations_url": "https://api.github.com/users/nguansak/orgs",
+        "repos_url": "https://api.github.com/users/nguansak/repos",
+        "events_url": "https://api.github.com/users/nguansak/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/nguansak/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-05T16:51:59Z",
+      "updated_at": "2026-12-05T16:51:59Z",
+      "body": "เขียน GDP-0003 ฉบับง่ายเป็น seed_rev 5 แล้วในคอมมิตนี้\n\nสรุปที่เปลี่ยน: เหลือแค่โหมดเรือ ไม่มีสะพาน ไม่มีกติกาห้ามทิ้งของไว้ด้วยกัน ขนของครบเมื่อไรก็ผ่านด่าน จำนวนรอบใช้คิดดาว (3 รอบได้ 3 ดาว, 4 รอบได้ 2 ดาว, 5 รอบขึ้นไปได้ 1 ดาว ไม่มีแพ้) ด่านแรกมีของ 4 ชิ้น เรือรับได้ 2 ชิ้น และมีคำใบ้ลำดับการขน คงกฎปลดล็อกเมื่อผ่านครั้งแรก และลิงก์คดี 02 ใน GDP-0010 ไว้ตามเดิม\n\nจุดตั้งต้นมาจากข้อเสนอของ NEVER Ending Game ยังไม่ใช่มติทุกข้อ จึงเปิดคำถามไว้ในเอกสาร เช่น จะตัดสะพานทั้งโมดูลเลยไหม ตารางดาวใช้ขั้นต่ำ 1 ดาวไหม และด่านแรกเป็น 3 หรือ 4 ชิ้น สถานะของ GDP ผมไม่ได้เปลี่ยน",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/itio-co/Kido-Game-Hub/issues/comments/7441659929/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    }
+  ],
+  "pulls": [
+    {
+      "number": 92,
+      "title": "GDP-0005: เกมเงาโคม — หมุนแผ่นฉลุให้เงาเป็นตัวเลข",
+      "state": "open",
+      "merged_at": null,
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/92",
+      "created_at": "2026-12-05T15:59:11Z",
+      "head": {
+        "ref": "gdp/0005-lantern-shadow",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    },
+    {
+      "number": 91,
+      "title": "GDP-0004: กระรอกเก็บลูกไม้ในจำนวนก้าวจำกัด",
+      "state": "open",
+      "merged_at": null,
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/91",
+      "created_at": "2026-12-05T15:59:03Z",
+      "head": {
+        "ref": "gdp/0004-squirrel-go-nuts",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    },
+    {
+      "number": 90,
+      "title": "GDP-0003: ข้ามแม่น้ำและบริหารทรัพยากร",
+      "state": "open",
+      "merged_at": null,
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/90",
+      "created_at": "2026-12-05T15:58:55Z",
+      "head": {
+        "ref": "gdp/0003-river-crossing",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    },
+    {
+      "number": 89,
+      "title": "GDP-0002: นอนดูดาวลากเส้นโยงกลุ่มดาว",
+      "state": "open",
+      "merged_at": null,
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/89",
+      "created_at": "2026-12-05T15:58:45Z",
+      "head": {
+        "ref": "gdp/0002-connecting-star",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    },
+    {
+      "number": 88,
+      "title": "GDP-0001: อีเวนต์ก่อนคริสต์มาส สู่รุ่น 1.0.0",
+      "state": "open",
+      "merged_at": null,
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/88",
+      "created_at": "2026-12-05T15:58:37Z",
+      "head": {
+        "ref": "gdp/0001-pre-christmas-event",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    },
+    {
+      "number": 85,
+      "title": "NES 0.9.0: GDP (Game Design Proposal) module",
+      "state": "closed",
+      "merged_at": "2026-12-05T07:55:58Z",
+      "html_url": "https://github.com/itio-co/Kido-Game-Hub/pull/85",
+      "created_at": "2026-12-05T07:55:50Z",
+      "head": {
+        "ref": "cursor/nes-090-gdp-module",
+        "repo": {
+          "full_name": "itio-co/Kido-Game-Hub"
+        }
+      }
+    }
+  ]
+}

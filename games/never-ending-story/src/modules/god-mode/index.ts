@@ -1,6 +1,7 @@
 /** Public entry of God Mode. The admin page and API stay in the `god` module. */
 export { default as GodFloat } from './GodFloat.svelte';
 export { default as GodLogin } from './GodLogin.svelte';
+export { ACT_AS_KEY, actAsOptions, effectiveAccess, readActAs, validActAs, writeActAs } from './actAs';
 export { godSessionActive } from './sessionProbe';
 export { godAccess, godAccessRole, isAccessDenied, parseGodAccess, probeGodAccess, probeWithRetry, type GodAccess, type GodAccessProbe } from './access';
 export { GOD_ACCESS_CACHE_KEY, readCachedGodAccess, writeCachedGodAccess, parseCachedGodAccess } from './accessCache';
@@ -15,10 +16,6 @@ export {
   GOD_FLOAT_Z_INDEX,
   avoidOverlappingBox,
   defaultFloatPrefs,
-  godAdminLinkVisible,
-  godInspectVisible,
-  godWishListVisible,
-  godWishVisible,
   hasAction,
   godAdminUrl,
   godButtonVisible,
