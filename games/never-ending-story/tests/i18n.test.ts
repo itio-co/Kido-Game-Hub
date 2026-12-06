@@ -63,10 +63,16 @@ function localeFiles(): Array<{ locale: Locale; source: string; table: Record<st
 
 const OWNER: Record<string, string> = {
   share: 'share',
+  invite: 'invite',
   challenge: 'challenge',
   minigame: 'minigame-core',
   ruleset: 'minigame-core',
   stirfry: 'stirfry',
+  stirfryGrandma: 'stirfry-grandma',
+  connectingStar: 'connecting-star',
+  lanternShadow: 'lantern-shadow',
+  riverCrossing: 'river-crossing',
+  knotUntangle: 'knot-untangle',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

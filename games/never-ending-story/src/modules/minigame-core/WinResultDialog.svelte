@@ -3,6 +3,8 @@
   import { formatScore, formatTime, type WinResult } from './result';
   import { getContext, type Snippet } from 'svelte';
   import { HOST_KEY, type MinigameHostApi } from './host';
+  import FirstClearPage from './FirstClearPage.svelte';
+  import { peekFirstClearPage, takeFirstClearPage } from './firstClear';
 
   let {
     result,
@@ -39,11 +41,33 @@
     sharing = true;
     try { await onShare(); } finally { sharing = false; }
   }
-  function replay(): void {
+  function replayNow(): void {
     if (replaying) return;
     replaying = true;
     if (host) host.replay(onEndSession);
     else onReplay?.();
+  }
+
+  /** After a first clear, show the achievement page, then run the button the player just pressed. */
+  let clearPage = $state(false);
+  let afterClear = $state<(() => void) | null>(null);
+  function afterWin(action: () => void): void {
+    if (!peekFirstClearPage()) {
+      action();
+      return;
+    }
+    afterClear = action;
+    clearPage = true;
+  }
+  function finishClear(): void {
+    takeFirstClearPage();
+    const action = afterClear;
+    afterClear = null;
+    action?.();
+    clearPage = false;
+  }
+  function replay(): void {
+    afterWin(replayNow);
   }
 
   let scrim = $state<HTMLDivElement | undefined>(undefined);
@@ -60,19 +84,27 @@
     if (!node) return;
     const host = document.querySelector('.phone');
     if (host && node.parentElement !== host) host.appendChild(node);
-    const preferred = extraFirst ? extraEl?.querySelector<HTMLElement>('[data-win-default]') : null;
-    (preferred ?? continueBtn)?.focus();
+    if (!clearPage) {
+      const preferred = extraFirst ? extraEl?.querySelector<HTMLElement>('[data-win-default]') : null;
+      (preferred ?? continueBtn)?.focus();
+    }
     return () => {
       node.remove();
     };
   });
 </script>
 
+{#if clearPage}
+  <FirstClearPage gameLabel={result.gameLabel} onContinue={finishClear} />
+{/if}
+
 <div
   bind:this={scrim}
   class="win-scrim"
+  class:hidden={clearPage}
   data-testid="minigame-win-dialog"
   role="presentation"
+  aria-hidden={clearPage ? 'true' : undefined}
 >
   <div
     class="win-card"
@@ -168,7 +200,7 @@
             type="button"
             class="ghost"
             data-testid="minigame-win-close"
-            onclick={() => onClose?.()}
+            onclick={() => afterWin(() => onClose?.())}
           >
             {t('minigame.winClose')}
           </button>
@@ -180,7 +212,7 @@
         type="button"
         class="go"
         data-testid="minigame-win-continue"
-        onclick={() => onContinue()}
+        onclick={() => afterWin(() => onContinue())}
       >
         {t('minigame.winContinue')}
       </button>
@@ -195,6 +227,9 @@
 </div>
 
 <style>
+  .win-scrim.hidden {
+    display: none;
+  }
   .win-scrim {
     position: absolute;
     inset: 0;
