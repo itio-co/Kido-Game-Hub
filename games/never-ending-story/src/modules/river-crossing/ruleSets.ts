@@ -9,5 +9,5 @@ export const riverStars = registerStarRule('river-crossing', {
   metrics: [{ id: 'trips', better: 'lower', integer: true, label: { th: 'จำนวนเที่ยว', en: 'Trips' }, unit: { th: 'เที่ยว', en: 'trips' } }],
   defaults: { metrics: { trips: { ...RIVER_STAR_DEFAULTS } } },
   scopes: [...RIVER_LEVELS],
-  label: { th: 'ข้ามแม่น้ำ (แล็บ)', en: 'River Crossing (lab)' },
+  label: { th: 'ข้ามแม่น้ำ', en: 'River Crossing' },
 });

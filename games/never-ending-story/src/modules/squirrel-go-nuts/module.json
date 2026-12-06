@@ -1,8 +1,8 @@
 {
   "id": "squirrel-go-nuts",
-  "name": "Squirrel Go Nuts (lab)",
+  "name": "Squirrel Go Nuts",
   "kind": "feature",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lab game from GDP-0004 (Squirrel Go Nuts): on a small grid the player plans a route for a squirrel (four directions, one cell is one step, a fixed step budget per level), presses Run, and the squirrel walks the plan and collects every nut it steps on. A level is cleared when every nut is collected (hard levels also end back in the nest); bonus nuts are optional and only cost steps. No fail and no timer: a run that falls short puts the squirrel back in the nest with the plan kept for editing. Stars follow the shared minigame rule (3 with no hint, 2 with one, 1 with more). Colour is never the only cue: nut and bonus nut have different art. A hint ghosts the next few steps of a shortest finish from where the plan stands (or from the nest when the plan no longer fits the budget). Six lab levels (5x5 up to 7x7), each checked solvable and with a stored perfect route by the tests. Solo play, no enemies (GDP §3). Theme-agnostic: levels, art, copy and an optional fixed reveal come from themes.json and levels.json; emits NutsResult for a future event. Records the first-clear achievement and shows the shared achievement page. GOD only (tags.isLab).",
   "entry": "src/modules/squirrel-go-nuts/index.ts",
   "publicEntries": [
@@ -12,7 +12,8 @@
   ],
   "dependsOn": {
     "minigame-core": "^1.12.2",
-    "star-rules": "^0.1.0"
+    "star-rules": "^0.1.0",
+    "settings": "^0.1.0"
   },
   "tags": {
     "isLab": true,

@@ -23,7 +23,7 @@
   "connectingStar.cfg.maxHintsHelp": "0 = ซ่อนปุ่มคำใบ้ ใส่ได้ไม่เกินจำนวนขั้นที่ธีมมี (3)",
   "connectingStar.cfg.startDifficulty": "ระดับที่เลือกไว้ตอนเริ่ม",
   "connectingStar.cfg.steps": "ขั้น",
-  "connectingStar.cfg.title": "โยงดาว (แล็บ)",
+  "connectingStar.cfg.title": "โยงดาว",
   "connectingStar.check": "ตรวจ",
   "connectingStar.close": "ปิด",
   "connectingStar.diff.easy": "ง่าย",
@@ -60,6 +60,6 @@
   "connectingStar.theme.lab.accept": "เริ่มเล่น",
   "connectingStar.theme.lab.cardTitle": "สติกเกอร์กลุ่มดาว",
   "connectingStar.theme.lab.win": "เห็นแล้ว! เป็นรูป{name}",
-  "connectingStar.title": "โยงดาว (แล็บ)",
+  "connectingStar.title": "โยงดาว",
   "connectingStar.undo": "ย้อนเส้น"
 }

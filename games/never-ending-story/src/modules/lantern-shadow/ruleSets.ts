@@ -5,5 +5,5 @@ export const lanternShadowStars = registerStarRule('lantern-shadow', {
   ...HINT_STAR_RULE,
   fallback: 'hints',
   scopes: ['easy', 'normal', 'hard'],
-  label: { th: 'เงาโคมไฟ (แล็บ)', en: 'Lantern Shadow (lab)' },
+  label: { th: 'เงาโคมไฟ', en: 'Lantern Shadow' },
 });

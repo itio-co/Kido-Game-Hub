@@ -112,18 +112,20 @@
   {#if !loaded && !loadErr}<p class="stg-note">{t('cfg.loading')}</p>{/if}
 
   {#each sections as [group, list] (group)}
-    <h3 class="stg-sec" data-testid="stg-section" data-group={group}>{groupTitle(group)}</h3>
-    {#each list as d (defsKey(d.ns, d.id))}
-      <article class="stg-card" data-testid="stg-def" data-key={defsKey(d.ns, d.id)} data-changed={String(changed(d))}>
-        <header>
-          <h3>{name(d)}</h3>
-          {#if changed(d)}<span class="stg-tag" data-testid="stg-changed">{t('cfg.changed')}</span>{/if}
-          {#if scoped(d)}<span class="stg-tag stg-soft">{t('cfg.scoped', { n: scoped(d) })}</span>{/if}
-          {#if canWrite}<button type="button" class="stg-btn" data-testid="stg-edit" onclick={() => open(d)}>{t('cfg.edit')}</button>{/if}
-        </header>
-        <ul class="stg-lines" data-testid="stg-current">{#each current(d) as l, i (i)}<li>{l}</li>{/each}</ul>
-      </article>
-    {/each}
+    <div class="stg-block" data-testid="stg-section" data-group={group}>
+      <h3 class="stg-sec">{groupTitle(group)}</h3>
+      {#each list as d (defsKey(d.ns, d.id))}
+        <article class="stg-card" data-testid="stg-def" data-key={defsKey(d.ns, d.id)} data-changed={String(changed(d))}>
+          <header>
+            {#if changed(d)}<span class="stg-tag" data-testid="stg-changed">{t('cfg.changed')}</span>{/if}
+            {#if scoped(d)}<span class="stg-tag stg-soft">{t('cfg.scoped', { n: scoped(d) })}</span>{/if}
+            <span class="stg-grow"></span>
+            {#if canWrite}<button type="button" class="stg-btn" data-testid="stg-edit" onclick={() => open(d)}>{t('cfg.edit')}</button>{/if}
+          </header>
+          <ul class="stg-lines" data-testid="stg-current">{#each current(d) as l, i (i)}<li>{l}</li>{/each}</ul>
+        </article>
+      {/each}
+    </div>
   {:else}
     {#if loaded}<p class="stg-note">{t('cfg.none')}</p>{/if}
   {/each}
@@ -140,7 +142,7 @@
   <div class="stg-scrim" role="presentation" data-testid="stg-sheet" onclick={(e) => { if (e.target === e.currentTarget) closeEdit(); }}>
     <div class="stg-sheet" role="dialog" aria-modal="true" aria-label={name(d)}>
       <header class="stg-shead">
-        <h3>{name(d)} <code>{d.id}{sheet.scope ? `@${sheet.scope}` : ''}</code></h3>
+        <h3>{groupTitle(d.group || 'general')} <code>{d.id}{sheet.scope ? `@${sheet.scope}` : ''}</code></h3>
         <button type="button" class="stg-close" aria-label={t('cfg.close')} data-testid="stg-close" onclick={closeEdit}>✕</button>
       </header>
       {#if d.scopes?.length}
@@ -169,18 +171,19 @@
 {/if}
 
 <style>
-  .stg { display: grid; gap: 12px; min-width: 0; }
+  .stg { display: grid; gap: 16px; min-width: 0; }
+  .stg-block { display: grid; gap: 6px; min-width: 0; }
   .stg:not(.stg-embed) { position: fixed; inset: 0; z-index: 220; background: var(--surface); color: var(--text); padding: 12px; overflow: auto; overscroll-behavior: contain; }
   .stg h2, .stg h3, .stg-sheet h3 { margin: 0; }
   .stg h3, .stg-sheet h3 { font-size: 1em; }
-  .stg-sec { margin: 8px 0 0; color: var(--text-muted); font-size: 0.85em; font-weight: 700; letter-spacing: 0.04em; }
+  .stg-sec { margin: 0; color: var(--text-muted); font-size: 0.85em; font-weight: 700; letter-spacing: 0.04em; }
   .stg code, .stg-sheet code { font-size: 0.8em; color: var(--text-muted); word-break: break-all; }
   .stg-note { margin: 0; color: var(--text-muted); font-size: 0.9em; }
   .stg-err { margin: 0; color: var(--danger); font-size: 0.9em; }
   .stg-card { display: grid; gap: 6px; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: var(--surface); }
   .stg-embed .stg-card { background: var(--surface-2); }
   .stg-card header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .stg-card header h3 { flex: 1; min-width: 160px; }
+  .stg-grow { flex: 1; min-width: 0; }
   .stg-lines { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
   .stg-tag { padding: 1px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.8em; font-weight: 700; }
   .stg-soft { background: var(--chip); color: var(--chip-ink); border: 1px solid var(--border); }

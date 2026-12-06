@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LabTag from '../../components/LabTag.svelte';
   import { tick } from 'svelte';
   import { imageUrl } from '../../lib/imageUrl';
   import { LEVEL_COUNT, LEVEL_THEME } from './puzzles';
@@ -201,7 +202,7 @@
               {#if cleared}<i class="medal" data-testid="gcard-cleared" title={t('event.firstClear')} aria-label={t('event.firstClear')}>🏅</i>{/if}
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
               <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
-              <small>{t(`event.group.${practiceGroup(game.group)}`)}{#if labCard} <span class="fvlab-badge" data-testid="gcard-lab">{t('event.labBadge')}</span>{/if}</small>
+              <small>{t(`event.group.${practiceGroup(game.group)}`)}{#if labCard} <LabTag testid="gcard-lab" />{/if}</small>
               {#if !unlocked}
                 {#if game.caseNo === 'soon' || game.future}
                   <small>{t('practice.comingSoon')}</small>
@@ -491,7 +492,6 @@
   .gcardwrap { display: flex; flex-direction: column; gap: 4px; }
   .gcardwrap .share { min-height: 36px; font-size: var(--fs-sm); border-radius: 10px; border: 1px dashed var(--border); background: var(--chip); color: var(--text); font-weight: 700; }
   .gcard { position: relative; background: var(--surface-2); color: var(--text); border: 0; border-radius: 14px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; width: 100%; }
-  .fvlab-badge { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: var(--radius-pill, 999px); padding: 0 7px; font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.06em; }
   .gcard.off { background: var(--surface-2); color: var(--text-muted); }
   .gic { font-size: calc(var(--fs) + 16px); }
   .medal { position: absolute; top: 6px; left: 6px; font-style: normal; font-size: var(--fs-sm); line-height: 1; }

@@ -23,7 +23,7 @@
   "connectingStar.cfg.maxHintsHelp": "0 hides the hint button; never more than the theme has (3)",
   "connectingStar.cfg.startDifficulty": "Difficulty picked at start",
   "connectingStar.cfg.steps": "steps",
-  "connectingStar.cfg.title": "Connecting Star (lab)",
+  "connectingStar.cfg.title": "Connecting Star",
   "connectingStar.check": "Check",
   "connectingStar.close": "Close",
   "connectingStar.diff.easy": "Easy",
@@ -60,6 +60,6 @@
   "connectingStar.theme.lab.accept": "Play",
   "connectingStar.theme.lab.cardTitle": "Constellation sticker",
   "connectingStar.theme.lab.win": "There it is! A {name}",
-  "connectingStar.title": "Connecting Star (lab)",
+  "connectingStar.title": "Connecting Star",
   "connectingStar.undo": "Undo line"
 }
