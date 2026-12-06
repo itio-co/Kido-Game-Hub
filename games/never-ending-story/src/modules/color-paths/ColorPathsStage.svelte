@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import {
     GAME_ID, colOf, coveredCells, cellCount, dragTo, endAt, filled, hintFor, joinedColor, joinedCount, pathsResult, press, rowOf, solved,
     type Hint, type Paths, type PathsResult, type Shape,
@@ -264,6 +264,7 @@
         {:else if result.reveal?.kind === 'image'}<img class="cp-value" data-testid="cp-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
         <p class="cp-meta" data-testid="cp-result">{t('colorPaths.resultLine', { stars: result.stars, n: result.joined })}{#if level.fill}{' · '}{result.filled ? t('colorPaths.result.filled') : t('colorPaths.result.notFilled')}{/if}</p>
         <div class="cp-row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('colorPaths.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="cp-ghost" data-testid="cp-retry" onclick={() => afterWin(start)}>{t('colorPaths.retry')}</button>
           <button type="button" class="cp-primary" data-testid="cp-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('colorPaths.next') : t('colorPaths.again')}</button>
         </div>

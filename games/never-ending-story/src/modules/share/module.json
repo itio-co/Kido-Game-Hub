@@ -8,11 +8,14 @@
   "publicEntries": [
     "src/modules/share/index.ts",
     "src/modules/share/contract.ts",
-    "src/modules/share/server.ts"
+    "src/modules/share/server.ts",
+    "src/modules/share/resultShare.ts",
+    "src/modules/share/copy.ts"
   ],
   "dependsOn": {
     "core": ">=0.7.1",
-    "minigame-core": "^1.7.3"
+    "minigame-core": "^1.7.3",
+    "invite": "^1.1.0"
   },
   "gdd": "src/modules/share/GDD.md"
 }

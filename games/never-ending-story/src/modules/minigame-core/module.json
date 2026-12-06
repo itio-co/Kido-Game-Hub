@@ -23,7 +23,9 @@
     "src/modules/minigame-core/dialogKeyboard.ts",
     "src/modules/minigame-core/GameStatusBar.svelte",
     "src/modules/minigame-core/GamePlayHeader.svelte",
-    "src/modules/minigame-core/MinigameSettingsSheet.svelte"
+    "src/modules/minigame-core/MinigameSettingsSheet.svelte",
+    "src/modules/minigame-core/shareHook.ts",
+    "src/modules/minigame-core/ShareAction.svelte"
   ],
   "dependsOn": {
     "core": ">=0.6.12",

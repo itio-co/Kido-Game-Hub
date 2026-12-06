@@ -2,10 +2,15 @@
 import { writable } from 'svelte/store';
 import { apiCall, ensureToken, flushRuns } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
+import { isLabGame } from '../../lib/labGames';
 import { getShareAdapter, parseShareSetting, playHashFor, type ShareSettingV1, type ShareStats } from './contract';
 import { t, getLocale } from '../../lib/i18n';
 import { normalizeAnyCode, normalizeRoomCode } from './codes';
 import type { ShareBoard } from './board';
+import { inviteUrl, peekMyInviteCode } from '../invite';
+import { defaultShareText, labSafePlayHash, lineShareUrl, withInviteParam, appHomeUrl } from './resultShare';
+import { resolveShareCopy } from './copy';
+import type { ResultSharePayload } from '../minigame-core/shareHook';
 
 const FROM_KEY = 'nesg.share.from';
 const REPLAY_KEY = 'nesg.share.replay';
@@ -110,16 +115,73 @@ export async function createShare(sessionId: string, setting: ShareSettingV1, st
   return (await res.json()) as CreatedShare;
 }
 
+function appBase(): string {
+  return document.querySelector('meta[name="nes-app-base"]')?.getAttribute('content') || '/never';
+}
+
+async function invitedUrl(url: string): Promise<string> {
+  return withInviteParam(url, await peekMyInviteCode());
+}
+
+/** Put the sheet up, then try the Web Share API. If the user cancels or it is missing, the sheet stays as the fallback. */
+export async function presentShare(sheet: { url: string; text: string; roomCode: string }): Promise<void> {
+  shareSheet.set(sheet);
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }) : null;
+  if (!nav || typeof nav.share !== 'function') return;
+  try {
+    await nav.share({ title: 'Never Ending Story', text: sheet.text, url: sheet.url });
+    closeShareSheet();
+  } catch (e) {
+    if ((e as DOMException).name === 'AbortError') return;
+  }
+}
+
 export async function openShare(opts: { sessionId: string; setting?: ShareSettingV1 | null; stats?: ShareStats; gameLabel?: string }): Promise<boolean> {
   const s = opts.setting ?? null;
   if (!s) return false;
   const created = await createShare(opts.sessionId, s, opts.stats);
   if (!created.ok) return false;
   const roomCode = created.roomCode || created.code;
-  const url = shareUrlFor(roomCode);
+  const url = await invitedUrl(shareUrlFor(roomCode));
   const text = shareText(opts.stats?.score ?? 0, opts.gameLabel ?? s.module, created.roomCode);
-  // Always open the in-app sheet so the room code and QR are visible.
-  shareSheet.set({ url, text, roomCode });
+  await presentShare({ url, text, roomCode });
+  return true;
+}
+
+/** Standard result share: room + invite when a verified run exists; otherwise the player's invite link. Lab games never deep-link into the lab. */
+export async function openResultShare(payload: ResultSharePayload): Promise<boolean> {
+  const copy = resolveShareCopy(payload);
+  const text = copy.text || defaultShareText({
+    gameLabel: payload.gameLabel,
+    stars: payload.stars,
+    score: payload.score,
+    timeMs: payload.timeMs,
+    difficulty: payload.difficulty,
+    eventTheme: payload.eventTheme,
+    customText: payload.customText,
+  }, t);
+  const lab = payload.isLab === true || isLabGame(payload.module);
+  const setting = payload.setting ? parseShareSetting(payload.setting) : null;
+  let url = '';
+  let roomCode = '';
+  if (!lab && payload.sessionId && setting) {
+    const created = await createShare(payload.sessionId, setting, {
+      score: payload.score ?? 0,
+      timeMs: payload.timeMs ?? 0,
+    });
+    if (created.ok) {
+      roomCode = created.roomCode || created.code;
+      url = shareUrlFor(roomCode);
+    }
+  }
+  if (!url) {
+    const code = await peekMyInviteCode();
+    url = code
+      ? inviteUrl(location.origin, appBase(), code)
+      : appHomeUrl(location.origin, appBase());
+  }
+  url = await invitedUrl(url);
+  await presentShare({ url, text, roomCode });
   return true;
 }
 
@@ -158,7 +220,7 @@ export async function startSharedPlay(code: string, setting: ShareSettingV1): Pr
   queueReplay(setting);
   setFromShareCode(code);
   await reportPlay(code);
-  return playHashFor(setting);
+  return labSafePlayHash(isLabGame(setting.module), playHashFor(setting));
 }
 
 export function shareCodeFromLocation(pathname = location.pathname): string | null {

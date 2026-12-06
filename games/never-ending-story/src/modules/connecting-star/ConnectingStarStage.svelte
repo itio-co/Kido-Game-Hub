@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import {
     BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, wrongLines, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
@@ -192,6 +192,27 @@
     start();
   }
 
+  /** e2e / result shots: show a win screen without playing. Does not record a first clear. */
+  function previewResult(hintCount = 0): void {
+    window.clearTimeout(timer);
+    window.clearTimeout(flashTimer);
+    const id = puzzleId || theme.puzzles[0];
+    const res = starResult(themeId, theme, {
+      puzzle: id,
+      difficulty,
+      hints: hintCount,
+      ms: 40000,
+      check: { status: 'solved', extra: 0 },
+    });
+    result = res;
+    phase = 'reveal';
+  }
+  onMount(() => {
+    const w = window as Window & { __csPreviewResult?: typeof previewResult };
+    w.__csPreviewResult = previewResult;
+    return () => { if (w.__csPreviewResult === previewResult) delete w.__csPreviewResult; };
+  });
+
   onDestroy(() => { window.clearTimeout(timer); window.clearTimeout(flashTimer); });
 </script>
 
@@ -296,6 +317,7 @@
         </div>
         <p class="meta" data-testid="cs-result">{t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}{#if result.extraLines} · {t('connectingStar.msg.extraOk', { n: result.extraLines })}{/if}</p>
         <div class="row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('connectingStar.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="primary" data-testid="cs-again" onclick={() => afterWin(() => (theme.puzzles.length > 1 ? nextPuzzle() : start()))}>{theme.puzzles.length > 1 ? t('connectingStar.next') : t('connectingStar.again')}</button>
           <button type="button" class="ghost" data-testid="cs-close" onclick={() => afterWin(onExit)}>{t('connectingStar.close')}</button>
         </div>

@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import {
     BOARD, CENTER, DIFFICULTIES, GAME_ID, buildLantern, checkPlates, figureDots, hintFor, norm, settle, shadowResult, snapRule, spot, stepTurn,
     type Difficulty, type ShadowResult,
@@ -306,6 +306,7 @@
         </div>
         <p class="meta" data-testid="ls-result">{t('lanternShadow.resultLine', { stars: result.stars, hints: result.hints })}</p>
         <div class="row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('lanternShadow.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="primary" data-testid="ls-again" onclick={() => afterWin(() => (theme.puzzles.length > 1 ? nextPuzzle() : start()))}>{theme.puzzles.length > 1 ? t('lanternShadow.next') : t('lanternShadow.again')}</button>
           <button type="button" class="ghost" data-testid="ls-close" onclick={() => afterWin(onExit)}>{t('lanternShadow.close')}</button>
         </div>

@@ -5,6 +5,7 @@
   import { HOST_KEY, type MinigameHostApi } from './host';
   import FirstClearPage from './FirstClearPage.svelte';
   import { peekFirstClearPage, takeFirstClearPage } from './firstClear';
+  import { getWinShareHandler, shareEveryGameEnabled, shouldAutoShare } from './shareHook';
 
   let {
     result,
@@ -36,10 +37,27 @@
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let replaying = $state(false);
   let sharing = $state(false);
+  const autoShare = $derived(shouldAutoShare(!!onShare, $shareEveryGameEnabled));
+  const canShare = $derived(!!onShare || autoShare);
   async function share(): Promise<void> {
-    if (sharing || !onShare) return;
+    if (sharing || !canShare) return;
     sharing = true;
-    try { await onShare(); } finally { sharing = false; }
+    try {
+      if (onShare) await onShare();
+      else {
+        const handler = getWinShareHandler();
+        if (handler) {
+          await handler({
+            module: result.game,
+            gameLabel: result.gameLabel,
+            stars: result.stars,
+            score: result.score,
+            timeMs: result.timeMs,
+            difficulty: result.difficulty,
+          });
+        }
+      }
+    } finally { sharing = false; }
   }
   function replayNow(): void {
     if (replaying) return;
@@ -177,7 +195,7 @@
     {/if}
 
 
-    {#if onShare}
+    {#if canShare}
       <button type="button" class="share" data-testid="win-share" disabled={sharing} onclick={() => void share()}>{sharing ? t('share.busy') : t('share.cta')}</button>
     {/if}
 

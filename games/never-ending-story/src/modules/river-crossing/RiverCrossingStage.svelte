@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
   import { levelById, riverTheme } from './themes';
 
@@ -262,6 +262,7 @@
         <p class="meta" data-testid="rc-result">{t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}</p>
         <div class="rc-row">
           <button type="button" class="ghost" data-testid="rc-retry" onclick={() => afterWin(start)}>{t('riverCrossing.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('riverCrossing.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="primary" data-testid="rc-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('riverCrossing.next') : t('riverCrossing.again')}</button>
         </div>
         <button type="button" class="ghost" data-testid="rc-close" onclick={() => afterWin(onExit)}>{t('riverCrossing.close')}</button>
