@@ -8,7 +8,7 @@
   import CalendarPanel from './components/CalendarPanel.svelte';
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
-  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
+  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel, isEventSceneBackScreen } from './modules/event-core';
   import { DockLayout, applyPreset, dockLeftOffset, dockRightOffset, dockRuntime, hasPinnedSide, layoutPortraitDock, normalizeDockPrefs, pinnedSideCount, type DockPresetId } from './modules/dock';
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
@@ -511,6 +511,8 @@
     if (showingBoard) return toPractice;
     if (landingCode) return () => dismissLanding(true);
     if (atRootHome) return undefined;
+    // Event scenes render their own bottom-right back; keep the status bar for hub / minigame / menu exit.
+    if (isEventSceneBackScreen(session.screen)) return undefined;
     return onBack;
   });
 

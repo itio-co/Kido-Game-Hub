@@ -27,7 +27,7 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `challenge` | feature | puzzle challenge mode and leaderboards. Stays its own feature and depends on `minigame-core` (see below) |
 | `share` | feature | session share links (`/never/s/<code>`), OG preview, same-Challenge replay, referral tree, session Top 10 board |
 | `invite` | feature | Personal invite link per player (app 0.10.1): waiting list is the global flag `feature:referral-waiting-list` (default ON; God toggle; new players need a code and wait for approval). When OFF, anyone joins and a link only records the referrer. God-made special codes (max uses, expiry, note, auto-approve, revoke); referrer saved on the player (`referred_by_player_id`, `referred_by_invite_code`, `referred_at`) for a future Referrals Program; D1 `invite_*` tables (migration `022_beta_invite.sql`); RBAC `invites:read` / `invites:moderate` / `invites:manage`; legacy `god_meta.invite_mode` and `INVITE_MODE` still read if the new key is unset |
-| `event-core` | event-core | shared event framework: cutscenes, stage map, case notebook, event HUD, D1 progress document |
+| `event-core` | event-core | shared event framework: cutscenes, stage map, case notebook, event HUD, D1 progress document; the in-scene back (zoom out / previous room) is an event control at the bottom right of the scene (`event-core` 1.8.2), not the shared status bar |
 | `event-01` | event | Event 01 content (`case-01`) on top of `event-core` |
 | `item` | feature | item identities (UUID, kind, title, slug, icon, description) plus the icon and detail views |
 | `item-box` | feature | reusable inventory grid of item icon slots; tap an icon to open the detail view |

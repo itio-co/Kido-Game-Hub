@@ -71,7 +71,9 @@ const hint = await page.locator('[data-testid="case-board-hint"]').boundingBox()
 const confirm = await page.locator('[data-testid="case-board-confirm"]').boundingBox();
 const header = await page.locator('[data-testid="game-status-bar"]').boundingBox();
 const badge = await page.locator('.version-badge, [data-testid="version-badge"]').boundingBox().catch(() => null);
-const back = await page.locator('[data-testid="game-status-back"]').boundingBox();
+const statusBack = await page.locator('[data-testid="game-status-back"]').count();
+assert.equal(statusBack, 0, 'case board does not put event back in the status bar');
+const back = await page.locator('[data-testid="event-back"]').boundingBox();
 const bag = await page.locator('[data-testid="bag-btn"]').boundingBox();
 const notebook = await page.locator('[data-testid="case-notebook"]').boundingBox();
 const firstSection = await page.locator('.deduce section').first().boundingBox();

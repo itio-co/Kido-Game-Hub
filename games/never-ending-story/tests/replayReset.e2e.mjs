@@ -54,9 +54,14 @@ for (let i = 0; i < 8; i++) {
   if (await page.locator('.evcard').count()) break;
   const door = page.locator('.spot[aria-label="ประตู"]');
   if (await door.count() && await door.isVisible()) break;
-  const back = page.locator('[data-testid="game-status-back"]');
-  if (await back.count() && await back.isVisible()) {
+  const eventBack = page.locator('[data-testid="event-back"]');
+  const barBack = page.locator('[data-testid="game-status-back"]');
+  const back = (await eventBack.count() && await eventBack.isVisible()) ? eventBack
+    : ((await barBack.count() && await barBack.isVisible()) ? barBack : null);
+  if (back) {
     await back.click();
+    const leave = page.locator('[data-testid="leave-event-confirm"]');
+    if (await leave.count() && await leave.isVisible()) await leave.click();
     await page.waitForTimeout(700);
     continue;
   }

@@ -4,6 +4,7 @@
   "box.useKey": "ใช้กุญแจในกระเป๋า",
   "case.confirmHint": "ตอบ 3 ข้อ แล้วเลือกหลักฐานยืนยัน",
   "event.alreadyHere": "อยู่หน้านี้แล้ว",
+  "event.back": "ย้อนกลับ",
   "event.boxLockedTalk": "กล่องนี้ล็อกอยู่นะ ลองสรุปคดีบนกระดานให้ครบก่อนสิจ๊ะ",
   "event.boxOpenedAlready": "เปิดกล่องนี้แล้ว",
   "event.calRewindTitle": "ปฏิทิน: ย้อนวัน",

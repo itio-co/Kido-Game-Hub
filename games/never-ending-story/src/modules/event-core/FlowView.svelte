@@ -22,6 +22,7 @@
   import { ItemBox } from '../item-box';
   import { dockRuntime } from '../dock';
   import LeaveEventHost from './LeaveEventHost.svelte';
+  import EventBack from './EventBack.svelte';
   import ComicPanel from './ComicPanel.svelte';
   import ImageScene from './ImageScene.svelte';
   import NoteInspect from './NoteInspect.svelte';
@@ -434,6 +435,7 @@
     </div>
   {/if}
 
+  <EventBack {session} />
   <LeaveEventHost {session} />
 </div>
 
