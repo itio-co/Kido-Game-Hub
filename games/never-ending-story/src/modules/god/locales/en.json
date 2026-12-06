@@ -688,6 +688,7 @@
   "god.groups.levelNote.write": "Edit GDPs and change status. Scoped = only matching GDPs (GOD of X)",
   "god.groups.levelNote.admin": "Domain admin (X GOD): everything above, grant read and write in this domain",
   "god.groups.levelNote.adminEvent": "Domain admin (X GOD): also reads the secret parts of event GDPs",
+  "god.groups.levelNote.infra": "GitHub team access to the nes-infra repo only (not a GDP repo, no GDPs)",
   "god.groups.audit": "Group changes",
   "god.groups.auditAction.grant": "granted",
   "god.groups.auditAction.revoke": "removed",

@@ -19,10 +19,9 @@ assert.equal(pr.GDP_REPO, 'itio-co/nes-gdp-game');
 assert.equal(pr.repoOfKind('game'), 'itio-co/nes-gdp-game');
 assert.equal(pr.repoOfKind('event'), 'itio-co/nes-gdp-event');
 assert.equal(pr.repoOfKind('feature'), 'itio-co/nes-gdp-feature');
-assert.equal(pr.repoOfKind('infra'), 'itio-co/nes-infra');
 assert.equal(pr.repoOfId('EVENT-0003'), 'itio-co/nes-gdp-event');
 assert.equal(pr.repoOfId('GDP-0010'), 'itio-co/nes-gdp-event', 'legacy ids resolve through the map');
-assert.equal(pr.repoOfId('INFRA-0001'), 'itio-co/nes-infra');
+assert.equal(pr.repoOfId('INFRA-0001'), null, 'nes-infra is not a GDP repo');
 assert.equal(pr.repoOfId('nope'), null);
 
 // ---- gdpNumber / search url: the number is the PR number
@@ -88,8 +87,8 @@ function fakeCache() {
   return { m, async match(req) { const hit = m.get(req.url); return hit ? hit.clone() : undefined; }, async put(req, res) { m.set(req.url, res); } };
 }
 const pull = (repo, number, state = 'open') => ({ number, title: `PR ${number}`, state, html_url: `https://github.com/${repo}/pull/${number}`, created_at: '2026-12-05T10:00:00Z', head: { ref: `gdp/${number}`, repo: { full_name: repo } } });
-const REPOS = { game: 'itio-co/nes-gdp-game', event: 'itio-co/nes-gdp-event', feature: 'itio-co/nes-gdp-feature', infra: 'itio-co/nes-infra' };
-const PRS = { [REPOS.game]: [pull(REPOS.game, 2), pull(REPOS.game, 1, 'closed')], [REPOS.event]: [pull(REPOS.event, 3)], [REPOS.feature]: [pull(REPOS.feature, 1)], [REPOS.infra]: [] };
+const REPOS = { game: 'itio-co/nes-gdp-game', event: 'itio-co/nes-gdp-event', feature: 'itio-co/nes-gdp-feature' };
+const PRS = { [REPOS.game]: [pull(REPOS.game, 2), pull(REPOS.game, 1, 'closed')], [REPOS.event]: [pull(REPOS.event, 3)], [REPOS.feature]: [pull(REPOS.feature, 1)] };
 const issueComment = { id: 77, user: { login: 'nguansak', type: 'User', html_url: 'https://github.com/nguansak' }, created_at: '2026-12-05T11:00:00Z', updated_at: '2026-12-05T11:00:00Z', body: 'hello', html_url: 'https://github.com/x/y/pull/1#issuecomment-77', author_association: 'OWNER' };
 function mockGithub({ fail = false, privateNeedsToken = true } = {}) {
   const calls = [];
@@ -140,8 +139,9 @@ assert.ok(gh.calls.every((c) => c.url.includes('/repos/itio-co/nes-gdp-event/') 
 gh = mockGithub();
 d = await pr.loadPrDiscussion('FEATURE-0001', { fetch: gh.f, cache: null, token: 'test-only-token' });
 assert.equal(d.pr.url, 'https://github.com/itio-co/nes-gdp-feature/pull/1');
+gh = mockGithub();
 d = await pr.loadPrDiscussion('INFRA-0001', { fetch: gh.f, cache: null, token: 'test-only-token' });
-assert.equal(d.status, 'no-pr', 'nes-infra is empty: no PR');
+assert.ok(d.status !== 'ok' && !gh.calls.some((c) => c.url.includes('nes-infra')), 'INFRA- is not a GDP id: nes-infra is never fetched');
 gh = mockGithub();
 await pr.loadPrDiscussion('GAME-0002', { fetch: gh.f, cache: null });
 assert.equal(gh.calls.length, 3, 'no cache: every call goes to GitHub');

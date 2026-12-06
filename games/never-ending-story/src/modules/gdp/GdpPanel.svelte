@@ -425,7 +425,6 @@
   .chip.off { opacity: 0.6; cursor: default; }
   dd .chip { min-height: 28px; margin: 0 6px 6px 0; }
   .tag.kind-event { border-color: var(--accent); color: var(--accent); }
-  .tag.kind-infra { border-color: var(--danger); color: var(--danger); }
   .tag.kind-feature { border-color: var(--cyan); color: var(--cyan); }
   .legacy { font-size: var(--fs-sm, 0.85em); }
   .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-sm, 0.85em); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }

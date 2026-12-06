@@ -688,6 +688,7 @@
   "god.groups.levelNote.write": "แก้ GDP และเปลี่ยนสถานะ แบบมีขอบเขต = เฉพาะ GDP ที่ตรง (GOD ของ X)",
   "god.groups.levelNote.admin": "แอดมินโดเมน (X GOD): ทำได้ทุกอย่างข้างบน และให้สิทธิ์อ่าน/เขียนในโดเมนนี้",
   "god.groups.levelNote.adminEvent": "แอดมินโดเมน (X GOD): อ่านส่วนลับของ GDP อีเวนต์ได้ด้วย",
+  "god.groups.levelNote.infra": "สิทธิ์ทีม GitHub ของ repo nes-infra เท่านั้น (ไม่ใช่ repo GDP ไม่มี GDP)",
   "god.groups.audit": "การเปลี่ยนแปลงกลุ่ม",
   "god.groups.auditAction.grant": "ให้สิทธิ์",
   "god.groups.auditAction.revoke": "ถอดออก",

@@ -1,4 +1,4 @@
--- 0.10.1 nes-pbac: GDP ids per repo (GAME-/EVENT-/FEATURE-/INFRA-NNNN), kind + legacy_id, PBAC groups, GitHub account links.
+-- 0.10.1 nes-pbac: GDP ids per repo (GAME-/EVENT-/FEATURE-NNNN), kind + legacy_id, PBAC groups, GitHub account links.
 -- Apply to prod D1 at release ONLY (nes-ship path), right before deploying the Worker. Never applied from a feature branch.
 --
 -- IDEMPOTENT: every statement is IF NOT EXISTS / INSERT OR IGNORE / a remap that is the identity on already-new ids, so a second run
@@ -10,7 +10,8 @@
 -- is repaired by the first request; this file is the planned, audited path. Prod ids before: GDP-0001..0016 (legacyIds.json):
 --   GAME-0001..0009 = GDP-0002,0003,0004,0005,0006,0007,0011,0015,0016
 --   EVENT-0001..0003 = GDP-0001,0008,0010      FEATURE-0001..0004 = GDP-0009,0012,0013,0014
--- The number is the pull-request number in the repo of that kind. INFRA rows are never created here (a_god only, loaded at deploy).
+-- The number is the pull-request number in the repo of that kind. itio-co/nes-infra is not a GDP repo: there is no INFRA kind; the
+-- infra:* groups below exist only for a_god GitHub team access to nes-infra (team sync).
 
 -- 0. The frozen old-id -> new-id map (also the lookup behind legacy GDP-NNNN ids).
 CREATE TABLE IF NOT EXISTS gdp_legacy_ids (old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL UNIQUE);
@@ -57,7 +58,7 @@ CREATE TABLE IF NOT EXISTS gdp_proposals_v2 (
 -- re-seeded GDP-NNNN never wins over the migrated row (INSERT OR IGNORE keeps the first).
 INSERT OR IGNORE INTO gdp_proposals_v2 (id, title, status, type, kind, legacy_id, superseded_by, modules_json, gdd_modules_json, source_wish_ids_json, target_version, author, body, created_at, updated_at, created_by, updated_by, seed_rev)
 SELECT n.nid, p.title, p.status, p.type,
-  CASE WHEN n.nid LIKE 'EVENT-%' THEN 'event' WHEN n.nid LIKE 'FEATURE-%' THEN 'feature' WHEN n.nid LIKE 'INFRA-%' THEN 'infra' ELSE 'game' END,
+  CASE WHEN n.nid LIKE 'EVENT-%' THEN 'event' WHEN n.nid LIKE 'FEATURE-%' THEN 'feature' ELSE 'game' END,
   (SELECT old_id FROM gdp_legacy_ids WHERE new_id = n.nid),
   COALESCE((SELECT new_id FROM gdp_legacy_ids WHERE old_id = p.superseded_by), p.superseded_by),
   p.modules_json, p.gdd_modules_json, p.source_wish_ids_json, p.target_version, p.author, p.body, p.created_at, p.updated_at, p.created_by, p.updated_by, p.seed_rev

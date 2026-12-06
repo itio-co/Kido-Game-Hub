@@ -74,7 +74,7 @@ function mockStore() {
     if (path === 'gdp' && r.method() === 'GET') {
       const st = url.searchParams.get('status');
       const counts = Object.fromEntries(['proposed', 'accepted', 'rejected', 'implemented', 'superseded'].map((s) => [s, gdps.filter((g) => g.status === s).length]));
-      return json(route, { ok: true, gdps: gdps.filter((g) => !st || g.status === st).sort((a, b) => b.id.localeCompare(a.id)).map((g) => pub(g, false)), counts, kinds: { game: gdps.length, event: 0, feature: 0, infra: 0 }, access: { game: KIND_ACCESS, event: { ...KIND_ACCESS, read: false, create: false }, feature: { ...KIND_ACCESS, read: false, create: false }, infra: { ...KIND_ACCESS, read: false, create: false } }, total: gdps.length });
+      return json(route, { ok: true, gdps: gdps.filter((g) => !st || g.status === st).sort((a, b) => b.id.localeCompare(a.id)).map((g) => pub(g, false)), counts, kinds: { game: gdps.length, event: 0, feature: 0 }, access: { game: KIND_ACCESS, event: { ...KIND_ACCESS, read: false, create: false }, feature: { ...KIND_ACCESS, read: false, create: false } }, total: gdps.length });
     }
     if (path === 'gdp' && r.method() === 'POST') {
       const id = `GAME-${String(gdps.length + 1).padStart(4, '0')}`;

@@ -186,7 +186,7 @@
             {#each (data.catalog as Row[]).filter((c) => c.domain === d) as c (c.id)}
               <li data-testid="groups-level-{c.id}">
                 <div class="grp-levelhead"><b>{levelName(c.level)}</b><span class="grp-tag">{t('god.groups.team')}: {c.team}</span><span class="grp-tag">{c.permission}</span></div>
-                <p class="grp-note">{t(`god.groups.levelNote.${c.level}${c.id === 'event:admin' ? 'Event' : ''}`)}</p>
+                <p class="grp-note">{d === 'infra' ? t('god.groups.levelNote.infra') : t(`god.groups.levelNote.${c.level}${c.id === 'event:admin' ? 'Event' : ''}`)}</p>
                 <ul class="grp-members">
                   {#each membersOf(c.id) as m (m.playerId + m.scope)}
                     <li data-testid="groups-member" data-state={m.state}>

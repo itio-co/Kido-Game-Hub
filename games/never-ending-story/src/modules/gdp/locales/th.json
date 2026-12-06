@@ -99,7 +99,6 @@
   "gdp.kind.game": "เกม",
   "gdp.kind.event": "อีเวนต์",
   "gdp.kind.feature": "ฟีเจอร์",
-  "gdp.kind.infra": "โครงสร้างพื้นฐาน",
   "gdp.field.kind": "ประเภท",
   "gdp.field.id": "รหัส (ไม่บังคับ)",
   "gdp.idHint": "EVENT-0004 (เลขเดียวกับ PR) เว้นว่าง = เลขถัดไป",

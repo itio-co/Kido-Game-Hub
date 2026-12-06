@@ -1,5 +1,5 @@
 // PBAC groups (nes-pbac): the pure rules in lib/groups.ts and how they combine with policies in lib/policies.ts.
-// Domains game/event/feature/infra, levels read/write/admin, X GOD / GOD of X, GitHub-link gating, infra = a_god only. Run by `npm test`.
+// Domains game/event/feature/infra, levels read/write/admin, X GOD / GOD of X, GitHub-link gating, infra groups = a_god only (team access to nes-infra; not a GDP repo). Run by `npm test`.
 import {
   A_GOD_ONLY_DOMAINS, DOMAINS, GROUP_IDS, LEVELS, canManageGroup, effectiveGroups, godTitles, groupActions, groupOfTeam, groupState, parseScope, scopeCovers, teamSlug, type GroupId, type PrincipalGroup,
 } from '../src/lib/groups.ts';
@@ -50,7 +50,7 @@ test('scope: write only, tag or gdp id of its own domain', () => {
   eq(parseScope('tag:x', 'game:read'), { ok: false, error: 'scope-write-only' }, 'read cannot be scoped');
   eq(parseScope('tag:x', 'game:admin'), { ok: false, error: 'scope-write-only' }, 'admin cannot be scoped');
   eq(parseScope('nope', 'game:write'), { ok: false, error: 'bad-scope' }, 'garbage');
-  eq(parseScope('gdp:INFRA-0001', 'infra:write'), { ok: true, scope: 'gdp:INFRA-0001' }, 'infra gdp id is a valid scope');
+  eq(parseScope('gdp:INFRA-0001', 'infra:write'), { ok: false, error: 'bad-scope' }, 'INFRA- is not a GDP id (nes-infra is not a GDP repo)');
   ok(scopeCovers('', res('game')) && scopeCovers('tag:a', res('game', ['a', 'b'])) && !scopeCovers('tag:c', res('game', ['a'])), 'tag cover');
   ok(scopeCovers('gdp:GAME-0001', res('game')) && !scopeCovers('gdp:GAME-0002', res('game')), 'id cover');
   ok(scopeCovers('tag:zzz', null), 'a null resource is a capability probe');
@@ -90,12 +90,11 @@ test('who may grant: super_god/a_god/password any non-infra; X GOD read+write in
   }
 });
 
-test('plain god: reads game + feature GDPs, never event (no default event:read), no infra', () => {
+test('plain god: reads game + feature GDPs, never event (no default event:read)', () => {
   const god = who('god');
   ok(can(god, 'gdp:read', res('game')) && can(god, 'gdp:comment', res('game')), 'game read+comment');
   ok(can(god, 'gdp:read', res('feature')), 'feature read');
   ok(!can(god, 'gdp:read', res('event')), 'event hidden from a plain god');
-  ok(!can(god, 'gdp:read', res('infra')), 'infra hidden');
   ok(!can(god, 'gdp:edit', res('game')) && !can(god, 'gdp:status', res('game')), 'no write by default');
   ok(can(god, 'gdp:read', null), 'capability probe: a god can read GDPs somewhere');
 });
@@ -133,22 +132,20 @@ test('write/admin without a linked account are read-only (the groups arrive alre
   ok(can(scopedUnlinked, 'gdp:read', res('event', ['river'])) && !can(scopedUnlinked, 'gdp:read', res('event', ['lantern'])), 'a scoped write degrades to a scoped read');
 });
 
-test('INFRA: a_god token only. super_god, password, service, god with any group: denied for every action', () => {
-  const actions = ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'gdp:write', 'release:run'];
+test('nes-infra is not a GDP repo: infra groups open no GDP for anyone, and no seed policy mentions infra', () => {
+  const actions = ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run'];
+  const infraGod = who('god', [g('infra:admin'), g('infra:write'), g('infra:read')]);
+  for (const kind of ['event'] as const) for (const a of actions) ok(!can(infraGod, a, res(kind)), `infra groups give no ${a} on ${kind}`);
+  for (const a of ['gdp:edit', 'gdp:status', 'gdp:moderate', 'release:run']) ok(!can(infraGod, a, res('game')) && !can(infraGod, a, res('feature')), `infra groups give no ${a}`);
   const pw: Principal = { role: 'super_god', via: 'password', playerId: null };
-  const svc = { role: 'never_gdp', via: 'token', playerId: null, serviceName: 'never' } as Principal;
-  const denied = [who('player'), who('god'), who('super_god'), pw, svc, who('god', [g('infra:admin'), g('infra:write'), g('infra:read'), g('event:admin'), g('game:admin')])];
-  for (const p of denied) for (const a of actions) ok(!can(p, a, res('infra')), `${p.role}/${p.via}/${(p.groups ?? []).length} must not ${a} on infra`);
-  for (const a of actions) ok(can(who('a_god'), a, res('infra')), `a_god may ${a} on infra`);
-  ok(!can({ role: 'a_god', via: 'password', playerId: null } as Principal, 'gdp:read', res('infra')), 'a password session is never an a_god');
-  ok(can(who('super_god'), 'gdp:edit', res('game')) && can(pw, 'gdp:edit', res('event')), 'super_god and password keep every non-infra GDP');
+  ok(can(who('super_god'), 'gdp:edit', res('game')) && can(pw, 'gdp:edit', res('event')), 'super_god and password keep every GDP');
   ok(!policies.some((p) => p.id.includes('infra')), 'no seed policy mentions infra');
 });
 
-test('never_gdp keeps game/feature/event access through the gdp:write alias, but not infra and not secrets', () => {
+test('never_gdp keeps game/feature/event access through the gdp:write alias, but not secrets', () => {
   const svc = { role: 'never_gdp', via: 'token', playerId: null, serviceName: 'never' } as Principal;
   for (const a of ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate']) ok(can(svc, a, res('game')) && can(svc, a, res('event')), `${a} via the alias`);
-  ok(!can(svc, 'gdp:secret_read', res('event')) && !can(svc, 'gdp:read', res('infra')), 'no secrets, no infra');
+  ok(!can(svc, 'gdp:secret_read', res('event')), 'no secrets');
 });
 
 if (failed) { console.error(`${failed} groups test(s) failed`); process.exitCode = 1; } else console.log('ok groups');

@@ -74,7 +74,8 @@ for (const [old, next] of Object.entries(legacy)) {
 }
 assert.ok(!s1.gdps.some((g) => g.id.startsWith('GDP-')) && !s1.events.some((e) => e.gdp_id.startsWith('GDP-')) && !s1.comments.some((c) => c.gdp_id.startsWith('GDP-')), 'no old id left anywhere');
 assert.equal(s1.gdps.find((g) => g.id === 'GAME-0002').superseded_by, 'GAME-0003', 'superseded_by follows the remap (GDP-0003 -> GDP-0004)');
-assert.deepEqual(['game', 'event', 'feature', 'infra'].map((k) => s1.gdps.filter((g) => g.kind === k).length), [9, 3, 4, 0]);
+assert.deepEqual(['game', 'event', 'feature'].map((k) => s1.gdps.filter((g) => g.kind === k).length), [9, 3, 4]);
+assert.ok(!s1.gdps.some((g) => g.kind === 'infra'), 'no infra kind (nes-infra is not a GDP repo)');
 assert.equal(a.prepare("SELECT count(*) n FROM sqlite_master WHERE type='index' AND name IN ('gdp_proposals_status','gdp_proposals_kind','gdp_proposals_legacy')").get().n, 3);
 assert.equal(a.prepare("SELECT count(*) n FROM sqlite_master WHERE name='gdp_proposals_v2'").get().n, 0, 'no leftover rebuild table');
 assert.equal(a.prepare('SELECT count(*) n FROM gdp_legacy_ids').get().n, Object.keys(legacy).length);
