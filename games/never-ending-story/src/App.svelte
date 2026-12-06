@@ -13,7 +13,7 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox } from './modules/item-box';
-  import { fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type AchievementRowData, type Wallet } from './modules/gamification';
+  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { LAB_GAMES, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
@@ -93,14 +93,9 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag'>(null);
-  /** Coins from the server wallet (gamification); cached copy until the server answers. */
-  let wallet = $state<Wallet>(readWallet());
-  const coinStacks = $derived(walletStacks(wallet));
-  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers. */
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements'>(null);
+  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
-  const streakCoins = $derived(wallet.balances['streak-coin'] ?? 0);
-  const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -111,7 +106,6 @@
   const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
-    void fetchWallet().then((w) => (wallet = w));
     void fetchAchievements().then((rows) => (achievements = rows));
     void refreshStreak().then((next) => {
       streak = next;
@@ -145,6 +139,8 @@
   const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
   /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
   const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
+  /** Achievement page: behind `feature:achievements-page` (on for God, off for players), judged for the role this page acts as. */
+  const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -232,6 +228,24 @@
 
   function commit(): void {
     writeSave($state.snapshot(save));
+  }
+
+  /** Games whose first clear is an achievement: the minigame menu's cards this player can see (lab games only for God), one per game. */
+  const achGames = $derived.by(() => {
+    const seen = new Set<string>();
+    const out: { game: string; title: string }[] = [];
+    for (const card of session.flow?.practice ?? []) {
+      if (card.future || seen.has(card.game) || !session.cardVisible(card)) continue;
+      seen.add(card.game);
+      out.push({ game: card.game, title: session.gameTitle(card.game) });
+    }
+    return out;
+  });
+  const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements });
+  const achCatalog = $derived(buildCatalog(achInput));
+  function openAchievements(): void {
+    overlay = 'achievements';
+    void fetchAchievements().then((rows) => (achievements = rows));
   }
 
   let viewportW = $state(typeof window === 'undefined' ? 480 : window.innerWidth);
@@ -713,10 +727,8 @@
       if (offer) offerCelebrate(offer);
       const unlocks = unlocksOf(detail);
       if (unlocks.length) {
-        const n = unlocks.reduce((a, u) => a + (u.coins?.amount ?? 0), 0);
         const name = unlocks.map((u) => t(`gam.ach.${u.metricKey}.name`, { n: u.threshold })).join(', ');
-        showToast(n > 0 ? t('gam.toast.coins', { name, n }) : t('gam.toast.achieved', { name }));
-        void fetchWallet().then((w) => (wallet = w));
+        showToast(t('gam.toast.achieved', { name }));
         void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
@@ -724,11 +736,6 @@
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
-    const onWallet = () => { wallet = readWallet(); };
-    window.addEventListener(WALLET_EVENT, onWallet);
-    void fetchWallet().then((w) => {
-      if (!ac.signal.aborted) wallet = w;
-    });
     void refreshStreak().then((next) => {
       if (!ac.signal.aborted) streak = next;
     });
@@ -751,7 +758,6 @@
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
-      window.removeEventListener(WALLET_EVENT, onWallet);
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
     };
@@ -1030,17 +1036,30 @@
         data-testid="room-bag-btn"
         aria-label={t('hud.bag')}
         title={t('hud.bag')}
-        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+        onclick={() => (overlay = 'room-bag')}
       >
         <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
           <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
           <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        {#if coinTotal > 0}
-          <span class="coin-dot" data-testid="room-bag-coins" aria-label={t('gam.bag.coinCount', { n: coinTotal })}>{coinTotal}</span>
-        {/if}
       </button>
+      {#if achievementsOn}
+        <button
+          type="button"
+          class="hud-icon room-achv"
+          data-testid="room-achv-btn"
+          aria-label={t('gam.page.button')}
+          title={t('gam.page.button')}
+          onclick={openAchievements}
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M7.5 6H4.6v1.4A3 3 0 0 0 7.8 10.4M16.5 6h2.9v1.4a3 3 0 0 1-3.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 13.8V17M8.6 20h6.8M9.8 17h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
     {/if}
 
     {#if overlay === 'theme' && session.screen === 'player-room'}
@@ -1063,17 +1082,17 @@
     {:else if overlay === 'room-bag' && session.screen === 'player-room'}
       <ItemBox
         title={t('bag.title')}
-        ownedIds={[...coinStacks.ids, ...session.storage]}
-        counts={coinStacks.counts}
-        countLabel={(n) => t('gam.bag.coinCount', { n })}
+        ownedIds={[...session.storage]}
         emptyText={t('bag.empty')}
         closeLabel={t('bag.close')}
         testid="room-bag-panel"
         onClose={() => (overlay = null)}
       />
+    {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
+      <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
-      <StreakPanel view={streakView} coins={streakCoins} {achievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
+      <StreakPanel view={streakView} {achievements} achievementsSummary={achievementsOn ? achCatalog : null} onOpenAchievements={openAchievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
         calendar={calendar}
@@ -1203,23 +1222,12 @@
     z-index: 5;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
   }
-  .room-bag .coin-dot {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 6px;
-    border-radius: 13px;
-    background: var(--coin);
-    color: var(--coin-ink);
-    border: 2px solid var(--line, var(--border));
-    font-weight: 800;
-    font-size: 14px;
-    line-height: 22px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    box-sizing: border-box;
+  /* Achievement page button (flag feature:achievements-page): directly above the room bag. */
+  .hud-icon.room-achv {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 2 * clamp(44px, 18cqi, 64px) + 24px);
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }

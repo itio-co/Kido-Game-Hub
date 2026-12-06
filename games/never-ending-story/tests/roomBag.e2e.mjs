@@ -1,5 +1,6 @@
-// 0.8.7 gamification: the bag button in the player room (above the streak chip) opens the bag with the Streak Coin
-// stack (×N from GET players/me/wallet) and kept items; an unlock in a streak reply shows a toast. API mocked.
+// The bag button in the player room (above the streak chip) opens the bag with the kept items. 1.3.0 gamification: Streak Coins are no longer
+// shown: a wallet that still holds coins (the server answers 30) adds no dot and no stack, the app does not even ask for the wallet, and an
+// unlock in a streak reply shows a toast without a coin. API mocked.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-088-shots/gam node tests/roomBag.e2e.mjs
 import assert from 'node:assert/strict';
@@ -66,7 +67,7 @@ async function open({ coins = 0, storage = [] } = {}) {
   return { ctx, page, seen };
 }
 
-// 1. Room: bag button sits right above the streak chip, inside the screen; coin dot shows the wallet total.
+// 1. Room: bag button sits right above the streak chip, inside the screen; a stored coin balance of 30 is NOT shown (no dot, no wallet request).
 {
   const { ctx, page, seen } = await open({ coins: 30, storage: ['album-photo'] });
   const bag = await page.locator('[data-testid="room-bag-btn"]').boundingBox();
@@ -77,69 +78,53 @@ async function open({ coins = 0, storage = [] } = {}) {
   assert.ok(Math.abs(bag.x + bag.width - (chip.x + chip.width)) <= 2, 'right edges aligned');
   assert.ok(bag.width >= 44 && bag.height >= 44, 'touch target');
   assert.equal(await page.locator('[data-testid="room-bag-btn"]').getAttribute('aria-label'), 'กระเป๋า');
-  await page.waitForFunction(() => document.querySelector('[data-testid="room-bag-coins"]')?.textContent?.trim() === '30', null, { timeout: 5000 });
-  assert.ok(seen.wallet >= 1, 'wallet fetched');
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator('[data-testid="room-bag-coins"]').count(), 0, 'no coin dot, although the wallet holds 30');
+  assert.equal(seen.wallet, 0, 'the wallet is not requested any more');
   await shot(page, 'after-room-bag-button.png');
 
-  // 2. Bag: one Streak Coin stack ×30.
+  // 2. Bag: only the kept item, no coin stack.
   await page.locator('[data-testid="room-bag-btn"]').click();
   const panel = page.locator('[data-testid="room-bag-panel"]');
   await panel.waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="item-stack"]').count(), 1);
-  assert.equal(await page.locator('[data-testid="item-stack"]').getAttribute('data-item'), 'streak-coin');
-  assert.equal((await page.locator('[data-testid="item-count"]').innerText()).trim(), '×30');
+  assert.equal(await page.locator('[data-testid="item-stack"]').count(), 0, 'no coin stack');
+  assert.ok(!(await panel.innerText()).includes('เหรียญ'), 'no coin text');
   const cols = await page.locator('[data-testid="item-box-grid"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
   assert.ok(cols >= 5 && cols <= 6, `expected 5–6 bag columns at 473px, got ${cols}`);
   const cells = await page.locator('[data-testid="item-box-grid"] > *').count();
   assert.equal(cells, cols * 3, `expected ${cols}×3 slots (3 rows), got ${cells} cells in ${cols} columns`);
-  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), cols * 3 - 2, 'empty placeholders fill the rest of the 3 rows (coin + kept item)');
-  const slot = await page.locator('[data-testid="item-stack"]').boundingBox();
-  assert.ok(slot && slot.width >= 44 && slot.width <= 80, `slot should be about half the old ~126px width, got ${slot && slot.width}`);
+  assert.equal(await page.locator('[data-testid="item-slot-empty"]').count(), cols * 3 - 1, 'empty placeholders fill the rest of the 3 rows (one kept item)');
   await page.waitForTimeout(300);
-  await shot(page, 'after-bag-open-coins.png');
-  await page.locator('[data-testid="item-stack"]').click();
-  const detail = page.locator('[data-testid="item-detail"]');
-  await detail.waitFor({ timeout: 5000 });
-  const coinText = await detail.innerText();
-  assert.ok(coinText.includes('เหรียญ Streak ×30'), 'detail shows the name and stack size');
-  assert.ok(coinText.includes('ได้จากการเก็บ streak ครบ 7 วันติดกัน'), 'detail shows the description');
-  const coinSrc = await detail.locator('img').getAttribute('src');
-  assert.ok(coinSrc && coinSrc.includes('streak-coin'), `detail image should be the coin, got ${coinSrc}`);
-  await shot(page, 'after-bag-coin-detail.png');
-  await page.locator('[data-testid="item-detail-close"]').click();
-  await detail.waitFor({ state: 'hidden', timeout: 5000 });
-  assert.ok(await panel.isVisible(), 'closing detail leaves the bag open');
-  assert.ok(await page.locator('[data-testid="item-box-grid"]').isVisible(), 'grid is back');
+  await shot(page, 'after-bag-open.png');
 
-  // Kept item in the same bag also opens its own detail.
+  // The kept item opens its own detail; Escape and Android back close the detail, not the bag.
+  const detail = page.locator('[data-testid="item-detail"]');
   await page.locator('[data-testid="item-slot-album-photo"]').click();
   await detail.waitFor({ state: 'visible', timeout: 5000 });
   assert.ok((await detail.innerText()).includes('รูปปู่ตอนหนุ่ม'), 'kept item detail');
   await page.keyboard.press('Escape');
   await detail.waitFor({ state: 'hidden', timeout: 5000 });
-
-  // Android back closes the detail, not the bag.
-  await page.locator('[data-testid="item-stack"]').click();
+  await page.locator('[data-testid="item-slot-album-photo"]').click();
   await detail.waitFor({ state: 'visible', timeout: 5000 });
   await page.goBack();
   await detail.waitFor({ state: 'hidden', timeout: 5000 });
   assert.ok(await panel.isVisible(), 'Android back closes detail, not the bag');
-
   await page.locator('[data-testid="item-box-close"]').click();
   assert.equal(await panel.count(), 0);
 
-  // 3. Unlock toast from a streak reply.
+  // 3. Unlock toast from a streak reply names the achievement and no coin (even if an old server still sends one).
   await page.evaluate((view) => {
-    window.dispatchEvent(new CustomEvent('nes-streak', { detail: { counted: true, view, unlocks: [{ achievementId: 'streak-7-row', periodKey: '2026-11-27#1', badge: true, coins: { currency: 'streak-coin', amount: 10 } }] } }));
+    window.dispatchEvent(new CustomEvent('nes-streak', { detail: { counted: true, view, unlocks: [{ achievementId: 'streak-7-row', metricKey: 'streak_in_a_row', threshold: 7, periodKey: '2026-11-27#1', badge: true, coins: { currency: 'streak-coin', amount: 1 } }] } }));
   }, VIEW);
-  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent?.includes('เก็บ streak 7 วันติดกัน สำเร็จ!')), null, { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent?.trim() === 'สตรีค 7 วันติด สำเร็จ!'), null, { timeout: 5000 });
+  assert.ok(![...await page.locator('.toast').allInnerTexts()].some((x) => x.includes('เหรียญ')), 'the toast has no coin');
   const celebrate = page.locator('[data-testid="streak-celebrate-close"]');
   if (await celebrate.count()) await celebrate.click().catch(() => {});
   await shot(page, 'after-unlock-toast.png');
   await ctx.close();
 }
 
-// 4. No coins yet: no dot; empty bag text.
+// 4. No coins at all: no dot; empty bag text.
 {
   const { ctx, page } = await open({ coins: 0 });
   assert.equal(await page.locator('[data-testid="room-bag-coins"]').count(), 0);
@@ -153,4 +138,4 @@ async function open({ coins = 0, storage = [] } = {}) {
 }
 
 await browser.close();
-console.log('room bag e2e passed');
+console.log('room bag e2e passed (no coin dot, no coin stack, toast without a coin)');

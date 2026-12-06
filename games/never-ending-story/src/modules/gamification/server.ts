@@ -264,6 +264,17 @@ export async function evaluate(db: GamDb, pid: string, metricKey: string, p: Pro
   return out;
 }
 
+/**
+ * 1.3.0: streak coins are no longer paid. Rules may still carry a reward (admin table, old rows); `grant` writes no ledger
+ * row while this is false, so a tier still records its achievement and badge. Stored coins, the ledger and the wallet stay
+ * as they were. The switch lives on globalThis so a test (or a future reward) flips it for every bundle of the module: `setCoinsPaid(true)`.
+ */
+const COINS_PAID_SLOT = '__nesCoinsPaid';
+const coinsPaidNow = (): boolean => (globalThis as Record<string, unknown>)[COINS_PAID_SLOT] === true;
+export function setCoinsPaid(on: boolean): void {
+  (globalThis as Record<string, unknown>)[COINS_PAID_SLOT] = on;
+}
+
 async function grant(
   db: GamDb, pid: string, rule: AchievementRule,
   g: { periodKey: string; scopeKey: string; proof: { ids: number[]; start?: string; end?: string }; columns: boolean; now: number },
@@ -288,8 +299,9 @@ async function grant(
        AND NOT EXISTS (SELECT 1 FROM player_badges b WHERE b.player_id=? AND b.badge_id=? AND b.action='grant'
                        AND NOT EXISTS (SELECT 1 FROM player_badges r WHERE r.reverses_id = b.id)) ON CONFLICT DO NOTHING`,
   ).bind(pid, rule.key, now, ...keyArgs, pid, rule.key));
-  const currency = rule.reward ? rewardCurrency(rule.reward.type) : null;
-  if (rule.reward && !currency) console.warn('gamification: unknown reward type', rule.reward.type);
+  const paid = coinsPaidNow();
+  const currency = paid && rule.reward ? rewardCurrency(rule.reward.type) : null;
+  if (paid && rule.reward && !currency) console.warn('gamification: unknown reward type', rule.reward.type);
   const coins = rule.reward && currency ? { currency, amount: rule.reward.amount } : null;
   if (coins) {
     stmts.push(db.prepare(
