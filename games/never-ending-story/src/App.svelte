@@ -15,9 +15,9 @@
   import { ItemBox } from './modules/item-box';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
-  import { LAB_GAMES, loadLab } from './lib/labGames';
+  import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
-  import { GameSettingsSheet, setGodSettingsCtx, listSettingsFor, godCall, settingsErrorCode } from './modules/settings';
+  import { GameSettingsSheet, setGodSettingsCtx, godCall, settingsErrorCode } from './modules/settings';
   import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -233,6 +233,15 @@
     void session.go('practice');
   }
 
+  /** Leave a lab hash route and return to the screen that opened it (practice list or the player's room). */
+  function leaveLab(): void {
+    window.location.hash = '';
+    route = '';
+    const fromPractice = session.context === 'practice' || session.practice || session.screen === 'practice';
+    const dest = fromPractice ? 'practice' : 'player-room';
+    if (session.screen !== dest) void session.go(dest);
+  }
+
   function toRoom(): void {
     window.location.hash = '';
     route = '';
@@ -270,6 +279,8 @@
   function commit(): void {
     writeSave($state.snapshot(save));
   }
+
+  const statusSolid = $derived(!fullscreenGame && ['practice', 'level-map', 'notebook', 'case-board', 'event-select', 'difficulty'].includes(session.screen));
 
   /** Games whose first clear is an achievement: the minigame menu's cards this player can see (lab games only for God), one per game. */
   const achGames = $derived.by(() => {
@@ -548,6 +559,10 @@
   );
   const appBarTitle = $derived.by(() => {
     if (barTitleOverride) return barTitleOverride;
+    if (playingLab && labRouteId) {
+      const key = LAB_TITLE_KEYS[labRouteId];
+      if (key) return t(key);
+    }
     if (playingStirfry) return gameLabel('stirfry');
     if (playingPiano) return gameLabel('piano');
     if (playingTyping) return gameLabel('typing');
@@ -563,6 +578,8 @@
   });
   const appBarBack = $derived.by(() => {
     if (barBackOverride) return barBackOverride;
+    // Lab games are hash routes; session.back() would leave the hash and remount the lab.
+    if (playingLab) return leaveLab;
     if (showingBoard) return toPractice;
     if (landingCode) return () => dismissLanding(true);
     if (atRootHome) return undefined;
@@ -815,7 +832,7 @@
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined} data-status-solid={statusSolid ? '' : undefined}>
   {#if !editing && !browsing}
     <GameStatusBar
       title={appBarTitle}
@@ -908,7 +925,7 @@
   {:else if playingLab}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
-      <div class="applab" data-testid="practice-lab-host" data-overlay-host><LabView onClose={toPractice} /></div>
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={leaveLab} /></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
@@ -958,7 +975,7 @@
         {/if}
       </div>
       {#if session.ready && (session.screen !== 'player-room' || session.overlay === 'trip-summary' || session.overlay === 'storage' || session.overlay === 'bag')}
-        <FlowView {session} godSettings={godSettings.visible ? { show: (id: string) => listSettingsFor(id).length > 0, open: godSettings.open } : null} />
+        <FlowView {session} />
       {/if}
       {#if placingPhoto}
         <div class="placement-layer" data-testid="photo-placement" data-item={GRANDPA_PHOTO_SLUG} aria-label={albumPhotoItem ? itemCopy(albumPhotoItem, getLocale()).title : t('photo.title')}>
@@ -1240,7 +1257,7 @@
 {/if}
 
 <style>
-  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
+  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
   .theme-chip {
     position: absolute;
     left: 12px;

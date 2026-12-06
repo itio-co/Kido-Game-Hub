@@ -4,6 +4,7 @@
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
   import HowToCard from '../minigame-core/HowToCard.svelte';
+  import LabDialog from '../minigame-core/LabDialog.svelte';
   import { howtoCard, resolveRules, type HowToCard as HowToCardModel, type HowToRule } from '../minigame-core/howto.ts';
   import { readSeenRules, rememberSeenRules } from '../minigame-core/howtoStore.ts';
   import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
@@ -217,8 +218,9 @@
   onDestroy(() => window.clearTimeout(timer));
 </script>
 
-<div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
+<div class="rc" data-gameplay="minigame" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
   {#if phase === 'intro' && card && card.kind !== 'skip'}
+    <LabDialog testid="mg-howto-intro">
     <section class="card" data-testid="rc-intro">
       {#if invite.length}
         <div class="bubble">
@@ -246,6 +248,7 @@
         {/if}
       </HowToCard>
     </section>
+    </LabDialog>
   {:else}
     <div class="bar">
       <b class="name">{t('riverCrossing.levelName', { n: levelNo })}</b>
@@ -263,7 +266,7 @@
     <div class="board">
       <section class="bank far" class:here={s.side === 'far' && !moving} aria-label={line('far')} data-testid="rc-far">
         <small>{line('far')}</small>
-        <div class="items">
+        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.far.length / 2))}">
           {#each s.far as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -281,7 +284,7 @@
         </div>
       </div>
       <section class="bank near" class:here={s.side === 'near' && !moving} aria-label={line('near')} data-testid="rc-near">
-        <div class="items">
+        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.near.length / 2))}">
           {#each s.near as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -296,6 +299,7 @@
         <button type="button" class="primary" class:hinted={hint?.kind === 'cross'} data-testid="rc-cross" disabled={moving} onclick={go}>{s.side === 'near' ? t('riverCrossing.cross') : t('riverCrossing.back')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="win" data-testid="rc-reveal">
         <p class="say">{line('win')}</p>
         <p class="stars" data-testid="rc-stars" aria-label={t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}>
@@ -312,13 +316,14 @@
         </div>
         <button type="button" class="ghost" data-testid="rc-close" onclick={() => afterWin(onExit)}>{t('riverCrossing.close')}</button>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
 {#if overlayRules}
-  <div class="mg-howto-overlay" data-testid="mg-howto-overlay">
+  <LabDialog testid="mg-howto-overlay">
     <HowToCard kind="full" rules={overlayRules} showClose onClose={() => (overlayRules = null)} />
-  </div>
+  </LabDialog>
 {/if}
 {#if clearPage}
   <FirstClearPage gameLabel={t('riverCrossing.title')} onContinue={finishClear} />
@@ -337,12 +342,9 @@
     color: var(--river-ink, var(--text));
     overflow: hidden;
   }
-  /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .card { margin: auto 62px auto 2px; padding: 0; background: transparent; border: 0; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow: auto; }
+  .card { margin: 0; padding: 0; background: transparent; border: 0; display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
-  .mg-howto-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 12px 62px 12px 12px; box-sizing: border-box; background: color-mix(in srgb, var(--scrim, var(--text)) 45%, transparent); }
-  .mg-howto-overlay :global(.mg-howto) { width: min(100%, 360px); max-height: 100%; overflow: auto; }
   .rc-howto-btn { width: 40px; padding: 0; font-size: 18px; flex: none; }
   .pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
@@ -363,18 +365,18 @@
   .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
   /* same look as the bank labels; top-left of the band, where the centred boat never reaches */
   .river-name { position: absolute; top: 6px; left: 8px; font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); pointer-events: none; }
-  .items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
-  .item { position: relative; display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
+  .items { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--rc-cols, 3), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-content: center; justify-items: stretch; gap: 4px; overflow: hidden; }
+  .item { position: relative; display: grid; justify-items: center; align-content: center; gap: 0; width: auto; min-width: 0; min-height: 0; height: 100%; max-height: 100%; padding: 2px 1px; border-radius: 10px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; box-sizing: border-box; overflow: hidden; }
   .rc-weight { display: inline-block; min-width: 16px; padding: 0 5px; margin-top: 1px; border-radius: var(--radius-pill, 999px); background: var(--chip, var(--surface-2)); color: var(--chip-ink, var(--text)); border: 1px solid var(--border); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 16px; }
   .item.in .rc-weight { margin-top: 0; }
-  .item span { font-size: 26px; line-height: 1.2; }
-  .item small { font-size: 11px; font-weight: 700; line-height: 1.1; }
+  .item span { font-size: clamp(16px, 4.2vw, 24px); line-height: 1.15; }
+  .item small { font-size: clamp(9px, 2.4vw, 11px); font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .item.in { width: 48px; min-height: 48px; place-items: center; background: var(--river-slot, var(--surface)); }
   /* glow only (no transform), so the hinted thing stays put under the finger */
   .hinted { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--river-boat, var(--accent)); }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--river-boat, var(--accent)); } 50% { box-shadow: 0 0 0 7px var(--river-boat, var(--accent)); } }
   .river { position: relative; background: linear-gradient(180deg, var(--river-water, var(--cyan)), var(--river-water-2, var(--surface-2))); }
-  .boat { position: absolute; left: 50%; top: calc(100% - 72px); transform: translateX(-50%); min-width: 140px; padding: 6px 12px; border-radius: 10px 10px 36px 36px; background: var(--river-boat, var(--accent)); color: var(--river-boat-ink, var(--accent-ink)); transition: top 0.45s ease-in-out; box-sizing: border-box; }
+  .boat { position: absolute; left: 50%; top: calc(100% - 72px); transform: translateX(-50%); min-width: 140px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--river-boat, var(--accent)); color: var(--river-boat-ink, var(--accent-ink)); transition: top 0.45s ease-in-out; box-sizing: border-box; }
   .boat.at-far { top: 8px; }
   .boat.over { outline: 3px solid var(--river-warn, var(--accent)); }
   .boat.wobble { animation: wobble 0.45s ease-in-out; }
@@ -392,5 +394,5 @@
   .value.num { font-size: 48px; color: var(--accent); line-height: 1; }
   img.value { max-width: 90%; max-height: 90px; align-self: center; }
   .meta { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  @media (prefers-reduced-motion: reduce) { .boat { transition: none; } .hinted, .boat.wobble { animation: none; } .mg-howto-overlay { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .boat { transition: none; } .hinted, .boat.wobble { animation: none; } }
 </style>

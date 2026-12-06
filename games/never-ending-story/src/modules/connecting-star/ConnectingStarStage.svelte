@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, publishResult, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { RewardCard } from '../item';
   import {
     BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
@@ -222,6 +222,7 @@
 
 <div class="cs" data-gameplay="minigame" data-testid="cs-stage" data-phase={phase} data-theme={themeId} data-puzzle={board.puzzle} data-difficulty={difficulty}>
   {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
     <section class="card" data-testid="cs-intro">
       {#if invite.length}
         <div class="bubble">
@@ -247,6 +248,7 @@
       <button type="button" class="primary" data-testid="cs-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ghost" onclick={onExit}>{t('connectingStar.later')}</button>
     </section>
+    </LabDialog>
   {:else if phase === 'lie'}
     <button type="button" class="lie" data-testid="cs-lie" onclick={play}>{t('connectingStar.lie')}</button>
   {:else}
@@ -306,6 +308,7 @@
         <button type="button" class="ghost" data-testid="cs-restart" disabled={!stroke.length} onclick={restart}>{t('connectingStar.restart')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="win" data-testid="cs-reveal">
         <p class="say">{line('win', { name: nameOf(result.puzzle) })}</p>
         <p class="stars" data-testid="cs-stars" aria-label={t('connectingStar.resultLine', { stars: result.stars, hints: result.hints })}>
@@ -325,6 +328,7 @@
           <button type="button" class="ghost" data-testid="cs-close" onclick={() => afterWin(onExit)}>{t('connectingStar.close')}</button>
         </div>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -346,7 +350,7 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .card { margin: auto 16px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
   .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

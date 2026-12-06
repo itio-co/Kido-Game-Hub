@@ -55,7 +55,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      const h2 = document.querySelector('[data-overlay-host] header h2');
+      const h2 = document.querySelector('[data-testid="game-status-title"]');
       const f = document.querySelector('[data-testid="god-float"]');
       return { a: box(h2), b: box(f) };
     });
@@ -93,7 +93,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), difficulty (plate count), figure picker
   await page.locator('[data-testid="ls-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="ls-puzzle"]').inputValue(), 'heart', 'lab opens on the heart');
   const howto = await page.locator('[data-testid="ls-howto"]').innerText();
   assert.match(howto, /ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น/);
@@ -144,7 +144,8 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'หัวใจ');
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 2, '1 hint -> 2 stars');
   assert.match(await page.locator('[data-testid="ls-sticker"]').innerText(), /สติกเกอร์เงาหัวใจ/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /heart · won · easy · 2/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="ls-result"]').innerText(), /ได้ 2 ดาว/);
   await noOverflow('reveal');
   await shot('win');
 
@@ -165,7 +166,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="ls-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('.pgrid').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`ok ${name}: lab entry, light, hint, swipe wheel, win, first clear once`);
   await ctx.close();
