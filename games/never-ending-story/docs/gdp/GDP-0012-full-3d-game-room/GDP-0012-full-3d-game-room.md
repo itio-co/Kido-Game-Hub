@@ -2,7 +2,7 @@
 id: GDP-0012
 title: ห้องของฉันแบบ 3D เต็มขั้น
 title_en: Full 3D Game Room
-type: feature
+type: system
 status: proposed
 superseded_by:
 modules: [core]
@@ -11,7 +11,7 @@ source_wish_ids: []
 target_version:
 author: Grok Bot (draft from owner request, 2026-12-05)
 created: 2026-12-05T16:35:00+07:00
-seed_rev: 2
+seed_rev: 3
 uses: []
 used_by: []
 pr_url: https://github.com/itio-co/Kido-Game-Hub/pull/99
