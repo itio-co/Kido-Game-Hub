@@ -1,6 +1,6 @@
 /**
  * "Act as another role": a client-side, view-only preview for GOD. The tiers are the ones NES already has
- * (lib/roles.ts: player < god < super_god); nothing here adds a tier. The choice only changes what THIS page shows
+ * (lib/roles.ts: player < god < super_god < a_god); nothing here adds a tier. The choice only changes what THIS page shows
  * (practice list, LAB cards, lab routes). It is never sent to a server and never raises anything: the Worker reads
  * the real identity from the bearer token / admin cookie every time. Kept in sessionStorage, so a closed tab drops it.
  */
@@ -34,6 +34,8 @@ export function effectiveAccess(
   const union = (actions: readonly string[]) => [...new Set([...actions, ...open])];
   if (!role) return { role: real.role, actions: union(real.actions) };
   if (role === 'player') return { role, actions: [...open] };
+  // An a_god acting as super_god keeps the super_god catalog (everything the real session holds).
+  if (role === 'super_god') return { role, actions: union(real.actions.filter((action) => defaultActionsFor('super_god').includes(action as never))) };
   const defaults = new Set<string>(defaultActionsFor('god'));
   return { role, actions: union(real.actions.filter((action) => defaults.has(action))) };
 }

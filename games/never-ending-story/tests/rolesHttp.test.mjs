@@ -452,4 +452,52 @@ const meRole = async (env, token) => (await (await call(env, '/players/me', { he
   assert.ok(state.prepares <= 3, `warm /me issued ${state.prepares} D1 prepares, expected at most 3`);
 }
 
+// --- a_god (0.10.0): NES_A_GOD_IDS lists full player ids that resolve to a_god; never stored, never grantable.
+{
+  const { db, players } = makeDb();
+  const A = 'agod0000-1111-2222-3333-444455556666';
+  const base = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
+  const env = { ...base, NES_A_GOD_IDS: ` ${A} , agod0000 ,bad id!` };
+  const tA = await register(env, A);
+  const tS = await register(env, 'agod-super-player01');
+  const tG = await register(env, 'agod-god-player0001');
+  await register(env, 'agod-plain-player01');
+  players.get('agod-super-player01').role = 'super_god';
+  players.get('agod-god-player0001').role = 'god';
+  assert.equal(players.get(A).role ?? 'player', 'player', 'a_god is not written to D1');
+  assert.equal(await meRole(env, tA), 'a_god', 'GET /players/me resolves a_god from the env');
+  const me = await (await call(env, '/god/me', { headers: bearer(tA) })).json();
+  assert.equal(me.role, 'a_god');
+  assert.ok(me.actions.includes('rbac:manage') && me.actions.includes('users:set_role'), 'a_god holds every super_god action');
+  // The prefix entry `agod0000` is ignored (full ids only).
+  assert.equal(await meRole(env, await register(env, 'agod0000')), 'player', 'a prefix entry never matches');
+  // Without the env var nothing changes.
+  assert.equal(await meRole(base, tA), 'player', 'missing NES_A_GOD_IDS: no a_god');
+  assert.equal(await meRole({ ...base, NES_A_GOD_IDS: '' }, tA), 'player', 'empty NES_A_GOD_IDS: no a_god');
+  // a_god is the only one who grants / revokes god and super_god once configured.
+  let r = await roleCall(env, bearer(tS), 'agod-plain-player01', { role: 'god' });
+  assert.equal(r.status, 403); assert.equal((await r.json()).error, 'a-god-only');
+  r = await roleCall(env, { cookie: await adminCookie(env) }, 'agod-god-player0001', { role: 'player' });
+  assert.equal(r.status, 403, 'password session (super_god) cannot demote a god while an a_god is set');
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'super_god' });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-plain-player01').role, 'super_god');
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'god', confirmSuperGod: true });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-plain-player01').role, 'god');
+  r = await roleCall(env, bearer(tA), 'agod-god-player0001', { role: 'player' });
+  assert.equal(r.status, 200); assert.equal(players.get('agod-god-player0001').role, 'player');
+  // Nobody can grant a_god, and nobody can change an a_god's role.
+  r = await roleCall(env, bearer(tA), 'agod-plain-player01', { role: 'a_god' });
+  assert.equal(r.status, 400); assert.equal((await r.json()).error, 'bad-role');
+  r = await roleCall(env, bearer(tS), A, { role: 'player' });
+  assert.equal(r.status, 403); assert.equal((await r.json()).error, 'a-god-locked');
+  r = await roleCall(env, bearer(tA), A, { role: 'god' });
+  assert.equal(r.status, 403, 'an a_god cannot change itself');
+  // A hand-edited players.role = 'a_god' is not honoured.
+  players.get('agod-god-player0001').role = 'a_god';
+  assert.equal(await meRole(env, tG), 'player', 'stored a_god reads as player');
+  // Player list and detail show the resolved role.
+  const detail = await (await call(env, `/god/players/${A}`, { headers: bearer(tA) })).json();
+  assert.equal(detail.player.role, 'a_god');
+}
+
 console.log('roles HTTP: default role, GET /players/me, promote/demote, escalation, bootstrap, seed and heal passed');

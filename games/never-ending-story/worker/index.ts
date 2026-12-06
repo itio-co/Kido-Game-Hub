@@ -9,7 +9,7 @@ import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
-import { playerRoleByTokenHash } from '../src/lib/roles';
+import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
@@ -35,6 +35,8 @@ interface Env extends AuthEnv {
   GOOGLE_BOOKS_API_KEY_STORE?: { get(): Promise<string | null | undefined> };
   /** Open Beta gate default: `beta` (waiting list, also when unset) or `public`. The God admin setting in D1 wins. */
   INVITE_MODE?: string;
+  /** Plain-text var (not a secret): comma-separated full player ids that resolve to role a_god (src/lib/roles.ts). Empty / unset = none. */
+  NES_A_GOD_IDS?: string;
 }
 
 const GAMES = ['cross', 'jig', 'slide'];
@@ -382,10 +384,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ ok: true, playerId, token });
   }
 
-  // The caller's own role, so the client can show God mode to god / super_god players. Read from D1, never from the client.
+  // The caller's own role, so the client can show God mode to god / super_god / a_god players. Read from D1 (+ NES_A_GOD_IDS), never from the client.
   if (path === '/players/me' && req.method === 'GET') {
     const t = bearer(req);
-    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t)) : null;
+    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
     if (!me) return err(401, 'unauthorized');
     const res = json({ ok: true, playerId: me.playerId, role: me.role });
     res.headers.set('x-nes-player-id', me.playerId);

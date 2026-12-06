@@ -78,12 +78,14 @@ const BUILTIN_ROLES: { id: string; name: string }[] = [
   { id: 'player', name: 'Player' },
   { id: 'god', name: 'God' },
   { id: 'super_god', name: 'Super God' },
+  // 0.10.0: catalog row only, so the policy table shows it. Nobody is assigned a_god in D1; the Worker reads NES_A_GOD_IDS.
+  { id: 'a_god', name: 'A God' },
   { id: 'wish_grant', name: 'Wish grant' },
   { id: 'never_gdp', name: 'NEVER GDP' },
 ];
 
 /** Player-rank ids must not be assigned to a service account (and vice versa). */
-export const PLAYER_RANK_ROLES = ['player', 'god', 'super_god'] as const;
+export const PLAYER_RANK_ROLES = ['player', 'god', 'super_god', 'a_god'] as const;
 export const SERVICE_SEED_ROLES = ['wish_grant', 'never_gdp'] as const;
 
 export type PolicyRole = { id: string; name: string; builtin: boolean };

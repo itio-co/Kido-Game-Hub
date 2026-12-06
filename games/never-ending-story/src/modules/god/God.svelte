@@ -146,7 +146,7 @@
     const a = relAge(typeof ms === 'string' ? Date.parse(ms) : ms, nowMs);
     return a ? t(`god.rel.${a.unit}`, { n: a.n }) : null;
   }
-  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
+  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' || r === 'a_god' ? r : 'player'}`);
 
   // Win reports (0.7.0) also name unranked games (typing, typist, piano...): fall back to the game's own title.
   const gameName = (g: string) => {
@@ -173,7 +173,7 @@
   }
 
   function readSession(data: Record<string, unknown>): Session {
-    const role = data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
+    const role = data.role === 'a_god' || data.role === 'super_god' || data.role === 'god' ? data.role : 'player';
     const actions = Array.isArray(data.actions) ? data.actions.filter((a): a is string => typeof a === 'string') : [];
     return {
       role,

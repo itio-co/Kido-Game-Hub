@@ -60,6 +60,11 @@
   // so nes-deploy.sh does not wipe it. The dashboard snippet used
   // "issue_detection"; Wrangler and the Workers script-upload API use
   // "issues" (https://developers.cloudflare.com/workers/observability/issues/).
+  // 0.10.0 a_god: plain-text var (not a secret), comma-separated FULL player ids that resolve to role a_god (src/lib/roles.ts).
+  // Never stored in D1; no UI or API can change it. The direct Static Assets deploy must send it as a plain_text binding.
+  "vars": {
+    "NES_A_GOD_IDS": "1eebd11c-69af-414b-bec0-af5f3257d79d"
+  },
   "observability": {
     "enabled": true,
     "logs": {

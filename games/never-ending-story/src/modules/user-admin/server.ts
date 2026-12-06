@@ -1,4 +1,4 @@
-import { atLeast, checkRoleChange, normalizeRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
+import { atLeast, checkRoleChange, normalizeStoredRole, parseAGodIds, resolveRole, superGodExists, withRoleColumns, type Principal, type Role, type RoleChangeError } from '../../lib/roles';
 import { godLineOverview, godLinePlayer, type LineDb } from '../../lib/lineLink';
 import { adminMerge, listDuplicates, previewMerge } from '../../lib/playerMerge';
 import { ACTION_GROUPS, POLICY_ACTIONS, actionsFor as actionsFromPolicies, effectiveMatrix } from '../../lib/policies';
@@ -36,7 +36,7 @@ interface UserDb {
   prepare(query: string): Stmt;
   batch(statements: Stmt[]): Promise<{ meta: { changes?: number } }[]>;
 }
-export interface UserAdminEnv { DB: UserDb }
+export interface UserAdminEnv { DB: UserDb; NES_A_GOD_IDS?: string }
 
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const json = (data: unknown, status = 200) =>
@@ -95,7 +95,8 @@ async function playerList(env: UserAdminEnv, url: URL): Promise<Response> {
        EXISTS(SELECT 1 FROM player_home h WHERE h.playerId=p.playerId) AS hasHome
      FROM players p WHERE ${where} ORDER BY ${playerOrderSql(sort)} LIMIT ? OFFSET ?`,
   ).bind(q, like, like, ...extra, pageSize, offset).all());
-  return json({ ok: true, players: results.map((p) => ({ ...p, role: normalizeRole(p.role) })), total, page, pageSize, filter, sort });
+  const aGods = parseAGodIds(env.NES_A_GOD_IDS);
+  return json({ ok: true, players: results.map((p) => ({ ...p, role: resolveRole(p.role, String(p.playerId), aGods) })), total, page, pageSize, filter, sort });
 }
 
 const ROLE_STATUS: Record<RoleChangeError, number> = {
@@ -106,6 +107,8 @@ const ROLE_STATUS: Record<RoleChangeError, number> = {
   'not-registered': 409,
   'confirm-required': 409,
   'last-super-god': 409,
+  'a-god-only': 403,
+  'a-god-locked': 403,
 };
 
 async function superGodCount(env: UserAdminEnv): Promise<number> {
@@ -120,16 +123,18 @@ async function setRole(req: Request, env: UserAdminEnv, who: Principal, id: stri
   }
   const row = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT role, (token_hash IS NOT NULL) AS registered FROM players WHERE playerId=?').bind(id).first<{ role: unknown; registered: number }>());
   if (!row) return fail(404, 'not-found');
-  const current = normalizeRole(row.role);
+  const current = normalizeStoredRole(row.role);
+  const aGods = parseAGodIds(env.NES_A_GOD_IDS);
   const exists = await superGodExists(env.DB);
   const count = await superGodCount(env);
   const verdict = checkRoleChange({
     actor: who,
-    target: { playerId: id, role: current, registered: !!row.registered },
+    target: { playerId: id, role: resolveRole(row.role, id, aGods), registered: !!row.registered },
     next: body.role,
     confirmSuperGod: body.confirmSuperGod === true,
     superGodExists: exists,
     superGodCount: count,
+    aGodConfigured: aGods.size > 0,
   });
   if (!verdict.ok) return fail(ROLE_STATUS[verdict.error], verdict.error);
   if (!verdict.changed) return json({ ok: true, playerId: id, role: current, changed: false });
@@ -168,7 +173,7 @@ function summarizeState(doc: unknown): Record<string, unknown> | null {
 async function playerDetail(env: UserAdminEnv, id: string): Promise<Response> {
   const found = await withRoleColumns(env.DB, () => env.DB.prepare('SELECT playerId, nickname, created_at, last_seen, (token_hash IS NOT NULL) AS registered, role, role_updated_at, role_updated_by FROM players WHERE playerId=?').bind(id).first());
   if (!found) return fail(404, 'not-found');
-  const player = { ...found, role: normalizeRole(found.role) };
+  const player = { ...found, role: resolveRole(found.role, id, parseAGodIds(env.NES_A_GOD_IDS)) };
   const runs = await withTags((tags) => env.DB.prepare(`SELECT sessionId, game, difficulty, score, timeMs, verified, integrity_ok, version, ts${tags} FROM runs WHERE playerId=? ORDER BY ts DESC LIMIT 100`).bind(id).all());
   const wins = await optionalRows(() => env.DB.prepare(
     `SELECT id, game, difficulty, score, created_at ts, device_type, platform, display_mode, user_agent, autocomplete_used, assisted_inputs

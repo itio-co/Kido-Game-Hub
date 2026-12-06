@@ -103,7 +103,7 @@ export const NEVER_GDP_SEED_ACTIONS: PolicyAction[] = ['gdp:read', 'gdp:comment'
 
 /** What a role has by default, as the page can know it without asking the server: seeded policies plus BUILTIN_ACTIONS. */
 export function defaultActionsFor(role: string | null | undefined): PolicyAction[] {
-  if (role === 'super_god') return [...POLICY_ACTIONS];
+  if (role === 'super_god' || role === 'a_god') return [...POLICY_ACTIONS];
   const out = new Set<PolicyAction>(BUILTIN_ACTIONS.player);
   if (role === 'god') for (const a of [...GOD_SEED_ACTIONS, ...GOD_GDP_SEED_ACTIONS, ...GOD_INVITES_SEED_ACTIONS, ...BUILTIN_ACTIONS.god]) out.add(a);
   return POLICY_ACTIONS.filter((a) => out.has(a));
@@ -147,7 +147,7 @@ const OP_SET = new Set<string>(OPS);
 
 export function isSuperGodPrincipal(principal: Principal): boolean {
   if (principal.serviceName) return false;
-  return principal.role === 'super_god' || principal.via === 'password';
+  return principal.role === 'super_god' || principal.role === 'a_god' || principal.via === 'password';
 }
 
 /** Player id, or `service:<name>` for a system account. */
@@ -340,7 +340,7 @@ export function effectiveMatrix(policies: readonly Policy[], roles: readonly str
     const row: Record<string, 'allow' | 'deny' | 'none'> = {};
     const principal = { role, via: 'token' as const, playerId: null };
     for (const action of POLICY_ACTIONS) {
-      if (role === 'super_god') { row[action] = 'allow'; continue; }
+      if (role === 'super_god' || role === 'a_god') { row[action] = 'allow'; continue; }
       row[action] = can(principal, action, null, policies, nowMs) ? 'allow' : 'none';
     }
     out[role] = row;

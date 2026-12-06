@@ -1,5 +1,5 @@
 import { normalizeAppBase } from '../../lib/deployment';
-import { atLeast, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role } from '../../lib/roles';
+import { atLeast, parseAGodIds, playerRoleByTokenHash, planSeedSuperGod, superGodExists, withRoleColumns, SEED_META_KEY, SEED_SUPER_GOD_PREFIX, type Principal, type Role } from '../../lib/roles';
 import { actionsFor, canFor, ensurePolicyTables } from '../../lib/policyStore';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
@@ -51,6 +51,8 @@ export interface GodEnv {
   /** Secrets Store binding; different name from the secret_text. */
   GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
+  /** Comma-separated full player ids that act as a_god (plain-text var, never stored in D1). */
+  NES_A_GOD_IDS?: string;
 }
 
 const cookieName = (env: GodEnv) => env.APP_BASE && env.APP_BASE !== '/never' ? `nes_god_${normalizeAppBase(env.APP_BASE).slice(1).replaceAll('/', '_')}` : 'nes_god';
@@ -113,7 +115,7 @@ async function principalFromBearer(req: Request, env: GodEnv): Promise<Principal
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
   // System-account tokens are never players; they are handled by serviceApi before this gate.
   if (m && !isServiceToken(m[1])) {
-    const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])));
+    const found = await playerRoleByTokenHash(env.DB, hex(await digest(m[1])), parseAGodIds(env.NES_A_GOD_IDS));
     if (found) return { role: found.role, via: 'token', playerId: found.playerId };
   }
   return null;

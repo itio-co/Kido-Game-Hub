@@ -79,14 +79,15 @@
     } catch (e) { loadError = errText(e); }
   }
 
-  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' ? r : 'player'}`);
+  const roleName = (r: unknown) => t(`god.role.${r === 'god' || r === 'super_god' || r === 'a_god' ? r : 'player'}`);
   const saRoleName = (r: unknown) => {
     const k = `god.role.${r}`;
     const v = t(k);
     return v === k ? String(r || '–') : v;
   };
   const roleMoves = (r: unknown): { to: RoleName; label: string }[] =>
-    r === 'super_god' ? [{ to: 'god', label: t('god.role.demoteGod') }]
+    r === 'a_god' ? []
+    : r === 'super_god' ? [{ to: 'god', label: t('god.role.demoteGod') }]
     : r === 'god' ? [{ to: 'player', label: t('god.role.demotePlayer') }, { to: 'super_god', label: t('god.role.makeSuper') }]
     : [{ to: 'god', label: t('god.role.promoteGod') }];
   const askRole = (p: Row, to: RoleName) => { roleAsk = { id: String(p.playerId), nick: String(p.nickname || t('god.noName')), from: (p.role ?? 'player') as RoleName, to }; };
@@ -250,6 +251,7 @@
           <h2>{t('god.role.manage')}</h2>
           <p class="note">{t('god.role.help')}</p>
           {#if detail.player.role_updated_at}<p class="note">{t('god.role.updated', { at: fmtDate(detail.player.role_updated_at) })} · {t('god.role.updatedBy', { by: detail.player.role_updated_by === 'password' ? t('god.role.byPassword') : short(detail.player.role_updated_by) })}</p>{/if}
+          {#if detail.player.role === 'a_god'}<p class="note" data-testid="role-a-god-note">{t('god.role.aGodNote')}</p>{/if}
           {#if canManageRoles}
           <div class="role-row">
             {#each roleMoves(detail.player.role) as mv (mv.to)}

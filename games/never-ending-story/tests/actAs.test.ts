@@ -16,6 +16,7 @@ const mem = () => {
 
 test('options are only the roles below the real one, from the roles that already exist', () => {
   ok(JSON.stringify(actAsOptions('super_god')) === '["player","god"]', 'super_god acts as player or god');
+  ok(JSON.stringify(actAsOptions('a_god')) === '["player","god","super_god"]', 'a_god acts as player, god or super_god');
   ok(JSON.stringify(actAsOptions('god')) === '["player"]', 'god acts as player');
   ok(actAsOptions('player').length === 0 && actAsOptions(null).length === 0 && actAsOptions('wish_grant').length === 0, 'player, none and unknown roles have no options');
 });
