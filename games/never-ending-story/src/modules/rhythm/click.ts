@@ -48,3 +48,51 @@ export function disposeClick(): void {
   master = null;
   if (c) void c.close().catch(() => undefined);
 }
+
+/** One synth blip: pitch glide, short envelope. `delaySec` is seconds from now. Used by hosts for cue sounds. */
+export function playBlip(freq: number, durSec: number, opts: { type?: OscillatorType; peak?: number; endFreq?: number; delaySec?: number } = {}): void {
+  const c = ensure();
+  if (!c || !master) return;
+  const at = c.currentTime + Math.max(0, opts.delaySec ?? 0);
+  const osc = c.createOscillator();
+  osc.type = opts.type ?? 'triangle';
+  osc.frequency.setValueAtTime(freq, at);
+  if (opts.endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.endFreq), at + durSec);
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(opts.peak ?? 0.2, at + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + durSec);
+  osc.connect(gain);
+  gain.connect(master);
+  osc.start(at);
+  osc.stop(at + durSec + 0.02);
+  osc.onended = () => {
+    try { gain.disconnect(); } catch { /* already gone */ }
+  };
+}
+
+/** Short high-passed noise burst (a sizzle / pop body). */
+export function playNoise(durSec: number, opts: { peak?: number; highpass?: number; delaySec?: number } = {}): void {
+  const c = ensure();
+  if (!c || !master) return;
+  const at = c.currentTime + Math.max(0, opts.delaySec ?? 0);
+  const len = Math.max(1, Math.floor(c.sampleRate * durSec));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = opts.highpass ?? 3000;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(opts.peak ?? 0.12, at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + durSec);
+  src.connect(hp);
+  hp.connect(gain);
+  gain.connect(master);
+  src.start(at);
+  src.onended = () => {
+    try { gain.disconnect(); } catch { /* already gone */ }
+  };
+}

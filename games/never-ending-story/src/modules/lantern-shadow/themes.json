@@ -1,0 +1,15 @@
+{
+  "lab": {
+    "copy": "lanternShadow.theme.lab",
+    "puzzles": ["heart", "d7", "star", "d1", "d4", "moon", "d2", "d3", "d5", "tree", "d6", "d9", "fish", "d8", "d0"],
+    "rules": {
+      "easy": { "plates": 2, "snapDeg": 20, "decoy": false, "hints": ["ghost", "blink", "lock"] },
+      "normal": { "plates": 3, "snapDeg": 12, "decoy": false, "hints": ["blink", "lock", "ghost"] },
+      "hard": { "plates": 4, "snapDeg": 7, "decoy": true, "hints": ["blink", "lock", "ghost"] }
+    },
+    "maxHints": 3,
+    "seed": 20005,
+    "lit": "tap",
+    "reveal": null
+  }
+}

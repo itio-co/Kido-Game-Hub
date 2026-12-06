@@ -8,6 +8,7 @@ import { DEFAULT_CALENDAR, normalizeRoomDecor } from './calendarDecor';
 import { DEFAULT_THEME, parseTheme } from './themeIds';
 import { defaultDockPrefs, normalizeDockPrefs } from '../modules/dock/presets';
 import { emptyBooks, parseBooks } from '../modules/books/store.ts';
+import { cleanAchievements } from '../modules/gamification/firstClear.ts';
 
 export const SAVE_KEY = 'nesg.player.v1';
 
@@ -48,6 +49,7 @@ export function defaultFlow(): FlowProgress {
     reward: false,
     difficulty: 'medium',
     played: [],
+    achievements: [],
     seen: [],
     levels: { cross: [], jig: [], slide: [] },
     poster: false,
@@ -137,6 +139,7 @@ export function readSave(): SaveV1 {
         reward: flow.reward === true,
         difficulty,
         played: Array.isArray(flow.played) ? flow.played.filter((id) => typeof id === 'string') : [],
+        achievements: cleanAchievements(flow.achievements),
         seen: Array.isArray(flow.seen) ? flow.seen.filter((id) => typeof id === 'string') : [],
         levels: {
           cross: stars(levels.cross),
