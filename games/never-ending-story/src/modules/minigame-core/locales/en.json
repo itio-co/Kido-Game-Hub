@@ -35,5 +35,14 @@
   "ruleset.unsupported": "This link uses rules {ruleset}, which this version of the game cannot play.",
   "minigame.bar.back": "Exit",
   "minigame.bar.settings": "Settings",
-  "minigame.bar.metro": "Metronome"
+  "minigame.bar.metro": "Metronome",
+  "minigame.howto.title": "How to play",
+  "minigame.howto.newTitle": "New rules",
+  "minigame.howto.start": "Play",
+  "minigame.howto.gotIt": "Got it",
+  "minigame.howto.close": "Close",
+  "minigame.howto.help": "How to play",
+  "minigame.howto.later": "Later",
+  "minigame.bar.howto": "How to play",
+  "minigame.howto.changed": "Changed from the previous level"
 }

@@ -25,6 +25,7 @@ export { default as WinResultDialog } from './WinResultDialog.svelte';
 export { default as MinigameHost } from './MinigameHost.svelte';
 export { default as GameStatusBar } from './GameStatusBar.svelte';
 export { default as GamePlayHeader } from './GamePlayHeader.svelte';
+export { default as HowToCard } from './HowToCard.svelte';
 export { default as MinigameSettingsSheet } from './MinigameSettingsSheet.svelte';
 export { default as CompatibilityGate } from './CompatibilityGate.svelte';
 export { HOST_KEY, COMPAT_KEY, STATUS_BAR_KEY, MINIGAME_SETTINGS_KEY, type MinigameHostApi, type CompatStatus, type StatusBarApi, type PlayMeta, type MetroControl, type MinigameSettingsApi } from './host';
@@ -64,3 +65,9 @@ export {
   type ResultSharePayload,
   type WinShareHandler,
 } from './shareHook';
+export {
+  howtoCard, newRuleIds, rememberRuleIds, resolveRules, uniqueRuleIds,
+  registerHowTo, howToSpec, rulesForLevel, cardForLevel, fullRulesForLevel, ruleLine,
+  type HowToText, type HowToRule, type HowToSpec, type HowToCardKind, type HowToCard as HowToCardModel,
+} from './howto';
+export { readSeenRules, rememberSeenRules } from './howtoStore';
