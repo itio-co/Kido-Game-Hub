@@ -13,9 +13,9 @@ import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
  * action like any other (God admin can grant or deny it), and a God has it by default (BUILTIN_ACTIONS.god). To open it
  * to every player move it to BUILTIN_ACTIONS.player; to retire it delete the line and its checks. Add `god.action.feature:<name>`
  * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
- * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. See src/modules/policy/GDD.md.
+ * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; players never have them. `feature:block-inapp-browser` (nes-line-ios-swipe-dismiss): the game does not run in LINE/Facebook/... in-app browsers (LINE is redirected to the default browser, others see an open-in-browser screen); God first, then move it to BUILTIN_ACTIONS.player. See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin'] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin', 'feature:block-inapp-browser'] as const;
 
 /**
  * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants

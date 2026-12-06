@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.1.0 (มากับเกม 0.10.1) |
+| เวอร์ชัน | 1.1.1 (flag `feature:block-inapp-browser`; 1.1.0 มากับเกม 0.10.1) |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player < god < super_god < a_god), `nes-pbac` (ทำใน release ถัดไป) |
 
 ## 1. จุดประสงค์
@@ -38,7 +38,7 @@
 4. เมื่อเปิดถาวรแล้ว ลบ flag และเงื่อนไขทิ้ง
 5. ถ้า flag ต้องกัน API ด้วย ให้เช็กที่ Worker ผ่าน `canFor(...)` ด้วย ห้ามเชื่อแค่ `can()` ฝั่งหน้าจอ
 
-ตอนนี้มี flag 3 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`)
+ตอนนี้มี flag 4 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`, ดู `docs/gdd/core.md` §9.8: ไม่ให้เล่นในเบราว์เซอร์ในแอป), `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`)
 
 นอกจากนั้นมี **flag แบบทั้งระบบ** ใน `GLOBAL_FEATURE_FLAGS` (`lib/policies.ts`) เก็บใน `god_meta` ที่คีย์ชื่อ flag ค่าเริ่มต้นเปิด (ไม่ผ่อนเกตตอน deploy) super_god / a_god เป็นคนสลับ รายการแรกคือ `feature:referral-waiting-list` (โมดูล `invite` 1.0.1): เปิด = ผู้เล่นใหม่ต้องมีรหัสและรออนุมัติ ปิด = เข้าเล่นได้ทันทีแต่ยังจดคนชวน ค่าเดิม `god_meta.invite_mode` และ Worker var `INVITE_MODE` ยังถูกอ่านถ้ายังไม่มีแถวใหม่
 
@@ -58,5 +58,6 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
+| 1.1.1 | 0.10.1 | flag `feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`): เกมไม่เริ่มในเบราว์เซอร์ในแอป LINE/Facebook ฯลฯ God ได้โดยปริยาย ผู้เล่นยังไม่ได้ (ย้ายไป `BUILTIN_ACTIONS.player` เมื่อพร้อมเปิดให้ทุกคน) ดู `docs/gdd/core.md` §9.8 |
 | 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กลุ่ม infra เฉพาะ a_god (สิทธิ์ทีม GitHub ของ nes-infra ไม่ใช่ GDP) (`nes-pbac`) · `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด · action `rules:configure` และ `minigame:configure` (super_god ขึ้นไป) flag `feature:rules-admin` |
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |
