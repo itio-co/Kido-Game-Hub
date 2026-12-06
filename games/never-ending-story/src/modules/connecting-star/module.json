@@ -9,12 +9,14 @@
     "src/modules/connecting-star/index.ts",
     "src/modules/connecting-star/lab.ts",
     "src/modules/connecting-star/ruleSets.ts",
-    "src/modules/connecting-star/settings.ts"
+    "src/modules/connecting-star/settings.ts",
+    "src/modules/connecting-star/rewards.ts"
   ],
   "dependsOn": {
     "minigame-core": "^1.12.1",
     "star-rules": "^0.1.0",
-    "settings": "^0.1.0"
+    "settings": "^0.1.0",
+    "item": "^1.2.0"
   },
   "tags": {
     "isLab": true,

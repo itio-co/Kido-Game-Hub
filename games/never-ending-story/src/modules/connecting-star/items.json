@@ -1,0 +1,173 @@
+[
+  {
+    "id": "2e6c5a74-390d-4942-88ff-717410b608ca",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวแมว",
+    "titleEn": "Cat constellation sticker",
+    "slug": "cs-cat",
+    "description": "ได้จากการโยงกลุ่มดาวแมวในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Cat constellation in Connecting Star."
+  },
+  {
+    "id": "7d557c55-2ae9-41cc-a7fd-a3561a344efb",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวนก",
+    "titleEn": "Bird constellation sticker",
+    "slug": "cs-bird",
+    "description": "ได้จากการโยงกลุ่มดาวนกในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Bird constellation in Connecting Star."
+  },
+  {
+    "id": "aec53955-94a0-4ea3-bf6c-cbdf33d2dc74",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวปลา",
+    "titleEn": "Fish constellation sticker",
+    "slug": "cs-fish",
+    "description": "ได้จากการโยงกลุ่มดาวปลาในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Fish constellation in Connecting Star."
+  },
+  {
+    "id": "3ff557f8-b664-42b6-b921-e47ae8338b6c",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวบ้าน",
+    "titleEn": "House constellation sticker",
+    "slug": "cs-house",
+    "description": "ได้จากการโยงกลุ่มดาวบ้านในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the House constellation in Connecting Star."
+  },
+  {
+    "id": "979a7c8e-da35-4b80-b9e4-b3ca4e8d05d3",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวกาน้ำชา",
+    "titleEn": "Teapot constellation sticker",
+    "slug": "cs-teapot",
+    "description": "ได้จากการโยงกลุ่มดาวกาน้ำชาในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Teapot constellation in Connecting Star."
+  },
+  {
+    "id": "bfc2a4b4-9273-405e-970d-ada8f851f193",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวเรือ",
+    "titleEn": "Boat constellation sticker",
+    "slug": "cs-boat",
+    "description": "ได้จากการโยงกลุ่มดาวเรือในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Boat constellation in Connecting Star."
+  },
+  {
+    "id": "1b647fde-cf9f-498f-9021-33bd665d8fcc",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวกระบวย (หมีใหญ่แบบง่าย)",
+    "titleEn": "Ladle (a simple Big Dipper) constellation sticker",
+    "slug": "cs-ladle",
+    "description": "ได้จากการโยงกลุ่มดาวกระบวย (หมีใหญ่แบบง่าย)ในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Ladle (a simple Big Dipper) constellation in Connecting Star."
+  },
+  {
+    "id": "9338f703-609a-4aad-8cc9-fe8669986087",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีเมษ",
+    "titleEn": "Aries constellation sticker",
+    "slug": "cs-aries",
+    "description": "ได้จากการโยงกลุ่มดาวราศีเมษในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Aries constellation in Connecting Star."
+  },
+  {
+    "id": "d8fe3bdc-5091-4672-b496-2ad3da5fa18c",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีพฤษภ",
+    "titleEn": "Taurus constellation sticker",
+    "slug": "cs-taurus",
+    "description": "ได้จากการโยงกลุ่มดาวราศีพฤษภในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Taurus constellation in Connecting Star."
+  },
+  {
+    "id": "915fc6fc-4274-456b-9996-ded1a018249e",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีเมถุน",
+    "titleEn": "Gemini constellation sticker",
+    "slug": "cs-gemini",
+    "description": "ได้จากการโยงกลุ่มดาวราศีเมถุนในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Gemini constellation in Connecting Star."
+  },
+  {
+    "id": "463943bb-4007-4422-bbdd-e6d41bb3a131",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีกรกฎ",
+    "titleEn": "Cancer constellation sticker",
+    "slug": "cs-cancer",
+    "description": "ได้จากการโยงกลุ่มดาวราศีกรกฎในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Cancer constellation in Connecting Star."
+  },
+  {
+    "id": "40f62d58-ccf0-416c-9ff1-c5b97320628d",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีสิงห์",
+    "titleEn": "Leo constellation sticker",
+    "slug": "cs-leo",
+    "description": "ได้จากการโยงกลุ่มดาวราศีสิงห์ในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Leo constellation in Connecting Star."
+  },
+  {
+    "id": "01102455-0de2-462e-a028-d440aea211c1",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีกันย์",
+    "titleEn": "Virgo constellation sticker",
+    "slug": "cs-virgo",
+    "description": "ได้จากการโยงกลุ่มดาวราศีกันย์ในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Virgo constellation in Connecting Star."
+  },
+  {
+    "id": "cb28f3d9-be02-4937-b68f-4c65f647cf76",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีตุลย์",
+    "titleEn": "Libra constellation sticker",
+    "slug": "cs-libra",
+    "description": "ได้จากการโยงกลุ่มดาวราศีตุลย์ในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Libra constellation in Connecting Star."
+  },
+  {
+    "id": "3f738c7b-b1fb-47e6-b9f0-c5be4f6b9ccf",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีพิจิก",
+    "titleEn": "Scorpio constellation sticker",
+    "slug": "cs-scorpio",
+    "description": "ได้จากการโยงกลุ่มดาวราศีพิจิกในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Scorpio constellation in Connecting Star."
+  },
+  {
+    "id": "c0616200-4e6a-4b77-a4d3-80d87ad59e6d",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีธนู",
+    "titleEn": "Sagittarius constellation sticker",
+    "slug": "cs-sagittarius",
+    "description": "ได้จากการโยงกลุ่มดาวราศีธนูในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Sagittarius constellation in Connecting Star."
+  },
+  {
+    "id": "2e22d2ce-0be6-4a52-9cfd-962c1eebd851",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีมังกร",
+    "titleEn": "Capricorn constellation sticker",
+    "slug": "cs-capricorn",
+    "description": "ได้จากการโยงกลุ่มดาวราศีมังกรในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Capricorn constellation in Connecting Star."
+  },
+  {
+    "id": "c272229b-5191-49d8-9b08-7c43bfdf68d9",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีกุมภ์",
+    "titleEn": "Aquarius constellation sticker",
+    "slug": "cs-aquarius",
+    "description": "ได้จากการโยงกลุ่มดาวราศีกุมภ์ในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Aquarius constellation in Connecting Star."
+  },
+  {
+    "id": "03754d64-91ee-4f97-acd7-9221f4f92198",
+    "kind": "sticker",
+    "title": "ได้สติกเกอร์กลุ่มดาวราศีมีน",
+    "titleEn": "Pisces constellation sticker",
+    "slug": "cs-pisces",
+    "description": "ได้จากการโยงกลุ่มดาวราศีมีนในเกมโยงดาว",
+    "descriptionEn": "Awarded for connecting the Pisces constellation in Connecting Star."
+  }
+]

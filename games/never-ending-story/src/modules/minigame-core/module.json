@@ -30,7 +30,8 @@
     "src/modules/minigame-core/howtoStore.ts",
     "src/modules/minigame-core/HowToCard.svelte",
     "src/modules/minigame-core/lockWheel.ts",
-    "src/modules/minigame-core/LockWheel.svelte"
+    "src/modules/minigame-core/LockWheel.svelte",
+    "src/modules/minigame-core/resultEvent.ts"
   ],
   "dependsOn": {
     "core": ">=0.6.12",

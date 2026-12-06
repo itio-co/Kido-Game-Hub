@@ -39,7 +39,9 @@
   import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, onMinigameResult, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { awardFromResult, setRewardStore } from './modules/item';
+  import './modules/item/discover';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -774,6 +776,12 @@
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
+    // Item-module rewards: games only publish a result; this module decides and grants (e.g. constellation stickers into storage).
+    setRewardStore({
+      has: (id) => session.storage.includes(id) || session.bag.includes(id),
+      add: (id) => { session.addKeepable(id); },
+    });
+    const stopRewards = onMinigameResult((event) => { awardFromResult(event); });
     void refreshStreak().then((next) => {
       if (!ac.signal.aborted) streak = next;
     });
@@ -796,6 +804,8 @@
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
+      setRewardStore(null);
+      stopRewards();
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
     };

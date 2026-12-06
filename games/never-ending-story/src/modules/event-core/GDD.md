@@ -4,6 +4,7 @@
 |---|---|
 | kind | event-core |
 | เวอร์ชัน | 1.9.0 |
+| เวอร์ชัน | 1.8.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/design/story-pack-format-th.md` |
 

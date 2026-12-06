@@ -637,6 +637,18 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     persist();
   }
 
+  /**
+   * Put a keepable item (for example a sticker awarded by the item module) into room storage.
+   * Idempotent. Throws if the flow is not ready, same as addFirstClear, so the caller can retry.
+   */
+  function addKeepable(id: string): boolean {
+    if (!ready) throw new Error('flow not ready');
+    if (!id || storage.includes(id) || bag.includes(id)) return false;
+    storage = [...storage, id];
+    persist();
+    return true;
+  }
+
   function gameTitle(game: string): string {
     const card = flow?.practice.find((item) => item.game === game);
     return (card ? localizedField(card, 'title', getLocale()) : '') || game;
@@ -1298,6 +1310,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     get labAccess() { return labAccess; },
     setLabAccess(next: boolean) { labAccess = next; },
     addFirstClear,
+    addKeepable,
     gameTitle,
     get seen() { return seen; },
     get levels() { return levels; },
