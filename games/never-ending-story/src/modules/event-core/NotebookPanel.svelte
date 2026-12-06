@@ -1,14 +1,12 @@
 <script lang="ts">
   import { getLocale, t } from '../../lib/i18n';
-  import { localizedField } from '../../lib/localized';
+  import { storyField } from './storyText';
   import type { FlowSession } from './session.svelte';
 
   let { session }: { session: FlowSession } = $props();
 
   function locField(entity: unknown, field: string): string {
-    const value = localizedField(entity, field, getLocale());
-    if (value && value.includes('.') && !value.includes(' ')) return t(value);
-    return value;
+    return storyField(entity, field, getLocale(), t);
   }
 </script>
 

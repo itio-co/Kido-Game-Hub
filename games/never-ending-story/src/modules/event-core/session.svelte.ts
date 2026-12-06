@@ -42,6 +42,7 @@ import type { NavContext } from '../../lib/types';
 import { replayEventRun } from './replay';
 import { t, getLocale } from '../../lib/i18n';
 import { localizedField } from '../../lib/localized';
+import { storyField, storyList } from './storyText';
 import { flowDifficulty } from '../../lib/flowDifficulty';
 import { practiceGroup, type PracticeFilter } from './types';
 import {
@@ -374,7 +375,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   const scene = $derived(flow?.scenes.find((item) => item.screen === screen) ?? null);
   const status = $derived(registry?.screens.find((item) => item.screen === screen)?.status ?? 'demo');
-  const title = $derived(localizedField(registry?.screens.find((item) => item.screen === screen), 'title', getLocale()) || t('event.myRoom'));
+  const title = $derived(locField(registry?.screens.find((item) => item.screen === screen), 'title') || t('event.myRoom'));
 
   function persist(): void {
     onSave({
@@ -639,7 +640,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   function gameTitle(game: string): string {
     const card = flow?.practice.find((item) => item.game === game);
-    return (card ? localizedField(card, 'title', getLocale()) : '') || game;
+    return (card ? locField(card, 'title') : '') || game;
   }
 
   function progressStage(): CaseStage {
@@ -657,10 +658,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (!found) return;
     talkSlug = slug;
     talk = {
-      who: found.who,
-      text: resolveText(found.text),
+      who: locField(found, 'who'),
+      text: locField(found, 'text'),
       choices: found.choices.map((choice) => ({
-        title: resolveText(choice.title),
+        title: locField(choice, 'title'),
         run: () => {
           talk = null;
           talkSlug = null;
@@ -674,14 +675,12 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     persist();
   }
 
-  function resolveText(value: string): string {
-    if (!value) return value;
-    if (value.includes('.') && !value.includes(' ')) return t(value);
-    return value;
+  function locField(entity: unknown, field: string): string {
+    return storyField(entity, field, getLocale(), t);
   }
 
-  function locField(entity: unknown, field: string): string {
-    return resolveText(localizedField(entity, field, getLocale()));
+  function locList(entity: unknown, field: string): string[] {
+    return storyList(entity, field, getLocale(), t);
   }
 
 
@@ -813,11 +812,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       return;
     }
     if (action.type === 'toast') {
-      showToast(action.text);
+      showToast(locField(action, 'text'));
       return;
     }
     if (action.type === 'locked') {
-      showToast(action.text, true);
+      showToast(locField(action, 'text'), true);
       return;
     }
     if (action.type === 'floor') {
@@ -826,13 +825,14 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'evidence') {
       const message = takeEvidence(action.evidence);
-      openLines(action.who, [action.text]);
+      openLines(locField(action, 'who'), [locField(action, 'text')]);
       if (message) announceBottom(message);
       return;
     }
     if (action.type === 'inspect-note') {
       const message = action.evidence ? takeEvidence(action.evidence) : null;
-      note = { front: action.front, back: action.back, side: 'front' };
+      const back = locField(action, 'back');
+      note = { front: locField(action, 'front'), back: back || undefined, side: 'front' };
       if (message) announceBottom(message);
       return;
     }
@@ -842,7 +842,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'lines') {
       const message = action.evidence ? takeEvidence(action.evidence) : null;
-      openLines(action.who, action.lines);
+      openLines(locField(action, 'who'), locList(action, 'lines'));
       if (message) announceBottom(message);
       return;
     }
@@ -1636,13 +1636,13 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const found = flow?.slots.find((item) => item.slot === next);
       if (!found) return;
       if (!slotUnlocked(found.unlockBy, evidence)) {
-        showPowerHint(found.hint ?? t('time.slotLocked'));
+        showPowerHint(locField(found, 'hint') || t('time.slotLocked'));
         return;
       }
       overlay = null;
       slot = next;
       if (screen !== 'living-room') void go('living-room', true, false);
-      showToast(`⏳ ${found.title}`);
+      showToast(`⏳ ${locField(found, 'title')}`);
     },
     openDayTravel() {
       if (!flow?.calendarTravel) {

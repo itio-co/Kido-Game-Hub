@@ -7,7 +7,7 @@
   import { CASE_KEY_ID } from './progress';
   import { endingIdFor, primaryEventId } from './story';
   import { getLocale, t } from '../../lib/i18n';
-  import { localizedField } from '../../lib/localized';
+  import { storyField } from './storyText';
   import { PRACTICE_GROUPS, practiceGroup } from './types';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
@@ -34,12 +34,8 @@
   const endingPages = $derived(session.flow?.pages.filter((item) => item.eventId === endingIdFor(storyId)) ?? []);
   const pages = $derived(session.screen === 'ending-comic' ? endingPages : introPages);
   const cut = $derived(pages[session.page] ?? null);
-  function loc(value: string): string {
-    if (value && value.includes('.') && !value.includes(' ')) return t(value);
-    return value;
-  }
   function locField(entity: unknown, field: string): string {
-    return loc(localizedField(entity, field, getLocale()));
+    return storyField(entity, field, getLocale(), t);
   }
   const groups = PRACTICE_GROUPS;
   const livingMarks: Record<number, string> = { 12: '💐', 22: '⭕' };
@@ -138,7 +134,7 @@
   {:else if (session.screen === 'cutscene' || session.screen === 'ending-comic') && cut}
     <ComicPanel
       image={cut.image}
-      lines={cut.lines.map((line) => ({ ...line, text: locField(line, 'text') }))}
+      lines={cut.lines.map((line) => ({ ...line, who: locField(line, 'who'), text: locField(line, 'text') }))}
       caption={locField(cut, 'caption')}
       tapLabel={session.screen === 'ending-comic'
         ? (session.page < pages.length - 1 ? t('ending.tapNext') : t('ending.tapDone'))
@@ -413,7 +409,7 @@
                     {item.slot === session.slot ? '▶ ' : ''}{locField(item, 'title')}
                   </button>
                 {:else if session.overlay === 'day'}
-                  <button type="button" class="locked" data-testid={'clock-slot-' + item.slot} onclick={() => session.chooseSlot(item.slot)}>{item.title}</button>
+                  <button type="button" class="locked" data-testid={'clock-slot-' + item.slot} onclick={() => session.chooseSlot(item.slot)}>{locField(item, 'title')}</button>
                 {/if}
               </li>
             {/each}

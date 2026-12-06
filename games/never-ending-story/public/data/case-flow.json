@@ -846,7 +846,11 @@
               "ของบนโต๊ะต้องยกออกไปก่อน เดี๋ยวเปียกหมด"
             ],
             "evidence": "E02",
-            "whoEn": "Aunt Rin"
+            "whoEn": "Aunt Rin",
+            "linesEn": [
+              "Oh no, the vase fell and water is all over the table. I have to wipe it up.",
+              "I need to move everything off the table before it all gets wet."
+            ]
           },
           "doneEvidence": "E02"
         },
@@ -883,7 +887,10 @@
             "lines": [
               "บ่ายนี้อัลบั้มยังอยู่บนโต๊ะ แต่ตอนนี้หายไป ใครยกไปตอนเช็ดน้ำนะ?"
             ],
-            "whoEn": "Time rewind: this afternoon"
+            "whoEn": "Time rewind: this afternoon",
+            "linesEn": [
+              "This afternoon the album was still on the table, but now it's gone. Who took it while the water was being wiped up?"
+            ]
           },
           "doneEvidence": null,
           "titleEn": "The album (this afternoon)"
@@ -935,7 +942,11 @@
               "พรุ่งนี้หลานจะมา ย่าจะหยิบอัลบั้มเล่มนี้ลงไปเปิดให้ดูตอนเช้า",
               "รูปเก่า ๆ บ้านเรามีที่เก็บประจำนะ แต่เล่มนี้ย่าชอบไว้ใกล้ตัว"
             ],
-            "whoEn": "Grandma Mali"
+            "whoEn": "Grandma Mali",
+            "linesEn": [
+              "Tomorrow my grandchild is coming. I'll take this album down in the morning so we can look at it.",
+              "Old photos have a regular place in this house, but I like to keep this one close."
+            ]
           },
           "doneEvidence": null,
           "titleEn": "Grandma Mali (yesterday)"
@@ -954,7 +965,10 @@
             "lines": [
               "อัลบั้มปกดอกไม้ตั้งอยู่บนชั้นบน ใกล้มือย่า"
             ],
-            "whoEn": "Time rewind: yesterday"
+            "whoEn": "Time rewind: yesterday",
+            "linesEn": [
+              "The flower-covered album is on the top shelf, close to Grandma's hand."
+            ]
           },
           "doneEvidence": null,
           "titleEn": "The album on the shelf"
