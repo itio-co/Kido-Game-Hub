@@ -1410,7 +1410,7 @@
       "........",
       ".......S"
     ],
-    "steps": 30,
+    "steps": 34,
     "home": true,
     "solution": [
       62,
@@ -1457,7 +1457,7 @@
       "...n...",
       ".#...nS"
     ],
-    "steps": 25,
+    "steps": 28,
     "home": true,
     "solution": [
       47,
@@ -1629,7 +1629,7 @@
       "...nn.b",
       "...n..S"
     ],
-    "steps": 25,
+    "steps": 32,
     "home": true,
     "solution": [
       41,
@@ -1674,7 +1674,7 @@
       "...n...",
       "##n...S"
     ],
-    "steps": 25,
+    "steps": 42,
     "home": true,
     "solution": [
       47,
@@ -1729,7 +1729,7 @@
       "#...b..",
       ".#....S"
     ],
-    "steps": 25,
+    "steps": 28,
     "home": true,
     "solution": [
       47,
@@ -1882,7 +1882,7 @@
       "...b.#.",
       "##...#S"
     ],
-    "steps": 25,
+    "steps": 28,
     "home": true,
     "solution": [
       41,
@@ -1960,7 +1960,7 @@
       "n.##.n.",
       "#n..b.S"
     ],
-    "steps": 25,
+    "steps": 28,
     "home": true,
     "solution": [
       47,
@@ -2079,7 +2079,7 @@
       "b.#n.n..",
       ".......S"
     ],
-    "steps": 30,
+    "steps": 46,
     "home": true,
     "solution": [
       55,
@@ -2139,7 +2139,7 @@
       "......nn",
       ".#...#nS"
     ],
-    "steps": 30,
+    "steps": 34,
     "home": true,
     "solution": [
       55,
@@ -2275,7 +2275,7 @@
       "#n.#n...",
       "..##..nS"
     ],
-    "steps": 30,
+    "steps": 42,
     "home": true,
     "solution": [
       62,
@@ -2332,7 +2332,7 @@
       ".n.......",
       "..n..#..S"
     ],
-    "steps": 35,
+    "steps": 38,
     "home": true,
     "solution": [
       79,
@@ -2566,7 +2566,7 @@
       "..#.....",
       ".n...b#S"
     ],
-    "steps": 30,
+    "steps": 36,
     "home": true,
     "solution": [
       55,
@@ -2702,7 +2702,7 @@
       ".........",
       "....#...S"
     ],
-    "steps": 35,
+    "steps": 40,
     "home": true,
     "solution": [
       79,
@@ -2814,7 +2814,7 @@
       "......n...",
       ".....##b.S"
     ],
-    "steps": 40,
+    "steps": 48,
     "home": true,
     "solution": [
       98,
@@ -2878,7 +2878,7 @@
       "..........",
       "#...n#...S"
     ],
-    "steps": 40,
+    "steps": 48,
     "home": true,
     "solution": [
       98,
@@ -2941,7 +2941,7 @@
       ".#....#..",
       "#.......S"
     ],
-    "steps": 35,
+    "steps": 40,
     "home": true,
     "solution": [
       79,
@@ -2996,7 +2996,7 @@
       "......#..",
       "...#....S"
     ],
-    "steps": 35,
+    "steps": 44,
     "home": true,
     "solution": [
       79,
@@ -3056,7 +3056,7 @@
       ".##.......",
       "..b.....#S"
     ],
-    "steps": 40,
+    "steps": 44,
     "home": true,
     "solution": [
       89,
@@ -3230,7 +3230,7 @@
       "...b......",
       ".#...#...S"
     ],
-    "steps": 40,
+    "steps": 44,
     "home": true,
     "solution": [
       98,
@@ -3290,7 +3290,7 @@
       "b.#n......",
       "n........S"
     ],
-    "steps": 40,
+    "steps": 46,
     "home": true,
     "solution": [
       98,
@@ -3507,7 +3507,7 @@
       "#.#......#",
       ".....#...S"
     ],
-    "steps": 40,
+    "steps": 46,
     "home": true,
     "solution": [
       98,
@@ -3568,7 +3568,7 @@
       "#....nn..",
       ".n.n.##.S"
     ],
-    "steps": 35,
+    "steps": 40,
     "home": true,
     "solution": [
       71,
