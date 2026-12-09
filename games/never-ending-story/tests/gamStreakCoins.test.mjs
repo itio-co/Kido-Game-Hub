@@ -64,7 +64,7 @@ const MIG_D = readFileSync('worker/migrations/021_achievement_admin.sql', 'utf8'
   if (!base) {
     const full = readFileSync('worker/schema.sql', 'utf8');
     base = full.slice(0, full.indexOf('-- 0.8.7 gamification evidence'))
-      .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.8 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
+      .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.7 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
   }
   assert.ok(!base.includes('voided_at'), 'pre-015 schema');
   const old = new DatabaseSync(':memory:');
