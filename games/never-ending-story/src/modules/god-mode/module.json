@@ -2,7 +2,7 @@
   "id": "god-mode",
   "name": "God Mode",
   "kind": "feature",
-  "version": "1.12.3",
+  "version": "1.13.0",
   "description": "In-game GOD float: the bubble shows when GET /me actions include god_pet:use, unless the player turned it off. Settings toggle, draggable bubble that stays above every dialog (z-index 200), Admin, Inspect and a single Make a wish menu that stays inside the viewport, and a redacted JSON view of the current page. Make a wish opens a near-fullscreen Wish Request wizard: 1 write the wish and attach photos (capture the game screen or pick a photo), 2 tag numbered pins with short notes on the photos, 3 review before Send; and lists the player's wishes in two groups. Menu entries follow the role policy (policy module: admin.view, inspect.view, wish.make, wish.view) for the role the page acts as; there is no Lab button (Lab games are on the practice list for roles with lab.view). View as another role is a submenu.",
   "entry": "src/modules/god-mode/index.ts",
   "publicEntries": [

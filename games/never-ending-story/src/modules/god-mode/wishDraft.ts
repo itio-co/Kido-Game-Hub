@@ -197,3 +197,8 @@ export function partitionWishes(wishes: WishRow[], playerId: string | null): { y
     comeTrue: mine.filter((w) => isWishFulfilled(w.status)),
   };
 }
+
+/** The author may pull a wish back (edit and resend, or delete) only while God has not decided on it. */
+export function canPullBack(w: Pick<WishRow, 'playerId' | 'status'>, playerId: string | null): boolean {
+  return !!playerId && w.playerId === playerId && w.status === 'new';
+}
