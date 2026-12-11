@@ -54,12 +54,9 @@ async function open(saveJson) {
 }
 
 
-/** Scene hotspots need a select tap, then a confirm tap. */
+/** Scene hotspots are one-tap triggers (event-core 1.4.7); a second tap would hit the dialog the first one opened. */
 async function activate(page, label) {
-  const spot = page.locator(`[role="button"][aria-label="${label}"]`);
-  await spot.click();
-  await page.waitForTimeout(200);
-  await spot.click();
+  await page.locator(`[role="button"][aria-label="${label}"]`).click();
 }
 
 let checks = 0;

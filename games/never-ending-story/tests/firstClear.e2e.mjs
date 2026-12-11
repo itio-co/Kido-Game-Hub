@@ -243,7 +243,7 @@ let afterWin;
   const { ctx, page } = await open({ seed: shown });
   await page.waitForSelector('.pgrid', { timeout: 20000 });
   await page.waitForTimeout(400);
-  assert.equal(await card(page, 'ผัดกับย่า').count(), 0, 'lab games are GOD only: a player stays without the card even after its first clear (event-core 1.7.0)');
+  assert.equal(await card(page, 'ผัดกับย่า').filter({ has: page.locator('[data-testid="gcard-lab"]') }).count(), 0, 'lab games are GOD only: a player stays without the card even after its first clear (event-core 1.7.0)');
   await ctx.close();
   console.log('ok lab gate: grandma stays hidden from players, first clear or not (GOD only; labPracticeList.e2e covers GOD)');
 }

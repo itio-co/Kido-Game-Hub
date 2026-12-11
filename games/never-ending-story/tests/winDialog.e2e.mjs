@@ -151,8 +151,8 @@ await stirPage.locator('[data-testid="minigame-win-replay"]').click();
 await stirPage.locator('[data-testid="minigame-win-dialog"]').waitFor({ state: 'detached', timeout: 8000 });
 // v0.7.0: replay tears the session down and boots a fresh one behind the splash/loading screen.
 await stirPage.locator('[data-testid="minigame-splash"]').waitFor({ state: 'detached', timeout: 8000 });
-await stirPage.locator('.play').waitFor({ timeout: 8000 });
-assert.equal(await stirPage.locator('.play').count(), 1, 'replay starts a new stir-fry run');
+await stirPage.locator('div.play').waitFor({ timeout: 8000 });
+assert.equal(await stirPage.locator('div.play').count(), 1, 'replay starts a new stir-fry run');
 await stirCtx.close();
 
 const { ctx: stirCloseCtx, page: stirClosePage } = await open('#/play/stirfry', { 'nesg.stirfry.v1': stirfryRun });
