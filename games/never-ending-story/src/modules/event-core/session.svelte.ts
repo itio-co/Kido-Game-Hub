@@ -73,6 +73,7 @@ import {
 } from './caseState';
 import { tapFanEgg } from '../../lib/eggs';
 import { endingIdFor, primaryEventId } from './story';
+import { resetShellScroll } from './scrollShell';
 import { playModeFromContext, type PlayMode } from '../minigame-core/framework';
 import { bestKey, readBest, recordBest, type WinResult } from '../minigame-core/result';
 import { reportWin } from '../minigame-core/report';
@@ -262,6 +263,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     const proceed = winProceed;
     winResult = null;
     winProceed = null;
+    // Let the portaled win dialog unmount before the next scene mounts.
+    // Destroying that node in the same turn as the scene swap left the
+    // destination blank on iOS (map-piece tray, Uncle Mek).
+    await wait(0);
     if (proceed) await proceed();
   }
 
@@ -769,49 +774,53 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (useFade) {
       fading = true;
       await wait(300);
-    } else {
-      fading = false;
     }
-    if (!replace && next !== screen) history = [...history, screen];
-    if (next === 'crossword' && next !== screen) {
-      const diff = (practice || practiceRun || context === 'practice')
-        ? practiceDifficulty(lvN)
-        : flowDifficulty(difficulty);
-      cross = startCross(diff, Date.now());
-    }
-    screen = next;
-    if (next === 'study') mapFloor = 2;
-    else if (next === 'living-room' || next === 'kitchen' || next === 'kitchen-close') mapFloor = 1;
-    selected = null;
-    overlay = null;
-    talk = null;
-    if (next === 'player-room' || next === 'event-select') {
-      context = 'hub';
-      practice = false;
-      practiceRun = false;
-    } else if (
-      practiceRun
-      || next === 'practice'
-      || next === 'level-map'
-      || (context === 'practice' && (next === 'crossword' || next === 'jigsaw' || next === 'slide'))
-    ) {
-      // Practice-corner stack always wins over EVENT_CASE_SCREENS (crossword etc.).
-      context = 'practice';
-      practiceRun = true;
-      if (next === 'crossword' || next === 'jigsaw' || next === 'slide') {
-        practice = true;
+    try {
+      if (!replace && next !== screen) history = [...history, screen];
+      if (next === 'crossword' && next !== screen) {
+        const diff = (practice || practiceRun || context === 'practice')
+          ? practiceDifficulty(lvN)
+          : flowDifficulty(difficulty);
+        cross = startCross(diff, Date.now());
       }
-    } else if (next === 'cutscene' || next === 'difficulty' || next === 'ending-comic' || EVENT_CASE_SCREENS.has(next)) {
-      context = 'event';
-      practice = false;
-      practiceRun = false;
+      screen = next;
+      if (next === 'study') mapFloor = 2;
+      else if (next === 'living-room' || next === 'kitchen' || next === 'kitchen-close') mapFloor = 1;
+      selected = null;
+      overlay = null;
+      talk = null;
+      if (next === 'player-room' || next === 'event-select') {
+        context = 'hub';
+        practice = false;
+        practiceRun = false;
+      } else if (
+        practiceRun
+        || next === 'practice'
+        || next === 'level-map'
+        || (context === 'practice' && (next === 'crossword' || next === 'jigsaw' || next === 'slide'))
+      ) {
+        // Practice-corner stack always wins over EVENT_CASE_SCREENS (crossword etc.).
+        context = 'practice';
+        practiceRun = true;
+        if (next === 'crossword' || next === 'jigsaw' || next === 'slide') {
+          practice = true;
+        }
+      } else if (next === 'cutscene' || next === 'difficulty' || next === 'ending-comic' || EVENT_CASE_SCREENS.has(next)) {
+        context = 'event';
+        practice = false;
+        practiceRun = false;
+      }
+      if (runEnter) enter(next);
+      persist();
+      armEventGuard();
+      if (isPuzzleScreen(next)) announceMinigameHud();
+      await wait(30);
+    } finally {
+      // A throw after the veil goes up must not leave the scene invisible.
+      fading = false;
+      // Continue focuses a button inside the win dialog; iOS scrolls the frame to reveal it.
+      if (typeof document !== 'undefined') resetShellScroll();
     }
-    if (runEnter) enter(next);
-    persist();
-    armEventGuard();
-    if (isPuzzleScreen(next)) announceMinigameHud();
-    await wait(30);
-    fading = false;
   }
 
   async function perform(action: FlowAction): Promise<void> {

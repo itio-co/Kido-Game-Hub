@@ -193,13 +193,31 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .stage {
   position: absolute;
   inset: 0;
-  opacity: 1;
+  /* Trap the fade cover inside the stage so it cannot paint over the status bar. */
+  isolation: isolate;
+}
+/*
+ * Scene changes cover the stage with a solid veil. Do not fade `.stage` with
+ * opacity: WebKit does not repaint a cached <img> when an ancestor animates
+ * from opacity 0 to 1. Continue after Jigsaw or Crossword then showed a beige
+ * scene (map-piece tray, Uncle Mek) with only the chrome. The picture stays
+ * fully opaque under the veil, so it is already painted when the veil lifts.
+ */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--surface);
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 300ms linear;
 }
-.stage.is-fading { opacity: 0; pointer-events: none; }
+.stage.is-fading { pointer-events: none; }
+.stage.is-fading::after { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage { transition: none; }
+  .stage::after { transition: none; }
   .scrim { animation: none; }
 }
 
