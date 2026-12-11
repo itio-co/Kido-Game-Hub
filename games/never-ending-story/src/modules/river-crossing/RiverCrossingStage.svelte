@@ -2,8 +2,13 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import HowToCard from '../minigame-core/HowToCard.svelte';
+  import LabDialog from '../minigame-core/LabDialog.svelte';
+  import { howtoCard, resolveRules, type HowToCard as HowToCardModel, type HowToRule } from '../minigame-core/howto.ts';
+  import { readSeenRules, rememberSeenRules } from '../minigame-core/howtoStore.ts';
   import { GAME_ID, cargoWeight, cross, crossingResult, hintFor, initState, itemWeight, load, overload, solved, unload, type CrossingResult, type Hint, type State } from './crossing';
+  import { RIVER_HOWTO, RIVER_HOWTO_LEVELS } from './howto.ts';
   import { levelById, riverTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
@@ -27,9 +32,9 @@
   const levelNo = $derived(theme.levels.indexOf(lid) + 1);
   const riverName = $derived(spoken('river'));
   const invite = $derived(['invite1', 'invite2'].map((k) => spoken(k)).filter(Boolean));
-  // line 1 says what limits the boat: items only on early levels, items and weight on later ones
-  const limitText = $derived(level.weightCap != null ? t('riverCrossing.howtoLimitWeight', { cap: level.capacity, wcap: level.weightCap }) : t('riverCrossing.howtoLimit', { cap: level.capacity }));
-  const howto = $derived(t('riverCrossing.howto', { limit: limitText }).split('\n').map((s) => s.trim()).filter(Boolean));
+  let card = $state<HowToCardModel | null>(null);
+  let overlayRules = $state<HowToRule[] | null>(null);
+  let booted = $state(false);
 
   let s = $state<State>({ near: [], far: [], boat: [], side: 'near', trips: 0 });
   let hints = $state(0);
@@ -62,6 +67,7 @@
 
   function start(): void {
     window.clearTimeout(timer);
+    overlayRules = null;
     s = initState(level);
     hints = 0; hint = null; msg = ''; moving = false; wobble = false; result = null;
     phase = 'play';
@@ -73,6 +79,33 @@
     s = initState(level);
     hint = null; moving = false; wobble = false;
     msg = t('riverCrossing.msg.restart');
+  }
+  function rulesOf(id: string): string[] {
+    return [...(RIVER_HOWTO_LEVELS[id] ?? [])];
+  }
+  function cardOf(id: string, previousId = ''): HowToCardModel {
+    return howtoCard(
+      rulesOf(id),
+      readSeenRules(GAME_ID),
+      RIVER_HOWTO.catalog,
+      previousId ? rulesOf(previousId) : undefined,
+      RIVER_HOWTO.families,
+    );
+  }
+  function acceptHowto(): void {
+    rememberSeenRules(GAME_ID, rulesOf(lid));
+    start();
+  }
+  function beginLevel(id: string): void {
+    const from = lid;
+    levelId = id;
+    overlayRules = null;
+    const next = cardOf(id, from);
+    if (next.kind === 'skip') start();
+    else { card = next; phase = 'intro'; }
+  }
+  function openHowto(): void {
+    overlayRules = resolveRules(rulesOf(lid), RIVER_HOWTO.catalog);
   }
 
   /** A hinted item was moved: keep glowing the rest of the hint, drop it when done or when the player went another way. */
@@ -155,8 +188,7 @@
   }
   function nextLevel(): void {
     const i = theme.levels.indexOf(lid);
-    levelId = theme.levels[(i + 1) % theme.levels.length];
-    start();
+    beginLevel(theme.levels[(i + 1) % theme.levels.length]);
   }
 
 
@@ -174,37 +206,53 @@
   onMount(() => {
     const w = window as Window & { __rcPreviewResult?: typeof previewResult };
     w.__rcPreviewResult = previewResult;
+    if (!booted) {
+      booted = true;
+      const next = cardOf(lid);
+      if (next.kind === 'skip') start();
+      else card = next;
+    }
     return () => { if (w.__rcPreviewResult === previewResult) delete w.__rcPreviewResult; };
   });
 
   onDestroy(() => window.clearTimeout(timer));
 </script>
 
-<div class="rc" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
-  {#if phase === 'intro'}
+<div class="rc" data-gameplay="minigame" data-testid="rc-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-side={s.side} data-trips={s.trips} data-weight-cap={level.weightCap ?? ''} data-boat-weight={boatW}>
+  {#if phase === 'intro' && card && card.kind !== 'skip'}
+    <LabDialog testid="mg-howto-intro">
     <section class="card" data-testid="rc-intro">
       {#if invite.length}
         <div class="bubble">
           {#each invite as row, i (i)}<p>{row}</p>{/each}
         </div>
       {/if}
-      <ul class="howto" data-testid="rc-howto">
-        {#each howto as row, i (i)}<li>{row}</li>{/each}
-      </ul>
-      {#if theme.levels.length > 1}
-        <label class="pick">
-          <span>{t('riverCrossing.levelLabel')}</span>
-          <select bind:value={levelId} data-testid="rc-level">
-            {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      <button type="button" class="primary" data-testid="rc-accept" onclick={start}>{line('accept')}</button>
-      <button type="button" class="ghost" onclick={onExit}>{t('riverCrossing.later')}</button>
+      <HowToCard
+        kind={card.kind}
+        rules={card.rules}
+        changed={card.kind === 'new' ? card.changed : []}
+        startLabel={line('accept')}
+        laterLabel={t('riverCrossing.later')}
+        listTestId="rc-howto"
+        startTestId="rc-accept"
+        onStart={acceptHowto}
+        onLater={onExit}
+      >
+        {#if theme.levels.length > 1}
+          <label class="pick">
+            <span>{t('riverCrossing.levelLabel')}</span>
+            <select bind:value={levelId} data-testid="rc-level" onchange={() => (card = cardOf(levelId))}>
+              {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
+            </select>
+          </label>
+        {/if}
+      </HowToCard>
     </section>
+    </LabDialog>
   {:else}
     <div class="bar">
       <b class="name">{t('riverCrossing.levelName', { n: levelNo })}</b>
+      <button type="button" class="chip rc-howto-btn" data-testid="rc-howto-btn" aria-label={t('minigame.howto.help')} onclick={openHowto}>?</button>
       {#if phase === 'play' && theme.hints}
         <button type="button" class="chip" data-testid="rc-hint" disabled={moving} onclick={askHint}>{t('riverCrossing.hint')}</button>
       {/if}
@@ -218,7 +266,7 @@
     <div class="board">
       <section class="bank far" class:here={s.side === 'far' && !moving} aria-label={line('far')} data-testid="rc-far">
         <small>{line('far')}</small>
-        <div class="items">
+        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.far.length / 2))}">
           {#each s.far as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -236,7 +284,7 @@
         </div>
       </div>
       <section class="bank near" class:here={s.side === 'near' && !moving} aria-label={line('near')} data-testid="rc-near">
-        <div class="items">
+        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.near.length / 2))}">
           {#each s.near as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -251,6 +299,7 @@
         <button type="button" class="primary" class:hinted={hint?.kind === 'cross'} data-testid="rc-cross" disabled={moving} onclick={go}>{s.side === 'near' ? t('riverCrossing.cross') : t('riverCrossing.back')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="win" data-testid="rc-reveal">
         <p class="say">{line('win')}</p>
         <p class="stars" data-testid="rc-stars" aria-label={t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}>
@@ -262,13 +311,20 @@
         <p class="meta" data-testid="rc-result">{t('riverCrossing.resultLine', { stars: result.stars, trips: result.trips, par: result.par })}</p>
         <div class="rc-row">
           <button type="button" class="ghost" data-testid="rc-retry" onclick={() => afterWin(start)}>{t('riverCrossing.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('riverCrossing.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="primary" data-testid="rc-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('riverCrossing.next') : t('riverCrossing.again')}</button>
         </div>
         <button type="button" class="ghost" data-testid="rc-close" onclick={() => afterWin(onExit)}>{t('riverCrossing.close')}</button>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
+{#if overlayRules}
+  <LabDialog testid="mg-howto-overlay">
+    <HowToCard kind="full" rules={overlayRules} showClose onClose={() => (overlayRules = null)} />
+  </LabDialog>
+{/if}
 {#if clearPage}
   <FirstClearPage gameLabel={t('riverCrossing.title')} onContinue={finishClear} />
 {/if}
@@ -286,12 +342,10 @@
     color: var(--river-ink, var(--text));
     overflow: hidden;
   }
-  /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .card { margin: 0; padding: 0; background: transparent; border: 0; display: flex; flex-direction: column; gap: 10px; }
   .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .bubble p { margin: 4px 0; line-height: 1.45; }
-  .howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
-  .howto li { margin: 4px 0; }
+  .rc-howto-btn { width: 40px; padding: 0; font-size: 18px; flex: none; }
   .pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
   .primary, .ghost { min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); }
@@ -311,18 +365,18 @@
   .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
   /* same look as the bank labels; top-left of the band, where the centred boat never reaches */
   .river-name { position: absolute; top: 6px; left: 8px; font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); pointer-events: none; }
-  .items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
-  .item { position: relative; display: grid; justify-items: center; gap: 0; width: 64px; min-height: 60px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; }
+  .items { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--rc-cols, 3), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-content: center; justify-items: stretch; gap: 4px; overflow: hidden; }
+  .item { position: relative; display: grid; justify-items: center; align-content: center; gap: 0; width: auto; min-width: 0; min-height: 0; height: 100%; max-height: 100%; padding: 2px 1px; border-radius: 10px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; box-sizing: border-box; overflow: hidden; }
   .rc-weight { display: inline-block; min-width: 16px; padding: 0 5px; margin-top: 1px; border-radius: var(--radius-pill, 999px); background: var(--chip, var(--surface-2)); color: var(--chip-ink, var(--text)); border: 1px solid var(--border); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 16px; }
   .item.in .rc-weight { margin-top: 0; }
-  .item span { font-size: 26px; line-height: 1.2; }
-  .item small { font-size: 11px; font-weight: 700; line-height: 1.1; }
+  .item span { font-size: clamp(16px, 4.2vw, 24px); line-height: 1.15; }
+  .item small { font-size: clamp(9px, 2.4vw, 11px); font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .item.in { width: 48px; min-height: 48px; place-items: center; background: var(--river-slot, var(--surface)); }
   /* glow only (no transform), so the hinted thing stays put under the finger */
   .hinted { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--river-boat, var(--accent)); }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--river-boat, var(--accent)); } 50% { box-shadow: 0 0 0 7px var(--river-boat, var(--accent)); } }
   .river { position: relative; background: linear-gradient(180deg, var(--river-water, var(--cyan)), var(--river-water-2, var(--surface-2))); }
-  .boat { position: absolute; left: 50%; top: calc(100% - 72px); transform: translateX(-50%); min-width: 140px; padding: 6px 12px; border-radius: 10px 10px 36px 36px; background: var(--river-boat, var(--accent)); color: var(--river-boat-ink, var(--accent-ink)); transition: top 0.45s ease-in-out; box-sizing: border-box; }
+  .boat { position: absolute; left: 50%; top: calc(100% - 72px); transform: translateX(-50%); min-width: 140px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--river-boat, var(--accent)); color: var(--river-boat-ink, var(--accent-ink)); transition: top 0.45s ease-in-out; box-sizing: border-box; }
   .boat.at-far { top: 8px; }
   .boat.over { outline: 3px solid var(--river-warn, var(--accent)); }
   .boat.wobble { animation: wobble 0.45s ease-in-out; }

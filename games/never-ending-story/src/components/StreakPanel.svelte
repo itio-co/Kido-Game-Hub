@@ -1,20 +1,23 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import { MAX_BATTERIES, weekRow, type StreakView } from '../lib/streak';
-  import { AchievementList, type AchievementRowData } from '../modules/gamification';
+  import { type AchievementCatalog, type AchievementRowData } from '../modules/gamification';
 
   let {
     view,
-    coins = 0,
-    achievements = [],
+    achievements: _achievements = [],
+    achievementsSummary: _achievementsSummary = null,
+    onOpenAchievements: _onOpenAchievements,
     synced,
     onClose,
   }: {
     view: StreakView;
-    /** Streak Coin balance (server wallet). */
-    coins?: number;
-    /** Achievement rows from the server list; progress of the streak tiers is the live clean-day count of `view`. */
+    /** Accepted for compatibility with App.svelte; the sheet no longer renders milestone rows. */
     achievements?: AchievementRowData[];
+    /** Accepted for compatibility with App.svelte; the sheet no longer links to the Achievement page (gamification 1.3.2). */
+    achievementsSummary?: AchievementCatalog | null;
+    /** Accepted for compatibility with App.svelte; unused since the Achievement link was removed. */
+    onOpenAchievements?: () => void;
     /** False when the board shows a local fallback (never reached the server). */
     synced: boolean;
     onClose: () => void;
@@ -22,10 +25,6 @@
 
   const week = $derived(weekRow(view));
   const stateText = $derived(t(`streak.state.${view.state}`));
-  const tiers = $derived(achievements.filter((r) => r.metricKey === 'streak_in_a_row').map((r) => ({ ...r, value: view.clean ?? 0 })));
-  /** The first tier that pays a coin: how far away it is in this clean run. */
-  const coinTier = $derived(tiers.find((r) => r.reward));
-  const coinLeft = $derived(coinTier ? Math.max(0, coinTier.threshold - (view.clean ?? 0)) : 0);
   const batteryList = $derived(Array.from({ length: view.maxBatteries || MAX_BATTERIES }, (_, i) => i < view.batteries));
 </script>
 
@@ -106,20 +105,6 @@
         </div>
       </div>
 
-      {#if tiers.length}
-        <section class="st-ach" data-testid="streak-coin-row">
-          <div class="st-coin-line">
-            <span class="st-coin-label"><span class="st-coin" aria-hidden="true"></span>{t('gam.streakRow.label')}</span>
-            <b class="st-coin-n" data-testid="streak-coins" aria-label={t('gam.streakRow.coins', { n: coins })}>×{coins}</b>
-          </div>
-          {#if coinTier}
-            <p class="st-coin-next" data-testid="streak-coin-next">
-              {coinLeft === 0 ? t('gam.streakRow.gotIt') : coinLeft === 1 ? t('gam.streakRow.nextOne') : t('gam.streakRow.next', { n: coinLeft })}
-            </p>
-          {/if}
-          <AchievementList rows={tiers} metrics={['streak_in_a_row']} testid="streak-tiers" />
-        </section>
-      {/if}
 
       <p class="st-refill" data-testid="streak-refill">
         {view.batteries >= view.maxBatteries ? t('streak.refillFull') : view.count > 0 ? t('streak.refill') : t('streak.refillRestart')}
@@ -209,12 +194,6 @@
   }
   .st-card .st-k { font-size: var(--fs-sm); color: var(--text-muted); }
   .st-card .st-v { font-weight: 800; font-size: calc(var(--fs) + 3px); font-variant-numeric: tabular-nums; }
-  .st-ach { margin: 0 0 10px; text-align: left; }
-  .st-coin-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
-  .st-coin-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; }
-  .st-coin { width: 16px; height: 16px; border-radius: 50%; background: var(--coin); border: 2px solid var(--coin-ink); box-sizing: border-box; }
-  .st-coin-n { font-size: calc(var(--fs) + 3px); font-variant-numeric: tabular-nums; color: var(--accent); }
-  .st-coin-next { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-muted); }
   .st-refill { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--accent); }
   .st-rules { margin: 0 0 4px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
   .st-offline { margin: 6px 0 0; font-size: 13px; color: var(--danger); }

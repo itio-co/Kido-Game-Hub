@@ -4,7 +4,7 @@ import { actionsFor, canFor, checkerFor, ensurePolicyTables, withGroups } from '
 import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
-import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
+import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { achievementAdminApi } from '../gamification/adminApi';
@@ -14,6 +14,7 @@ import { inviteGodApi } from '../invite/server';
 import { gdpApi } from '../gdp/server';
 import { rulesGodApi, type RulesDb } from '../rules/server.ts';
 import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
+import { settingsGodApi } from '../settings/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -542,7 +543,9 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   // rules + star-rules (0.1.0): rules:configure / minigame:configure and the flag feature:rules-admin, checked inside.
   const rulesDb = env.DB as unknown as RulesDb;
   const rulesOut = await rulesGodApi(req, rulesDb, path, who, async (action) => (await canFor(env.DB, who, action)) && (await canFor(env.DB, who, STAR_FLAG)))
-    ?? await starRulesApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
+    ?? await starRulesApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
+    // settings 0.1.0: settings:configure + feature:settings-admin (+ rules:configure for rules fields), checked inside.
+    ?? await settingsGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
   if (rulesOut) return rulesOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
@@ -563,6 +566,22 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     const blocked = await deny('wishes:read');
     if (blocked) return blocked;
     return readWishes(req, env, path);
+  }
+  // 2.21.0: the author pulls back a wish God has not decided on yet: edit and resend (PUT) or delete. wishes:create + author-only + status new, checked in wish.ts.
+  const own = /^\/wishes\/([A-Za-z0-9_-]{16,64})$/.exec(path);
+  if (own && (req.method === 'PUT' || req.method === 'DELETE')) {
+    const blocked = await deny('wishes:create');
+    if (blocked) return blocked;
+    if (req.method === 'DELETE') {
+      const r = await withdrawWish(env.DB, own[1], who, Date.now());
+      return json(r.body, r.status);
+    }
+    const length = Number(req.headers.get('content-length') ?? 0);
+    if (length > WISH_MAX_BODY_BYTES) return fail(413, 'too-large');
+    let input: unknown = null;
+    try { input = JSON.parse(await req.text()); } catch { return fail(400, 'bad-json'); }
+    const r = await reviseWish(env.DB, own[1], who, input, Date.now(), base(req, env));
+    return json(r.body, r.status);
   }
   const decide = /^\/wishes\/([^/]+)\/(accept|reject)$/.exec(path);
   if (decide && req.method === 'POST') {

@@ -7,6 +7,11 @@ import { bangkokDay, readRecord, tokenClaim } from './streak';
 import { mergeGamification, mergeGamificationStatements, type Actor, type GamDb } from '../modules/gamification/server';
 import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
+import { acceptedNickname } from './nickname';
+import { allowedLinePictureUrl } from './linePicture';
+import { applyReferrer, grantBetaPlayer, healBetaPlayers, openWaitingRequest, registerGate, waitingListFlag, type InviteEnv } from '../modules/invite/server';
+import { findShareReferrer, setReferredByOnRegister, type ShareEnv } from '../modules/share/server';
+
 
 /** Structural D1 shapes (the app tsconfig has no Workers types). */
 export interface LineStatement {
@@ -39,7 +44,8 @@ export const LINE_TABLES_SQL = [
     playerId      TEXT NOT NULL,
     kido_sub      TEXT,
     bound_at      INTEGER NOT NULL,
-    last_login_at INTEGER
+    last_login_at INTEGER,
+    picture_url   TEXT
   )`,
   'CREATE INDEX IF NOT EXISTS player_line_links_player ON player_line_links (playerId)',
   `CREATE TABLE IF NOT EXISTS player_line_pending (
@@ -72,6 +78,14 @@ export const LINE_TABLES_SQL = [
   'CREATE INDEX IF NOT EXISTS player_merges_source ON player_merges (source_id)',
   'CREATE INDEX IF NOT EXISTS player_line_pending_player ON player_line_pending (playerId)',
   'CREATE INDEX IF NOT EXISTS player_line_links_kido ON player_line_links (kido_sub)',
+  `CREATE TABLE IF NOT EXISTS line_signup_pending (
+    ticket_hash     TEXT PRIMARY KEY,
+    line_subject    TEXT NOT NULL,
+    kido_sub        TEXT NOT NULL,
+    suggested_name  TEXT NOT NULL DEFAULT '',
+    created_at      INTEGER NOT NULL,
+    expires_at      INTEGER NOT NULL
+  )`,
 ];
 /** 023_player_merge_admin.sql adds the last two (who ran an admin merge, and why); the Worker tolerates the migration not being applied yet. */
 export const LINE_COLUMNS_SQL = [
@@ -79,6 +93,7 @@ export const LINE_COLUMNS_SQL = [
   'ALTER TABLE players ADD COLUMN merged_at INTEGER',
   'ALTER TABLE player_merges ADD COLUMN actor_player_id TEXT',
   'ALTER TABLE player_merges ADD COLUMN reason TEXT',
+  'ALTER TABLE player_line_links ADD COLUMN picture_url TEXT',
 ];
 
 let ensured = false;
@@ -90,6 +105,84 @@ export async function ensureLineTables(db: LineDb): Promise<void> {
     try { await db.prepare(sql).run(); } catch (e) { if (!/duplicate column/i.test(String((e as Error)?.message ?? e))) throw e; }
   }
   ensured = true;
+}
+
+
+const SIGNUP_MS = 10 * 60 * 1000;
+
+export type LineSignupStart = { ticket: string; suggestedName: string };
+
+/** After a LINE code is traded: stash the identity so the player can confirm a display name. The auth code is already used. */
+export async function beginLineSignup(env: LineEnv, input: { subject: string; kidoSub: string; displayName?: string }, now = Date.now()): Promise<LineSignupStart> {
+  const db = env.DB;
+  await ensureLineTables(db);
+  const ticket = newToken();
+  const suggested = input.displayName ?? '';
+  await db.prepare('INSERT INTO line_signup_pending (ticket_hash, line_subject, kido_sub, suggested_name, created_at, expires_at) VALUES (?,?,?,?,?,?)')
+    .bind(await sha256Hex(ticket), input.subject, input.kidoSub, suggested, now, now + SIGNUP_MS).run();
+  return { ticket, suggestedName: suggested };
+}
+
+export type LineSignupResult =
+  | { status: 'adopted'; playerId: string; token: string; nickname: string; waiting?: boolean }
+  | { status: 'error'; error: string; httpStatus: number };
+
+/** Finish a pending LINE signup with a required display name. Invite or challenge origin grants beta_player. */
+export async function completeLineSignup(
+  env: LineEnv & InviteEnv & ShareEnv,
+  ticket: string,
+  nickname: string,
+  opts: { invite?: unknown; referredBy?: unknown } = {},
+  now = Date.now(),
+): Promise<LineSignupResult> {
+  const db = env.DB;
+  await ensureLineTables(db);
+  const nick = acceptedNickname(nickname);
+  if (!nick) return { status: 'error', error: 'bad nickname', httpStatus: 400 };
+  const hash = await sha256Hex(ticket);
+  const row = await db.prepare('SELECT line_subject, kido_sub, expires_at FROM line_signup_pending WHERE ticket_hash=?')
+    .bind(hash).first<{ line_subject: string; kido_sub: string; expires_at: number }>();
+  if (!row) return { status: 'error', error: 'unknown', httpStatus: 404 };
+  if (row.expires_at < now) {
+    await db.prepare('DELETE FROM line_signup_pending WHERE ticket_hash=?').bind(hash).run();
+    return { status: 'error', error: 'ticket-expired', httpStatus: 410 };
+  }
+  const existing = await linkFor(db, row.line_subject);
+  if (existing) {
+    await db.prepare('DELETE FROM line_signup_pending WHERE ticket_hash=?').bind(hash).run();
+    return { status: 'error', error: 'already-linked', httpStatus: 409 };
+  }
+  await healBetaPlayers(env.DB as InviteEnv['DB'], now);
+  const playerId = crypto.randomUUID();
+  const token = newToken();
+  const tokenHash = await sha256Hex(token);
+  await db.prepare(
+    "INSERT INTO players (playerId, nickname, token_hash, role, created_at, last_seen, role_updated_at, role_updated_by) VALUES (?,?,?, 'player',?,?,?,?)",
+  ).bind(playerId, nick, tokenHash, now, now, now, 'line').run();
+  await db.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at) VALUES (?,?,?,?,?) ON CONFLICT(line_subject) DO NOTHING')
+    .bind(row.line_subject, playerId, row.kido_sub, now, now).run();
+  const after = await linkFor(db, row.line_subject);
+  if (after?.playerId !== playerId) {
+    await db.prepare('DELETE FROM players WHERE playerId=? AND token_hash=?').bind(playerId, tokenHash).run();
+    await db.prepare('DELETE FROM line_signup_pending WHERE ticket_hash=?').bind(hash).run();
+    return { status: 'error', error: 'already-linked', httpStatus: 409 };
+  }
+  const challenge = await findShareReferrer(env, opts.referredBy);
+  const gate = await registerGate(env, { playerId, invite: opts.invite, ticket: undefined, challenge }, now);
+  const flag = await waitingListFlag(env);
+  const waiting = flag.waitingList && !gate.allow;
+  if (gate.allow && gate.grantBeta) {
+    await grantBetaPlayer(env.DB, playerId, now, 'line');
+    await applyReferrer(env, playerId, gate.referrer, now);
+    await setReferredByOnRegister(env, playerId, opts.referredBy);
+  } else if (!flag.waitingList) {
+    await grantBetaPlayer(env.DB, playerId, now, 'line');
+  } else {
+    await db.prepare("UPDATE players SET role_updated_by='line-waiting' WHERE playerId=?").bind(playerId).run();
+    await openWaitingRequest(env, playerId, nick, now);
+  }
+  await db.prepare('DELETE FROM line_signup_pending WHERE ticket_hash=?').bind(hash).run();
+  return { status: 'adopted', playerId, token, nickname: nick, waiting: waiting || undefined };
 }
 
 async function sha256Hex(s: string): Promise<string> {
@@ -118,6 +211,32 @@ export async function mintDeviceToken(db: LineDb, pid: string, kind = 'line', no
   await db.prepare('INSERT INTO player_tokens (token_hash, playerId, kind, from_player, created_at, last_seen) VALUES (?,?,?,NULL,?,?)')
     .bind(await sha256Hex(token), pid, kind, now, now).run();
   return token;
+}
+
+/**
+ * Revoke only this device's session token. Other devices and the LINE link stay.
+ * A primary `players.token_hash` is replaced with a discarded hash (non-null, so the
+ * player id cannot be re-registered); an extra `player_tokens` row is deleted.
+ * Returns false when the token matches no session.
+ */
+export async function revokeOwnToken(db: LineDb, token: string, now = Date.now()): Promise<boolean> {
+  if (!token) return false;
+  const h = await sha256Hex(token);
+  let changed = false;
+  const row = await db.prepare('SELECT playerId FROM players WHERE token_hash=?').bind(h).first<{ playerId: string }>();
+  if (row?.playerId) {
+    const discarded = await sha256Hex(newToken());
+    await db.prepare('UPDATE players SET token_hash=?, last_seen=? WHERE playerId=? AND token_hash=?').bind(discarded, now, row.playerId, h).run();
+    changed = true;
+  }
+  try {
+    const extra = await db.prepare('SELECT playerId FROM player_tokens WHERE token_hash=?').bind(h).first<{ playerId: string }>();
+    if (extra?.playerId) {
+      await db.prepare('DELETE FROM player_tokens WHERE token_hash=?').bind(h).run();
+      changed = true;
+    }
+  } catch { /* table missing on pre-NEG-40 databases */ }
+  return changed;
 }
 
 type PlayerRow = { playerId: string; nickname: string; role: string | null; merged_into: string | null; token_hash: string | null };
@@ -160,7 +279,7 @@ export function summaryOf(s: Snap) {
 
 export type SessionResult =
   | { status: 'bound' | 'same'; playerId: string }
-  | { status: 'adopted'; playerId: string; token: string; nickname: string }
+  | { status: 'adopted'; playerId: string; token: string; nickname: string; waiting?: boolean }
   | { status: 'merge-needed'; ticket: string; preview: MergePreview }
   | { status: 'error'; error: string; httpStatus: number };
 
@@ -182,22 +301,34 @@ const TICKET_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
  * - Bound elsewhere, the primary has no progress but `local` does: `local` becomes the primary (empty primary folded in).
  * - Both have progress: return a preview and a 10-minute merge ticket for the confirm sheet.
  */
-export async function lineSession(env: LineEnv, subject: string, kidoSub: string, local: string | null, now = Date.now()): Promise<SessionResult> {
+export async function saveLinePicture(db: LineDb, subject: string, url: string | null | undefined): Promise<void> {
+  const allowed = allowedLinePictureUrl(url);
+  if (!allowed) return;
+  try {
+    await db.prepare('UPDATE player_line_links SET picture_url=? WHERE line_subject=?').bind(allowed, subject).run();
+  } catch { /* picture_url column not migrated yet */ }
+}
+
+export async function lineSession(env: LineEnv, subject: string, kidoSub: string, local: string | null, now = Date.now(), pictureUrl: string | null = null): Promise<SessionResult> {
   const db = env.DB;
   await ensureLineTables(db);
   const link = await linkFor(db, subject);
   if (!link) {
-    if (!local) return { status: 'error', error: 'no-player', httpStatus: 409 };
+    if (!local) {
+      // A brand-new LINE login must pick a display name first (beginLineSignup / completeLineSignup).
+      return { status: 'error', error: 'need-name', httpStatus: 400 };
+    }
     const other = await linkOfPlayer(db, local);
     if (other) return { status: 'error', error: 'linked-to-other-line', httpStatus: 409 };
     await db.prepare('INSERT INTO player_line_links (line_subject, playerId, kido_sub, bound_at, last_login_at) VALUES (?,?,?,?,?) ON CONFLICT(line_subject) DO NOTHING')
       .bind(subject, local, kidoSub, now, now).run();
     const after = await linkFor(db, subject);
-    if (after?.playerId === local) return { status: 'bound', playerId: local };
-    return lineSession(env, subject, kidoSub, local, now); // lost a race: someone bound first
+    if (after?.playerId === local) { await saveLinePicture(db, subject, pictureUrl); return { status: 'bound', playerId: local }; }
+    return lineSession(env, subject, kidoSub, local, now, pictureUrl); // lost a race: someone bound first
   }
   const primary = link.playerId;
   await db.prepare('UPDATE player_line_links SET last_login_at=?, kido_sub=COALESCE(kido_sub, ?) WHERE line_subject=?').bind(now, kidoSub, subject).run();
+  await saveLinePicture(db, subject, pictureUrl);
   if (local === primary) return { status: 'same', playerId: primary };
   const p = await snapshotPlayer(db, primary);
   if (!local) return { status: 'adopted', playerId: primary, token: await mintDeviceToken(db, primary, 'line', now), nickname: String(p.player?.nickname ?? '') };

@@ -46,10 +46,10 @@ async function shot(page, name) {
   await page.screenshot({ path: join(SHOTS, name), type: 'png', fullPage: false });
 }
 
-async function open({ reply, breakCapture = false, mine = null, session = true, multi = false } = {}) {
+async function open({ reply, changeReply = null, breakCapture = false, mine = null, session = true, multi = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: Number(process.env.VIEW_W) || 390, height: Number(process.env.VIEW_H) || 844 }, deviceScaleFactor: Number(process.env.DSF) || 2, hasTouch: true });
   const page = await ctx.newPage();
-  const seen = { wishes: [], wishAuth: [], listPages: [], imageFetches: [] };
+  const seen = { wishes: [], wishAuth: [], listPages: [], imageFetches: [], changes: [] };
   if (process.env.DEBUG_CONSOLE) page.on('console', (m) => console.log('console', m.type(), m.text().slice(0, 400)));
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
@@ -84,6 +84,11 @@ async function open({ reply, breakCapture = false, mine = null, session = true, 
       const rows = page === 1 ? LIST.map(withImages) : [{ ...LIST[1], id: 'WishPage2-000000003', text: 'หน้าถัดไป', readAt: null, playerId: 'e2e-wish-god-0001', role: 'god' }];
       return json(200, { ok: true, wishes: rows, total, page, pageSize: 20, count: rows.length, unread: false, since: null });
     }
+    const own = /\/api\/god\/wishes\/([A-Za-z0-9_-]+)$/.exec(url.pathname);
+    if (own && (route.request().method() === 'PUT' || route.request().method() === 'DELETE')) {
+      seen.changes.push({ method: route.request().method(), id: own[1], body: route.request().postDataJSON() });
+      return changeReply ? json(changeReply.status, changeReply.body) : json(200, route.request().method() === 'DELETE' ? { ok: true, id: own[1] } : { ok: true, wish: { ...LIST[0], text: 'edited' } });
+    }
     if (url.pathname.endsWith('/api/wishes') && route.request().method() === 'POST') {
       seen.wishAuth.push(route.request().headers().authorization ?? null);
       seen.wishes.push(route.request().postDataJSON());
@@ -112,17 +117,24 @@ async function open({ reply, breakCapture = false, mine = null, session = true, 
   return { ctx, page, seen };
 }
 
+/** Make a wish captures the screen and opens the request; the list is behind its close button. */
 async function openList(page) {
   await page.locator('[data-testid="god-float"]').click();
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   await page.locator('[data-testid="god-float-wish"]').click();
+  await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="wish-cancel"]').click();
   await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
 }
 
+/** The request from the menu, with the photo it captured and any saved draft dropped, so each test starts blank. */
 async function openSheet(page) {
-  await openList(page);
-  await page.locator('[data-testid="wish-list-make"]').click();
+  await page.locator('[data-testid="god-float"]').click();
+  await page.locator('[data-testid="god-float-menu"]').waitFor();
+  await page.locator('[data-testid="god-float-wish"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  const discard = page.locator('[data-testid="wish-draft-discard"]');
+  if ((await discard.count()) > 0) await discard.click();
 }
 
 /** Wizard: Next until the Send button of the review step shows. */
@@ -148,18 +160,16 @@ async function attachCapture(page) {
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();
-  await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
-  assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
-  await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0, 'Make a wish goes straight to the request, not the list');
   assert.equal(await page.locator('[data-testid="god-float"]').count(), 1);
   assert.equal((await page.locator('[data-testid="wish-title"]').innerText()).trim(), 'Make a wish');
-  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0, 'the first page has no capture yet');
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 1, 'the screen was captured on the way in');
+  assert.equal(await page.locator('[data-testid="wish-sheet"]').getAttribute('data-step'), 'write', 'and the request opens on the write step');
   assert.equal(await page.locator('[data-testid="wish-note"]').count(), 1);
   assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'empty text cannot move on');
   await page.locator('[data-testid="wish-text"]').fill('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
   assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), false);
-  await attachCapture(page);
   const thumb = page.locator('[data-testid="wish-photo"]');
   const src = await thumb.getAttribute('src');
   assert.match(src, /^data:image\/jpeg;base64,/);
@@ -184,7 +194,7 @@ async function attachCapture(page) {
   assert.equal(body.appVersion, body.state.versions.app);
   assert.ok(!JSON.stringify(body).includes(FAKE_BEARER), 'player token never leaves the device in a wish');
   assert.equal(await page.locator('[data-testid="wish-sent-id"]').innerText(), 'AbCdEfGh');
-  assert.match(await page.locator('[data-testid="wish-sent-link"]').getAttribute('href'), /\/god\/snapshot\//);
+  assert.equal(await page.locator('[data-testid="wish-sent-link"]').count(), 0, 'the sent page has no inspect link');
   assert.ok((await page.locator('[data-testid="wish-sent"]').innerText()).includes('28'), 'Bangkok date stamp shown');
   await shot(page, 'wish-3-sent.png');
   await page.locator('[data-testid="wish-done"]').click();
@@ -251,12 +261,12 @@ async function attachCapture(page) {
 }
 
 
-// 5. Wish list is its own page, grouped as Your Whish / the wish come true!!, first row Make a Wish.
+// 5. Wish list is its own page, grouped as Your Whish / The wish come true!!, first row Make a Wish.
 {
   const { ctx, page, seen } = await open({ session: false, mine: 'god' });
   await openList(page);
   assert.equal(await page.locator('[data-testid="wish-group-yours-title"]').innerText(), 'Your Whish');
-  assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'the wish come true!!');
+  assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'The wish come true!!');
   const yours = page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card"]');
   const done = page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card"]');
   await yours.first().waitFor();
@@ -286,6 +296,78 @@ async function attachCapture(page) {
   assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
   await page.locator('[data-testid="wish-list-close"]').click();
   assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0);
+  await ctx.close();
+}
+
+// 5b. Wish list: each group folds away, no read/unread badge, own undecided wishes can be pulled back (edit + resend) or deleted.
+{
+  const { ctx, page, seen } = await open({ session: false, mine: 'god' });
+  await openList(page);
+  const yours = page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card"]');
+  await yours.first().waitFor();
+  assert.equal(await page.locator('[data-testid="wish-group-yours-count"]').innerText(), '(1)');
+  assert.equal(await page.locator('[data-testid="wish-card"] .badge.fresh').count(), 0, 'no unread badge on the cards');
+  assert.equal(await page.getByText('ยังไม่อ่าน', { exact: true }).count(), 0, 'no unread label');
+  // fold / unfold both groups
+  const toggle = page.locator('[data-testid="wish-group-yours-toggle"]');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await yours.count(), 0, 'folded group hides its cards');
+  assert.equal(await page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card"]').count(), 1, 'the other group is untouched');
+  await shot(page, 'wish-list-yours-folded.png');
+  await page.locator('[data-testid="wish-group-come-true-toggle"]').click();
+  assert.equal(await page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card"]').count(), 0);
+  await shot(page, 'wish-list-both-folded.png');
+  await page.locator('[data-testid="wish-group-come-true-toggle"]').click();
+  await toggle.click();
+  assert.equal(await yours.count(), 1, 'unfolded again');
+  await shot(page, 'wish-list-two-groups.png');
+  // detail of the own, undecided wish: pull back, edit, send again
+  await yours.first().locator('[data-testid="wish-card-open"]').click();
+  await page.locator('[data-testid="wish-detail"]').waitFor();
+  assert.equal(await page.locator('[data-testid="wish-detail-badge"]').count(), 0, 'no read badge in the detail');
+  await shot(page, 'wish-list-detail-actions.png');
+  await page.locator('[data-testid="wish-pull-back"]').click();
+  const box = page.locator('[data-testid="wish-edit-text"]');
+  assert.equal(await box.inputValue(), LIST[0].text);
+  await box.fill('ข้อความที่แก้แล้ว');
+  await shot(page, 'wish-list-edit.png');
+  await page.locator('[data-testid="wish-edit-send"]').click();
+  await page.locator('[data-testid="wish-list"]').waitFor();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="wish-detail"]'));
+  assert.deepEqual(seen.changes, [{ method: 'PUT', id: LIST[0].id, body: { text: 'ข้อความที่แก้แล้ว' } }]);
+  assert.ok(seen.listPages.length >= 2, 'the list is reloaded after sending again');
+  // delete with a confirm step
+  await page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card-open"]').first().click();
+  await page.locator('[data-testid="wish-delete"]').click();
+  await page.locator('[data-testid="wish-delete-confirm"]').waitFor();
+  await shot(page, 'wish-list-delete-confirm.png');
+  await page.locator('[data-testid="wish-delete-no"]').click();
+  assert.equal(await page.locator('[data-testid="wish-delete-confirm"]').count(), 0);
+  assert.equal(seen.changes.length, 1, 'cancel sends nothing');
+  await page.locator('[data-testid="wish-delete"]').click();
+  await page.locator('[data-testid="wish-delete-yes"]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="wish-detail"]'));
+  assert.deepEqual(seen.changes[1], { method: 'DELETE', id: LIST[0].id, body: null });
+  // a decided wish (released) has no pull-back controls
+  await page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card-open"]').first().click();
+  await page.locator('[data-testid="wish-detail"]').waitFor();
+  assert.equal(await page.locator('[data-testid="wish-pull-back"]').count(), 0);
+  assert.equal(await page.locator('[data-testid="wish-delete"]').count(), 0);
+  await ctx.close();
+}
+
+// 5c. The server says God already decided: the author sees why and nothing changes.
+{
+  const { ctx, page } = await open({ session: false, mine: 'god', changeReply: { status: 409, body: { ok: false, error: 'not-pending' } } });
+  await openList(page);
+  await page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card-open"]').first().click();
+  await page.locator('[data-testid="wish-delete"]').click();
+  await page.locator('[data-testid="wish-delete-yes"]').click();
+  await page.locator('[data-testid="wish-change-error"]').waitFor();
+  assert.ok((await page.locator('[data-testid="wish-change-error"]').innerText()).includes('God'));
+  assert.equal(await page.locator('[data-testid="wish-detail"]').count(), 1, 'still on the wish');
   await ctx.close();
 }
 

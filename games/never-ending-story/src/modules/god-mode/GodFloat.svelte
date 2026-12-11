@@ -14,6 +14,7 @@
   import { avoidOverlappingBox, floatDragged, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
   import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
+  import { loadWishDraft } from './wishDraftStore';
 
   let {
     page,
@@ -23,6 +24,8 @@
     actions = null as string[] | null,
     actingAs = null as Role | null,
     onActAs = undefined as ((next: Role | null) => void) | undefined,
+    captureTarget = undefined as (() => HTMLElement | null) | undefined,
+    adminLink = true,
   }: {
     page: InspectPage;
     prefs: FloatPrefs;
@@ -34,6 +37,10 @@
     /** View-only preview role (below `role`), or null for the real role. Never sent to a server. */
     actingAs?: Role | null;
     onActAs?: (next: Role | null) => void;
+    /** Element photographed for wish images. Defaults to the positioned stage (the game phone); the admin page passes its document body. */
+    captureTarget?: () => HTMLElement | null;
+    /** Show the Admin menu row. The admin page itself turns it off. */
+    adminLink?: boolean;
   } = $props();
 
   const actOptions = $derived(actAsOptions(role));
@@ -72,7 +79,7 @@
   function headerBox(): { left: number; top: number; right: number; bottom: number } | null {
     const stage = root?.offsetParent as HTMLElement | null;
     if (!stage) return null;
-    const header = stage.querySelector('[data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
+    const header = stage.querySelector('[data-testid="game-status-bar"], [data-overlay-host] header h2, .sheet .head, .sheet header, dialog.sheet h2') as HTMLElement | null;
     if (!header) return null;
     const s = stage.getBoundingClientRect();
     const h = header.getBoundingClientRect();
@@ -304,7 +311,7 @@
     capturing = true;
     await tick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const stage = root?.offsetParent as HTMLElement | null;
+    const stage = captureTarget ? captureTarget() : (root?.offsetParent as HTMLElement | null);
     const shot = stage ? await captureElement(stage) : null;
     capturing = false;
     use(shot);
@@ -317,13 +324,25 @@
     listOpen = true;
   }
 
-  /** Open a blank Wish Request (Post-It only). Capture happens later via +. */
+  /** Open the Wish Request from the list: the draft saved on this device, or a blank one. Capture happens later via +. */
   function openWish(): void {
     menu = false;
     inspect = false;
     listOpen = false;
     captureMode = false;
-    draft = emptyDraft();
+    draft = loadWishDraft() ?? emptyDraft();
+  }
+
+  /** Make a wish: photograph the screen the player is on, then go straight into the Wish Request with that photo. */
+  async function startWish(): Promise<void> {
+    menu = false;
+    inspect = false;
+    listOpen = false;
+    captureMode = false;
+    await takeShot((shot) => {
+      const saved = loadWishDraft();
+      draft = { ...appendShot(saved ?? emptyDraft(), shot), step: 'write' };
+    });
   }
 
   function addWishImage(): void {
@@ -429,9 +448,9 @@
           {/each}
         </div>
       {:else}
-        {#if may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
+        {#if adminLink && may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
         {#if may('inspect:use')}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
-        {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+        {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(may('wishes:create') ? startWish : openList)}>{t('god.float.wish')}</button>{/if}
         {#if onActAs && role && (actOptions.length > 0 || actingAs)}
           <button type="button" class="gf-item-sub" data-testid="god-float-act" aria-haspopup="menu" aria-expanded="false" onpointerdown={onMenuPointerDown} onclick={choose(() => (actSub = true))}><span>{t('god.float.actAs')}</span><span class="gf-chev" aria-hidden="true">›</span></button>
         {/if}

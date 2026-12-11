@@ -22,7 +22,7 @@ export const colorPathsStars = registerStarRule('color-paths', {
   ...HINT_STAR_RULE, fallback: 'hints',
   flags: [{ id: 'fullCover', label: { th: 'ปูเต็มทุกช่อง', en: 'Cover every cell' } }],
   defaults: { metrics: { hints: { three: 0, two: 1 } }, flags: ['fullCover'] }, // 3rd star needs full cover, as today
-  label: { th: 'เส้นสี (แล็บ)', en: 'Color Paths (lab)' },
+  label: { th: 'เส้นสี', en: 'Color Paths' },
 });
 // paths.ts
 export const starsFor = (level, paths, hints) => colorPathsStars.compute({ hints, fullCover: !level.fill || filled(level, paths) });
@@ -34,7 +34,7 @@ export const starsFor = (level, paths, hints) => colorPathsStars.compute({ hints
 ```ts
 // src/modules/squirrel-go-nuts/ruleSets.ts
 import { HINT_STAR_RULE, registerStarRule } from '../star-rules/api.ts';
-export const nutsStars = registerStarRule('squirrel-go-nuts', { ...HINT_STAR_RULE, fallback: 'hints', label: { th: 'กระรอกหาถั่ว (แล็บ)', en: 'Squirrel Go Nuts (lab)' } });
+export const nutsStars = registerStarRule('squirrel-go-nuts', { ...HINT_STAR_RULE, fallback: 'hints', label: { th: 'กระรอกหาถั่ว', en: 'Squirrel Go Nuts' } });
 // nuts.ts
 export const starsFor = (hints: number) => nutsStars.compute({ hints });
 ```
@@ -49,7 +49,7 @@ const stars = (n: number | string | boolean, locale: 'th' | 'en') => (locale ===
 export const STIRFRY_STARS_ID = 'stars:stirfry-grandma';
 registerRuleSet({
   id: STIRFRY_STARS_ID, outcomes: [1, 2, 3], outcomeLabel: stars, scopes: ['easy', 'normal', 'hard'],
-  label: { th: 'ผัดผักกับยาย (แล็บ)', en: 'Stir-fry with Grandma (lab)' },
+  label: { th: 'ผัดผักกับยาย', en: 'Stir-fry with Grandma' },
   metrics: [
     { id: 'score', better: 'higher', integer: true, min: 0, max: 100000, label: { th: 'คะแนน', en: 'Score' } },
     { id: 'progress', better: 'higher', integer: true, min: 0, max: 100, label: { th: 'ความคืบหน้า', en: 'Progress' }, unit: { th: '%', en: '%' } },

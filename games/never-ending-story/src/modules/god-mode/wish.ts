@@ -203,3 +203,43 @@ export async function fetchWishShotUrl(
     return null;
   }
 }
+
+export type WishChangeFailure = WishFailure | 'not-author' | 'not-pending' | 'not-found';
+
+function changeFailure(status: number, code: string): WishChangeFailure {
+  if (status === 403 && code === 'not-author') return 'not-author';
+  if (status === 409) return 'not-pending';
+  if (status === 404) return 'not-found';
+  return failureOf(status, code);
+}
+
+async function changeWish(id: string, method: 'PUT' | 'DELETE', body: unknown, fetcher: typeof fetch, extraHeaders: Record<string, string>): Promise<{ ok: true; wish: WishRow | null } | { ok: false; failure: WishChangeFailure }> {
+  let res: Response;
+  try {
+    const url = new URL(`api/god/wishes/${encodeURIComponent(id)}`, `${location.origin}${appBase()}/`).href;
+    res = await fetcher(url, {
+      method,
+      credentials: 'same-origin',
+      headers: body === undefined ? extraHeaders : { 'content-type': 'application/json', ...extraHeaders },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, failure: 'network' };
+  }
+  let data: { ok?: boolean; error?: string; wish?: unknown } = {};
+  try { data = await res.json(); } catch { /* non-JSON */ }
+  if (!res.ok || data.ok !== true) return { ok: false, failure: changeFailure(res.status, String(data.error ?? '')) };
+  return { ok: true, wish: data.wish && typeof data.wish === 'object' ? asRow(data.wish as Record<string, unknown>) : null };
+}
+
+/** Author deletes their own wish while God has not decided on it. */
+export function deleteWish(id: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  return changeWish(id, 'DELETE', undefined, fetcher, extraHeaders);
+}
+
+/** Author edits the text of their own wish while God has not decided on it, and sends it again. */
+export function resendWish(id: string, text: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  const problem = wishProblem(text);
+  if (problem) return Promise.resolve({ ok: false as const, failure: problem as WishChangeFailure });
+  return changeWish(id, 'PUT', { text: text.trim() }, fetcher, extraHeaders);
+}

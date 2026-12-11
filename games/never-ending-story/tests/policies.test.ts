@@ -225,5 +225,14 @@ await test('service subject matches by account name and is not a super-god bypas
   eq(can(sneak, 'dashboard:read', null, []), false, 'deny by default');
 });
 
+
+await test('a policy subject role=player also matches beta_player, and not God roles', () => {
+  const allow = [pol({ effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['inspect:use'] })];
+  const beta: Principal = { role: 'beta_player', via: 'token', playerId: 'beta-player-01' };
+  eq(can(beta, 'inspect:use', null, allow), true, 'beta matches player subject');
+  eq(can(player, 'inspect:use', null, allow), true, 'player still matches');
+  eq(can(god, 'inspect:use', null, allow), false, 'god does not match a player subject');
+});
+
 if (failed) process.exitCode = 1;
 else console.log('policies unit: deny-wins, bypass, conditions, seed matrix passed');

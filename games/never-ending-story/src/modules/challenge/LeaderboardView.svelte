@@ -6,9 +6,11 @@
   import { offlineState } from '../../lib/offline.svelte';
   import { CHALLENGE_GAMES, DIFFICULTIES, fmtTime, leaderboard, type ChallengeGame, type Difficulty, type LeaderEntry } from './challenge';
   import { currentRuleset, supportedRulesets } from '../../lib/rulesetCatalog';
+  import LeaderboardViewV2 from './LeaderboardViewV2.svelte';
 
+  
   type BoardGame = ChallengeGame | 'stirfry';
-  let { onExit, onPlay }: { onExit: () => void; onPlay: (game: BoardGame) => void } = $props();
+  let { onExit, onPlay, useV2 = false }: { onExit: () => void; onPlay: (game: BoardGame) => void; useV2?: boolean } = $props();
 
   const BOARD_GAMES: BoardGame[] = [...CHALLENGE_GAMES, 'stirfry'];
   let game = $state<BoardGame>('cross');
@@ -54,6 +56,9 @@
 
 </script>
 
+{#if useV2}
+  <LeaderboardViewV2 {onExit} {onPlay} />
+{:else}
 <div class="lb" data-testid="leaderboard">
   <h1 class="sr-only">🏆 {t('board.title')}</h1>
   <div class="tabs two" data-testid="board-scope">
@@ -121,6 +126,7 @@
     <button type="button" class="primary" onclick={() => onPlay(game)}>{t('challenge.start')}</button>
   </div>
 </div>
+{/if}
 
 <style>
   .lb { position: absolute; inset: 0; z-index: 9; height: 100dvh; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 8px; padding: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))) 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; }

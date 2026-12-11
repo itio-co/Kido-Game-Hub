@@ -17,7 +17,7 @@ registerRuleSet({
   outcomes: [1, 2, 3],
   outcomeLabel: starLabel,
   scopes: SCOPES,
-  label: { th: 'ผัดผักกับยาย (แล็บ)', en: 'Stir-fry with Grandma (lab)' },
+  label: { th: 'ผัดผักกับยาย', en: 'Stir-fry with Grandma' },
   metrics: [
     { id: 'score', type: 'number', better: 'higher', integer: true, min: 0, max: 100000, label: { th: 'คะแนน', en: 'Score' } },
     { id: 'progress', type: 'number', better: 'higher', integer: true, min: 0, max: 100, label: { th: 'ความคืบหน้า', en: 'Progress' }, unit: { th: '%', en: '%' } },

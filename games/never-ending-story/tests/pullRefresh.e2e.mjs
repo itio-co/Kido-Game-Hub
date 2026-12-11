@@ -123,5 +123,35 @@ const overscroll = (page) => page.evaluate(() => [getComputedStyle(document.docu
   ok('Android tab: browser pull-to-refresh on the room, off while a game is mounted');
 }
 
+// ---- 4. Android Chrome tab, a lab play screen (shared shell): native pull off ----
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: ANDROID });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['lab:view', 'god_pet:use', 'inspect:use'] }) });
+    }
+    return route.abort();
+  });
+  await page.addInitScript(([s]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem('nesg.player.v1', s);
+    localStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: 'e2e-pull-lab', nickname: 'Tester' }));
+    sessionStorage.setItem('seeded', '1');
+  }, [save]);
+  await page.goto(new URL(BASE).toString());
+  await page.waitForSelector('[data-testid="hud-settings"]', { timeout: 20000 });
+  await page.evaluate(() => { window.location.hash = '#/play/river-crossing'; });
+  await page.waitForSelector('[data-testid="rc-stage"], [data-testid="practice-lab-host"]', { timeout: 20000 });
+  assert.equal(await page.locator('[data-gameplay]').count() > 0, true, 'lab play marks gameplay');
+  assert.deepEqual(await overscroll(page), ['none', 'none'], 'browser pull-to-refresh off on a lab play screen');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ok('Android tab: browser pull-to-refresh off on a lab play screen');
+}
+
 await browser.close();
 console.log(`pullRefresh e2e: ${step} groups passed (shots in ${SHOTS})`);

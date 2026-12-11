@@ -6,11 +6,16 @@
 import { appBase, appStorage } from './deployment';
 import { callbackReturnPath } from './lineReturn';
 import { apiCall, ensureToken, pushNow, switchPlayer } from './cloudSync';
+import { notifyInviteGate, readInviteCode } from './inviteStore';
+import { pathAfterLogin, shouldAdoptPlayer } from './freshLogin';
 import { hasProgress } from './lineMerge';
+import { acceptedNickname } from './nickname';
+import { readPlayerId } from './playerId';
 
 const STATE_KEY = 'nesg.auth.state';
 const PENDING_KEY = 'nesg.auth.pending';
 const NOTICE_KEY = 'nesg.auth.notice';
+const SIGNUP_KEY = 'nesg.auth.lineSignup';
 const STATE_TTL_MS = 10 * 60 * 1000;
 
 export type LineConfig = { clientId: string; channelId: string; redirectUri: string };
@@ -76,6 +81,42 @@ type SessionReply = {
   ticket?: string; preview?: MergePreview;
 };
 
+export type LineSignupPending = { ticket: string; suggestedName: string };
+
+export function readLineSignup(): LineSignupPending | null {
+  const p = readJson<LineSignupPending & { at?: number }>(SIGNUP_KEY);
+  if (!p?.ticket) return null;
+  return { ticket: p.ticket, suggestedName: p.suggestedName ?? '' };
+}
+
+export function writeLineSignup(p: LineSignupPending): void {
+  writeJson(SIGNUP_KEY, { ...p, at: Date.now() });
+}
+
+export function clearLineSignup(): void {
+  appStorage.removeItem(SIGNUP_KEY);
+}
+
+/** Finish a pending LINE signup after the player confirms a display name. */
+export async function completeLineName(ticket: string, nickname: string): Promise<{ ok: true; waiting?: boolean } | { ok: false; error: string }> {
+  const nick = acceptedNickname(nickname);
+  if (!nick) return { ok: false, error: 'bad nickname' };
+  const res = await apiCall('auth/line/session', { method: 'POST', body: JSON.stringify({
+    ticket,
+    nickname: nick,
+    invite: readInviteCode() || undefined,
+    referredBy: appStorage.getItem('nesg.share.from') || undefined,
+  }) });
+  if (!res) return { ok: false, error: 'offline' };
+  const data = (await res.json()) as SessionReply & { waiting?: boolean };
+  if (!res.ok || data.status === 'error' || !data.playerId || !data.token) return { ok: false, error: data.error ?? 'error' };
+  switchPlayer(data.playerId, data.token, data.nickname ?? nick);
+  clearLineSignup();
+  notifyInviteGate();
+  return { ok: true, waiting: data.waiting };
+}
+
+
 /** Handle `/never/callback`: check state, let the Worker trade the code, apply the result, return to the game. */
 export async function handleCallback(href = location.href): Promise<string> {
   const url = new URL(href);
@@ -84,21 +125,41 @@ export async function handleCallback(href = location.href): Promise<string> {
   const saved = readJson<{ state: string; at: number; hash: string; returnTo?: string }>(STATE_KEY);
   appStorage.removeItem(STATE_KEY);
   const back = callbackReturnPath(saved, appBase());
-  const done = (notice: LineNotice) => { writeJson(NOTICE_KEY, { notice, at: Date.now() }); return back; };
+  const done = (notice: LineNotice, home = false) => {
+    writeJson(NOTICE_KEY, { notice, at: Date.now() });
+    return pathAfterLogin(back, appBase(), home);
+  };
   if (url.searchParams.get('error')) return done('cancelled');
   if (!code || !state || !saved || saved.state !== state || Date.now() - saved.at > STATE_TTL_MS) return done('error');
-  const res = await apiCall('auth/line/session', { method: 'POST', body: JSON.stringify({ code }) });
+  const res = await apiCall('auth/line/session', { method: 'POST', body: JSON.stringify({
+    code,
+    nickname: acceptedNickname(readPlayerId().nickname) ?? undefined,
+    invite: readInviteCode() || undefined,
+    referredBy: appStorage.getItem('nesg.share.from') || undefined,
+  }) });
   if (!res?.ok) return done('error');
-  const data = (await res.json()) as SessionReply;
+  const data = (await res.json()) as SessionReply & { suggestedName?: string };
+  if (data.status === 'need-name' && data.ticket) {
+    writeLineSignup({ ticket: data.ticket, suggestedName: data.suggestedName ?? '' });
+    notifyInviteGate();
+    return back;
+  }
   if (data.status === 'adopted' && data.playerId && data.token) {
     switchPlayer(data.playerId, data.token, data.nickname ?? null);
-    return done('adopted');
+    notifyInviteGate();
+    return done('adopted', true);
   }
   if (data.status === 'merge-needed' && data.ticket && data.preview) {
     writeJson(PENDING_KEY, { ticket: data.ticket, preview: data.preview, at: Date.now() } satisfies PendingMerge);
     return back;
   }
-  return done(data.status === 'same' ? 'same' : 'bound');
+  notifyInviteGate();
+  // 'same' / 'bound' still include the primary playerId. A tombstoned local id must switch
+  // (the token already authenticates as the primary, so the Worker reports 'same').
+  const localId = readPlayerId().playerId;
+  const changed = shouldAdoptPlayer(localId, data.playerId);
+  if (changed && data.playerId) switchPlayer(data.playerId, data.token ?? null, data.nickname ?? null);
+  return done(data.status === 'same' ? 'same' : 'bound', changed);
 }
 
 export function pendingMerge(): PendingMerge | null {

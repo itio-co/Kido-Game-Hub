@@ -1,4 +1,4 @@
-// Gamification (module 1.2.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
+// Gamification (module 1.3.0): streak tiers 7/14/30/60/90 clean days (no battery) from the D1 table achievement_defs; only 7 pays 1 Streak Coin.
 // Covers: migrations 015a/015b/020 on main's schema, award after 7 clean days, idempotent retries, a battery resets progress,
 // a broken streak earns again, tier 14 with no reward, table-driven edits, unique-winner grants (race-safe), list API,
 // wallet API, append-only triggers, God void (reversal), God erase, LINE merge, pre-020 fallback. node:sqlite, `npm test`.
@@ -18,6 +18,11 @@ const { default: worker } = await load('worker/index.ts');
 const gam = await load('src/modules/gamification/server.ts');
 const rules = await load('src/modules/gamification/rules.ts');
 const streakLib = await load('src/lib/streak.ts');
+const GAM_VERSION = JSON.parse(readFileSync('src/modules/gamification/module.json', 'utf8')).version;
+
+// 1.3.0: streak coins are no longer paid by default; the ledger / wallet / void / merge paths below are the dormant ones, so they run with the switch on.
+// The default (off) is asserted in section 9 at the end.
+gam.setCoinsPaid(true);
 
 function d1(db) {
   const norm = (a) => a.map((v) => (v === undefined ? null : typeof v === 'boolean' ? Number(v) : v));
@@ -59,7 +64,7 @@ const MIG_D = readFileSync('worker/migrations/021_achievement_admin.sql', 'utf8'
   if (!base) {
     const full = readFileSync('worker/schema.sql', 'utf8');
     base = full.slice(0, full.indexOf('-- 0.8.7 gamification evidence'))
-      .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.8 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
+      .replace(/assisted_inputs(\s+)INTEGER,\n\s*-- 0\.8\.7 \(migration 015b\)[^\n]*\n\s*voided_at\s+INTEGER,\n\s*voided_audit_id[^\n]*\n/, 'assisted_inputs$1INTEGER\n');
   }
   assert.ok(!base.includes('voided_at'), 'pre-015 schema');
   const old = new DatabaseSync(':memory:');
@@ -152,7 +157,7 @@ assert.equal((await wallet(tokA)).balances['streak-coin'], 1);
 const comp = sqlite.prepare('SELECT * FROM player_achievements WHERE player_id=?').get(A);
 assert.equal(comp.period_start, '2026-12-01');
 assert.equal(comp.period_end, '2026-12-07');
-assert.equal(comp.def_version, '1.2.0', 'new awards pin the current definitions version');
+assert.equal(comp.def_version, GAM_VERSION, 'new awards pin the current definitions version');
 assert.equal(comp.scope_key, '');
 assert.equal(comp.exclusive, 0);
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
@@ -268,7 +273,7 @@ const P1 = 'gam-test-player-pppp09', P2 = 'gam-test-player-qqqq10';
 await register(P1); await register(P2);
 const mkWin = (pid, id) => sqlite.prepare(`INSERT INTO win_reports (playerId, game, difficulty, score, client_id, created_at) VALUES (?,?,?,?,?,?) RETURNING id`).get(pid, 'cross', 'easy', 1, id, 1).id;
 const evEvent = async (pid, wr) => {
-  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x','1.2.0','t','server',1)").run(pid, pid, `t:${wr}`, wr);
+  sqlite.prepare("INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, win_report_id, payload_json, payload_sha256, def_version, app_version, actor, created_at) VALUES (?,?,'win.reported',?,?,'{}','x',?,'t','server',1)").run(pid, pid, `t:${wr}`, wr, GAM_VERSION);
   return sqlite.prepare('SELECT id FROM gam_events WHERE idem_key=?').get(`t:${wr}`).id;
 };
 const claim = async (pid, wr, scopeKey, now) => gam.evaluate(env.DB, pid, 'test_first', { value: 1, scopeKey, now, proofFor: () => ({ ids: [wr] }) });
@@ -421,6 +426,30 @@ assert.deepEqual(await gam.eraseStatements(envBare.DB, 'x', { role: 'god', via: 
   assert.equal(list.rows.length, 5);
   assert.equal(list.rows[0].earned, 1);
   assert.equal(list.rows[0].value, 7);
+}
+
+// --- 11. 1.3.0 default: coins are not paid. A 7-day tier still records the achievement and badge, writes no ledger row, and the wallet stays empty. ---
+{
+  gam.setCoinsPaid(false);
+  const rn = await call('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: 'gam-test-nocoin-0001', nickname: 'nocoin' }) });
+  const tn = (await rn.json()).token;
+  let last;
+  for (let d = 0; d < 7; d++) {
+    atDay(700 + d);
+    const r = await call('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tn}` }, body: JSON.stringify({ game: 'jig', clientId: `nc-${String(d).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee` }) });
+    last = (await r.json()).streak;
+  }
+  assert.equal(last.unlocks.length, 1, 'the tier is still earned');
+  assert.equal(last.unlocks[0].achievementId, 'streak-7-row');
+  assert.equal(last.unlocks[0].badge, true, 'badge still granted');
+  assert.equal(last.unlocks[0].coins, null, 'no coin is paid');
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM coin_ledger WHERE player_id='gam-test-nocoin-0001'").get().n, 0, 'no ledger row');
+  const wal = await (await call('/players/me/wallet', { headers: { authorization: `Bearer ${tn}` } })).json();
+  assert.deepEqual(wal.wallet.balances, {}, 'wallet empty');
+  const list = await (await call('/players/me/achievements', { headers: { authorization: `Bearer ${tn}` } })).json();
+  assert.equal(list.rows[0].earned, 1, 'the list still counts it');
+  // Stored coins stay: a player who earned before keeps the ledger row and balance (dormant, not deleted).
+  gam.setCoinsPaid(true);
 }
 
 Date.now = realNow;

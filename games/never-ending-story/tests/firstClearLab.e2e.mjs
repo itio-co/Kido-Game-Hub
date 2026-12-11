@@ -1,5 +1,5 @@
 // A first clear inside the GOD Lab (stir-fry with Grandma) must show the first-clear page above the Lab screen,
-// and its continue button must work (0.9.2: the page used to open on .phone, under the Lab layer, z-index 40 vs 199).
+// and its continue button must work (1.13.1: the page portals onto .phone at z-index 230, above LabDialog at 220).
 // The rhythm round runs on Playwright's fake clock so a bot can stir exactly on every beat. /api is mocked as GOD.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4492/ CHROME=/usr/bin/google-chrome-stable SHOTS=/tmp/first-clear-lab node tests/firstClearLab.e2e.mjs
@@ -65,6 +65,8 @@ await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
 await tickUntil(page.locator('[data-testid="sfg-accept"]'), 'invite');
 await page.locator('[data-testid="sfg-accept"]').tap();
 const stage = page.locator('[data-testid="sfg-stage"]');
+await tickUntil(page.locator('[data-testid="mgc-countdown"]'), 'start countdown');
+await page.clock.runFor(4000);
 await tickUntil(page.locator('[data-testid="sfg-stage"][data-phase="play"] .wok'), 'rhythm round');
 
 // Bot: the round starts on the click above; stir on every beat. One input (0.2.0): when the ingredient ring opens the
@@ -93,9 +95,16 @@ await tickUntil(page.locator('[data-testid="first-clear-page"]'), 'first-clear p
   throw new Error(`${e.message}; phase=${await stage.getAttribute('data-phase')} after ${beats} beats`);
 });
 assert.equal(await stage.getAttribute('data-phase'), 'reveal', 'the win is a real clear (recipe card shown)');
-// The page lives inside the lab layer of the practice list and is the top element at its centre (so a user can see and press it).
-const inLab = await page.evaluate(() => !!document.querySelector('[data-testid="first-clear-page"]')?.closest('[data-testid="practice-lab-host"][data-overlay-host]'));
-assert.ok(inLab, 'first-clear page is inside the lab overlay host');
+// The page portals onto `.phone` at z-index 230 (above LabDialog at 220) so it is visible and tappable.
+const host = await page.evaluate(() => {
+  const el = document.querySelector('[data-testid="first-clear-page"]');
+  return {
+    parentIsPhone: !!el?.parentElement?.classList.contains('phone'),
+    inLab: !!el?.closest('[data-testid="practice-lab-host"]'),
+  };
+});
+assert.ok(host.parentIsPhone, 'first-clear page is a direct child of .phone');
+assert.equal(host.inLab, false, 'first-clear page is not trapped inside the lab overlay host');
 const topHit = await page.evaluate(() => {
   const page = document.querySelector('[data-testid="first-clear-page"]');
   const b = page.querySelector('[data-testid="first-clear-continue"]').getBoundingClientRect();
@@ -106,8 +115,9 @@ assert.ok(topHit, 'continue button is the topmost element (not covered by the La
 await shot('1-page');
 await page.locator('[data-testid="first-clear-continue"]').tap();
 await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 3000 });
-// «ปิด» ran its action after the page: the Lab returns to the practice list.
-await page.locator('.pgrid').waitFor({ timeout: 3000 });
+// «ปิด» ran its action after the page: a room entry returns to the player's room.
+await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
 assert.equal(await page.locator('[data-testid="sfg-stage"]').count(), 0, 'the stage is closed after continue');
 await shot('2-after-continue');
 assert.deepEqual(errors, [], 'no page errors');

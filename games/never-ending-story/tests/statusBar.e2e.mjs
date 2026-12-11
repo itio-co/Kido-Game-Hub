@@ -113,8 +113,8 @@ function flowSave(screen, extra = {}) {
 
 const appScreens = [
   { id: 'home', wait: '.stage', save: flowSave('player-room', { context: 'hub', history: ['player-room'] }), expectBack: false, expectHint: true },
-  { id: 'room', wait: '.stage', save: flowSave('living-room', { history: ['player-room', 'event-select', 'living-room'], context: 'event' }), expectBack: true, expectHint: true },
-  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: true, expectHint: false },
+  { id: 'room', wait: '.stage', save: flowSave('living-room', { history: ['player-room', 'event-select', 'living-room'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: true },
+  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: false },
   { id: 'menu', wait: '.pgrid, .boardbtn', save: flowSave('practice', { history: ['player-room'], context: 'practice', evidence: [] }), expectBack: true, expectHint: false },
 ];
 
@@ -147,6 +147,16 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
     if (expectPlay) items.push(['play', play]);
     if (screen.expectBack) items.push(['back', page.getByTestId('game-status-back')]);
     else assert.equal(await page.getByTestId('game-status-back').count(), 0, `${screen.id}: no back on root at ${viewport.width}`);
+    if (screen.expectEventBack) {
+      const ev = page.getByTestId('event-back');
+      assert.equal(await ev.count(), 1, `${screen.id}: event back at ${viewport.width}`);
+      const evBox = await ev.boundingBox();
+      assert.ok(evBox, `${screen.id}: event back visible at ${viewport.width}`);
+      assert.ok(evBox.x + evBox.width > viewport.width * 0.6, `${screen.id}: event back is on the right at ${viewport.width}`);
+      assert.ok(evBox.y > viewport.height * 0.6, `${screen.id}: event back is at the bottom at ${viewport.width}`);
+    } else {
+      assert.equal(await page.getByTestId('event-back').count(), 0, `${screen.id}: no event back at ${viewport.width}`);
+    }
     if (screen.expectHint) items.push(['hint', page.getByTestId('game-status-hint')]);
     else assert.equal(await page.getByTestId('game-status-hint').count(), 0, `${screen.id}: no hint on this screen at ${viewport.width}`);
     const boxes = {};

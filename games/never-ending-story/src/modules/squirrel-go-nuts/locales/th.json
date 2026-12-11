@@ -31,6 +31,6 @@
   "squirrelNuts.status.steps": "ก้าว {n}/{total}",
   "squirrelNuts.theme.lab.accept": "เริ่มเล่น",
   "squirrelNuts.theme.lab.win": "ลูกไม้เข้าคลังครบแล้ว!",
-  "squirrelNuts.title": "กระรอกเก็บลูกไม้ (แล็บ)",
+  "squirrelNuts.title": "กระรอกเก็บลูกไม้",
   "squirrelNuts.undo": "ถอยหนึ่งก้าว"
 }

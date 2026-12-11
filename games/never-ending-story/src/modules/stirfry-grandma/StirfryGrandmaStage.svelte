@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, StartCountdown, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
-  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
+  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, resetRunState, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
   import { stageTheme } from './themes';
   import { mashConfig } from './mash';
   import { mashSounds, stirSound } from './sfx';
@@ -17,7 +17,7 @@
   const theme = $derived(stageTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
 
-  type Phase = 'intro' | 'play' | 'rim' | 'reveal' | 'lose';
+  type Phase = 'intro' | 'countdown' | 'play' | 'rim' | 'reveal' | 'lose';
   let phase = $state<Phase>('intro');
   let difficulty = $state<StageDifficulty>('easy');
   let result = $state<StageResult | null>(null);
@@ -76,7 +76,22 @@
   function accept(): void {
     result = null;
     rimTap = 0;
-    phase = 'play';
+    window.clearTimeout(timer);
+    phase = 'countdown';
+  }
+
+  function beginPlay(): void {
+    if (phase === 'countdown') phase = 'play';
+  }
+
+  /** Leave a run and return to the how-to. The engine may persist mid-play on unmount, so clear after that. */
+  function leaveToIntro(): void {
+    window.clearTimeout(timer);
+    result = null;
+    rimTap = 0;
+    difficulty = 'easy';
+    phase = 'intro';
+    void tick().then(() => resetRunState(theme));
   }
 
   function finished(run: RhythmStoryResult): void {
@@ -108,11 +123,15 @@
     }, 420);
   }
 
-  onDestroy(() => window.clearTimeout(timer));
+  onDestroy(() => {
+    window.clearTimeout(timer);
+    resetRunState(theme);
+  });
 </script>
 
 <div class="sfg" data-gameplay="minigame" data-testid="sfg-stage" data-phase={phase} data-theme={themeId} style="--sfg-bg:url('{bgHref}')">
   {#if phase === 'intro' || phase === 'lose'}
+    <LabDialog testid="mg-howto-intro">
     <section class="sfg-card" data-testid="sfg-intro">
       {#if phase === 'lose' || invite.length}
         <div class="sfg-who">
@@ -143,13 +162,19 @@
       <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
       <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
     </section>
+    </LabDialog>
+  {:else if phase === 'countdown'}
+    <div class="sfg-play">
+      <StartCountdown onDone={beginPlay} />
+    </div>
   {:else if phase === 'play'}
     <div class="sfg-play">
       {#key `${difficulty}:${story.seed}:${result ? 1 : 0}`}
-        <RhythmGame {pack} {story} onExit={() => (phase = 'intro')} />
+        <RhythmGame {pack} {story} onExit={leaveToIntro} />
       {/key}
     </div>
   {:else}
+      <LabDialog testid="mg-lab-win">
     <section class="sfg-card sfg-reveal" data-testid="sfg-reveal">
       <div class="sfg-wok" class:tap={phase === 'rim'} data-taps={rimTap}>
         {#key rimTap}<img src={imageUrl(theme.dish)} alt="" />{/key}
@@ -176,11 +201,13 @@
         </p>
         <p class="sfg-meta" data-testid="sfg-result">{t('stirfryGrandma.resultLine', { stars: result.stars, score: result.score })}</p>
         <div class="sfg-row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('stirfryGrandma.title'), stars: result.stars, score: result.score, isLab: true }} />
           <button type="button" class="sfg-primary" data-testid="sfg-again" onclick={() => afterWin(() => (phase = 'intro'))}>{t('stirfryGrandma.again')}</button>
           <button type="button" class="sfg-ghost" data-testid="sfg-close" onclick={() => afterWin(onExit)}>{t('stirfryGrandma.close')}</button>
         </div>
       {/if}
     </section>
+      </LabDialog>
   {/if}
 </div>
 {#if clearPage}
@@ -203,9 +230,8 @@
   .sfg-play { position: relative; flex: 1; min-height: 0; }
   .sfg-play :global(.sf.sf) { background-color: transparent; background-image: none; }
   .sfg-play :global(.sf.sf .meters), .sfg-play :global(.sf.sf .prompt) { background: var(--hud); border-radius: 12px; padding: 6px 10px; }
-  /* right inset (72px = the 64px GOD bubble + its edge gap) keeps the bubble parked on the right edge off the cards and their buttons, like the other labs */
   .sfg-card {
-    margin: auto 72px auto 10px;
+    margin: auto 16px;
     padding: 14px;
     border-radius: 18px;
     background: var(--hud);

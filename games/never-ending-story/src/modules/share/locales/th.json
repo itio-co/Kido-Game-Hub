@@ -65,5 +65,12 @@
   "share.og.didIt": "{name}ทำได้",
   "share.og.didItAnon": "ผู้เล่นทำได้",
   "share.og.dare": "แน่จริงมาเอาชนะ",
-  "share.og.inviteAnon": "ผู้เล่นทำได้ {score} คะแนน แน่จริงมาเอาชนะ"
+  "share.og.inviteAnon": "ผู้เล่นทำได้ {score} คะแนน แน่จริงมาเอาชนะ",
+  "share.line": "แชร์ใน LINE",
+  "share.sheet.inviteHint": "คัดลอกลิงก์ หรือแชร์ให้เพื่อนทาง LINE",
+  "share.landing.labLocked": "เปิด Never Ending Story",
+  "share.result.theme": " ({theme})",
+  "share.result.invite": "มาเล่น Never Ending Story ด้วยกัน!",
+  "share.result.withStars": "ฉันได้ {stars}★ ใน{game}",
+  "share.result.cleared": "ฉันผ่าน{game}แล้ว"
 }

@@ -4,5 +4,5 @@ import { HINT_STAR_RULE, registerStarRule } from '../star-rules/api.ts';
 export const nutsStars = registerStarRule('squirrel-go-nuts', {
   ...HINT_STAR_RULE,
   fallback: 'hints',
-  label: { th: 'กระรอกเก็บลูกไม้ (แล็บ)', en: 'Squirrel Go Nuts (lab)' },
+  label: { th: 'กระรอกเก็บลูกไม้', en: 'Squirrel Go Nuts' },
 });

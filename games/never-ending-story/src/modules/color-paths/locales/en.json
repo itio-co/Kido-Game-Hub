@@ -32,5 +32,5 @@
   "colorPaths.status.joined": "Joined {n}/{total}",
   "colorPaths.theme.lab.accept": "Play",
   "colorPaths.theme.lab.win": "Every path is joined!",
-  "colorPaths.title": "Color Paths (lab)"
+  "colorPaths.title": "Color Paths"
 }

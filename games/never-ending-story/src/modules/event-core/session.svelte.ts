@@ -99,6 +99,15 @@ const EVENT_CASE_SCREENS = new Set<ScreenId>([
   'grandma', 'uncle', 'star-box', 'crossword', 'jigsaw', 'slide', 'notebook', 'case-board', 'album',
 ]);
 
+/**
+ * The Kitchen close-up (`kitchen-close`) was removed: its E06 spots moved onto the wide Kitchen.
+ * Saves parked there (screen or back history) resume in `kitchen` instead of a blank page.
+ */
+const REMOVED_SCREENS: Partial<Record<ScreenId, ScreenId>> = { 'kitchen-close': 'kitchen' };
+function remapRemovedScreen(id: ScreenId): ScreenId {
+  return REMOVED_SCREENS[id] ?? id;
+}
+
 const PUZZLE_SCREEN: Record<PuzzleKey, ScreenId> = {
   cross: 'crossword',
   jig: 'jigsaw',
@@ -304,7 +313,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     cleared = saved?.cleared === true || report.caseDone;
     ready = true;
     if (saved?.nav?.screen) {
-      const navScreen = saved.nav.screen as ScreenId;
+      const navScreen = remapRemovedScreen(saved.nav.screen as ScreenId);
       const navSchema = typeof saved.nav.schema === 'number' ? saved.nav.schema : 0;
       slot = saved.nav.slot ?? 'now';
       page = saved.nav.page ?? 0;
@@ -323,7 +332,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         talkSlug = null;
       } else {
         screen = navScreen;
-        history = (saved.nav.history as ScreenId[]) ?? [];
+        history = ((saved.nav.history as ScreenId[]) ?? []).map(remapRemovedScreen);
         practice = saved.nav.practice === true;
         if (saved.nav.context === 'hub' || saved.nav.context === 'event' || saved.nav.context === 'practice') {
           context = saved.nav.context;
@@ -411,6 +420,9 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     });
   }
 
+  /** feature:back-stack (set by the app from the policy): device back steps one screen back inside an event. */
+  let backStack = false;
+
   function eventLeaveState() {
     return { context, practice, practiceRun, caseDone, screen };
   }
@@ -495,6 +507,12 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       if (allowLeave || completionLeave) return;
       if (!isEventRunActive(eventLeaveState())) return;
       window.history.pushState({ nesEventGuard: true }, '', window.location.href);
+      // feature:back-stack: the device back gesture is the same one step as the in-app Back (previous screen),
+      // not a jump out of the event. Nothing to step back to (first screen): keep the old leave confirm.
+      if (backStack && history.length > 0 && screen !== 'cutscene' && screen !== 'ending-comic') {
+        void stepBack();
+        return;
+      }
       requestLeave('event-select', { replace: true, runEnter: false });
     };
     window.addEventListener('popstate', onPop);
@@ -638,6 +656,18 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     persist();
   }
 
+  /**
+   * Put a keepable item (for example a sticker awarded by the item module) into room storage.
+   * Idempotent. Throws if the flow is not ready, same as addFirstClear, so the caller can retry.
+   */
+  function addKeepable(id: string): boolean {
+    if (!ready) throw new Error('flow not ready');
+    if (!id || storage.includes(id) || bag.includes(id)) return false;
+    storage = [...storage, id];
+    persist();
+    return true;
+  }
+
   function gameTitle(game: string): string {
     const card = flow?.practice.find((item) => item.game === game);
     return (card ? locField(card, 'title') : '') || game;
@@ -734,6 +764,27 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       if (left > 0) await wait(left);
       loading = false;
     }
+  }
+
+  async function stepBack(): Promise<void> {
+    if (winResult) return;
+    if (leaveConfirm) { cancelLeave(); return; }
+    if (talk) { talk = null; return; }
+    if (overlay) { overlay = null; return; }
+    const prev = history[history.length - 1];
+    if (!prev) { showToast(t('event.alreadyHere')); return; }
+    if (requestLeave(prev, { fromBack: true })) return;
+    history = history.slice(0, -1);
+    if (prev === 'player-room' || prev === 'level-map') endPractice();
+    if (prev === 'player-room' || prev === 'event-select') {
+      context = 'hub';
+      practice = false;
+      practiceRun = false;
+    } else if (prev === 'practice' || prev === 'level-map') {
+      context = 'practice';
+      practiceRun = true;
+    }
+    await go(prev, true, prev !== 'uncle');
   }
 
   async function go(next: ScreenId, replace = false, runEnter = true, opts?: { fade?: boolean }): Promise<void> {
@@ -1298,6 +1349,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     get labAccess() { return labAccess; },
     setLabAccess(next: boolean) { labAccess = next; },
     addFirstClear,
+    addKeepable,
     gameTitle,
     get seen() { return seen; },
     get levels() { return levels; },
@@ -1360,26 +1412,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     closeOverlay() { overlay = null; },
     async go(next: ScreenId) { await go(next); },
     openHouseMap() { void go('house-map'); },
-    async back() {
-      if (winResult) return;
-      if (leaveConfirm) { cancelLeave(); return; }
-      if (talk) { talk = null; return; }
-      if (overlay) { overlay = null; return; }
-      const prev = history[history.length - 1];
-      if (!prev) { showToast(t('event.alreadyHere')); return; }
-      if (requestLeave(prev, { fromBack: true })) return;
-      history = history.slice(0, -1);
-      if (prev === 'player-room' || prev === 'level-map') endPractice();
-      if (prev === 'player-room' || prev === 'event-select') {
-        context = 'hub';
-        practice = false;
-        practiceRun = false;
-      } else if (prev === 'practice' || prev === 'level-map') {
-        context = 'practice';
-        practiceRun = true;
-      }
-      await go(prev, true, prev !== 'uncle');
-    },
+    back: stepBack,
+    setBackStack(on: boolean) { backStack = on; },
+    /** True while an event run owns the device back (the leave guard) so the app does not add its own entry. */
+    get leaveGuardActive() { return isEventRunActive(eventLeaveState()); },
     tapSpot(spot: FlowSpot) {
       selected = null;
       void perform(spot.action);

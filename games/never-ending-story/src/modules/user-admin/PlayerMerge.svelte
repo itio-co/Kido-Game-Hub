@@ -16,6 +16,7 @@
   let nickChoice = $state<'primary' | 'source'>('primary');
   let reason = $state('');
   let formError = $state('');
+  let open = $state(false);
 
   function errText(e: unknown): string {
     if (e instanceof ApiError) {
@@ -32,14 +33,23 @@
   }
   void loadGroups();
 
-  async function open(p: string, s: string) {
+  function closePanel() {
+    if (preview) preview = null;
+    else open = false;
+  }
+  function openPanel() {
+    open = true;
+    if (groups === null) void loadGroups();
+  }
+
+  async function openPreview(p: string, s: string) {
     formError = ''; ack = false; nickChoice = 'primary'; busy = true;
     try {
       preview = await god<Row>(`player-merge/preview?primary=${encodeURIComponent(p.trim())}&source=${encodeURIComponent(s.trim())}`);
       primaryIn = String(preview.primary.playerId); sourceIn = String(preview.source.playerId);
     } catch (e) { formError = errText(e); preview = null; } finally { busy = false; }
   }
-  const swap = () => open(String(preview?.source.playerId), String(preview?.primary.playerId));
+  const swap = () => openPreview(String(preview?.source.playerId), String(preview?.primary.playerId));
   async function confirm() {
     if (!preview || !ack) return;
     busy = true; formError = '';
@@ -55,8 +65,18 @@
   const kindLabel = (k: string) => t(`god.merge.kind.${k}`);
 </script>
 
-<section class="pm-card" data-testid="merge-card">
-  <h2>{t('god.merge.title')}</h2>
+<button type="button" class="pm-open" data-testid="merge-open" onclick={openPanel}>
+  {t('god.merge.title')}
+  {#if groups && groups.length}<span class="pm-badge" data-testid="merge-badge">{groups.length}</span>{/if}
+</button>
+
+{#if open}
+<div class="pm-scrim" role="presentation" onclick={closePanel}>
+  <section class="pm-sheet pm-panel" role="dialog" aria-modal="true" aria-label={t('god.merge.title')} data-testid="merge-card" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') closePanel(); }}>
+  <div class="pm-head">
+    <h2>{t('god.merge.title')}</h2>
+    <button type="button" class="pm-btn pm-icon" data-testid="merge-close" aria-label={t('god.close')} onclick={closePanel}>✕</button>
+  </div>
   <p class="pm-note">{t('god.merge.help')}</p>
 
   <h3>{t('god.merge.dupes')}</h3>
@@ -74,23 +94,25 @@
             {/each}
           </div>
           <button type="button" class="pm-btn" data-testid="merge-dupe-open"
-            onclick={() => { const [a, b] = g.candidates; const pr = g.suggestedPrimary ?? a.playerId; open(pr, pr === a.playerId ? b.playerId : a.playerId); }}>{t('god.merge.review')}</button>
+            onclick={() => { const [a, b] = g.candidates; const pr = g.suggestedPrimary ?? a.playerId; openPreview(pr, pr === a.playerId ? b.playerId : a.playerId); }}>{t('god.merge.review')}</button>
         </li>
       {/each}
     </ul>
   {/if}
 
   <h3>{t('god.merge.manual')}</h3>
-  <form class="pm-form" onsubmit={(e) => { e.preventDefault(); void open(primaryIn, sourceIn); }}>
+  <form class="pm-form" onsubmit={(e) => { e.preventDefault(); void openPreview(primaryIn, sourceIn); }}>
     <label>{t('god.merge.primary')}<input bind:value={primaryIn} maxlength="64" placeholder="1eebd11c" data-testid="merge-primary" autocomplete="off" /></label>
     <label>{t('god.merge.source')}<input bind:value={sourceIn} maxlength="64" placeholder="97b775f4" data-testid="merge-source" autocomplete="off" /></label>
     <button type="submit" class="pm-btn" data-testid="merge-preview-btn" disabled={busy || primaryIn.trim().length < 8 || sourceIn.trim().length < 8}>{t('god.merge.preview')}</button>
   </form>
   {#if formError && !preview}<p class="pm-err" data-testid="merge-error">{formError}</p>{/if}
-</section>
+  </section>
+</div>
+{/if}
 
 {#if preview}
-  <div class="pm-scrim" role="presentation" onclick={() => (preview = null)}>
+  <div class="pm-scrim pm-preview-scrim" role="presentation" onclick={() => (preview = null)}>
     <div class="pm-sheet" role="alertdialog" aria-modal="true" aria-label={t('god.merge.sheetTitle')} data-testid="merge-sheet" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') preview = null; }}>
       <h2>{t('god.merge.sheetTitle')}</h2>
       <div class="pm-sides" data-testid="merge-sides">
@@ -136,9 +158,14 @@
 {/if}
 
 <style>
-  .pm-card { margin: 16px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); display: grid; gap: 8px; }
-  .pm-card h2, .pm-card h3 { margin: 0; }
-  .pm-card h3 { font-size: 1em; margin-top: 6px; }
+  .pm-open { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--cyan); background: var(--chip); color: var(--foam); font-weight: 700; cursor: pointer; }
+  .pm-badge { min-width: 1.25em; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.8em; text-align: center; }
+  .pm-panel { display: grid; gap: 8px; }
+  .pm-head { display: flex; align-items: center; gap: 8px; }
+  .pm-head h2 { flex: 1; min-width: 0; margin: 0; }
+  .pm-icon { flex: none; padding: 8px 12px; }
+  .pm-preview-scrim { z-index: 61; }
+  .pm-panel h3 { font-size: 1em; margin: 6px 0 0; }
   .pm-note { opacity: 0.7; font-size: 0.88em; margin: 0; }
   .pm-err { color: var(--danger); margin: 0; }
   .pm-warn { color: var(--text); margin: 0; font-size: 0.9em; border-left: 3px solid var(--accent); padding-left: 8px; }

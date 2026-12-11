@@ -7,8 +7,8 @@
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
   import { clearPianoShare, pianoShareSetting, rememberPianoShare } from './share';
   import { PianoAudio } from './audio';
-  import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, type Run } from './engine';
-  import { isPianoCode, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
+  import { accuracy, buildChart, createRun, HIT_LINE_FROM_BOTTOM, MIN_NOTE_PX, PORTRAIT_LOOKAHEAD, PORTRAIT_MIN_NOTE_PX, isFinished, noteHeadY, noteHeight, press, release, starsFor, sweep, visualFallMs, type Run } from './engine';
+  import { autoKeyboardOctave, clampKeyboardOctave, isPianoCode, keyboardRangeLabel, labelForMidi, midiForCode, SHIFT_DOWN_CODES, SHIFT_UP_CODES } from './keymap';
   import { buildKeys, clampOctave, noteName, octaveStart, songStartOctave, spanForWidth, type KeyDef } from './notes';
   import manifest from './module.json';
   import { PIANO_DIFFICULTIES, pianoRuleset, type PianoDifficulty } from './ruleset';
@@ -27,6 +27,7 @@
   const finePointer = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   let prefs = $state<PianoPrefs>(readPrefs());
+  let kbOctave = $state(clampKeyboardOctave(prefs.octave));
   let lastSessionId = $state<string | null>(null);
   // A fresh session after เล่นต่อ (minigame-core host remount) goes straight into the chosen song.
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
@@ -40,17 +41,22 @@
   /** Inner width of the keyboard row, used to pick how many octaves fit. */
   let boardW = $state(typeof window === 'undefined' ? 824 : Math.max(320, window.innerWidth - 24));
   let hostEl = $state<HTMLDivElement | undefined>(undefined);
+  const readPortrait = (): boolean => typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches;
+  let portrait = $state(readPortrait());
 
   const span = $derived(spanForWidth(boardW));
   const octave = $derived(
     screen === 'song' ? songStartOctave(SONG_OCTAVE, span) : clampOctave(prefs.octave, span),
   );
   const viewStart = $derived(octaveStart(octave));
+  const kbStart = $derived(octaveStart(kbOctave));
+  const kbRangeLabel = $derived(keyboardRangeLabel(kbOctave));
   const layout = $derived(buildKeys(viewStart, span));
   const whites = $derived(layout.keys.filter((k) => !k.black));
   const blacks = $derived(layout.keys.filter((k) => k.black));
-  const rangeLabel = $derived(`${noteName(viewStart)}–${noteName(viewStart + 12 * span)}`);
   const timing = $derived(rules.difficulties[prefs.difficulty]);
+  const visFall = $derived(visualFallMs(timing.fallMs, portrait ? PORTRAIT_LOOKAHEAD : 1));
+  const noteMinPx = $derived(portrait ? PORTRAIT_MIN_NOTE_PX : MIN_NOTE_PX);
   const song = $derived(songById(prefs.song));
 
   let pressed = $state<Record<number, number>>({});
@@ -138,14 +144,19 @@
   }
 
   function shiftOctave(delta: number): void {
-    if (screen !== 'free') return;
-    const next = clampOctave(prefs.octave + delta, span);
-    if (next === octave) return;
-    prefs = { ...prefs, octave: next };
-    writePrefs(prefs);
+    if (screen === 'menu') return;
+    const next = clampKeyboardOctave(kbOctave + delta);
+    if (next === kbOctave) return;
+    kbOctave = next;
+    if (screen === 'free') {
+      prefs = { ...prefs, octave: clampOctave(next, span) };
+      writePrefs(prefs);
+    }
   }
 
   function measureBoard(): void {
+    const nextPortrait = readPortrait();
+    if (nextPortrait !== portrait) portrait = nextPortrait;
     const el = hostEl;
     if (!el) return;
     const cs = getComputedStyle(el);
@@ -212,6 +223,7 @@
     rememberPianoShare({ song: song.id, level: prefs.difficulty });
     const chart = buildChart(song, timing, rules.leadInBeats, octaveStart(SONG_OCTAVE));
     run = createRun(chart);
+    kbOctave = autoKeyboardOctave(chart.notes.map((n) => n.midi));
     heldNote.clear();
     score = 0;
     combo = 0;
@@ -236,6 +248,7 @@
     screen = 'free';
     phase = 'play';
     msg = '';
+    kbOctave = clampKeyboardOctave(prefs.octave);
   }
 
   async function sharePiano(): Promise<void> {
@@ -334,7 +347,7 @@
     tick = (tick + 1) % 1_000_000;
     if (isFinished(run) && !finishing) {
       finishing = true;
-      doneTimer = window.setTimeout(finishSong, Math.max(450, Math.round(timing.fallMs * HIT_LINE_FROM_BOTTOM + 250)));
+      doneTimer = window.setTimeout(finishSong, Math.max(450, Math.round(visFall * HIT_LINE_FROM_BOTTOM + 250)));
     }
   }
 
@@ -355,7 +368,7 @@
       kbUsed = true;
       labels = true;
     }
-    const midi = midiForCode(e.code, viewStart);
+    const midi = midiForCode(e.code, kbStart);
     if (midi !== null) noteDown(`kb:${e.code}`, midi);
   }
   function onKeyUp(e: KeyboardEvent): void {
@@ -442,21 +455,21 @@
     void tick;
     if (screen !== 'song' || !run) return [];
     const t = songTime();
-    const out: { id: number; left: number; width: number; y: number; h: number; status: string; name: string }[] = [];
+    const out: { id: number; left: number; width: number; y: number; h: number; status: string; name: string; beats: number }[] = [];
     for (const note of run.chart.notes) {
       const status = run.status[note.id];
       const released = run.releaseStatus[note.id];
       const key = keyByMidi.get(note.midi);
       if (!key) continue;
-      const bottom = noteHeadY(t, note.at, timing.fallMs, fallH);
-      const h = noteHeight(note.durationMs, timing.fallMs, fallH, note.hold);
+      const bottom = noteHeadY(t, note.at, visFall, fallH);
+      const h = noteHeight(note.durationMs, visFall, fallH, note.hold, HIT_LINE_FROM_BOTTOM, noteMinPx);
       if (bottom < 0 || bottom - h > fallH) continue;
       const width = (100 / layout.whites) * 0.86;
       let look = status ?? 'wait';
       if (note.hold && (status === 'perfect' || status === 'good') && released === null) look = 'holding';
       else if (status === 'miss' || released === 'miss') look = 'miss';
       else if (status === 'perfect' || status === 'good') look = status;
-      out.push({ id: note.id, left: key.center - width / 2, width, y: bottom - h, h, status: look, name: noteName(note.midi).replace(/\d/, '') });
+      out.push({ id: note.id, left: key.center - width / 2, width, y: bottom - h, h, status: look, name: noteName(note.midi).replace(/\d/, ''), beats: note.beats });
     }
     return out;
   });
@@ -475,7 +488,7 @@
   }
 
   function keyLabel(k: KeyDef): string | null {
-    return labels ? labelForMidi(k.midi, viewStart) : null;
+    return labels ? labelForMidi(k.midi, kbStart) : null;
   }
   const showNames = $derived(screen === 'song' && timing.names);
 
@@ -498,20 +511,22 @@
   data-song={prefs.song}
   data-span={span}
   data-octave={octave}
+  data-kb-octave={kbOctave}
   data-board={Math.round(boardW)}
   data-labels={labels ? 'on' : 'off'}
   data-version={manifest.version}
+  data-lookahead={portrait ? PORTRAIT_LOOKAHEAD : 1}
 >
   <header class="top">
     {#if screen === 'song'}
       <div class="stat" aria-live="off"><span>{c('score')} <b data-testid="piano-score">{score}</b></span><span>{c('combo')} <b data-testid="piano-combo">x{combo}</b></span></div>
     {/if}
     <div class="tools">
-      {#if screen === 'free'}
-        <div class="oct" role="group" aria-label={c('range', { range: rangeLabel })}>
-          <button type="button" class="ib" data-testid="piano-oct-down" aria-label={c('octaveDown')} disabled={octave <= clampOctave(0, span)} onclick={() => shiftOctave(-1)}>◀</button>
-          <b class="rng" data-testid="piano-range">{rangeLabel}</b>
-          <button type="button" class="ib" data-testid="piano-oct-up" aria-label={c('octaveUp')} disabled={octave >= clampOctave(99, span)} onclick={() => shiftOctave(1)}>▶</button>
+      {#if screen !== 'menu'}
+        <div class="oct" role="group" aria-label={c('range', { range: kbRangeLabel })}>
+          <button type="button" class="ib" data-testid="piano-oct-down" aria-label={c('octaveDown')} disabled={kbOctave <= clampKeyboardOctave(0)} onclick={() => shiftOctave(-1)}>◀</button>
+          <b class="rng" data-testid="piano-range">{kbRangeLabel}</b>
+          <button type="button" class="ib" data-testid="piano-oct-up" aria-label={c('octaveUp')} disabled={kbOctave >= clampKeyboardOctave(99)} onclick={() => shiftOctave(1)}>▶</button>
         </div>
       {/if}
       {#if screen !== 'menu'}
@@ -559,7 +574,7 @@
       {#if screen === 'song'}
         <div class="prog"><i style="width:{progress}%"></i></div>
         {#each falling as n (n.id)}
-          <div class="note {n.status}" data-note={n.id} style="left:{n.left}%;width:{n.width}%;height:{n.h}px;transform:translateY({n.y}px)">{showNames ? n.name : ''}</div>
+          <div class="note {n.status}" data-note={n.id} data-beats={n.beats} data-h={Math.round(n.h)} style="left:{n.left}%;width:{n.width}%;height:{n.h}px;transform:translateY({n.y}px)">{showNames ? n.name : ''}</div>
         {/each}
         <div class="hitline"></div>
         <div class="msg {msgKind}" data-testid="piano-judgement" data-judgement={msg ? msgKind : ''} role="status">{msg || '\u00a0'}</div>
@@ -573,7 +588,7 @@
         </div>
       {/if}
     </div>
-    <div class="kbd" role="group" aria-label={c('keysAria')} data-testid="piano-keys" style="--whites:{layout.whites}">
+    <div class="kbd" role="group" aria-label={c('keysAria')} data-testid="piano-keys" style="--whites:{layout.whites};--pn-white-w:{Math.max(24, boardW / layout.whites)}px">
       {#each whites as k (k.midi)}
         {@const lab = keyLabel(k)}
         <button type="button" class="key white" class:down={!!pressed[k.midi]} class:bad={wrongMidi === k.midi} data-midi={k.midi} data-note={k.name} style="left:{k.left}%;width:{k.width}%" aria-label={k.name} onpointerdown={(e) => down(e, k)} onpointerup={up} onpointercancel={up} onpointerleave={up} oncontextmenu={(e) => e.preventDefault()}>
@@ -616,7 +631,7 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  .top { display: flex; align-items: center; gap: 8px; flex: none; min-height: 42px; }
+  .top { display: flex; align-items: center; gap: 8px; flex: none; min-height: 42px; min-width: 0; }
   .ttl { min-width: 0; display: flex; flex-direction: column; }
   .ttl h1 { margin: 0; font-size: 16px; line-height: 1.1; white-space: nowrap; }
   .ver { font-size: 10px; opacity: 0.65; white-space: nowrap; }
@@ -730,6 +745,9 @@
   .freehint p { margin: 0; font-size: 13px; opacity: 0.85; }
   .held { font-size: 26px !important; font-weight: 900; color: var(--accent); min-height: 34px; opacity: 1 !important; }
   .kbd { position: relative; flex: none; height: clamp(120px, 42%, 46vh); border-radius: 10px; touch-action: none; }
+  @media (orientation: portrait) {
+    .kbd { height: clamp(120px, calc(var(--pn-white-w, 48px) * 4), 28vh); }
+  }
   .key { position: absolute; top: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; touch-action: none; transition: background 60ms linear, transform 60ms linear; }
   .key.white { height: 100%; background: var(--piano-key-white); border: 1px solid var(--piano-key-white-edge); border-radius: 0 0 8px 8px; color: var(--piano-key-white-ink); box-sizing: border-box; padding-bottom: 6px; z-index: 1; }
   .key.black { height: 62%; background: var(--piano-key-black); border-radius: 0 0 6px 6px; color: var(--piano-key-black-ink); z-index: 2; padding-bottom: 6px; border: 1px solid var(--piano-key-edge); box-sizing: border-box; }
@@ -739,6 +757,14 @@
   .key .nm { font-size: 11px; font-weight: 700; opacity: 0.7; }
   .key .lb { font-size: 14px; font-weight: 900; background: var(--piano-key-label); border-radius: 6px; padding: 1px 6px; }
   .key.black .lb { background: var(--piano-key-label-on-black); font-size: 12px; padding: 1px 4px; }
+  @media (max-width: 480px) {
+    .top { gap: 4px; min-height: 32px; }
+    .stat { gap: 6px; margin-left: 0; font-size: 12px; flex: 0 1 auto; min-width: 0; }
+    .tools { gap: 3px; flex: 1 0 auto; min-width: 0; justify-content: flex-end; }
+    .oct { gap: 2px; min-width: 0; }
+    .rng { min-width: 0; font-size: 12px; }
+    .ib { min-width: 28px; width: 28px; height: 28px; padding: 0; font-size: 13px; border-width: 1px; border-radius: 8px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .key { transition: none; }
   }

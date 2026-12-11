@@ -10,12 +10,14 @@
   import LineMark from './LineMark.svelte';
 
   // askLine: first run only. Opening scenes -> "log in with LINE?" -> name. onLineStart marks the prologue seen before we leave for LINE.
-  let { onDone, askLine = false, onLineStart = () => {} }: { onDone: () => void; askLine?: boolean; onLineStart?: () => void } = $props();
+  // startAtLine: skip the comics and open the LINE step (logout resume, or feature:first-run-login).
+  // loginPage: copy for the sign-in landing («เข้าสู่ระบบด้วย LINE» + «เริ่มใหม่»).
+  let { onDone, askLine = false, startAtLine = false, loginPage = false, onLineStart = () => {} }: { onDone: () => void; askLine?: boolean; startAtLine?: boolean; loginPage?: boolean; onLineStart?: () => void } = $props();
 
   const profile = readPlayerId();
   let page = $state(0);
   let naming = $state(false);
-  let asking = $state(false);
+  let asking = $state(!!(startAtLine && askLine));
   let skipped = false;
   let busy = $state(false);
   let lineFailed = $state(false);
@@ -65,13 +67,13 @@
 <div class="prologue" data-testid="prologue">
   {#if asking}
     <section class="name line" data-testid="prologue-line">
-      <h1>{t('prologue.line.title')}</h1>
-      <p>{t('prologue.line.body')}</p>
+      <h1>{t(loginPage || startAtLine ? 'prologue.line.titleLogin' : 'prologue.line.title')}</h1>
+      <p>{t(loginPage || startAtLine ? 'prologue.line.bodyLogin' : 'prologue.line.body')}</p>
       <button type="button" class="linebtn" data-testid="prologue-line-login" disabled={busy || offlineState.offline} onclick={login}>
         <LineMark />
         {t('settings.line.login')}
       </button>
-      <button type="button" class="alt" data-testid="prologue-line-later" disabled={busy} onclick={later}>{t('prologue.line.later')}</button>
+      <button type="button" class="alt" data-testid="prologue-line-later" disabled={busy} onclick={later}>{t(loginPage || startAtLine ? 'prologue.line.startFresh' : 'prologue.line.later')}</button>
       <small class:bad={lineFailed || offlineState.offline} data-testid="prologue-line-note">{lineFailed ? t('settings.line.offline') : offlineState.offline ? t('offline.needsServer') : t('prologue.line.note')}</small>
     </section>
   {:else if !naming}

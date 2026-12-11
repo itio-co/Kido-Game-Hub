@@ -2,7 +2,7 @@
   import { flushSync, onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { BOARD, GAME_ID, NODE_R, PHYS, RopeSim, SETTLE_STEPS, hintFor, hintsLeft, knotResult, scramble, type KnotResult, type Pt } from './knot';
   import { knotTheme, levelById } from './themes';
 
@@ -231,8 +231,9 @@
   onDestroy(() => { if (raf) cancelAnimationFrame(raf); });
 </script>
 
-<div class="ku" data-testid="ku-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-difficulty={level.difficulty} data-seed={seed} data-crossings={crossings} data-moves={moves} data-hooked={hooked} data-frame-ms={frameMs.toFixed(3)} data-frames={frames}>
+<div class="ku" data-gameplay="minigame" data-testid="ku-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-difficulty={level.difficulty} data-seed={seed} data-crossings={crossings} data-moves={moves} data-hooked={hooked} data-frame-ms={frameMs.toFixed(3)} data-frames={frames}>
   {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
     <section class="ku-card" data-testid="ku-intro">
       {#if invite.length}
         <div class="ku-bubble">
@@ -253,6 +254,7 @@
       <button type="button" class="ku-primary" data-testid="ku-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="ku-ghost" onclick={onExit}>{t('knotUntangle.later')}</button>
     </section>
+    </LabDialog>
   {:else}
     <div class="ku-bar">
       <b class="ku-name">{levelLabel(lid)}</b>
@@ -321,6 +323,7 @@
         <button type="button" class="ku-ghost" data-testid="ku-rearrange" onclick={rearrange}>{t('knotUntangle.rearrange')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="ku-win" data-testid="ku-reveal">
         <p class="ku-say">{line('win')}</p>
         {#if result.reveal?.kind === 'text'}<p class="ku-value" data-testid="ku-reveal-value">{t(result.reveal.key)}</p>
@@ -329,10 +332,12 @@
         <p class="ku-meta" data-testid="ku-result">{t('knotUntangle.resultLine', { start: result.startCrossings, moves: result.moves, hints: result.hints })}</p>
         <div class="ku-row">
           <button type="button" class="ku-ghost" data-testid="ku-retry" onclick={() => afterWin(start)}>{t('knotUntangle.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('knotUntangle.title'), timeMs: result.ms, isLab: true }} />
           <button type="button" class="ku-primary" data-testid="ku-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('knotUntangle.next') : t('knotUntangle.again')}</button>
         </div>
         <button type="button" class="ku-ghost" data-testid="ku-close" onclick={() => afterWin(onExit)}>{t('knotUntangle.close')}</button>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -355,7 +360,7 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the Lab header fix keeps it off the title) */
-  .ku-card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .ku-card { margin: auto 16px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .ku-bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .ku-bubble p { margin: 4px 0; line-height: 1.45; }
   .ku-howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

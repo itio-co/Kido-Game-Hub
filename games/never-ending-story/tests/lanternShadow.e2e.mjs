@@ -37,7 +37,7 @@ async function run(name, width, height, mobile) {
   await page.addInitScript((s) => {
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('nesg.player.v1', s);
-    // park the GOD bubble bottom-left, clear of the title, the wall, the lantern and the turn buttons
+    // park the GOD bubble bottom-left, clear of the title, the wall and the lock wheels
     localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.04, y: 0.9 }));
     sessionStorage.setItem('seeded', '1');
   }, seed);
@@ -55,7 +55,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      const h2 = document.querySelector('[data-overlay-host] header h2');
+      const h2 = document.querySelector('[data-testid="game-status-title"]');
       const f = document.querySelector('[data-testid="god-float"]');
       return { a: box(h2), b: box(f) };
     });
@@ -64,18 +64,22 @@ async function run(name, width, height, mobile) {
   };
   const plates = page.locator('[data-testid="ls-plate"]');
   const angle = async (k) => Number(await plates.nth(k).getAttribute('data-angle'));
-  /** Turn every plate home with the turn buttons; returns presses used. */
-  const solveByButtons = async () => {
+  /** Turn every plate home by tapping the upper or lower half of its wheel. */
+  const solveByWheels = async () => {
     const count = await plates.count();
     for (let k = 0; k < count; k++) {
       if ((await page.locator('[data-testid="ls-stage"]').getAttribute('data-phase')) !== 'play') break;
       if ((await plates.nth(k).getAttribute('data-locked')) === 'true') continue;
-      await plates.nth(k).click();
       for (let i = 0; i < 26; i++) {
         if ((await page.locator('[data-testid="ls-stage"]').getAttribute('data-phase')) !== 'play') break;
         const a = await angle(k);
         if (a === 0) break;
-        await page.locator(`[data-testid="${a > 0 ? 'ls-left' : 'ls-right'}"]`).click();
+        const box = await plates.nth(k).boundingBox();
+        assert.ok(box, `plate ${k} wheel`);
+        const x = box.x + box.width / 2;
+        const y = a > 0 ? box.y + box.height * 0.22 : box.y + box.height * 0.78;
+        await page.mouse.click(x, y);
+        await page.waitForTimeout(160);
       }
     }
   };
@@ -89,10 +93,10 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), difficulty (plate count), figure picker
   await page.locator('[data-testid="ls-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="ls-puzzle"]').inputValue(), 'heart', 'lab opens on the heart');
   const howto = await page.locator('[data-testid="ls-howto"]').innerText();
-  assert.match(howto, /แตะเลือกแผ่น แล้วลากเพื่อหมุน/);
+  assert.match(howto, /ปัดวงล้อขึ้นลงเพื่อหมุนแผ่น/);
   assert.match(howto, /หมุนจนเงาบนผนังเป็นรูป/);
   assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('.ls-note').count(), 0, 'no extra plates-note under the picker');
@@ -119,27 +123,30 @@ async function run(name, width, height, mobile) {
   assert.match(await page.locator('[data-testid="ls-hint"]').textContent(), /\(2\)/);
   await shot('hint-ghost');
 
-  // Drag round the lantern: picks the outer ring and turns it
-  const dial = await page.locator('[data-testid="ls-dial"]').boundingBox();
-  const cx = dial.x + dial.width / 2;
-  const cy = dial.y + dial.height / 2;
-  const r = (184 / 400) * dial.width; // outer ring of 2 plates
+  // Swipe the second plate wheel up: the angle must change
+  const wheel = plates.nth(1);
+  const box = await wheel.boundingBox();
+  assert.ok(box, 'plate 2 wheel is visible');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
   const before = await angle(1);
-  await page.mouse.move(cx + r, cy);
+  await page.mouse.move(cx, cy);
   await page.mouse.down();
-  for (let i = 1; i <= 6; i++) { const a = (i * 7 * Math.PI) / 180; await page.mouse.move(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy - i * 14);
   await page.mouse.up();
-  assert.equal(await plates.nth(1).getAttribute('aria-checked'), 'true', 'drag on the outer ring picks plate 2');
+  await page.waitForTimeout(350);
   const after = await angle(1);
-  assert.ok(after !== before, `drag turned plate 2 (${before} -> ${after})`);
-  await shot('dragged');
+  assert.ok(after !== before, `swipe turned plate 2 (${before} -> ${after})`);
+  await shot('swiped');
 
-  await solveByButtons();
+  await solveByWheels();
   await page.locator('[data-testid="ls-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="ls-reveal"]').waitFor({ timeout: 5000 }); // after the win flash
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'หัวใจ');
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 2, '1 hint -> 2 stars');
   assert.match(await page.locator('[data-testid="ls-sticker"]').innerText(), /สติกเกอร์เงาหัวใจ/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /heart · won · easy · 2/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="ls-result"]').innerText(), /ได้ 2 ดาว/);
   await noOverflow('reveal');
   await shot('win');
 
@@ -152,17 +159,19 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="first-clear-continue"]').click();
   await page.locator('[data-testid="ls-wick"]').click();
   await page.locator('[data-testid="ls-stage"][data-phase="play"][data-puzzle="d7"]').waitFor({ timeout: 5000 });
-  await solveByButtons();
+  await solveByWheels();
   await page.locator('[data-testid="ls-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="ls-reveal"]').waitFor({ timeout: 5000 }); // after the win flash
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 3, 'no hints -> 3 stars');
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'เลข 7');
   await shot('next-seven');
   await page.locator('[data-testid="ls-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
-  await page.locator('.pgrid').waitFor({ timeout: 3000 });
+  await page.locator('[data-testid="room-theme-btn"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.pgrid').count(), 0, 'back from a room entry returns to the room, not the practice list');
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, light, hint, drag, turn buttons, win, first clear once`);
+  console.log(`ok ${name}: lab entry, light, hint, swipe wheel, win, first clear once`);
   await ctx.close();
 }
 

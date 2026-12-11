@@ -1,6 +1,7 @@
 // Connecting Star lab (GDP-0002, one-stroke rule): GOD opens it from the GOD float Lab menu and clears one constellation in one
 // stroke (drag across stars, taps, undo, start over; a reused line and a line from a star that is not the end star are refused);
-// the first clear grants first-clear:connecting-star and shows the shared achievement page. /api is mocked.
+// the figure is checked automatically (no Check button); a win shows Replay (restart this level);
+// constellation stickers are awarded by the item module; the first clear grants first-clear:connecting-star and shows the shared achievement page. /api is mocked.
 // 412x915 (real touch events through CDP) and 1280x800 (mouse). Not in `npm test` (needs a browser and a static or Vite server):
 //   BASE=http://127.0.0.1:4391/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-connecting-star node tests/connectingStar.e2e.mjs
 import assert from 'node:assert/strict';
@@ -83,7 +84,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to (no story), difficulty, constellation picker
   await page.locator('[data-testid="cs-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="cs-puzzle"]').inputValue(), 'house', 'lab opens on the easy house');
   const howto = await page.locator('[data-testid="cs-howto"]').innerText();
   assert.match(howto, /ลากเส้นผ่านดาวทุกดวงในครั้งเดียว/);
@@ -162,9 +163,9 @@ async function run(name, width, height, mobile) {
   assert.deepEqual(await lineKeys(), ['0-1'], 'line from a non-end star draws nothing');
   assert.deepEqual(await endStar(), ['0'], 'end star unchanged');
   await shot('refused-not-end');
-  // 4) too early: missing count
-  await page.locator('[data-testid="cs-check"]').click();
-  assert.match(await msgText(), new RegExp(`ยังขาดอีก ${P.edges.length - 1} เส้น`));
+  // 4) incomplete stroke stays in play: there is no Check button
+  assert.equal(await page.locator('[data-testid="cs-check"]').count(), 0, 'no manual check button');
+  assert.equal(await page.locator('[data-testid="cs-stage"]').getAttribute('data-phase'), 'play', 'incomplete stroke does not auto-win');
   // 5) start over clears the stroke; any star starts again
   await page.locator('[data-testid="cs-restart"]').click();
   assert.deepEqual(await lineKeys(), [], 'start over clears the lines');
@@ -182,45 +183,63 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="cs-undo"]').click();
   assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2'], 'undo removes the last line');
   assert.deepEqual(await endStar(), ['1'], 'undo moves the end back');
-  // 8) one continuous drag across stars: 1 -> 3 -> 4 -> 2
-  await drag([1, 3, 4, 2]);
-  assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2', '1-3', '3-4', '2-4'], 'one drag draws several lines');
+  // 8) one continuous drag across stars: 1 -> 3 -> 4, still in play; the last line (4-2) auto-wins
+  await drag([1, 3, 4]);
+  assert.deepEqual(await lineKeys(), ['0-1', '0-2', '1-2', '1-3', '3-4'], 'one drag draws several lines');
   await noOverflow('play');
   await shot('play-done');
-  await page.locator('[data-testid="cs-check"]').click();
+  await drag([4, 2]);
 
-  // Win: glowing figure, stars from hints (1 hint = 2 stars), sticker
+  // Win: auto-check as the last line is drawn — glowing figure, stars from hints (1 hint = 2 stars), sticker from the item module
   await page.locator('[data-testid="cs-reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cs-check"]').count(), 0, 'no check button on the win screen');
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 2);
-  assert.match(await page.locator('[data-testid="cs-sticker"]').innerText(), /สติกเกอร์กลุ่มดาวบ้าน/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /lab · house · won · easy · 2/);
+  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /กลุ่มดาวบ้าน/);
+  assert.doesNotMatch(await page.locator('[data-testid="item-reward"]').innerText(), /ได้สติกเกอร์/);
+  assert.equal(await page.locator('[data-testid="item-reward"]').getAttribute('data-slug'), 'cs-house');
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="cs-result"]').innerText(), /ได้ 2 ดาว/);
+  const savedWin = await page.evaluate(() => localStorage.getItem('nesg.player.v1') ?? '');
+  assert.ok(savedWin.includes('cs-house'), 'item module stored the house sticker in the save');
   await noOverflow('reveal');
   await shot('win');
 
-  // First clear: the shared achievement page, then the next constellation
-  await page.locator('[data-testid="cs-again"]').click();
+  // Replay restarts this level (after the shared first-clear page)
+  assert.match(await page.locator('[data-testid="minigame-win-replay"]').innerText(), /เล่นอีกครั้ง/);
+  await page.locator('[data-testid="minigame-win-replay"]').click();
   await page.locator('[data-testid="first-clear-page"]').waitFor({ timeout: 5000 });
   await shot('first-clear');
   const saved = await page.evaluate(() => localStorage.getItem('nesg.player.v1') ?? '');
   assert.ok(saved.includes('first-clear:connecting-star'), 'first clear is in the save');
   await page.locator('[data-testid="first-clear-page"] button').first().click();
+  await page.locator('[data-testid="cs-stage"][data-phase="play"][data-puzzle="house"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cs-check"]').count(), 0, 'no check button after replay');
+  await shot('replay-house');
+
+  // Next constellation still works; second clear (fish) auto-wins; no first-clear page again
+  // Back to the win of house? We are in play of house. Use the intro? We need to win again or open next from a win.
+  // Finish house once more (no hints this time? hints reset on start()) then Next.
+  // After start() the lie phase may already have become play (waited above).
+  await tap(1); await tap(0); await tap(2); await tap(1);
+  await drag([1, 3, 4, 2]);
+  await page.locator('[data-testid="cs-reveal"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="item-reward"]').getAttribute('data-granted'), '0', 'repeat house win does not grant a second sticker');
+  await page.locator('[data-testid="cs-again"]').click();
   await page.locator('[data-testid="cs-stage"][data-phase="play"][data-puzzle="fish"]').waitFor({ timeout: 5000 });
   await shot('next-fish');
 
-  // Second clear (fish, no hints, 0 odd stars so any star starts) in one stroke by taps; no first-clear page again
   const trail = eulerTrail(PUZZLES.fish.edges);
   assert.equal(trail.length, PUZZLES.fish.edges.length + 1);
   await tap(trail[0]);
   for (const s2 of trail.slice(1)) await tap(s2);
-  assert.equal((await lineKeys()).length, PUZZLES.fish.edges.length, 'every fish line drawn once');
-  await page.locator('[data-testid="cs-check"]').click();
-  await page.locator('[data-testid="cs-reveal"]').waitFor();
+  await page.locator('[data-testid="cs-reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 3);
+  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /กลุ่มดาวปลา/);
   await page.locator('[data-testid="cs-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`ok ${name}: lab entry, one stroke by drag + taps, reused line and non-end start refused, undo, start over, hint, check, win, first clear once`);
+  console.log(`ok ${name}: lab entry, one stroke by drag + taps, reused line and non-end start refused, undo, start over, hint, auto-check, item-module sticker, replay, first clear once`);
   await ctx.close();
 }
 

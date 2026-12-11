@@ -5,3 +5,4 @@ export {
 } from './crossing';
 export { LEVELS, RIVER_THEMES, levelById, riverTheme } from './themes';
 export { default as RiverCrossingStage } from './RiverCrossingStage.svelte';
+export { RIVER_HOWTO, RIVER_HOWTO_LEVELS } from './howto.ts';

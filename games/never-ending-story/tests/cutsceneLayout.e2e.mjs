@@ -2,7 +2,7 @@
 //   static server on dist/, then:
 //   BASE=http://127.0.0.1:4173/never/ CHROME=/usr/bin/google-chrome SHOTS=/tmp node tests/cutsceneLayout.e2e.mjs
 // 390×844, 360×740 and a wide desktop viewport, first play and replay (case done): caption, page pill (if any),
-// dots, tap hint, the single skip button and the app's bottom-left back button never overlap; the scene caption
+// dots, tap hint, the single skip button and the event's bottom-right back button never overlap; the scene caption
 // sits in a reserved band above the panel art (never overlaps the art or a face) and above every speech bubble
 // on every page; bubbles stay inset from the art frame, their text is inset from the bubble border, and no bubble
 // overlaps a defined face/head box on any panel; there is
@@ -145,7 +145,7 @@ for (const [width, height] of VIEWPORTS) {
       dots: page.locator('[data-testid="comic-dots"]'),
       tapHint: page.locator('[data-testid="comic-tapnext"]'),
       skip: page.locator('[data-testid="comic-skip"]'),
-      back: page.locator('[data-testid="game-status-back"]'),
+      back: page.locator('[data-testid="event-back"]'),
       pagePill: page.locator('.flow-sub'),
     };
     const boxes = {};

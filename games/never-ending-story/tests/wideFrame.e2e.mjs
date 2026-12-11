@@ -67,7 +67,7 @@ for (const [w, h, expectW] of CASES) {
     assert.ok(Math.abs(phone.x - (w - phone.w) / 2) <= 1, `${w}x${h} frame is centered`);
     const overflow = await page.evaluate(() => {
       const pr = document.querySelector('.phone').getBoundingClientRect();
-      const sel = '.hud-icon, .theme-chip, .join-chip, .streak-chip, .flow-sub, .back, [data-testid="minigame-win-dialog"], [data-testid="game-status-bar"], [data-testid="hud-settings"]';
+      const sel = '.hud-icon, .theme-chip, .join-chip, .streak-chip, .flow-sub, .back, [data-testid="event-back"], [data-testid="minigame-win-dialog"], [data-testid="game-status-bar"], [data-testid="hud-settings"]';
       return [...document.querySelectorAll(sel)].flatMap((el) => {
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return [];

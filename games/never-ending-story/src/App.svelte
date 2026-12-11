@@ -8,15 +8,17 @@
   import CalendarPanel from './components/CalendarPanel.svelte';
   import PhotoPanel from './components/PhotoPanel.svelte';
   import { isDesignLocked, themeForDesign, type CalendarState } from './lib/calendarDecor';
-  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel } from './modules/event-core';
+  import { ComicPanel, FlowView, createFlow, loadFlow, NotebookPanel, HelperPanel, MapPanel, isEventSceneBackScreen } from './modules/event-core';
   import { DockLayout, applyPreset, dockLeftOffset, dockRightOffset, dockRuntime, hasPinnedSide, layoutPortraitDock, normalizeDockPrefs, pinnedSideCount, type DockPresetId } from './modules/dock';
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
-  import { ItemBox } from './modules/item-box';
-  import { fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, walletStacks, WALLET_EVENT, type AchievementRowData, type Wallet } from './modules/gamification';
+  import { ItemBox, bagPopPending } from './modules/item-box';
+  import { createBackSentinel } from './lib/backStack';
+  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
-  import { LAB_GAMES, loadLab } from './lib/labGames';
+  import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
+  import { GameSettingsSheet, setGodSettingsCtx, godCall, settingsErrorCode } from './modules/settings';
   import type { Component } from 'svelte';
   import GameStatusBar from './modules/minigame-core/GameStatusBar.svelte';
   import GamePlayHeader from './modules/minigame-core/GamePlayHeader.svelte';
@@ -35,9 +37,12 @@
   import LineMergeSheet from './components/LineMergeSheet.svelte';
   import { pendingMerge } from './lib/lineAuth';
   import { shouldAskLine } from './lib/lineAsk';
+  import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
   import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
-  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, onMinigameResult, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
+  import { awardFromResult, setRewardStore } from './modules/item';
+  import './modules/item/discover';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
   import { StirFryGame } from './modules/stirfry';
   import { PianoGame } from './modules/piano';
@@ -58,6 +63,7 @@
     GodFloat,
     GodLogin,
     effectiveAccess,
+    hasAction,
     godButtonVisible,
     godFloatVisible,
     hasGodPet,
@@ -70,6 +76,7 @@
     readCachedGodAccess,
     readStayOut,
     writeCachedGodAccess,
+    parseGodAccess,
     saveFloatPrefs,
     validActAs,
     writeActAs,
@@ -84,7 +91,18 @@
   import type { CalendarEntity, PlayerRoom, SaveV1, TextSize } from './lib/types';
 
   let room = $state<PlayerRoom | null>(null);
-  let save = $state<SaveV1>(readSave());
+  const initialSave = readSave();
+  const freshLogin = consumeFreshLogin(appStorage);
+  const resumeLogin = consumeResumeLogin(appStorage);
+  // Identity change or post-logout resume: open the room, not a leftover event/minigame stage.
+  if (freshLogin || resumeLogin) {
+    applyFreshLoginNav(initialSave);
+    writeSave(initialSave);
+    if (!isHomeHash(window.location.hash)) {
+      history.replaceState(null, '', `${location.pathname}${location.search}#/`);
+    }
+  }
+  let save = $state<SaveV1>(initialSave);
   setLocale(save.player.locale ?? 'th');
   $effect(() => {
     const _ = getLocale();
@@ -93,14 +111,9 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag'>(null);
-  /** Coins from the server wallet (gamification); cached copy until the server answers. */
-  let wallet = $state<Wallet>(readWallet());
-  const coinStacks = $derived(walletStacks(wallet));
-  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers. */
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements'>(null);
+  /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
-  const streakCoins = $derived(wallet.balances['streak-coin'] ?? 0);
-  const coinTotal = $derived(Object.values(coinStacks.counts).reduce((a, n) => a + n, 0));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -111,7 +124,6 @@
   const gameLabel = (id: string): string => (['stirfry', 'piano', 'typing', 'typist', 'books'].includes(id) ? t(`${id}.title`) : t(`challenge.game.${id}`));
   function openStreak(): void {
     overlay = 'streak';
-    void fetchWallet().then((w) => (wallet = w));
     void fetchAchievements().then((rows) => (achievements = rows));
     void refreshStreak().then((next) => {
       streak = next;
@@ -137,6 +149,7 @@
   const cachedAccess = readCachedGodAccess();
   let godRole = $state<Role | null>(cachedAccess?.role ?? null);
   let godActions = $state<string[]>(cachedAccess?.actions ?? []);
+  let settingsOwner = $state<string | null>(null);
   const godReady = $derived(hasGodPet(godActions));
   // "Act as another role": a view-only preview of a LOWER role on this page. Session-only, never sent to a server,
   // and dropped the moment it is not below the real role. The GOD float and the Settings control stay on the real access.
@@ -145,6 +158,33 @@
   const effective = $derived(effectiveAccess({ role: godRole, actions: godActions }, actingAs));
   /** Lab games: the role policy (lab:view) for the role this page acts as, so «view as player» hides them. */
   const labAllowed = $derived(can(effective.role, 'lab:view', effective.actions));
+  const godSettings = $state({
+    visible: false,
+    canWrite: false,
+    request: godCall,
+    open: (owner: string) => { settingsOwner = owner; },
+    onFlash: (msg: string) => showToast(msg),
+    errorCode: settingsErrorCode,
+  });
+  setGodSettingsCtx(godSettings);
+  $effect(() => {
+    godSettings.visible = can(effective.role, 'feature:settings-admin', effective.actions) && can(effective.role, 'settings:configure', effective.actions);
+    godSettings.canWrite = can(effective.role, 'settings:configure', effective.actions);
+  });
+  /** Achievement page: behind `feature:achievements-page` (on for God, off for players), judged for the role this page acts as. */
+  const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
+  /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
+  const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
+  /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
+  const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
+  /** feature:sticker-album (item-box 1.3.0): stickers go into one album slot, grouped by collection, with a grid/list view. God only for now. */
+  const stickerAlbum = $derived(can(effective.role, 'feature:sticker-album', effective.actions) ? 'sticker' : null);
+  /** feature:back-stack (nes-back-navigation-stack): Back and the device back gesture step back one level along what the player opened. God only for now. */
+  const backStackOn = $derived(can(effective.role, 'feature:back-stack', effective.actions));
+  $effect(() => { session.setBackStack(backStackOn); });
+  $effect(() => {
+    setShareEveryGameEnabled(can(effective.role, 'feature:share-every-game', effective.actions));
+  });
   function setActingAs(next: Role | null): void {
     actingAs = validActAs(next, godRole);
     writeActAs(actStore, actingAs);
@@ -156,11 +196,14 @@
   let godUnlockSheet = $state<'none' | 'login' | 'offline'>('none');
   let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
   // Prologue only on a plain home entry, never for deep links (challenge, practice, leaderboard...).
+  // After logout (nes-logout resumeLogin) or a fresh identity switch, open the first-run / room path.
   const homeEntry = ['', '#', '#/'].includes(window.location.hash);
-  let showPrologue = $state(homeEntry && !save.player.prologueSeen);
+  let showPrologue = $state(homeEntry && (!save.player.prologueSeen || resumeLogin));
   let prologueKey = $state(0);
   // First run only: a replay from Settings never asks about LINE (Settings -> Connect covers it).
-  let askLine = $state(showPrologue && shouldAskLine());
+  // feature:first-run-login and post-logout resume always offer the LINE landing before the name step.
+  let askLine = $state(showPrologue && (shouldAskLine() || resumeLogin || firstRunLogin));
+  const startAtLine = resumeLogin && (shouldAskLine() || resumeLogin);
   /** Leaving for LINE sign-in from the prologue: keep it marked seen so a bound (not adopted) save does not replay it. */
   function markPrologueSeen(): void {
     save.player.prologueSeen = true;
@@ -178,6 +221,8 @@
   /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
   const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
   const playingLab = $derived(labRouteId !== null);
+  /** The current hash route was pushed by the app after load, so one history entry above it is the screen that opened it (feature:back-stack). */
+  let routeFromApp = false;
   const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingLab);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
@@ -190,13 +235,33 @@
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
+  /** feature:back-stack: leave a hash route the app pushed by popping it, so Back lands on the screen that opened it (not a guessed parent). */
+  function popRoute(): boolean {
+    if (!backStackOn || !routeFromApp || isHomeHash(route)) return false;
+    history.back();
+    return true;
+  }
+
   function toPractice(): void {
+    if (popRoute()) return;
     window.location.hash = '';
     route = '';
     void session.go('practice');
   }
 
+  /** Leave a lab hash route and return to the screen that opened it (practice list or the player's room). */
+  function leaveLab(): void {
+    // feature:back-stack: a lab opened from inside the app sits one history entry above the screen that opened it.
+    if (popRoute()) return;
+    window.location.hash = '';
+    route = '';
+    const fromPractice = session.context === 'practice' || session.practice || session.screen === 'practice';
+    const dest = fromPractice ? 'practice' : 'player-room';
+    if (session.screen !== dest) void session.go(dest);
+  }
+
   function toRoom(): void {
+    if (popRoute()) return;
     window.location.hash = '';
     route = '';
     void session.go('player-room');
@@ -232,6 +297,26 @@
 
   function commit(): void {
     writeSave($state.snapshot(save));
+  }
+
+  const statusSolid = $derived(!fullscreenGame && ['practice', 'level-map', 'notebook', 'case-board', 'event-select', 'difficulty'].includes(session.screen));
+
+  /** Games whose first clear is an achievement: the minigame menu's cards this player can see (lab games only for God), one per game. */
+  const achGames = $derived.by(() => {
+    const seen = new Set<string>();
+    const out: { game: string; title: string }[] = [];
+    for (const card of session.flow?.practice ?? []) {
+      if (card.future || seen.has(card.game) || !session.cardVisible(card)) continue;
+      seen.add(card.game);
+      out.push({ game: card.game, title: session.gameTitle(card.game) });
+    }
+    return out;
+  });
+  const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements });
+  const achCatalog = $derived(buildCatalog(achInput));
+  function openAchievements(): void {
+    overlay = 'achievements';
+    void fetchAchievements().then((rows) => (achievements = rows));
   }
 
   let viewportW = $state(typeof window === 'undefined' ? 480 : window.innerWidth);
@@ -493,6 +578,10 @@
   );
   const appBarTitle = $derived.by(() => {
     if (barTitleOverride) return barTitleOverride;
+    if (playingLab && labRouteId) {
+      const key = LAB_TITLE_KEYS[labRouteId];
+      if (key) return t(key);
+    }
     if (playingStirfry) return gameLabel('stirfry');
     if (playingPiano) return gameLabel('piano');
     if (playingTyping) return gameLabel('typing');
@@ -508,13 +597,34 @@
   });
   const appBarBack = $derived.by(() => {
     if (barBackOverride) return barBackOverride;
+    // Lab games are hash routes; session.back() would leave the hash and remount the lab.
+    if (playingLab) return leaveLab;
     if (showingBoard) return toPractice;
+    // feature:back-stack: a full-screen game with no back of its own (stir-fry, challenge) leaves its route; session.back() would only move the screen behind it.
+    if (backStackOn && fullscreenGame) return playingBooks ? toRoom : toPractice;
     if (landingCode) return () => dismissLanding(true);
     if (atRootHome) return undefined;
-    return onBack;
+    // Event scenes render their own bottom-right back; keep the status bar for hub / minigame / menu exit.
+    if (isEventSceneBackScreen(session.screen)) return undefined;
+    return navBack;
   });
 
-  const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? onBack : undefined);
+  // feature:back-stack: while there is something to step back to (a room window, the bag detail, an opened screen) one
+  // sentinel history entry stays on the stack, so the device back gesture and Back both pop ONE level. Event runs keep their own guard.
+  const backSentinel = createBackSentinel(window);
+  const canStepBack = $derived(backStackOn && !session.leaveGuardActive && (placingPhoto || !!overlay || !!session.overlay || session.screen !== 'player-room'));
+  $effect(() => { backSentinel.sync(canStepBack); });
+  function onBackPop(): void {
+    if (backSentinel.popped()) onBack();
+    else if (backSentinel.onSentinel()) backSentinel.sync(canStepBack); // landed on a stale sentinel: drop it if nothing is left to step back to
+  }
+  /** The Back button: pop through the browser history when the stack owns it, so the button and the device gesture are one path. */
+  function navBack(): void {
+    if (backStackOn && bagPopPending()) { history.back(); return; }
+    if (backStackOn && backSentinel.onSentinel()) { history.back(); return; }
+    onBack();
+  }
+  const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? navBack : undefined);
 
   function finishPlacement(): void {
     placeGrandpaPhoto();
@@ -575,7 +685,7 @@
   function applyGodAccess(access: { role: Role; actions: string[] } | null): void {
     godRole = access?.role ?? null;
     godActions = access?.actions ?? [];
-    writeCachedGodAccess(access);
+    writeCachedGodAccess(access ? parseGodAccess(access) : null);
   }
 
   function showGodBubble(access: { role: Role; actions: string[] }): void {
@@ -700,12 +810,17 @@
         if (!ac.signal.aborted) error = reason instanceof Error ? reason.message : t('app.roomOpenFailed');
       });
     const onHash = () => {
+      const was = route;
       route = window.location.hash;
+      // a route reached by a hash change after load was pushed by the app; a deep link / reload was not
+      if (isHomeHash(route)) routeFromApp = false;
+      else if (isHomeHash(was)) routeFromApp = true;
     };
     const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
     onResize();
     window.addEventListener('resize', onResize);
     window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onBackPop);
     const onStreak = (event: Event) => {
       streak = readStreak();
       const detail = (event as CustomEvent<{ counted?: boolean; batteryGranted?: boolean; refilled?: boolean; view?: typeof streakView }>).detail;
@@ -713,10 +828,8 @@
       if (offer) offerCelebrate(offer);
       const unlocks = unlocksOf(detail);
       if (unlocks.length) {
-        const n = unlocks.reduce((a, u) => a + (u.coins?.amount ?? 0), 0);
         const name = unlocks.map((u) => t(`gam.ach.${u.metricKey}.name`, { n: u.threshold })).join(', ');
-        showToast(n > 0 ? t('gam.toast.coins', { name, n }) : t('gam.toast.achieved', { name }));
-        void fetchWallet().then((w) => (wallet = w));
+        showToast(t('gam.toast.achieved', { name }));
         void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
@@ -724,11 +837,12 @@
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
-    const onWallet = () => { wallet = readWallet(); };
-    window.addEventListener(WALLET_EVENT, onWallet);
-    void fetchWallet().then((w) => {
-      if (!ac.signal.aborted) wallet = w;
+    // Item-module rewards: games only publish a result; this module decides and grants (e.g. constellation stickers into storage).
+    setRewardStore({
+      has: (id) => session.storage.includes(id) || session.bag.includes(id),
+      add: (id) => { session.addKeepable(id); },
     });
+    const stopRewards = onMinigameResult((event) => { awardFromResult(event); });
     void refreshStreak().then((next) => {
       if (!ac.signal.aborted) streak = next;
     });
@@ -749,21 +863,23 @@
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onBackPop);
       window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
-      window.removeEventListener(WALLET_EVENT, onWallet);
+      setRewardStore(null);
+      stopRewards();
       window.clearTimeout(toastTimer);
       window.clearTimeout(hintTimer);
     };
   });
 </script>
 
-<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined}>
+<div class="phone" class:wide={editing || browsing || playingPiano || playingTyping || playingTypist || playingBooks || dockWide} style={dockWide ? `--dock-w: ${dockOffset}px; --dock-right: ${dockRight}px; --dock-stage: ${dockChrome.stageW}px;` : undefined} data-theme={activeTheme} data-text={save.player.textSize} data-gameplay={editing || browsing ? 'editor' : undefined} data-status-solid={statusSolid ? '' : undefined}>
   {#if !editing && !browsing}
     <GameStatusBar
       title={appBarTitle}
       onBack={appBarBack}
-      onSettings={() => { void openSettings(); }}
+      onSettings={showPrologue ? undefined : () => { void openSettings(); }}
     >
       {#snippet afterTitle()}
         <VersionBadge inline onUnlock={onVersionUnlock} />
@@ -823,7 +939,7 @@
     {/key}
   {:else if showingBoard}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} />
-    <LeaderboardView onExit={toPractice} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
+    <LeaderboardView onExit={toPractice} useV2={hasAction(effective.actions, 'feature:leaderboard-v2')} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
   {:else if playingStirfry}
     <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
       {#snippet children()}
@@ -851,7 +967,7 @@
   {:else if playingLab}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
-      <div class="applab" data-testid="practice-lab-host" data-overlay-host><LabView onClose={toPractice} /></div>
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={leaveLab} /></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
@@ -877,6 +993,7 @@
             emptyText={t('bag.empty')}
             closeLabel={t('bag.close')}
             testid="dock-bag"
+            albumKind={stickerAlbum}
             embedded
           />
         {/if}
@@ -1030,17 +1147,30 @@
         data-testid="room-bag-btn"
         aria-label={t('hud.bag')}
         title={t('hud.bag')}
-        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+        onclick={() => (overlay = 'room-bag')}
       >
         <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
           <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
           <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        {#if coinTotal > 0}
-          <span class="coin-dot" data-testid="room-bag-coins" aria-label={t('gam.bag.coinCount', { n: coinTotal })}>{coinTotal}</span>
-        {/if}
       </button>
+      {#if achievementsOn}
+        <button
+          type="button"
+          class="hud-icon room-achv"
+          data-testid="room-achv-btn"
+          aria-label={t('gam.page.button')}
+          title={t('gam.page.button')}
+          onclick={openAchievements}
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M7.5 6H4.6v1.4A3 3 0 0 0 7.8 10.4M16.5 6h2.9v1.4a3 3 0 0 1-3.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 13.8V17M8.6 20h6.8M9.8 17h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
     {/if}
 
     {#if overlay === 'theme' && session.screen === 'player-room'}
@@ -1063,17 +1193,18 @@
     {:else if overlay === 'room-bag' && session.screen === 'player-room'}
       <ItemBox
         title={t('bag.title')}
-        ownedIds={[...coinStacks.ids, ...session.storage]}
-        counts={coinStacks.counts}
-        countLabel={(n) => t('gam.bag.coinCount', { n })}
+        ownedIds={[...session.storage]}
         emptyText={t('bag.empty')}
         closeLabel={t('bag.close')}
         testid="room-bag-panel"
+        albumKind={stickerAlbum}
         onClose={() => (overlay = null)}
       />
+    {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
+      <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
-      <StreakPanel view={streakView} coins={streakCoins} {achievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
+      <StreakPanel view={streakView} {achievements} achievementsSummary={achievementsOn ? achCatalog : null} onOpenAchievements={openAchievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
     {:else if overlay === 'calendar' && calendar && session.screen === 'player-room'}
       <CalendarPanel
         calendar={calendar}
@@ -1106,9 +1237,15 @@
       <Onboarding steps={room.onboarding.map((step) => localizedPair(step, getLocale()))} index={tutorIndex} onNext={finishTutor} />
     {/if}
 
-    {#if showPrologue && session.screen === 'player-room'}
+    {#if showPrologue}
       {#key prologueKey}
-        <Prologue onDone={finishPrologue} askLine={askLine && prologueKey === 0} onLineStart={markPrologueSeen} />
+        <Prologue
+          onDone={finishPrologue}
+          askLine={askLine && prologueKey === 0}
+          startAtLine={startAtLine && prologueKey === 0}
+          loginPage={(resumeLogin || firstRunLogin) && askLine && prologueKey === 0}
+          onLineStart={markPrologueSeen}
+        />
       {/key}
     {/if}
 
@@ -1117,12 +1254,20 @@
     {/if}
   {/if}
   {#if godFloatVisible(godReady, floatPrefs.on, stayOut) && !editing && !browsing}
+    {#if settingsOwner}
+      <GameSettingsSheet owner={settingsOwner} request={godCall} canWrite={godSettings.canWrite} onFlash={(msg) => showToast(msg)} errorCode={settingsErrorCode} onClose={() => (settingsOwner = null)} />
+    {/if}
     <GodFloat page={inspectPage} prefs={floatPrefs} onPrefs={setFloat} role={godRole} actions={godActions} {actingAs} onActAs={setActingAs} />
   {/if}
   {#if session.loading}
     <LoadingDialog title={t('loading.title')} body={t('loading.body')} />
   {/if}
-  {#if overlay === 'settings'}
+  {#if overlay === 'settings' && !settingsMenu}
+    {@render settingsPanel()}
+  {/if}
+</div>
+
+{#snippet settingsPanel()}
     <SettingsPanel
       textSize={save.player.textSize}
       soundEnabled={save.player.soundEnabled}
@@ -1144,12 +1289,19 @@
       onDockPreset={setDockPreset}
       metronome={barMetro}
       detail={barDetail}
+      menu={settingsMenu}
     />
-  {/if}
-</div>
+{/snippet}
+
+{#if overlay === 'settings' && settingsMenu}
+  <!-- The categorised menu needs the full window on wide screens, so it sits beside the phone frame (same theme tokens), not inside it. -->
+  <div class="phone settings-host" data-theme={activeTheme} data-text={save.player.textSize}>
+    {@render settingsPanel()}
+  </div>
+{/if}
 
 <style>
-  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); }
+  .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
   .theme-chip {
     position: absolute;
     left: 12px;
@@ -1203,23 +1355,12 @@
     z-index: 5;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
   }
-  .room-bag .coin-dot {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 6px;
-    border-radius: 13px;
-    background: var(--coin);
-    color: var(--coin-ink);
-    border: 2px solid var(--line, var(--border));
-    font-weight: 800;
-    font-size: 14px;
-    line-height: 22px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    box-sizing: border-box;
+  /* Achievement page button (flag feature:achievements-page): directly above the room bag. */
+  .hud-icon.room-achv {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 2 * clamp(44px, 18cqi, 64px) + 24px);
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -1228,6 +1369,8 @@
   .placement-layer { position: absolute; inset: 0; z-index: 6; }
   .placement-layer :global(.skip) { background: var(--scrim); color: var(--text); border: 0; border-radius: 16px; padding: 8px 14px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
   .phone.wide { width: 100vw; }
+  .phone.settings-host { position: fixed; inset: 0; z-index: 60; width: 100vw; background: transparent; pointer-events: none; }
+  .phone.settings-host :global(.settings-scrim) { pointer-events: auto; }
   .room-layer { position: absolute; inset: 0; }
   .room-layer.hidden { visibility: hidden; pointer-events: none; }
   .bottom-actions {

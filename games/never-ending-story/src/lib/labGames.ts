@@ -11,6 +11,18 @@ const VIEWS = import.meta.glob('../modules/*/lab.ts') as Record<string, () => Pr
 
 export type LabGame = { id: string; tags: ModuleTags; hasView: boolean; route: string };
 
+/** Locale keys for the app status-bar title pill while a lab game is open. */
+export const LAB_TITLE_KEYS: Record<string, string> = {
+  'river-crossing': 'riverCrossing.title',
+  'connecting-star': 'connectingStar.title',
+  'lantern-shadow': 'lanternShadow.title',
+  'knot-untangle': 'knotUntangle.title',
+  'stirfry-grandma': 'stirfryGrandma.title',
+  'squirrel-go-nuts': 'squirrelNuts.title',
+  'color-paths': 'colorPaths.title',
+};
+
+
 export const LAB_GAMES: LabGame[] = Object.entries(MODULE_TAGS)
   .filter(([, tags]) => isLab(tags))
   .map(([id, tags]) => ({

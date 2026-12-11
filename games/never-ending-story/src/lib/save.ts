@@ -9,6 +9,7 @@ import { DEFAULT_THEME, parseTheme } from './themeIds';
 import { defaultDockPrefs, normalizeDockPrefs } from '../modules/dock/presets';
 import { emptyBooks, parseBooks } from '../modules/books/store.ts';
 import { cleanAchievements } from '../modules/gamification/firstClear.ts';
+import { mergeHowtoSeen, parseHowtoSeen } from './howtoSeen';
 
 export const SAVE_KEY = 'nesg.player.v1';
 
@@ -28,6 +29,7 @@ export function defaultSave(): SaveV1 {
       uiTheme: DEFAULT_THEME,
       dock: defaultDockPrefs(),
       books: { ...emptyBooks(), legacyQueued: true },
+      howtoSeen: {},
     },
     knowledge: {
       evidence: [],
@@ -123,6 +125,7 @@ export function readSave(): SaveV1 {
         dock: normalizeDockPrefs(player.dock),
         books: parseBooks(player.books, player.bookmark),
         ...(isRecord(player.bookmark) ? { bookmark: player.bookmark as SaveV1['player']['bookmark'] } : {}),
+        howtoSeen: parseHowtoSeen(player.howtoSeen),
       },
       knowledge: {
         evidence: Array.isArray(knowledge.evidence) ? knowledge.evidence.filter((id) => typeof id === 'string') : [],
@@ -189,6 +192,17 @@ export function readSave(): SaveV1 {
 }
 
 export function writeSave(save: SaveV1): void {
+  // Union howtoSeen with whatever is already stored so a stale in-memory App save
+  // cannot wipe rules the how-to card just remembered.
+  try {
+    const raw = appStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const data: unknown = JSON.parse(raw);
+      if (isRecord(data) && isRecord(data.player)) {
+        save.player.howtoSeen = mergeHowtoSeen(data.player.howtoSeen, save.player.howtoSeen);
+      }
+    }
+  } catch { /* keep the incoming value */ }
   appStorage.setItem(SAVE_KEY, JSON.stringify(save));
   markDirty();
 }

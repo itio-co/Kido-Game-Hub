@@ -258,6 +258,8 @@ export type PlayerProfile = {
   books?: BooksState;
   /** Old Book Mark list (bookmark@1.x). Read once into `books`, then kept unchanged so a rollback still finds it. */
   bookmark?: BookmarkState;
+  /** Minigame how-to rule ids this player has already seen, keyed by game id. */
+  howtoSeen?: Record<string, string[]>;
 };
 
 /** What this player has learned. Not the case's objective facts. */

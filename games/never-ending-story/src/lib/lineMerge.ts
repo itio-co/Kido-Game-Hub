@@ -5,6 +5,7 @@
  */
 import { readRecord, type StreakRecord } from './streak';
 import { mergeBooks, parseBooks } from '../modules/books/store.ts';
+import { mergeHowtoSeen } from './howtoSeen';
 
 /** line-merge/2 (books 2.0.0): the library is a union (by id and Google volume), not the primary's list only. */
 export const MERGE_RULESET = 'line-merge/2';
@@ -67,6 +68,7 @@ export function mergeSave(primary: unknown, source: unknown): Obj | null {
       room: { ...obj(pp.room) },
       // books 2.0.0: union of both libraries (the old code kept only the primary's Book Mark list).
       books: mergeBooks(parseBooks(pp.books, pp.bookmark), parseBooks(sp.books, sp.bookmark)),
+      howtoSeen: mergeHowtoSeen(pp.howtoSeen, sp.howtoSeen),
     },
     knowledge: {
       ...pk,

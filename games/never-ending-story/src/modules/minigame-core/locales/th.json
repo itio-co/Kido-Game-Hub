@@ -35,5 +35,15 @@
   "ruleset.unsupported": "ลิงก์นี้ใช้กติกา {ruleset} ซึ่งเกมเวอร์ชันนี้เล่นไม่ได้",
   "minigame.bar.back": "ออก",
   "minigame.bar.settings": "ตั้งค่า",
-  "minigame.bar.metro": "เสียงเคาะจังหวะ"
+  "minigame.bar.metro": "เสียงเคาะจังหวะ",
+  "minigame.howto.title": "วิธีเล่น",
+  "minigame.howto.newTitle": "กติกาใหม่",
+  "minigame.howto.start": "เริ่มเล่น",
+  "minigame.howto.gotIt": "เข้าใจแล้ว",
+  "minigame.howto.close": "ปิด",
+  "minigame.howto.help": "วิธีเล่น",
+  "minigame.howto.later": "ไว้ทีหลัง",
+  "minigame.bar.howto": "วิธีเล่น",
+  "minigame.howto.changed": "เปลี่ยนจากด่านก่อน",
+  "minigame.countdown.go": "เริ่ม!"
 }

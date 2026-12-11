@@ -3,6 +3,7 @@
   import { t } from '../../lib/i18n';
   import { formatTime } from '../minigame-core';
   import BoardView from './BoardView.svelte';
+  import { isLabGame } from '../../lib/labGames';
   import { beaconVisit, fetchBoard, fetchShare, shareUrlFor, startSharedPlay, type PublicShare } from './client';
   import QrFrame from './QrFrame.svelte';
   import type { ShareBoard } from './board';
@@ -24,8 +25,15 @@
     })();
   });
 
+  const labLocked = $derived(!!data?.setting && isLabGame(data.setting.module));
+
   async function play(): Promise<void> {
     if (!data?.setting || busy) return;
+    if (labLocked) {
+      onClose();
+      location.hash = '#/';
+      return;
+    }
     busy = true;
     try {
       const hash = await startSharedPlay(code, data.setting);
@@ -58,7 +66,7 @@
       <div class="chips">
         <span class="chip">{t('share.landing.exact')}</span>
       </div>
-      <button type="button" class="play" data-testid="share-landing-play" onclick={play} disabled={busy}>{t('share.landing.play')}</button>
+      <button type="button" class="play" data-testid="share-landing-play" onclick={play} disabled={busy}>{labLocked ? t('share.landing.labLocked') : t('share.landing.play')}</button>
       <p class="fine">{t('share.landing.guest')}</p>
     </header>
     <BoardView {board} teaser />

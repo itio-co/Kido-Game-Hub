@@ -75,11 +75,12 @@ async function run(width, height, god) {
   // The practice list (lab:view) is the door; here the #/play route it links to.
   await page.evaluate(() => { window.location.hash = '#/play/stirfry-grandma'; });
   await page.locator('[data-testid="sfg-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.ok(lazy.some((p) => /\/lab-/.test(p)), `god: lab chunk loads on open (${lazy})`);
   await shot('3-invite');
   await page.locator('[data-testid="sfg-accept"]').tap();
-  await page.locator('[data-testid="sfg-stage"][data-phase="play"] .sf').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="mgc-countdown"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="sfg-stage"][data-phase="play"] .sf').waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await shot('4-play');
   console.log(`ok ${width} god: lab stir-fry opens and plays`);

@@ -15,15 +15,25 @@ assert.doesNotMatch(appCss, /^html,\s*body,\s*#app\s*\{[^}]*overscroll-behavior-
 assert.doesNotMatch(appCss, /^\.phone\s*\{[^}]*overscroll-behavior-y:\s*none/m, '.phone allows pull-to-refresh by default');
 const gate = appCss.match(/html:has\(\[data-gameplay\]\)[^{]*\{[^}]*\}/)?.[0] ?? '';
 assert.match(gate, /overscroll-behavior-y:\s*none/, 'gameplay turns pull-to-refresh off');
-for (const sel of ['html:has([data-gameplay]) body', 'html:has([data-gameplay]) .phone', 'html.pull-custom', 'html.pull-custom .phone']) assert.ok(gate.includes(sel), `gate covers ${sel}`);
+for (const sel of ['html:has([data-gameplay]) body', 'html:has([data-gameplay]) .phone', 'html:has([data-gameplay]) .applab', 'html:has([data-gameplay]) [data-gameplay]', 'html.pull-custom', 'html.pull-custom .phone']) assert.ok(gate.includes(sel), `gate covers ${sel}`);
 assert.match(read('src/modules/minigame-core/MinigameHost.svelte'), /data-gameplay="minigame"/, 'minigame host marks gameplay');
 assert.match(read('src/modules/event-core/Minigames.svelte'), /data-gameplay="story"/, 'story minigames mark gameplay');
+assert.match(read('src/App.svelte'), /practice-lab-host"[^>]*data-gameplay="minigame"/, 'shared lab shell marks gameplay');
+assert.match(read('src/modules/river-crossing/RiverCrossingStage.svelte'), /data-gameplay="minigame"/, 'river-crossing marks gameplay');
+assert.match(read('src/modules/lantern-shadow/LanternShadowStage.svelte'), /data-gameplay="minigame"/, 'lantern-shadow marks gameplay');
+assert.match(read('src/modules/knot-untangle/KnotUntangleStage.svelte'), /data-gameplay="minigame"/, 'knot-untangle marks gameplay so a downward drag cannot pull-to-refresh');
 assert.match(appCss, /\.sheet\s*\{[^}]*overscroll-behavior-y:\s*contain/, 'dialogs/sheets still scroll locally');
 
 const flow = read('src/modules/event-core/FlowView.svelte');
 assert.match(flow, /\.deduce[^}]*overscroll-behavior-y:\s*contain/, 'case board list still scrolls');
 assert.match(flow, /\.note-list[^}]*overscroll-behavior-y:\s*contain/, 'notebook list still scrolls');
 assert.match(flow, /\.time-sheet[^}]*overscroll-behavior-y:\s*contain/, 'clock/calendar sheet still scrolls');
+
+assert.match(appCss, /\.phone\s*\{[^}]*overflow:\s*clip/, '.phone uses overflow:clip so the frame cannot be programmatically scrolled');
+assert.match(appCss, /\.room\s*\{[^}]*overflow:\s*hidden/, '.room contains the scaled bleed image');
+assert.doesNotMatch(flow, /\.scrollIntoView\s*\(/, 'level map must not call scrollIntoView (it scrolls .phone)');
+assert.match(flow, /scrollChildToCenter/, 'level map scrolls only the map scroller');
+console.log('ok overscroll: practice map does not scroll the phone frame');
 
 const god = read('src/modules/god/God.svelte');
 assert.match(god, /:global\(html\)[^{]*\{[^}]*overscroll-behavior-y:\s*auto/, 'god html allows pull-to-refresh');

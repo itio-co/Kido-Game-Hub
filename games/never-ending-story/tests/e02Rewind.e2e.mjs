@@ -54,12 +54,9 @@ async function open(saveJson) {
 }
 
 
-/** Scene hotspots need a select tap, then a confirm tap. */
+/** Scene hotspots are one-tap triggers (event-core 1.4.7); a second tap would hit the dialog the first one opened. */
 async function activate(page, label) {
-  const spot = page.locator(`[role="button"][aria-label="${label}"]`);
-  await spot.click();
-  await page.waitForTimeout(200);
-  await spot.click();
+  await page.locator(`[role="button"][aria-label="${label}"]`).click();
 }
 
 let checks = 0;
@@ -172,8 +169,15 @@ let checks = 0;
 }
 
 {
+  // Old saves parked on the removed Kitchen close-up resume in the wide Kitchen (screen remapped).
   const { ctx, page } = await open(save(['E06'], 'kitchen-close'));
   await page.waitForTimeout(400);
+  const sceneSrc = await page.locator('.photo img').first().getAttribute('src');
+  assert.match(sceneSrc ?? '', /kitchen-wide/, 'kitchen-close save resumes in the wide Kitchen');
+  assert.ok(!(sceneSrc ?? '').includes('kitchen-close'), 'removed close-up image is not shown');
+  for (const label of ['ผ้าเปียกบนราว', 'แจกันเติมน้ำใหม่']) {
+    assert.equal(await page.locator(`[role="button"][aria-label="${label}"]`).count(), 1, `${label} hotspot on the Kitchen`);
+  }
   await page.screenshot({ path: `${SHOTS}/kitchen-e06.png`, type: 'png' });
   await ctx.close();
   checks += 1;

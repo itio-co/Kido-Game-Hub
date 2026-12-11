@@ -390,6 +390,58 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
   return { status: 200, body: { ok: true, wish: wishView(row ?? {}, opts.base) } };
 }
 
+/** Who may change a wish: its author (a bearer-token player whose id is stored on the row), only while it is still `new`. */
+async function ownPendingWish(db: WishDb, id: string, who: Principal): Promise<{ error: WishResult } | { ok: true }> {
+  if (!ID_RE.test(id)) return { error: bad(400, 'bad-id') };
+  await ensureWishTable(db);
+  const row = await db.prepare('SELECT player_id, status FROM god_wishes WHERE id=?').bind(id).first<{ player_id: string | null; status: string | null }>();
+  if (!row) return { error: bad(404, 'not-found') };
+  if (who.via !== 'token' || !who.playerId || row.player_id !== who.playerId) return { error: bad(403, 'not-author') };
+  if ((row.status ?? 'new') !== 'new') return { error: bad(409, 'not-pending', { status: row.status ?? 'new' }) };
+  return { ok: true };
+}
+
+/** Author deletes their own wish while God has not decided on it. Images go too; the audit event stays (no text, no player). */
+export async function withdrawWish(db: WishDb, id: string, who: Principal, now: number): Promise<WishResult> {
+  const gate = await ownPendingWish(db, id, who);
+  if ('error' in gate) return gate.error;
+  const res = await db.prepare("DELETE FROM god_wishes WHERE id=? AND player_id=? AND COALESCE(status,'new')='new'").bind(id, who.playerId).run();
+  if (!(res.meta.changes ?? 0)) return bad(409, 'not-pending');
+  await db.prepare('DELETE FROM god_wish_images WHERE wish_id=?').bind(id).run();
+  await db.prepare('INSERT INTO god_wish_events (wish_id, action, actor, detail, at) VALUES (?,?,?,?,?)').bind(id, 'withdraw', 'author', null, now).run();
+  return { status: 200, body: { ok: true, id } };
+}
+
+/**
+ * Author edits their own wish while it is still `new` and sends it again: the text is replaced (images too when the
+ * payload carries `screenshots`), the wish is stamped as sent now and read_at is cleared so God sees it as fresh.
+ * The id, the player, the route and the inspect link stay.
+ */
+export async function reviseWish(db: WishDb, id: string, who: Principal, input: unknown, now: number, base: string): Promise<WishResult> {
+  const gate = await ownPendingWish(db, id, who);
+  if ('error' in gate) return gate.error;
+  const parsed = parseWish(input, '', now);
+  if (!('id' in parsed)) return parsed;
+  const b = input as Record<string, unknown>;
+  const replaceImages = b.screenshots != null || b.screenshot != null;
+  const res = await db.prepare(
+    "UPDATE god_wishes SET text=?, created_at=?, created_iso=?, day_bkk=?, read_at=NULL WHERE id=? AND player_id=? AND COALESCE(status,'new')='new'",
+  ).bind(parsed.text, now, new Date(now).toISOString(), wishDay(now), id, who.playerId).run();
+  if (!(res.meta.changes ?? 0)) return bad(409, 'not-pending');
+  if (replaceImages) {
+    await db.prepare('UPDATE god_wishes SET shot_mime=?, shot_b64=?, shot_bytes=? WHERE id=?')
+      .bind(parsed.shots[0]?.mime ?? null, parsed.shots[0]?.b64 ?? null, parsed.shots[0]?.bytes ?? 0, id).run();
+    await db.prepare('DELETE FROM god_wish_images WHERE wish_id=?').bind(id).run();
+    for (let i = 1; i < parsed.shots.length; i++) {
+      const s = parsed.shots[i];
+      await db.prepare('INSERT INTO god_wish_images (wish_id, idx, mime, b64, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(id, i, s.mime, s.b64, s.bytes, now).run();
+    }
+  }
+  await db.prepare('INSERT INTO god_wish_events (wish_id, action, actor, detail, at) VALUES (?,?,?,?,?)').bind(id, 'revise', 'author', replaceImages ? 'text+images' : 'text', now).run();
+  const fresh = await db.prepare(`SELECT ${LIST_COLUMNS} FROM god_wishes WHERE id=?`).bind(id).first<Row>();
+  return { status: 200, body: { ok: true, wish: wishView(fresh ?? {}, base) } };
+}
+
 /** `since` is inclusive (created_at >= since). Oldest first so a puller works in order; `order=desc` is for the in-game list and the admin page. `page` is 1-based (default 1). */
 export async function listWishes(db: WishDb, query: URLSearchParams, base: string, service = false): Promise<WishResult> {
   const since = parseSince(query.get('since'));

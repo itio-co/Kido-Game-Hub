@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     GAME_ID, adjacent, cellCount, colOf, dragTo, hintFor, kindOf, nutsResult, parse, rowOf, shortfall, stepInto, tally, tipOf, undo,
     type Hint, type NutsResult, type Plan,
@@ -193,6 +193,7 @@
 
 <div class="sq" data-gameplay="minigame" data-testid="sq-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-steps={plan.length} data-nuts={shown.nuts} data-hints={hints} data-runs={runs}>
   {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
     <section class="sq-card" data-testid="sq-intro">
       {#if invite.length}
         <div class="sq-bubble">
@@ -213,6 +214,7 @@
       <button type="button" class="sq-primary" data-testid="sq-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="sq-ghost" onclick={onExit}>{t('squirrelNuts.later')}</button>
     </section>
+    </LabDialog>
   {:else}
     <div class="sq-bar">
       <b class="sq-name">{t('squirrelNuts.levelName', { n: levelNo })}</b>
@@ -291,6 +293,7 @@
         <button type="button" class="sq-primary" data-testid="sq-run" disabled={running || !plan.length} onclick={run}>{t('squirrelNuts.run')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="sq-win" data-testid="sq-reveal">
         <p class="sq-say">{line('win')}</p>
         <p class="sq-stars" data-testid="sq-stars" aria-label={t('squirrelNuts.resultLine', { stars: result.stars, steps: result.steps, max: result.stepsMax })}>
@@ -302,10 +305,12 @@
         <p class="sq-meta" data-testid="sq-result">{t('squirrelNuts.resultLine', { stars: result.stars, steps: result.steps, max: result.stepsMax })}{#if result.bonusTotal}{' · '}{t('squirrelNuts.result.bonus', { n: result.bonus, total: result.bonusTotal })}{/if}</p>
         <div class="sq-row">
           <button type="button" class="sq-ghost" data-testid="sq-retry" onclick={() => afterWin(start)}>{t('squirrelNuts.retry')}</button>
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('squirrelNuts.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="sq-primary" data-testid="sq-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('squirrelNuts.next') : t('squirrelNuts.again')}</button>
         </div>
         <button type="button" class="sq-ghost" data-testid="sq-close" onclick={() => afterWin(onExit)}>{t('squirrelNuts.close')}</button>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -327,7 +332,7 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the other labs) */
-  .sq-card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .sq-card { margin: auto 16px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .sq-bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .sq-bubble p { margin: 4px 0; line-height: 1.45; }
   .sq-howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

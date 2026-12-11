@@ -369,6 +369,15 @@ export async function readSharePrefs(env: ShareEnv, playerId: string): Promise<{
   return { hideName: !!row?.share_hide_name, referredBy: row?.referred_by_share_code ?? null };
 }
 
+/** Resolve a challenge / share link to its canonical code and owner, or null if it is not a real share. */
+export async function findShareReferrer(env: ShareEnv, raw: unknown): Promise<{ code: string; ownerPlayerId: string } | null> {
+  const code = typeof raw === 'string' ? normalizeAnyCode(raw) : null;
+  if (!code) return null;
+  const share = await loadShare(env, code);
+  if (!share) return null;
+  return { code: share.code, ownerPlayerId: share.player_id };
+}
+
 export async function setReferredByOnRegister(env: ShareEnv, playerId: string, raw: unknown): Promise<void> {
   const code = typeof raw === 'string' ? normalizeAnyCode(raw) : null;
   if (!code) return;

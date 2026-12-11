@@ -13,7 +13,7 @@ const NOW = Date.now();
 
 const ACTIONS = [
   'god_pet:use', 'admin:access', 'inspect:use', 'dashboard:read', 'users:read', 'users:rename',
-  'users:delete', 'users:set_role', 'audit:read', 'accounts:manage', 'rbac:manage', 'wishes:create',
+  'users:delete', 'users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'rbac:manage', 'wishes:create',
   'wishes:read', 'wishes:moderate', 'wishes:mark_read', 'wishes:set_progress', 'wishes:set_released',
   'games:read', 'events:read', 'modules:read', 'runs:delete', 'snapshots:read', 'snapshots:write', 'shares:read',
 ];
@@ -63,6 +63,7 @@ async function open(width, height) {
       queries.push({ filter: body.filter, sort: body.sort, q: url.searchParams.get('q') ?? '' });
       return json(route, body);
     }
+    if (path === 'player-merge/duplicates') return json(route, { ok: true, groups: [] });
     return json(route, { ok: false, error: 'no-such-endpoint' }, 404);
   });
   await page.goto(new URL('god.html#/players', BASE).href, { waitUntil: 'domcontentloaded' });
@@ -91,6 +92,15 @@ async function overflow(page) {
 {
   const { ctx, page, queries } = await open(412, 915);
   await page.locator('[data-testid="player-card"]').first().waitFor();
+  assert.equal(await page.locator('[data-testid="merge-open"]').count(), 1, 'merge is a button');
+  assert.equal(await page.locator('[data-testid="merge-card"]').count(), 0, 'merge panel stays closed');
+  const listOnScreen = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="player-card"]');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top < window.innerHeight && r.bottom > 0;
+  });
+  assert.ok(listOnScreen, 'player list is on the first screen even when merge is allowed');
   assert.equal(await page.locator('[data-testid="player-card"]').count(), 4, 'all players on the default list');
   assert.equal(await page.locator('[data-testid="player-joined"]').count(), 4, 'join date on each card');
   assert.match(await page.locator('[data-testid="player-joined"]').first().innerText(), /สมัครเมื่อ/, 'join label');

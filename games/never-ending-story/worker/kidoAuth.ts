@@ -1,3 +1,5 @@
+import { pictureFromClaims } from '../src/lib/linePicture';
+
 /**
  * kido-auth client for LINE login (NEG-40). The Worker trades the LINE code through kido-auth, verifies the
  * kido access token offline (ES256 against the public JWKS) and reads the LINE subject over GraphQL.
@@ -35,6 +37,7 @@ export const AUTH_UA = 'nes-game-worker/1.0 (+https://games.itio.space/never/)';
 
 type Fetch = typeof fetch;
 type Jwk = JsonWebKey & { kid?: string; use?: string; alg?: string };
+
 
 export class AuthError extends Error {
   constructor(public code: string, public status = 401) { super(code); }
@@ -119,12 +122,21 @@ export async function exchangeLineCode(code: string, redirectUri: string, cfg: A
 }
 
 /** One call: code -> verified kido claims + LINE subject. */
-export async function lineIdentity(code: string, redirectUri: string, cfg: AuthConfig, f: Fetch = fetch): Promise<{ subject: string; kidoSub: string }> {
+export function displayNameFromClaims(claims: Record<string, unknown>): string {
+  for (const key of ['name', 'nickname', 'preferred_username', 'displayName', 'display_name']) {
+    const v = claims[key];
+    if (typeof v === 'string' && v.trim()) return v.trim();
+  }
+  return '';
+}
+
+export async function lineIdentity(code: string, redirectUri: string, cfg: AuthConfig, f: Fetch = fetch): Promise<{ subject: string; kidoSub: string; displayName: string; picture: string | null }> {
   const access = await exchangeLineCode(code, redirectUri, cfg, f);
   const claims = await verifyKidoToken(access, cfg, f);
   const subject = await lineSubject(access, cfg, f);
-  return { subject, kidoSub: claims.sub };
+  return { subject, kidoSub: claims.sub, displayName: displayNameFromClaims(claims), picture: pictureFromClaims(claims) };
 }
+
 
 let channelCache: { at: number; id: string } | null = null;
 /** LINE Login channel id from kido-auth (the registered client), with the env value as fallback. */

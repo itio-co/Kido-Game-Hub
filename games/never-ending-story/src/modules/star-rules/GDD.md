@@ -5,7 +5,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature (โมดูลกลางใช้ซ้ำ) |
-| เวอร์ชัน | 0.1.0 |
+| เวอร์ชัน | 0.1.1 (มากับเกม 0.11.0) |
 | อ้างอิง | สร้างบน `rules`; story `nes-star-rules-admin`; มติเจ้าของ pt978u / t979u / t980u; ตัวอย่างหลัก `river-crossing` (GDP-0003 rev 7) |
 
 ## 1. จุดประสงค์ / Pitch
@@ -66,3 +66,4 @@ core >=0.9.3 · rules ^0.1.0
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
 | 0.1.0 | 0.10.1 | โมดูลใหม่ สร้างบน `rules`: `registerStarRule` / `computeStars` กติกาคำใบ้ร่วม API ผู้ดูแล หน้า God ดาว (ลงทะเบียนอัตโนมัติ) ย้าย Connecting Star, Lantern Shadow, River Crossing |
+| 0.1.1 | 0.11.0 | `registerStarRule` ลงทะเบียนการตั้งค่า `stars:<gameId>` ในโมดูล `settings` ด้วย (ฟิลด์ rules แบบตารางเกณฑ์ 3/2 นอกนั้น 1) หน้าเงื่อนไขดาวใช้ฟอร์มกลางเมื่อมี flag `feature:settings-admin` ที่เก็บยังเป็น `rules:stars:<gameId>` |

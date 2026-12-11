@@ -5,6 +5,7 @@
   import { HOST_KEY, type MinigameHostApi } from './host';
   import FirstClearPage from './FirstClearPage.svelte';
   import { peekFirstClearPage, takeFirstClearPage } from './firstClear';
+  import { getWinShareHandler, shareEveryGameEnabled, shouldAutoShare } from './shareHook';
 
   let {
     result,
@@ -36,10 +37,27 @@
   const host = getContext<MinigameHostApi | undefined>(HOST_KEY);
   let replaying = $state(false);
   let sharing = $state(false);
+  const autoShare = $derived(shouldAutoShare(!!onShare, $shareEveryGameEnabled));
+  const canShare = $derived(!!onShare || autoShare);
   async function share(): Promise<void> {
-    if (sharing || !onShare) return;
+    if (sharing || !canShare) return;
     sharing = true;
-    try { await onShare(); } finally { sharing = false; }
+    try {
+      if (onShare) await onShare();
+      else {
+        const handler = getWinShareHandler();
+        if (handler) {
+          await handler({
+            module: result.game,
+            gameLabel: result.gameLabel,
+            stars: result.stars,
+            score: result.score,
+            timeMs: result.timeMs,
+            difficulty: result.difficulty,
+          });
+        }
+      }
+    } finally { sharing = false; }
   }
   function replayNow(): void {
     if (replaying) return;
@@ -78,7 +96,13 @@
   const hasActions = $derived(!!onReplay || !!onClose);
   const bestScoreText = $derived(result.bestScore != null ? formatScore(result.bestScore) : '—');
 
-  /** Render on `.phone`, outside any translated event view, matching LeaveEventHost. */
+  /**
+   * Render on `.phone`, outside any translated event view, matching LeaveEventHost.
+   * The scrim is MOVED out of its parent, so it must stay this component's ONLY root node: Svelte tears a
+   * component down by walking `nextSibling` from its first root to its last, and with an earlier sibling root
+   * (the old top-level `{#if clearPage}` block) the walk never met the moved end node and deleted every later
+   * sibling in the parent, blanking the event scene after Crossword → Continue. FirstClearPage portals itself.
+   */
   $effect(() => {
     const node = scrim;
     if (!node) return;
@@ -94,10 +118,6 @@
   });
 </script>
 
-{#if clearPage}
-  <FirstClearPage gameLabel={result.gameLabel} onContinue={finishClear} />
-{/if}
-
 <div
   bind:this={scrim}
   class="win-scrim"
@@ -106,6 +126,10 @@
   role="presentation"
   aria-hidden={clearPage ? 'true' : undefined}
 >
+  {#if clearPage}
+    <FirstClearPage gameLabel={result.gameLabel} onContinue={finishClear} />
+  {/if}
+
   <div
     class="win-card"
     role="dialog"
@@ -177,7 +201,7 @@
     {/if}
 
 
-    {#if onShare}
+    {#if canShare}
       <button type="button" class="share" data-testid="win-share" disabled={sharing} onclick={() => void share()}>{sharing ? t('share.busy') : t('share.cta')}</button>
     {/if}
 

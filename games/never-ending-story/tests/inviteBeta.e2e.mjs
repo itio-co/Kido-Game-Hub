@@ -1,7 +1,7 @@
-// Open Beta invite gate (module `invite`), /api mocked. Not in `npm test` (needs a browser).
-// Covers 412x915 and 1280x800: invite-only screen (bad code, good code), waiting list, approved, rejected,
-// the personal invite card in Settings, and the God waiting-list page (filter, approve, reject, special codes).
-//   BASE=http://127.0.0.1:4311/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-referral-flag node tests/inviteBeta.e2e.mjs
+// Invite waiting-list gate (module `invite`), /api mocked. Not in `npm test` (needs a browser).
+// Covers 412x915 and 1280x800: login-required (bad code, good invite registers), waiting list for a logged-in
+// player without beta_player, rejected, the personal invite card in Settings, and the God waiting-list page.
+//   BASE=http://127.0.0.1:4311/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-waitlist-invite-only node tests/inviteBeta.e2e.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -35,15 +35,40 @@ async function playerPage(vp, { token, waitingList = true, state }) {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace(/^.*\/api\//, '');
     calls.push(`${req.method()} ${path}`);
-    if (path === 'invite/gate') return json(route, { ok: true, waitingList, mode: waitingList ? 'beta' : 'public' });
+    if (path === 'health') return json(route, { ok: true });
+    if (path === 'invite/gate') {
+      if (!waitingList) return json(route, { ok: true, waitingList: false, mode: 'public', canPlay: true });
+      if (token || state.tokenIssued) {
+        const canPlay = state.canPlay !== false && state.status !== 'waiting' && state.status !== 'rejected';
+        return json(route, { ok: true, waitingList: true, mode: 'beta', canPlay, role: canPlay ? 'beta_player' : 'player' });
+      }
+      return json(route, { ok: true, waitingList: true, mode: 'beta', canPlay: false, status: 'login-required' });
+    }
     if (path === 'invite/join') {
       const b = JSON.parse(req.postData() || '{}');
       if (b.code !== GOOD) return json(route, { ok: false, error: 'invalid-code' }, 400);
-      state.status = 'pending'; state.nickname = b.nickname;
-      return json(route, { ok: true, status: 'pending', ticket: 'e2e-ticket', requestedAt: Date.now() });
+      state.status = 'open';
+      return json(route, { ok: true, status: 'open' });
     }
     if (path === 'invite/status') return json(route, { ok: true, status: state.status, requestedAt: state.at ?? Date.now() - 3_600_000 });
-    if (path === 'players/register') return state.status === 'approved' ? json(route, { ok: true, token: 'e2e-new-token' }) : json(route, { ok: false, error: 'waiting' }, 403);
+    if (path === 'players/register') {
+      const b = JSON.parse(req.postData() || '{}');
+      const nick = String(b.nickname ?? '').trim();
+      if (nick.length < 2) return json(route, { ok: false, error: 'bad nickname' }, 400);
+      if (!waitingList || b.invite === GOOD || state.status === 'open' || state.status === 'approved') { state.tokenIssued = true; return json(route, { ok: true, token: 'e2e-new-token' }); }
+      return json(route, { ok: false, error: 'login-required' }, 403);
+    }
+    if (path === 'auth/line/session') {
+      const b = JSON.parse(req.postData() || '{}');
+      if (b.ticket) {
+        const nick = String(b.nickname ?? '').trim();
+        if (nick.length < 2) return json(route, { ok: false, error: 'bad nickname' }, 400);
+        state.status = 'waiting';
+        state.tokenIssued = true;
+        return json(route, { ok: true, status: 'adopted', playerId: 'e2e-line-0001', token: 'e2e-line-token', nickname: nick, waiting: true });
+      }
+      return json(route, { ok: true, status: 'need-name', ticket: 'e2e-line-ticket', suggestedName: 'มะลิไลน์' });
+    }
     if (path === 'invite/me') return json(route, { ok: true, waitingList, code: GOOD, display: 'ABCD-2345', stats: { used: 5, pending: 2, approved: 2, rejected: 1, joined: 2 } });
     return json(route, { ok: false }, 404);
   });
@@ -61,39 +86,71 @@ async function playerPage(vp, { token, waitingList = true, state }) {
 
 for (const vp of VIEWPORTS) {
   const tag = vp.name;
-  // 1. A new device without a code sees the invite-only screen; a wrong code is refused; a right code joins the waiting list.
+  // 1. A new device without a code sees the login-required screen; a wrong code is refused; a right code registers and plays.
   {
-    const state = { status: 'pending' };
+    const state = { status: 'none' };
     const { ctx, page, calls } = await playerPage(vp, { state });
     await page.goto(BASE + '?invite=', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('invite-gate').waitFor({ timeout: 20000 });
-    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'enter');
-    await noOverflow(page, `${tag} enter`);
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'login');
+    await page.getByTestId('invite-login-line').waitFor();
+    await noOverflow(page, `${tag} login`);
     await page.waitForTimeout(300);
-    await shot(page, `${tag}-1-invite-only`);
+    await shot(page, `${tag}-1-login-required`);
     await page.getByTestId('invite-code-input').fill('zzzz 9999');
     await page.getByTestId('invite-submit').click();
     await page.getByTestId('invite-error').waitFor();
     await shot(page, `${tag}-2-invite-bad-code`);
     await page.getByTestId('invite-code-input').fill('abcd-2345');
-    await page.getByTestId('invite-nick-input').fill('นักสืบมือใหม่');
     await page.getByTestId('invite-submit').click();
-    await page.getByTestId('invite-check').waitFor();
+    await page.getByTestId('invite-nick-input').waitFor({ timeout: 10000 });
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'name');
+    await noOverflow(page, `${tag} name`);
+    await page.waitForTimeout(300);
+    await shot(page, `${tag}-10-name-step`);
+    await page.getByTestId('invite-name-submit').click();
+    await page.getByTestId('invite-name-error').waitFor();
+    await page.getByTestId('invite-nick-input').fill('นักสืบ');
+    await page.getByTestId('invite-name-submit').click();
+    await page.getByTestId('invite-gate').waitFor({ state: 'detached', timeout: 10000 });
+    assert.ok(calls.includes('POST players/register'), 'registered with the invite');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.playerToken.v1')), 'e2e-new-token');
+    await ctx.close();
+  }
+  // 1c. A pending LINE signup prefills the name and requires it; an existing player is never asked.
+  {
+    const state = { status: 'none' };
+    const { ctx, page } = await playerPage(vp, { state });
+    await page.addInitScript(() => localStorage.setItem('nesg.auth.lineSignup', JSON.stringify({ ticket: 'e2e-line-ticket', suggestedName: 'มะลิไลน์', at: Date.now() })));
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('invite-nick-input').waitFor({ timeout: 20000 });
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'name');
+    assert.equal(await page.getByTestId('invite-nick-input').inputValue(), 'มะลิไลน์');
+    await noOverflow(page, `${tag} name-line`);
+    await page.waitForTimeout(300);
+    await shot(page, `${tag}-11-name-step-line`);
+    await page.getByTestId('invite-name-submit').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="invite-gate"]')?.getAttribute('data-state') === 'waiting', null, { timeout: 10000 });
     assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'waiting');
-    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.invite.ticket')) !== null, true, 'ticket kept on the device');
+    await ctx.close();
+  }
+  // 1b. A logged-in player without beta_player lands on the waiting list until a God grants the role.
+  {
+    const state = { status: 'waiting', canPlay: false };
+    const { ctx, page } = await playerPage(vp, { token: 'e2e-wait-token', state });
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('invite-gate').waitFor({ timeout: 20000 });
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'waiting');
     await noOverflow(page, `${tag} waiting`);
     await page.waitForTimeout(300);
     await shot(page, `${tag}-3-waiting-list`);
-    // still pending: the check button keeps the waiting screen
     await page.getByTestId('invite-check').click();
     await page.getByTestId('invite-checked').waitFor();
     assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'waiting');
-    // God approves: the next check lets the player in (registers, gate goes away)
+    state.canPlay = true;
     state.status = 'approved';
     await page.getByTestId('invite-check').click();
     await page.getByTestId('invite-gate').waitFor({ state: 'detached', timeout: 10000 });
-    assert.ok(calls.includes('POST players/register'), 'registered after approval');
-    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.playerToken.v1')), 'e2e-new-token');
     await ctx.close();
   }
   // 2. Rejected request shows the friendly rejected screen.
@@ -108,12 +165,15 @@ for (const vp of VIEWPORTS) {
     await shot(page, `${tag}-4-rejected`);
     await ctx.close();
   }
-  // 3. Flag off: no gate even for a new device.
+  // 3. Flag off: a new device still enters a name, then the gate closes. An existing token is not asked.
   {
     const { ctx, page } = await playerPage(vp, { state: { status: 'pending' }, waitingList: false });
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(2500);
-    assert.equal(await page.getByTestId('invite-gate').count(), 0, `${tag}: flag off has no gate`);
+    await page.getByTestId('invite-gate').waitFor({ timeout: 20000 });
+    assert.equal(await page.getByTestId('invite-gate').getAttribute('data-state'), 'name', `${tag}: flag off still asks a new player for a name`);
+    await page.getByTestId('invite-nick-input').fill('ฟ้าใส');
+    await page.getByTestId('invite-name-submit').click();
+    await page.getByTestId('invite-gate').waitFor({ state: 'detached', timeout: 10000 });
     await ctx.close();
   }
   // 4. An existing player (has a token) never sees the gate and has a personal invite card in Settings.
@@ -160,10 +220,11 @@ for (const vp of VIEWPORTS) {
 // ---- God admin -------------------------------------------------------------------------------------------------
 const ACTIONS = ['admin:access', 'dashboard:read', 'users:read', 'invites:read', 'invites:moderate', 'invites:manage', 'modules:read', 'games:read', 'events:read'];
 const REQS = [
-  { id: 'r1', playerId: 'aaaa1111bbbb', nickname: 'มะลิ', code: 'ABCD2345', status: 'pending', createdAt: Date.now() - 7_200_000, decidedAt: null, registered: false, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
-  { id: 'r2', playerId: 'eeee5555ffff', nickname: 'ข้าวหอม', code: 'ABCD2345', status: 'pending', createdAt: Date.now() - 3_600_000, decidedAt: null, registered: false, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
-  { id: 'r3', playerId: '12341234abcd', nickname: 'ฟ้าใส', code: 'KM7Q2XWP', status: 'pending', createdAt: Date.now() - 1_800_000, decidedAt: null, registered: false, referrer: { playerId: 'ffff6666aaaa', nickname: 'ครูพลอย' } },
-  { id: 'r4', playerId: '99998888cccc', nickname: 'บัว', code: 'ABCD2345', status: 'approved', createdAt: Date.now() - 86_400_000, decidedAt: Date.now() - 80_000_000, registered: true, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
+  { id: 'r0', playerId: 'line0000aaaa', nickname: 'นภา', code: 'LINE', source: 'line', status: 'pending', createdAt: Date.now() - 900_000, decidedAt: null, registered: false, referrer: null },
+  { id: 'r1', playerId: 'aaaa1111bbbb', nickname: 'มะลิ', code: 'ABCD2345', source: 'invite', status: 'pending', createdAt: Date.now() - 7_200_000, decidedAt: null, registered: false, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
+  { id: 'r2', playerId: 'eeee5555ffff', nickname: 'ข้าวหอม', code: 'ABCD2345', source: 'invite', status: 'pending', createdAt: Date.now() - 3_600_000, decidedAt: null, registered: false, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
+  { id: 'r3', playerId: '12341234abcd', nickname: 'ฟ้าใส', code: 'KM7Q2XWP', source: 'invite', status: 'pending', createdAt: Date.now() - 1_800_000, decidedAt: null, registered: false, referrer: { playerId: 'ffff6666aaaa', nickname: 'ครูพลอย' } },
+  { id: 'r4', playerId: '99998888cccc', nickname: 'บัว', code: 'ABCD2345', source: 'invite', status: 'approved', createdAt: Date.now() - 86_400_000, decidedAt: Date.now() - 80_000_000, registered: true, referrer: { playerId: 'cccc3333dddd', nickname: 'พี่ต้น' } },
 ];
 for (const vp of VIEWPORTS) {
   const reqs = REQS.map((r) => ({ ...r }));
@@ -203,7 +264,12 @@ for (const vp of VIEWPORTS) {
   await page.goto(new URL('god.html#/invites', BASE).href, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('invite-admin').waitFor({ timeout: 20000 });
   await page.getByTestId('invite-request').first().waitFor();
-  assert.equal(await page.getByTestId('invite-request').count(), 3, 'pending filter lists 3');
+  assert.equal(await page.getByTestId('invite-request').count(), 4, 'pending filter lists 4');
+  const nicks = await page.getByTestId('invite-request-nick').allInnerTexts();
+  assert.ok(nicks.includes('นภา') && nicks.includes('มะลิ') && nicks.includes('ข้าวหอม') && nicks.includes('ฟ้าใส'));
+  const sources = await page.getByTestId('invite-request-source').allInnerTexts();
+  assert.ok(sources.some((s) => s.includes('LINE')), 'LINE source is labelled');
+  assert.ok(sources.some((s) => s.includes('พี่ต้น')), 'invite owner is shown');
   assert.equal(await page.getByTestId('invite-flag').getAttribute('data-on'), 'true');
   await noOverflow(page, `${vp.name} god`);
   await page.waitForTimeout(300);
@@ -222,15 +288,15 @@ for (const vp of VIEWPORTS) {
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 1);
   assert.ok(seen.some((s) => s.includes('referrer=ffff6666aaaa')));
   await page.getByTestId('invite-referrer').selectOption('');
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 4);
   // approve one, reject one
   await page.getByTestId('invite-approve').first().click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 3);
   await page.getByTestId('invite-reject').first().click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 1);
-  assert.deepEqual(reqs.map((r) => r.status), ['approved', 'rejected', 'pending', 'approved']);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 2);
+  assert.deepEqual(reqs.map((r) => r.status), ['approved', 'rejected', 'pending', 'pending', 'approved']);
   await page.getByTestId('invite-filter-all').click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 4);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="invite-request"]').length === 5);
   // special codes
   await page.getByTestId('invite-code-note').fill('งานเปิดตัว');
   await page.getByTestId('invite-code-max').fill('50');

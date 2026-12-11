@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     GAME_ID, colOf, coveredCells, cellCount, dragTo, endAt, filled, hintFor, joinedColor, joinedCount, pathsResult, press, rowOf, solved,
     type Hint, type Paths, type PathsResult, type Shape,
@@ -179,6 +179,7 @@
 
 <div class="cp" data-gameplay="minigame" data-testid="cp-stage" data-phase={phase} data-theme={themeId} data-level={lid} data-joined={joined} data-covered={covered} data-hints={hints}>
   {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
     <section class="cp-card" data-testid="cp-intro">
       {#if invite.length}
         <div class="cp-bubble">
@@ -199,6 +200,7 @@
       <button type="button" class="cp-primary" data-testid="cp-accept" onclick={start}>{line('accept')}</button>
       <button type="button" class="cp-ghost" onclick={onExit}>{t('colorPaths.later')}</button>
     </section>
+    </LabDialog>
   {:else}
     <div class="cp-bar">
       <b class="cp-name">{t('colorPaths.levelName', { n: levelNo })}</b>
@@ -254,6 +256,7 @@
         <button type="button" class="cp-ghost" data-testid="cp-reset" disabled={!covered} onclick={resetBoard}>{t('colorPaths.reset')}</button>
       </div>
     {:else if result}
+      <LabDialog testid="mg-lab-win">
       <section class="cp-win" data-testid="cp-reveal">
         <p class="cp-say">{line('win')}</p>
         <p class="cp-stars" data-testid="cp-stars" aria-label={t('colorPaths.resultLine', { stars: result.stars, n: result.joined })}>
@@ -264,11 +267,13 @@
         {:else if result.reveal?.kind === 'image'}<img class="cp-value" data-testid="cp-reveal-value" src={imageUrl(result.reveal.src)} alt={t(result.reveal.altKey)} />{/if}
         <p class="cp-meta" data-testid="cp-result">{t('colorPaths.resultLine', { stars: result.stars, n: result.joined })}{#if level.fill}{' · '}{result.filled ? t('colorPaths.result.filled') : t('colorPaths.result.notFilled')}{/if}</p>
         <div class="cp-row">
+          <ShareAction payload={{ module: GAME_ID, gameLabel: t('colorPaths.title'), stars: result.stars, isLab: true }} />
           <button type="button" class="cp-ghost" data-testid="cp-retry" onclick={() => afterWin(start)}>{t('colorPaths.retry')}</button>
           <button type="button" class="cp-primary" data-testid="cp-again" onclick={() => afterWin(() => (theme.levels.length > 1 ? nextLevel() : start()))}>{theme.levels.length > 1 ? t('colorPaths.next') : t('colorPaths.again')}</button>
         </div>
         <button type="button" class="cp-ghost" data-testid="cp-close" onclick={() => afterWin(onExit)}>{t('colorPaths.close')}</button>
       </section>
+      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -290,7 +295,7 @@
     overflow: hidden;
   }
   /* right inset keeps the 64px GOD bubble off the how-to card (like the other labs) */
-  .cp-card { margin: auto 62px auto 2px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .cp-card { margin: auto 16px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
   .cp-bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; }
   .cp-bubble p { margin: 4px 0; line-height: 1.45; }
   .cp-howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }

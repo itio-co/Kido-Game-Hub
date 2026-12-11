@@ -41,6 +41,19 @@ The local Rolldown executable comes from the locked toolchain. No build command
 uses `npx` to fetch an unpinned tool. Update the lockfile deliberately when changing
 build tools. Browser and live deployment verification are separate from `verify`.
 
+## Storybook (local component catalogue)
+
+The shared controls in `src/modules/ui-controls` have stories in `stories/` (config in `.storybook/`,
+its own minimal Vite config, no deploy step). Node 24 and the locked dependencies are enough:
+
+```sh
+npm -w never-ending-story-game run storybook         # dev server, http://127.0.0.1:6006
+npm -w never-ending-story-game run build-storybook   # static build into games/never-ending-story/storybook-static/ (git-ignored)
+```
+
+`make storybook` and `make build-storybook` wrap the same scripts. Storybook is not part of
+`make verify` and is never uploaded; serve `storybook-static/` with any static server to review it.
+
 ## What "module build" means now
 
 `src/modules/*/module.json` defines versioned source boundaries and public entries.

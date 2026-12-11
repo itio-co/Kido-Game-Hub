@@ -1,4 +1,8 @@
 {
+  "storage.album.back": "Back",
+  "storage.album.other": "Other",
+  "storage.album.slot": "Album",
+  "storage.album.title": "Sticker album",
   "storage.close": "Close",
   "storage.empty": "Nothing stored yet",
   "storage.title": "Items Storage"

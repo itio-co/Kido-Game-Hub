@@ -1,7 +1,7 @@
 // connecting-star (GDP-0002 lab): puzzle data, snap, order-free check, extra-line rule, hints, stars, result, first clear.
 import {
   BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, eulerTrail, hasEulerPath, hintFor, isConnected, nearestStar, oddVertices, onTrackLength,
-  puzzleErrors, snapUnits, starResult, starsForHints, startStroke, strokeLines, themeErrors, undoStroke, type Puzzle, type StarTheme,
+  puzzleErrors, snapUnits, starResult, starsForHints, startStroke, strokeLines, themeErrors, undoStroke, wrongLines, type Puzzle, type StarTheme,
 } from '../src/modules/connecting-star/puzzle.ts';
 import { withFirstClear } from '../src/modules/gamification/firstClear.ts';
 import { peekFirstClearPage, recordClear, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
@@ -39,10 +39,10 @@ function draw(b: ReturnType<typeof buildBoard>, stars: number[]): number[] {
   return s;
 }
 
-test('module: lab, GOD only, id is the first-clear game id, 0.2.2 (one-stroke rule; short how-to)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.3.2 (one-stroke rule; short how-to; God settings; sticker collections)', () => {
   ok(mod.id === 'connecting-star' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0002', 'tags');
-  ok(mod.version === '0.2.2', 'version');
+  ok(mod.version === '0.3.2', 'version');
   ok(!!godTh['god.lab.game.connecting-star'], 'lab menu label');
 });
 
@@ -184,6 +184,20 @@ test('check: missing, extra blocks on normal/hard, passes with a note on easy; d
   ok(easy.status === 'solved' && easy.extra === 1, 'easy: extra passes, counted');
   const miss = checkLines(b, [], lab.rules.easy);
   ok(miss.status === 'missing' && miss.missing === PUZZLES.fish.edges.length, 'count missing');
+});
+
+test('wrongLines lists only extra keys, including when answer lines are still missing', () => {
+  const b = buildBoard('fish', PUZZLES.fish, 5, lab.seed);
+  const all = solve(b);
+  const decoy = edgeKey(0, b.stars.length - 1);
+  const extra = [...all, decoy];
+  ok(JSON.stringify(wrongLines(b, extra)) === JSON.stringify([decoy]), 'solved-plus-extra');
+  ok(wrongLines(b, all).length === 0, 'perfect path has no wrong lines');
+  const missAndExtra = [all[0], decoy];
+  ok(JSON.stringify(wrongLines(b, missAndExtra)) === JSON.stringify([decoy]), 'missing+extra still marks the extra');
+  ok(checkLines(b, extra, lab.rules.easy).status === 'solved', 'easy still passes with extras (UI must not highlight)');
+  ok(checkLines(b, extra, lab.rules.hard).status === 'extra', 'hard fails on extras (UI highlights)');
+  ok(checkLines(b, missAndExtra, lab.rules.hard).status === 'missing', 'missing is reported first; extras are still in wrongLines');
 });
 
 test('hints (GDP §7, one-stroke): valid start star, next line from the end, outline; stars drop like other minigames', () => {

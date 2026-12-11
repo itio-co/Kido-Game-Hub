@@ -1,6 +1,45 @@
 {
   "releases": [
     {
+      "version": "0.11.2",
+      "date": "2026-12-11",
+      "title": {
+        "en": "LINE in-app browser blocked, no more blank screen after winning the crossword, kitchen close-up removed, practice \"new\" badge fix, wish list you can fold and edit, a faster Make a wish, GOD Pets on admin pages, plus a sticker album and step-by-step Back for God, and Uncle Mek's pencil tucked behind his ear, plus a win flash in Lantern Shadow",
+        "th": "บล็อกเบราว์เซอร์ในแอป LINE แก้จอขาวหลังชนะครอสเวิร์ด ตัดฉากครัวซูม ป้าย «ใหม่» ในมุมฝึกถูกต้อง รายการคำขอพับและแก้ได้ Make a wish เร็วขึ้น GOD Pets บนหน้าแอดมิน และสมุดสติกเกอร์กับปุ่ม Back ทีละหน้าสำหรับ God และลุงเมฆทัดดินสอไว้ที่หู และไฟกะพริบตอนชนะเงาโคม"
+      },
+      "body": {
+        "en": "Playing inside the LINE in-app browser is blocked for everyone: you are sent once to your normal browser, and if you are still in LINE you see a page with a copy-link button. Winning a minigame inside a case no longer leaves a blank screen after Continue, and the Kitchen close-up is gone: tap the wet cloth or the vase in the wide Kitchen to get the clue. The practice menu shows \"new\" only on games you have never played, and the streak sheet no longer shows the Achievement bar. Make a wish now captures the screen and opens the composer straight away, keeps your draft on the device until you send it, has a roomier writing screen, and lets you draw with a pen and clear marks on the Tag step. Both wish groups fold, the second is titled \"The wish come true!!\", and you can pull back a wish God has not looked at yet to edit and resend it, or delete it. GOD Pets float on admin pages too, and the role menu is now \"Switch role\". God only for now: a sticker album grouped by collection with a grid or list view (sticker names no longer start with \"ได้สติกเกอร์\"), and Back plus the device back gesture step back one screen at a time. Uncle Mek's picture is redrawn: he holds only the newspaper with both hands, and his pencil is tucked behind his ear with the sharpened tip showing in front. In Lantern Shadow, once the shadow is complete the lantern light brightens and dims three times, showing the finished shadow before the win dialog appears; tap to skip.",
+        "th": "เล่นในเบราว์เซอร์ของแอป LINE ไม่ได้อีกแล้วสำหรับทุกคน ระบบพาไปเปิดในเบราว์เซอร์หลักหนึ่งครั้ง ถ้ายังอยู่ใน LINE จะเจอหน้าที่มีปุ่มคัดลอกลิงก์ ชนะมินิเกมในคดีแล้วกดต่อไปจะไม่เจอจอขาว และฉากครัวซูมถูกตัดออก กดผ้าเปียกหรือแจกันในครัวมุมกว้างเพื่อได้เบาะแสเลย มุมฝึกโชว์ป้าย «ใหม่» เฉพาะเกมที่ยังไม่เคยเล่น ชีตสตรีคไม่มีแถบความสำเร็จแล้ว Make a wish แคปจอแล้วเปิดหน้าเขียนทันที ร่างเก็บไว้ในเครื่องจนกว่าจะส่ง หน้าเขียนกว้างขึ้น ขั้นแท็กมีปากกาวาดและปุ่มล้าง รายการคำขอพับได้ทั้งสองกลุ่ม กลุ่มที่สองชื่อ «The wish come true!!» คำขอที่ God ยังไม่พิจารณาดึงกลับมาแก้แล้วส่งใหม่หรือลบได้ ไอคอนลอย GOD Pets ขึ้นบนหน้าแอดมินด้วย และเมนูบทบาทเปลี่ยนชื่อเป็น «เปลี่ยนบทบาท» เฉพาะ God ตอนนี้: สมุดสติกเกอร์จัดกลุ่มตามชุด เลือกแบบตารางหรือรายการได้ (ชื่อสติกเกอร์ไม่มีคำว่า «ได้สติกเกอร์» แล้ว) และปุ่ม Back กับการปัดย้อนของเครื่องย้อนทีละหน้า รูปลุงเมฆวาดใหม่ มือทั้งสองข้างจับแค่หนังสือพิมพ์ และทัดดินสอไว้ที่หู เห็นปลายแหลมโผล่มาด้านหน้า ในเกมเงาโคม เมื่อต่อเงาเสร็จ แสงโคมจะสว่างแล้วหรี่ 3 ครั้งให้เห็นเงาที่ต่อเสร็จก่อนขึ้นหน้าต่างชนะ แตะเพื่อข้ามได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.2"
+    },
+    {
+      "version": "0.11.1",
+      "date": "2026-12-06",
+      "title": {
+        "en": "Lab play-screen cleanup, Knot Untangle win no longer reloads, shorter portrait piano notes, and streak milestones only on the Achievement page",
+        "th": "เชลล์เกมแล็บใหม่ คลายปมเชือกไม่รีโหลดตอนชนะ เปียโนแนวตั้งสมส่วน และเอาหมุดสตรีคออกจากชีต"
+      },
+      "body": {
+        "en": "Lab play screens put the game name in the status bar, drop the LAB badge, settings gear and close button, and show wins and how-to cards in a centered dialog. Games block browser pull-to-refresh. A downward drag after winning Knot Untangle no longer reloads a blank board. Portrait piano keys and falling notes are shorter so more notes fit on screen. The streak sheet no longer lists 7/14/30/60/90 milestone rows (they stay on the Achievement page).",
+        "th": "หน้าเล่นเกมแล็บใส่ชื่อเกมในแถบสถานะ ไม่มีป้าย LAB ปุ่มเฟือง และปุ่มปิด ผลชนะและการ์ดวิธีเล่นเป็นกล่องกลางจอ ไม่มี pull-to-refresh ตอนเล่น คลายปมเชือกชนะแล้วลากลงไม่รีโหลดเป็นหน้าขาว เปียโนแนวตั้งคีย์และโน้ตสั้นลงเห็นโน้ตมากขึ้น ชีตสตรีคไม่โชว์แถวหมุด 7/14/30/60/90 (ยังอยู่ที่หน้าความสำเร็จ)"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.1"
+    },
+    {
+      "version": "0.11.0",
+      "date": "2026-12-06",
+      "title": {
+        "en": "Invite-only waiting list, settings menu and module settings, logout, achievements page, leaderboard v2, in-app browser block, God players list, and lab game updates",
+        "th": "รายชื่อรอแบบเชิญเท่านั้น เมนูตั้งค่าและตั้งค่าโมดูล ออกจากระบบ หน้าความสำเร็จ กระดานคะแนนใหม่ กันเล่นในเบราว์เซอร์ในแอป รายชื่อผู้เล่นใน God และอัปเดตเกมแล็บ"
+      },
+      "body": {
+        "en": "New players join by invite or LINE login (waiting list). Settings shows your player id and LINE status, and has Log out. Signing in again opens your own room. Jigsaw pieces scatter once and no longer jump. Case 01 hides the house plan while locked, and the event back button is back at the bottom right. Stir-fry with Grandma counts down before it starts. Piano keys follow the Musical Typing layout. God: players list, module settings, and new boards behind flags.",
+        "th": "ผู้เล่นใหม่เข้าด้วยลิงก์เชิญหรือเข้าสู่ระบบ LINE (รายชื่อรอ) หน้าตั้งค่ามีรหัสผู้เล่น สถานะ LINE และปุ่มออกจากระบบ เข้าสู่ระบบใหม่จะไปห้องตัวเอง จิ๊กซอว์กระจายชิ้นครั้งเดียวไม่กระโดด คดี 01 ไม่โชว์แผนผังบ้านตอนล็อก ปุ่มย้อนของ event กลับไปล่างขวา ผัดกับย่ามีนับถอยหลัง คีย์เปียโนตามแบบ Musical Typing ฝั่ง God มีรายชื่อผู้เล่น ตั้งค่าโมดูล และหน้าใหม่ที่ยังปิดไว้หลัง flag"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.0"
+    },
+    {
       "version": "0.10.1",
       "date": "2026-12-06",
       "title": {

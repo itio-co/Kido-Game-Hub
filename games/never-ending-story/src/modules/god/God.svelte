@@ -18,8 +18,22 @@
   import { AchievementAdmin } from '../gamification';
   import { StarRulesPanel } from '../star-rules';
   import { RulesAdmin } from '../rules';
+  import { SettingsAdmin } from '../settings';
   import '../../app.css';
   import { version } from '../../../package.json';
+  import { buildInfo } from '../../lib/buildInfo';
+  import {
+    GodFloat,
+    godFloatVisible,
+    hasGodPet,
+    loadFloatPrefs,
+    readActAs,
+    saveFloatPrefs,
+    validActAs,
+    writeActAs,
+    type FloatPrefs,
+    type InspectPage,
+  } from '../god-mode';
 
   (function initGodLocale() {
     const stored = appStorage.getItem(GOD_LOCALE_KEY);
@@ -35,8 +49,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'accounts' | 'roles' | 'policies' | 'groups';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'accounts', 'roles', 'policies', 'groups'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'accounts' | 'roles' | 'policies' | 'groups';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'accounts', 'roles', 'policies', 'groups'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -82,11 +96,11 @@
     { id: 'design', items: ['gdp'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -123,6 +137,7 @@
     achievements: 'achievements:read',
     stars: 'minigame:configure',
     rules: 'rules:configure',
+    settings: 'settings:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -131,12 +146,15 @@
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
-  /** Pages behind the feature flag `feature:rules-admin` need it as well as their action. */
-  const FLAGGED: Section[] = ['stars', 'rules'];
-  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!FLAGGED.includes(sec) || can('feature:rules-admin'))));
+  /** Pages behind a feature flag need it as well as their action. */
+  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin' };
+  const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!SECTION_FLAG[sec] || can(SECTION_FLAG[sec]!))));
+  /** settings 0.1.0: the generic form replaces the Star rules panel when the flag is on (the old panel stays as the fallback until the flag retires). */
+  const genericSettings = $derived(can('feature:settings-admin') && can('settings:configure'));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const settingsOwner = $derived(section === 'settings' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
   const navGroups = $derived(NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => navSections.includes(s)) })).filter((g) => g.items.length));
@@ -286,7 +304,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules') { /* the panels load their own data */ }
+      else if (section === 'stars' || section === 'rules' || section === 'settings') { /* the panels load their own data */ }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -340,6 +358,33 @@
       await load();
     } catch (e) { flash(errText(e)); }
   }
+
+  // GOD Pets on the admin pages (wish 25XFXh289BTWgeQaqlNZA0Q2): same bubble, prefs and act-as state as the game.
+  let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
+  const actStore = { getItem: sessionRead, setItem: sessionWrite, removeItem: sessionRemove };
+  let actingAs = $state<Role | null>(null);
+  const showFloat = $derived(authed === true && !snapshotId && godFloatVisible(hasGodPet(session?.actions), floatPrefs.on, stayOut()));
+  const adminInspectPage = $derived.by((): InspectPage => ({
+    page: { screen: 'admin', title: `Game of Dev · ${section}`, route },
+    room: null,
+    scene: null,
+    hotspots: null,
+    event: { section },
+    save: null,
+    versions: buildInfo(),
+  }));
+  function setFloat(next: FloatPrefs): void {
+    floatPrefs = next;
+    saveFloatPrefs((key, value) => appStorage.setItem(key, value), next);
+  }
+  function setActingAs(next: Role | null): void {
+    actingAs = validActAs(next, session?.role ?? null);
+    writeActAs(actStore, actingAs);
+  }
+  $effect(() => {
+    const real = session?.role ?? null;
+    actingAs = readActAs(actStore, real);
+  });
 
   onMount(() => {
     const onHash = () => { route = location.hash; drawer = false; };
@@ -486,7 +531,7 @@
         </div>
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies' || section === 'groups'}
-        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+        <UserAdminPanel {section} {playerId} {wide} {canManageRoles} canToggleBeta={true} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
       {:else if subId && section !== 'modules'}
         {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
@@ -585,9 +630,15 @@
       {:else if section === 'achievements'}
         <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'stars'}
-        <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+        {#if genericSettings}
+          <SettingsAdmin request={god} group="stars" title={t('stars.title')} intro={t('stars.intro')} canWrite={can('minigame:configure') && can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+        {:else}
+          <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+        {/if}
       {:else if section === 'rules'}
         <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
+      {:else if section === 'settings'}
+        <SettingsAdmin request={god} canWrite={can('settings:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={settingsOwner} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">
@@ -643,7 +694,27 @@
   </div>
 {/if}
 
+{#if showFloat}
+  <div class="god-float-host" data-testid="god-admin-float-host">
+    <GodFloat
+      page={adminInspectPage}
+      prefs={floatPrefs}
+      onPrefs={setFloat}
+      role={session?.role ?? null}
+      actions={session?.actions ?? []}
+      {actingAs}
+      onActAs={setActingAs}
+      captureTarget={() => document.body}
+      adminLink={false}
+    />
+  </div>
+{/if}
+
 <style>
+  /* Fixed, viewport-sized positioning stage for the GOD Pets bubble on admin pages. */
+  .god-float-host { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+  .god-float-host > :global(*) { pointer-events: auto; }
+
   /* Document scroll so mobile browsers can pull-to-refresh; do not use a fixed 100dvh scroller. */
   :global(html) {
     --god-tabs-clear: calc(48px + env(safe-area-inset-bottom, 0px) + 16px);

@@ -8,18 +8,21 @@
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
-import { acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
+import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
+import { acceptedNickname } from '../src/lib/nickname';
 import { streakRead, streakWin, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
-import { confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink } from '../src/lib/lineLink';
+import { allowedLinePictureUrl } from '../src/lib/linePicture';
+import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, lineSession, lineStatus, lineUnlink, revokeOwnToken } from '../src/lib/lineLink';
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
-import { inviteApi, registerGate, applyReferrer } from '../src/modules/invite/server';
+import { publicSettings } from '../src/modules/settings/server';
+import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
-import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
+import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
   /** Workers Static Assets (free, unlimited reads). Optional until every Worker is switched over. */
@@ -189,14 +192,32 @@ async function lineApi(req: Request, env: Env, path: string): Promise<Response |
   }
   if (path === '/auth/line/session' && req.method === 'POST') {
     const b = await body(req);
+    const ticket = String(b.ticket ?? '');
+    if (ticket) {
+      const nick = acceptedNickname(b.nickname);
+      if (!nick) return err(400, 'bad nickname');
+      const out = await completeLineSignup(env, ticket, nick, { invite: b.invite, referredBy: b.referredBy });
+      if (out.status === 'error') return err(out.httpStatus, out.error);
+      return json({ ok: true, ...out });
+    }
     const code = String(b.code ?? '');
     if (!code || code.length > 512) return err(400, 'bad code');
-    let id: { subject: string; kidoSub: string };
+    let id: { subject: string; kidoSub: string; displayName: string; picture: string | null };
     try { id = await lineIdentity(code, callbackUri(req, env), cfg); } catch (e) {
       return e instanceof AuthError ? err(e.status, e.code) : err(502, 'auth-unavailable');
     }
     const local = await playerFromToken(env, req);
-    const out = await lineSession(env, id.subject, id.kidoSub, local);
+    if (!local) {
+      const start = await beginLineSignup(env, { subject: id.subject, kidoSub: id.kidoSub, displayName: id.displayName });
+      const nick = acceptedNickname(b.nickname);
+      if (nick) {
+        const out = await completeLineSignup(env, start.ticket, nick, { invite: b.invite, referredBy: b.referredBy });
+        if (out.status === 'error') return err(out.httpStatus, out.error);
+        return json({ ok: true, ...out });
+      }
+      return json({ ok: true, status: 'need-name', ticket: start.ticket, suggestedName: start.suggestedName });
+    }
+    const out = await lineSession(env, id.subject, id.kidoSub, local, Date.now(), id.picture);
     if (out.status === 'error') return err(out.httpStatus, out.error);
     return json({ ok: true, ...out });
   }
@@ -278,6 +299,12 @@ async function winReportIdFor(env: Env, pid: string, clientId: string | null): P
 }
 
 async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
+  // End only the caller's own session. The LINE link and other devices stay.
+  if (path === '/logout' && req.method === 'POST') {
+    const token = bearer(req);
+    if (!token || !(await revokeOwnToken(env.DB, token))) return err(401, 'unauthorized');
+    return json({ ok: true });
+  }
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
@@ -348,6 +375,44 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
   return err(404, 'no such endpoint');
 }
 
+
+/** Cached: picture_url exists only after migration 027_line_picture / ensureLineTables. */
+let linePictureCol: boolean | null = null;
+async function linePictureJoin(db: { prepare: (q: string) => { first: () => Promise<unknown> } }): Promise<{ select: string; join: string }> {
+  if (linePictureCol === null) {
+    try {
+      await db.prepare('SELECT picture_url FROM player_line_links LIMIT 0').first();
+      linePictureCol = true;
+    } catch { linePictureCol = false; }
+  }
+  if (!linePictureCol) return { select: 'NULL', join: '' };
+  return {
+    select: 'l.picture_url',
+    join: 'LEFT JOIN (SELECT playerId, MAX(picture_url) AS picture_url FROM player_line_links GROUP BY playerId) l ON l.playerId=x.playerId',
+  };
+}
+
+function publicBoardRow(r: {
+  playerId: string; nickname: string; score: number; timeMs: number;
+  seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+  picture_url?: string | null;
+}) {
+  const avatarUrl = allowedLinePictureUrl(r.picture_url) ?? undefined;
+  return {
+    playerId: r.playerId,
+    nickname: r.nickname,
+    score: r.score,
+    timeMs: r.timeMs,
+    seed: r.seed ?? undefined,
+    ts: r.ts ?? undefined,
+    ruleset: r.ruleset ?? undefined,
+    version: r.version ?? undefined,
+    game: r.game ?? undefined,
+    difficulty: r.difficulty ?? undefined,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
+
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   // Liveness probe for the client circuit breaker. No auth, no D1, never cached.
   if (path === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -358,6 +423,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
   // Rule overrides God has set (module rules): public read, small, cached 30 s at the edge.
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
+  // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
+  if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
@@ -378,12 +445,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const b = await body(req);
     const playerId = String(b.playerId ?? '');
     if (!ID_RE.test(playerId)) return err(400, 'bad playerId');
-    const nick = cleanNick(b.nickname);
     const row = await env.DB.prepare('SELECT token_hash FROM players WHERE playerId=?').bind(playerId).first<{ token_hash: string | null }>();
     if (row?.token_hash) return err(409, 'already registered');
     if (row && (await mergedInto(env, playerId))) return err(409, 'merged');
-    // Open Beta (module invite): a NEW player needs an approved waiting-list request, or in public mode just records the inviter.
-    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket }, now);
+    const nick = acceptedNickname(b.nickname);
+    if (!nick) return err(400, 'bad nickname');
+    // Waiting-list flag (module invite): a NEW player needs beta_player, granted on invite/challenge (or after God approval).
+    const challenge = await findShareReferrer(env, b.referredBy);
+    const gate = await registerGate(env, { playerId, invite: b.invite, ticket: b.ticket, challenge }, now);
     if (!gate.allow) return json({ ok: false, error: gate.error, status: gate.status }, 403);
     const token = newToken();
     const h = await sha256Hex(token);
@@ -393,7 +462,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
        WHERE players.token_hash IS NULL`,
     ).bind(playerId, nick, h, now, now).run();
     if (!(await tokenOk(env, playerId, token))) return err(409, 'already registered');
+    if (gate.grantBeta) await grantBetaPlayer(env.DB, playerId, now, 'invite');
     await applyReferrer(env, playerId, gate.referrer, now);
+    await setReferredByOnRegister(env, playerId, b.referredBy);
     return json({ ok: true, playerId, token });
   }
 
@@ -492,17 +563,40 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const diff = u.searchParams.get('difficulty') ?? 'easy';
     if (!BOARD_GAMES[game]?.includes(diff)) return err(400, 'bad game/difficulty');
     const requested = u.searchParams.get('ruleset');
-    const ruleset = acceptRuleset(game, requested);
+    const across = requested === ALL_RULESETS;
+    const ruleset = across ? ALL_RULESETS : acceptRuleset(game, requested);
     if (!ruleset) return err(400, 'unsupported ruleset');
     const limit = Math.min(100, Math.max(1, Number(u.searchParams.get('limit')) || 20));
-    const { results } = await env.DB.prepare(
-      `SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts
+    const live = await liveRunFilter(env.DB as unknown as GamDb);
+    const rulesetClause = across ? '' : ' AND r.ruleset=?';
+    const rankOrder = across ? 'x.score DESC' : 'x.score DESC, x.timeMs ASC';
+    const listOrder = across ? 'score DESC, playerId ASC' : 'score DESC, timeMs ASC';
+    const picJoin = await linePictureJoin(env.DB);
+    const rankedSql = `SELECT playerId, nickname, score, timeMs, seed, ts, ruleset, version, game, difficulty, picture_url, rank FROM (
+       SELECT x.playerId, COALESCE(NULLIF(p.nickname,''), x.nickname) AS nickname, x.score, x.timeMs, x.seed, x.ts,
+         x.ruleset, x.version, x.game, x.difficulty, ${picJoin.select} AS picture_url,
+         RANK() OVER (ORDER BY ${rankOrder}) AS rank
        FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.playerId ORDER BY r.score DESC, r.timeMs ASC) AS rn
-             FROM runs r WHERE r.game=? AND r.difficulty=? AND r.ruleset=? AND r.verified=1${await liveRunFilter(env.DB as unknown as GamDb)}) x
+             FROM runs r WHERE r.game=? AND r.difficulty=?${rulesetClause} AND r.verified=1${live}) x
        LEFT JOIN players p ON p.playerId=x.playerId
-       WHERE x.rn=1 ORDER BY x.score DESC, x.timeMs ASC LIMIT ?`,
-    ).bind(game, diff, ruleset, limit).all();
-    return json({ ok: true, game, difficulty: diff, ruleset, rows: results });
+       ${picJoin.join}
+       WHERE x.rn=1
+     )`;
+    const binds = across ? [game, diff] : [game, diff, ruleset];
+    const { results } = await env.DB.prepare(`${rankedSql} ORDER BY ${listOrder} LIMIT ?`).bind(...binds, limit).all();
+    type BoardHit = {
+      playerId: string; nickname: string; score: number; timeMs: number;
+      seed?: number; ts?: number; ruleset?: string; version?: string; game?: string; difficulty?: string;
+      picture_url?: string | null; rank?: number;
+    };
+    const rows = (results as BoardHit[]).map((r) => publicBoardRow(r));
+    const meId = await playerFromToken(env, req);
+    let me: (ReturnType<typeof publicBoardRow> & { rank: number }) | null | undefined;
+    if (meId) {
+      const hit = await env.DB.prepare(`${rankedSql} WHERE playerId=?`).bind(...binds, meId).first<BoardHit>();
+      me = hit ? { ...publicBoardRow(hit), rank: Number(hit.rank) } : null;
+    }
+    return json({ ok: true, game, difficulty: diff, ruleset, rows, ...(me !== undefined ? { me } : {}) });
   }
 
   const share = await shareApi(req, env, path);

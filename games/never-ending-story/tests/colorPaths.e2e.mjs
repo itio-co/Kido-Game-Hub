@@ -65,7 +65,7 @@ async function run(name, width, height, mobile) {
   const titleClear = async () => {
     const r = await page.evaluate(() => {
       const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      return { a: box(document.querySelector('[data-overlay-host] header h2')), b: box(document.querySelector('[data-testid="god-float"]')) };
+      return { a: box(document.querySelector('[data-testid="game-status-title"]')), b: box(document.querySelector('[data-testid="god-float"]')) };
     });
     const { a, b } = r;
     assert.ok(!(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t), `${name}: GOD bubble covers the lab title ${JSON.stringify(r)}`);
@@ -97,7 +97,7 @@ async function run(name, width, height, mobile) {
 
   // Intro: how-to only (no story, no stars/hints), level picker, GOD bubble clear
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('[data-testid="lab-badge"]').textContent(), 'LAB');
+  assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="cp-level"]').inputValue(), 'l1');
   const howto = await page.locator('[data-testid="cp-howto"]').innerText();
   assert.match(howto, /ลากทางจากแต่ละรูปไปหารูปคู่ของมัน/);
@@ -106,8 +106,8 @@ async function run(name, width, height, mobile) {
   assert.ok(!/[123] ดาว|คำใบ้|ไม่มีแพ้/.test(howto), 'intro how-to has no star, hint or no-lose line');
   assert.equal(await page.locator('[data-testid="cp-accept"]').innerText(), 'เริ่มเล่น');
   // close is rightmost in the lab header
-  const hb = await page.evaluate(() => { const h = document.querySelector('[data-overlay-host] header'); const c = h.querySelector('[data-testid="lab-close"]').getBoundingClientRect(); const t = h.querySelector('h2').getBoundingClientRect(); return { c: c.right, t: t.right, hr: h.getBoundingClientRect().right }; });
-  assert.ok(hb.c > hb.t && hb.c <= hb.hr + 1, `${name}: close button is rightmost ${JSON.stringify(hb)}`);
+  assert.equal(await page.locator('[data-testid="lab-close"]').count(), 0);
+  assert.ok(await page.locator('[data-testid="game-status-back"]').count());
   await titleClear();
   await shot('intro');
   await page.locator('[data-testid="cp-accept"]').click();
@@ -177,7 +177,8 @@ async function run(name, width, height, mobile) {
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'no hint -> 3 stars');
   assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ได้ 3 ดาว · เชื่อมครบ 4 คู่/);
-  assert.match(await page.locator('[data-testid="lab-meta"]').innerText(), /l1 · won · 3 ดาว/);
+  assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
+  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ได้ 3 ดาว/);
   await noOverflow('reveal');
   await shot('clear-3stars');
   // close is the last button of the result card
@@ -222,7 +223,7 @@ async function run(name, width, height, mobile) {
   // Hard level 5 (7x7): clear without covering every cell -> at most 2 stars and a note about the bonus; then fill it -> 3
   await page.locator('[data-testid="cp-again"]').click();
   await stage.and(page.locator('[data-phase="play"][data-level="l3"]')).waitFor({ timeout: 5000 });
-  await page.locator('[data-testid="lab-close"]').click();
+  await page.locator('[data-testid="game-status-back"]').click();
   await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
   await page.locator('[data-testid="cp-level"]').selectOption('l5');

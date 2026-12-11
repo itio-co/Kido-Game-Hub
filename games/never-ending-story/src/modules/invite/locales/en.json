@@ -49,6 +49,7 @@
   "invite.admin.status.rejected": "Rejected",
   "invite.admin.title": "Waiting list",
   "invite.admin.uses": "Used {uses}/{max}",
+  "invite.admin.viaLine": "Signed in with LINE",
   "invite.approved.body": "The team approved your request. Tap to start playing.",
   "invite.approved.go": "Start playing",
   "invite.approved.title": "Approved, welcome!",
@@ -78,6 +79,10 @@
   "invite.gate.played": "Already played before?",
   "invite.gate.submit": "Request to join",
   "invite.gate.title": "You need an invite to join",
+  "invite.login.body": "You can play if you arrived with an invite or a challenge link. Otherwise sign in with LINE and wait for the team to approve you.",
+  "invite.login.line": "Sign in with LINE",
+  "invite.login.orCode": "Or enter an invite code",
+  "invite.login.title": "Sign in to play",
   "invite.rejected.body": "Sorry, access is limited for now. Ask the friend who invited you, or check back later.",
   "invite.rejected.title": "Your request wasn't approved",
   "invite.waiting.body": "The team is reviewing your request. You can close this page and come back to check any time.",
@@ -88,5 +93,13 @@
   "invite.waiting.step1": "Request sent",
   "invite.waiting.step2": "Waiting for approval",
   "invite.waiting.step3": "Start playing",
-  "invite.waiting.title": "You're on the waiting list"
+  "invite.waiting.title": "You're on the waiting list",
+  "invite.name.title": "Enter your name first",
+  "invite.name.label": "Name your friends see",
+  "invite.name.body": "So friends and the approver know who you are",
+  "invite.name.bodyLine": "We've filled this from LINE — you can change it",
+  "invite.name.submit": "Continue",
+  "invite.admin.source.line": "Signed in with LINE",
+  "invite.admin.source.challenge": "Challenge link{who}",
+  "invite.admin.source.invite": "Invited by {name} · code {code}"
 }

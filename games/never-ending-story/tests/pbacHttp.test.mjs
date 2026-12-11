@@ -113,7 +113,16 @@ assert.equal((await post('/gdp/EVENT-0004/comments', 'god', { body: 'x' })).stat
 assert.equal((await call('/gdp/EVENT-0004/comments/1', 'god', { method: 'DELETE' })).status, 404);
 assert.equal((await call('/gdp/EVENT-0004/pr-comments', 'god')).status, 404);
 assert.equal((await call('/gdp/EVENT-0099', 'god')).status, 404, 'missing and hidden look the same');
-assert.deepEqual((await call('/gdp/pr-links?ids=EVENT-0004,GAME-0010', 'god')).body.links, {}, 'pr-links only for readable ids (GitHub is not reached here)');
+{
+  // Hermetic: GitHub is never reached from the test (a live lookup found the real nes-gdp-game PR #10).
+  const liveFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('offline in tests', { status: 503 });
+  try {
+    assert.deepEqual((await call('/gdp/pr-links?ids=EVENT-0004,GAME-0010', 'god')).body.links, {}, 'pr-links only for readable ids (GitHub is not reached here)');
+  } finally {
+    globalThis.fetch = liveFetch;
+  }
+}
 assert.equal((await call('/gdp/FEATURE-0001', 'god')).status, 200, 'feature stays readable for a plain god');
 assert.equal((await post('/gdp/FEATURE-0001/comments', 'god', { body: 'ok' })).status, 201);
 assert.equal((await post('/gdp', 'god', { title: 'x' })).status, 403);
