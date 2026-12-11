@@ -563,7 +563,7 @@
   "god.action.gdp:read": "Read design proposals (GDP)",
   "god.action.gdp:write": "Write and change GDP status",
   "god.action.gdp:comment": "Comment on GDPs",
-  "god.float.actAs": "Act as another role",
+  "god.float.actAs": "Switch role",
   "god.float.actMenuBack": "Back",
   "god.float.acting": "Acting as {role}",
   "god.float.actBack": "tap to return",

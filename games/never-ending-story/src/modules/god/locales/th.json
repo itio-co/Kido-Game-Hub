@@ -563,7 +563,7 @@
   "god.action.gdp:read": "ดูข้อเสนอออกแบบ (GDP)",
   "god.action.gdp:write": "เขียนและเปลี่ยนสถานะ GDP",
   "god.action.gdp:comment": "แสดงความเห็นใน GDP",
-  "god.float.actAs": "ดูในฐานะบทบาทอื่น",
+  "god.float.actAs": "เปลี่ยนบทบาท",
   "god.float.actMenuBack": "ย้อนกลับ",
   "god.float.acting": "ดูในฐานะ {role}",
   "god.float.actBack": "แตะเพื่อกลับ",
