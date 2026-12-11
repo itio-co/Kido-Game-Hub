@@ -22,9 +22,11 @@ watchVisualBottom();
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app');
 
-// In-app browsers (LINE, Facebook...) do not run the game while `feature:block-inapp-browser` is on for this device:
-// LINE is sent to the default browser (`openExternalBrowser=1`), everything else gets an "open in your browser" screen.
-// Runs before captureInviteFromUrl so `?invite=` rides along in the redirect and in the link to copy.
+// LINE's in-app browser never runs the game (every player, no flag): reload with `openExternalBrowser=1`,
+// or show the open-in-browser screen if LINE keeps the page (the param is already there; do not redirect again).
+// Other in-app browsers still need `feature:block-inapp-browser` or `?blockinapp=on`. `?blockinapp=off` does not
+// skip LINE. The LINE login return (`/never/callback`) is exempt. Runs before captureInviteFromUrl so `?invite=`
+// rides along in the redirect and in the link to copy.
 const access = readCachedGodAccess();
 const gate = inAppGate({
   ua: navigator.userAgent,

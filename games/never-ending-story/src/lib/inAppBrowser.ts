@@ -1,10 +1,17 @@
 /**
- * In-app browsers (LINE, Facebook, Messenger, Instagram...) are not a place to play: LINE for iOS shows the page as
- * a sheet that closes on a downward drag, their storage is separate from Safari/Chrome, and the Web APIs differ.
- * Behind the policy flag `feature:block-inapp-browser` the game does not start in them:
- *  - LINE: reload the same URL with `openExternalBrowser=1`, which LINE opens in the default browser
+ * In-app browsers are not a place to play: LINE for iOS shows the page as a sheet that closes on a downward drag,
+ * jigsaw drag barely works there, their storage is separate from Safari/Chrome, and the Web APIs differ.
+ *
+ * LINE (`Line/` in the UA) never starts the game, for every player, with no flag (nes-block-line-inapp-browser, #119):
+ *  - reload the same URL with `openExternalBrowser=1`, which LINE opens in the default browser
  *    (https://developers.line.biz/en/docs/messaging-api/using-line-url-scheme/ , not for LIFF URLs);
- *  - everything else, or LINE when that did not leave (param already present): a "open in your browser" screen.
+ *  - if that param is already present and the page is still inside LINE, show the "open in your browser" screen.
+ *    Do not replace the URL again (that would loop).
+ *
+ * Other in-app browsers (Facebook, Messenger, Instagram, WeChat, KakaoTalk, TikTok, Snapchat) stay behind the policy
+ * flag `feature:block-inapp-browser` (God only today) or `?blockinapp=on`. `?blockinapp=off` does not turn the LINE
+ * block off and does not override a flag that is already on: a query param must not let a player skip LINE.
+ *
  * Pure helpers; main.ts wires them. Never touches the LINE login callback (its state lives in this browser).
  */
 export const EXTERNAL_PARAM = 'openExternalBrowser';
@@ -51,9 +58,11 @@ export function cleanUrl(href: string): string {
 export const hasExternalParam = (href: string): boolean => new URL(href).searchParams.has(EXTERNAL_PARAM);
 
 /**
- * Is the flag on for this device? `?blockinapp=on` forces it (so God can try it in LINE without a God session; it is
- * not remembered). Otherwise the flag follows the role policy: the cached God access (`actions`) if this device has
- * one, else what a plain player has (nothing today; the flag moves to BUILTIN_ACTIONS.player to open it to everyone).
+ * Is the non-LINE in-app block on for this device? `?blockinapp=on` forces it (so God can try Facebook and the
+ * others without a God session; it is not remembered). `?blockinapp=off` does nothing: it cannot disable LINE
+ * (that block ignores this flag) and it cannot turn off a policy that is already on. Otherwise the flag follows
+ * the role policy: the cached God access (`actions`) if this device has one, else what a plain player has
+ * (nothing today; the flag stays off `BUILTIN_ACTIONS.player` until the owner decides to block the other apps too).
  */
 export function blockEnabled(search: string, can: (flag: string) => boolean): boolean {
   if (new URLSearchParams(search).get(FORCE_PARAM) === 'on') return true;
@@ -61,10 +70,14 @@ export function blockEnabled(search: string, can: (flag: string) => boolean): bo
 }
 
 export function inAppGate(input: { ua: string; href: string; enabled: boolean; isCallback: boolean }): Gate {
-  if (!input.enabled || input.isCallback) return { action: 'pass' };
+  // LINE login return must finish in the browser that started it. Never redirect or block `/never/callback`.
+  if (input.isCallback) return { action: 'pass' };
   const kind = detectInAppBrowser(input.ua);
   if (!kind) return { action: 'pass' };
+  // LINE is unconditional. Other in-app browsers still need the flag or `?blockinapp=on`.
+  if (kind !== 'line' && !input.enabled) return { action: 'pass' };
   const url = cleanUrl(input.href);
+  // Param already present and still inside LINE: the screen, not another replace (no redirect loop).
   if (kind === 'line' && !hasExternalParam(input.href)) return { action: 'redirect', kind, to: externalUrl(input.href), url };
   return { action: 'block', kind, url };
 }

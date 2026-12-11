@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.20.1 |
+| เวอร์ชัน | 2.20.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -107,6 +107,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.20.2 | 0.11.2 | ข้อความ `god.action.feature:block-inapp-browser` (ไทย/อังกฤษ) บอกว่า flag นี้บล็อกเบราว์เซอร์ในแอปอื่น (Facebook ฯลฯ) ส่วน LINE ถูกบล็อกเสมอสำหรับผู้เล่นทุกคน ไม่ขึ้นกับ flag (`nes-block-line-inapp-browser`) |
 | 2.20.1 | 0.11.1 | หน้าโมดูลมีลิงก์ไปตั้งค่าเกม (`#/settings/<id>`) เมื่อโมดูลนั้นมี schema ที่ลงทะเบียนแล้ว |
 | 2.20.0 | 0.11.0 | ข้อความที่มาของผู้เล่น (ลิงก์เชิญ ลิงก์แข่งขัน หรือ LINE) · ข้อความบทบาท `beta_player` (ให้/ถอน Beta) ในหน้าผู้เล่น · God › ระบบ เพิ่มหน้า «ตั้งค่าเกม» เป็นรายชื่อบาง (`#/settings`, `#/settings/<moduleId>` โมดูล `settings`) จุดเข้าหลักคือปุ่มเฟืองในหน้าเกม เปิดด้วย `feature:settings-admin` แก้ได้ด้วย `settings:configure` หน้า «เงื่อนไขดาว» ใช้ฟอร์มกลางเดียวกันเมื่อมี flag นี้ (กติกากลาง + ลิงก์รายเกม; ไม่มี flag ใช้แผงเดิม) API `/api/god/settings` · ข้อความ `god.action.feature:achievements-page` (ชื่อ flag ในรายการ action) · ตัวแก้นโยบายแสดง flag `feature:first-run-login` (`god.action.feature:first-run-login` th/en): หน้าเข้าสู่ระบบตอนเริ่มเล่น · ตัวแก้นโยบายแสดง flag `feature:settings-menu` (`god.action.feature:settings-menu` th/en): ตั้งค่าผู้เล่นแบบหมวดของโมดูล `ui-controls` 0.1.0 · ข้อความ `god.action.feature:leaderboard-v2` สำหรับ flag กระดานคะแนนแบบใหม่ · ข้อความ `god.action.feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`) |
 | 2.19.0 | 0.10.1 | เมนู «กลุ่มสิทธิ์» (`#/groups`, หลัง `feature:groups`) ในกลุ่มผู้เล่น และการ์ด GitHub (หลัง `feature:github-link`) · เส้นทาง `/never/god/github` รับ `?code&state` จาก GitHub แล้วล้างออกจาก URL · `GET /me` ส่ง `groups` `titles` `githubLinked` · เช็กสิทธิ์ GDP ต่อประเภทและต่อแถว (`checkerFor`) · ข้อความ `god.groups.*` `god.gh.*` `god.action.feature:*` `god.action.gdp:edit|status|moderate|secret_read` `god.action.release:run` `god.actionGroup.features` `god.policies.groups` · ชื่อเกมแล็บ «ทางใครทางมัน» (`god.lab.game.color-paths`) · ชื่อเกมแล็บ «กระรอกเก็บลูกไม้» (`god.lab.game.squirrel-go-nuts`) · God › ระบบ เพิ่มหน้า «กติกา» (โมดูล `rules`) และ «ดาว» (โมดูล `star-rules`) เปิดด้วย `feature:rules-admin` แก้ได้ด้วย `rules:configure` / `minigame:configure` มี API `/api/god/rules` และ `/api/god/star-rules` |

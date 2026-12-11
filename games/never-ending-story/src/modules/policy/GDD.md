@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.2.0 (มากับเกม 0.11.0) |
+| เวอร์ชัน | 1.2.1 (มากับเกม 0.11.2) |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player = beta_player < god < super_god < a_god), `nes-pbac` (ทำใน release ถัดไป) |
 | อ้างอิง | `lib/policies.ts` (action และนโยบาย PBAC เดิมของ NES), `lib/roles.ts` (player < god < super_god < a_god), `nes-pbac` (ทำใน release ถัดไป) |
 
@@ -40,7 +40,7 @@
 5. ถ้า flag ต้องกัน API ด้วย ให้เช็กที่ Worker ผ่าน `canFor(...)` ด้วย ห้ามเชื่อแค่ `can()` ฝั่งหน้าจอ
 
 ตอนนี้มี flag 5 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`) และ `feature:settings-menu` (`nes-settings-menu-control`, ตั้งค่าผู้เล่นแบบหมวด/master-detail ของโมดูล `ui-controls` ฝั่งไคลเอนต์ล้วน ไม่มี API) และ `feature:first-run-login` (`nes-settings-menu-control`, หน้าเข้าสู่ระบบตอนเริ่มเล่นหรือหลัง logout: เข้าด้วย LINE หรือเริ่มใหม่ แล้วเข้าห้องตัวเอง)
-ตอนนี้มี flag 4 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`, ดู `docs/gdd/core.md` §9.8: ไม่ให้เล่นในเบราว์เซอร์ในแอป), `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`)
+ตอนนี้มี flag 4 ตัว God ได้โดยปริยาย ผู้เล่นไม่ได้: `feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`, ตั้งแต่เกม 0.11.2 / `nes-block-line-inapp-browser` flag นี้บล็อกเฉพาะเบราว์เซอร์ในแอปอื่น เช่น Facebook ส่วน LINE ถูกบล็อกเสมอโดยไม่ดู flag ดู `docs/gdd/core.md` §9.8), `feature:groups` (`nes-pbac`, เมนู «กลุ่มสิทธิ์» ใน God และ API `/groups*`), `feature:github-link` (`nes-pbac`, การ์ดเชื่อมบัญชี GitHub และ API `/github/me|start|link|unlink`) และ `feature:rules-admin` (`nes-star-rules-admin`, หน้า «กติกา» และ «ดาว» ใน God และ API ของโมดูล `rules` / `star-rules`)
 
 นอกจากนั้นมี **flag แบบทั้งระบบ** ใน `GLOBAL_FEATURE_FLAGS` (`lib/policies.ts`) เก็บใน `god_meta` ที่คีย์ชื่อ flag ค่าเริ่มต้นเปิด (ไม่ผ่อนเกตตอน deploy) super_god / a_god เป็นคนสลับ รายการแรกคือ `feature:referral-waiting-list` (โมดูล `invite` 1.0.1): เปิด = ผู้เล่นใหม่ต้องมีรหัสและรออนุมัติ ปิด = เข้าเล่นได้ทันทีแต่ยังจดคนชวน ค่าเดิม `god_meta.invite_mode` และ Worker var `INVITE_MODE` ยังถูกอ่านถ้ายังไม่มีแถวใหม่
 
@@ -60,6 +60,7 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
+| 1.2.1 | 0.11.2 | flag `feature:block-inapp-browser` ไม่ได้คุม LINE แล้ว LINE ถูกบล็อกเสมอใน core (ผู้เล่นทุกคน) flag นี้เหลือไว้บล็อกเบราว์เซอร์ในแอปอื่น (Facebook/Messenger/Instagram ฯลฯ) และยังเป็นของ God (`BUILTIN_ACTIONS.player` ว่าง) ดู `docs/gdd/core.md` §9.8 |
 | 1.2.0 | 0.11.0 | นโยบายที่กำหนด subject เป็น role `player` ครอบคลุม `beta_player` ด้วย (สิทธิ์เดียวกัน) · flag `feature:achievements-page` ใน `FEATURE_ACTIONS` (God ได้โดยปริยาย ผู้เล่นไม่ได้) เปิดหน้า Achievement และปุ่มในห้อง (`gamification` 1.3.0) · flag `feature:first-run-login` (หน้าเข้าสู่ระบบตอนเริ่มเล่น/หลัง logout: เข้าด้วย LINE หรือเริ่มใหม่ แล้วเข้าห้องตัวเอง; God ได้โดยปริยาย ผู้เล่นไม่ได้) · flag `feature:settings-menu` (ตั้งค่าผู้เล่นแบบหมวด โมดูล `ui-controls` 0.1.0; God ได้โดยปริยาย ผู้เล่นไม่ได้) · flag `feature:share-every-game` (เปิดให้ God ปิดให้ผู้เล่น) สำหรับปุ่มแชร์มาตรฐานบนหน้าผลที่ยังไม่มีปุ่มแชร์ · flag `feature:leaderboard-v2` (God เห็น ผู้เล่นไม่เห็น) เปิดกระดานคะแนนแบบใหม่ของ challenge 1.3.7 · flag `feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`): เกมไม่เริ่มในเบราว์เซอร์ในแอป LINE/Facebook ฯลฯ God ได้โดยปริยาย ผู้เล่นยังไม่ได้ (ย้ายไป `BUILTIN_ACTIONS.player` เมื่อพร้อมเปิดให้ทุกคน) ดู `docs/gdd/core.md` §9.8 · action `settings:configure` (super_god ขึ้นไป ไม่อยู่ใน god seed) flag `feature:settings-admin` (God มีโดยค่าตั้งต้น ผู้เล่นไม่มี) |
 | 1.1.0 | 0.10.1 | subject `group` เงื่อนไข `resource.kind|id|tag` action `gdp:edit|status|moderate|secret_read` `release:run` flag `feature:groups` `feature:github-link` นโยบาย seed กลุ่ม 9 ตัว กลุ่ม infra เฉพาะ a_god (สิทธิ์ทีม GitHub ของ nes-infra ไม่ใช่ GDP) (`nes-pbac`) · `GLOBAL_FEATURE_FLAGS`: flag ทั้งระบบใน `god_meta` รายการแรก `feature:referral-waiting-list` (invite 1.0.1) ค่าเริ่มต้นเปิด · action `rules:configure` และ `minigame:configure` (super_god ขึ้นไป) flag `feature:rules-admin` |
 | 1.0.0 | 0.10.0 | `can()` บน action ของนโยบายเดิม · action `lab:view` · `BUILTIN_ACTIONS` และ `FEATURE_ACTIONS` ใน `lib/policies.ts` · `defaultActionsFor('a_god')` และแถว `a_god` ในตารางนโยบายได้ทุก action เหมือน super_god (a_god มาจาก env `NES_A_GOD_IDS` ไม่ใช่ D1) |

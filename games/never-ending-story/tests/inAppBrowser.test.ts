@@ -1,5 +1,6 @@
-// In-app browser gate (nes-line-ios-swipe-dismiss): UA detection, the openExternalBrowser redirect that keeps
-// path, query (invite=) and hash, the loop guard, the LINE login callback exemption and the policy flag. No network.
+// In-app browser gate: UA detection, the openExternalBrowser redirect that keeps path, query (invite=) and hash,
+// the loop guard, the LINE login callback exemption, LINE blocked for every player (nes-block-line-inapp-browser),
+// and the policy flag that still gates the other in-app browsers. No network.
 import { BLOCK_FLAG, blockEnabled, cleanUrl, detectInAppBrowser, externalUrl, inAppGate } from '../src/lib/inAppBrowser.ts';
 import { BUILTIN_ACTIONS, defaultActionsFor } from '../src/lib/policies.ts';
 
@@ -65,20 +66,45 @@ test('other in-app browsers get the block screen', () => {
   eq(inAppGate({ ua: IG, href, enabled: true, isCallback: false }).action, 'block', 'instagram');
 });
 
-test('normal browsers, flag off and the LINE login callback pass', () => {
+test('normal browsers pass; the LINE login callback passes even inside LINE', () => {
   eq(inAppGate({ ua: SAFARI, href, enabled: true, isCallback: false }).action, 'pass', 'safari');
   eq(inAppGate({ ua: CHROME, href, enabled: true, isCallback: false }).action, 'pass', 'chrome');
-  eq(inAppGate({ ua: LINE_IOS, href, enabled: false, isCallback: false }).action, 'pass', 'flag off');
-  eq(inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: true, isCallback: true }).action, 'pass', 'callback');
+  eq(inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: true, isCallback: true }).action, 'pass', 'callback with flag');
+  eq(inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: false, isCallback: true }).action, 'pass', 'callback without flag');
+  eq(inAppGate({ ua: LINE_ANDROID, href: 'https://games.itio.space/never/callback?code=x&state=y&openExternalBrowser=1', enabled: false, isCallback: true }).action, 'pass', 'callback already carrying the external param');
 });
 
-test('flag: God yes, player no, ?blockinapp=on forces', () => {
+test('LINE is blocked for every player, with no second redirect', () => {
+  const off = inAppGate({ ua: LINE_IOS, href, enabled: false, isCallback: false });
+  eq(off.action, 'redirect', 'LINE iOS, flag off');
+  if (off.action === 'redirect') {
+    eq(off.to.includes('openExternalBrowser=1'), true, 'asks LINE to leave');
+    const again = inAppGate({ ua: LINE_IOS, href: off.to, enabled: false, isCallback: false });
+    eq(again.action, 'block', 'param present and still in LINE: screen, not another redirect');
+  }
+  eq(inAppGate({ ua: LINE_ANDROID, href, enabled: false, isCallback: false }).action, 'redirect', 'LINE android, flag off');
+  const bypass = 'https://games.itio.space/never/?invite=ABCD-EFGH&blockinapp=off#/room';
+  eq(inAppGate({ ua: LINE_IOS, href: bypass, enabled: false, isCallback: false }).action, 'redirect', 'blockinapp=off does not skip LINE');
+  const stayed = inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/?invite=ABCD-EFGH&openExternalBrowser=1&blockinapp=off#/room', enabled: false, isCallback: false });
+  eq(stayed.action, 'block', 'off plus the external param still shows the screen');
+  if (stayed.action === 'block') eq(stayed.url, href, 'copy link drops both helper params and keeps the invite');
+});
+
+test('other in-app browsers stay behind the flag', () => {
+  eq(inAppGate({ ua: FB, href, enabled: false, isCallback: false }).action, 'pass', 'facebook flag off');
+  eq(inAppGate({ ua: MSGR, href, enabled: false, isCallback: false }).action, 'pass', 'messenger flag off');
+  eq(inAppGate({ ua: IG, href, enabled: false, isCallback: false }).action, 'pass', 'instagram flag off');
+  eq(inAppGate({ ua: FB, href, enabled: true, isCallback: false }).action, 'block', 'facebook flag on');
+});
+
+test('flag: God yes, player no, ?blockinapp=on forces the other browsers only', () => {
   eq(BLOCK_FLAG, 'feature:block-inapp-browser', 'flag name');
   eq(defaultActionsFor('god').includes(BLOCK_FLAG as never), true, 'god has it');
   eq(BUILTIN_ACTIONS.player.includes(BLOCK_FLAG as never), false, 'player does not');
   eq(blockEnabled('', () => false), false, 'off by default');
   eq(blockEnabled('?blockinapp=on', () => false), true, 'forced on');
-  eq(blockEnabled('?blockinapp=off', () => false), false, 'off cannot force a player past a policy');
+  eq(blockEnabled('?blockinapp=off', () => false), false, 'off cannot force the flag on');
+  eq(blockEnabled('?blockinapp=off', () => true), true, 'off cannot turn an on policy off');
   eq(blockEnabled('', (f) => f === BLOCK_FLAG), true, 'policy on');
 });
 
