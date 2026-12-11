@@ -266,7 +266,7 @@
     <div class="board">
       <section class="bank far" class:here={s.side === 'far' && !moving} aria-label={line('far')} data-testid="rc-far">
         <small>{line('far')}</small>
-        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.far.length / 2))}">
+        <div class="items">
           {#each s.far as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="far" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'far')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -284,7 +284,7 @@
         </div>
       </div>
       <section class="bank near" class:here={s.side === 'near' && !moving} aria-label={line('near')} data-testid="rc-near">
-        <div class="items" style="--rc-cols: {Math.max(1, Math.ceil(s.near.length / 2))}">
+        <div class="items">
           {#each s.near as id (id)}
             <button type="button" class="item" class:hinted={hinted(id)} data-testid="rc-item" data-item={id} data-where="near" aria-label={labelOf(id)} disabled={phase !== 'play'} onclick={() => tapBank(id, 'near')}><span aria-hidden="true">{iconOf(id)}</span>{#if weighed}<span class="rc-weight" data-testid="rc-weight" data-item={id}>{itemWeight(level, id)}</span>{/if}<small>{nameOf(id)}</small></button>
           {/each}
@@ -339,6 +339,8 @@
     padding: 8px 10px 10px;
     box-sizing: border-box;
     background: var(--river-sky, var(--surface));
+    /* one size for a boat slot and every bank item block */
+    --rc-slot: 48px;
     color: var(--river-ink, var(--text));
     overflow: hidden;
   }
@@ -365,13 +367,17 @@
   .bank > small { font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); text-align: center; }
   /* same look as the bank labels; top-left of the band, where the centred boat never reaches */
   .river-name { position: absolute; top: 6px; left: 8px; font-weight: 800; color: var(--river-ink-muted, var(--text-muted)); pointer-events: none; }
-  .items { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--rc-cols, 3), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-content: center; justify-items: stretch; gap: 4px; overflow: hidden; }
-  .item { position: relative; display: grid; justify-items: center; align-content: center; gap: 0; width: auto; min-width: 0; min-height: 0; height: 100%; max-height: 100%; padding: 2px 1px; border-radius: 10px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; box-sizing: border-box; overflow: hidden; }
+  /* bank items are fixed squares of one boat slot (--rc-slot), laid out as a centred wrapping row */
+  .items { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: center; gap: 6px; overflow: hidden; }
+  .item { position: relative; display: grid; justify-items: center; align-content: center; gap: 0; flex: none; width: var(--rc-slot); height: var(--rc-slot); padding: 2px 1px; border-radius: 10px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; box-sizing: border-box; overflow: hidden; }
   .rc-weight { display: inline-block; min-width: 16px; padding: 0 5px; margin-top: 1px; border-radius: var(--radius-pill, 999px); background: var(--chip, var(--surface-2)); color: var(--chip-ink, var(--text)); border: 1px solid var(--border); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 16px; }
   .item.in .rc-weight { margin-top: 0; }
-  .item span { font-size: clamp(16px, 4.2vw, 24px); line-height: 1.15; }
-  .item small { font-size: clamp(9px, 2.4vw, 11px); font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .item.in { width: 48px; min-height: 48px; place-items: center; background: var(--river-slot, var(--surface)); }
+  /* on the bank the badge sits in the corner, so the emoji and the name both fit inside the 48px square */
+  .item:not(.in) .rc-weight { position: absolute; top: 1px; right: 1px; min-width: 12px; padding: 0 2px; margin: 0; border-width: 1px; font-size: 8px; line-height: 11px; }
+  .item:not(.in) > span:first-child { margin-top: 3px; }
+  .item span { font-size: 18px; line-height: 1.1; }
+  .item small { font-size: 9px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .item.in { place-items: center; background: var(--river-slot, var(--surface)); }
   /* glow only (no transform), so the hinted thing stays put under the finger */
   .hinted { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--river-boat, var(--accent)); }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--river-boat, var(--accent)); } 50% { box-shadow: 0 0 0 7px var(--river-boat, var(--accent)); } }
@@ -382,7 +388,7 @@
   .boat.wobble { animation: wobble 0.45s ease-in-out; }
   @keyframes wobble { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 6px)) rotate(-3deg); } 75% { transform: translateX(calc(-50% + 6px)) rotate(3deg); } }
   .slots { display: flex; gap: 6px; justify-content: center; }
-  .slot { width: 48px; height: 48px; border-radius: 12px; border: 2px dashed var(--river-boat-ink, var(--accent-ink)); opacity: 0.5; box-sizing: border-box; }
+  .slot { width: var(--rc-slot); height: var(--rc-slot); border-radius: 12px; border: 2px dashed var(--river-boat-ink, var(--accent-ink)); opacity: 0.5; box-sizing: border-box; }
   .msg { margin: 0; min-height: 1.4em; text-align: center; font-size: var(--fs-sm, 13px); color: var(--river-ink-muted, var(--text-muted)); }
   .rc-row { display: flex; gap: 8px; }
   .rc-row > * { flex: 1; }
