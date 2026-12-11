@@ -4,7 +4,7 @@ import { actionsFor, canFor, checkerFor, ensurePolicyTables, withGroups } from '
 import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
-import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, setWishStatus, type WishAction } from './wish';
+import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { achievementAdminApi } from '../gamification/adminApi';
@@ -566,6 +566,22 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     const blocked = await deny('wishes:read');
     if (blocked) return blocked;
     return readWishes(req, env, path);
+  }
+  // 2.21.0: the author pulls back a wish God has not decided on yet: edit and resend (PUT) or delete. wishes:create + author-only + status new, checked in wish.ts.
+  const own = /^\/wishes\/([A-Za-z0-9_-]{16,64})$/.exec(path);
+  if (own && (req.method === 'PUT' || req.method === 'DELETE')) {
+    const blocked = await deny('wishes:create');
+    if (blocked) return blocked;
+    if (req.method === 'DELETE') {
+      const r = await withdrawWish(env.DB, own[1], who, Date.now());
+      return json(r.body, r.status);
+    }
+    const length = Number(req.headers.get('content-length') ?? 0);
+    if (length > WISH_MAX_BODY_BYTES) return fail(413, 'too-large');
+    let input: unknown = null;
+    try { input = JSON.parse(await req.text()); } catch { return fail(400, 'bad-json'); }
+    const r = await reviseWish(env.DB, own[1], who, input, Date.now(), base(req, env));
+    return json(r.body, r.status);
   }
   const decide = /^\/wishes\/([^/]+)\/(accept|reject)$/.exec(path);
   if (decide && req.method === 'POST') {

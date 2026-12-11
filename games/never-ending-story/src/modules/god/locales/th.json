@@ -758,5 +758,14 @@
   "god.action.feature:first-run-login": "Flag: หน้าเข้าสู่ระบบตอนเริ่มเล่น (LINE หรือเริ่มใหม่)",
   "god.action.feature:share-every-game": "Flag: ปุ่มแชร์บนผลทุกเกม",
   "god.action.feature:leaderboard-v2": "Flag: กระดานคะแนนแบบใหม่ (ไม่แยกตามเวอร์ชัน)",
-  "god.action.feature:block-inapp-browser": "Flag: ไม่ให้เล่นในเบราว์เซอร์ในแอป LINE/Facebook (LINE ถูกส่งไปเบราว์เซอร์หลัก)"
+  "god.action.feature:block-inapp-browser": "Flag: ไม่ให้เล่นในเบราว์เซอร์ในแอป LINE/Facebook (LINE ถูกส่งไปเบราว์เซอร์หลัก)",
+  "god.wish.pullBack": "ดึงกลับมาแก้",
+  "god.wish.resend": "ส่งใหม่",
+  "god.wish.editLabel": "แก้ข้อความคำขอ",
+  "god.wish.delete": "ลบคำขอ",
+  "god.wish.deleteConfirm": "ลบคำขอนี้ถาวรไหม",
+  "god.wish.deleteYes": "ลบเลย",
+  "god.wish.change.not-pending": "God รับพิจารณาคำขอนี้แล้ว แก้หรือลบไม่ได้แล้ว",
+  "god.wish.change.not-author": "แก้หรือลบได้เฉพาะคำขอของตัวเอง",
+  "god.wish.change.not-found": "ไม่พบคำขอนี้แล้ว"
 }

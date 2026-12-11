@@ -54,8 +54,15 @@ assert.match(sheet, /data-testid="wish-pin-remove"/);
 assert.match(sheet, /data-testid="wish-pin-comment"/, 'pin comments are typed in the bottom box');
 assert.match(sheet, /closest\('\[data-pin\]'\)/, 'tapping a pin does not also place a new pin');
 
-assert.match(list, /wish-group-yours/);
-assert.match(list, /wish-group-come-true/);
+assert.match(list, /group\('yours'/);
+assert.match(list, /group\('come-true'/);
+assert.match(list, /data-testid=\{`wish-group-\$\{key\}`\}/, 'each group keeps its wish-group-<key> test id');
+assert.match(list, /aria-expanded=\{!folded\[flag\]\}/, 'both groups fold away');
+assert.equal(/god\.wishes\.(un)?read/.test(list), false, 'the player list has no read / unread badge');
+assert.match(list, /canPullBack/, 'own undecided wishes can be pulled back');
+for (const key of ['god.wish.pullBack', 'god.wish.resend', 'god.wish.delete', 'god.wish.deleteConfirm', 'god.wish.change.not-pending']) {
+  assert.ok(th[key] && en[key], `${key} has th and en`);
+}
 assert.match(list, /partitionWishes/);
 assert.match(list, /data-testid="wish-list-make"/);
 assert.match(list, /god\.wish\.makeAWish/);
