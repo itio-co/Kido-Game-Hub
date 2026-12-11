@@ -14,6 +14,7 @@
   import { avoidOverlappingBox, floatDragged, godAdminUrl, guardFloatGesture, nextFloatPosition, placeGodMenu, GOD_FLOAT_Z_INDEX, type FloatPrefs } from './floatState';
   import { inspectDocument, type InspectPage } from './inspect';
   import { appendShot, emptyDraft, type WishDraft } from './wishDraft';
+  import { loadWishDraft } from './wishDraftStore';
 
   let {
     page,
@@ -323,13 +324,25 @@
     listOpen = true;
   }
 
-  /** Open a blank Wish Request (Post-It only). Capture happens later via +. */
+  /** Open the Wish Request from the list: the draft saved on this device, or a blank one. Capture happens later via +. */
   function openWish(): void {
     menu = false;
     inspect = false;
     listOpen = false;
     captureMode = false;
-    draft = emptyDraft();
+    draft = loadWishDraft() ?? emptyDraft();
+  }
+
+  /** Make a wish: photograph the screen the player is on, then go straight into the Wish Request with that photo. */
+  async function startWish(): Promise<void> {
+    menu = false;
+    inspect = false;
+    listOpen = false;
+    captureMode = false;
+    await takeShot((shot) => {
+      const saved = loadWishDraft();
+      draft = { ...appendShot(saved ?? emptyDraft(), shot), step: 'write' };
+    });
   }
 
   function addWishImage(): void {
@@ -437,7 +450,7 @@
       {:else}
         {#if adminLink && may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
         {#if may('inspect:use')}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
-        {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
+        {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(may('wishes:create') ? startWish : openList)}>{t('god.float.wish')}</button>{/if}
         {#if onActAs && role && (actOptions.length > 0 || actingAs)}
           <button type="button" class="gf-item-sub" data-testid="god-float-act" aria-haspopup="menu" aria-expanded="false" onpointerdown={onMenuPointerDown} onclick={choose(() => (actSub = true))}><span>{t('god.float.actAs')}</span><span class="gf-chev" aria-hidden="true">›</span></button>
         {/if}

@@ -117,17 +117,24 @@ async function open({ reply, changeReply = null, breakCapture = false, mine = nu
   return { ctx, page, seen };
 }
 
+/** Make a wish captures the screen and opens the request; the list is behind its close button. */
 async function openList(page) {
   await page.locator('[data-testid="god-float"]').click();
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   await page.locator('[data-testid="god-float-wish"]').click();
+  await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="wish-cancel"]').click();
   await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
 }
 
+/** The request from the menu, with the photo it captured and any saved draft dropped, so each test starts blank. */
 async function openSheet(page) {
-  await openList(page);
-  await page.locator('[data-testid="wish-list-make"]').click();
+  await page.locator('[data-testid="god-float"]').click();
+  await page.locator('[data-testid="god-float-menu"]').waitFor();
+  await page.locator('[data-testid="god-float-wish"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  const discard = page.locator('[data-testid="wish-draft-discard"]');
+  if ((await discard.count()) > 0) await discard.click();
 }
 
 /** Wizard: Next until the Send button of the review step shows. */
@@ -153,18 +160,16 @@ async function attachCapture(page) {
   assert.ok((await page.locator('[data-testid="god-float-wish"]').innerText()).trim().length > 0);
   await shot(page, 'wish-1-menu.png');
   await page.locator('[data-testid="god-float-wish"]').click();
-  await page.locator('[data-testid="wish-list"]').waitFor({ timeout: 20000 });
-  assert.equal((await page.locator('[data-testid="wish-list-make"]').innerText()).trim(), 'Make a Wish');
-  await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0, 'Make a wish goes straight to the request, not the list');
   assert.equal(await page.locator('[data-testid="god-float"]').count(), 1);
   assert.equal((await page.locator('[data-testid="wish-title"]').innerText()).trim(), 'Make a wish');
-  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0, 'the first page has no capture yet');
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 1, 'the screen was captured on the way in');
+  assert.equal(await page.locator('[data-testid="wish-sheet"]').getAttribute('data-step'), 'write', 'and the request opens on the write step');
   assert.equal(await page.locator('[data-testid="wish-note"]').count(), 1);
   assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'empty text cannot move on');
   await page.locator('[data-testid="wish-text"]').fill('อยากได้ปุ่มกลับบ้านที่ใหญ่ขึ้นตรงนี้');
   assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), false);
-  await attachCapture(page);
   const thumb = page.locator('[data-testid="wish-photo"]');
   const src = await thumb.getAttribute('src');
   assert.match(src, /^data:image\/jpeg;base64,/);
@@ -189,7 +194,7 @@ async function attachCapture(page) {
   assert.equal(body.appVersion, body.state.versions.app);
   assert.ok(!JSON.stringify(body).includes(FAKE_BEARER), 'player token never leaves the device in a wish');
   assert.equal(await page.locator('[data-testid="wish-sent-id"]').innerText(), 'AbCdEfGh');
-  assert.match(await page.locator('[data-testid="wish-sent-link"]').getAttribute('href'), /\/god\/snapshot\//);
+  assert.equal(await page.locator('[data-testid="wish-sent-link"]').count(), 0, 'the sent page has no inspect link');
   assert.ok((await page.locator('[data-testid="wish-sent"]').innerText()).includes('28'), 'Bangkok date stamp shown');
   await shot(page, 'wish-3-sent.png');
   await page.locator('[data-testid="wish-done"]').click();
