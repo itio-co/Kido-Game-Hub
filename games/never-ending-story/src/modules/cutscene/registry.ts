@@ -253,7 +253,7 @@ export const ARTWORKS: Artwork[] = [
     file: 'uncle-mek.jpg',
     usedIn: ['case-01'],
     characterIds: ['uncle-mek'],
-    prompt: `${STYLE} Uncle Mek in a teal armchair holding an open newspaper crossword with both hands, a pencil resting on the grid. Character id uncle-mek.`,
+    prompt: `${STYLE} Uncle Mek in a teal armchair holding an open newspaper crossword with both hands, a pencil tucked behind his ear. Character id uncle-mek.`,
     negative: NEGATIVE,
     styleNotes: `Reconstructed from uncle-mek.jpg. ${sheet}`,
     promptSource: 'reconstructed',

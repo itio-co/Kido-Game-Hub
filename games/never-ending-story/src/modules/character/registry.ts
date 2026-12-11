@@ -72,7 +72,7 @@ export const CHARACTERS: Character[] = [
     nameKey: 'character.uncleMek.name',
     roleKey: 'character.uncleMek.role',
     portraits: ['uncle-mek.jpg'],
-    prompt: `${STYLE} Uncle Mek, a friendly Thai man in his forties, short black hair, rectangular glasses, light blue polo shirt, beige trousers, brown shoes, seated in a teal armchair holding an open newspaper crossword with both hands, a yellow pencil resting on the crossword grid.`,
+    prompt: `${STYLE} Uncle Mek, a friendly Thai man in his forties, short black hair, rectangular glasses, light blue polo shirt, beige trousers, brown shoes, seated in a teal armchair holding an open newspaper crossword with both hands, a yellow pencil tucked behind his ear.`,
     negative: NEGATIVE_BASE,
     styleNotes: 'Reconstructed from uncle-mek.jpg. He runs the optional crossword.',
     promptSource: 'reconstructed',
