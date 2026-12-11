@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.11.3",
+      "date": "2026-12-12",
+      "title": {
+        "en": "Every wish gets a running number (#N), Color Paths grows to 100 levels you can three-star, and river-crossing items are one boat slot big",
+        "th": "คำขอทุกอันมีเลขลำดับ (#N) Color Paths มี 100 ด่านที่ทำ 3 ดาวได้ทุกด่าน และของในเกมข้ามแม่น้ำใหญ่เท่าช่องบนเรือ"
+      },
+      "body": {
+        "en": "Every wish now has a short running number such as #15, shown on the wish cards in both groups, on the wish detail page and on the Make a wish \"sent\" page, so you can refer to a wish by its number. Older wishes were numbered in the order they were sent. Color Paths (a God-only lab game) has a brand new set of 100 levels whose difficulty rises step by step, from 4x4 boards with 3 colours up to 9x9 boards with 5 and 6 colours; every level has been proven solvable with 3 stars, and the 3rd star asks for a full-board fill from level 9 on. In the river-crossing game the items on both banks are now squares the same size as one slot on the boat, so what you drag is exactly what fits on the boat.",
+        "th": "คำขอ (wish) ทุกอันมีเลขลำดับสั้นๆ เช่น #15 แสดงบนการ์ดคำขอทั้งสองกลุ่ม หน้ารายละเอียดคำขอ และหน้า «ส่งแล้ว» ของ Make a wish เรียกคำขอด้วยเลขได้เลย คำขอเก่าได้เลขตามลำดับที่ส่ง Color Paths (เกมแล็บเฉพาะ God) มีชุดด่านใหม่ 100 ด่าน ความยากค่อยๆ เพิ่มจากกระดาน 4×4 3 สี ไปถึง 9×9 5–6 สี ทุกด่านพิสูจน์แล้วว่าทำ 3 ดาวได้ และดาวที่ 3 ต้องปูเต็มกระดานตั้งแต่ด่าน 9 ส่วนเกมข้ามแม่น้ำ ของบนสองฝั่งเป็นบล็อกสี่เหลี่ยมจัตุรัสขนาดเท่าช่องบนเรือ ลากอะไรไปก็พอดีกับช่องบนเรือ"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.3"
+    },
+    {
       "version": "0.11.2",
       "date": "2026-12-11",
       "title": {
