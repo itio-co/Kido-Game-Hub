@@ -104,6 +104,9 @@ const noOverflow = async (page) => assert.ok(await page.evaluate(() => document.
   assert.equal(await page.locator('[data-testid="sticker-album"]').getAttribute('data-view'), 'list');
   assert.equal(await page.locator('[data-testid="album-row-cs-leo"]').count(), 1);
   await noOverflow(page);
+  const listText = await page.locator('[data-testid="sticker-album-page"]').innerText();
+  assert.ok(!listText.includes('ได้สติกเกอร์'), 'album titles have no "ได้สติกเกอร์" prefix');
+  assert.ok(listText.includes('กลุ่มดาวแมว'), 'album shows the sticker name itself');
   await shot(page, '04-god-album-list');
   await page.locator('[data-testid="album-row-fan-sticker"]').click();
   await page.locator('.item-detail').waitFor();

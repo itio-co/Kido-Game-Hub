@@ -40,7 +40,7 @@ const stickerKind = (builtInKinds as ItemKindRecord[]).find((k) => k.slug === 's
 const house: Item = {
   id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1',
   kind: 'sticker',
-  title: 'ได้สติกเกอร์กลุ่มดาวบ้าน',
+  title: 'กลุ่มดาวบ้าน',
   titleEn: 'House constellation sticker',
   slug: 'cs-house',
   description: 'test',
@@ -49,7 +49,7 @@ const house: Item = {
 const fish: Item = {
   id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2',
   kind: 'sticker',
-  title: 'ได้สติกเกอร์กลุ่มดาวปลา',
+  title: 'กลุ่มดาวปลา',
   titleEn: 'Fish constellation sticker',
   slug: 'cs-fish',
   description: 'test',
