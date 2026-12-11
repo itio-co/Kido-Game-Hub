@@ -104,7 +104,7 @@
     if (host && node.parentElement !== host) host.appendChild(node);
     if (!clearPage) {
       const preferred = extraFirst ? extraEl?.querySelector<HTMLElement>('[data-win-default]') : null;
-      (preferred ?? continueBtn)?.focus();
+      (preferred ?? continueBtn)?.focus({ preventScroll: true });
     }
     return () => {
       node.remove();
