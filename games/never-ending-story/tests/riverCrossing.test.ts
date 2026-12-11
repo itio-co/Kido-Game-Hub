@@ -39,10 +39,10 @@ function playByHints(l: Level): State {
   return s;
 }
 
-test('module: lab, GOD only, id is the first-clear game id, 0.3.0 (lab settings gear)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.3.1 (lab settings gear)', () => {
   ok(mod.id === 'river-crossing' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0003', 'tags');
-  ok(mod.version === '0.3.0', 'version');
+  ok(mod.version === '0.3.1', 'version');
   ok(!!godTh['god.lab.game.river-crossing'], 'lab menu label');
 });
 
