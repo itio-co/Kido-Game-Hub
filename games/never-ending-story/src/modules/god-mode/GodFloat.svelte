@@ -23,6 +23,8 @@
     actions = null as string[] | null,
     actingAs = null as Role | null,
     onActAs = undefined as ((next: Role | null) => void) | undefined,
+    captureTarget = undefined as (() => HTMLElement | null) | undefined,
+    adminLink = true,
   }: {
     page: InspectPage;
     prefs: FloatPrefs;
@@ -34,6 +36,10 @@
     /** View-only preview role (below `role`), or null for the real role. Never sent to a server. */
     actingAs?: Role | null;
     onActAs?: (next: Role | null) => void;
+    /** Element photographed for wish images. Defaults to the positioned stage (the game phone); the admin page passes its document body. */
+    captureTarget?: () => HTMLElement | null;
+    /** Show the Admin menu row. The admin page itself turns it off. */
+    adminLink?: boolean;
   } = $props();
 
   const actOptions = $derived(actAsOptions(role));
@@ -304,7 +310,7 @@
     capturing = true;
     await tick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const stage = root?.offsetParent as HTMLElement | null;
+    const stage = captureTarget ? captureTarget() : (root?.offsetParent as HTMLElement | null);
     const shot = stage ? await captureElement(stage) : null;
     capturing = false;
     use(shot);
@@ -429,7 +435,7 @@
           {/each}
         </div>
       {:else}
-        {#if may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
+        {#if adminLink && may('admin:access')}<button type="button" data-testid="god-float-admin" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openAdmin)}>{t('god.float.admin')}</button>{/if}
         {#if may('inspect:use')}<button type="button" data-testid="god-float-inspect" onpointerdown={onMenuPointerDown} onclick={choose(openInspect)}>{t('god.float.inspect')}</button>{/if}
         {#if may('wishes:read') || may('wishes:create')}<button type="button" data-testid="god-float-wish" disabled={offlineState.offline} onpointerdown={onMenuPointerDown} onclick={choose(openList)}>{t('god.float.wish')}</button>{/if}
         {#if onActAs && role && (actOptions.length > 0 || actingAs)}
