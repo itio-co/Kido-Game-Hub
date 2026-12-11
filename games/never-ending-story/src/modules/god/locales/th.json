@@ -774,5 +774,6 @@
   "god.wish.deleteYes": "ลบเลย",
   "god.wish.change.not-pending": "God รับพิจารณาคำขอนี้แล้ว แก้หรือลบไม่ได้แล้ว",
   "god.wish.change.not-author": "แก้หรือลบได้เฉพาะคำขอของตัวเอง",
-  "god.wish.change.not-found": "ไม่พบคำขอนี้แล้ว"
+  "god.wish.change.not-found": "ไม่พบคำขอนี้แล้ว",
+  "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)"
 }

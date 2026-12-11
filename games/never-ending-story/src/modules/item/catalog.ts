@@ -35,6 +35,15 @@ export type Item = {
   /** Thai description, shown only in Item Detail. */
   description: string;
   descriptionEn?: string;
+  /** 1.3.0: slug of a collection (sticker album group), e.g. star-zodiac. Optional; unset items group under "other". */
+  collection?: string;
+};
+
+/** 1.3.0: a named group of items (e.g. one page of the sticker album). Consumers register their own. */
+export type ItemCollection = {
+  slug: string;
+  title: string;
+  titleEn?: string;
 };
 
 const UUID_V4 =
@@ -43,6 +52,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const kinds: ItemKindRecord[] = [];
 const registry: Item[] = [];
+const collections: ItemCollection[] = [];
 
 function validateRow(id: string, slug: string, title: string, errors: string[]): void {
   if (!UUID_V4.test(id)) errors.push(`${slug || id}: id must be a UUID v4`);
@@ -82,6 +92,7 @@ export function validateItems(items: readonly Item[]): string[] {
       errors.push(`${item.slug}: unknown kind ${item.kind || '(missing)'}`);
     }
     if (!item.description) errors.push(`${item.slug}: description is required`);
+    if (item.collection !== undefined && !SLUG.test(item.collection)) errors.push(`${item.slug}: collection must be kebab-case`);
   }
   return errors;
 }
@@ -175,4 +186,26 @@ export function itemCopy(item: Item, locale: 'th' | 'en' = 'th'): { title: strin
     };
   }
   return { title: item.title, description: item.description };
+}
+
+/** 1.3.0: register collection names (owning module calls this next to registerItems). Re-registering a slug replaces it. */
+export function registerCollections(rows: readonly ItemCollection[]): void {
+  for (const row of rows) {
+    if (!SLUG.test(row.slug) || !row.title) throw new Error(`collection ${row.slug || '(missing)'}: slug and title are required`);
+    const existing = collections.findIndex((c) => c.slug === row.slug);
+    if (existing >= 0) collections.splice(existing, 1, { ...row });
+    else collections.push({ ...row });
+  }
+}
+
+/** Registered collections in registration order. */
+export function allCollections(): readonly ItemCollection[] {
+  return collections;
+}
+
+/** Collection title for the locale; unknown slugs fall back to the slug itself. */
+export function collectionTitle(slug: string, locale: 'th' | 'en' = 'th'): string {
+  const row = collections.find((c) => c.slug === slug);
+  if (!row) return slug;
+  return locale === 'en' ? row.titleEn || row.title : row.title;
 }

@@ -194,7 +194,8 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="cs-reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cs-check"]').count(), 0, 'no check button on the win screen');
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 2);
-  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /สติกเกอร์กลุ่มดาวบ้าน/);
+  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /กลุ่มดาวบ้าน/);
+  assert.doesNotMatch(await page.locator('[data-testid="item-reward"]').innerText(), /ได้สติกเกอร์/);
   assert.equal(await page.locator('[data-testid="item-reward"]').getAttribute('data-slug'), 'cs-house');
   assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
   assert.match(await page.locator('[data-testid="cs-result"]').innerText(), /ได้ 2 ดาว/);
@@ -233,7 +234,7 @@ async function run(name, width, height, mobile) {
   for (const s2 of trail.slice(1)) await tap(s2);
   await page.locator('[data-testid="cs-reveal"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cs-stars"] .on').count(), 3);
-  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /สติกเกอร์กลุ่มดาวปลา/);
+  assert.match(await page.locator('[data-testid="item-reward"]').innerText(), /กลุ่มดาวปลา/);
   await page.locator('[data-testid="cs-close"]').click();
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-testid="first-clear-page"]').count(), 0, 'page only once');

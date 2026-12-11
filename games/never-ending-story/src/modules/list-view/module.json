@@ -1,0 +1,16 @@
+{
+  "id": "list-view",
+  "name": "List view",
+  "kind": "shell",
+  "version": "0.1.0",
+  "description": "Shared, game-agnostic collection list with a user-chosen view mode (grid or list), optional titled groups with a count, and the choice remembered per list on the device. 0.1.0: ListView.svelte + pure helpers (groupBy, loadView, saveView). The consumer passes groups and an item snippet; the control knows no game. First consumer: the sticker album in item-box.",
+  "entry": "src/modules/list-view/index.ts",
+  "publicEntries": [
+    "src/modules/list-view/index.ts",
+    "src/modules/list-view/listView.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.11.1"
+  },
+  "gdd": "src/modules/list-view/GDD.md"
+}
