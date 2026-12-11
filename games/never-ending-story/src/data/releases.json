@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.11.2",
+      "date": "2026-12-11",
+      "title": {
+        "en": "Practice \"new\" badge fix, wish list you can fold and edit, a faster Make a wish, GOD Pets on admin pages, plus a sticker album and step-by-step Back for God",
+        "th": "ป้าย «ใหม่» ในมุมฝึกถูกต้อง รายการคำขอพับและแก้ได้ Make a wish เร็วขึ้น GOD Pets บนหน้าแอดมิน และสมุดสติกเกอร์กับปุ่ม Back ทีละหน้าสำหรับ God"
+      },
+      "body": {
+        "en": "The practice menu shows \"new\" only on games you have never played, and the streak sheet no longer shows the Achievement bar. Make a wish now captures the screen and opens the composer straight away, keeps your draft on the device until you send it, has a roomier writing screen, and lets you draw with a pen and clear marks on the Tag step. Both wish groups fold, the second is titled \"The wish come true!!\", and you can pull back a wish God has not looked at yet to edit and resend it, or delete it. GOD Pets float on admin pages too, and the role menu is now \"Switch role\". God only for now: a sticker album grouped by collection with a grid or list view (sticker names no longer start with \"ได้สติกเกอร์\"), and Back plus the device back gesture step back one screen at a time.",
+        "th": "มุมฝึกโชว์ป้าย «ใหม่» เฉพาะเกมที่ยังไม่เคยเล่น ชีตสตรีคไม่มีแถบความสำเร็จแล้ว Make a wish แคปจอแล้วเปิดหน้าเขียนทันที ร่างเก็บไว้ในเครื่องจนกว่าจะส่ง หน้าเขียนกว้างขึ้น ขั้นแท็กมีปากกาวาดและปุ่มล้าง รายการคำขอพับได้ทั้งสองกลุ่ม กลุ่มที่สองชื่อ «The wish come true!!» คำขอที่ God ยังไม่พิจารณาดึงกลับมาแก้แล้วส่งใหม่หรือลบได้ ไอคอนลอย GOD Pets ขึ้นบนหน้าแอดมินด้วย และเมนูบทบาทเปลี่ยนชื่อเป็น «เปลี่ยนบทบาท» เฉพาะ God ตอนนี้: สมุดสติกเกอร์จัดกลุ่มตามชุด เลือกแบบตารางหรือรายการได้ (ชื่อสติกเกอร์ไม่มีคำว่า «ได้สติกเกอร์» แล้ว) และปุ่ม Back กับการปัดย้อนของเครื่องย้อนทีละหน้า"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.2"
+    },
+    {
       "version": "0.11.1",
       "date": "2026-12-06",
       "title": {
