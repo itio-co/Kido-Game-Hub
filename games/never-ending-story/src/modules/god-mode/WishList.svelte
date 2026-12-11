@@ -147,10 +147,10 @@
         {/if}
         <button type="button" class="info" data-testid="wish-card-open" onclick={() => openWish(w)}>
           <div class="meta-row">
-            <time datetime={w.createdAt}>{stampText(w.createdAt)}</time>
+            <span class="when"><time datetime={w.createdAt}>{stampText(w.createdAt)}</time></span>
             <span class="badge wstat" data-testid="wish-card-status">{t(`god.wishes.status.${w.status}`)}</span>
           </div>
-          <p class="preview">{w.text}</p>
+          <p class="preview">{#if w.number != null}<b class="wno" data-testid="wish-card-number">#{w.number}</b> {/if}{w.text}</p>
           {#if w.releasedVersion}<p class="from" data-testid="wish-card-version">{t('god.wishes.version', { v: w.releasedVersion })}</p>{/if}
           <p class="from"><code>{sender(w)}</code>
             {#if w.playerId && roleLabel(w.role)}<span class="role" data-role={w.role}>{roleLabel(w.role)}</span>{/if}
@@ -205,7 +205,7 @@
     {@const w = open}
     <article class="detail" data-testid="wish-detail" data-id={w.id}>
       <div class="meta-row">
-        <time datetime={w.createdAt} data-testid="wish-detail-date">{stampText(w.createdAt)}</time>
+        <span class="when">{#if w.number != null}<b class="wno" data-testid="wish-detail-number">#{w.number}</b>{/if}<time datetime={w.createdAt} data-testid="wish-detail-date">{stampText(w.createdAt)}</time></span>
         <span class="badge wstat" data-testid="wish-detail-status">{t(`god.wishes.status.${w.status}`)}</span>
       </div>
       <p class="from">{t('god.wish.sender')}: <code data-testid="wish-detail-sender">{sender(w)}</code>
@@ -361,6 +361,8 @@
   .thumb.empty { min-height: 48px; }
   .meta-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
   time { font-size: 11px; opacity: 0.8; }
+  .when { display: inline-flex; align-items: baseline; min-width: 0; }
+  .wno { font-size: 12px; font-weight: 800; color: var(--cyan, var(--accent)); letter-spacing: 0.02em; margin-right: 4px; }
   .badge { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--text); }
   .badge.wstat { color: var(--cyan, var(--accent)); border: 1px solid var(--cyan, var(--border)); }
   .preview { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }

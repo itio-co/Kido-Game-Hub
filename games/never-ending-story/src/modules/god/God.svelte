@@ -652,6 +652,7 @@
           {#each data.wishes ?? [] as w (w.id)}
             <li class="pcard wish" class:unread={!w.readAt} data-testid="god-wish-row" data-status={w.status ?? 'new'}>
               <div class="head">
+                {#if w.number != null}<b class="wno" data-testid="god-wish-number">#{w.number}</b>{/if}
                 <span class="tag wstat {w.status ?? 'new'}" data-testid="wish-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
                 <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
                 {#if !w.readAt}<span class="tag">{t('god.wishes.unread')}</span>{/if}
@@ -851,6 +852,7 @@
   .meter i { display: block; height: 100%; background: var(--accent); }
   .pcard { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border) 22%, transparent); color: var(--text); text-decoration: none; }
   .pcard .head { display: flex; align-items: center; gap: 10px; }
+  .pcard .wno { font-weight: 800; color: var(--cyan, var(--accent)); white-space: nowrap; }
   .pcard .head .t { flex: 1; }
   .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 12px; color: var(--text-muted); }
   .kv b { display: block; font-size: 14px; color: var(--text); }

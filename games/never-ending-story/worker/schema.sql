@@ -112,10 +112,18 @@ CREATE TABLE IF NOT EXISTS god_wishes (
   decided_at       INTEGER,
   decided_by       TEXT,
   progress_at      INTEGER,
-  released_at      INTEGER
+  released_at      INTEGER,
+  wish_no          INTEGER
 );
 CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at);
 CREATE INDEX IF NOT EXISTS god_wishes_status ON god_wishes (status, created_at);
+-- nes-wish-running-number: short stable running number per wish. migrations/028_wish_number.sql (the Worker also adds it on first use).
+-- Existing databases get the column from the migration or the Worker; a fresh database is created with it here.
+CREATE UNIQUE INDEX IF NOT EXISTS god_wishes_wish_no ON god_wishes (wish_no);
+CREATE TABLE IF NOT EXISTS god_wish_seq (
+  id      INTEGER PRIMARY KEY CHECK (id = 1),
+  last_no INTEGER NOT NULL
+);
 
 
 -- 0.8.7: images 1..5 of a wish (image 0 stays in god_wishes.shot_*). migrations/016_wish_images.sql
