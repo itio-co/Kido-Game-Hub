@@ -6,6 +6,7 @@
  * on levels with `fill`, covering every cell is the bonus for the 3rd star (GDP §3 step 5, open question 2 default).
  */
 import { colorPathsStars } from './ruleSets.ts';
+import { countSolutions } from './solver.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:color-paths`). Same as the module id. */
 export const GAME_ID = 'color-paths';
@@ -198,7 +199,7 @@ export function dragTo(level: Level, paths: Paths, active: string, cell: number)
 export type Hint = { color: string; cells: number[]; /** Colours whose current path sits on the hinted route (clear them first). */ clear: string[] } | null;
 
 /** Solver for the tests, the hints and level checks. Joins every pair; `fill` also covers every cell. */
-export function solve(level: Level, opts: { fill?: boolean; fixed?: Paths } = {}): Paths | null {
+export function solve(level: Level, opts: { fill?: boolean; fixed?: Paths; budget?: number } = {}): Paths | null {
   const { w, h } = level, n = w * h;
   const owner = new Int8Array(n).fill(-1); // colour index owning the cell, -1 free
   const ids = level.pairs.map((p) => p.id);
@@ -229,7 +230,7 @@ export function solve(level: Level, opts: { fill?: boolean; fixed?: Paths } = {}
     }
     return false;
   };
-  let budget = 4_000_000;
+  let budget = opts.budget ?? 4_000_000;
   const step = (): boolean => {
     if (budget-- <= 0) return false;
     // pick the unfinished colour with the fewest moves; fail fast on a stuck one
@@ -273,6 +274,9 @@ export function solve(level: Level, opts: { fill?: boolean; fixed?: Paths } = {}
   return out;
 }
 
+/** Search budget of one hint (keeps the tap instant on the biggest boards; past it the stored solution is used). */
+const HINT_BUDGET = 200_000;
+
 /**
  * A hint ghosts the route of one colour that is not joined yet. It re-solves around the colours the player already joined,
  * so the route fits what is on the board; when no such solution exists it falls back to the level's stored solution and
@@ -283,7 +287,8 @@ export function hintFor(level: Level, paths: Paths): Hint {
   if (!open.length) return null;
   const fixed: Paths = {};
   for (const p of level.pairs) if (joinedColor(level, paths, p.id)) fixed[p.id] = paths[p.id];
-  const found = solve(level, { fill: level.fill, fixed }) ?? solve(level, { fixed });
+  // a full-cover route first (the fast level solver, so the 9×9 levels answer at once), then any route, both on a budget
+  const found = countSolutions(level, { limit: 1, budget: HINT_BUDGET, fixed }).first ?? solve(level, { fixed, budget: HINT_BUDGET });
   const source = found ?? level.solution;
   // fewest joined-in-the-way first: prefer a colour whose route is clear of every other drawn path
   let pick: Hint = null;
