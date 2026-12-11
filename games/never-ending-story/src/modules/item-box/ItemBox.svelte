@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { setBagPopHandler } from './bagHistory';
+  import { setBagDetailOpen, setBagPopHandler } from './bagHistory';
   import { ItemDetail, ItemIcon, itemCopy, itemForBagId, itemIconFile, itemImageFile } from '../item';
   import { getLocale } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
@@ -79,6 +79,10 @@
 
   /** True while a detail history entry is on the stack (Android back should close the detail only). */
   let bagDetailPushed = false;
+  function markDetail(pushed: boolean): void {
+    bagDetailPushed = pushed;
+    setBagDetailOpen(pushed);
+  }
 
   function openDetail(id: string): void {
     if (selectedId === id) return;
@@ -86,7 +90,7 @@
     if (bagDetailPushed) return;
     try {
       history.pushState({ nesBagDetail: id }, '', location.href);
-      bagDetailPushed = true;
+      markDetail(true);
     } catch { /* no history */ }
   }
 
@@ -103,7 +107,7 @@
   onMount(() => {
     const onPop = (event: PopStateEvent) => {
       if (!bagDetailPushed) return;
-      bagDetailPushed = false;
+      markDetail(false);
       selectedId = null;
       event.stopImmediatePropagation();
     };
@@ -120,6 +124,7 @@
         try { history.back(); } catch { /* closing the bag; onPop still attached */ }
       }
       setBagPopHandler(null);
+      setBagDetailOpen(false);
     };
   });
 
