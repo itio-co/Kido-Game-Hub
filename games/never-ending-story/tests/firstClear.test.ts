@@ -1,7 +1,7 @@
 // First-clear rule: the first win of any game grants `first-clear:<game>` once, and the player's save keeps it.
 import { ACHIEVEMENT_EVENT, cleanAchievements, cleanGameId, firstClearId, gameOfAchievement, hasFirstClear, isFirstClearId, withFirstClear } from '../src/modules/gamification/firstClear.ts';
 import { peekFirstClearPage, recordClear, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
-import { cardListed, cardUnlocked, isGodOnlyLab, isHubLabGame, lockKind } from '../src/modules/event-core/practiceUnlock.ts';
+import { cardIsNew, cardListed, cardUnlocked, isGodOnlyLab, isHubLabGame, lockKind } from '../src/modules/event-core/practiceUnlock.ts';
 declare const process: { exitCode?: number };
 
 let failed = 0;
@@ -160,6 +160,32 @@ test('practice menu: while GOD is active the lab games list and open whatever th
   ok(cardUnlocked(card('stirfry'), god, lab), 'GOD opens a hub game too');
   ok(!cardUnlocked(card('jig'), god, lab), 'GOD does not open a story puzzle (not a lab game)');
   ok(!cardUnlocked({ ...card('connecting-star'), future: true }, god, lab), 'a future placeholder stays closed');
+});
+
+test('practice "new" badge: an open card the player already played is not new (event-core 1.9.2)', () => {
+  const cross = { game: 'cross', slug: 'flow/practice/cross-0', future: false };
+  const jigCard = { game: 'jig', slug: 'flow/practice/jig-1', future: false };
+  const typing = { game: 'typing', slug: 'flow/practice/typing', future: false };
+  // cleared in the event / a challenge (first clear), never opened from the menu: used to show "new"
+  const cleared = { played: [], achievements: ['first-clear:cross', 'first-clear:jig', 'first-clear:typing'], seen: [] };
+  ok(!cardIsNew(cross, cleared), 'first clear in the event: crossword is not new');
+  ok(!cardIsNew(jigCard, cleared), 'first clear in the event: jigsaw is not new');
+  ok(!cardIsNew(typing, cleared), 'first clear in a challenge: typing is not new');
+  // older save: unlocked by `played`
+  ok(!cardIsNew(cross, { played: ['flow/practice/cross-0'], achievements: [], seen: [] }), 'older played slug: not new');
+  // stars on the practice levels without a recorded first clear
+  ok(!cardIsNew(jigCard, { played: ['flow/practice/jig-1'], achievements: [], seen: [], levels: { jig: [0, 2] } }), 'level stars: not new');
+  ok(!cardIsNew(jigCard, { played: ['flow/practice/jig-1'], achievements: [], seen: [] }), 'older played slug opens and is not new');
+  // opened from the menu before
+  ok(!cardIsNew(cross, { ...cleared, seen: ['flow/practice/cross-0'] }), 'seen: not new');
+  // GOD opens lab cards without a clear: an unplayed open card is still new
+  const lab = { played: [], achievements: [], seen: [], god: true };
+  const star = { game: 'connecting-star', slug: 'flow/practice/connecting-star', future: false };
+  ok(cardIsNew(star, { ...lab }, cardUnlocked(star, lab, (id) => id === 'connecting-star')), 'GOD lab card never played: new');
+  ok(!cardIsNew(star, { ...lab, achievements: ['first-clear:connecting-star'] }), 'GOD lab card cleared: not new');
+  // locked cards never show the badge
+  ok(!cardIsNew(cross, { played: [], achievements: [], seen: [] }), 'locked card: no badge');
+  ok(!cardIsNew({ ...cross, future: true }, cleared), 'future card: no badge');
 });
 
 process.exitCode = failed ? 1 : 0;

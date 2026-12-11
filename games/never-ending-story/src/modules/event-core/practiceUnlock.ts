@@ -50,3 +50,22 @@ export function lockKind(card: PracticeCard & { caseNo?: string }): 'challenge' 
   if (isHubLabGame(card.game) || card.caseNo === 'hub' || card.caseNo === 'lab') return 'challenge';
   return 'case';
 }
+
+export type PlayedState = UnlockState & {
+  seen?: readonly string[];
+  levels?: Readonly<Record<string, readonly number[] | undefined>>;
+};
+
+/**
+ * The practice menu "new" badge (event-core 1.9.2): only for an open card the player has never played.
+ * `seen` records opening the card from the menu, so a game first cleared in an event or a challenge used to
+ * show "new" although the player had already played it. A first clear, an older `played` slug, or stars on
+ * the game's practice levels all mean the game was played.
+ */
+export function cardIsNew(card: PracticeCard, state: PlayedState, unlocked: boolean = cardUnlocked(card, state)): boolean {
+  if (!unlocked) return false;
+  if (state.seen?.includes(card.slug)) return false;
+  if (state.played.includes(card.slug) || hasFirstClear(state.achievements, card.game)) return false;
+  if ((state.levels?.[card.game] ?? []).some((stars) => (stars ?? 0) > 0)) return false;
+  return true;
+}

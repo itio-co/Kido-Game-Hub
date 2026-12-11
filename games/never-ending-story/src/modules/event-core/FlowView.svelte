@@ -10,6 +10,7 @@
   import { getLocale, t } from '../../lib/i18n';
   import { localizedField } from '../../lib/localized';
   import { PRACTICE_GROUPS, practiceGroup } from './types';
+  import { cardIsNew } from './practiceUnlock';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
   import { readEggs } from '../../lib/eggs';
@@ -203,12 +204,13 @@
         {#each menu.filter((game) => category === 'all' || (category === 'lab' ? session.cardIsLab(game) : practiceGroup(game.group) === category)) as game (game.id)}
           {@const unlocked = session.cardUnlocked(game)}
           {@const cleared = hasFirstClear(session.achievements, game.game)}
+          {@const isNew = cardIsNew(game, { played: session.played, achievements: session.achievements, seen: session.seen, levels: session.levels }, unlocked)}
           {@const labCard = session.cardIsLab(game)}
           {@const row = game.game === 'cross' || game.game === 'jig' || game.game === 'slide' ? session.levels[game.game] : []}
           {@const total = row.reduce((sum, value) => sum + (value || 0), 0)}
           <div class="gcardwrap" data-game={game.game}>
             <button type="button" class="gcard" class:off={!unlocked} onclick={() => session.openPractice(game.slug)}>
-              {#if unlocked && !session.seen.includes(game.slug)}<i class="new">{t('event.new')}</i>{/if}
+              {#if isNew}<i class="new" data-testid="gcard-new">{t('event.new')}</i>{/if}
               {#if cleared}<i class="medal" data-testid="gcard-cleared" title={t('event.firstClear')} aria-label={t('event.firstClear')}>🏅</i>{/if}
               <span class="gic">{unlocked ? game.icon : '🔒'}</span>
               <b>{locField(game, 'title')}{game.future ? t('event.preview') : ''}</b>
