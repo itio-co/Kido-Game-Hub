@@ -256,12 +256,12 @@ async function attachCapture(page) {
 }
 
 
-// 5. Wish list is its own page, grouped as Your Whish / the wish come true!!, first row Make a Wish.
+// 5. Wish list is its own page, grouped as Your Whish / The wish come true!!, first row Make a Wish.
 {
   const { ctx, page, seen } = await open({ session: false, mine: 'god' });
   await openList(page);
   assert.equal(await page.locator('[data-testid="wish-group-yours-title"]').innerText(), 'Your Whish');
-  assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'the wish come true!!');
+  assert.equal(await page.locator('[data-testid="wish-group-come-true-title"]').innerText(), 'The wish come true!!');
   const yours = page.locator('[data-testid="wish-group-yours"] [data-testid="wish-card"]');
   const done = page.locator('[data-testid="wish-group-come-true"] [data-testid="wish-card"]');
   await yours.first().waitFor();
