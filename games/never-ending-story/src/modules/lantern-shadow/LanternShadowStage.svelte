@@ -44,6 +44,20 @@
   let startedAt = 0;
   let result = $state<ShadowResult | null>(null);
 
+  /**
+   * Win flash: on a solve the lamp light pulses a few gentle times and the finished shadow glows on the wall,
+   * then the win dialog opens. A tap skips ahead. Reduced motion gets a slow fade glow instead of pulses.
+   */
+  const FLASH_MS = 1600;
+  let flash = $state(false);
+  let reduced = $state(false);
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  function endFlash(): void {
+    clearTimeout(flashTimer);
+    flashTimer = undefined;
+    flash = false;
+  }
+
   /** Dial: plate k is a ring around the lantern body, inner plate first. */
   const DIAL = 400;
   const ringR = (k: number) => (lantern.plates === 1 ? 150 : 92 + (k * 92) / (lantern.plates - 1));
@@ -54,6 +68,7 @@
     angles = [...lantern.start];
     locked = lantern.start.map(() => false);
     sel = 0; hints = 0; blink = null; ghost = false; msg = ''; result = null;
+    endFlash();
     if (theme.lit === 'tap') phase = 'light';
     else play();
   }
@@ -105,6 +120,10 @@
     onResult?.(res);
     blink = null; ghost = false; msg = '';
     phase = 'reveal';
+    reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    flash = true;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(endFlash, FLASH_MS);
   }
 
   let clearPage = $state(false);
@@ -121,6 +140,8 @@
     afterClear = null;
     action?.();
   }
+  $effect(() => () => clearTimeout(flashTimer));
+
   function nextPuzzle(): void {
     const i = theme.puzzles.indexOf(figId);
     puzzleId = theme.puzzles[(i + 1) % theme.puzzles.length];
@@ -128,7 +149,7 @@
   }
 </script>
 
-<div class="ls" data-gameplay="minigame" data-testid="ls-stage" data-phase={phase} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
+<div class="ls" data-gameplay="minigame" data-testid="ls-stage" data-phase={phase} data-flash={flash ? (reduced ? 'reduced' : 'on') : 'off'} data-theme={themeId} data-puzzle={figId} data-difficulty={difficulty}>
   {#if phase === 'intro'}
     <LabDialog testid="mg-howto-intro">
     <section class="card" data-testid="ls-intro">
@@ -177,12 +198,21 @@
       <svg
         class="wall"
         class:done={phase === 'reveal'}
+        class:flash
+        class:reduced
         viewBox="0 0 {BOARD} {BOARD}"
         role="img"
         aria-label={t('lanternShadow.wall')}
         data-testid="ls-wall"
       >
+        <defs>
+          <radialGradient id="ls-lamp-beam" cx="50%" cy="100%" r="90%">
+            <stop offset="0" stop-color="var(--lshadow-glow, var(--accent))" stop-opacity="0.55" />
+            <stop offset="1" stop-color="var(--lshadow-glow, var(--accent))" stop-opacity="0" />
+          </radialGradient>
+        </defs>
         <circle class="pool" cx={CENTER} cy={CENTER} r="460" />
+        {#if flash}<circle class="beam" cx={CENTER} cy={CENTER} r="500" fill="url(#ls-lamp-beam)" data-testid="ls-flash-beam" />{/if}
         {#if ghost && phase === 'play'}
           <g class="ghostfig" data-testid="ls-ghost">
             {#each target as [x, y], i (i)}<circle cx={CENTER + x} cy={CENTER + y} r="30" />{/each}
@@ -193,8 +223,19 @@
           {@const [x, y] = spot(lantern, i, angles[k] ?? 0)}
           <circle class="ls-spot" class:sel={phase === 'play' && k === sel} class:blink={blink === k} cx={x} cy={y} r="28" data-plate={k} data-testid="ls-spot" />
         {/each}
+        {#if flash}
+          <g class="sparkles" aria-hidden="true" data-testid="ls-sparkles">
+            {#each [[-330, -300], [340, -250], [-300, 260], [320, 300], [0, -420]] as [x, y], i (i)}
+              <path class="sparkle" style="--i:{i}" transform="translate({CENTER + x} {CENTER + y})" d="M0 -26 L7 -7 L26 0 L7 7 L0 26 L-7 7 L-26 0 L-7 -7 Z" />
+            {/each}
+          </g>
+        {/if}
       </svg>
     </div>
+    {#if flash}
+      <!-- tap anywhere to skip the win flash -->
+      <button type="button" class="skip" data-testid="ls-flash-skip" aria-label={t('lanternShadow.skipFlash')} onclick={endFlash}></button>
+    {/if}
     {#if phase === 'play'}
       <div class="ls-wheels" role="group" aria-label={t('lanternShadow.dial')}>
         {#each angles as a, k (k)}
@@ -216,7 +257,7 @@
         {/each}
       </div>
       <p class="msg" data-testid="ls-msg" aria-live="polite">{msg || t('lanternShadow.help', { n: sel + 1, total: lantern.plates })}</p>
-    {:else if result}
+    {:else if result && !flash}
       <LabDialog testid="mg-lab-win">
       <section class="win" data-testid="ls-reveal">
         <p class="say">{line('win', { name: nameOf(result.puzzle) })}</p>
@@ -288,6 +329,25 @@
   .ls-spot { fill: var(--lshadow-spot, var(--accent)); opacity: 0.82; transition: opacity 0.15s; }
   .ls-spot.sel { opacity: 1; stroke: var(--lshadow-glow, var(--accent)); stroke-width: 6; }
   .ls-spot.blink { animation: blink 0.8s ease-in-out infinite; }
+  /* win flash: 3 soft pulses of the lamp light (about 1.9 Hz, never dark) while the finished shadow glows warm and bright */
+  .beam { pointer-events: none; animation: lamp-pulse 1.6s ease-in-out both; }
+  .flash .pool { animation: pool-pulse 1.6s ease-in-out both; }
+  .flash .ls-spot { opacity: 1; animation: shadow-glow 1.6s ease-in-out both; }
+  .sparkle { fill: var(--lshadow-ink, var(--text)); opacity: 0; transform-box: fill-box; transform-origin: center; animation: sparkle 1.6s ease-in-out both; animation-delay: calc(var(--i) * 90ms); }
+  .skip { position: absolute; inset: 0; z-index: 5; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  @keyframes lamp-pulse { 0% { opacity: 0; } 16% { opacity: 1; } 33% { opacity: 0.35; } 50% { opacity: 1; } 66% { opacity: 0.35; } 83% { opacity: 1; } 100% { opacity: 0.6; } }
+  @keyframes pool-pulse { 0% { opacity: 0.08; } 16% { opacity: 0.3; } 33% { opacity: 0.14; } 50% { opacity: 0.3; } 66% { opacity: 0.14; } 83% { opacity: 0.3; } 100% { opacity: 0.22; } }
+  @keyframes shadow-glow { 0% { filter: drop-shadow(0 0 6px var(--lshadow-glow, var(--accent))); } 16% { filter: drop-shadow(0 0 26px var(--lshadow-spot, var(--accent))) drop-shadow(0 0 8px var(--lshadow-ink, var(--text))); } 33% { filter: drop-shadow(0 0 12px var(--lshadow-glow, var(--accent))); } 50% { filter: drop-shadow(0 0 26px var(--lshadow-spot, var(--accent))) drop-shadow(0 0 8px var(--lshadow-ink, var(--text))); } 66% { filter: drop-shadow(0 0 12px var(--lshadow-glow, var(--accent))); } 83%, 100% { filter: drop-shadow(0 0 26px var(--lshadow-spot, var(--accent))) drop-shadow(0 0 8px var(--lshadow-ink, var(--text))); } }
+  @keyframes sparkle { 0%, 20% { opacity: 0; scale: 0.4; } 45% { opacity: 0.95; scale: 1; } 70% { opacity: 0.2; scale: 0.7; } 100% { opacity: 0.6; scale: 1; } }
+  /* reduced motion: no pulses, a slow gentle fade to the warm glow */
+  .flash.reduced .beam { animation: fade-in 1.2s ease-out both; }
+  .flash.reduced .pool { animation: fade-pool 1.2s ease-out both; }
+  .flash.reduced .ls-spot { animation: fade-glow 1.2s ease-out both; }
+  .flash.reduced .sparkle { animation: fade-sparkle 1.2s ease-out both; animation-delay: 0ms; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 0.6; } }
+  @keyframes fade-pool { from { opacity: 0.08; } to { opacity: 0.22; } }
+  @keyframes fade-glow { from { filter: drop-shadow(0 0 6px var(--lshadow-glow, var(--accent))); } to { filter: drop-shadow(0 0 26px var(--lshadow-spot, var(--accent))) drop-shadow(0 0 8px var(--lshadow-ink, var(--text))); } }
+  @keyframes fade-sparkle { from { opacity: 0; } to { opacity: 0.6; } }
   .done .ls-spot { opacity: 1; filter: drop-shadow(0 0 12px var(--lshadow-glow, var(--accent))); }
   @keyframes blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
   .ls-wheels { display: flex; align-items: flex-start; justify-content: center; gap: 8px; padding: 0 70px; box-sizing: border-box; }

@@ -43,6 +43,7 @@
   "lanternShadow.platesNote": "โคมนี้มีแผ่นฉลุ {n} แผ่น",
   "lanternShadow.puzzleLabel": "รูปเงา",
   "lanternShadow.resultLine": "ได้ {stars} ดาว · ใช้คำใบ้ {hints} ครั้ง",
+  "lanternShadow.skipFlash": "ข้ามไปหน้าผล",
   "lanternShadow.sticker": "ได้สติกเกอร์เงา{name}",
   "lanternShadow.theme.lab.accept": "เริ่มเล่น",
   "lanternShadow.theme.lab.cardTitle": "สติกเกอร์เงาโคม",

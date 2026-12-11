@@ -43,6 +43,7 @@
   "lanternShadow.platesNote": "This lantern has {n} stencil plates",
   "lanternShadow.puzzleLabel": "Shadow",
   "lanternShadow.resultLine": "{stars} stars · {hints} hints used",
+  "lanternShadow.skipFlash": "Skip to the result",
   "lanternShadow.sticker": "Got the {name} shadow sticker",
   "lanternShadow.theme.lab.accept": "Play",
   "lanternShadow.theme.lab.cardTitle": "Lantern shadow sticker",
