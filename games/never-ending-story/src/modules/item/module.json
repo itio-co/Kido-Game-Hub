@@ -2,8 +2,8 @@
   "id": "item",
   "name": "Items",
   "kind": "feature",
-  "version": "1.2.0",
-  "description": "Reusable item kinds and unique item instances (1.2.0: minigame reward registry \u2014 consumers register in their own rewards.ts; awardFromResult grants on a published result; RewardCard shows the grant), plus the icon and detail views used in an inventory.",
+  "version": "1.3.0",
+  "description": "Reusable item kinds and unique item instances (1.2.0: minigame reward registry — consumers register in their own rewards.ts; awardFromResult grants on a published result; RewardCard shows the grant), plus the icon and detail views used in an inventory. 1.3.0: optional item `collection` slug and registerCollections / collectionTitle (consumers name their own collections).",
   "entry": "src/modules/item/index.ts",
   "publicEntries": [
     "src/modules/item/index.ts",

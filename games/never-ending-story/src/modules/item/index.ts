@@ -2,10 +2,12 @@
 import './kinds';
 export {
   ITEM_KIND_TYPE,
+  allCollections,
   allItems,
   allKinds,
   clearItems,
   clearKinds,
+  collectionTitle,
   itemById,
   itemBySlug,
   itemCopy,
@@ -17,11 +19,13 @@ export {
   kindBySlug,
   kindCopy,
   kindForItem,
+  registerCollections,
   registerItems,
   registerKinds,
   validateItems,
   validateKinds,
   type Item,
+  type ItemCollection,
   type ItemKindRecord,
 } from './catalog';
 export { default as ItemIcon } from './ItemIcon.svelte';

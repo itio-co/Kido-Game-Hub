@@ -176,6 +176,8 @@
   const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
   /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
   const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
+  /** feature:sticker-album (item-box 1.3.0): stickers go into one album slot, grouped by collection, with a grid/list view. God only for now. */
+  const stickerAlbum = $derived(can(effective.role, 'feature:sticker-album', effective.actions) ? 'sticker' : null);
   $effect(() => {
     setShareEveryGameEnabled(can(effective.role, 'feature:share-every-game', effective.actions));
   });
@@ -951,6 +953,7 @@
             emptyText={t('bag.empty')}
             closeLabel={t('bag.close')}
             testid="dock-bag"
+            albumKind={stickerAlbum}
             embedded
           />
         {/if}
@@ -1154,6 +1157,7 @@
         emptyText={t('bag.empty')}
         closeLabel={t('bag.close')}
         testid="room-bag-panel"
+        albumKind={stickerAlbum}
         onClose={() => (overlay = null)}
       />
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}

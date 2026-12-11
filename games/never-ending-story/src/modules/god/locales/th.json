@@ -758,5 +758,6 @@
   "god.action.feature:first-run-login": "Flag: หน้าเข้าสู่ระบบตอนเริ่มเล่น (LINE หรือเริ่มใหม่)",
   "god.action.feature:share-every-game": "Flag: ปุ่มแชร์บนผลทุกเกม",
   "god.action.feature:leaderboard-v2": "Flag: กระดานคะแนนแบบใหม่ (ไม่แยกตามเวอร์ชัน)",
-  "god.action.feature:block-inapp-browser": "Flag: ไม่ให้เล่นในเบราว์เซอร์ในแอป LINE/Facebook (LINE ถูกส่งไปเบราว์เซอร์หลัก)"
+  "god.action.feature:block-inapp-browser": "Flag: ไม่ให้เล่นในเบราว์เซอร์ในแอป LINE/Facebook (LINE ถูกส่งไปเบราว์เซอร์หลัก)",
+  "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)"
 }
