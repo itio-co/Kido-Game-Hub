@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { setBagPopHandler } from './bagHistory';
+  import { setBagDetailOpen, setBagPopHandler } from './bagHistory';
   import { ItemDetail, ItemIcon, allCollections, allItems, collectionTitle, itemCopy, itemForBagId, itemIconFile, itemImageFile, kindBySlug } from '../item';
   import { ListView, groupBy } from '../list-view';
   import { getLocale, t } from '../../lib/i18n';
@@ -111,6 +111,7 @@
     try {
       history.pushState(state, '', location.href);
       pushed += 1;
+      setBagDetailOpen(true);
     } catch { /* no history */ }
   }
 
@@ -148,6 +149,8 @@
       if (!pushed) return;
       pushed -= 1;
       popLevel();
+      // back-stack: the bag still owns the next pop while album or detail entries remain.
+      setBagDetailOpen(pushed > 0);
       event.stopImmediatePropagation();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -163,6 +166,7 @@
         try { history.go(-pushed); } catch { /* closing the bag; onPop still attached */ }
       }
       setBagPopHandler(null);
+      setBagDetailOpen(false);
     };
   });
 

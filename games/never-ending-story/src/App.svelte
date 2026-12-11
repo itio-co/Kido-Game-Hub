@@ -12,7 +12,8 @@
   import { DockLayout, applyPreset, dockLeftOffset, dockRightOffset, dockRuntime, hasPinnedSide, layoutPortraitDock, normalizeDockPrefs, pinnedSideCount, type DockPresetId } from './modules/dock';
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
-  import { ItemBox } from './modules/item-box';
+  import { ItemBox, bagPopPending } from './modules/item-box';
+  import { createBackSentinel } from './lib/backStack';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
@@ -178,6 +179,9 @@
   const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
   /** feature:sticker-album (item-box 1.3.0): stickers go into one album slot, grouped by collection, with a grid/list view. God only for now. */
   const stickerAlbum = $derived(can(effective.role, 'feature:sticker-album', effective.actions) ? 'sticker' : null);
+  /** feature:back-stack (nes-back-navigation-stack): Back and the device back gesture step back one level along what the player opened. God only for now. */
+  const backStackOn = $derived(can(effective.role, 'feature:back-stack', effective.actions));
+  $effect(() => { session.setBackStack(backStackOn); });
   $effect(() => {
     setShareEveryGameEnabled(can(effective.role, 'feature:share-every-game', effective.actions));
   });
@@ -217,6 +221,8 @@
   /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
   const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
   const playingLab = $derived(labRouteId !== null);
+  /** The current hash route was pushed by the app after load, so one history entry above it is the screen that opened it (feature:back-stack). */
+  let routeFromApp = false;
   const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingLab);
   const playingPiano = $derived(mini === 'rhythm' && route.startsWith('#/play/piano'));
   const playingTyping = $derived(mini === 'rhythm' && route.startsWith('#/play/typing'));
@@ -229,7 +235,15 @@
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
 
+  /** feature:back-stack: leave a hash route the app pushed by popping it, so Back lands on the screen that opened it (not a guessed parent). */
+  function popRoute(): boolean {
+    if (!backStackOn || !routeFromApp || isHomeHash(route)) return false;
+    history.back();
+    return true;
+  }
+
   function toPractice(): void {
+    if (popRoute()) return;
     window.location.hash = '';
     route = '';
     void session.go('practice');
@@ -237,6 +251,8 @@
 
   /** Leave a lab hash route and return to the screen that opened it (practice list or the player's room). */
   function leaveLab(): void {
+    // feature:back-stack: a lab opened from inside the app sits one history entry above the screen that opened it.
+    if (popRoute()) return;
     window.location.hash = '';
     route = '';
     const fromPractice = session.context === 'practice' || session.practice || session.screen === 'practice';
@@ -245,6 +261,7 @@
   }
 
   function toRoom(): void {
+    if (popRoute()) return;
     window.location.hash = '';
     route = '';
     void session.go('player-room');
@@ -583,14 +600,31 @@
     // Lab games are hash routes; session.back() would leave the hash and remount the lab.
     if (playingLab) return leaveLab;
     if (showingBoard) return toPractice;
+    // feature:back-stack: a full-screen game with no back of its own (stir-fry, challenge) leaves its route; session.back() would only move the screen behind it.
+    if (backStackOn && fullscreenGame) return playingBooks ? toRoom : toPractice;
     if (landingCode) return () => dismissLanding(true);
     if (atRootHome) return undefined;
     // Event scenes render their own bottom-right back; keep the status bar for hub / minigame / menu exit.
     if (isEventSceneBackScreen(session.screen)) return undefined;
-    return onBack;
+    return navBack;
   });
 
-  const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? onBack : undefined);
+  // feature:back-stack: while there is something to step back to (a room window, the bag detail, an opened screen) one
+  // sentinel history entry stays on the stack, so the device back gesture and Back both pop ONE level. Event runs keep their own guard.
+  const backSentinel = createBackSentinel(window);
+  const canStepBack = $derived(backStackOn && !session.leaveGuardActive && (placingPhoto || !!overlay || !!session.overlay || session.screen !== 'player-room'));
+  $effect(() => { backSentinel.sync(canStepBack); });
+  function onBackPop(): void {
+    if (backSentinel.popped()) onBack();
+    else if (backSentinel.onSentinel()) backSentinel.sync(canStepBack); // landed on a stale sentinel: drop it if nothing is left to step back to
+  }
+  /** The Back button: pop through the browser history when the stack owns it, so the button and the device gesture are one path. */
+  function navBack(): void {
+    if (backStackOn && bagPopPending()) { history.back(); return; }
+    if (backStackOn && backSentinel.onSentinel()) { history.back(); return; }
+    onBack();
+  }
+  const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? navBack : undefined);
 
   function finishPlacement(): void {
     placeGrandpaPhoto();
@@ -776,12 +810,17 @@
         if (!ac.signal.aborted) error = reason instanceof Error ? reason.message : t('app.roomOpenFailed');
       });
     const onHash = () => {
+      const was = route;
       route = window.location.hash;
+      // a route reached by a hash change after load was pushed by the app; a deep link / reload was not
+      if (isHomeHash(route)) routeFromApp = false;
+      else if (isHomeHash(was)) routeFromApp = true;
     };
     const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
     onResize();
     window.addEventListener('resize', onResize);
     window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onBackPop);
     const onStreak = (event: Event) => {
       streak = readStreak();
       const detail = (event as CustomEvent<{ counted?: boolean; batteryGranted?: boolean; refilled?: boolean; view?: typeof streakView }>).detail;
@@ -824,6 +863,7 @@
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onBackPop);
       window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
       setRewardStore(null);
