@@ -65,10 +65,10 @@ test('other in-app browsers get the block screen', () => {
   eq(inAppGate({ ua: IG, href, enabled: true, isCallback: false }).action, 'block', 'instagram');
 });
 
-test('normal browsers, flag off and the LINE login callback pass', () => {
+test('normal browsers, other in-app browsers with the flag off, and the LINE login callback pass', () => {
   eq(inAppGate({ ua: SAFARI, href, enabled: true, isCallback: false }).action, 'pass', 'safari');
   eq(inAppGate({ ua: CHROME, href, enabled: true, isCallback: false }).action, 'pass', 'chrome');
-  eq(inAppGate({ ua: LINE_IOS, href, enabled: false, isCallback: false }).action, 'pass', 'flag off');
+  eq(inAppGate({ ua: FB, href, enabled: false, isCallback: false }).action, 'pass', 'facebook, flag off');
   eq(inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: true, isCallback: true }).action, 'pass', 'callback');
 });
 
@@ -80,6 +80,47 @@ test('flag: God yes, player no, ?blockinapp=on forces', () => {
   eq(blockEnabled('?blockinapp=on', () => false), true, 'forced on');
   eq(blockEnabled('?blockinapp=off', () => false), false, 'off cannot force a player past a policy');
   eq(blockEnabled('', (f) => f === BLOCK_FLAG), true, 'policy on');
+});
+
+// nes-block-line-inapp-browser (#119): LINE is blocked for every player, whatever the flag says.
+test('LINE: redirect once, then block, even with the flag off (player, no God cache)', () => {
+  for (const ua of [LINE_IOS, LINE_ANDROID]) {
+    const first = inAppGate({ ua, href, enabled: false, isCallback: false });
+    eq(first.action, 'redirect', 'first LINE load redirects with the flag off');
+    if (first.action === 'redirect') {
+      eq(first.to, 'https://games.itio.space/never/?invite=ABCD-EFGH&openExternalBrowser=1#/room', 'redirect adds openExternalBrowser=1, keeps invite + hash');
+      eq(inAppGate({ ua, href: first.to, enabled: false, isCallback: false }).action, 'block', 'still in LINE with the param: block screen');
+    }
+  }
+});
+
+test('LINE already carrying openExternalBrowser=1: block, no redirect loop', () => {
+  for (const enabled of [false, true]) {
+    const g = inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/?openExternalBrowser=1#/room', enabled, isCallback: false });
+    eq(g.action, 'block', `param present, enabled=${enabled}`);
+    if (g.action === 'block') eq(g.url, 'https://games.itio.space/never/#/room', 'copy link drops the helper param');
+  }
+});
+
+test('LINE login callback stays exempt for LINE even with the flag off', () => {
+  eq(inAppGate({ ua: LINE_IOS, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: false, isCallback: true }).action, 'pass', 'callback, flag off');
+  eq(inAppGate({ ua: LINE_ANDROID, href: 'https://games.itio.space/never/callback?code=x&state=y', enabled: true, isCallback: true }).action, 'pass', 'callback android');
+});
+
+test('normal Safari/Chrome unaffected whether or not they carry openExternalBrowser=1', () => {
+  for (const ua of [SAFARI, CHROME]) {
+    eq(inAppGate({ ua, href, enabled: false, isCallback: false }).action, 'pass', 'normal');
+    eq(inAppGate({ ua, href: 'https://games.itio.space/never/?openExternalBrowser=1', enabled: true, isCallback: false }).action, 'pass', 'normal after LINE redirect');
+  }
+});
+
+test('other in-app browsers keep the God-only flag behaviour', () => {
+  for (const ua of [FB, MSGR, IG]) {
+    eq(inAppGate({ ua, href, enabled: false, isCallback: false }).action, 'pass', 'flag off: player plays');
+    eq(inAppGate({ ua, href, enabled: blockEnabled('', () => false), isCallback: false }).action, 'pass', 'player policy: no block');
+    eq(inAppGate({ ua, href, enabled: blockEnabled('', (f) => defaultActionsFor('god').includes(f as never)), isCallback: false }).action, 'block', 'God: block');
+    eq(inAppGate({ ua, href, enabled: blockEnabled('?blockinapp=on', () => false), isCallback: false }).action, 'block', 'forced on: block');
+  }
 });
 
 if (failed) process.exitCode = 1;

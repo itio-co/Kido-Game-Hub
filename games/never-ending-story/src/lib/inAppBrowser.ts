@@ -1,7 +1,8 @@
 /**
  * In-app browsers (LINE, Facebook, Messenger, Instagram...) are not a place to play: LINE for iOS shows the page as
  * a sheet that closes on a downward drag, their storage is separate from Safari/Chrome, and the Web APIs differ.
- * Behind the policy flag `feature:block-inapp-browser` the game does not start in them:
+ * LINE (`nes-block-line-inapp-browser`, #119): the game never starts there, for every player, whatever the flag.
+ * Other in-app browsers: behind the policy flag `feature:block-inapp-browser` (God only today) the game does not start:
  *  - LINE: reload the same URL with `openExternalBrowser=1`, which LINE opens in the default browser
  *    (https://developers.line.biz/en/docs/messaging-api/using-line-url-scheme/ , not for LIFF URLs);
  *  - everything else, or LINE when that did not leave (param already present): a "open in your browser" screen.
@@ -61,9 +62,11 @@ export function blockEnabled(search: string, can: (flag: string) => boolean): bo
 }
 
 export function inAppGate(input: { ua: string; href: string; enabled: boolean; isCallback: boolean }): Gate {
-  if (!input.enabled || input.isCallback) return { action: 'pass' };
+  if (input.isCallback) return { action: 'pass' };
   const kind = detectInAppBrowser(input.ua);
   if (!kind) return { action: 'pass' };
+  // LINE is blocked for everyone; the flag only governs the other in-app browsers.
+  if (kind !== 'line' && !input.enabled) return { action: 'pass' };
   const url = cleanUrl(input.href);
   if (kind === 'line' && !hasExternalParam(input.href)) return { action: 'redirect', kind, to: externalUrl(input.href), url };
   return { action: 'block', kind, url };

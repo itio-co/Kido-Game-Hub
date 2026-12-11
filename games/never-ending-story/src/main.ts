@@ -22,7 +22,8 @@ watchVisualBottom();
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app');
 
-// In-app browsers (LINE, Facebook...) do not run the game while `feature:block-inapp-browser` is on for this device:
+// LINE's in-app browser never runs the game, for anyone (`nes-block-line-inapp-browser`). Other in-app browsers
+// (Facebook...) do not run the game while `feature:block-inapp-browser` is on for this device:
 // LINE is sent to the default browser (`openExternalBrowser=1`), everything else gets an "open in your browser" screen.
 // Runs before captureInviteFromUrl so `?invite=` rides along in the redirect and in the link to copy.
 const access = readCachedGodAccess();
