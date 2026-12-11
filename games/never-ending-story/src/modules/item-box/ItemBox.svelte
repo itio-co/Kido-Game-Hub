@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { setBagPopHandler } from './bagHistory';
-  import { ItemDetail, ItemIcon, itemCopy, itemForBagId, itemIconFile, itemImageFile } from '../item';
-  import { getLocale } from '../../lib/i18n';
+  import { setBagDetailOpen, setBagPopHandler } from './bagHistory';
+  import { ItemDetail, ItemIcon, allCollections, allItems, collectionTitle, itemCopy, itemForBagId, itemIconFile, itemImageFile, kindBySlug } from '../item';
+  import { ListView, groupBy } from '../list-view';
+  import { getLocale, t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
 
   let {
@@ -17,6 +18,7 @@
     embedded = false,
     counts = {},
     countLabel,
+    albumKind = null,
   }: {
     title: string;
     ownedIds: readonly string[];
@@ -32,9 +34,12 @@
     counts?: Readonly<Record<string, number>>;
     /** Accessible name of a count badge, e.g. (n) => `${n} coins`. */
     countLabel?: (n: number) => string;
+    /** 1.3.0: items of this kind (e.g. 'sticker') leave the grid and go into one album slot, grouped by collection. Null = old grid. */
+    albumKind?: string | null;
   } = $props();
 
   let selectedId = $state<string | null>(null);
+  let albumOpen = $state(false);
   /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
   let columns = $state(6);
   let gridEl = $state<HTMLElement | null>(null);
@@ -52,6 +57,7 @@
     return () => ro.disconnect();
   });
 
+  const OTHER = 'other';
   const views = $derived(ownedIds.map((id) => {
     const item = itemForBagId(id);
     const copy = item ? itemCopy(item, getLocale()) : { title: id, description: '' };
@@ -59,6 +65,8 @@
     const file = item ? itemImageFile(item) : undefined;
     return {
       id,
+      kind: item?.kind ?? '',
+      collection: item?.collection ?? OTHER,
       title: copy.title,
       description: copy.description,
       iconUrl: icon ? imageUrl(icon) : '',
@@ -69,57 +77,96 @@
   }));
 
   const selected = $derived(views.find((item) => item.id === selectedId) ?? null);
+  const inAlbum = (v: { kind: string }) => albumKind !== null && v.kind === albumKind;
+  const gridViews = $derived(views.filter((v) => !inAlbum(v)));
+  const albumViews = $derived(views.filter(inAlbum));
+  const albumIcon = $derived.by(() => {
+    const file = albumKind ? kindBySlug(albumKind)?.icon : undefined;
+    return file ? imageUrl(file) : '';
+  });
+  /** Album pages: one group per collection (registration order, "other" last), with owned/total of that kind. */
+  const albumGroups = $derived.by(() => {
+    const locale = getLocale();
+    const all = allItems().filter((row) => row.kind === albumKind);
+    const order = [...allCollections().map((c) => c.slug), OTHER];
+    return groupBy(albumViews, (v) => v.collection, (key) => (key === OTHER ? t('storage.album.other') : collectionTitle(key, locale)), order).map((g) => ({
+      ...g,
+      total: Math.max(g.items.length, all.filter((row) => (row.collection ?? OTHER) === g.id).length),
+    }));
+  });
+  /** Cells taken in the bag grid: plain items plus one album slot. */
+  const filledCells = $derived(gridViews.length + (albumViews.length ? 1 : 0));
   // At least 3 full rows of slots, then whole extra rows if the bag holds more. `slots` is a floor on the cell count.
   const empties = $derived.by(() => {
     const cols = Math.max(1, columns);
     const floor = Math.max(slots, cols * 3);
-    const filled = Math.ceil(ownedIds.length / cols) * cols;
-    return Math.max(0, Math.max(floor, filled) - ownedIds.length);
+    const filled = Math.ceil(filledCells / cols) * cols;
+    return Math.max(0, Math.max(floor, filled) - filledCells);
   });
 
-  /** True while a detail history entry is on the stack (Android back should close the detail only). */
-  let bagDetailPushed = false;
+  /** History entries this box pushed (album, then detail): Android back closes one level at a time. */
+  let pushed = 0;
 
-  function openDetail(id: string): void {
-    if (selectedId === id) return;
-    selectedId = id;
-    if (bagDetailPushed) return;
+  function push(state: Record<string, unknown>): void {
     try {
-      history.pushState({ nesBagDetail: id }, '', location.href);
-      bagDetailPushed = true;
+      history.pushState(state, '', location.href);
+      pushed += 1;
+      setBagDetailOpen(true);
     } catch { /* no history */ }
   }
 
-  function closeDetail(): void {
-    if (bagDetailPushed) {
-      // history.back() fires popstate; the capture handler clears the flag and selectedId
-      // and swallows the event so the case leave-guard does not open.
+  /** Close the top level: detail first, then the album. */
+  function popLevel(): void {
+    if (selectedId) selectedId = null;
+    else albumOpen = false;
+  }
+
+  function openDetail(id: string): void {
+    if (selectedId === id) return;
+    const wasOpen = selectedId !== null;
+    selectedId = id;
+    if (!wasOpen) push({ nesBagDetail: id });
+  }
+
+  function openAlbum(): void {
+    if (albumOpen) return;
+    albumOpen = true;
+    push({ nesBagAlbum: true });
+  }
+
+  function back(): void {
+    // history.back() fires popstate; the capture handler pops one level and swallows the event
+    // so the case leave-guard does not open.
+    if (pushed) {
       history.back();
       return;
     }
-    selectedId = null;
+    popLevel();
   }
 
   onMount(() => {
     const onPop = (event: PopStateEvent) => {
-      if (!bagDetailPushed) return;
-      bagDetailPushed = false;
-      selectedId = null;
+      if (!pushed) return;
+      pushed -= 1;
+      popLevel();
+      // back-stack: the bag still owns the next pop while album or detail entries remain.
+      setBagDetailOpen(pushed > 0);
       event.stopImmediatePropagation();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !selectedId) return;
+      if (event.key !== 'Escape' || (!selectedId && !albumOpen)) return;
       event.preventDefault();
-      closeDetail();
+      back();
     };
     setBagPopHandler(onPop);
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (bagDetailPushed) {
-        try { history.back(); } catch { /* closing the bag; onPop still attached */ }
+      if (pushed) {
+        try { history.go(-pushed); } catch { /* closing the bag; onPop still attached */ }
       }
       setBagPopHandler(null);
+      setBagDetailOpen(false);
     };
   });
 
@@ -137,14 +184,39 @@
         description={selected.description}
         imageUrl={selected.imageUrl}
         {closeLabel}
-        onClose={closeDetail}
+        onClose={back}
       />
+    {:else if albumOpen}
+      <div class="album" data-testid="sticker-album-page">
+        <div class="album-head">
+          <button type="button" class="album-back" data-testid="sticker-album-back" aria-label={t('storage.album.back')} onclick={back}>‹</button>
+          <span>{t('storage.album.title')}</span>
+        </div>
+        <ListView id="sticker-album" groups={albumGroups} key={(v) => v.id} testid="sticker-album">
+          {#snippet item(v, mode)}
+            {#if mode === 'list'}
+              <button type="button" class="album-row" data-testid={'album-row-' + v.id} onclick={() => openDetail(v.id)}>
+                {#if v.imageUrl}<img src={v.imageUrl} alt="" />{/if}
+                <span class="album-row-text"><strong>{v.title}</strong><small>{v.description}</small></span>
+              </button>
+            {:else}
+              <ItemIcon title={v.title} iconUrl={v.imageUrl || v.iconUrl} fresh={v.fresh} slug={v.id} onclick={() => openDetail(v.id)} />
+            {/if}
+          {/snippet}
+        </ListView>
+      </div>
     {:else}
       {#if ownedIds.length === 0}
         <p class="empty">{emptyText}</p>
       {/if}
       <div class="grid" data-testid="item-box-grid" bind:this={gridEl}>
-        {#each views as item (item.id)}
+        {#if albumViews.length}
+          <div class="stack">
+            <ItemIcon title={t('storage.album.slot')} iconUrl={albumIcon} slug="sticker-album" onclick={openAlbum} />
+            <span class="count" data-testid="sticker-album-count">×{albumViews.length}</span>
+          </div>
+        {/if}
+        {#each gridViews as item (item.id)}
           {#if item.count === null}
             <ItemIcon
               title={item.title}
@@ -267,14 +339,16 @@
   .stack > :global(*:first-child) {
     width: 100%;
   }
-  .grid :global(.item-icon) {
+  .grid :global(.item-icon),
+  .album :global(.item-icon) {
     min-width: 0;
     padding: 4px 3px 3px;
     border-radius: 8px;
     border-width: 2px;
     gap: 2px;
   }
-  .grid :global(.item-icon .name) {
+  .grid :global(.item-icon .name),
+  .album :global(.item-icon .name) {
     min-height: 2.2em;
     font-size: calc(var(--fs-sm, 0.85rem) * 0.85);
     line-height: 1.2;
@@ -300,6 +374,58 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
+  }
+  .album-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 2px 8px;
+    font-weight: 800;
+    font-size: calc(var(--fs, 1rem) + 2px);
+  }
+  .album-back {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 26px;
+    line-height: 1;
+  }
+  .album-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 56px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    text-align: left;
+  }
+  .album-row img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    flex: none;
+  }
+  .album-row-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .album-row-text strong,
+  .album-row-text small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .album-row-text small {
+    color: var(--text-muted, var(--text));
+    font-size: var(--fs-sm, 0.85rem);
   }
   .empty-slot {
     width: 100%;

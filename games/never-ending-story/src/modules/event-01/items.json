@@ -27,6 +27,7 @@
     "slug": "fan-sticker",
     "image": "items/fan-sticker.png",
     "description": "พบในใบพัดลมตั้งโต๊ะที่บ้านย่า เก็บเข้ากล่องเก็บของเมื่อกลับห้อง",
-    "descriptionEn": "Found on the desk fan at Grandma's house. Goes into the storage box when you return to your room."
+    "descriptionEn": "Found on the desk fan at Grandma's house. Goes into the storage box when you return to your room.",
+    "collection": "secret-stickers"
   }
 ]

@@ -119,14 +119,19 @@ const games = [{ game: 'cross', title: 'Crossword' }, { game: 'jig', title: 'Jig
 }
 
 
-// 8. Streak sheet never lists milestone rows (1.3.1). The Achievement link is flag-gated; there is no milestone fallback.
+// 8. Streak sheet never lists milestone rows (1.3.1) and has no Achievement bar or link (1.3.2); there is no milestone fallback.
 {
   const panel = readFileSync('src/components/StreakPanel.svelte', 'utf8');
   assert.ok(!panel.includes('streak-milestones') && !panel.includes('AchievementList'), 'no milestone list on the streak sheet');
-  assert.ok(panel.includes('streak-achv-link'), 'Achievement link remains');
+  assert.ok(!panel.includes('streak-achv-link') && !panel.includes('st-achv'), 'gamification 1.3.2: no Achievement bar or link on the streak sheet');
+  assert.ok(gddHas132(), 'GDD records 1.3.2');
   assert.ok(!/else if\s+tiers/.test(panel), 'no flag-off milestone fallback');
   const gdd = readFileSync('src/modules/gamification/GDD.md', 'utf8');
   assert.ok(gdd.includes('| 1.3.1 |'), 'GDD records 1.3.1');
 }
 
 console.log('achievements page: catalog (streak tiers + first clears, sticky earned, no rewards), icon set (one distinct glyph each, tokens only), flag, locales, streak sheet has no milestone fallback');
+
+function gddHas132() {
+  return readFileSync('src/modules/gamification/GDD.md', 'utf8').includes('| 1.3.2 |');
+}

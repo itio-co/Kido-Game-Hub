@@ -1,5 +1,5 @@
 /** Wizard flow of the Make-a-wish page: write (+ photos) → tag spots on photos → review and send. */
-import { removePin, settlePin, type WishDraft, type WishStep } from './wishDraft';
+import { pinOffset, removePin, settlePin, type WishDraft, type WishStep } from './wishDraft';
 
 export const WISH_STEPS: readonly WishStep[] = ['write', 'tag', 'review'];
 
@@ -66,10 +66,10 @@ export function stepPips(draft: WishDraft): StepPip[] {
 
 export type ReviewPin = { shot: number; n: number; comment: string };
 
-/** Pins with a note, in photo order, as listed on the review step. Numbering restarts on each photo. */
+/** Pins with a note, in photo order, as listed on the review step. Numbers run on across photos. */
 export function reviewPins(draft: WishDraft): ReviewPin[] {
   return draft.shots.flatMap((s, shot) =>
-    s.pins.flatMap((p, j) => (p.comment.trim() ? [{ shot, n: j + 1, comment: p.comment.trim() }] : [])),
+    s.pins.flatMap((p, j) => (p.comment.trim() ? [{ shot, n: pinOffset(draft, shot) + j + 1, comment: p.comment.trim() }] : [])),
   );
 }
 

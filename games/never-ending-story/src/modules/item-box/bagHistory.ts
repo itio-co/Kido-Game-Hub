@@ -14,3 +14,12 @@ if (typeof window !== 'undefined') {
 export function setBagPopHandler(fn: Handler | null): void {
   handler = fn;
 }
+
+/** True while the bag item detail is open (it owns the next popstate). */
+export function bagPopPending(): boolean {
+  return handler !== null && bagDetailOpen;
+}
+let bagDetailOpen = false;
+export function setBagDetailOpen(open: boolean): void {
+  bagDetailOpen = open;
+}

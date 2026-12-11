@@ -2,6 +2,8 @@
 // emulation) and Chromium with the LINE Android / Facebook user agents. Checks the openExternalBrowser redirect keeps
 // invite= and the hash, the loop guard shows the block screen, normal browsers and the LINE login callback are left
 // alone, the flag follows the cached God access, and the PWA manifest/service worker are installable.
+// nes-block-line-inapp-browser (#119): LINE is blocked for everyone, so LINE without the flag now redirects then blocks;
+// other in-app browsers without the flag still start the game. Screenshots at 412x915 in th and en (SHOTS=/dir).
 //   npm run build && node tests/inAppBlock.e2e.mjs      (SHOTS=/dir to save screenshots)
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -80,12 +82,61 @@ const shot = (page, name) => SHOTS && page.screenshot({ path: join(SHOTS, `${nam
   await ctx.close();
 }
 
-// 2. LINE iOS, flag off and no God cache: the game starts as before.
+// 2. LINE iOS, flag off and no God cache (an ordinary player): redirect once, then the block screen; the game never mounts.
 {
-  const { ctx, page, requests } = await open('webkit', UA.lineIos, '');
+  const { ctx, page, requests } = await open('webkit', UA.lineIos, '?invite=ABCD-EFGH', { ctxOpts: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 } });
+  await blocked(page).waitFor({ timeout: 20000 });
+  await page.waitForLoadState('domcontentloaded');
+  assert.ok(requests.some((u) => u.includes('openExternalBrowser=1') && u.includes('invite=ABCD-EFGH')), `player in LINE: redirect with openExternalBrowser=1 (${requests.join(' | ')})`);
+  assert.ok(new URL(page.url()).searchParams.has('openExternalBrowser'), 'still in LINE with the param');
+  assert.equal(requests.filter((u) => u.includes('openExternalBrowser=1')).length, 1, `redirect happens once, no loop (${requests.join(' | ')})`);
+  assert.equal(await blocked(page).getAttribute('data-kind'), 'line');
+  assert.equal(await page.locator('.phone').count(), 0, 'the game is not mounted');
+  assert.ok((await page.locator('.iab-title').innerText()).includes('เบราว์เซอร์'), 'Thai title');
+  assert.equal(await page.locator('[data-testid="iab-copy"]').count(), 1, 'copy-link fallback');
+  const link = await page.locator('[data-testid="iab-url"]').inputValue();
+  assert.ok(link.includes('invite=ABCD-EFGH') && !link.includes('openExternalBrowser'), `copy link keeps invite, no helper param: ${link}`);
+  await page.waitForTimeout(1500);
+  assert.equal(requests.filter((u) => u.includes('openExternalBrowser=1')).length, 1, 'no later redirect');
+  assert.equal(await page.locator('.phone').count(), 0, 'the game still not mounted');
+  await shot(page, 'line-ios-player-block-th-412x915');
+  await ctx.close();
+}
+
+// 2b. Same, English device language, 412x915.
+{
+  const { ctx, page } = await open('webkit', UA.lineIos, '', { ctxOpts: { locale: 'en-US', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 } });
+  await blocked(page).waitFor({ timeout: 20000 });
+  assert.ok((await page.locator('.iab-title').innerText()).includes('browser'), 'English title');
+  assert.ok((await page.locator('.iab-lead').innerText()).includes('LINE'), 'English lead names LINE');
+  assert.equal(await page.locator('.phone').count(), 0, 'the game is not mounted');
+  await shot(page, 'line-ios-player-block-en-412x915');
+  await ctx.close();
+}
+
+// 2c. LINE iOS opened directly with openExternalBrowser=1 (LINE kept it in-app): block screen at once, no redirect.
+{
+  const { ctx, page, requests } = await open('webkit', UA.lineIos, '?openExternalBrowser=1#/room');
+  await blocked(page).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1000);
+  assert.equal(requests.length, 1, `no redirect when the param is already there (${requests.join(' | ')})`);
+  assert.equal(await page.locator('.phone').count(), 0, 'the game is not mounted');
+  await ctx.close();
+}
+
+// 2d. Facebook in-app browser, flag off and no God cache: unchanged, the game starts.
+{
+  const { ctx, page } = await open('webkit', UA.facebook, '');
   await page.waitForSelector('.phone', { timeout: 30000 });
-  assert.equal(await blocked(page).count(), 0, 'flag off: no block screen');
-  assert.ok(!requests.some((u) => u.includes('openExternalBrowser')), 'flag off: no redirect');
+  assert.equal(await blocked(page).count(), 0, 'Facebook player, flag off: no block screen');
+  await ctx.close();
+}
+
+// 2e. Safari (normal browser): unaffected.
+{
+  const { ctx, page } = await open('webkit', UA.safari, '');
+  await page.waitForSelector('.phone', { timeout: 30000 });
+  assert.equal(await blocked(page).count(), 0, 'Safari: no block screen');
   await ctx.close();
 }
 
@@ -135,12 +186,22 @@ const shot = (page, name) => SHOTS && page.screenshot({ path: join(SHOTS, `${nam
   await ctx.close();
 }
 
-// 7. The LINE login callback is never redirected or blocked (its state lives in this browser).
-{
-  const { ctx, page, requests } = await open('webkit', UA.lineIos, 'callback?code=x&state=y&blockinapp=on');
+// 7. The LINE login callback itself is never redirected or blocked (its state lives in this browser), with or without the flag.
+//    Once the callback hands back to the game URL (/never/#/), that load is an ordinary LINE load: for everyone now, it is
+//    sent to openExternalBrowser=1 and then gets the block screen (the login result is already stored on this device).
+for (const q of ['callback?code=x&state=y', 'callback?code=x&state=y&blockinapp=on']) {
+  const { ctx, page, requests } = await open('webkit', UA.lineIos, q);
   await page.waitForTimeout(1500);
-  assert.equal(await blocked(page).count(), 0, 'callback: no block screen');
-  assert.ok(!requests.some((u) => u.includes('openExternalBrowser')), 'callback: no redirect');
+  assert.ok(requests.some((u) => u.includes('/never/callback')), `${q}: callback document loaded`);
+  assert.ok(!requests.some((u) => u.includes('/callback') && u.includes('openExternalBrowser')), `${q}: callback not redirected`);
+  assert.ok(requests.some((u) => !u.includes('/callback') && u.includes('openExternalBrowser=1')), `${q}: after handing back into LINE, the game URL is sent to openExternalBrowser=1`);
+  await ctx.close();
+}
+{
+  // Cancelled login: the callback still returns into the app, which is then blocked inside LINE.
+  const { ctx, page } = await open('webkit', UA.lineIos, 'callback?error=access_denied&state=y');
+  await blocked(page).waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.phone').count(), 0, 'after the callback returns into LINE, the game is not mounted');
   await ctx.close();
 }
 
@@ -170,4 +231,4 @@ const shot = (page, name) => SHOTS && page.screenshot({ path: join(SHOTS, `${nam
 await wk.close();
 await cr.close();
 server.close();
-console.log('ok inAppBlock: LINE redirect keeps invite+hash, block screen on loop/other apps, callback + Safari untouched, PWA installable');
+console.log('ok inAppBlock: LINE blocked for every player (redirect keeps invite+hash, block screen on loop), other in-app browsers keep the God flag, callback + Safari untouched, PWA installable');

@@ -6,16 +6,17 @@
   let {
     view,
     achievements: _achievements = [],
-    achievementsSummary = null,
-    onOpenAchievements,
+    achievementsSummary: _achievementsSummary = null,
+    onOpenAchievements: _onOpenAchievements,
     synced,
     onClose,
   }: {
     view: StreakView;
     /** Accepted for compatibility with App.svelte; the sheet no longer renders milestone rows. */
     achievements?: AchievementRowData[];
-    /** Flag feature:achievements-page on: show the Achievement page link with its earned count. When off, hide the link (do not fall back to listing milestones). */
+    /** Accepted for compatibility with App.svelte; the sheet no longer links to the Achievement page (gamification 1.3.2). */
     achievementsSummary?: AchievementCatalog | null;
+    /** Accepted for compatibility with App.svelte; unused since the Achievement link was removed. */
     onOpenAchievements?: () => void;
     /** False when the board shows a local fallback (never reached the server). */
     synced: boolean;
@@ -104,15 +105,6 @@
         </div>
       </div>
 
-      {#if achievementsSummary && onOpenAchievements}
-        <button type="button" class="st-achv" data-testid="streak-achv-link" onclick={onOpenAchievements}>
-          <span class="st-achv-text">
-            <b>{t('gam.page.title')}</b>
-            <small data-testid="streak-achv-count">{t('gam.page.count', { done: achievementsSummary.earned, total: achievementsSummary.total })}</small>
-          </span>
-          <span class="st-achv-go">{t('gam.page.open')} ›</span>
-        </button>
-      {/if}
 
       <p class="st-refill" data-testid="streak-refill">
         {view.batteries >= view.maxBatteries ? t('streak.refillFull') : view.count > 0 ? t('streak.refill') : t('streak.refillRestart')}
@@ -202,25 +194,6 @@
   }
   .st-card .st-k { font-size: var(--fs-sm); color: var(--text-muted); }
   .st-card .st-v { font-weight: 800; font-size: calc(var(--fs) + 3px); font-variant-numeric: tabular-nums; }
-  .st-achv {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    min-height: 44px;
-    margin: 0 0 10px;
-    padding: 8px 12px;
-    border-radius: 12px;
-    border: 1px solid var(--accent);
-    background: var(--chip);
-    color: var(--chip-ink);
-    font: inherit;
-    text-align: left;
-  }
-  .st-achv-text { display: flex; flex-direction: column; gap: 2px; }
-  .st-achv-text small { font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .st-achv-go { font-size: var(--fs-sm); font-weight: 800; color: var(--accent); white-space: nowrap; }
   .st-refill { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--accent); }
   .st-rules { margin: 0 0 4px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
   .st-offline { margin: 6px 0 0; font-size: 13px; color: var(--danger); }

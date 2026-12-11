@@ -110,22 +110,18 @@ for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['128
     await shot(page, `room-god-${label}.png`);
     await page.locator('[data-testid="streak-btn"]').click();
     await page.locator('[data-testid="streak-panel"]').waitFor({ timeout: 5000 });
-    await page.locator('[data-testid="streak-achv-link"]').waitFor({ timeout: 5000 });
+    await page.locator('[data-testid="streak-best"]').waitFor({ timeout: 5000 });
     assert.equal(await page.locator('[data-testid="ach-row"]').count(), 0, 'flag on: the milestones moved to the page');
     assert.equal(await page.locator('[data-testid="streak-coin-row"], [data-testid="streak-coins"]').count(), 0, 'no coin row');
-    const summary = await text(page, 'streak-achv-count');
-    assert.match(summary, /^ได้แล้ว \d+ จาก \d+$/);
+    assert.equal(await page.locator('[data-testid="streak-achv-link"], .st-achv').count(), 0, 'gamification 1.3.2: no Achievement bar on the streak sheet, even with the flag on');
     await page.waitForTimeout(600);
     await shot(page, `streak-sheet-god-${label}.png`);
     const sheetClose = await page.locator('[data-testid="streak-close"]').boundingBox();
     assert.ok(sheetClose && sheetClose.y + sheetClose.height <= viewport.height, 'streak close inside the screen');
     await noOverflow(page, 'streak-panel', 'streak sheet');
-    // the link opens the page
-    await page.locator('[data-testid="streak-achv-link"]').click();
-    await page.locator('[data-testid="achievements-page"]').waitFor({ timeout: 5000 });
-    assert.equal(await page.locator('[data-testid="streak-panel"]').count(), 0, 'the streak sheet is replaced by the page');
-    await page.locator('[data-testid="achievements-close"]').click();
-    await page.locator('[data-testid="achievements-page"]').waitFor({ state: 'detached', timeout: 3000 });
+    // close the sheet; the Achievement page opens from the room button
+    await page.locator('[data-testid="streak-close"]').click();
+    await page.locator('[data-testid="streak-panel"]').waitFor({ state: 'detached', timeout: 3000 });
 
     await page.locator('[data-testid="room-achv-btn"]').click();
     await page.locator('[data-testid="achievements-page"]').waitFor({ timeout: 5000 });

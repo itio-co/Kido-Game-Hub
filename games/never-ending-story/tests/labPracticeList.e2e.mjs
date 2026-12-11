@@ -5,7 +5,7 @@
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
 // role policy (lab:view, admin:access, inspect:use, wishes:*):
-//  - the God menu has no «แล็บ» button; «ดูในฐานะบทบาทอื่น ›» is ONE entry that opens a submenu of roles with a ✓ on the current one;
+//  - the God menu has no «แล็บ» button; «เปลี่ยนบทบาท ›» (was «ดูในฐานะบทบาทอื่น») is ONE entry that opens a submenu of roles with a ✓ on the current one;
 //  - the «แล็บ» filter chip exists only with lab:view: a player and a God viewing as a player have no chip;
 //    selecting it keeps only the LAB cards; the chip row never overflows (412 and 1280); acting as a player while it is selected falls back to «ทั้งหมด».
 // Not in `npm test` (needs a browser and a static server):
@@ -197,7 +197,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   for (const id of ['god-float-admin', 'god-float-inspect', 'god-float-wish']) assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 1, `menu has ${id}`);
   assert.equal(await page.locator('[data-testid="god-float-act"]').count(), 1, 'one «view as another role» entry');
   assert.equal(await page.locator('[data-testid="god-float-act-player"]').count(), 0, 'roles are not listed until the submenu opens');
-  assert.match(await page.locator('[data-testid="god-float-act"]').innerText(), /ดูในฐานะบทบาทอื่น\s*›/, 'entry with a chevron');
+  assert.match(await page.locator('[data-testid="god-float-act"]').innerText(), /เปลี่ยนบทบาท\s*›/, 'entry with a chevron');
   await god.shot('menu-main');
   await tap(page.locator('[data-testid="god-float-act"]'));
   await page.locator('[data-testid="god-float-act-menu"]').waitFor({ state: 'visible' });

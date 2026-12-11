@@ -1,4 +1,4 @@
-// Source regression: one Make a wish menu item opens the list; request is a separate page; no Next, no auto-submit.
+// Source regression: one Make a wish menu item captures the screen and opens the request page; the list is behind the close button; no auto-submit.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,13 +16,25 @@ assert.match(float, /data-testid="god-float-wish"/);
 assert.match(float, /data-testid="god-float-capture"/);
 assert.match(float, /captureMode/);
 assert.match(float, /appendShot/);
-assert.match(float, /onclick=\{choose\(openList\)\}/, 'the menu opens the wish list');
+assert.match(float, /onclick=\{choose\(may\('wishes:create'\) \? startWish : openList\)\}/, 'the menu captures the screen and opens the request; read-only roles open the list');
+const startSrc = float.match(/async function startWish[\s\S]*?\n  \}\n/);
+assert.ok(startSrc, 'startWish exists');
+assert.equal(startSrc[0].includes('takeShot'), true, 'Make a wish captures the screen first');
+assert.equal(startSrc[0].includes("step: 'write'"), true, 'and lands on the create-wish step');
+assert.equal(startSrc[0].includes('listOpen = false'), true, 'without the list in between');
 assert.match(float, /onMakeWish=\{may\('wishes:create'\) \? openWish : undefined\}/, 'the list button starts a new request only when the player can create');
-assert.match(float, /draft = emptyDraft\(\)/, 'Make a Wish opens a blank request, with no capture yet');
+assert.match(float, /draft = loadWishDraft\(\) \?\? emptyDraft\(\)/, 'the list button opens the saved draft or a blank request, with no capture yet');
 const openWishSrc = float.match(/function openWish[\s\S]*?\n  \}\n/);
 assert.ok(openWishSrc, 'openWish is a short function');
 assert.equal(openWishSrc[0].includes('takeShot'), false, 'the first page does not capture the screen');
 assert.equal(openWishSrc[0].includes('emptyDraft'), true);
+
+// Draft autosave and pen are wired into the sheet.
+assert.match(sheet, /saveWishDraft/, 'the sheet saves the draft while writing');
+assert.match(sheet, /clearWishDraft\(\)/, 'a sent wish clears the draft');
+assert.match(sheet, /data-testid="wish-tool-pen"/, 'the tag step has a pen');
+assert.match(sheet, /data-testid="wish-clear"/, 'the tag step has a Clear button');
+assert.equal(sheet.includes('wish-sent-link'), false, 'no inspect link on the sent page');
 assert.match(float, /onClose=\{closeWish\}/);
 assert.match(float, /listOpen = true/, 'cancel and submit return to the list');
 
@@ -37,7 +49,7 @@ assert.match(sheet, /rows="4"/, 'the wish text box is about four lines');
 assert.match(sheet, /god\.wish\.tapToPin/);
 assert.match(sheet, /god\.wish\.pinPlaceholder/);
 assert.match(sheet, /class="wz-pin"/);
-assert.match(sheet, /\{i \+ 1\}/, 'pins are numbered');
+assert.match(sheet, /pinOffset\(draft, draft\.index\) \+ i \+ 1/, 'pins are numbered, continuing across photos');
 assert.match(sheet, /data-testid="wish-attach-capture"/, 'a photo can be a capture of the game screen');
 assert.match(sheet, /data-testid="wish-attach-file"/, 'a photo can be picked from the device');
 
@@ -54,8 +66,15 @@ assert.match(sheet, /data-testid="wish-pin-remove"/);
 assert.match(sheet, /data-testid="wish-pin-comment"/, 'pin comments are typed in the bottom box');
 assert.match(sheet, /closest\('\[data-pin\]'\)/, 'tapping a pin does not also place a new pin');
 
-assert.match(list, /wish-group-yours/);
-assert.match(list, /wish-group-come-true/);
+assert.match(list, /group\('yours'/);
+assert.match(list, /group\('come-true'/);
+assert.match(list, /data-testid=\{`wish-group-\$\{key\}`\}/, 'each group keeps its wish-group-<key> test id');
+assert.match(list, /aria-expanded=\{!folded\[flag\]\}/, 'both groups fold away');
+assert.equal(/god\.wishes\.(un)?read/.test(list), false, 'the player list has no read / unread badge');
+assert.match(list, /canPullBack/, 'own undecided wishes can be pulled back');
+for (const key of ['god.wish.pullBack', 'god.wish.resend', 'god.wish.delete', 'god.wish.deleteConfirm', 'god.wish.change.not-pending']) {
+  assert.ok(th[key] && en[key], `${key} has th and en`);
+}
 assert.match(list, /partitionWishes/);
 assert.match(list, /data-testid="wish-list-make"/);
 assert.match(list, /god\.wish\.makeAWish/);
@@ -65,8 +84,8 @@ assert.equal(th['god.wish.makeAWish'], 'Make a Wish');
 assert.equal(en['god.wish.makeAWish'], 'Make a Wish');
 assert.equal(th['god.wish.yourWish'], 'Your Whish');
 assert.equal(en['god.wish.yourWish'], 'Your Whish');
-assert.equal(th['god.wish.comeTrue'], 'the wish come true!!');
-assert.equal(en['god.wish.comeTrue'], 'the wish come true!!');
+assert.equal(th['god.wish.comeTrue'], 'The wish come true!!');
+assert.equal(en['god.wish.comeTrue'], 'The wish come true!!');
 assert.equal(th['god.wish.addImage'], 'เพิ่มภาพ');
 assert.equal(th['god.wish.send'], 'ส่งคำขอ');
 assert.equal(th['god.float.capture'], 'Capture');

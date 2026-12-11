@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.20.1 |
+| เวอร์ชัน | 2.21.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -88,6 +88,7 @@
 | POST | `/wishes` (และทางเข้าใช้ในเกม `POST /api/wishes`) | เก็บคำขอ + ภาพหน้าจอ + state ที่กรองความลับแล้ว ต้องมีบทบาท god ขึ้นไป (`requireRole(..., 'god')`) ถ้าส่งด้วย Bearer จะเก็บ playerId และบทบาทด้วย |
 | GET | `/wishes?since=&unread=1&status=&unlinked=1&limit=&order=&page=` | รายการคำขอ (เมทาดาทาเท่านั้น) กรองสถานะได้ บัญชีระบบเห็นเฉพาะ accepted/in_progress/released และไม่เห็นข้อมูลผู้เล่น/state |
 | GET | `/wishes/:id` `/wishes/:id/screenshot` `/wishes/:id/images/:n` | รายละเอียด + state / ไฟล์ภาพ (`screenshot` = ภาพที่ 0, `images/:n` = ภาพที่ 1–5) บัญชีระบบได้เมทาดาทาแคบ ไม่มี state วิวของ wish มี `imageCount` กับ `images:[{index,url}]` และ `screenshotUrl` เดิมยังอยู่ |
+| PUT/DELETE | `/wishes/:id` | เจ้าของคำขอแก้ข้อความ (และภาพ) แล้วส่งใหม่ หรือลบ เฉพาะตอน status `new` (สิทธิ์ `wishes:create`) อื่น ๆ ตอบ 403 `not-author` หรือ 409 `not-pending` |
 | POST | `/wishes/:id/accept` `/wishes/:id/reject` | รับหรือปฏิเสธ (god ขึ้นไป) เปลี่ยนไปมาระหว่างรับกับปฏิเสธได้จนกว่าจะเป็น in_progress |
 | POST | `/wishes/:id/progress` `{storyId}` | accepted → in_progress เฉพาะ super god หรือบัญชีระบบที่มี scope `wishes:set_progress` |
 | POST | `/wishes/:id/released` `{version}` | in_progress → released (เวอร์ชัน X.Y.Z) เฉพาะ super god หรือ scope `wishes:set_released` |
@@ -107,6 +108,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.21.0 | 0.11.2 | ไอคอนลอย GOD Pets แสดงบนหน้าแอดมินทุกหน้า (`god.html`) เมื่อเข้าสู่ระบบแล้วและมี `god_pet:use` ตามสวิตช์ GOD เดิม อยู่ในกรอบคงที่ตามจอ ไม่เลื่อนตามหน้า และไม่มีรายการ «แอดมิน» ในเมนู · เมนู «ดูในฐานะบทบาทอื่น» เปลี่ยนชื่อเป็น «เปลี่ยนบทบาท» (EN «Switch role») (wish 25XFXh289BTWgeQaqlNZA0Q2, F9a9asWsLO_WFzRXiIsYt9j9) · ผู้เขียนคำขอดึงคำขอของตัวเองกลับมาแก้แล้วส่งใหม่ (`PUT /wishes/:id` แก้ข้อความ และภาพถ้าส่ง `screenshots`) หรือลบ (`DELETE /wishes/:id`) ได้ เฉพาะเจ้าของ (บัญชีผู้เล่นที่ตรงกับ `player_id`) และเฉพาะตอน status ยังเป็น `new` ถ้า God รับหรือปฏิเสธแล้วตอบ 409 `not-pending` ส่งใหม่คือประทับเวลาส่งใหม่และล้าง `read_at` ใช้สิทธิ์ `wishes:create` ไม่มีสคีมาใหม่ บันทึก event `revise`/`withdraw` ใน `god_wish_events` · ข้อความ `god.wish.pullBack` `resend` `delete*` `change.*` · ข้อความ `god.wish.draftSaved`, `draftDiscard`, `tools`, `toolPin`, `toolPen`, `clear`, `penHint` (th/en) สำหรับร่างอัตโนมัติและปากกาในขั้นแท็กของ Make a wish (`nes-wish-composer`) · ชื่อ flag `feature:sticker-album` ในหน้าสิทธิ์ (th/en) · ป้ายชื่อ flag `feature:back-stack` ในหน้านโยบาย (th/en) |
 | 2.20.1 | 0.11.1 | หน้าโมดูลมีลิงก์ไปตั้งค่าเกม (`#/settings/<id>`) เมื่อโมดูลนั้นมี schema ที่ลงทะเบียนแล้ว |
 | 2.20.0 | 0.11.0 | ข้อความที่มาของผู้เล่น (ลิงก์เชิญ ลิงก์แข่งขัน หรือ LINE) · ข้อความบทบาท `beta_player` (ให้/ถอน Beta) ในหน้าผู้เล่น · God › ระบบ เพิ่มหน้า «ตั้งค่าเกม» เป็นรายชื่อบาง (`#/settings`, `#/settings/<moduleId>` โมดูล `settings`) จุดเข้าหลักคือปุ่มเฟืองในหน้าเกม เปิดด้วย `feature:settings-admin` แก้ได้ด้วย `settings:configure` หน้า «เงื่อนไขดาว» ใช้ฟอร์มกลางเดียวกันเมื่อมี flag นี้ (กติกากลาง + ลิงก์รายเกม; ไม่มี flag ใช้แผงเดิม) API `/api/god/settings` · ข้อความ `god.action.feature:achievements-page` (ชื่อ flag ในรายการ action) · ตัวแก้นโยบายแสดง flag `feature:first-run-login` (`god.action.feature:first-run-login` th/en): หน้าเข้าสู่ระบบตอนเริ่มเล่น · ตัวแก้นโยบายแสดง flag `feature:settings-menu` (`god.action.feature:settings-menu` th/en): ตั้งค่าผู้เล่นแบบหมวดของโมดูล `ui-controls` 0.1.0 · ข้อความ `god.action.feature:leaderboard-v2` สำหรับ flag กระดานคะแนนแบบใหม่ · ข้อความ `god.action.feature:block-inapp-browser` (`nes-line-ios-swipe-dismiss`) |
 | 2.19.0 | 0.10.1 | เมนู «กลุ่มสิทธิ์» (`#/groups`, หลัง `feature:groups`) ในกลุ่มผู้เล่น และการ์ด GitHub (หลัง `feature:github-link`) · เส้นทาง `/never/god/github` รับ `?code&state` จาก GitHub แล้วล้างออกจาก URL · `GET /me` ส่ง `groups` `titles` `githubLinked` · เช็กสิทธิ์ GDP ต่อประเภทและต่อแถว (`checkerFor`) · ข้อความ `god.groups.*` `god.gh.*` `god.action.feature:*` `god.action.gdp:edit|status|moderate|secret_read` `god.action.release:run` `god.actionGroup.features` `god.policies.groups` · ชื่อเกมแล็บ «ทางใครทางมัน» (`god.lab.game.color-paths`) · ชื่อเกมแล็บ «กระรอกเก็บลูกไม้» (`god.lab.game.squirrel-go-nuts`) · God › ระบบ เพิ่มหน้า «กติกา» (โมดูล `rules`) และ «ดาว» (โมดูล `star-rules`) เปิดด้วย `feature:rules-admin` แก้ได้ด้วย `rules:configure` / `minigame:configure` มี API `/api/god/rules` และ `/api/god/star-rules` |

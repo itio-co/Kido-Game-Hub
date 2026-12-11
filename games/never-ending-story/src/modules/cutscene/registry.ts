@@ -22,7 +22,7 @@ export type Artwork = {
   order: number;
 };
 
-export const CUTSCENE_VERSION = '1.0.3';
+export const CUTSCENE_VERSION = '1.0.4';
 
 const STYLE =
   'Stylized low-poly 3D storybook illustration, faceted clay-like surfaces, warm cozy light, modern Thai two-storey family home, no text, no watermark.';
@@ -253,7 +253,7 @@ export const ARTWORKS: Artwork[] = [
     file: 'uncle-mek.jpg',
     usedIn: ['case-01'],
     characterIds: ['uncle-mek'],
-    prompt: `${STYLE} Uncle Mek in a teal armchair doing a newspaper crossword with a pencil. Character id uncle-mek.`,
+    prompt: `${STYLE} Uncle Mek in a teal armchair holding an open newspaper crossword with both hands, a pencil tucked behind his ear. Character id uncle-mek.`,
     negative: NEGATIVE,
     styleNotes: `Reconstructed from uncle-mek.jpg. ${sheet}`,
     promptSource: 'reconstructed',

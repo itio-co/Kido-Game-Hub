@@ -21,6 +21,19 @@
   import { SettingsAdmin } from '../settings';
   import '../../app.css';
   import { version } from '../../../package.json';
+  import { buildInfo } from '../../lib/buildInfo';
+  import {
+    GodFloat,
+    godFloatVisible,
+    hasGodPet,
+    loadFloatPrefs,
+    readActAs,
+    saveFloatPrefs,
+    validActAs,
+    writeActAs,
+    type FloatPrefs,
+    type InspectPage,
+  } from '../god-mode';
 
   (function initGodLocale() {
     const stored = appStorage.getItem(GOD_LOCALE_KEY);
@@ -346,6 +359,33 @@
     } catch (e) { flash(errText(e)); }
   }
 
+  // GOD Pets on the admin pages (wish 25XFXh289BTWgeQaqlNZA0Q2): same bubble, prefs and act-as state as the game.
+  let floatPrefs = $state<FloatPrefs>(loadFloatPrefs((key) => appStorage.getItem(key)));
+  const actStore = { getItem: sessionRead, setItem: sessionWrite, removeItem: sessionRemove };
+  let actingAs = $state<Role | null>(null);
+  const showFloat = $derived(authed === true && !snapshotId && godFloatVisible(hasGodPet(session?.actions), floatPrefs.on, stayOut()));
+  const adminInspectPage = $derived.by((): InspectPage => ({
+    page: { screen: 'admin', title: `Game of Dev · ${section}`, route },
+    room: null,
+    scene: null,
+    hotspots: null,
+    event: { section },
+    save: null,
+    versions: buildInfo(),
+  }));
+  function setFloat(next: FloatPrefs): void {
+    floatPrefs = next;
+    saveFloatPrefs((key, value) => appStorage.setItem(key, value), next);
+  }
+  function setActingAs(next: Role | null): void {
+    actingAs = validActAs(next, session?.role ?? null);
+    writeActAs(actStore, actingAs);
+  }
+  $effect(() => {
+    const real = session?.role ?? null;
+    actingAs = readActAs(actStore, real);
+  });
+
   onMount(() => {
     const onHash = () => { route = location.hash; drawer = false; };
     addEventListener('hashchange', onHash);
@@ -654,7 +694,27 @@
   </div>
 {/if}
 
+{#if showFloat}
+  <div class="god-float-host" data-testid="god-admin-float-host">
+    <GodFloat
+      page={adminInspectPage}
+      prefs={floatPrefs}
+      onPrefs={setFloat}
+      role={session?.role ?? null}
+      actions={session?.actions ?? []}
+      {actingAs}
+      onActAs={setActingAs}
+      captureTarget={() => document.body}
+      adminLink={false}
+    />
+  </div>
+{/if}
+
 <style>
+  /* Fixed, viewport-sized positioning stage for the GOD Pets bubble on admin pages. */
+  .god-float-host { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+  .god-float-host > :global(*) { pointer-events: auto; }
+
   /* Document scroll so mobile browsers can pull-to-refresh; do not use a fixed 100dvh scroller. */
   :global(html) {
     --god-tabs-clear: calc(48px + env(safe-area-inset-bottom, 0px) + 16px);
