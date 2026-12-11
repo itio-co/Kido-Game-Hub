@@ -1,4 +1,4 @@
-import { clampToBounds, placeBubble, rectsOverlap, type Rect } from '../src/modules/event-core/bubbleLayout.ts';
+import { clampToBounds, layoutBubbles, placeBubble, rectsOverlap, type Rect } from '../src/modules/event-core/bubbleLayout.ts';
 
 declare const process: { exitCode?: number };
 let failed = 0;
@@ -91,6 +91,64 @@ test('grid fallback finds a hole when side shifts cannot fit', () => {
   ok(!rectsOverlap(placed, mask), 'clears via a free cell');
   ok(placed.x + placed.w <= bounds.x + bounds.w + 0.5, 'inside right');
   ok(placed.y + placed.h <= bounds.y + bounds.h + 0.5, 'inside bottom');
+});
+
+test('two bubbles that already fit stay at their authored rects', () => {
+  const preferred = [
+    { x: 20, y: 20, w: 70, h: 40 },
+    { x: 20, y: 180, w: 80, h: 36 },
+  ];
+  const placed = layoutBubbles({
+    preferred,
+    bounds,
+    masks: [],
+    minW: 30,
+    heightAt: (_index, width) => 40 * (70 / width),
+  });
+  ok(!!placed, 'placed');
+  almost(placed![0].x, 20, 'first x');
+  almost(placed![0].y, 20, 'first y');
+  almost(placed![1].y, 180, 'second y');
+  ok(!rectsOverlap(placed![0], placed![1]), 'no overlap');
+});
+
+test('a tall English bubble is widened or moved so it does not cover the next one', () => {
+  const frame: Rect = { x: 0, y: 0, w: 220, h: 360 };
+  const tall = 40 + 9000 / 50;
+  const preferred = [
+    { x: 8, y: 30, w: 50, h: tall },
+    { x: 20, y: 200, w: 100, h: 50 },
+  ];
+  ok(rectsOverlap(preferred[0], preferred[1]), 'setup overlaps');
+  const placed = layoutBubbles({
+    preferred,
+    bounds: frame,
+    masks: [{ x: 70, y: 120, w: 70, h: 60 }],
+    minW: 48,
+    heightAt: (index, width) => (index === 0 ? 40 + 9000 / width : 36 + 900 / width),
+  });
+  ok(!!placed, 'placed');
+  ok(!rectsOverlap(placed![0], placed![1]), 'bubbles miss each other');
+  for (const box of placed!) {
+    ok(box.x >= -0.5 && box.y >= -0.5, 'inside origin');
+    ok(box.x + box.w <= frame.w + 0.5 && box.y + box.h <= frame.h + 0.5, 'inside far edge');
+    ok(!rectsOverlap(box, { x: 70, y: 120, w: 70, h: 60 }), 'misses the face');
+  }
+});
+
+test('layout returns null when two bubbles cannot fit even at full width', () => {
+  const tight: Rect = { x: 0, y: 0, w: 100, h: 300 };
+  const placed = layoutBubbles({
+    preferred: [
+      { x: 0, y: 0, w: 80, h: 250 },
+      { x: 0, y: 160, w: 80, h: 250 },
+    ],
+    bounds: tight,
+    masks: [],
+    minW: 70,
+    heightAt: () => 250,
+  });
+  ok(placed === null, 'does not clip or overlap to force a fit');
 });
 
 test('rectsOverlap is the same test the e2e uses (with slop)', () => {
