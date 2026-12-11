@@ -311,7 +311,7 @@
       <div class="wz-sent">
         <h2 class="wz-h2">{t('god.wish.sentTitle')}</h2>
         <p class="wz-done" data-testid="wish-sent" role="status">{t('god.wish.sentBody', { at: stampText(sent.createdAt) })}</p>
-        <p class="wz-meta"><code data-testid="wish-sent-id">{sent.id.slice(0, 8)}</code></p>
+        <p class="wz-meta"><code data-testid="wish-sent-id">{sent.number != null ? `#${sent.number}` : sent.id.slice(0, 8)}</code></p>
       </div>
     {:else}
       <ol class="wz-steps" data-testid="wish-steps" aria-label={t('god.wish.steps')}>

@@ -94,6 +94,22 @@ export function nextStatus(from: string, action: WishAction): WishStatus | null 
 }
 export const WISH_INDEX_SQL = 'CREATE INDEX IF NOT EXISTS god_wishes_created ON god_wishes (created_at)';
 
+// ---- nes-wish-running-number: stored running number per wish (migrations/028_wish_number.sql) ----
+/** Numbers existing wishes 1..N by created time (rowid = insertion order breaks ties). Only rows without a number. */
+export const WISH_NO_BACKFILL_SQL = `UPDATE god_wishes SET wish_no = (
+  SELECT count(*) FROM god_wishes w2
+  WHERE w2.created_at < god_wishes.created_at
+     OR (w2.created_at = god_wishes.created_at AND w2.rowid <= god_wishes.rowid)
+) WHERE wish_no IS NULL`;
+export const WISH_NO_INDEX_SQL = 'CREATE UNIQUE INDEX IF NOT EXISTS god_wishes_wish_no ON god_wishes (wish_no)';
+/** Highest number ever handed out, so deleting the newest wish never lets its number be reused. */
+export const WISH_SEQ_SQL = `CREATE TABLE IF NOT EXISTS god_wish_seq (
+  id      INTEGER PRIMARY KEY CHECK (id = 1),
+  last_no INTEGER NOT NULL
+)`;
+export const WISH_SEQ_SYNC_SQL = `INSERT INTO god_wish_seq (id, last_no) VALUES (1, (SELECT COALESCE(MAX(wish_no), 0) FROM god_wishes))
+  ON CONFLICT(id) DO UPDATE SET last_no = MAX(last_no, excluded.last_no)`;
+
 /** Structural D1 shape so this file typechecks without Workers types. */
 interface WishStatement {
   bind(...args: unknown[]): WishStatement;
@@ -118,6 +134,11 @@ export async function ensureWishTable(db: WishDb): Promise<void> {
   }
   await db.prepare(WISH_EVENTS_SQL).run();
   await db.prepare(WISH_IMAGES_SQL).run();
+  if (!have.has('wish_no')) await db.prepare('ALTER TABLE god_wishes ADD COLUMN wish_no INTEGER').run();
+  await db.prepare(WISH_NO_BACKFILL_SQL).run();
+  await db.prepare(WISH_NO_INDEX_SQL).run();
+  await db.prepare(WISH_SEQ_SQL).run();
+  await db.prepare(WISH_SEQ_SYNC_SQL).run();
   ensured = db;
 }
 
@@ -243,7 +264,19 @@ export function parseWish(input: unknown, userAgent: string, now: number): WishI
 }
 
 type Row = Record<string, unknown>;
-const LIST_COLUMNS = 'id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at, (SELECT count(*) FROM god_wish_images g WHERE g.wish_id = god_wishes.id) AS extra_images';
+const wishNo = (row: Row): number | null => (typeof row.wish_no === 'number' ? row.wish_no : null);
+
+const NO_RE = /^#?([1-9]\d{0,8})$/;
+/**
+ * A wish is addressed by its id, or by its running number as `#15` or `15` (numbers are short, ids are 16+ chars, so they never clash).
+ * Returns the SQL condition and its argument, or null when the reference is neither.
+ */
+export function wishRef(ref: string): { column: 'id' | 'wish_no'; value: string | number } | null {
+  if (ID_RE.test(ref)) return { column: 'id', value: ref };
+  const m = NO_RE.exec(ref);
+  return m ? { column: 'wish_no', value: Number(m[1]) } : null;
+}
+const LIST_COLUMNS = 'id, wish_no, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at, (SELECT count(*) FROM god_wish_images g WHERE g.wish_id = god_wishes.id) AS extra_images';
 
 /** Image list of a wish: index 0 is the primary screenshot (`shot_*`), the rest come from `god_wish_images`. Never the bytes. */
 function imagesView(row: Row, base: string): { count: number; images: { index: number; url: string }[] } {
@@ -262,6 +295,7 @@ export function wishView(row: Row, base: string): Row {
   const media = imagesView(row, base);
   return {
     id,
+    number: wishNo(row),
     createdAt: row.created_iso,
     createdMs: row.created_at,
     dayBangkok: row.day_bkk,
@@ -304,7 +338,7 @@ export function serviceWishView(row: Row, base: string): Row {
   const id = String(row.id);
   const media = imagesView(row, base);
   return {
-    id, createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, title: row.title || null, screen: row.screen || null,
+    id, number: wishNo(row), createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, title: row.title || null, screen: row.screen || null,
     appVersion: row.app_version || null,
     screenshotUrl: Number(row.shot_bytes ?? 0) > 0 ? `${base}/wishes/${id}/screenshot` : null,
     imageCount: media.count,
@@ -319,11 +353,13 @@ export const SERVICE_STATUSES: WishStatus[] = ['accepted', 'in_progress', 'relea
  * Move a wish. `actor` is recorded (role name, 'password', or 'service:<name>'), never a secret.
  * progress needs `storyId`; released needs `version` (X.Y.Z).
  */
-export async function setWishStatus(db: WishDb, id: string, action: WishAction, input: unknown, actor: string, now: number, base: string): Promise<WishResult> {
-  if (!ID_RE.test(id)) return bad(400, 'bad-id');
+export async function setWishStatus(db: WishDb, ref: string, action: WishAction, input: unknown, actor: string, now: number, base: string): Promise<WishResult> {
+  const key = wishRef(ref);
+  if (!key) return bad(400, 'bad-id');
   await ensureWishTable(db);
-  const row = await db.prepare('SELECT status FROM god_wishes WHERE id=?').bind(id).first<{ status: string | null }>();
+  const row = await db.prepare(`SELECT id, status FROM god_wishes WHERE ${key.column}=?`).bind(key.value).first<{ id: string; status: string | null }>();
   if (!row) return bad(404, 'not-found');
+  const id = row.id;
   const from = row.status ?? 'new';
   const to = nextStatus(from, action);
   if (!to) return bad(409, 'bad-transition', { from, action });
@@ -366,12 +402,14 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
   }
   const playerId = opts.who.via === 'token' ? opts.who.playerId : null;
   const playerRole = opts.who.role;
+  // Hand out the next running number first (one atomic statement), then store it on the new row.
+  const seq = await opts.db.prepare('UPDATE god_wish_seq SET last_no = last_no + 1 WHERE id=1 RETURNING last_no').first<{ last_no: number }>();
   await opts.db.prepare(
-    `INSERT INTO god_wishes (id, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent,
+    `INSERT INTO god_wishes (id, wish_no, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent,
        player_id, player_role, inspect_url, inspect_exp, state_json, shot_mime, shot_b64, shot_bytes, read_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
   ).bind(
-    input.id, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.route, input.screen, input.title,
+    input.id, seq?.last_no ?? null, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.route, input.screen, input.title,
     input.appVersion, input.modulesJson, input.userAgent, playerId, playerRole, link?.url ?? null, link?.expiresAt ?? null, input.stateJson,
     input.shots[0]?.mime ?? null, input.shots[0]?.b64 ?? null, input.shots[0]?.bytes ?? 0,
   ).run();
@@ -472,10 +510,11 @@ export async function listWishes(db: WishDb, query: URLSearchParams, base: strin
   return { status: 200, body: { ok: true, since: since ? new Date(since).toISOString() : null, unread, statuses, unlinked, count: results.length, total: total?.n ?? results.length, page, pageSize: limit, wishes: results.map((r) => shape(r, base)) } };
 }
 
-export async function readWish(db: WishDb, id: string, base: string, service = false): Promise<WishResult> {
-  if (!ID_RE.test(id)) return bad(400, 'bad-id');
+export async function readWish(db: WishDb, ref: string, base: string, service = false): Promise<WishResult> {
+  const key = wishRef(ref);
+  if (!key) return bad(400, 'bad-id');
   await ensureWishTable(db);
-  const row = await db.prepare(`SELECT ${LIST_COLUMNS}, state_json FROM god_wishes WHERE id=?`).bind(id).first<Row>();
+  const row = await db.prepare(`SELECT ${LIST_COLUMNS}, state_json FROM god_wishes WHERE ${key.column}=?`).bind(key.value).first<Row>();
   if (!row) return bad(404, 'not-found');
   if (service) {
     if (!(SERVICE_STATUSES as unknown[]).includes(row.status)) return bad(404, 'not-found');
@@ -487,17 +526,18 @@ export async function readWish(db: WishDb, id: string, base: string, service = f
 }
 
 /** Image `index` of a wish (0 = the primary screenshot). Null when the wish, the image or (for a service) the status does not allow it. */
-export async function readWishShot(db: WishDb, id: string, service = false, index = 0): Promise<{ mime: string; bytes: Uint8Array } | null> {
-  if (!ID_RE.test(id)) return null;
+export async function readWishShot(db: WishDb, ref: string, service = false, index = 0): Promise<{ mime: string; bytes: Uint8Array } | null> {
+  const key = wishRef(ref);
+  if (!key) return null;
   if (!Number.isInteger(index) || index < 0 || index >= WISH_MAX_IMAGES) return null;
   await ensureWishTable(db);
-  const row = await db.prepare('SELECT shot_mime, shot_b64, status FROM god_wishes WHERE id=?').bind(id).first<{ shot_mime: string | null; shot_b64: string | null; status: string | null }>();
+  const row = await db.prepare(`SELECT id, shot_mime, shot_b64, status FROM god_wishes WHERE ${key.column}=?`).bind(key.value).first<{ id: string; shot_mime: string | null; shot_b64: string | null; status: string | null }>();
   if (!row) return null;
   if (service && !(SERVICE_STATUSES as unknown[]).includes(row.status)) return null;
   let mime: string | null = row.shot_mime;
   let b64: string | null = row.shot_b64;
   if (index > 0) {
-    const extra = await db.prepare('SELECT mime, b64 FROM god_wish_images WHERE wish_id=? AND idx=?').bind(id, index).first<{ mime: string; b64: string }>();
+    const extra = await db.prepare('SELECT mime, b64 FROM god_wish_images WHERE wish_id=? AND idx=?').bind(row.id, index).first<{ mime: string; b64: string }>();
     mime = extra?.mime ?? null;
     b64 = extra?.b64 ?? null;
   }
