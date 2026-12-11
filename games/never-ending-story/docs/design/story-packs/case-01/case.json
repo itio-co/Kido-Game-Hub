@@ -960,10 +960,12 @@
           "y": 40.5,
           "when": "always",
           "action": {
-            "type": "go",
-            "screen": "kitchen-close"
+            "type": "evidence",
+            "evidence": "E06",
+            "who": "ผ้าเปียก",
+            "text": "ผ้าที่ใช้เช็ดโต๊ะยังเปียก — มีคนเช็ดน้ำหกไปไม่นาน"
           },
-          "doneEvidence": null
+          "doneEvidence": "E06"
         },
         {
           "id": "a4c0e001-0000-4000-8000-000000000033",
@@ -973,51 +975,6 @@
           "titleEn": "Refilled vase",
           "x": 57,
           "y": 50,
-          "when": "always",
-          "action": {
-            "type": "go",
-            "screen": "kitchen-close"
-          },
-          "doneEvidence": null
-        }
-      ]
-    },
-    {
-      "id": "a4c0e001-0000-4000-8000-000000000037",
-      "kind": "scene",
-      "title": "ครัวมุมใกล้",
-      "slug": "flow/scene/kitchen-close",
-      "titleEn": "Kitchen close-up",
-      "screen": "kitchen-close",
-      "image": "kitchen-close.jpg",
-      "map": true,
-      "hud": "ร่องรอยน้ำหก",
-      "spots": [
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000035",
-          "kind": "hotspot",
-          "title": "ผ้าเปียก",
-          "slug": "flow/kitchen-close/cloth",
-          "titleEn": "Wet cloth",
-          "x": 71.4,
-          "y": 40,
-          "when": "always",
-          "action": {
-            "type": "evidence",
-            "evidence": "E06",
-            "who": "ผ้าเปียก",
-            "text": "ผ้าที่ใช้เช็ดโต๊ะยังเปียก — มีคนเช็ดน้ำหกไปไม่นาน"
-          },
-          "doneEvidence": "E06"
-        },
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000036",
-          "kind": "hotspot",
-          "title": "แจกันเติมน้ำใหม่",
-          "slug": "flow/kitchen-close/vase",
-          "titleEn": "Refilled vase",
-          "x": 31.3,
-          "y": 59.5,
           "when": "always",
           "action": {
             "type": "evidence",

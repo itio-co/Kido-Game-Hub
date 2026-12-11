@@ -37,8 +37,8 @@ assert.match(table[0].action?.front ?? '', /โต๊ะยังเปียก
 assert.ok(!(table[0].action?.back), 'note has no back side');
 
 const kitchen = grants('E06');
-assert.ok(kitchen.length >= 2 && kitchen.every((spot) => spot.scene === 'flow/scene/kitchen-close'));
-assert.ok(kitchen.every((spot) => spot.when === 'now'), 'E06 close-up spots are present-day only');
+assert.ok(kitchen.length >= 2 && kitchen.every((spot) => spot.scene === 'flow/scene/kitchen'));
+assert.ok(kitchen.every((spot) => spot.when === 'now'), 'E06 kitchen spots are present-day only');
 
 const kitchenWide = flow.scenes.find((scene) => scene.screen === 'kitchen');
 assert.ok(kitchenWide.images.now === 'kitchen-wide.jpg');

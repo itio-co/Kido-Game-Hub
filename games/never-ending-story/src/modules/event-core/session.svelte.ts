@@ -98,6 +98,15 @@ const EVENT_CASE_SCREENS = new Set<ScreenId>([
   'grandma', 'uncle', 'star-box', 'crossword', 'jigsaw', 'slide', 'notebook', 'case-board', 'album',
 ]);
 
+/**
+ * The Kitchen close-up (`kitchen-close`) was removed: its E06 spots moved onto the wide Kitchen.
+ * Saves parked there (screen or back history) resume in `kitchen` instead of a blank page.
+ */
+const REMOVED_SCREENS: Partial<Record<ScreenId, ScreenId>> = { 'kitchen-close': 'kitchen' };
+function remapRemovedScreen(id: ScreenId): ScreenId {
+  return REMOVED_SCREENS[id] ?? id;
+}
+
 const PUZZLE_SCREEN: Record<PuzzleKey, ScreenId> = {
   cross: 'crossword',
   jig: 'jigsaw',
@@ -303,7 +312,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     cleared = saved?.cleared === true || report.caseDone;
     ready = true;
     if (saved?.nav?.screen) {
-      const navScreen = saved.nav.screen as ScreenId;
+      const navScreen = remapRemovedScreen(saved.nav.screen as ScreenId);
       const navSchema = typeof saved.nav.schema === 'number' ? saved.nav.schema : 0;
       slot = saved.nav.slot ?? 'now';
       page = saved.nav.page ?? 0;
@@ -322,7 +331,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         talkSlug = null;
       } else {
         screen = navScreen;
-        history = (saved.nav.history as ScreenId[]) ?? [];
+        history = ((saved.nav.history as ScreenId[]) ?? []).map(remapRemovedScreen);
         practice = saved.nav.practice === true;
         if (saved.nav.context === 'hub' || saved.nav.context === 'event' || saved.nav.context === 'practice') {
           context = saved.nav.context;

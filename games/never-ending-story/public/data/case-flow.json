@@ -1057,55 +1057,6 @@
           "y": 40.5,
           "when": "now",
           "action": {
-            "type": "go",
-            "screen": "kitchen-close"
-          },
-          "doneEvidence": null
-        },
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000033",
-          "kind": "hotspot",
-          "title": "แจกันเติมน้ำใหม่",
-          "slug": "flow/kitchen/vase",
-          "titleEn": "Refilled vase",
-          "x": 57,
-          "y": 50,
-          "when": "now",
-          "action": {
-            "type": "go",
-            "screen": "kitchen-close"
-          },
-          "doneEvidence": null
-        }
-      ],
-      "images": {
-        "now": "kitchen-wide.jpg",
-        "afternoon": "kitchen-wide-past.jpg",
-        "yesterday": "kitchen-wide-past.jpg"
-      },
-      "hudEn": "Optional"
-    },
-    {
-      "id": "a4c0e001-0000-4000-8000-000000000037",
-      "kind": "scene",
-      "title": "ครัวมุมใกล้",
-      "slug": "flow/scene/kitchen-close",
-      "titleEn": "Kitchen close-up",
-      "screen": "kitchen-close",
-      "image": "kitchen-close.jpg",
-      "map": true,
-      "hud": "ร่องรอยน้ำหก",
-      "spots": [
-        {
-          "id": "a4c0e001-0000-4000-8000-000000000035",
-          "kind": "hotspot",
-          "title": "ผ้าเปียก",
-          "slug": "flow/kitchen-close/cloth",
-          "titleEn": "Wet cloth",
-          "x": 71.4,
-          "y": 40,
-          "when": "now",
-          "action": {
             "type": "evidence",
             "evidence": "E06",
             "who": "ผ้าเปียก",
@@ -1116,13 +1067,13 @@
           "doneEvidence": "E06"
         },
         {
-          "id": "a4c0e001-0000-4000-8000-000000000036",
+          "id": "a4c0e001-0000-4000-8000-000000000033",
           "kind": "hotspot",
           "title": "แจกันเติมน้ำใหม่",
-          "slug": "flow/kitchen-close/vase",
+          "slug": "flow/kitchen/vase",
           "titleEn": "Refilled vase",
-          "x": 31.3,
-          "y": 59.5,
+          "x": 57,
+          "y": 50,
           "when": "now",
           "action": {
             "type": "evidence",
@@ -1135,7 +1086,12 @@
           "doneEvidence": "E06"
         }
       ],
-      "hudEn": "A trail of spilled water"
+      "images": {
+        "now": "kitchen-wide.jpg",
+        "afternoon": "kitchen-wide-past.jpg",
+        "yesterday": "kitchen-wide-past.jpg"
+      },
+      "hudEn": "Optional"
     },
     {
       "id": "a4c0e001-0000-4000-8000-00000000003b",
