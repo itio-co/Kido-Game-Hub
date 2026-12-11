@@ -141,6 +141,7 @@ async function run(name, width, height, mobile) {
 
   await solveByWheels();
   await page.locator('[data-testid="ls-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="ls-reveal"]').waitFor({ timeout: 5000 }); // after the win flash
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'หัวใจ');
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 2, '1 hint -> 2 stars');
   assert.match(await page.locator('[data-testid="ls-sticker"]').innerText(), /สติกเกอร์เงาหัวใจ/);
@@ -160,6 +161,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="ls-stage"][data-phase="play"][data-puzzle="d7"]').waitFor({ timeout: 5000 });
   await solveByWheels();
   await page.locator('[data-testid="ls-stage"][data-phase="reveal"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-testid="ls-reveal"]').waitFor({ timeout: 5000 }); // after the win flash
   assert.equal(await page.locator('[data-testid="ls-stars"] .on').count(), 3, 'no hints -> 3 stars');
   assert.equal(await page.locator('[data-testid="ls-name"]').textContent(), 'เลข 7');
   await shot('next-seven');
