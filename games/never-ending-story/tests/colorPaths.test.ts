@@ -4,6 +4,8 @@ import {
   GAME_ID, SHAPES, adjacent, coveredCells, dragTo, endAt, filled, hintFor, joinedColor, joinedCount, levelErrors, lineCells, ownerOf, pathsResult, press, solve, solved, starsFor, stepInto, themeErrors,
   type Level, type Paths, type PathsTheme,
 } from '../src/modules/color-paths/paths.ts';
+import { countSolutions } from '../src/modules/color-paths/solver.ts';
+import { COUNT_BUDGET, COUNT_LIMIT, LADDER, blockOf, difficultyOf } from '../src/modules/color-paths/ladder.ts';
 import { withFirstClear } from '../src/modules/gamification/firstClear.ts';
 import { peekFirstClearPage, recordClear, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
@@ -42,34 +44,81 @@ const noOverlap = (paths: Paths): boolean => {
   return true;
 };
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.2, GOD menu label in th + en', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.2.0, GOD menu label in th + en', () => {
   ok(mod.id === 'color-paths' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0011', 'tags');
-  ok(mod.version === '0.1.2', 'version');
+  ok(mod.version === '0.2.0', 'version');
   ok(!!godTh['god.lab.game.color-paths'] && !!godEn['god.lab.game.color-paths'], 'lab menu label');
 });
 
-test('levels: six, valid, grids and colour counts follow GDP §4 (easy 4 colours small, normal up to 6, hard larger)', () => {
-  ok(IDS.length === 6 && lab.levels.join() === IDS.join(), 'six lab levels in order');
+const cellsOf = (id: string) => LEVELS[id].w * LEVELS[id].h;
+const shapeOf = (id: string) => `${LEVELS[id].w}x${LEVELS[id].h}/${LEVELS[id].pairs.length}`;
+
+test('levels: 100 in play order, valid, following the ladder (grid grows 4x4 -> 9x9, at most 6 colours, cover-every-cell from level 9)', () => {
+  ok(IDS.length === 100 && IDS.every((id, i) => id === `l${i + 1}`), 'l1..l100');
+  ok(lab.levels.join() === IDS.join(), 'lab plays all 100 in order');
+  ok(LADDER.reduce((n, b) => n + b.count, 0) === 100, 'ladder has 100 slots');
   for (const id of IDS) ok(!levelErrors(id, LEVELS[id]).length, levelErrors(id, LEVELS[id]).join('; '));
-  const shape = (id: string) => `${LEVELS[id].w}x${LEVELS[id].h}/${LEVELS[id].pairs.length}`;
-  ok(shape('l1') === '5x5/4' && shape('l2') === '5x5/4', 'easy 5x5 with 4 colours');
-  ok(shape('l3') === '6x6/5' && shape('l4') === '6x6/6', 'normal 6x6 with 5 then 6 colours');
-  ok(shape('l5') === '7x7/6' && shape('l6') === '8x8/6', 'hard larger grids, 6 colours');
-  ok(IDS.every((id) => LEVELS[id].pairs.length <= 6), 'at most 6 colours (GDP §4)');
-  ok(IDS.filter((id) => LEVELS[id].fill).join() === 'l5,l6', 'cover-every-cell bonus only on the hard levels');
+  for (const b of LADDER) {
+    const n = IDS.filter((id) => blockOf(LEVELS[id]) === b).length;
+    ok(n === b.count, `${b.w}x${b.h}/${b.pairs}: ${n} levels, want ${b.count}`);
+  }
+  ok(IDS.every((id, i) => i === 0 || cellsOf(id) >= cellsOf(IDS[i - 1])), 'the grid never shrinks');
+  ok(IDS.every((id) => LEVELS[id].w <= LEVELS[id].h), 'portrait-friendly boards (w <= h)');
+  ok(shapeOf('l1') === '4x4/3' && shapeOf('l100') === '9x9/5', 'starts 4x4 with 3 colours, ends 9x9 with 5');
+  ok(IDS.every((id) => LEVELS[id].pairs.length >= 3 && LEVELS[id].pairs.length <= 6), '3..6 colours (GDP §4)');
+  ok(IDS.every((id, i) => LEVELS[id].fill === (i >= 8)), 'cover-every-cell 3rd star from level 9 on');
   ok(IDS.every((id) => LEVELS[id].pairs.every((p) => !adjacent(LEVELS[id], p.a, p.b))), 'no pair starts next to its twin');
+  const key = (id: string) => `${shapeOf(id)}:${LEVELS[id].pairs.map((p) => `${Math.min(p.a, p.b)}-${Math.max(p.a, p.b)}`).sort().join()}`;
+  ok(new Set(IDS.map(key)).size === 100, 'no level twice');
 });
 
-test('solvability: the solver finds a solution for every level, with and without covering every cell', () => {
+// The 3-star proof. Stars are 3 with no hint and, on `fill` levels, every cell covered (ruleSets.ts defaults). The level
+// solver below works from the pairs alone (not the stored solution), finds full-cover answers, and the answer it finds is
+// replayed with the real drag rules to show the game itself scores it 3 stars.
+const counts = new Map<string, ReturnType<typeof countSolutions>>();
+const countOf = (id: string) => {
+  if (!counts.has(id)) counts.set(id, countSolutions(LEVELS[id], { limit: COUNT_LIMIT(!!blockOf(LEVELS[id])?.unique), budget: COUNT_BUDGET }));
+  return counts.get(id)!;
+};
+
+test('3 stars: for all 100 levels an independent solver finds a full-cover answer, and playing it with the drag rules scores 3 stars', () => {
+  let proven = 0;
+  for (const id of IDS) {
+    const l = LEVELS[id], r = countOf(id);
+    ok(!r.exhausted || r.solutions > 0, `${id}: solver finished`);
+    ok(r.solutions >= 1 && !!r.first, `${id}: a full-cover solution exists`);
+    let paths: Paths = {};
+    for (const p of l.pairs) paths = drawRoute(l, paths, p.id, r.first![p.id]);
+    ok(solved(l, paths) && filled(l, paths) && noOverlap(paths), `${id}: the solver's answer clears and covers every cell`);
+    ok(starsFor(l, paths, 0) === 3, `${id}: 3 stars`);
+    ok(pathsResult('lab', lab, { level: id, def: l, paths, hints: 0, moves: l.pairs.length, ms: 1 }).stars === 3, `${id}: result says 3 stars`);
+    proven++;
+  }
+  ok(proven === 100, `${proven}/100`);
+  console.log(`  3-star proof: ${proven}/100 levels`);
+});
+
+test('fairness: one exact full-cover answer on the 6x6, 6x7 and 7x7 six-colour levels; every level solvable without covering every cell', () => {
+  let unique = 0;
   for (const id of IDS) {
     const l = LEVELS[id];
-    const any = solve(l);
-    ok(!!any && solved(l, any) && noOverlap(any), `${id}: a solution exists`);
-    const full = solve(l, { fill: true });
-    ok(!!full && solved(l, full) && filled(l, full) && noOverlap(full), `${id}: a cover-every-cell solution exists`);
+    if (blockOf(l)?.unique) { ok(countOf(id).solutions === 1 && !countOf(id).exhausted, `${id}: unique (${countOf(id).solutions})`); unique++; }
+    // a full cover is a clear too, so every level can also be cleared for 1–2 stars
+    ok(countOf(id).solutions >= 1, `${id}: clearable`);
     for (const p of l.pairs) ok(joinedColor(l, { [p.id]: l.solution[p.id] }, p.id), `${id}.${p.id}: stored solution joins the pair`);
   }
+  ok(unique === LADDER.filter((b) => b.unique).reduce((n, b) => n + b.count, 0), `unique levels ${unique}`);
+});
+
+test('difficulty: the curve climbs (each level >= 95% of the hardest before it; every ten-level band harder than the last)', () => {
+  const d = IDS.map((id) => difficultyOf(LEVELS[id], countOf(id)));
+  let top = 0;
+  d.forEach((x, i) => { ok(x >= top * 0.95, `l${i + 1}: ${x} dips below ${top}`); top = Math.max(top, x); });
+  const bands = Array.from({ length: 10 }, (_, b) => d.slice(b * 10, b * 10 + 10).reduce((a, x) => a + x, 0) / 10);
+  ok(bands.every((x, i) => i === 0 || x > bands[i - 1]), `bands ${bands.map((x) => x.toFixed(0)).join(' ')}`);
+  ok(d[99] > d[0] * 10, 'the last level is far harder than the first');
+  console.log(`  difficulty bands: ${bands.map((x) => x.toFixed(0)).join(' ')}`);
 });
 
 test('solvability: replaying each stored solution with the drag rules clears the level and covers every cell', () => {
@@ -84,7 +133,7 @@ test('solvability: replaying each stored solution with the drag rules clears the
 
 test('rules: press on a pair end starts that colour; elsewhere nothing; a tap on an end clears the colour', () => {
   const a = L1.pairs[0];
-  const empty = [...Array(25).keys()].find((c) => !endAt(L1, c))!;
+  const empty = [...Array(L1.w * L1.h).keys()].find((c) => !endAt(L1, c))!;
   ok(press(L1, {}, empty).active === null, 'a free cell starts nothing');
   const t = press(L1, {}, a.a);
   ok(t.active === a.id && t.paths[a.id].join() === String(a.a), 'end starts the colour');
@@ -130,7 +179,7 @@ test('rules: pushing into another colour\'s path cuts it back; another colour\'s
   const route2 = L1.solution[p2.id];
   let cutDone = false;
   for (let i = 1; i < route2.length - 1 && !cutDone; i++) {
-    const n = [...Array(25).keys()].find((c) => adjacent(L1, c, route2[i]) && !endAt(L1, c) && !route2.includes(c));
+    const n = [...Array(L1.w * L1.h).keys()].find((c) => adjacent(L1, c, route2[i]) && !endAt(L1, c) && !route2.includes(c));
     if (n === undefined) continue;
     const s2 = stepInto(L1, { [p2.id]: route2, [p1.id]: [n] }, p1.id, route2[i]);
     ok(s2.kind === 'cut' && s2.cut === p2.id, 'push into a path is a cut');
@@ -141,20 +190,20 @@ test('rules: pushing into another colour\'s path cuts it back; another colour\'s
   ok(cutDone, 'found a cell to cut at');
   // another colour's end blocks
   const e = endAt(L1, p2.a)!;
-  const nb = [...Array(25).keys()].find((c) => !endAt(L1, c) && adjacent(L1, c, p2.a))!;
+  const nb = [...Array(L1.w * L1.h).keys()].find((c) => !endAt(L1, c) && adjacent(L1, c, p2.a))!;
   const w = stepInto(L1, { [p1.id]: [nb] }, p1.id, p2.a);
   ok(w.kind === 'blocked' && e.id === p2.id && w.paths[p1.id].join() === String(nb), 'foreign end blocks');
   // a joined path accepts no further cells, but backing off works
   const joinedPaths = drawRoute(L1, {}, p1.id, L1.solution[p1.id]);
   const last = L1.solution[p1.id][L1.solution[p1.id].length - 1];
-  const beyond = [...Array(25).keys()].find((c) => adjacent(L1, last, c) && !L1.solution[p1.id].includes(c) && !endAt(L1, c));
+  const beyond = [...Array(L1.w * L1.h).keys()].find((c) => adjacent(L1, last, c) && !L1.solution[p1.id].includes(c) && !endAt(L1, c));
   if (beyond !== undefined) ok(stepInto(L1, joinedPaths, p1.id, beyond).kind === 'blocked', 'joined path is locked');
   const prev = L1.solution[p1.id][L1.solution[p1.id].length - 2];
   ok(stepInto(L1, joinedPaths, p1.id, prev).kind === 'back', 'backing off a joined path works');
 });
 
 test('rules: lineCells walks the longer axis first and every step is a neighbour; a fast drag does not skip cells', () => {
-  const l = LEVELS.l3;
+  const l = IDS.map((id) => LEVELS[id]).find((x) => x.w === 6 && x.h === 6)!;
   for (const [from, to] of [[0, 35], [35, 0], [6, 11], [30, 5], [7, 7]] as const) {
     const cells = lineCells(l, from, to);
     let prev: number = from;
@@ -185,7 +234,7 @@ test('invariant: random drags never leave two colours on one cell, and joined co
 });
 
 test('stars: shared hint rule (0 -> 3, 1 -> 2, 2+ -> 1); a fill level needs every cell for the 3rd star', () => {
-  const easy = LEVELS.l1, hard = LEVELS.l5;
+  const easy = LEVELS.l1, hard = LEVELS.l9;
   const e: Paths = {};
   ok(starsFor(easy, e, 0) === 3 && starsFor(easy, e, 1) === 2 && starsFor(easy, e, 2) === 1 && starsFor(easy, e, 9) === 1, 'easy: by hints only, no fill needed');
   ok(starsFor(hard, {}, 0) === 2 && starsFor(hard, {}, 1) === 2 && starsFor(hard, {}, 3) === 1, 'hard, not filled: at most 2');
@@ -231,7 +280,7 @@ test('result: stars, joined, filled, reveal only on a win; moves and hints carri
   let paths: Paths = {};
   for (const p of l.pairs) paths = drawRoute(l, paths, p.id, l.solution[p.id]);
   const r = pathsResult('lab', lab, { level: 'l1', def: l, paths, hints: 1, moves: 4, ms: 1234.4 });
-  ok(r.won && r.stars === 2 && r.joined === 4 && r.total === 4 && r.filled && r.hints === 1 && r.moves === 4 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
+  ok(r.won && r.stars === 2 && r.joined === l.pairs.length && r.total === l.pairs.length && r.filled && r.hints === 1 && r.moves === 4 && r.ms === 1234 && r.reveal === null, JSON.stringify(r));
   const lost = pathsResult('lab', { ...lab, reveal: { kind: 'number', value: 7 } }, { level: 'l1', def: l, paths: {}, hints: 0, moves: 0, ms: 0 });
   ok(!lost.won && lost.reveal === null && lost.joined === 0, 'no reveal without a win');
   const won = pathsResult('lab', { ...lab, reveal: { kind: 'number', value: 7 } }, { level: 'l1', def: l, paths, hints: 0, moves: 4, ms: 5 });
