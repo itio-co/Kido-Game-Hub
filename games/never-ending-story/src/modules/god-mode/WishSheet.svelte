@@ -7,27 +7,38 @@
   import { sendWish, wishPayload, wishProblem, WISH_MAX_IMAGES, WISH_MAX_TEXT, type WishFailure, type WishSent } from './wish';
   import {
     addPin,
-    allScreenshots,
+    addStroke,
     appendShot,
     canAddShot,
+    clearMarks,
     composeWishText,
     confirmPin,
     containedBox,
     currentShot,
+    draftHasContent,
+    emptyDraft,
+    hasMarks,
     pinFromPoint,
     pinNumber,
+    pinOffset,
     removePin,
     removeShot,
     selectPin,
     selectShot,
     setDraftText,
     setPinComment,
+    settlePin,
+    strokesOf,
     swipeShot,
     wishMedia,
     WISH_SWIPE_SLOP_PX,
     type WishDraft,
     type WishPin,
+    type WishShot,
+    type WishStroke,
   } from './wishDraft';
+  import { clearWishDraft, saveWishDraft } from './wishDraftStore';
+  import { flattenInk } from './wishInk';
   import { stampText } from './wish';
   import { fileToShot, isImageFile } from './pickImage';
   import { canGoBack, canGoNext, frameWithin, goToStep, nextStep, prevStep, reviewPins, stepOf, stepPips } from './wishWizard';
@@ -59,6 +70,11 @@
   let focusedPin = $state('');
   let ptr = $state<{ x: number; y: number; id: number } | null>(null);
   let dragged = $state(false);
+  /** Tag tool: drop numbered pins or draw with the pen. */
+  let tool = $state<'pin' | 'pen'>('pin');
+  /** The pen stroke being drawn right now (0..1 points), shown live and added to the photo on release. */
+  let live = $state<[number, number][] | null>(null);
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const shot = $derived(currentShot(draft));
   const body = $derived(composeWishText(draft.text, draft.shots));
@@ -68,6 +84,12 @@
   const step = $derived(stepOf(draft));
   const pips = $derived(stepPips(draft));
   const notes = $derived(reviewPins(draft));
+  const marked = $derived(hasMarks(draft));
+  const hasDraft = $derived(draftHasContent(draft));
+
+  function strokePoints(stroke: { points: [number, number][] }): string {
+    return stroke.points.map(([x, y]) => `${x},${y}`).join(' ');
+  }
 
   function syncFrame(): void {
     const el = scrimEl;
@@ -100,8 +122,32 @@
       vv?.removeEventListener('resize', syncFrame);
       vv?.removeEventListener('scroll', syncFrame);
       window.removeEventListener(VISIBLE_FRAME_EVENT, syncFrame);
+      flushDraft();
     };
   });
+
+  /** Keep the draft on this device while it is being written (a short pause after the last edit). */
+  function flushDraft(): void {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    if (!sent) saveWishDraft(draft);
+  }
+
+  $effect(() => {
+    void draft;
+    if (sent) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushDraft, 400);
+  });
+
+  function discardDraft(): void {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    clearWishDraft();
+    tool = 'pin';
+    live = null;
+    onDraft(emptyDraft());
+  }
 
   $effect(() => {
     const id = draft.selectedPinId;
@@ -117,10 +163,28 @@
     ptr = { x: event.clientX, y: event.clientY, id: event.pointerId };
     dragged = false;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    if (tool === 'pen' && imgEl && shot) {
+      const at = pinFromPoint(imageBox(), event.clientX, event.clientY);
+      live = at ? [[at.x, at.y]] : null;
+    }
+  }
+
+  function imageBox() {
+    const frame = imgEl!.getBoundingClientRect();
+    return containedBox(frame, { width: imgEl!.naturalWidth, height: imgEl!.naturalHeight });
   }
 
   function onPtrMove(event: PointerEvent): void {
     if (!ptr || event.pointerId !== ptr.id) return;
+    if (live && imgEl) {
+      const box = imageBox();
+      if (box.width > 0 && box.height > 0) {
+        const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+        const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+        live = [...live, [x, y]];
+      }
+      return;
+    }
     if (Math.hypot(event.clientX - ptr.x, event.clientY - ptr.y) >= WISH_SWIPE_SLOP_PX) dragged = true;
   }
 
@@ -128,6 +192,12 @@
     if (!ptr || event.pointerId !== ptr.id) return;
     const start = ptr;
     ptr = null;
+    if (tool === 'pen') {
+      const points = live;
+      live = null;
+      if (points && points.length > 0) onDraft(addStroke(draft, points));
+      return;
+    }
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) >= WISH_SWIPE_SLOP_PX && Math.abs(dx) > Math.abs(dy)) {
@@ -177,18 +247,47 @@
     }
   }
 
+  /** The pen colour as a resolved CSS colour (theme token), for drawing it into the sent image. */
+  function inkColor(): string {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--cyan, var(--accent))';
+    scrimEl?.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color || 'red';
+  }
+
   async function send(): Promise<void> {
     if (sending || problem) return;
     sending = true;
     failure = null;
-    const payload = wishPayload(page, body, allScreenshots(draft));
+    const color = inkColor();
+    const images = await Promise.all(draft.shots.map((s) => flattenInk(s.src, strokesOf(s), color)));
+    const payload = wishPayload(page, body, images);
     payload.state = { ...payload.state, wishMedia: wishMedia(draft) };
     const result = await sendWish(payload, fetch, playerAuthHeaders());
     sending = false;
-    if (result.ok) sent = result.wish;
-    else failure = result.failure;
+    if (result.ok) {
+      sent = result.wish;
+      clearTimeout(saveTimer);
+      clearWishDraft();
+    } else failure = result.failure;
   }
 </script>
+
+{#snippet photoCard(s: WishShot, i: number, testid?: string)}
+  <div class="wz-mini">
+    <img src={s.src} alt={t('god.wish.shotCount', { current: i + 1, total: draft.shots.length })} data-testid={testid} />
+    {#if strokesOf(s).length > 0}
+      <svg class="wz-ink" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+        {#each strokesOf(s) as stroke (stroke.id)}<polyline points={strokePoints(stroke)}></polyline>{/each}
+      </svg>
+    {/if}
+    {#each s.pins as pin, j (pin.id)}
+      <span class="wz-mini-pin" style="left:{pin.x * 100}%;top:{pin.y * 100}%">{pinOffset(draft, i) + j + 1}</span>
+    {/each}
+  </div>
+{/snippet}
 
 <div class="wz-scrim" data-wish-skip role="presentation" bind:this={scrimEl}>
   <div
@@ -212,9 +311,7 @@
       <div class="wz-sent">
         <h2 class="wz-h2">{t('god.wish.sentTitle')}</h2>
         <p class="wz-done" data-testid="wish-sent" role="status">{t('god.wish.sentBody', { at: stampText(sent.createdAt) })}</p>
-        <p class="wz-meta"><code data-testid="wish-sent-id">{sent.id.slice(0, 8)}</code>
-          {#if sent.inspectUrl}<a href={sent.inspectUrl} data-testid="wish-sent-link">{t('god.wish.inspectLink')}</a>{/if}
-        </p>
+        <p class="wz-meta"><code data-testid="wish-sent-id">{sent.id.slice(0, 8)}</code></p>
       </div>
     {:else}
       <ol class="wz-steps" data-testid="wish-steps" aria-label={t('god.wish.steps')}>
@@ -271,11 +368,17 @@
             <ul class="wz-photos" data-testid="wish-photos">
               {#each draft.shots as s, i (s.id)}
                 <li class="wz-photo">
-                  <img src={s.src} alt={t('god.wish.shotCount', { current: i + 1, total: draft.shots.length })} data-testid="wish-photo" />
+                  {@render photoCard(s, i, 'wish-photo')}
                   <button type="button" class="wz-photo-x" data-testid="wish-photo-remove" disabled={sending} aria-label={t('god.wish.removePhoto')} onclick={() => onDraft(removeShot(draft, i))}>×</button>
                 </li>
               {/each}
             </ul>
+          {/if}
+          {#if hasDraft}
+            <p class="wz-draft" data-testid="wish-draft-note">
+              <span>{t('god.wish.draftSaved')}</span>
+              <button type="button" class="wz-link" data-testid="wish-draft-discard" disabled={sending} onclick={discardDraft}>{t('god.wish.draftDiscard')}</button>
+            </p>
           {/if}
         </div>
       {:else if step === 'tag' && shot}
@@ -289,10 +392,14 @@
             onpointerdown={onPtrDown}
             onpointermove={onPtrMove}
             onpointerup={onPtrUp}
-            onpointercancel={() => (ptr = null)}
+            onpointercancel={() => { ptr = null; live = null; }}
           >
             <div class="wz-stage">
-              <img bind:this={imgEl} src={shot.src} alt={t('god.wish.shotAlt')} data-testid="wish-thumb" />
+              <img bind:this={imgEl} src={shot.src} alt={t('god.wish.shotAlt')} data-testid="wish-thumb" draggable="false" />
+              <svg class="wz-ink" data-testid="wish-ink" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                {#each strokesOf(shot) as stroke (stroke.id)}<polyline data-testid="wish-stroke" points={strokePoints(stroke)}></polyline>{/each}
+                {#if live}<polyline points={strokePoints({ points: live })}></polyline>{/if}
+              </svg>
               {#each shot.pins as pin, i (pin.id)}
                 <button
                   type="button"
@@ -301,9 +408,9 @@
                   data-pin
                   data-testid="wish-pin"
                   style="left:{pin.x * 100}%;top:{pin.y * 100}%"
-                  aria-label={`${i + 1}. ${pin.comment || t('god.wish.pinComment')}`}
+                  aria-label={`${pinOffset(draft, draft.index) + i + 1}. ${pin.comment || t('god.wish.pinComment')}`}
                   onclick={(event) => { event.stopPropagation(); onDraft(selectPin(draft, pin.id)); }}
-                ><span class="wz-pin-n">{i + 1}</span></button>
+                ><span class="wz-pin-n">{pinOffset(draft, draft.index) + i + 1}</span></button>
               {/each}
             </div>
           </div>
@@ -314,6 +421,20 @@
               {/each}
             </div>
           {/if}
+          <div class="wz-tools" data-testid="wish-tools" role="toolbar" aria-label={t('god.wish.tools')}>
+            <button type="button" class="wz-tool" class:wz-tool-on={tool === 'pin'} aria-pressed={tool === 'pin'} data-testid="wish-tool-pin" disabled={sending} onclick={() => (tool = 'pin')}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path><circle cx="12" cy="11" r="2" fill="currentColor"></circle></svg>
+              <span>{t('god.wish.toolPin')}</span>
+            </button>
+            <button type="button" class="wz-tool" class:wz-tool-on={tool === 'pen'} aria-pressed={tool === 'pen'} data-testid="wish-tool-pen" disabled={sending} onclick={() => { tool = 'pen'; onDraft(settlePin(draft)); }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>
+              <span>{t('god.wish.toolPen')}</span>
+            </button>
+            <button type="button" class="wz-tool wz-tool-clear" data-testid="wish-clear" disabled={sending || !marked} onclick={() => onDraft(clearMarks(draft))}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              <span>{t('god.wish.clear')}</span>
+            </button>
+          </div>
           {#if activePin}
             <div class="wz-pin-editor" data-testid="wish-pin-editor">
               <span class="wz-pin-badge" aria-hidden="true">{pinNo}</span>
@@ -337,7 +458,7 @@
               <button type="button" class="wz-chip wz-chip-solid" data-testid="wish-pin-done" disabled={sending} onclick={confirmActivePin}>{t('god.wish.pinDone')}</button>
             </div>
           {:else}
-            <p class="wz-hint" data-testid="wish-tag-hint">{shot.pins.length > 0 ? `${t('god.wish.pinsCount', { n: shot.pins.length })} · ${t('god.wish.tapToPin')}` : t('god.wish.tagHint')}</p>
+            <p class="wz-hint" data-testid="wish-tag-hint">{tool === 'pen' ? t('god.wish.penHint') : shot.pins.length > 0 ? `${t('god.wish.pinsCount', { n: shot.pins.length })} · ${t('god.wish.tapToPin')}` : t('god.wish.tagHint')}</p>
           {/if}
         </div>
       {:else}
@@ -359,12 +480,7 @@
               <ul class="wz-review-photos">
                 {#each draft.shots as s, i (s.id)}
                   <li class="wz-review-photo" data-testid="wish-review-photo">
-                    <div class="wz-mini">
-                      <img src={s.src} alt={t('god.wish.shotCount', { current: i + 1, total: draft.shots.length })} />
-                      {#each s.pins as pin, j (pin.id)}
-                        <span class="wz-mini-pin" style="left:{pin.x * 100}%;top:{pin.y * 100}%">{j + 1}</span>
-                      {/each}
-                    </div>
+                    {@render photoCard(s, i)}
                   </li>
                 {/each}
               </ul>
@@ -509,7 +625,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 8px 16px;
+    padding: 8px 12px;
     overflow-y: auto;
   }
   .wz-paper {
@@ -531,7 +647,7 @@
     background: transparent;
     color: var(--accent-ink, var(--text));
     font: inherit;
-    font-size: 16px;
+    font-size: 20px;
     line-height: 1.45;
     height: calc(1.45em * 4);
     resize: none;
@@ -571,13 +687,13 @@
   }
   .wz-chip-solid { flex: none; background: var(--foam); color: var(--text); }
   .wz-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  .wz-photos { flex: none; list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; flex-wrap: wrap; }
-  .wz-photo { position: relative; width: 72px; height: 72px; }
-  .wz-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block; }
+  .wz-photos { flex: none; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+  .wz-photo { position: relative; width: fit-content; max-width: 100%; }
   .wz-photo-x {
     position: absolute;
-    top: -8px;
-    right: -8px;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
     width: 26px;
     height: 26px;
     min-height: 0;
@@ -606,6 +722,8 @@
   }
   .wz-stage { position: relative; width: fit-content; max-width: 100%; max-height: 100%; }
   .wz-stage img {
+    -webkit-user-drag: none;
+    user-select: none;
     display: block;
     max-width: 100cqw;
     max-height: 100cqh;
@@ -733,10 +851,41 @@
     font-weight: 600;
   }
   .wz-review-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; }
-  .wz-review-photos { list-style: none; margin: 0 0 8px; padding: 0; display: flex; gap: 10px; overflow-x: auto; }
-  .wz-review-photo { flex: none; }
-  .wz-mini { position: relative; width: fit-content; }
-  .wz-mini img { display: block; max-height: 150px; max-width: 220px; width: auto; height: auto; border-radius: 10px; }
+  .wz-review-photos { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .wz-review-photo { flex: none; max-width: 100%; }
+  .wz-mini { position: relative; width: fit-content; max-width: 100%; }
+  .wz-mini img { display: block; max-height: 44dvh; max-width: 100%; width: auto; height: auto; border-radius: 12px; }
+  .wz-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .wz-ink polyline {
+    fill: none;
+    stroke: var(--cyan, var(--accent));
+    stroke-width: 3px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .wz-stage .wz-ink { border-radius: 16px; }
+
+  .wz-draft { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; color: color-mix(in srgb, var(--foam) 72%, transparent); }
+  .wz-tools { flex: none; display: flex; gap: 8px; }
+  .wz-tool {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, black 35%, var(--surface));
+    color: var(--foam);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .wz-tool-on { background: var(--foam); color: var(--text); }
+  .wz-tool:disabled { opacity: 0.45; }
   .wz-mini-pin {
     position: absolute;
     transform: translate(-50%, -50%);

@@ -43,11 +43,12 @@ assert.equal(d.canAddShot(full), false, 'the + button is off at six images');
 assert.equal(d.appendShot(full, 'data:image/jpeg;base64,ZZZ').shots.length, 6, 'a seventh shot is ignored');
 
 const text = d.composeWishText(draft.text, draft.shots);
-assert.equal(text, 'bigger button\n\n[1.1] here');
+assert.equal(text, 'bigger button\n\n[1] (photo 1) here', 'pin notes carry a continuous number and, with several photos, the photo');
 assert.equal(d.composeWishText('  ', []), '');
 assert.deepEqual(d.wishMedia(draft), {
   shotCount: 2,
-  pins: [{ shot: 0, x: 0.25, y: 0.5, comment: 'here' }],
+  pins: [{ shot: 0, n: 1, x: 0.25, y: 0.5, comment: 'here' }],
+  strokes: [],
 });
 
 const box = d.containedBox({ left: 10, top: 10, width: 200, height: 100 }, { width: 100, height: 100 });
@@ -96,5 +97,53 @@ assert.equal(pinDraft.shots[0].pins.length, 2, 'selecting a new pin keeps the co
 pinDraft = d.settlePin(pinDraft);
 assert.equal(pinDraft.shots[0].pins.length, 1, 'the leftover empty pin is dropped');
 assert.equal(pinDraft.selectedPinId, null);
+
+// Pin numbers run on across every photo.
+let multi = d.appendShot(d.emptyDraft(), 'data:image/jpeg;base64,P1');
+multi = d.addPin(multi, 0.1, 0.1);
+multi = d.confirmPin(multi, multi.selectedPinId, 'one');
+multi = d.addPin(multi, 0.2, 0.2);
+multi = d.confirmPin(multi, multi.selectedPinId, 'two');
+multi = d.appendShot(multi, 'data:image/jpeg;base64,P2');
+multi = d.addPin(multi, 0.3, 0.3);
+const thirdId = multi.selectedPinId;
+multi = d.confirmPin(multi, thirdId, 'three');
+assert.equal(d.pinNumber(multi, thirdId), 3, 'the first pin on photo 2 is number 3');
+assert.equal(d.pinOffset(multi, 0), 0);
+assert.equal(d.pinOffset(multi, 1), 2);
+assert.equal(d.composeWishText('', multi.shots), '[1] (photo 1) one\n\n[2] (photo 1) two\n\n[3] (photo 2) three');
+assert.deepEqual(d.wishMedia(multi).pins.map((p) => [p.shot, p.n]), [[0, 1], [0, 2], [1, 3]]);
+const single = d.appendShot(d.emptyDraft(), 'data:image/jpeg;base64,P1');
+
+// Pen strokes: add, thin, cap, clear.
+let ink = d.appendShot(d.emptyDraft(), 'data:image/jpeg;base64,INK');
+assert.equal(d.hasMarks(ink), false);
+ink = d.addStroke(ink, [[0.1, 0.1], [0.1001, 0.1001], [0.5, 0.5], [1.4, -0.2]]);
+assert.equal(ink.shots[0].strokes.length, 1);
+assert.deepEqual(ink.shots[0].strokes[0].points, [[0.1, 0.1], [0.5, 0.5], [1, 0]], 'near points are dropped, the rest clamped to 0..1');
+ink = d.addStroke(ink, [[0.3, 0.3]]);
+assert.equal(ink.shots[0].strokes[1].points.length, 2, 'a tap becomes a dot');
+assert.equal(d.addStroke(ink, []), ink, 'an empty stroke changes nothing');
+assert.equal(d.simplifyStroke(Array.from({ length: 900 }, (_, i) => [i / 900, (i % 2) * 0.5])).length, d.STROKE_MAX_POINTS);
+for (let i = 0; i < 60; i++) ink = d.addStroke(ink, [[0.1, i / 100], [0.2, i / 100]]);
+assert.equal(ink.shots[0].strokes.length, d.SHOT_MAX_STROKES, 'old strokes fall off past the cap');
+ink = d.addPin(ink, 0.4, 0.4);
+ink = d.setPinComment(ink, ink.selectedPinId, 'n');
+assert.equal(d.hasMarks(ink), true);
+assert.deepEqual(d.wishMedia(ink).strokes.map((k) => k.shot), Array(d.SHOT_MAX_STROKES).fill(0));
+const cleared = d.clearMarks(ink);
+assert.equal(cleared.shots[0].pins.length, 0, 'Clear removes the pins');
+assert.equal(cleared.shots[0].strokes.length, 0, 'Clear removes the strokes');
+assert.equal(cleared.shots.length, 1, 'Clear keeps the photo');
+assert.equal(cleared.selectedPinId, null);
+assert.equal(d.hasMarks(cleared), false);
+let two = d.appendShot(d.appendShot(d.emptyDraft(), 'data:image/jpeg;base64,A1'), 'data:image/jpeg;base64,A2');
+two = d.addStroke(d.selectShot(two, 0), [[0.1, 0.1], [0.4, 0.4]]);
+two = d.addStroke(d.selectShot(two, 1), [[0.2, 0.2], [0.6, 0.6]]);
+assert.equal(d.clearMarks(two).shots[1].strokes.length, 0, 'Clear only touches the current photo');
+assert.equal(d.clearMarks(two).shots[0].strokes.length, 1);
+assert.equal(d.draftHasContent(d.emptyDraft()), false);
+assert.equal(d.draftHasContent(d.setDraftText(d.emptyDraft(), ' x ')), true);
+assert.equal(d.draftHasContent(single), true, 'a photo alone is a draft');
 
 console.log('ok wishDraft helpers');

@@ -69,8 +69,14 @@ assert.equal(w.stepOf(w.prevStep(w.prevStep(review))), 'write');
 assert.equal(w.stepOf(w.goToStep(review, 'write')), 'write', 'edit shortcuts jump to a step');
 
 // The payload text is unchanged by the wizard.
-assert.equal(d.composeWishText(review.text, review.shots), 'bigger button\n\n[1.1] make it larger');
-assert.deepEqual(d.wishMedia(review), { shotCount: 1, pins: [{ shot: 0, x: 0.2, y: 0.3, comment: 'make it larger' }] });
+assert.equal(d.composeWishText(review.text, review.shots), 'bigger button\n\n[1] make it larger');
+assert.deepEqual(d.wishMedia(review), { shotCount: 1, pins: [{ shot: 0, n: 1, x: 0.2, y: 0.3, comment: 'make it larger' }], strokes: [] });
+
+// Review numbers run on across photos.
+let twoPhotos = d.appendShot(review, 'data:image/jpeg;base64,SECOND');
+twoPhotos = d.addPin(twoPhotos, 0.5, 0.5);
+twoPhotos = d.confirmPin(twoPhotos, twoPhotos.selectedPinId, 'second photo');
+assert.deepEqual(w.reviewPins(twoPhotos).map((p) => [p.shot, p.n]), [[0, 1], [1, 2]], 'the first pin on photo 2 is number 2');
 
 // dropEmptyPins leaves only pins that carry a note.
 let messy = d.addPin(review, 0.9, 0.9);

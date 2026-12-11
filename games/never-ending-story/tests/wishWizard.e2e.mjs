@@ -79,12 +79,20 @@ async function open(size) {
   return { ctx, page, seen };
 }
 
-async function openSheet(page) {
+/** Make a wish from the menu: the screen is captured and the request opens with that photo. */
+async function openCaptured(page) {
   await page.locator('[data-testid="god-float"]').click();
   await page.locator('[data-testid="god-float-menu"]').waitFor();
   await page.locator('[data-testid="god-float-wish"]').click();
-  await page.locator('[data-testid="wish-list-make"]').click();
   await page.locator('[data-testid="wish-sheet"]').waitFor({ timeout: 20000 });
+}
+
+/** The same, then drop the captured photo and the saved draft so a test can start from a blank request. */
+async function openSheet(page) {
+  await openCaptured(page);
+  await page.locator('[data-testid="wish-draft-discard"]').click();
+  assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0, 'discard leaves a blank request');
+  assert.equal(await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1')), null, 'and no saved draft');
 }
 
 const stepState = async (page, n) => page.locator(`[data-testid="wish-step-${n}"]`).getAttribute('data-state');
@@ -153,7 +161,7 @@ for (const size of SIZES) {
     assert.equal(seen.wishes.length, 1);
     assert.equal(seen.wishes[0].text, 'อยากให้ปุ่มกลับบ้านใหญ่ขึ้น');
     assert.deepEqual(seen.wishes[0].screenshots, []);
-    assert.deepEqual(seen.wishes[0].state.wishMedia, { shotCount: 0, pins: [] });
+    assert.deepEqual(seen.wishes[0].state.wishMedia, { shotCount: 0, pins: [], strokes: [] });
     await page.locator('[data-testid="wish-done"]').click();
     await ctx.close();
   }
@@ -231,7 +239,7 @@ for (const size of SIZES) {
     await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
     assert.equal(seen.wishes.length, 1);
     const body = seen.wishes[0];
-    assert.equal(body.text, 'ปุ่มนี้เล็กไป\n\n[1.1] ใหญ่ขึ้น\n\n[1.2] สีเข้มกว่านี้', 'same composed text as before the wizard');
+    assert.equal(body.text, 'ปุ่มนี้เล็กไป\n\n[1] ใหญ่ขึ้น\n\n[2] สีเข้มกว่านี้', 'pin notes are numbered one after another');
     assert.equal(body.screenshots.length, 1);
     assert.equal(body.screenshots[0], src, 'the tagged image is the one sent');
     assert.equal(body.state.wishMedia.shotCount, 1);
@@ -261,6 +269,157 @@ for (const size of SIZES) {
     assert.equal(await stepState(page, 2), 'skipped', 'removing the last photo skips the tag step again');
     await page.locator('[data-testid="wish-cancel"]').click();
     assert.equal(await page.locator('[data-testid="wish-sheet"]').count(), 0, 'close leaves the wizard');
+    await ctx.close();
+  }
+  // D. Make a wish captures the screen and lands on the request; the draft survives leaving and a reload and clears on send.
+  {
+    const { ctx, page, seen } = await open(size);
+    await openCaptured(page);
+    assert.equal(await sheetStep(page), 'write', 'the request opens on the write step');
+    assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 1, 'with the captured screen attached');
+    assert.equal(await page.locator('[data-testid="wish-list"]').count(), 0, 'no list in between');
+    const pageW = await page.evaluate(() => window.innerWidth);
+    const sheetBox = await page.locator('[data-testid="wish-sheet"]').boundingBox();
+    if (size.name === 'mobile') assert.ok(sheetBox.width >= pageW - 1, 'the request fills the full width');
+    const paperBox = await page.locator('[data-testid="wish-note"]').boundingBox();
+    assert.ok(paperBox.width >= sheetBox.width - 28, `the text card is nearly full width (${paperBox.width} of ${sheetBox.width})`);
+    const fontPx = await page.locator('[data-testid="wish-text"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(fontPx >= 18, `the wish text is large (${fontPx}px)`);
+    await shot(page, size, 'composer-write-captured');
+    await page.locator('[data-testid="wish-text"]').fill('ร่างที่ยังเขียนไม่จบ');
+    await page.waitForTimeout(700);
+    const saved = await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1'));
+    assert.ok(saved && saved.includes('ร่างที่ยังเขียนไม่จบ'), 'the draft is saved to localStorage while writing');
+    assert.ok(!saved.includes(FAKE_BEARER), 'the draft holds no token');
+    // leave: × goes to the list, the list button reopens the same draft
+    await page.locator('[data-testid="wish-cancel"]').click();
+    await page.locator('[data-testid="wish-list"]').waitFor();
+    await page.locator('[data-testid="wish-list-make"]').click();
+    await page.locator('[data-testid="wish-sheet"]').waitFor();
+    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), 'ร่างที่ยังเขียนไม่จบ', 'the draft is back after leaving');
+    assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 1);
+    // reload: Make a wish adds a fresh capture to the saved draft
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(600);
+    await openCaptured(page);
+    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), 'ร่างที่ยังเขียนไม่จบ', 'the draft survives a reload');
+    assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 2, 'the new capture joins the saved photo');
+    await shot(page, size, 'composer-draft-restored');
+    // send clears it
+    await page.locator('[data-testid="wish-next"]').click();
+    await page.locator('[data-testid="wish-next"]').click();
+    await page.locator('[data-testid="wish-send"]').click();
+    await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
+    assert.equal(seen.wishes.length, 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1')), null, 'a sent wish clears the draft');
+    assert.equal(await page.locator('[data-testid="wish-sent-link"]').count(), 0, 'no inspect link on the sent page');
+    await shot(page, size, 'composer-sent');
+    await page.locator('[data-testid="wish-done"]').click();
+    await page.locator('[data-testid="wish-list"]').waitFor();
+    await page.locator('[data-testid="wish-list-make"]').click();
+    await page.locator('[data-testid="wish-sheet"]').waitFor();
+    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), '', 'the next request starts blank');
+    assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0);
+    // discard removes the draft
+    await page.locator('[data-testid="wish-text"]').fill('ทิ้งแน่');
+    await page.waitForTimeout(600);
+    assert.ok(await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1')));
+    await page.locator('[data-testid="wish-draft-discard"]').click();
+    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), '');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1')), null, 'discard clears the saved draft');
+    await ctx.close();
+  }
+
+  // E. Tag step: pen and Clear, pin numbers run on across photos, strokes are burned into the sent image.
+  {
+    const { ctx, page, seen } = await open(size);
+    await openSheet(page);
+    await page.locator('[data-testid="wish-text"]').fill('ปากกากับหมุด');
+    await page.locator('[data-testid="wish-file"]').setInputFiles([
+      { name: 'a.png', mimeType: 'image/png', buffer: gradientPng(640, 960) },
+      { name: 'b.png', mimeType: 'image/png', buffer: gradientPng(640, 960) },
+    ]);
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="wish-photo"]').length === 2, null, { timeout: 10000 });
+    await shot(page, size, 'composer-write-photos');
+    await page.locator('[data-testid="wish-next"]').click();
+    assert.equal(await sheetStep(page), 'tag');
+    const original = await page.locator('[data-testid="wish-thumb"]').getAttribute('src');
+    assert.equal(await page.locator('[data-testid="wish-tool-pin"]').getAttribute('aria-pressed'), 'true', 'pins are the default tool');
+    assert.equal(await page.locator('[data-testid="wish-tool-pen"]').count(), 1, 'the pen is there');
+    assert.equal(await page.locator('[data-testid="wish-clear"]').isDisabled(), true, 'Clear is off while nothing is marked');
+    await shot(page, size, 'composer-tag-tools');
+    const dots = page.locator('[data-testid="wish-dot"]');
+    await dots.first().click();
+    await page.locator('[data-testid="wish-thumb"]').waitFor();
+    await page.waitForFunction(() => { const i = document.querySelector('[data-testid="wish-thumb"]'); return i && i.complete && i.naturalWidth > 0; });
+    const img = page.locator('[data-testid="wish-thumb"]');
+    // pen: drag a stroke across photo 1
+    await page.locator('[data-testid="wish-tool-pen"]').click();
+    await page.waitForTimeout(150);
+    const ib = await img.boundingBox();
+    assert.equal(await page.locator('[data-testid="wish-tool-pen"]').getAttribute('aria-pressed'), 'true');
+    await page.mouse.move(ib.x + ib.width * 0.2, ib.y + ib.height * 0.2);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(ib.x + ib.width * (0.2 + i * 0.05), ib.y + ib.height * (0.2 + i * 0.03), { steps: 2 });
+    await page.mouse.up();
+    assert.equal(await page.locator('[data-testid="wish-stroke"]').count(), 1, 'a drag with the pen draws one stroke');
+    assert.equal(await page.locator('[data-testid="wish-pin"]').count(), 0, 'and drops no pin');
+    assert.equal(await page.locator('[data-testid="wish-dot"].wz-dot-on').count(), 1);
+    assert.equal(await dots.first().getAttribute('class').then((c) => c.includes('wz-dot-on')), true, 'the drag did not swipe to another photo');
+    assert.equal(await page.locator('[data-testid="wish-clear"]').isDisabled(), false, 'Clear is on once something is drawn');
+    await shot(page, size, 'composer-tag-pen');
+    // pin on photo 1 → number 1
+    await page.locator('[data-testid="wish-tool-pin"]').click();
+    await page.waitForTimeout(150);
+    const ib1 = await img.boundingBox();
+    await page.mouse.click(ib1.x + ib1.width * 0.7, ib1.y + ib1.height * 0.8);
+    await page.locator('[data-testid="wish-pin-comment"]').fill('ตรงนี้');
+    await page.locator('[data-testid="wish-pin-done"]').click();
+    assert.deepEqual(await page.locator('[data-testid="wish-pin"]').allInnerTexts(), ['1']);
+    // photo 2: its first pin is number 2
+    await dots.nth(1).click();
+    await page.waitForFunction(() => { const i = document.querySelector('[data-testid="wish-thumb"]'); return i && i.complete && i.naturalWidth > 0; });
+    assert.equal(await page.locator('[data-testid="wish-stroke"]').count(), 0, 'photo 2 has no strokes');
+    assert.equal(await page.locator('[data-testid="wish-clear"]').isDisabled(), true, 'Clear looks at the current photo only');
+    const ib2 = await page.locator('[data-testid="wish-thumb"]').boundingBox();
+    await page.mouse.click(ib2.x + ib2.width * 0.4, ib2.y + ib2.height * 0.4);
+    await page.locator('[data-testid="wish-pin-comment"]').fill('อีกรูป');
+    await page.locator('[data-testid="wish-pin-done"]').click();
+    assert.deepEqual(await page.locator('[data-testid="wish-pin"]').allInnerTexts(), ['2'], 'pin numbers run on across photos');
+    // Clear on photo 2 removes its pin and leaves photo 1 alone
+    await page.locator('[data-testid="wish-clear"]').click();
+    assert.equal(await page.locator('[data-testid="wish-pin"]').count(), 0, 'Clear removes the pins of this photo');
+    await dots.first().click();
+    assert.equal(await page.locator('[data-testid="wish-pin"]').count(), 1, 'photo 1 keeps its pin');
+    assert.equal(await page.locator('[data-testid="wish-stroke"]').count(), 1, 'and its stroke');
+    await dots.nth(1).click();
+    await page.waitForFunction(() => { const i = document.querySelector('[data-testid="wish-thumb"]'); return i && i.complete && i.naturalWidth > 0; });
+    const ib3 = await page.locator('[data-testid="wish-thumb"]').boundingBox();
+    await page.mouse.click(ib3.x + ib3.width * 0.5, ib3.y + ib3.height * 0.5);
+    await page.locator('[data-testid="wish-pin-comment"]').fill('อีกรูปอีกที');
+    await page.locator('[data-testid="wish-pin-done"]').click();
+    await noOverflow(page, `${size.name} tag with tools`);
+    await page.locator('[data-testid="wish-next"]').click();
+    assert.equal(await sheetStep(page), 'review');
+    assert.equal(await page.locator('[data-testid="wish-review-photo"]').count(), 2);
+    assert.ok((await page.locator('.wz-ink polyline').count()) >= 1, 'the review shows the drawn stroke');
+    const reviewNotes = await page.locator('[data-testid="wish-review-pin"]').allInnerTexts();
+    assert.equal(reviewNotes.length, 2);
+    await noOverflow(page, `${size.name} review`);
+    await shot(page, size, 'composer-review');
+    await page.locator('[data-testid="wish-send"]').click();
+    await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
+    const body = seen.wishes[0];
+    assert.equal(body.text, 'ปากกากับหมุด\n\n[1] (photo 1) ตรงนี้\n\n[2] (photo 2) อีกรูปอีกที');
+    assert.equal(body.screenshots.length, 2);
+    assert.notEqual(body.screenshots[0], original, 'the pen stroke is burned into the sent image');
+    assert.match(body.screenshots[0], /^data:image\/jpeg;base64,/);
+    assert.ok(Math.floor((body.screenshots[0].length * 3) / 4) <= 200_000, 'the flattened image stays small');
+    assert.equal(body.state.wishMedia.strokes.length, 1);
+    assert.equal(body.state.wishMedia.strokes[0].shot, 0);
+    assert.ok(body.state.wishMedia.strokes[0].points.length >= 2);
+    assert.deepEqual(body.state.wishMedia.pins.map((p) => [p.shot, p.n]), [[0, 1], [1, 2]]);
     await ctx.close();
   }
   console.log(`wish wizard ok at ${size.width}x${size.height}`);
