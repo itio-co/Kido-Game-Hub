@@ -99,6 +99,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
   assert.equal(await page.locator('[data-testid="cp-level"]').inputValue(), 'l1');
+  assert.equal(await page.locator('[data-testid="cp-level"] option').count(), 100, '100 levels in the picker');
   const howto = await page.locator('[data-testid="cp-howto"]').innerText();
   assert.match(howto, /ลากทางจากแต่ละรูปไปหารูปคู่ของมัน/);
   assert.match(howto, /ทางห้ามตัดกัน/);
@@ -112,10 +113,12 @@ async function run(name, width, height, mobile) {
   await shot('intro');
   await page.locator('[data-testid="cp-accept"]').click();
   await stage.and(page.locator('[data-phase="play"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-end"]').count(), 8, 'four pairs, eight ends');
-  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 25);
-  assert.equal(new Set(await page.locator('[data-testid="cp-end"]').evaluateAll((els) => els.map((e) => e.dataset.shape))).size, 4, 'four distinct shapes');
-  assert.match(await page.locator('[data-testid="cp-status"]').innerText(), /เชื่อมแล้ว 0\/4[\s\S]*ช่อง 0\/25/);
+  // level 1 of the 100-level ladder: 4x4 with 3 colours
+  const W1 = LEVELS.l1.w, N1 = W1 * LEVELS.l1.h, K1 = LEVELS.l1.pairs.length;
+  assert.equal(await page.locator('[data-testid="cp-end"]').count(), 2 * K1, 'two ends per pair');
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), N1);
+  assert.equal(new Set(await page.locator('[data-testid="cp-end"]').evaluateAll((els) => els.map((e) => e.dataset.shape))).size, K1, 'one shape per pair');
+  assert.match(await page.locator('[data-testid="cp-status"]').innerText(), new RegExp(`เชื่อมแล้ว 0/${K1}[\\s\\S]*ช่อง 0/${N1}`));
   assert.equal(await page.locator('[data-testid="cp-hint"]').count(), 1, 'hint button on a level with hints');
   await noOverflow('play');
   await shot('play-start');
@@ -136,7 +139,7 @@ async function run(name, width, height, mobile) {
 
   // Cut: c2 dragged into the middle of c1's joined path cuts c1 back and takes the cell; the board never overlaps
   const ends = new Set(LEVELS.l1.pairs.flatMap((p) => [p.a, p.b]));
-  const nbrs = (c) => [c - 5, c + 5, ...(c % 5 ? [c - 1] : []), ...(c % 5 < 4 ? [c + 1] : [])].filter((x) => x >= 0 && x < 25);
+  const nbrs = (c) => [c - W1, c + W1, ...(c % W1 ? [c - 1] : []), ...(c % W1 < W1 - 1 ? [c + 1] : [])].filter((x) => x >= 0 && x < N1);
   const free = (c) => !sol1.c1.includes(c) && (!ends.has(c) || c === LEVELS.l1.pairs[1].a);
   const bfs = (crossAt) => { // shortest free route from c2's start to a free neighbour of the cut cell
     const from = LEVELS.l1.pairs[1].a, prev = new Map([[from, -1]]), queue = [from];
@@ -176,7 +179,7 @@ async function run(name, width, height, mobile) {
   await drawLevel('l1', sol1);
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'no hint -> 3 stars');
-  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ได้ 3 ดาว · เชื่อมครบ 4 คู่/);
+  assert.match(await page.locator('[data-testid="cp-result"]').innerText(), new RegExp(`ได้ 3 ดาว · เชื่อมครบ ${K1} คู่`));
   assert.equal(await page.locator('[data-testid="lab-meta"]').count(), 0);
   assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ได้ 3 ดาว/);
   await noOverflow('reveal');
@@ -220,43 +223,61 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), expected, `${hintsUsed} hints -> ${expected} stars`);
   await shot(`clear-${expected}star-hints`);
 
-  // Hard level 5 (7x7): clear without covering every cell -> at most 2 stars and a note about the bonus; then fill it -> 3
+  // A cover-every-cell level (l10, 5x5): clear without covering every cell -> at most 2 stars and a note; then fill it -> 3
+  const FILL = 'l10', NF = LEVELS[FILL].w * LEVELS[FILL].h;
+  assert.ok(LEVELS[FILL].fill);
   await page.locator('[data-testid="cp-again"]').click();
   await stage.and(page.locator('[data-phase="play"][data-level="l3"]')).waitFor({ timeout: 5000 });
   await page.locator('[data-testid="game-status-back"]').click();
   await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
-  await page.locator('[data-testid="cp-level"]').selectOption('l5');
+  await page.locator('[data-testid="cp-level"]').selectOption(FILL);
   await page.locator('[data-testid="cp-accept"]').click();
-  await stage.and(page.locator('[data-phase="play"][data-level="l5"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 49);
-  await noOverflow('l5-play');
-  const partial = solve(LEVELS.l5, { fill: false });
-  assert.ok(partial && solved(LEVELS.l5, partial));
+  await stage.and(page.locator(`[data-phase="play"][data-level="${FILL}"]`)).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), NF);
+  await noOverflow('fill-play');
+  const partial = solve(LEVELS[FILL], { fill: false });
+  assert.ok(partial && solved(LEVELS[FILL], partial));
   const covered = Object.values(partial).reduce((a, p) => a + p.length, 0);
-  assert.ok(covered < 49, 'the non-fill solution leaves cells uncovered');
-  await drawLevel('l5', partial);
+  assert.ok(covered < NF, 'the non-fill solution leaves cells uncovered');
+  await drawLevel(FILL, partial);
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 2, 'hard, not filled -> 2 stars');
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 2, 'fill level, not filled -> 2 stars');
   assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ปูให้เต็มทุกช่องจะได้ดาวที่ 3/);
-  await noOverflow('l5-2star');
-  await shot('l5-clear-2stars-not-filled');
+  await noOverflow('fill-2star');
+  await shot('fill-clear-2stars-not-filled');
   await page.locator('[data-testid="cp-retry"]').click();
-  await stage.and(page.locator('[data-phase="play"][data-level="l5"]')).waitFor({ timeout: 5000 });
-  await drawLevel('l5', LEVELS.l5.solution);
+  await stage.and(page.locator(`[data-phase="play"][data-level="${FILL}"]`)).waitFor({ timeout: 5000 });
+  await drawLevel(FILL, LEVELS[FILL].solution);
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'hard, filled, no hint -> 3 stars');
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, 'fill level, filled, no hint -> 3 stars');
   assert.match(await page.locator('[data-testid="cp-result"]').innerText(), /ปูเต็มทุกช่อง/);
-  await shot('l5-clear-3stars-filled');
-
-  // Biggest level fits the screen
+  await shot('fill-clear-3stars-filled');
   await page.locator('[data-testid="cp-again"]').click();
-  await stage.and(page.locator('[data-phase="play"][data-level="l6"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 64);
-  await noOverflow('l6-play');
-  await drawLevel('l6', LEVELS.l6.solution);
+  await stage.and(page.locator('[data-phase="play"][data-level="l11"]')).waitFor({ timeout: 5000 });
+
+  // Level 100 (9x9) fits the screen and its stored answer scores 3 stars
+  await page.locator('[data-testid="game-status-back"]').click();
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  await page.locator('[data-testid="cp-level"]').selectOption('l100');
+  await shot('intro-l100');
+  await page.locator('[data-testid="cp-accept"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l100"]')).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-testid="cp-cell"]').count(), 81);
+  await noOverflow('l100-play');
+  await page.locator('[data-testid="cp-hint"]').click();
+  assert.equal(await page.locator('[data-testid="cp-hint-line"]').count(), 1, 'a hint answers on the biggest board');
+  await page.locator('[data-testid="game-status-back"]').click();
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  await page.locator('[data-testid="cp-level"]').selectOption('l100');
+  await page.locator('[data-testid="cp-accept"]').click();
+  await stage.and(page.locator('[data-phase="play"][data-level="l100"]')).waitFor({ timeout: 5000 });
+  await drawLevel('l100', LEVELS.l100.solution);
   await stage.and(page.locator('[data-phase="reveal"]')).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, '8x8 clear');
+  assert.equal(await page.locator('[data-testid="cp-stars"] .on').count(), 3, '9x9 clear, 3 stars');
+  await shot('l100-clear-3stars');
   await page.locator('[data-testid="cp-close"]').click();
   await page.locator('[data-testid="cp-stage"]').waitFor({ state: 'detached', timeout: 5000 });
 

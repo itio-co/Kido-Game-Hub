@@ -54,7 +54,7 @@ assert.equal(seen.init.method, 'POST');
 assert.equal(seen.init.credentials, 'same-origin');
 assert.equal(seen.init.headers.authorization, 'Bearer test-only-player-token');
 assert.equal(JSON.parse(seen.init.body).text, 'อยากได้ปุ่มใหม่');
-assert.deepEqual(ok, { ok: true, wish: { id: 'abc', createdAt: '2026-11-28T01:00:00.000Z', dayBangkok: '2026-11-28', inspectUrl: 'https://x/y', hasScreenshot: true, imageCount: 1 } });
+assert.deepEqual(ok, { ok: true, wish: { id: 'abc', number: null, createdAt: '2026-11-28T01:00:00.000Z', dayBangkok: '2026-11-28', inspectUrl: 'https://x/y', hasScreenshot: true, imageCount: 1 } });
 const limited = await wish.sendWish(payload, async () => new Response('{"ok":false,"error":"rate-limited"}', { status: 429 }));
 assert.deepEqual(limited, { ok: false, failure: 'rate-limited' });
 const forbidden = await wish.sendWish(payload, async () => new Response('{"ok":false,"error":"forbidden"}', { status: 403 }));

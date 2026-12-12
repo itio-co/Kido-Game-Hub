@@ -17,7 +17,7 @@ export type WishPayload = {
   appVersion: string;
 };
 
-export type WishSent = { id: string; createdAt: string; dayBangkok: string; inspectUrl: string | null; hasScreenshot: boolean; imageCount: number };
+export type WishSent = { id: string; number: number | null; createdAt: string; dayBangkok: string; inspectUrl: string | null; hasScreenshot: boolean; imageCount: number };
 
 export type WishFailure = 'empty' | 'too-long' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'too-large' | 'too-many-images' | 'network' | 'error';
 
@@ -72,6 +72,7 @@ export async function sendWish(payload: WishPayload, fetcher: typeof fetch = fet
     ok: true,
     wish: {
       id: String(w.id),
+      number: typeof w.number === 'number' ? w.number : null,
       createdAt: String(w.createdAt),
       dayBangkok: String(w.dayBangkok),
       inspectUrl: typeof w.inspectUrl === 'string' ? w.inspectUrl : null,
@@ -92,6 +93,8 @@ export const WISH_PAGE_SIZE = 20;
 
 export type WishRow = {
   id: string;
+  /** Running number (#1, #2, ...) in creation order. Null from an older Worker. */
+  number: number | null;
   createdAt: string;
   createdMs: number;
   dayBangkok: string;
@@ -126,6 +129,7 @@ function imagesOf(raw: Record<string, unknown>): { index: number; url: string }[
 function asRow(raw: Record<string, unknown>): WishRow {
   return {
     id: String(raw.id ?? ''),
+    number: typeof raw.number === 'number' ? raw.number : null,
     createdAt: String(raw.createdAt ?? ''),
     createdMs: typeof raw.createdMs === 'number' ? raw.createdMs : 0,
     dayBangkok: String(raw.dayBangkok ?? ''),
