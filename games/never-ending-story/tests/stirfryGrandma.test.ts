@@ -1,7 +1,7 @@
 // stirfry-grandma (GDP-0006 lab): themes are valid, every difficulty has a fixed chart that can be finished,
 // the lab theme never fails (winStars 1), a theme with a higher bar can lose and then reveals nothing, the reveal is fixed.
 import { MASH_BASE, MASH_COOL_PER_TAP, MASH_DURATION_MS, MASH_FACTOR, MASH_FULL_TAPS, MASH_REST_MS, MASH_SOON_MS, MASH_TAP_CAP, mashConfig, mashProgress, mashScore, tapFreq } from '../src/modules/stirfry-grandma/mash.ts';
-import { HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, isFreshRunPayload, pickTheme, resetRunState, seedFor, stageResult, themeErrors, themeKeys, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
+import { HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, isFreshRunPayload, pickTheme, resetRunState, seedFor, stageResult, summaryOf, themeErrors, themeKeys, type StageTheme } from '../src/modules/stirfry-grandma/stage.ts';
 import { startCountdown, tickCountdown, tickGameClock } from '../src/modules/minigame-core/startCountdown.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
@@ -45,16 +45,21 @@ test('lab intro is a how-to only: three how-to lines, no story lines', () => {
 const lab = pickTheme(themes, 'lab');
 const run = (stars: 1 | 2 | 3, score: number) => ({ difficulty: 'easy' as const, seed: seedFor(lab, 'easy'), score, stars, progress: stars === 1 ? 40 : 100 });
 
-test('lab theme has no fail: every finished chart wins and reveals the card (GDP-0006 §4.3, pack has no lose threshold)', () => {
-  ok(lab.winStars === 1, 'winStars 1');
-  for (const stars of [1, 2, 3] as const) {
-    const r = stageResult('lab', lab, run(stars, stars * 500));
-    ok(r.won && JSON.stringify(r.reveal) === JSON.stringify(lab.reveal), `${stars} stars wins with the reveal`);
+test('lab theme pass bar is 2 stars (t1112u): 1 star is not a win and reveals nothing, 2 and 3 stars win', () => {
+  ok(lab.winStars === 2, 'winStars 2');
+  const lost = stageResult('lab', lab, run(1, 300));
+  ok(!lost.won && lost.reveal === null, '1 star (dish under 100%, score under 900) does not win');
+  const sl = summaryOf(lost, lab);
+  ok(!sl.pass && sl.need === 2, 'summary: not passed, need 2');
+  for (const stars of [2, 3] as const) {
+    const r = stageResult('lab', lab, run(stars, stars === 3 ? 1500 : 500));
+    ok(r.won && JSON.stringify(r.reveal) === JSON.stringify(lab.reveal) && summaryOf(r, lab).pass, 'stars ' + stars + ' wins with the reveal');
   }
+  ok(stageResult('lab', lab, { ...run(1, 950), progress: 60 }).won, 'score 950 with the dish at 60% passes');
 });
 
 test('reveal is fixed by the theme, not by score', () => {
-  const low = stageResult('lab', lab, run(1, 0));
+  const low = stageResult('lab', { ...lab, winStars: 1 }, run(1, 0));
   const high = stageResult('lab', lab, run(3, 2400));
   ok(JSON.stringify(low.reveal) === JSON.stringify(high.reveal), 'same reveal');
 });

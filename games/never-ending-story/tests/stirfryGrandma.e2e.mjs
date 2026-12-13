@@ -1,4 +1,4 @@
-// Stir-Fry with Grandma 0.3.0 (GDP-0006 lab): how-to intro (no story, no hint button), a full round on Playwright's fake clock
+// Stir-Fry with Grandma 0.4.2 (GDP-0006 lab): score summary popup first, pass bar 2 stars (t1112u); how-to intro (no story, no hint button), a full round on Playwright's fake clock
 // with a bot on the beat, Grandma's rim tap and the recipe card with the engine's stars, «ปิด» rightmost and never under the
 // GOD bubble, the first-clear page, and the best stars on the difficulty button afterwards. Lab list shot from the practice list.
 // 412x915 (touch, easy) and 1280x800 (mouse, hard). /api is mocked as GOD; nothing reaches a real server.
@@ -120,6 +120,31 @@ async function run(width, height, { touch, difficulty, idle = false }) {
     beats += 1;
     if (beats >= 12 && !midShot) { await shot('04-mid-stir'); midShot = true; }
   }
+  // 0.4.2 (t1112u): the score summary popup comes first. Lab pass bar = 2 stars; below it is not a win.
+  const summary = page.locator('[data-testid="sfg-summary"]');
+  await tickUntil(summary, 'score summary popup', 20000);
+  await page.clock.runFor(300);
+  assert.equal(await stage.getAttribute('data-phase'), 'summary', vp + ': summary before anything else');
+  assert.match(await page.locator('[data-testid="sfg-summary-need"]').innerText(), /2 ดาว/, vp + ': pass bar shown');
+  const sumScore = Number(await page.locator('[data-testid="sfg-summary-score"]').innerText());
+  const sumStars = Number(await page.locator('[data-testid="sfg-summary-stars"]').getAttribute('data-stars'));
+  const pass = (await summary.getAttribute('data-pass')) === '1';
+  assert.equal(pass, sumStars >= 2, vp + ': pass iff 2+ stars (' + sumStars + ', ' + sumScore + ')');
+  if (!pass) {
+    await shot('06-summary-fail');
+    assert.equal(await page.locator('[data-testid="sfg-retry"]').count(), 1, vp + ': fail offers เล่นอีกครั้ง');
+    assert.equal(await page.locator('[data-testid="sfg-continue"], [data-testid="sfg-card"]').count(), 0, vp + ': fail never reaches the recipe card');
+    const ach = await page.evaluate(() => JSON.parse(localStorage.getItem('nesg.player.v1')).flow.achievements ?? []);
+    assert.ok(!ach.includes('first-clear:stirfry-grandma'), vp + ': no first clear below the bar');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nesg.stirfry-grandma.lab.v1.bests')), null, vp + ': no best stars below the bar');
+    await press(page.locator('[data-testid="sfg-retry"]'));
+    await tickUntil(page.locator('[data-testid="mgc-countdown"]'), 'retry countdown');
+    assert.deepEqual(errors, [], vp + ' fail: page errors');
+    await ctx.close();
+    return { vp: tag, difficulty, stars: sumStars, beats, pass };
+  }
+  await shot('06-summary-pass');
+  await press(page.locator('[data-testid="sfg-continue"]'));
   // Grandma taps the rim, then the card flips.
   await tickUntil(page.locator('[data-testid="sfg-stage"][data-phase="rim"], [data-testid="sfg-stage"][data-phase="reveal"]'), 'rim tap', 20000);
   if ((await stage.getAttribute('data-phase')) === 'rim') { await page.clock.runFor(450); await shot('06-rim'); }
@@ -136,12 +161,6 @@ async function run(width, height, { touch, difficulty, idle = false }) {
   const flip = await page.evaluate(() => document.querySelector('.sfg-flip').getAnimations().map((a) => a.playState));
   assert.ok(flip.every((p) => p === 'finished'), `${vp}: recipe card flipped to its front (${flip})`);
   await shot('07-reveal');
-  if (idle) {
-    assert.equal(stars, 1, `${vp} idle: a run with no input is a 1-star finish`);
-    assert.deepEqual(errors, [], `${vp} idle: page errors`);
-    await ctx.close();
-    return { vp: tag, difficulty, stars, beats };
-  }
 
   // «ปิด» is the rightmost button, inside the screen, and the GOD bubble never covers it or «ผัดอีกรอบ», wherever it is parked
   // on the right edge (the float is moved to each height in the page; the 64px bubble keeps its x).
@@ -200,7 +219,9 @@ async function run(width, height, { touch, difficulty, idle = false }) {
 const results = [];
 results.push(await run(412, 915, { touch: true, difficulty: 'easy' }));
 results.push(await run(1280, 800, { touch: false, difficulty: 'hard' }));
-// No fail: a round with no input at all still ends on the recipe card (1 star), never on a lose screen.
-results.push(await run(412, 915, { touch: true, difficulty: 'normal', idle: true }));
-for (const r of results) console.log(r.vp.endsWith("-idle") ? `ok ${r.vp} ${r.difficulty}: no input for the whole chart -> recipe card with ${r.stars} star, no lose screen` : `ok ${r.vp} ${r.difficulty}: full round (${r.beats} beats) -> recipe card, ${r.stars} stars, close rightmost and clear of the GOD bubble, first-clear page, best stars on the intro`);
+// Below the bar: a round with no input ends on the summary popup as not passed (1 star), no card, no first clear, retry.
+const idleRun = await run(412, 915, { touch: true, difficulty: 'normal', idle: true });
+assert.equal(idleRun.pass, false, 'idle run does not pass'); assert.equal(idleRun.stars, 1, 'idle run is 1 star');
+results.push(idleRun);
+for (const r of results) console.log(r.vp.endsWith("-idle") ? `ok ${r.vp} ${r.difficulty}: no input -> summary popup not passed (${r.stars} star), no recipe card, no first clear, retry` : `ok ${r.vp} ${r.difficulty}: full round (${r.beats} beats) -> recipe card, ${r.stars} stars, close rightmost and clear of the GOD bubble, first-clear page, best stars on the intro`);
 await browser.close();
