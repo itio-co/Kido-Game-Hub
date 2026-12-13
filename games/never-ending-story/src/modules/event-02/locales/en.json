@@ -130,5 +130,15 @@
   "case02.zodiac.virgo": "Virgo",
   "case02.zodiac.libra": "Libra",
   "case02.zodiac.scorpio": "Scorpio",
-  "case02.zodiac.sagittarius": "Sagittarius"
+  "case02.zodiac.sagittarius": "Sagittarius",
+  "case02.map.deck": "2F deck",
+  "case02.map.living": "Living room",
+  "case02.map.stairs": "Stairs",
+  "case02.walk.title": "Walk to the {room}",
+  "case02.walk.hint": "Tap the highlighted room on the plan to walk there",
+  "case02.walk.going": "Walking to the {room}…",
+  "case02.prop.filing-cabinet": "12-drawer cabinet",
+  "case02.prop.porch-lantern": "Lantern",
+  "case02.prop.lounge-chair": "Lounge chair",
+  "case02.prop.telescope": "Telescope"
 }

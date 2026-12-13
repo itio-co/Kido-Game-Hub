@@ -130,5 +130,15 @@
   "case02.zodiac.virgo": "กันย์",
   "case02.zodiac.libra": "ตุลย์",
   "case02.zodiac.scorpio": "พิจิก",
-  "case02.zodiac.sagittarius": "ธนู"
+  "case02.zodiac.sagittarius": "ธนู",
+  "case02.map.deck": "ระเบียงชั้น 2",
+  "case02.map.living": "ห้องนั่งเล่น",
+  "case02.map.stairs": "บันได",
+  "case02.walk.title": "เดินไปที่{room}",
+  "case02.walk.hint": "แตะห้องที่ไฮไลต์บนแผนผัง เพื่อเดินไป",
+  "case02.walk.going": "กำลังเดินไป{room}…",
+  "case02.prop.filing-cabinet": "ตู้ลิ้นชัก 12 ช่อง",
+  "case02.prop.porch-lantern": "ตะเกียง",
+  "case02.prop.lounge-chair": "เก้าอี้เอน",
+  "case02.prop.telescope": "กล้องโทรทรรศน์"
 }

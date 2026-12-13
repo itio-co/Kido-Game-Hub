@@ -54,6 +54,7 @@ async function tapLines(page) {
 const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data-step');
 
 let lanternPlayed = false;
+let walks = 0;
 { // God run
   const { ctx, page } = await open(true, '#/case-02');
   await page.locator('[data-testid="case02"]').waitFor({ timeout: 20000 });
@@ -67,6 +68,23 @@ let lanternPlayed = false;
     await shot(page, 'step-' + String(i).padStart(2, '0') + '-' + s + '-' + pg + '.png');
     const diff = page.locator('[data-testid="case02-diff-easy"]');
     if (await diff.count()) { await diff.click(); continue; }
+    // House walk (t1111u/t1118u): a scene in another room waits on the house map; tap the highlighted room, the camera travels there.
+    const walk = page.locator('[data-testid="case02-walk"]');
+    if (await walk.count()) {
+      const to = await walk.getAttribute('data-to');
+      assert.equal(await page.locator('[data-testid="case02-walk-grandma"]').isDisabled(), true, 'grandma room stays closed');
+      assert.equal(await page.locator('[data-testid="case02-next"]').count(), 0, 'no warp button while the scene is in another room');
+      await shot(page, 'walk-' + walks + '-map-' + to + '.png');
+      await page.locator('[data-testid="case02-walk-' + to + '"]').click();
+      await page.waitForTimeout(700);
+      assert.equal(await walk.getAttribute('data-travelling'), '1', 'walking');
+      await shot(page, 'walk-' + walks + '-mid-' + to + '.png');
+      await walk.waitFor({ state: 'detached', timeout: 6000 });
+      const sv = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
+      assert.equal(sv.room, to, 'arrived room saved');
+      walks += 1;
+      continue;
+    }
     const mek = page.locator('[data-testid="case02-map-mek"]');
     if (await mek.count()) { assert.equal(await page.locator('[data-testid="case02-map-grandma"]').isDisabled(), true, 'grandma room stays closed'); await mek.click(); continue; }
     await tapLines(page);
@@ -109,6 +127,7 @@ let lanternPlayed = false;
     if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else { await tapLines(page); await page.locator('[data-testid="case02-next"]').click(); }
   }
   assert.equal(await step(page), 'dial', 'reached the dial');
+  assert.ok(walks >= 6, 'walked between rooms (' + walks + ' walks)');
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
   const digits = [save.round.page, save.round.zodiac, save.round.hour].map((v) => v % 10);
   await page.locator('[data-testid="case02-tracker-btn"]').click();

@@ -3,7 +3,7 @@ import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
 import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
 import { buildLantern } from '../src/modules/lantern-shadow/puzzle.ts';
 import { case02Cleared, mergeCase02Save } from '../src/lib/case02Merge.ts';
-import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles } from '../src/modules/event-02/code.ts';
+import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles, roomOf, walkPath, HOUSE } from '../src/modules/event-02/code.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
@@ -76,4 +76,11 @@ ok(/mergeCase02Save\(p\['nesg\.case02\.v1'\]/.test(readFileSync(new URL('../../s
 }
 ok(!case02Cleared(null) && !case02Cleared('{bad') && !case02Cleared(JSON.stringify({ cleared: 0 })), 'case02Cleared false before a finish');
 ok(case02Cleared(JSON.stringify({ cleared: 1 })) && case02Cleared(JSON.stringify(mergeCase02Save({ cleared: 0 }, { cleared: 2 }))), 'case02Cleared true after a finish, kept by sync merge');
+{ // house walk (t1111u/t1118u)
+  ok(roomOf('opening', 0) === null && roomOf('grandma-ask', 0) === 'kitchen' && roomOf('cabinet', 0) === 'study', 'rooms per scene');
+  ok(roomOf('telescope', 0) === 'deck' && roomOf('telescope', 2) === 'mek', 'telescope on the deck, then Uncle Mek room');
+  ok(STEPS.every((st) => roomOf(st, 0) !== 'grandma'), 'no scene in Grandma room');
+  ok(HOUSE.find((r) => r.id === 'grandma')?.locked === true, 'Grandma room locked');
+  ok(walkPath('living', 'kitchen').length === 1 && walkPath('kitchen', 'study').length === 2, 'same floor walks straight, floor change goes via the stairs');
+}
 if (failed) process.exitCode = 1; else console.log('case02: ok');

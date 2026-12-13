@@ -80,7 +80,7 @@ export function collectionProgress(owned: readonly string[]): { have: number; to
 }
 
 /** Run save (device). One per play-through; a new run rolls a new round. */
-export type Case02Save = { v: 1; round: Round; step: Step; /** Chosen on the event card (GDP §2.1). */ difficulty?: 'easy' | 'medium' | 'hard'; tracker: { page?: boolean; zodiac?: boolean; hour?: boolean; star?: boolean }; stars: string[]; cleared: number };
+export type Case02Save = { v: 1; round: Round; step: Step; /** Chosen on the event card (GDP §2.1). */ difficulty?: 'easy' | 'medium' | 'hard'; tracker: { page?: boolean; zodiac?: boolean; hour?: boolean; star?: boolean }; stars: string[]; cleared: number; /** Room the player stands in (house walk, t1111u). */ room?: Room };
 export const SAVE_KEY = 'nesg.case02.v1';
 export function newRun(seed: number, prev?: Case02Save | null): Case02Save {
   return { v: 1, round: rollRound(seed), step: 'opening', difficulty: prev?.difficulty ?? 'medium', tracker: {}, stars: prev?.stars ?? [], cleared: prev?.cleared ?? 0 };
@@ -96,3 +96,36 @@ export function readSave(raw: string | null): Case02Save | null {
   }
 }
 
+
+/** House walk (t1111u/t1118u): every scene happens in a room; moving to a scene in another room goes through the house map
+ *  with the camera travelling along the plan (no warp). Grandma's room stays closed. */
+export type Room = 'living' | 'kitchen' | 'study' | 'mek' | 'deck' | 'grandma';
+export type RoomBox = { id: Room; floor: 1 | 2; x: number; y: number; w: number; h: number; locked?: boolean };
+export const HOUSE: RoomBox[] = [
+  { id: 'study', floor: 2, x: 6, y: 8, w: 28, h: 34 },
+  { id: 'mek', floor: 2, x: 36, y: 8, w: 28, h: 34 },
+  { id: 'deck', floor: 2, x: 66, y: 8, w: 28, h: 34 },
+  { id: 'living', floor: 1, x: 6, y: 56, w: 28, h: 34 },
+  { id: 'kitchen', floor: 1, x: 36, y: 56, w: 28, h: 34 },
+  { id: 'grandma', floor: 1, x: 66, y: 56, w: 28, h: 34, locked: true },
+];
+/** Stairs between the floors (plan %): a walk that changes floor goes through here. */
+export const STAIRS = { x: 20, y: 49 };
+export const centreOf = (room: Room) => { const r = HOUSE.find((b) => b.id === room)!; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+/** Plan points the walker passes from one room to another (via the stairs when the floor changes). */
+export function walkPath(from: Room, to: Room): { x: number; y: number }[] {
+  const a = HOUSE.find((b) => b.id === from)!, b = HOUSE.find((r) => r.id === to)!;
+  return a.floor === b.floor ? [centreOf(to)] : [STAIRS, centreOf(to)];
+}
+const ROOM_OF: Partial<Record<Step, Room>> = {
+  'grandma-ask': 'kitchen', 'study-shelf': 'study', 'disc-front': 'study', 'disc-back': 'study', cabinet: 'study', 'drawer-try': 'study',
+  'grandma-recipe': 'kitchen', stirfry: 'kitchen', 'recipe-card': 'kitchen', dinner: 'kitchen',
+  'night-sound': 'deck', 'porch-mek': 'deck', knot: 'deck', 'lantern-lit': 'deck', 'disc-insert': 'deck', lantern: 'deck', 'memory-1': 'deck', 'memory-2': 'deck',
+  telescope: 'deck', chair: 'deck', 'connecting-star': 'deck', 'star-get': 'deck',
+  'study-night': 'study', photo: 'study', dial: 'study', socket: 'study', 'drawer-open': 'study', collection: 'study',
+};
+/** The room a scene happens in (null = no room: opening comic, done). Telescope page 2 is Uncle Mek's room. */
+export function roomOf(step: Step, page: number): Room | null {
+  if (step === 'telescope' && page === 2) return 'mek';
+  return ROOM_OF[step] ?? null;
+}

@@ -8,7 +8,7 @@
   import { LanternShadowStage } from '../lantern-shadow';
   import { ConnectingStarStage } from '../connecting-star';
   import { itemBySlug, itemCopy } from '../item';
-  import { SAVE_KEY, ZODIAC, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
+  import { HOUSE, SAVE_KEY, ZODIAC, centreOf, roomOf, walkPath, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
   import { DISC_SLUG, starSlug } from './items.ts';
   import { recordCaseClear } from './clears.ts';
   import { markDirty } from '../../lib/cloudSync';
@@ -103,7 +103,7 @@
     const s = save.step;
     if (s === 'opening' && page < 2) { page += 1; return; }
     if (s === 'memory-2' && page === 0) { page = 1; return; }
-    if (s === 'telescope' && page === 0) { page = 1; return; }
+    if (s === 'telescope' && page === 0) { page = 2; return; }
     if (s === 'disc-back') got(DISC_SLUG);
     if (s === 'recipe-card') { save.tracker.page = true; onBook?.(); }
     if (s === 'star-get') {
@@ -132,6 +132,28 @@
   /** Case card difficulty for the four minigames (the stages call it 'normal'). */
   const stageDiff = $derived(save.difficulty === 'hard' ? 'hard' : save.difficulty === 'easy' ? 'easy' : 'normal');
   const isGame = $derived(['stirfry', 'knot', 'lantern', 'connecting-star'].includes(save.step));
+  /** House walk (t1111u/t1118u): a scene in another room waits until the player walks there on the house map. */
+  const needRoom = $derived(roomOf(save.step, page));
+  const walking = $derived(!!needRoom && needRoom !== (save.room ?? 'living'));
+  let walker = $state<{ x: number; y: number } | null>(null);
+  let travelling = $state(false);
+  const LEG_MS = 900;
+  function walkTo(room: Room) {
+    if (travelling || room !== needRoom) return;
+    const from = (save.room ?? 'living') as Room;
+    travelling = true;
+    walker = centreOf(from);
+    const path = walkPath(from, room);
+    path.forEach((pt, i) => setTimeout(() => (walker = pt), 60 + i * LEG_MS));
+    setTimeout(() => { save.room = room; travelling = false; walker = null; persist(); }, 60 + path.length * LEG_MS + 350);
+  }
+  const cam = $derived(walker ?? centreOf((save.room ?? 'living') as Room));
+  const PROPS = [
+    { id: 'filing-cabinet', icon: '🗄️', x: 12, y: 34 },
+    { id: 'porch-lantern', icon: '🏮', x: 72, y: 34 },
+    { id: 'lounge-chair', icon: '🪑', x: 80, y: 34 },
+    { id: 'telescope', icon: '🔭', x: 88, y: 34 },
+  ];
   const ROOMS = [
     { id: 'study', floor: 2, x: 8, y: 10, w: 40, h: 34 },
     { id: 'mek', floor: 2, x: 52, y: 10, w: 40, h: 34, open: true },
@@ -149,6 +171,27 @@
       {:else if save.step === 'lantern'}<LanternShadowStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('disc-insert')} />
       {:else}<ConnectingStarStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('chair')} />{/if}
       {#if god}<button class="c2-skip" data-testid="case02-skip" onclick={() => { gameWon = false; next(); }}>{tt('skip')}</button>{/if}
+    </div>
+  {:else if walking && needRoom}
+    <div class="c2-walk" data-testid="case02-walk" data-from={save.room ?? 'living'} data-to={needRoom} data-travelling={travelling ? '1' : '0'}>
+      <header class="c2-hud"><button class="c2-x" onclick={onExit} aria-label={tt('hud.exit')}>←</button><span>{tt('walk.title', { room: tt('map.' + needRoom) })}</span><span></span></header>
+      <div class="c2-house">
+        <div class="cam" class:moving={travelling} style="transform: scale({travelling ? 1.6 : 1}) translate({travelling ? 50 - cam.x : 0}%, {travelling ? 50 - cam.y : 0}%)">
+          <span class="fl f2">{tt('map.floor2')}</span><span class="fl f1">{tt('map.floor1')}</span>
+          {#each HOUSE as r (r.id)}
+            <button class="hroom" class:target={r.id === needRoom} class:here={r.id === (save.room ?? 'living')} class:locked={r.locked}
+              style="left:{r.x}%;top:{r.y}%;width:{r.w}%;height:{r.h}%" data-testid={'case02-walk-' + r.id}
+              disabled={r.locked || r.id !== needRoom || travelling} title={r.locked ? tt('map.locked') : ''} onclick={() => walkTo(r.id)}>
+              {#if r.locked}🔒 {/if}{tt('map.' + r.id)}
+            </button>
+          {/each}
+          <span class="stairs" style="left:20%;top:49%">{tt('map.stairs')}</span>
+          <!-- Tripo props (public/models/case02-*.glb) placed in their rooms on the plan: cabinet in the study; lantern, lounge chair and telescope on the 2F deck. -->
+          {#each PROPS as pr (pr.id)}<span class="prop" data-testid={'case02-prop-' + pr.id} title={tt('prop.' + pr.id)} style="left:{pr.x}%;top:{pr.y}%">{pr.icon}</span>{/each}
+          <span class="me" data-testid="case02-walker" style="left:{(walker ?? centreOf((save.room ?? 'living') as Room)).x}%;top:{(walker ?? centreOf((save.room ?? 'living') as Room)).y}%">🧒</span>
+        </div>
+      </div>
+      <footer class="c2-panel"><p class="c2-line">{travelling ? tt('walk.going', { room: tt('map.' + needRoom) }) : tt('walk.hint')}</p></footer>
     </div>
   {:else}
     <div class="c2-plate" class:dim={beat?.dim} class:sepia={beat?.sepia}>
@@ -313,6 +356,20 @@
   .c2-row { display: flex; gap: 8px; }
   .c2-row .c2-next { flex: 1; }
   .c2-toast { position: absolute; z-index: 5; top: 56px; left: 50%; transform: translateX(-50%); margin: 0; background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  .c2-walk { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+  .c2-house { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; margin: 10px; border-radius: 16px; background: var(--chip); }
+  .c2-house .cam { position: absolute; inset: 0; transform-origin: 50% 50%; transition: transform 0.9s ease-in-out; }
+  .c2-house .hroom { position: absolute; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.85em; opacity: 0.6; }
+  .c2-house .hroom.here { opacity: 1; outline: 3px dashed var(--accent); }
+  .c2-house .hroom.target { opacity: 1; background: var(--accent); color: var(--accent-ink); font-weight: 800; animation: c2-pulse 1.4s ease-in-out infinite; }
+  .c2-house .hroom.locked { opacity: 0.4; }
+  .c2-house .fl { position: absolute; left: 6%; font-size: 0.75em; opacity: 0.7; }
+  .c2-house .f2 { top: 2%; } .c2-house .f1 { top: 50%; }
+  .c2-house .stairs { position: absolute; transform: translate(-50%, -50%); font-size: 0.7em; padding: 1px 6px; border-radius: 6px; background: var(--paper); border: 1px dashed var(--ink); }
+  .c2-house .prop { position: absolute; transform: translate(-50%, -50%); font-size: 18px; pointer-events: none; }
+  .c2-house .me { position: absolute; transform: translate(-50%, 20%); font-size: 26px; transition: left 0.9s linear, top 0.9s linear; pointer-events: none; }
+  @keyframes c2-pulse { 50% { box-shadow: 0 0 0 6px var(--accent); } }
+  @media (prefers-reduced-motion: reduce) { .c2-house .cam, .c2-house .me { transition-duration: 0.2s; } .c2-house .hroom.target { animation: none; } }
   .c2-map { position: absolute; z-index: 2; left: 6%; right: 6%; top: 14%; bottom: 30%; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; }
   .c2-map h3 { margin: 0 0 6px; text-align: center; }
   .c2-map .plan { position: relative; flex: 1; }
