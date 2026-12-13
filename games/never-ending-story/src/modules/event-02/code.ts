@@ -2,18 +2,18 @@
 
 /** Zodiac by the month number of the Thai month whose name holds it (GDP t188u item 59). Star id Z01–Z12 = that month number. */
 export const ZODIAC = [
-  { month: 1, id: 'capricorn', th: 'มังกร', monthTh: 'มกราคม', glyph: '♑' },
-  { month: 2, id: 'aquarius', th: 'กุมภ์', monthTh: 'กุมภาพันธ์', glyph: '♒' },
-  { month: 3, id: 'pisces', th: 'มีน', monthTh: 'มีนาคม', glyph: '♓' },
-  { month: 4, id: 'aries', th: 'เมษ', monthTh: 'เมษายน', glyph: '♈' },
-  { month: 5, id: 'taurus', th: 'พฤษภ', monthTh: 'พฤษภาคม', glyph: '♉' },
-  { month: 6, id: 'gemini', th: 'เมถุน', monthTh: 'มิถุนายน', glyph: '♊' },
-  { month: 7, id: 'cancer', th: 'กรกฎ', monthTh: 'กรกฎาคม', glyph: '♋' },
-  { month: 8, id: 'leo', th: 'สิงห์', monthTh: 'สิงหาคม', glyph: '♌' },
-  { month: 9, id: 'virgo', th: 'กันย์', monthTh: 'กันยายน', glyph: '♍' },
-  { month: 10, id: 'libra', th: 'ตุลย์', monthTh: 'ตุลาคม', glyph: '♎' },
-  { month: 11, id: 'scorpio', th: 'พิจิก', monthTh: 'พฤศจิกายน', glyph: '♏' },
-  { month: 12, id: 'sagittarius', th: 'ธนู', monthTh: 'ธันวาคม', glyph: '♐' },
+  { month: 1, id: 'capricorn', glyph: '♑' },
+  { month: 2, id: 'aquarius', glyph: '♒' },
+  { month: 3, id: 'pisces', glyph: '♓' },
+  { month: 4, id: 'aries', glyph: '♈' },
+  { month: 5, id: 'taurus', glyph: '♉' },
+  { month: 6, id: 'gemini', glyph: '♊' },
+  { month: 7, id: 'cancer', glyph: '♋' },
+  { month: 8, id: 'leo', glyph: '♌' },
+  { month: 9, id: 'virgo', glyph: '♍' },
+  { month: 10, id: 'libra', glyph: '♎' },
+  { month: 11, id: 'scorpio', glyph: '♏' },
+  { month: 12, id: 'sagittarius', glyph: '♐' },
 ] as const;
 export type Zodiac = (typeof ZODIAC)[number];
 
@@ -80,10 +80,10 @@ export function collectionProgress(owned: readonly string[]): { have: number; to
 }
 
 /** Run save (device). One per play-through; a new run rolls a new round. */
-export type Case02Save = { v: 1; round: Round; step: Step; tracker: { page?: boolean; zodiac?: boolean; hour?: boolean; star?: boolean }; stars: string[]; cleared: number };
+export type Case02Save = { v: 1; round: Round; step: Step; /** Chosen on the event card (GDP §2.1). */ difficulty?: 'easy' | 'medium' | 'hard'; tracker: { page?: boolean; zodiac?: boolean; hour?: boolean; star?: boolean }; stars: string[]; cleared: number };
 export const SAVE_KEY = 'nesg.case02.v1';
 export function newRun(seed: number, prev?: Case02Save | null): Case02Save {
-  return { v: 1, round: rollRound(seed), step: 'opening', tracker: {}, stars: prev?.stars ?? [], cleared: prev?.cleared ?? 0 };
+  return { v: 1, round: rollRound(seed), step: 'opening', difficulty: prev?.difficulty ?? 'medium', tracker: {}, stars: prev?.stars ?? [], cleared: prev?.cleared ?? 0 };
 }
 export function readSave(raw: string | null): Case02Save | null {
   if (!raw) return null;

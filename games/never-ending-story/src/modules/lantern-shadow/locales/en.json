@@ -53,5 +53,21 @@
   "lanternShadow.turnLeft": "Turn anticlockwise",
   "lanternShadow.turnRight": "Turn clockwise",
   "lanternShadow.wall": "Shadow wall. Light spots from the stencil plates",
-  "lanternShadow.wheelValue": "Plate {n}, click {pos} of {total}"
+  "lanternShadow.wheelValue": "Plate {n}, click {pos} of {total}",
+  "lanternShadow.f.z-capricorn": "Capricorn",
+  "lanternShadow.f.z-aquarius": "Aquarius",
+  "lanternShadow.f.z-pisces": "Pisces",
+  "lanternShadow.f.z-aries": "Aries",
+  "lanternShadow.f.z-taurus": "Taurus",
+  "lanternShadow.f.z-gemini": "Gemini",
+  "lanternShadow.f.z-cancer": "Cancer",
+  "lanternShadow.f.z-leo": "Leo",
+  "lanternShadow.f.z-virgo": "Virgo",
+  "lanternShadow.f.z-libra": "Libra",
+  "lanternShadow.f.z-scorpio": "Scorpio",
+  "lanternShadow.f.z-sagittarius": "Sagittarius",
+  "lanternShadow.theme.case02.accept": "Turn the disc",
+  "lanternShadow.theme.case02.cardTitle": "Zodiac shadow on the wall",
+  "lanternShadow.theme.case02.light": "The lantern is lit. Turn the disc",
+  "lanternShadow.theme.case02.win": "The shadow is the {name} constellation!"
 }

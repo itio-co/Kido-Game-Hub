@@ -1,15 +1,562 @@
 {
   "lab": {
     "copy": "lanternShadow.theme.lab",
-    "puzzles": ["heart", "d7", "star", "d1", "d4", "moon", "d2", "d3", "d5", "tree", "d6", "d9", "fish", "d8", "d0"],
+    "puzzles": [
+      "heart",
+      "d7",
+      "star",
+      "d1",
+      "d4",
+      "moon",
+      "d2",
+      "d3",
+      "d5",
+      "tree",
+      "d6",
+      "d9",
+      "fish",
+      "d8",
+      "d0"
+    ],
     "rules": {
-      "easy": { "plates": 2, "snapDeg": 20, "decoy": false, "hints": ["ghost", "blink", "lock"] },
-      "normal": { "plates": 3, "snapDeg": 12, "decoy": false, "hints": ["blink", "lock", "ghost"] },
-      "hard": { "plates": 4, "snapDeg": 7, "decoy": true, "hints": ["blink", "lock", "ghost"] }
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
     },
     "maxHints": 3,
     "seed": 20005,
     "lit": "tap",
+    "reveal": null
+  },
+  "case02-capricorn": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-capricorn"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20101,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-aquarius": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-aquarius"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20102,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-pisces": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-pisces"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20103,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-aries": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-aries"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20104,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-taurus": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-taurus"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20105,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-gemini": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-gemini"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20106,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-cancer": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-cancer"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20107,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-leo": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-leo"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20108,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-virgo": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-virgo"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20109,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-libra": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-libra"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20110,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-scorpio": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-scorpio"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20111,
+    "lit": "prelit",
+    "reveal": null
+  },
+  "case02-sagittarius": {
+    "copy": "lanternShadow.theme.case02",
+    "puzzles": [
+      "z-sagittarius"
+    ],
+    "rules": {
+      "easy": {
+        "plates": 2,
+        "snapDeg": 20,
+        "decoy": false,
+        "hints": [
+          "ghost",
+          "blink",
+          "lock"
+        ]
+      },
+      "normal": {
+        "plates": 3,
+        "snapDeg": 12,
+        "decoy": false,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      },
+      "hard": {
+        "plates": 4,
+        "snapDeg": 7,
+        "decoy": true,
+        "hints": [
+          "blink",
+          "lock",
+          "ghost"
+        ]
+      }
+    },
+    "maxHints": 3,
+    "seed": 20112,
+    "lit": "prelit",
     "reveal": null
   }
 }

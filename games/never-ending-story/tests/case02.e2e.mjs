@@ -48,11 +48,17 @@ const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data
   const { ctx, page } = await open(true, '#/case-02');
   await page.locator('[data-testid="case02"]').waitFor({ timeout: 20000 });
   const want = { 'disc-front': '01-disc-front', 'disc-back': '02-disc-back', cabinet: '03-cabinet', 'recipe-card': '04-recipe-card', 'porch-mek': '05-lantern-porch', 'memory-1': '06-memory-shadow', 'memory-2': '07-memory', chair: '08-chair', 'star-get': '09-star', 'night-sound': '10-porch-night', photo: '11-photo-clock' };
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     const s = await step(page);
     if (s === 'dial') break;
     await page.waitForTimeout(150);
     if (want[s]) await shot(page, want[s] + '.png');
+    const pg = await page.locator('[data-testid="case02"]').getAttribute('data-page');
+    await shot(page, 'step-' + String(i).padStart(2, '0') + '-' + s + '-' + pg + '.png');
+    const diff = page.locator('[data-testid="case02-diff-easy"]');
+    if (await diff.count()) { await diff.click(); continue; }
+    const mek = page.locator('[data-testid="case02-map-mek"]');
+    if (await mek.count()) { assert.equal(await page.locator('[data-testid="case02-map-grandma"]').isDisabled(), true, 'grandma room stays closed'); await mek.click(); continue; }
     if (s === 'recipe-card') { await page.locator('[data-testid="case02-next"]').click(); continue; }
     const skip = page.locator('[data-testid="case02-skip"]');
     if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else await page.locator('[data-testid="case02-next"]').click();

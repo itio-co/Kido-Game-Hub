@@ -53,5 +53,21 @@
   "lanternShadow.turnLeft": "หมุนทวนเข็ม",
   "lanternShadow.turnRight": "หมุนตามเข็ม",
   "lanternShadow.wall": "ผนังเงา จุดแสงของแผ่นฉลุ",
-  "lanternShadow.wheelValue": "แผ่น {n} ช่องที่ {pos} จาก {total}"
+  "lanternShadow.wheelValue": "แผ่น {n} ช่องที่ {pos} จาก {total}",
+  "lanternShadow.f.z-capricorn": "ราศีมังกร",
+  "lanternShadow.f.z-aquarius": "ราศีกุมภ์",
+  "lanternShadow.f.z-pisces": "ราศีมีน",
+  "lanternShadow.f.z-aries": "ราศีเมษ",
+  "lanternShadow.f.z-taurus": "ราศีพฤษภ",
+  "lanternShadow.f.z-gemini": "ราศีเมถุน",
+  "lanternShadow.f.z-cancer": "ราศีกรกฎ",
+  "lanternShadow.f.z-leo": "ราศีสิงห์",
+  "lanternShadow.f.z-virgo": "ราศีกันย์",
+  "lanternShadow.f.z-libra": "ราศีตุลย์",
+  "lanternShadow.f.z-scorpio": "ราศีพิจิก",
+  "lanternShadow.f.z-sagittarius": "ราศีธนู",
+  "lanternShadow.theme.case02.accept": "เริ่มหมุนแผ่น",
+  "lanternShadow.theme.case02.cardTitle": "เงาราศีบนผนัง",
+  "lanternShadow.theme.case02.light": "โคมติดไฟแล้ว หมุนแผ่นได้เลย",
+  "lanternShadow.theme.case02.win": "เงาบนผนังเป็นรูปกลุ่มดาว{name}!"
 }

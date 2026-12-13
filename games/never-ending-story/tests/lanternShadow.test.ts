@@ -34,10 +34,10 @@ const wall = (id: string, plates: number, angles: number[]) => {
 const target = (id: string) => new Set(figureDots(FIGURES[id]).map(([x, y]) => key([CENTER + x, CENTER + y])));
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((k) => b.has(k));
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.5 (lab settings gear)', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.1.6 (zodiac figures for Case 02)', () => {
   ok(mod.id === 'lantern-shadow' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0005', 'tags');
-  ok(mod.version === '0.1.5', 'version');
+  ok(mod.version === '0.1.6', 'version');
   ok(!!godTh['god.lab.game.lantern-shadow'], 'lab menu label');
 });
 
@@ -57,7 +57,7 @@ test('figures: digits 0-9 and 5 pictures, all valid, all named in th and en', ()
 test('lab theme: valid, every figure, copy in th and en, keys match', () => {
   const e = themeErrors('lab', lab, FIGURES);
   ok(!e.length, e.join('; '));
-  ok(lab.puzzles.length === Object.keys(FIGURES).length && lab.puzzles[0] === 'heart', 'order');
+  ok(lab.puzzles.length === Object.keys(FIGURES).filter((id) => FIGURES[id]!.group !== 'event').length && lab.puzzles[0] === 'heart', 'order');
   ok(lab.rules.easy.plates === 2 && lab.rules.normal.plates === 3 && lab.rules.hard.plates === 4, 'GDP §6 plates 2/3/4');
   ok(lab.rules.easy.snapDeg > lab.rules.normal.snapDeg && lab.rules.normal.snapDeg > lab.rules.hard.snapDeg, 'snap narrows');
   ok(lab.rules.hard.decoy && !lab.rules.easy.decoy, 'decoy on hard only');

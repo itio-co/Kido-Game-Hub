@@ -43,6 +43,8 @@ export type AchievementInput = {
   games: readonly { game: string; title: string }[];
   /** `session.achievements`: the player's saved first-clear ids. */
   firstClears: readonly string[];
+  /** 1.4.0: 'collections' achievements (achievements.json kind collections): item slugs of the set and the ones the player owns (room storage, synced with the save). Complete only when every item is owned. */
+  collections?: readonly { id: string; items: readonly string[]; owned: readonly string[] }[];
 };
 
 export function buildCatalog(input: AchievementInput): AchievementCatalog {
@@ -76,6 +78,17 @@ export function buildCatalog(input: AchievementInput): AchievementCatalog {
       value: earned ? 1 : 0, target: 1, earned, times: earned ? 1 : 0,
     });
   }
+  const sets: AchievementEntry[] = (input.collections ?? []).map((c) => {
+    const have = c.items.filter((slug) => c.owned.includes(slug)).length;
+    const earned = c.items.length > 0 && have >= c.items.length;
+    return {
+      id: 'collection:' + c.id, group: 'collections', icon: firstClearIconId('connecting-star'),
+      name: { key: 'gam.ach.collections.' + c.id + '.name', params: { n: c.items.length } },
+      desc: { key: 'gam.ach.collections.' + c.id + '.desc', params: { n: c.items.length } },
+      value: have, target: c.items.length, earned, times: earned ? 1 : 0,
+    };
+  });
+  if (sets.length) groups.push({ id: 'collections', titleKey: 'gam.group.collections', entries: sets, earned: sets.filter((e) => e.earned).length });
   if (clears.length) groups.push({ id: 'first-clear', titleKey: 'gam.group.first-clear', entries: clears, earned: clears.filter((e) => e.earned).length });
   return { groups, earned: groups.reduce((a, g) => a + g.earned, 0), total: groups.reduce((a, g) => a + g.entries.length, 0) };
 }
