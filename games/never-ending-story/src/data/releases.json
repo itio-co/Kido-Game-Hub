@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.12.0",
+      "date": "2026-12-13",
+      "title": {
+        "en": "Color Paths and Squirrel Go Nuts now unlock their levels in order",
+        "th": "ทางใครทางมัน และกระรอกเก็บลูกไม้ ต้องผ่านด่านตามลำดับ"
+      },
+      "body": {
+        "en": "In Color Paths and Squirrel Go Nuts, level N+1 stays locked until you clear level N. Locked levels are dimmed with a lock and show a hint when tapped, and cleared levels show the stars you earned and can be replayed for more. Because these games did not store which levels you had cleared before, everyone starts again at level 1. We are also preparing a new story case.",
+        "th": "ในเกมทางใครทางมัน และกระรอกเก็บลูกไม้ ด่านถัดไปจะปลดล็อกเมื่อผ่านด่านก่อนหน้าแล้วเท่านั้น ด่านที่ยังล็อกจะจางและมีรูปกุญแจ กดแล้วจะมีคำใบ้ ส่วนด่านที่ผ่านแล้วจะโชว์ดาวที่ได้และกลับไปเล่นเก็บดาวเพิ่มได้ เนื่องจากเดิมเกมไม่ได้บันทึกว่าผ่านด่านไหนไปแล้ว ทุกคนจึงเริ่มที่ด่าน 1 ใหม่ นอกจากนี้เรากำลังเตรียมคดีใหม่ในเนื้อเรื่องอยู่"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.12.0"
+    },
+    {
       "version": "0.11.5",
       "date": "2026-12-13",
       "title": {
