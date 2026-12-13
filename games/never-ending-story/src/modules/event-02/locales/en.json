@@ -135,10 +135,13 @@
   "case02.map.living": "Living room",
   "case02.map.stairs": "Stairs",
   "case02.walk.title": "Walk to the {room}",
-  "case02.walk.hint": "Tap the highlighted room on the plan to walk there",
+  "case02.walk.hint": "Tap a room on the plan, or a door to walk to the next room",
   "case02.walk.going": "Walking to the {room}…",
   "case02.prop.filing-cabinet": "12-drawer cabinet",
   "case02.prop.porch-lantern": "Lantern",
   "case02.prop.lounge-chair": "Lounge chair",
-  "case02.prop.telescope": "Telescope"
+  "case02.prop.telescope": "Telescope",
+  "case02.walk.look": "Look around",
+  "case02.walk.map": "🗺️ House map",
+  "case02.map.lockedRoom": "Grandma's bedroom is locked. You can't go in yet."
 }

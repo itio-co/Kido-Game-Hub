@@ -75,11 +75,22 @@ let walks = 0;
       assert.equal(await page.locator('[data-testid="case02-walk-grandma"]').isDisabled(), true, 'grandma room stays closed');
       assert.equal(await page.locator('[data-testid="case02-next"]').count(), 0, 'no warp button while the scene is in another room');
       await shot(page, 'walk-' + walks + '-map-' + to + '.png');
-      await page.locator('[data-testid="case02-walk-' + to + '"]').click();
-      await page.waitForTimeout(700);
+      await page.locator('[data-testid="case02-house3d"]').waitFor({ timeout: 10000 });
+      const exitBtn = page.locator('[data-testid="case02-exit-' + to + '"]');
+      if (walks === 0) {
+        // click-walk: close the map, look at the 3D room, tap the door to the next room
+        await page.locator('[data-testid="case02-map-toggle"]').click();
+        await page.waitForTimeout(1500);
+        await shot(page, 'walk-' + walks + '-room3d.png');
+        assert.equal(await exitBtn.count(), 1, 'door exit to ' + to);
+        await exitBtn.click();
+      } else {
+        await page.locator('[data-testid="case02-walk-' + to + '"]').click();
+      }
+      await page.waitForTimeout(900);
       assert.equal(await walk.getAttribute('data-travelling'), '1', 'walking');
       await shot(page, 'walk-' + walks + '-mid-' + to + '.png');
-      await walk.waitFor({ state: 'detached', timeout: 6000 });
+      await walk.waitFor({ state: 'detached', timeout: 30000 });
       const sv = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
       assert.equal(sv.room, to, 'arrived room saved');
       walks += 1;

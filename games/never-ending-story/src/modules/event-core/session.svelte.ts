@@ -622,6 +622,9 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   /** True while GOD is active (the shell sets it from the GOD float's own condition). Lab cards list and open only then. */
   let labAccess = $state(false);
+  /** Feature-flag actions the player holds (spots with flag / unlessFlag on the house map). */
+  let flags = $state<string[]>([]);
+  const spotFlagOk = (item: { flag?: string; unlessFlag?: string }) => (!item.flag || flags.includes(item.flag)) && (!item.unlessFlag || !flags.includes(item.unlessFlag));
   const unlockState = () => ({ played, achievements, god: labAccess });
 
   /** Practice menu: a first clear opens the card; saves from before 0.9.2 keep their `played` unlocks. */
@@ -870,6 +873,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'locked') {
       showToast(action.text, true);
+      return;
+    }
+    if (action.type === 'open-event') {
+      openWithOpener(action.eventId);
       return;
     }
     if (action.type === 'floor') {
@@ -1161,6 +1168,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       if (item.when !== 'always' && item.when !== slot) return false;
       if (item.slug === 'flow/star-box/lock' && solved) return false;
       if (hasFloors && item.floor && item.floor !== mapFloor) return false;
+      if (!spotFlagOk(item)) return false;
       return true;
     });
   });
@@ -1349,6 +1357,8 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     cardIsLab,
     get labAccess() { return labAccess; },
     setLabAccess(next: boolean) { labAccess = next; },
+    setFlags(next: string[]) { flags = next; },
+    spotFlagOk,
     addFirstClear,
     addKeepable,
     gameTitle,

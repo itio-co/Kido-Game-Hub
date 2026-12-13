@@ -1,3 +1,4 @@
+import { path3d, pathLength, exitsOf, PROPS3D, ROOMS3D } from '../src/modules/event-02/house3d.ts';
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
 import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
 import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
@@ -82,5 +83,14 @@ ok(case02Cleared(JSON.stringify({ cleared: 1 })) && case02Cleared(JSON.stringify
   ok(STEPS.every((st) => roomOf(st, 0) !== 'grandma'), 'no scene in Grandma room');
   ok(HOUSE.find((r) => r.id === 'grandma')?.locked === true, 'Grandma room locked');
   ok(walkPath('living', 'kitchen').length === 1 && walkPath('kitchen', 'study').length === 2, 'same floor walks straight, floor change goes via the stairs');
+}
+{ // 3D house walk (t1119u)
+  ok(ROOMS3D.length === 6 && ROOMS3D.find((r) => r.id === 'grandma')?.locked === true, '6 rooms, Grandma locked');
+  const same = path3d('living', 'kitchen'), up = path3d('kitchen', 'study');
+  ok(same.every((p) => p[1] === 0) && up.some((p) => p[1] === 0) && up.some((p) => p[1] === 3), 'floor change climbs the stairs');
+  ok(pathLength(up) > pathLength(same), 'stairs walk is longer');
+  const end = up[up.length - 1]!; ok(end[0] === 2 && end[1] === 3, 'ends inside the study');
+  ok(exitsOf('living').includes('kitchen') && exitsOf('living').includes('study') && exitsOf('kitchen').includes('grandma'), 'door exits to adjacent rooms and the stairs');
+  ok(PROPS3D.map((p) => p.room).join() === 'study,deck,deck,deck', 'cabinet in the study, lantern/chair/telescope on the deck');
 }
 if (failed) process.exitCode = 1; else console.log('case02: ok');

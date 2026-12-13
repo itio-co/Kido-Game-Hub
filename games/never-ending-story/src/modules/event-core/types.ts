@@ -74,7 +74,9 @@ export type FlowAction =
   | { type: 'take-poster' }
   | { type: 'show-photo' }
   | { type: 'ending-comic' }
-  | { type: 'egg-fan' };
+  | { type: 'egg-fan' }
+  /** Open another event's own view (event-core 1.10.1: Case 02 rooms on the Case 01 house map). */
+  | { type: 'open-event'; eventId: string };
 
 export type ScreenDef = Identity & {
   kind: 'screen';
@@ -98,6 +100,10 @@ export type FlowSpot = Identity & {
   doneEvidence?: string | null;
   /** On a multi-floor map: the floor this spot sits on. */
   floor?: 1 | 2;
+  /** Only shown to players who hold this action (feature flag), e.g. feature:case-02. */
+  flag?: string;
+  /** Hidden from players who hold this action (the flagged spot replaces it). */
+  unlessFlag?: string;
 };
 
 /** One floor of a multi-floor house map. */

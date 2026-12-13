@@ -135,10 +135,13 @@
   "case02.map.living": "ห้องนั่งเล่น",
   "case02.map.stairs": "บันได",
   "case02.walk.title": "เดินไปที่{room}",
-  "case02.walk.hint": "แตะห้องที่ไฮไลต์บนแผนผัง เพื่อเดินไป",
+  "case02.walk.hint": "แตะห้องบนแผนผัง หรือแตะประตูเพื่อเดินไปห้องข้าง ๆ",
   "case02.walk.going": "กำลังเดินไป{room}…",
   "case02.prop.filing-cabinet": "ตู้ลิ้นชัก 12 ช่อง",
   "case02.prop.porch-lantern": "ตะเกียง",
   "case02.prop.lounge-chair": "เก้าอี้เอน",
-  "case02.prop.telescope": "กล้องโทรทรรศน์"
+  "case02.prop.telescope": "กล้องโทรทรรศน์",
+  "case02.walk.look": "ดูห้องนี้",
+  "case02.walk.map": "🗺️ แผนผังบ้าน",
+  "case02.map.lockedRoom": "ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ"
 }

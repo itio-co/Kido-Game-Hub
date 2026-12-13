@@ -222,6 +222,8 @@
   /** feature:case-02 (event-02 0.1.0): Case 02 «ลิ้นชักหมายเลข 7» opens from the event picker as its own view. God only for now; the case-01 lock does not apply to flag holders. */
   const case02On = $derived(can(effective.role, CASE02_FLAG, effective.actions));
   const playingCase02 = $derived(case02On && route.startsWith('#/case-02'));
+  /** Case 02 rooms on the Case 01 house map (spots with flag feature:case-02). */
+  $effect(() => session.setFlags(case02On ? [CASE02_FLAG] : []));
   $effect(() => registerEventOpener('case-02', () => {
     if (!case02On) return false;
     window.location.hash = '#/case-02';
