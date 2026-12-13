@@ -3,6 +3,7 @@
   import { t } from '../../lib/i18n';
   import { INVITE_GATE_EVENT, readInviteCode } from '../../lib/inviteStore';
   import { completeLineName, readLineSignup, startLineLogin } from '../../lib/lineAuth';
+  import { lineNameFailure } from '../../lib/lineSignupTicket';
   import { acceptedNickname, nicknameError } from '../../lib/nickname';
   import { ensureToken } from '../../lib/cloudSync';
   import { readPlayerId, setNickname } from '../../lib/playerId';
@@ -16,6 +17,8 @@
   let busy = $state(false);
   let error = $state<JoinError | null>(null);
   let nameErr = $state<string | null>(null);
+  /** Why the LINE name step did not finish (ticket used/expired, or a failed call). Not a name-rule error. */
+  let notice = $state<string | null>(null);
   let checkedAt = $state<number | null>(null);
 
   function prefillName(next: GateState): void {
@@ -55,13 +58,18 @@
     nick = value;
     busy = true;
     error = null;
+    notice = null;
     if (gate.kind === 'name' && gate.via === 'line') {
       const pending = readLineSignup();
       if (!pending) { nameErr = 'prologue.name.errShort'; busy = false; return; }
       const out = await completeLineName(pending.ticket, value);
       if (!out.ok) {
-        error = out.error === 'offline' ? 'offline' : null;
-        if (out.error !== 'offline') nameErr = 'prologue.name.errChars';
+        const why = lineNameFailure(out.error);
+        if (why === 'offline') error = 'offline';
+        else if (why === 'chars') nameErr = 'prologue.name.errChars';
+        else notice = why === 'expired' ? 'invite.notice.lineExpired' : 'invite.notice.lineFailed';
+        // An expired ticket was forgotten by completeLineName: re-check so the device goes back to LINE login.
+        if (why === 'expired') { gate = await checkGate(); prefillName(gate); checkedAt = Date.now(); }
         busy = false;
         return;
       }
@@ -98,6 +106,7 @@
         <span class="inv-badge">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.name.title')}</h1>
         <p class="inv-body">{t(gate.via === 'line' ? 'invite.name.bodyLine' : 'invite.name.body')}</p>
+        {#if notice}<p class="inv-error" role="alert" data-testid="invite-notice">{t(notice)}</p>{/if}
         <form onsubmit={saveName}>
           <label class="inv-field">
             <span>{t('invite.name.label')}</span>
@@ -120,6 +129,7 @@
         <span class="inv-badge">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.login.title')}</h1>
         <p class="inv-body">{t('invite.login.body')}</p>
+        {#if notice}<p class="inv-error" role="alert" data-testid="invite-notice">{t(notice)}</p>{/if}
         <button type="button" class="inv-go" data-testid="invite-login-line" disabled={busy} onclick={line}>{t('invite.login.line')}</button>
         <div class="inv-line">
           <p>{t('invite.login.orCode')}</p>
@@ -146,6 +156,7 @@
         <span class="inv-badge">{t('invite.badge')}</span>
         <h1 id="inv-title">{t('invite.gate.title')}</h1>
         <p class="inv-body">{t('invite.gate.body')}</p>
+        {#if notice}<p class="inv-error" role="alert" data-testid="invite-notice">{t(notice)}</p>{/if}
         <form onsubmit={join}>
           <label class="inv-field">
             <span>{t('invite.gate.code')}</span>
