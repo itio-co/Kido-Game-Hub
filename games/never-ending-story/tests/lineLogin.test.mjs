@@ -368,4 +368,44 @@ await test('new LINE login without a local player asks for a name and prefills i
   assert.ok(done.data.token);
   assert.equal(sqlite.prepare('SELECT nickname FROM players WHERE playerId=?').get(done.data.playerId).nickname, 'นภาคนใหม่');
 });
+
+await test('Thai display names are accepted for a new LINE signup (vowels, tone marks)', async () => {
+  for (const [i, name] of ['หงวน', 'สมชาย', 'น้ำใจ', 'กิ่งแก้ว'].entries()) {
+    codes.set('code-thai-' + i, { sub: 'kido-thai-' + i, line: 'U-line-thai-' + i, name });
+    const start = await call('POST', '/auth/line/session', { body: { code: 'code-thai-' + i } });
+    assert.equal(start.data.status, 'need-name');
+    const done = await call('POST', '/auth/line/session', { body: { ticket: start.data.ticket, nickname: name } });
+    assert.equal(done.status, 200, name + ': ' + JSON.stringify(done.data));
+    assert.equal(done.data.nickname, name);
+  }
+});
+await test('a zero-width space from the keyboard or LINE prefill does not reject a Thai name', async () => {
+  codes.set('code-zwsp', { sub: 'kido-zwsp', line: 'U-line-zwsp', name: 'หงวน' });
+  const start = await call('POST', '/auth/line/session', { body: { code: 'code-zwsp' } });
+  const done = await call('POST', '/auth/line/session', { body: { ticket: start.data.ticket, nickname: '\u200bหงวน\u200b' } });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.data.nickname, 'หงวน');
+});
+await test('returning LINE player on a device without a token is signed back in, not asked for a name', async () => {
+  const linkedPid = sqlite.prepare('SELECT playerId FROM player_line_links WHERE line_subject=?').get('U-line-signup').playerId;
+  codes.set('code-return', { sub: 'kido-signup', line: 'U-line-signup', name: 'หงวน' });
+  const before = sqlite.prepare('SELECT count(*) n FROM players').get().n;
+  const r = await call('POST', '/auth/line/session', { body: { code: 'code-return' } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.status, 'adopted');
+  assert.equal(r.data.playerId, linkedPid);
+  assert.equal(r.data.nickname, 'นภาคนใหม่');
+  assert.equal((await call('GET', '/players/me', { token: r.data.token })).data.playerId, linkedPid);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM players').get().n, before, 'no new player');
+});
+await test('a signup ticket issued before the fix still signs a returning LINE player in with a Thai name', async () => {
+  const linkedPid = sqlite.prepare('SELECT playerId FROM player_line_links WHERE line_subject=?').get('U-line-signup').playerId;
+  const ll = await load('src/lib/lineLink.ts');
+  const start = await ll.beginLineSignup(ENV, { subject: 'U-line-signup', kidoSub: 'kido-signup', displayName: 'หงวน' });
+  const done = await call('POST', '/auth/line/session', { body: { ticket: start.ticket, nickname: 'หงวน' } });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.data.status, 'adopted');
+  assert.equal(done.data.playerId, linkedPid);
+  assert.ok(done.data.token);
+});
 console.log(`lineLogin: ${pass} passed`);

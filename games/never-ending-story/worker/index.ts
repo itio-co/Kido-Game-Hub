@@ -208,6 +208,11 @@ async function lineApi(req: Request, env: Env, path: string): Promise<Response |
     }
     const local = await playerFromToken(env, req);
     if (!local) {
+      // A LINE account that is already linked belongs to an existing player: sign this device in as that
+      // player (new device token) instead of asking for a display name as if it were a new signup.
+      const known = await lineSession(env, id.subject, id.kidoSub, null, Date.now(), id.picture);
+      if (known.status !== 'error') return json({ ok: true, ...known });
+      if (known.error !== 'need-name') return err(known.httpStatus, known.error);
       const start = await beginLineSignup(env, { subject: id.subject, kidoSub: id.kidoSub, displayName: id.displayName });
       const nick = acceptedNickname(b.nickname);
       if (nick) {

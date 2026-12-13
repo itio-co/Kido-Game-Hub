@@ -149,8 +149,11 @@ export async function completeLineSignup(
   }
   const existing = await linkFor(db, row.line_subject);
   if (existing) {
+    // The LINE account already has a player (e.g. a ticket issued before returning players were recognised,
+    // or linked from another device meanwhile): sign in as that player instead of failing.
     await db.prepare('DELETE FROM line_signup_pending WHERE ticket_hash=?').bind(hash).run();
-    return { status: 'error', error: 'already-linked', httpStatus: 409 };
+    const p = await snapshotPlayer(db, existing.playerId);
+    return { status: 'adopted', playerId: existing.playerId, token: await mintDeviceToken(db, existing.playerId, 'line', now), nickname: String(p.player?.nickname ?? '') };
   }
   await healBetaPlayers(env.DB as InviteEnv['DB'], now);
   const playerId = crypto.randomUUID();

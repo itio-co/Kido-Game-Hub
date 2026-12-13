@@ -42,6 +42,17 @@ test('validation: trim, empty, length, charset', () => {
   ok(nicknameError('Ann.Lee') === null, 'dot');
 });
 
+test('Thai names with vowels and tone marks are accepted; invisible characters are ignored', () => {
+  for (const name of ['หงวน', 'สมชาย', 'น้ำใจ', 'กิ่งแก้ว']) ok(nicknameError(name) === null, name + ': ' + nicknameError(name));
+  ok(nicknameError('หงวน\u200b') === null, 'trailing ZWSP');
+  ok(nicknameError('\u200bหงวน') === null, 'leading ZWSP');
+  ok(nicknameError('หง\u200cวน') === null, 'ZWNJ inside');
+  ok(nicknameError('\ufeffหงวน') === null, 'BOM');
+  ok(cleanNickname(' \u200bหงวน\u2060 ') === 'หงวน', 'clean removes invisibles');
+  ok(nicknameError('\u200b\u200b') === 'prologue.name.errShort', 'only invisibles is empty');
+  ok(nicknameError('hi!') === 'prologue.name.errChars', 'still rejects other symbols');
+});
+
 test('randomNickname picks from the locale list and can avoid the current name', () => {
   const seen = new Set<string>();
   for (let i = 0; i < 80; i++) {
