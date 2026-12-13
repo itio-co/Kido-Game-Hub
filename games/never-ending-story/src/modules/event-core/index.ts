@@ -18,6 +18,7 @@ export {
   type HouseMapFlow,
 } from './progress';
 export { endingIdFor, primaryEventId } from './story';
+export { registerEventOpener } from './opener.ts';
 export type { CaseFlow, FlowEvent, FlowScene, ScreenId } from './types';
 
 export { default as NotebookPanel } from './NotebookPanel.svelte';

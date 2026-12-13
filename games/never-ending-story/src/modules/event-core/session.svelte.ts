@@ -29,6 +29,7 @@ import {
   type JigState,
   type SlideState,
 } from './puzzles';
+import { openWithOpener } from './opener.ts';
 import type {
   CaseFlow,
   FlowAction,
@@ -1424,6 +1425,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     openEvent(eventId: string) {
       const event = flow?.events.find((item) => item.eventId === eventId);
       if (!event) return;
+      if (openWithOpener(eventId)) return;
       if (event.unlockAfter) {
         showToast(cleared && event.unlockAfter === primaryEventId(flow) ? t('event.comingSoon') : locField(event, 'lockedHint') || t('event.stillLocked'));
         return;

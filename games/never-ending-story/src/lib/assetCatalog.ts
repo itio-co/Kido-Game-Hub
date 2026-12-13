@@ -71,6 +71,26 @@ const references: AssetRecord[] = models.flatMap(({ model, metadata }) => model?
   model,
 }] : []);
 
-export const ASSET_CATALOG: AssetRecord[] = [...models, ...images, ...references];
+// Case 02 «ลิ้นชักหมายเลข 7» approved reference art (EVENT-0002, nes-gdp-event PR #2), shown on #/assets.
+const CASE02_REFS: [string, string, string][] = [
+  ['01-young-grandpa', 'ปู่ตอนหนุ่ม', 'Young grandpa'],
+  ['02-young-grandma-mali', 'ย่ามะลิตอนสาว', 'Young grandma Mali'],
+  ['03-cabinet-12-drawers', 'ตู้เอกสาร 12 ชั้น', '12-drawer cabinet'],
+  ['04-star-disc-front', 'แผ่นหมุนดาว ด้านหน้า', 'Star disc · front'],
+  ['05-star-disc-back', 'แผ่นหมุนดาว ด้านหลัง', 'Star disc · back'],
+  ['06-lantern', 'โคมไม้ของปู่', 'Grandpa’s lantern'],
+  ['07-porch-lounge-chair', 'เก้าอี้นอนบนชานชั้น 2', '2F deck lounge chair'],
+  ['08-star-z08', 'ดาวสะสม Z08 (ราศีสิงห์)', 'Zodiac star Z08 (Leo)'],
+  ['09-recipe-book-and-notebook', 'สมุดสูตรและสมุดคืนเงา', 'Recipe book and notebook'],
+  ['10-framed-photo-desk', 'รูปถ่ายปู่กับย่าบนโต๊ะ', 'Framed photo on the desk'],
+  ['11-garden-porch-night', 'ชานชั้น 2 ตอนกลางคืน', '2F deck at night'],
+];
+const case02: AssetRecord[] = CASE02_REFS.map(([file, title, titleEn]) => ({
+  key: `case02/${file}`, title: `คดี 02 · ${title}`, titleEn: `Case 02 · ${titleEn}`, kind: 'reference' as const,
+  slug: `case-02/ref/${file}`, image: assetUrl(`img/case02/${file}.webp`), source: `public/img/case02/${file}.webp`,
+  description: 'Approved Case 02 reference image (EVENT-0002 «ลิ้นชักหมายเลข 7»). Used as in-game art behind feature:case-02.',
+}));
+
+export const ASSET_CATALOG: AssetRecord[] = [...models, ...images, ...references, ...case02];
 
 export { filterAssets } from './assetSearch';
