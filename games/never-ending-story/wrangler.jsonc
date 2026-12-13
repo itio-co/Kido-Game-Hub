@@ -8,11 +8,10 @@
  * GOOGLE_BOOKS_API_KEY_STORE (secret name NES_GOOGLE_BOOKS_API_KEY).
  *
  * Workers Builds (dashboard, not applied by this file):
- *   production branch  release/nes  (push this branch only when releasing)
- *   preview / non-prod builds  off
+ *   production branch  main  (a merge to main triggers the build and deploys)
+ *   non-production branch builds  off
  *   build   make verify && stage + merge-old-chunks (see docs/cloudflare-builds.md)
- *   deploy  npx wrangler versions upload -c games/never-ending-story/wrangler.jsonc
- *   (no wrangler deploy, no auto-promote)
+ *   deploy  npx wrangler deploy -c games/never-ending-story/wrangler.jsonc
  */
 {
   "name": "nes-game",
