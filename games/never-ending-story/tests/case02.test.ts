@@ -1,4 +1,7 @@
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
+import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
+import { mergeCase02Save } from '../src/lib/case02Merge.ts';
 import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles } from '../src/modules/event-02/code.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
@@ -33,4 +36,27 @@ const run = newRun(5, { ...newRun(1), stars: ['Z03'], cleared: 2 });
 ok(run.stars.join() === 'Z03' && run.cleared === 2 && run.step === 'opening', 'replay keeps stars, new round');
 ok(readSave('{bad') === null && readSave(JSON.stringify({ v: 2 })) === null, 'bad save ignored');
 ok(readSave(JSON.stringify({ ...run, stars: ['Z03', 'Z99', 'x'] }))!.stars.join() === 'Z03', 'save stars filtered');
+
+// GDP 4.3 (t138u): a win inside the case records first-clear:<game> for each of the 4 minigames, once; non-case steps record nothing.
+{
+  const held: string[] = [];
+  setFirstClearStore({ has: (id) => held.includes(id), add: (g) => { held.push(g.achievementId); } });
+  for (const step of Object.keys(CASE02_GAMES)) ok(recordCaseClear(step)?.achievementId === 'first-clear:' + (CASE02_GAMES as Record<string, string>)[step], 'first clear recorded for ' + step);
+  ok(held.join() === 'first-clear:stirfry-grandma,first-clear:knot-untangle,first-clear:lantern-shadow,first-clear:connecting-star', 'all four unlocks held');
+  ok(recordCaseClear('lantern') === null && held.length === 4, 'second win does not grant again');
+  ok(recordCaseClear('dial') === null, 'non-game step records nothing');
+  setFirstClearStore(null);
+}
+// Lantern Shadow plays the round's zodiac
+const LANTERN = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/themes.json', import.meta.url), 'utf8')) as Record<string, { puzzles: string[] }>;
+for (const z of ZODIAC) ok(LANTERN['case02-' + z.id]?.puzzles.join() === 'z-' + z.id, 'lantern theme case02-' + z.id);
+// The run save syncs (state key) and a LINE merge keeps the primary run and unions the stars
+ok(/SYNC_KEYS = \[[^\]]*'nesg\.case02\.v1'/.test(readFileSync(new URL('../../src/lib/lineMerge.ts', import.meta.url), 'utf8')), 'case02 save is a synced state key');
+ok(/mergeCase02Save\(p\['nesg\.case02\.v1'\]/.test(readFileSync(new URL('../../src/lib/lineMerge.ts', import.meta.url), 'utf8')), 'LINE merge uses mergeCase02Save');
+{
+  const a = { v: 1, step: 'dial', stars: ['Z08'], cleared: 1 }, b = { v: 1, step: 'opening', stars: ['Z03'], cleared: 2 };
+  const m = mergeCase02Save(a, b) as { step: string; stars: string[]; cleared: number };
+  ok(m.step === 'dial' && m.stars.join() === 'Z08,Z03' && m.cleared === 2, 'merge keeps primary run, unions stars');
+  ok(mergeCase02Save(undefined, b) === b && mergeCase02Save(a, null) === a, 'source run kept when primary has none');
+}
 if (failed) process.exitCode = 1; else console.log('case02: ok');

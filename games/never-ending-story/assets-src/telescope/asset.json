@@ -1,0 +1,19 @@
+{
+  "id": "80a209eb-1672-4195-811d-ab4f02e31393",
+  "kind": "prop",
+  "title": "กล้องส่องดาวของปู่",
+  "titleEn": "Grandpa's telescope",
+  "slug": "case-02/mek-room/telescope",
+  "status": "modelled",
+  "statusNotes": "Tripo image-to-3D from the approved Case 02 reference (box pipeline). Not yet normalised or low-polied in Blender; Case 02 scenes are 2D plates, so it is shown in #/showcase only.",
+  "source": {
+    "ref": "/workspace/nes-case02-refs/11-garden-porch-night.png"
+  },
+  "ref": {
+    "crop": "ref/telescope-ref.png"
+  },
+  "exports": {
+    "glb": "public/models/case02-telescope.glb"
+  },
+  "notes": "Meshy returned 402 (no credits); Tripo used instead."
+}

@@ -42,7 +42,7 @@ function draw(b: ReturnType<typeof buildBoard>, stars: number[]): number[] {
 test('module: lab, GOD only, id is the first-clear game id, 0.3.3 (one-stroke rule; short how-to; God settings; sticker collections)', () => {
   ok(mod.id === 'connecting-star' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0002', 'tags');
-  ok(mod.version === '0.3.3', 'version');
+  ok(mod.version === '0.3.4', 'version');
   ok(!!godTh['god.lab.game.connecting-star'], 'lab menu label');
 });
 

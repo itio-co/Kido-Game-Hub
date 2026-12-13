@@ -1,0 +1,19 @@
+{
+  "id": "a1c1f122-bd83-48a6-81f7-0b551cf28066",
+  "kind": "prop",
+  "title": "โคมไม้ของปู่ที่ชานบ้าน",
+  "titleEn": "Grandpa's wooden porch lantern",
+  "slug": "case-02/porch/lantern",
+  "status": "modelled",
+  "statusNotes": "Tripo image-to-3D from the approved Case 02 reference (box pipeline). Not yet normalised or low-polied in Blender; Case 02 scenes are 2D plates, so it is shown in #/showcase only.",
+  "source": {
+    "ref": "/workspace/nes-case02-refs/06-lantern.png"
+  },
+  "ref": {
+    "crop": "ref/porch-lantern-ref.png"
+  },
+  "exports": {
+    "glb": "public/models/case02-porch-lantern.glb"
+  },
+  "notes": "Meshy returned 402 (no credits); Tripo used instead."
+}

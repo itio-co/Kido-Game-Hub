@@ -9,7 +9,7 @@
   import { figureById, lanternTheme } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
-  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: ShadowResult) => void; onExit: () => void } = $props();
+  let { theme: themeId, onResult, onExit, fixedDifficulty }: { theme: string; onResult?: (result: ShadowResult) => void; onExit: () => void; /** An event picked the difficulty (Case 02 card): play it and hide the picker. */ fixedDifficulty?: Difficulty } = $props();
 
   const theme = $derived(lanternTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
@@ -24,6 +24,7 @@
   type Phase = 'intro' | 'light' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
   let difficulty = $state<Difficulty>('easy');
+  $effect.pre(() => { if (fixedDifficulty) difficulty = fixedDifficulty; });
   let puzzleId = $state('');
   $effect.pre(() => { if (!puzzleId || !theme.puzzles.includes(puzzleId)) puzzleId = theme.puzzles[0]; });
   const rule = $derived(theme.rules[difficulty]);
@@ -161,11 +162,13 @@
       <ul class="howto" data-testid="ls-howto">
         {#each howto as row, i (i)}<li>{row}</li>{/each}
       </ul>
+      {#if !fixedDifficulty}
       <div class="diffs" role="radiogroup" aria-label={t('lanternShadow.diffLabel')}>
         {#each DIFFICULTIES as d (d)}
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`lanternShadow.diff.${d}`)}</button>
         {/each}
       </div>
+      {/if}
       {#if theme.puzzles.length > 1}
         <label class="pick">
           <span>{t('lanternShadow.puzzleLabel')}</span>

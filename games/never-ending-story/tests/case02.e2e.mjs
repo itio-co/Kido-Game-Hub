@@ -44,6 +44,7 @@ async function open(god, hash) {
 async function shot(page, name) { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, name) }); }
 const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data-step');
 
+let lanternPlayed = false;
 { // God run
   const { ctx, page } = await open(true, '#/case-02');
   await page.locator('[data-testid="case02"]').waitFor({ timeout: 20000 });
@@ -60,6 +61,38 @@ const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data
     const mek = page.locator('[data-testid="case02-map-mek"]');
     if (await mek.count()) { assert.equal(await page.locator('[data-testid="case02-map-grandma"]').isDisabled(), true, 'grandma room stays closed'); await mek.click(); continue; }
     if (s === 'recipe-card') { await page.locator('[data-testid="case02-next"]').click(); continue; }
+    if (s === 'lantern' && !lanternPlayed) {
+      // Play Lantern Shadow for real: the zodiac shadow must read on the wall, the win screen stays up, closing it moves the case on.
+      lanternPlayed = true;
+      await page.locator('[data-testid="ls-accept"]').click();
+      const wick = page.locator('[data-testid="ls-wick"]');
+      if (await wick.count()) await wick.click().catch(() => {});
+      const plates = page.locator('[data-testid="ls-plate"]');
+      await plates.first().waitFor({ timeout: 10000 });
+      for (let k = 0; k < (await plates.count()); k++) {
+        for (let n = 0; n < 26; n++) {
+          if ((await page.locator('[data-testid="ls-stage"]').getAttribute('data-phase')) !== 'play') break;
+          const a = Number(await plates.nth(k).getAttribute('data-angle'));
+          if (a === 0) break;
+          const box = await plates.nth(k).boundingBox();
+          await page.mouse.click(box.x + box.width / 2, a > 0 ? box.y + box.height * 0.22 : box.y + box.height * 0.78);
+          await page.waitForTimeout(160);
+        }
+      }
+      await page.locator('[data-testid="ls-reveal"]').waitFor({ timeout: 10000 });
+      assert.equal(await step(page), 'lantern', 'win screen stays up inside the case');
+      assert.match(await page.locator('[data-testid="ls-stage"]').getAttribute('data-puzzle'), /^z-/, 'zodiac figure');
+      await page.waitForTimeout(2500);
+      await shot(page, 'lantern-solved.png');
+      // Same moment with the win card hidden for the screenshot only, so the solved zodiac shadow on the wall shows.
+      await page.addStyleTag({ content: '[data-testid="ls-reveal"]{visibility:hidden}' }).then(async (h) => { await shot(page, 'lantern-solved-wall.png'); await h.evaluate((el) => el.remove()); });
+      const fc = page.locator('[data-testid="first-clear-title"]');
+      await page.locator('[data-testid="ls-close"]').click();
+      if (await fc.count()) await page.locator('[data-testid="first-clear-continue"], .first-clear button').first().click().catch(() => {});
+      const saveP = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.player.v1')))));
+      assert.ok((saveP.flow.achievements ?? []).includes('first-clear:lantern-shadow'), 'Lantern Shadow first clear recorded from the case');
+      continue;
+    }
     const skip = page.locator('[data-testid="case02-skip"]');
     if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else await page.locator('[data-testid="case02-next"]').click();
   }

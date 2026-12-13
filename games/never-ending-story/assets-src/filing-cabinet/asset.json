@@ -1,0 +1,19 @@
+{
+  "id": "e03d8cda-6301-4c12-a9b2-842658d77bf4",
+  "kind": "prop",
+  "title": "ตู้เอกสาร 12 ชั้นของปู่",
+  "titleEn": "Grandpa's 12-drawer filing cabinet",
+  "slug": "case-02/study/filing-cabinet",
+  "status": "modelled",
+  "statusNotes": "Tripo image-to-3D from the approved Case 02 reference (box pipeline). Not yet normalised or low-polied in Blender; Case 02 scenes are 2D plates, so it is shown in #/showcase only.",
+  "source": {
+    "ref": "/workspace/nes-case02-refs/03-cabinet-12-drawers.png"
+  },
+  "ref": {
+    "crop": "ref/filing-cabinet-ref.png"
+  },
+  "exports": {
+    "glb": "public/models/case02-filing-cabinet.glb"
+  },
+  "notes": "Meshy returned 402 (no credits); Tripo used instead."
+}

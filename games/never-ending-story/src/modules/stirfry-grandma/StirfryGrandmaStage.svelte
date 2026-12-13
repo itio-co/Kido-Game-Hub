@@ -12,7 +12,7 @@
   import { mashSounds, stirSound } from './sfx';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (lab only logs it). */
-  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StageResult) => void; onExit: () => void } = $props();
+  let { theme: themeId, onResult, onExit, fixedDifficulty }: { theme: string; onResult?: (result: StageResult) => void; onExit: () => void; /** An event picked the difficulty (Case 02 card): play it and hide the picker. */ fixedDifficulty?: StageDifficulty } = $props();
 
   const theme = $derived(stageTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
@@ -20,6 +20,7 @@
   type Phase = 'intro' | 'countdown' | 'play' | 'rim' | 'reveal' | 'lose';
   let phase = $state<Phase>('intro');
   let difficulty = $state<StageDifficulty>('easy');
+  $effect.pre(() => { if (fixedDifficulty) difficulty = fixedDifficulty; });
   let result = $state<StageResult | null>(null);
   let rimTap = $state(0);
   let timer = 0;
@@ -149,6 +150,7 @@
       <ul class="sfg-howto" data-testid="sfg-howto">
         {#each HOWTO_LINES as key (key)}<li>{line(key)}</li>{/each}
       </ul>
+      {#if !fixedDifficulty}
       <div class="sfg-diffs" role="radiogroup" aria-label={t('stirfryGrandma.diffLabel')}>
         {#each STAGE_DIFFICULTIES as d (d)}
           {@const best = bestFor(bests, d).bestStars}
@@ -158,6 +160,7 @@
           </button>
         {/each}
       </div>
+      {/if}
       <p class="sfg-meta" data-testid="sfg-seed">{t('stirfryGrandma.chart', { seed: seedFor(theme, difficulty) })}</p>
       <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
       <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>

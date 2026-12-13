@@ -140,6 +140,35 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
     },
     orbit: { target: 0.21, distance: 1.05, height: 0.43 },
   },
+  // Case 02 props (event-02 0.2.0): Tripo image-to-3D masters from the approved references.
+  {
+    id: 'e03d8cda-6301-4c12-a9b2-842658d77bf4',
+    slug: 'case-02/study/filing-cabinet',
+    title: 'ตู้เอกสาร 12 ชั้นของปู่',
+    variants: [{ id: 'master', label: 'Master (Tripo)', url: assetUrl('models/case02-filing-cabinet.glb') }],
+    orbit: { target: 0, distance: 2.2, height: 0.6 },
+  },
+  {
+    id: 'a1c1f122-bd83-48a6-81f7-0b551cf28066',
+    slug: 'case-02/porch/lantern',
+    title: 'โคมไม้ของปู่ที่ชานบ้าน',
+    variants: [{ id: 'master', label: 'Master (Tripo)', url: assetUrl('models/case02-porch-lantern.glb') }],
+    orbit: { target: 0, distance: 2.2, height: 0.6 },
+  },
+  {
+    id: 'a3dcc68d-9f52-4d12-8824-8cfd2b730026',
+    slug: 'case-02/porch/lounge-chair',
+    title: 'เก้าอี้นอนดูดาวบนชาน',
+    variants: [{ id: 'master', label: 'Master (Tripo)', url: assetUrl('models/case02-lounge-chair.glb') }],
+    orbit: { target: 0, distance: 2.2, height: 0.6 },
+  },
+  {
+    id: '80a209eb-1672-4195-811d-ab4f02e31393',
+    slug: 'case-02/mek-room/telescope',
+    title: 'กล้องส่องดาวของปู่',
+    variants: [{ id: 'master', label: 'Master (Tripo)', url: assetUrl('models/case02-telescope.glb') }],
+    orbit: { target: 0, distance: 2.2, height: 0.6 },
+  },
 ];
 
 export function findAsset(slug: string): ShowcaseAsset | undefined {

@@ -10,6 +10,8 @@
   import { itemBySlug, itemCopy } from '../item';
   import { SAVE_KEY, ZODIAC, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
   import { DISC_SLUG, starSlug } from './items.ts';
+  import { recordCaseClear } from './clears.ts';
+  import { markDirty } from '../../lib/cloudSync';
 
   let { onExit, onGrant, onBook, god = false, locale = 'th' }: {
     onExit: () => void;
@@ -31,7 +33,8 @@
     const s = readSave(appStorage.getItem(SAVE_KEY));
     return s && s.step !== 'done' ? s : newRun(seed(), s);
   }
-  function persist() { try { appStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } }
+  /** The run save is in the synced state keys (lineMerge SYNC_KEYS), so markDirty uploads it and another device resumes it. */
+  function persist() { try { appStorage.setItem(SAVE_KEY, JSON.stringify(save)); markDirty(); } catch { /* private mode */ } }
   function go(step: Step) { save.step = step; page = 0; persist(); }
   function next() { go(nextStep(save.step)); }
   function replay() { save = newRun(seed(), save); page = 0; persist(); }
@@ -103,7 +106,11 @@
     next();
   }
   function pickDifficulty(d: 'easy' | 'medium' | 'hard') { save.difficulty = d; page = 1; persist(); }
-  function won(ok: boolean) { if (ok) next(); }
+  /** A real win inside the case: record the minigame's first clear (GDP 4.3, unlocks it in the minigame menu), then move on. Skips never record. */
+  function won(ok: boolean) { if (!ok) return; gameWon = true; recordCaseClear(save.step); }
+  /** The stage's own win screen (solved shadow, stars, first-clear page) stays up until the player closes it; then the case moves on. Leaving without a win goes back one beat. */
+  function exitGame(back: Step) { if (gameWon) { gameWon = false; next(); } else go(back); }
+  let gameWon = $state(false);
   function tryDial() {
     if (codeMatches(save.round, dial)) { dialMsg = ''; next(); }
     else dialMsg = tt('dial.wrong');
@@ -113,6 +120,8 @@
   const hands = $derived(clockAngles(save.round.hour));
   const coll = $derived(collectionProgress(save.stars));
   const DIFFS: ('easy' | 'medium' | 'hard')[] = ['easy', 'medium', 'hard'];
+  /** Case card difficulty for the four minigames (the stages call it 'normal'). */
+  const stageDiff = $derived(save.difficulty === 'hard' ? 'hard' : save.difficulty === 'easy' ? 'easy' : 'normal');
   const isGame = $derived(['stirfry', 'knot', 'lantern', 'connecting-star'].includes(save.step));
   const ROOMS = [
     { id: 'study', floor: 2, x: 8, y: 10, w: 40, h: 34 },
@@ -126,11 +135,11 @@
 <section class="c2" data-testid="case02" data-step={save.step} data-page={page}>
   {#if isGame}
     <div class="c2-game">
-      {#if save.step === 'stirfry'}<StirfryGrandmaStage theme="lab" onResult={(r) => won(r.won)} onExit={() => go('grandma-recipe')} />
-      {:else if save.step === 'knot'}<KnotUntangleStage theme="lab" onResult={(r) => won(r.won)} onExit={() => go('porch-mek')} />
-      {:else if save.step === 'lantern'}<LanternShadowStage theme={'case02-' + z.id} onResult={(r) => won(r.won)} onExit={() => go('disc-insert')} />
-      {:else}<ConnectingStarStage theme={'case02-' + z.id} onResult={(r) => won(r.won)} onExit={() => go('chair')} />{/if}
-      {#if god}<button class="c2-skip" data-testid="case02-skip" onclick={next}>{tt('skip')}</button>{/if}
+      {#if save.step === 'stirfry'}<StirfryGrandmaStage theme="lab" fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('grandma-recipe')} />
+      {:else if save.step === 'knot'}<KnotUntangleStage theme="lab" fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('porch-mek')} />
+      {:else if save.step === 'lantern'}<LanternShadowStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('disc-insert')} />
+      {:else}<ConnectingStarStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('chair')} />{/if}
+      {#if god}<button class="c2-skip" data-testid="case02-skip" onclick={() => { gameWon = false; next(); }}>{tt('skip')}</button>{/if}
     </div>
   {:else}
     <div class="c2-plate" class:dim={beat?.dim} class:sepia={beat?.sepia}>

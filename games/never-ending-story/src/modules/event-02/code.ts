@@ -95,3 +95,4 @@ export function readSave(raw: string | null): Case02Save | null {
     return null;
   }
 }
+
