@@ -6,15 +6,18 @@ const NICK_RE = /^[\p{Script=Thai}A-Za-z0-9 _.-]+$/u;
 
 /** Returns an i18n error key, or null when the nickname is valid. */
 export function nicknameError(raw: string): string | null {
-  const value = raw.trim().replace(/\s+/g, ' ');
+  const value = cleanNickname(raw);
   if ([...value].length < NICK_MIN) return 'prologue.name.errShort';
   if ([...value].length > NICK_MAX) return 'prologue.name.errLong';
   if (!NICK_RE.test(value)) return 'prologue.name.errChars';
   return null;
 }
 
+/** Zero-width and other invisible format characters a keyboard, paste or LINE prefill can leave in a name. */
+const INVISIBLE_RE = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g;
+
 export function cleanNickname(raw: string): string {
-  return raw.trim().replace(/\s+/g, ' ');
+  return raw.normalize('NFC').replace(INVISIBLE_RE, '').trim().replace(/\s+/g, ' ');
 }
 
 /** A display name that passes the same rules as Settings / the prologue, or null. */
