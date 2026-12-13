@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.11.4",
+      "date": "2026-12-13",
+      "title": {
+        "en": "Returning players who sign in with LINE go straight back into their account, and Thai names are accepted",
+        "th": "ผู้เล่นเดิมที่เข้าด้วย LINE กลับเข้าบัญชีเดิมได้เลย และใช้ชื่อภาษาไทยได้"
+      },
+      "body": {
+        "en": "If you already play and sign in with LINE from a device that no longer has your saved session (after logging out, clearing browser data, or on a new browser), you are now taken straight back into your existing account instead of being asked to enter your name again. Thai names such as \"หงวน\" are accepted, including names that picked up invisible characters from the keyboard or from your LINE name.",
+        "th": "ผู้เล่นเดิมที่เข้าด้วย LINE จากเครื่องที่ไม่มี session เดิมแล้ว (หลังออกจากระบบ ล้างข้อมูลเบราว์เซอร์ หรือใช้เบราว์เซอร์ใหม่) จะกลับเข้าบัญชีเดิมได้เลย ไม่ต้องใส่ชื่ออีก ชื่อภาษาไทย เช่น «หงวน» ใช้ได้ และชื่อที่มีอักขระล่องหนติดมาจากคีย์บอร์ดหรือจากชื่อใน LINE ก็ใช้ได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.4"
+    },
+    {
       "version": "0.11.3",
       "date": "2026-12-12",
       "title": {
