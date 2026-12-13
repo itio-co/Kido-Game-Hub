@@ -16,6 +16,8 @@
   import { createBackSentinel } from './lib/backStack';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
+  import { registerEventOpener } from './modules/event-core';
+  import { Case02View, CASE02_FLAG } from './modules/event-02';
   import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
   import { GameSettingsSheet, setGodSettingsCtx, godCall, settingsErrorCode } from './modules/settings';
@@ -217,6 +219,14 @@
   const showcasing = $derived(route.startsWith('#/showcase'));
   const editing = $derived(route.startsWith('#/editor'));
   const browsing = $derived(route.startsWith('#/assets'));
+  /** feature:case-02 (event-02 0.1.0): Case 02 «ลิ้นชักหมายเลข 7» opens from the event picker as its own view. God only for now; the case-01 lock does not apply to flag holders. */
+  const case02On = $derived(can(effective.role, CASE02_FLAG, effective.actions));
+  const playingCase02 = $derived(case02On && route.startsWith('#/case-02'));
+  $effect(() => registerEventOpener('case-02', () => {
+    if (!case02On) return false;
+    window.location.hash = '#/case-02';
+    return true;
+  }));
   const mini = $derived(minigameRoute(route));
   /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
   const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
@@ -918,6 +928,9 @@
         if (access && hasGodPet(access.actions)) { godEpoch++; showGodBubble(access); }
         void refreshGodAccess(true).then(() => { if (godRole && hasGodPet(godActions)) showGodBubble({ role: godRole, actions: godActions }); });
       }} onClose={() => (godUnlockSheet = 'none')} />
+  {/if}
+  {#if playingCase02 && !browsing && !editing}
+    <Case02View onExit={() => (window.location.hash = '#/')} />
   {/if}
   {#if browsing}
     <AssetBrowser />

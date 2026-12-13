@@ -776,5 +776,6 @@
   "god.wish.change.not-author": "You can only edit or delete your own wishes",
   "god.wish.change.not-found": "This wish no longer exists",
   "god.action.feature:sticker-album": "Flag: sticker album (grouped by collection, grid/list view)",
-  "god.action.feature:back-stack": "Flag: Back and the device back gesture step back one screen along what you opened"
+  "god.action.feature:back-stack": "Flag: Back and the device back gesture step back one screen along what you opened",
+  "god.action.feature:case-02": "Flag: Case 02 “The Seventh Drawer” opens from the event picker (God first)"
 }

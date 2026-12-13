@@ -98,8 +98,20 @@ async function run(name, width, height, mobile) {
   // Intro: how-to only (no story, no stars/hints), level picker, GOD bubble clear
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
-  assert.equal(await page.locator('[data-testid="cp-level"]').inputValue(), 'l1');
-  assert.equal(await page.locator('[data-testid="cp-level"] option').count(), 100, '100 levels in the picker');
+  const lvl = (id) => page.locator(`[data-testid="cp-level-btn"][data-level="${id}"]`);
+  const selected = () => page.locator('[data-testid="cp-level"]').getAttribute('data-selected');
+  const lockedFlags = async () => page.locator('[data-testid="cp-level-btn"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-locked') === 'true'));
+  assert.equal(await selected(), 'l1');
+  assert.equal(await page.locator('[data-testid="cp-level-btn"]').count(), 100, '100 levels in the picker');
+  // Sequential levels: a fresh player sees only level 1 open; the rest show a lock and are dimmed
+  const fresh = await lockedFlags();
+  assert.ok(fresh[0] === false && fresh.slice(1).every(Boolean), 'fresh: only level 1 open');
+  assert.equal(await lvl('l2').locator('.cp-lock').innerText(), '🔒', 'locked level shows a lock icon');
+  assert.ok(Number(await lvl('l5').evaluate((e) => getComputedStyle(e).opacity)) < 0.6, 'locked level is dimmed');
+  await lvl('l5').click({ force: true });
+  assert.equal(await selected(), 'l1', 'a locked level cannot be picked');
+  assert.match(await page.locator('[data-testid="cp-lock-msg"]').innerText(), /ผ่านด่าน 4 ก่อน/, 'locked tap explains');
+  await shot('intro-locked');
   const howto = await page.locator('[data-testid="cp-howto"]').innerText();
   assert.match(howto, /ลากทางจากแต่ละรูปไปหารูปคู่ของมัน/);
   assert.match(howto, /ทางห้ามตัดกัน/);
@@ -231,7 +243,27 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="game-status-back"]').click();
   await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
-  await page.locator('[data-testid="cp-level"]').selectOption(FILL);
+  // levels 1 and 2 were cleared above, so 3 is open and 4..100 stay locked
+  const afterTwo = await lockedFlags();
+  assert.ok(afterTwo.slice(0, 3).every((x) => !x) && afterTwo.slice(3).every(Boolean), 'after clearing 1 and 2: levels 1-3 open');
+  assert.ok(Number(await lvl('l1').getAttribute('data-stars')) >= 1, 'cleared level 1 shows its stars and stays replayable');
+  await lvl('l10').click({ force: true });
+  assert.notEqual(await selected(), FILL, 'level 10 is locked before level 9 is cleared');
+  // seed clears of levels 3..9 (as if played earlier), then reopen
+  await page.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem('nesg.minigame-best.v1') ?? '{}');
+    for (let n = 3; n <= 9; n++) b[`color-paths:practice:${n}`] = { timeMs: 1000, stars: 1 };
+    localStorage.setItem('nesg.minigame-best.v1', JSON.stringify(b));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  assert.equal(await selected(), FILL, 'picker lands on the next uncleared level (10)');
+  const afterNine = await lockedFlags();
+  assert.ok(afterNine.slice(0, 10).every((x) => !x) && afterNine.slice(10).every(Boolean), 'levels 1-10 open');
+  await lvl('l2').click();
+  assert.equal(await selected(), 'l2', 'a cleared level can be picked again');
+  await lvl(FILL).click();
   await page.locator('[data-testid="cp-accept"]').click();
   await stage.and(page.locator(`[data-phase="play"][data-level="${FILL}"]`)).waitFor({ timeout: 5000 });
   assert.equal(await page.locator('[data-testid="cp-cell"]').count(), NF);
@@ -260,7 +292,17 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="game-status-back"]').click();
   await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
-  await page.locator('[data-testid="cp-level"]').selectOption('l100');
+  // skipped ahead earlier (levels 1-10 cleared, plus 50): cleared levels stay open, the first gap (11) is open
+  await page.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem('nesg.minigame-best.v1') ?? '{}');
+    for (let n = 1; n <= 99; n++) b[`color-paths:practice:${n}`] = { timeMs: 1000, stars: 2 };
+    localStorage.setItem('nesg.minigame-best.v1', JSON.stringify(b));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
+  await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
+  await lvl('l100').click();
+  assert.equal(await selected(), 'l100');
   await shot('intro-l100');
   await page.locator('[data-testid="cp-accept"]').click();
   await stage.and(page.locator('[data-phase="play"][data-level="l100"]')).waitFor({ timeout: 5000 });
@@ -271,7 +313,7 @@ async function run(name, width, height, mobile) {
   await page.locator('[data-testid="game-status-back"]').click();
   await page.evaluate(() => { window.location.hash = '#/play/color-paths'; });
   await page.locator('[data-testid="cp-intro"]').waitFor({ timeout: 8000 });
-  await page.locator('[data-testid="cp-level"]').selectOption('l100');
+  await lvl('l100').click();
   await page.locator('[data-testid="cp-accept"]').click();
   await stage.and(page.locator('[data-phase="play"][data-level="l100"]')).waitFor({ timeout: 5000 });
   await drawLevel('l100', LEVELS.l100.solution);
