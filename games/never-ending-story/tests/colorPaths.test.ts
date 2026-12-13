@@ -44,10 +44,10 @@ const noOverlap = (paths: Paths): boolean => {
   return true;
 };
 
-test('module: lab, GOD only, id is the first-clear game id, 0.2.0, GOD menu label in th + en', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.3.0, GOD menu label in th + en', () => {
   ok(mod.id === 'color-paths' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0011', 'tags');
-  ok(mod.version === '0.2.0', 'version');
+  ok(mod.version === '0.3.0', 'version');
   ok(!!godTh['god.lab.game.color-paths'] && !!godEn['god.lab.game.color-paths'], 'lab menu label');
 });
 
@@ -317,6 +317,66 @@ test('first clear: a solved board grants first-clear:color-paths once', () => {
   ok(peekFirstClearPage()?.game === 'color-paths' && takeFirstClearPage() !== null && peekFirstClearPage() === null, 'page once');
   ok(recordClear(GAME_ID, true) === null && state.list.length === 1, 'second clear grants nothing');
   setFirstClearStore(null);
+});
+
+// Sequential levels (story nes-color-paths-sequential-levels): level N+1 opens when level N is cleared (any stars);
+// cleared levels stay replayable; skipped-ahead players keep cleared levels and get the first gap.
+import { isLevelOpen, levelBestKey, levelStars, nextLevelIndex, recordLevelClear } from '../src/modules/color-paths/progress.ts';
+
+const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const openList = (stars: number[]) => stars.map((_, i) => isLevelOpen(stars, i));
+
+test('level key uses the shared practice-level best key', () => {
+  ok(levelBestKey(7) === 'color-paths:practice:7', levelBestKey(7));
+});
+
+test('fresh player: only level 1 is open', () => {
+  const s = [0, 0, 0, 0];
+  ok(eq(openList(s), [true, false, false, false]), JSON.stringify(openList(s)));
+  ok(nextLevelIndex(s) === 0, 'start at level 1');
+});
+
+test('clearing level N (any stars) opens N+1; cleared levels stay open', () => {
+  const s = [1, 0, 0, 0];
+  ok(eq(openList(s), [true, true, false, false]), JSON.stringify(openList(s)));
+  ok(nextLevelIndex(s) === 1, 'next is level 2');
+  const t = [3, 2, 1, 0, 0];
+  ok(eq(openList(t), [true, true, true, true, false]), JSON.stringify(openList(t)));
+  ok(nextLevelIndex(t) === 3, 'next is level 4');
+});
+
+test('skipped ahead earlier: cleared levels stay open and the first gap opens', () => {
+  const s = [1, 0, 3, 0, 2, 0, 0];
+  // 1 cleared -> 2 open (first gap); 3 cleared -> open + 4 open; 5 cleared -> open + 6 open; 7 locked
+  ok(eq(openList(s), [true, true, true, true, true, true, false]), JSON.stringify(openList(s)));
+  ok(nextLevelIndex(s) === 1, 'continue at the first gap, level 2');
+  const u = [0, 0, 2, 0];
+  ok(eq(openList(u), [true, false, true, true]), JSON.stringify(openList(u)));
+  ok(nextLevelIndex(u) === 0, 'level 1 never cleared: start there');
+});
+
+test('all cleared: every level open, picker lands on the last level', () => {
+  const s = [1, 2, 3];
+  ok(openList(s).every(Boolean), 'all open');
+  ok(nextLevelIndex(s) === 2, 'last');
+});
+
+test('levelStars reads bests from the shared store; recordLevelClear keeps the best', () => {
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } };
+  ok(eq(levelStars(3), [0, 0, 0]), 'empty');
+  recordLevelClear(1, 2, 5000);
+  recordLevelClear(1, 1, 9000);
+  recordLevelClear(3, 3, 1000);
+  ok(eq(levelStars(4), [2, 0, 3, 0]), JSON.stringify(levelStars(4)));
+  const stored = JSON.parse(mem.get('nesg.minigame-best.v1') ?? '{}');
+  ok(!!stored['color-paths:practice:1'] && !!stored['color-paths:practice:3'], 'stored under practice keys that survive migration');
+  delete (globalThis as any).localStorage;
+});
+
+test('locales: locked strings exist in th and en', () => {
+  for (const k of ['colorPaths.levelLocked', 'colorPaths.levelLockedHint', 'colorPaths.levelStars', 'colorPaths.levelGridLabel']) ok(!!th[k] && !!en[k], k);
+  ok(mod.version === '0.3.0', `color-paths version ${mod.version}`);
 });
 
 if (failed) { console.error(`colorPaths: ${failed} failed`); process.exitCode = 1; } else console.log('colorPaths ok');
