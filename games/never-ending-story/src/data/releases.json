@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.11.5",
+      "date": "2026-12-13",
+      "title": {
+        "en": "The name screen no longer gets stuck after signing in with LINE",
+        "th": "หน้าใส่ชื่อไม่ค้างอีกแล้วหลังเข้าสู่ระบบด้วย LINE"
+      },
+      "body": {
+        "en": "Some returning players could keep landing on the \"enter your name\" screen after a LINE login, and a correct Thai name was then reported as invalid. This happened because the browser kept an old, already used or expired LINE sign-in ticket. That old ticket is now cleared, and returning players are taken back to the LINE login, which signs them straight into their existing account.",
+        "th": "ผู้เล่นเดิมบางคนอาจเจอหน้า «ใส่ชื่อก่อนเข้าเกม» ซ้ำทุกครั้งหลังเข้าสู่ระบบด้วย LINE และชื่อภาษาไทยที่ถูกต้องกลับถูกแจ้งว่าใช้ไม่ได้ เกิดจากเบราว์เซอร์เก็บตั๋วเข้าสู่ระบบ LINE เก่าที่ถูกใช้ไปแล้วหรือหมดอายุไว้ ตอนนี้ตั๋วเก่าจะถูกลบ และผู้เล่นเดิมจะกลับไปหน้าเข้าสู่ระบบด้วย LINE ซึ่งพาเข้าบัญชีเดิมได้เลย"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.11.5"
+    },
+    {
       "version": "0.11.4",
       "date": "2026-12-13",
       "title": {

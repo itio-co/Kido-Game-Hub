@@ -408,4 +408,19 @@ await test('a signup ticket issued before the fix still signs a returning LINE p
   assert.equal(done.data.playerId, linkedPid);
   assert.ok(done.data.token);
 });
+await test('a used or expired signup ticket answers 404 unknown / 410 ticket-expired (the client must clear it, not call it a name error)', async () => {
+  codes.set('code-stale', { sub: 'kido-stale', line: 'U-line-stale', name: 'หงวน' });
+  const start = await call('POST', '/auth/line/session', { body: { code: 'code-stale' } });
+  const ok = await call('POST', '/auth/line/session', { body: { ticket: start.data.ticket, nickname: 'หงวน' } });
+  assert.equal(ok.status, 200);
+  const again = await call('POST', '/auth/line/session', { body: { ticket: start.data.ticket, nickname: 'หงวน' } });
+  assert.equal(again.status, 404, 'a ticket is single-use');
+  assert.equal(again.data.error, 'unknown');
+  const ll = await load('src/lib/lineLink.ts');
+  const old = await ll.beginLineSignup(ENV, { subject: 'U-line-stale-2', kidoSub: 'kido-stale-2', displayName: 'ชื่อเก่า' });
+  sqlite.prepare('UPDATE line_signup_pending SET expires_at=? WHERE suggested_name=?').run(Date.now() - 1000, 'ชื่อเก่า');
+  const late = await call('POST', '/auth/line/session', { body: { ticket: old.ticket, nickname: 'หงวน' } });
+  assert.equal(late.status, 410);
+  assert.equal(late.data.error, 'ticket-expired');
+});
 console.log(`lineLogin: ${pass} passed`);

@@ -11,6 +11,7 @@ import { pathAfterLogin, shouldAdoptPlayer } from './freshLogin';
 import { hasProgress } from './lineMerge';
 import { acceptedNickname } from './nickname';
 import { readPlayerId } from './playerId';
+import { lineNameFailure, signupFresh } from './lineSignupTicket';
 
 const STATE_KEY = 'nesg.auth.state';
 const PENDING_KEY = 'nesg.auth.pending';
@@ -86,6 +87,8 @@ export type LineSignupPending = { ticket: string; suggestedName: string };
 export function readLineSignup(): LineSignupPending | null {
   const p = readJson<LineSignupPending & { at?: number }>(SIGNUP_KEY);
   if (!p?.ticket) return null;
+  // The Worker drops the ticket after 10 minutes (or once used). A remembered one must not pin the device to the name screen.
+  if (!signupFresh(p.at)) { appStorage.removeItem(SIGNUP_KEY); return null; }
   return { ticket: p.ticket, suggestedName: p.suggestedName ?? '' };
 }
 
@@ -109,7 +112,12 @@ export async function completeLineName(ticket: string, nickname: string): Promis
   }) });
   if (!res) return { ok: false, error: 'offline' };
   const data = (await res.json()) as SessionReply & { waiting?: boolean };
-  if (!res.ok || data.status === 'error' || !data.playerId || !data.token) return { ok: false, error: data.error ?? 'error' };
+  if (!res.ok || data.status === 'error' || !data.playerId || !data.token) {
+    const error = data.error ?? 'error';
+    // A used / expired ticket can never work again: forget it so the next screen is LINE login, not the same name form.
+    if (lineNameFailure(error) === 'expired') clearLineSignup();
+    return { ok: false, error };
+  }
   switchPlayer(data.playerId, data.token, data.nickname ?? nick);
   clearLineSignup();
   notifyInviteGate();

@@ -97,6 +97,8 @@
   "invite.name.title": "Enter your name first",
   "invite.name.label": "Name your friends see",
   "invite.name.body": "So friends and the approver know who you are",
+  "invite.notice.lineExpired": "Your LINE sign-in expired. Sign in with LINE again; if you have played before you go straight back to your account, no name needed.",
+  "invite.notice.lineFailed": "LINE sign-in did not finish. Please try again.",
   "invite.name.bodyLine": "We've filled this from LINE — you can change it",
   "invite.name.submit": "Continue",
   "invite.admin.source.line": "Signed in with LINE",

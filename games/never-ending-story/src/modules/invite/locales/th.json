@@ -97,6 +97,8 @@
   "invite.name.title": "ใส่ชื่อก่อนเข้าเกม",
   "invite.name.label": "ชื่อที่ให้เพื่อนเห็น",
   "invite.name.body": "ผู้ดูแลและเพื่อนจะได้รู้ว่าเป็นใคร",
+  "invite.notice.lineExpired": "รหัสยืนยันจาก LINE หมดอายุแล้ว กดเข้าสู่ระบบด้วย LINE อีกครั้ง ถ้าเคยเล่นแล้วจะเข้าบัญชีเดิมเลย ไม่ต้องใส่ชื่อ",
+  "invite.notice.lineFailed": "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ ลองอีกครั้ง",
   "invite.name.bodyLine": "ใส่ชื่อที่อยากให้เห็น ดึงมาจาก LINE แล้ว แก้ได้",
   "invite.name.submit": "เข้าเกม",
   "invite.admin.source.line": "เข้าสู่ระบบด้วย LINE",
