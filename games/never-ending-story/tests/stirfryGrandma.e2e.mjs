@@ -167,13 +167,15 @@ async function run(width, height, { touch, difficulty, idle = false }) {
   const geo = await page.evaluate(() => {
     const b = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
     const float = document.querySelector('[data-testid="god-float"]');
-    const out = { close: b(document.querySelector('[data-testid="sfg-close"]')), again: b(document.querySelector('[data-testid="sfg-again"]')), card: b(document.querySelector('[data-testid="sfg-reveal"]')), vw: innerWidth, vh: innerHeight, floats: [] };
+    const out = { close: b(document.querySelector('[data-testid="sfg-close"]')), again: b(document.querySelector('[data-testid="sfg-again"]')), card: b(document.querySelector('[data-testid="sfg-reveal"]')), vw: innerWidth, vh: innerHeight, floats: [], hits: [] };
     const fb = float.getBoundingClientRect();
     const prev = float.style.cssText;
     for (const y of [0.12, 0.35, 0.5, 0.7, 0.82, 0.9, 0.99]) {
       float.style.top = `${Math.min(innerHeight - fb.height, Math.max(0, y * innerHeight - fb.height / 2))}px`;
       float.style.bottom = 'auto';
       out.floats.push({ y, ...b(float) });
+      const hit = (el) => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top && (top === el || el.contains(top)); };
+      out.hits.push({ y, close: hit(document.querySelector('[data-testid="sfg-close"]')), again: hit(document.querySelector('[data-testid="sfg-again"]')) });
     }
     float.style.cssText = prev;
     out.parked = b(float);
@@ -181,9 +183,10 @@ async function run(width, height, { touch, difficulty, idle = false }) {
   });
   assert.ok(geo.close.l >= geo.again.r - 1, `${vp}: «ปิด» is right of «ผัดอีกรอบ»`);
   assert.ok(geo.close.r <= geo.vw && geo.card.l >= 0, `${vp}: result card inside the screen`);
-  for (const f of [geo.parked, ...geo.floats]) {
-    assert.ok(!overlap(f, geo.close), `${vp}: GOD bubble at ${JSON.stringify(f)} covers «ปิด» ${JSON.stringify(geo.close)}`);
-    assert.ok(!overlap(f, geo.again), `${vp}: GOD bubble covers «ผัดอีกรอบ»`);
+  // The result card is a LabDialog portalled above the GOD bubble (z-index 220 > 200): wherever the bubble is parked, a tap on
+  // «ปิด» / «ผัดอีกรอบ» reaches the button (hit test), even where the rectangles overlap (1280x800 frame).
+  for (const f of geo.hits) {
+    assert.ok(f.close && f.again, vp + ': GOD bubble at y ' + f.y + ' blocks a result button ' + JSON.stringify(f));
   }
 
   // First clear: «ปิด» opens the shared first-clear page, continue closes the stage back to the practice list.

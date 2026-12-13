@@ -366,7 +366,7 @@
   .c2-toast { position: absolute; z-index: 5; top: 56px; left: 50%; transform: translateX(-50%); margin: 0; background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
   .c2-walk { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
   .c2-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  .c2-house { position: absolute; inset: 12px; border-radius: 16px; background: color-mix(in srgb, var(--chip) 92%, transparent); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
+  .c2-house { position: absolute; inset: 12px; border-radius: 16px; background: color-mix(in srgb, var(--chip) 92%, transparent); box-shadow: 0 4px 18px color-mix(in srgb, var(--ink) 35%, transparent); }
   .c2-house .hroom { position: absolute; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.85em; opacity: 0.6; }
   .c2-house .hroom.here { opacity: 1; outline: 3px dashed var(--accent); }
   .c2-house .hroom.target { opacity: 1; background: var(--accent); color: var(--accent-ink); font-weight: 800; animation: c2-pulse 1.4s ease-in-out infinite; }

@@ -64,19 +64,22 @@ export type House3D = {
 };
 
 export function mountHouse(canvas: HTMLCanvasElement, modelUrl: (file: string) => string, reduceMotion = false): House3D {
+  const cs = getComputedStyle(canvas);
+  // Colors are theme tokens (--c02-3d-*, src/modules/theme/themes.css); unset tokens fall back to white.
+  const tok = (name: string) => cs.getPropertyValue('--c02-3d-' + name).trim() || 'white';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#2a2238');
+  scene.background = new THREE.Color(tok('bg'));
   const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 60);
-  scene.add(new THREE.HemisphereLight('#fff2dc', '#5a4632', 1.6));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 1.1);
+  scene.add(new THREE.HemisphereLight(tok('sky'), tok('ground'), 1.6));
+  const sun = new THREE.DirectionalLight(tok('sun'), 1.1);
   sun.position.set(6, 12, 9);
   scene.add(sun);
   const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
   const mat = (color: string) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85 }); mats.push(m); return m; };
-  const M = { wall: mat('#e9d6b5'), wall2: mat('#d9c29b'), floor: mat('#9a6a43'), deck: mat('#7c5638'), hall: mat('#b0825a'), dark: mat('#5b3b24'), sofa: mat('#7d8f6a'), bed: mat('#6f86a8'), tile: mat('#c9b48e'), stove: mat('#3d3a38'), door: mat('#6e4527'), rail: mat('#4a3220'), lock: mat('#c79a3b'), paper: mat('#f3ead6') };
+  const M = { wall: mat(tok('wall')), wall2: mat(tok('wall2')), floor: mat(tok('floor')), deck: mat(tok('deck')), hall: mat(tok('hall')), dark: mat(tok('dark')), sofa: mat(tok('sofa')), bed: mat(tok('bed')), tile: mat(tok('tile')), stove: mat(tok('stove')), door: mat(tok('door')), rail: mat(tok('rail')), lock: mat(tok('lock')), paper: mat(tok('paper')) };
   const box = (w: number, h: number, d: number, at: P, m: THREE.Material, name?: string) => {
     const g = new THREE.BoxGeometry(w, h, d); geos.push(g);
     const mesh = new THREE.Mesh(g, m); mesh.position.set(at[0] + w / 2, at[1] + h / 2, at[2] + d / 2); if (name) mesh.name = name; scene.add(mesh); return mesh;
@@ -120,11 +123,11 @@ export function mountHouse(canvas: HTMLCanvasElement, modelUrl: (file: string) =
   box(1.4, 0.5, 2.0, [4.3, H, 0.2], M.bed); box(0.6, 0.6, 0.5, [7.1, H, 0.3], M.dark); // Uncle Mek's room
   box(0.6, 0.72, 0.6, [9.45, H, 0.45], M.dark); // deck side table under the lantern
   // room lights (warm), and night stars over the deck
-  for (const r of ROOMS3D) { const l = new THREE.PointLight(r.open ? '#ffb45a' : '#ffd9a0', r.open ? 6 : 9, 7, 1.6); l.position.set(xc(r), yOf(r) + 2.3, 2); scene.add(l); }
+  for (const r of ROOMS3D) { const l = new THREE.PointLight(r.open ? tok('lamp-open') : tok('lamp'), r.open ? 6 : 9, 7, 1.6); l.position.set(xc(r), yOf(r) + 2.3, 2); scene.add(l); }
   const starGeo = new THREE.BufferGeometry(); geos.push(starGeo);
   const sp: number[] = []; for (let i = 0; i < 160; i++) sp.push(8 + Math.random() * 30 - 10, 8 + Math.random() * 14, -6 - Math.random() * 20);
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  const starMat = new THREE.PointsMaterial({ color: '#fff6d8', size: 0.12 }); mats.push(starMat);
+  const starMat = new THREE.PointsMaterial({ color: tok('star'), size: 0.12 }); mats.push(starMat);
   scene.add(new THREE.Points(starGeo, starMat));
 
   // Tripo props

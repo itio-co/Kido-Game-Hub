@@ -53,7 +53,7 @@
 <style>
   .h3 { position: absolute; inset: 0; overflow: hidden; }
   canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-  .exit { position: absolute; top: 46%; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid var(--ink); border-radius: 999px; padding: 6px 12px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 0.85em; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+  .exit { position: absolute; top: 46%; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid var(--ink); border-radius: 999px; padding: 6px 12px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 0.85em; box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 35%, transparent); }
   .exit.left { left: 8px; } .exit.right { right: 8px; } .exit.stairs { top: auto; bottom: 12px; left: 50%; transform: translateX(-50%); }
   .exit.locked { background: var(--chip); color: var(--ink); opacity: 0.8; }
 </style>

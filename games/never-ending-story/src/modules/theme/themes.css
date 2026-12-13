@@ -92,6 +92,28 @@
   --cstar-guide: #8fa8c8;
   --cstar-ink: #eef3ff;
   --cstar-ink-muted: #b7c3d9;
+  /* Case 02 3D house walk (event-02 house3d.ts) */
+  --c02-3d-bg: #2a2238;
+  --c02-3d-sky: #fff2dc;
+  --c02-3d-ground: #5a4632;
+  --c02-3d-sun: #ffe2b8;
+  --c02-3d-wall: #e9d6b5;
+  --c02-3d-wall2: #d9c29b;
+  --c02-3d-floor: #9a6a43;
+  --c02-3d-deck: #7c5638;
+  --c02-3d-hall: #b0825a;
+  --c02-3d-dark: #5b3b24;
+  --c02-3d-sofa: #7d8f6a;
+  --c02-3d-bed: #6f86a8;
+  --c02-3d-tile: #c9b48e;
+  --c02-3d-stove: #3d3a38;
+  --c02-3d-door: #6e4527;
+  --c02-3d-rail: #4a3220;
+  --c02-3d-lock: #c79a3b;
+  --c02-3d-paper: #f3ead6;
+  --c02-3d-lamp-open: #ffb45a;
+  --c02-3d-lamp: #ffd9a0;
+  --c02-3d-star: #fff6d8;
   --lshadow-wall: #1a120c;
   --lshadow-wall-2: #3a2716;
   --lshadow-spot: #ffd27a;
