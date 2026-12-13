@@ -99,10 +99,21 @@ async function run(name, width, height, mobile) {
     await stage.and(page.locator(`[data-phase="${phaseAfter}"]`)).waitFor({ timeout: 20000 });
   };
   const phase = () => attr('data-phase');
+  const lvl = (id) => page.locator(`[data-testid="sq-level-btn"][data-level="${id}"]`);
+  const selected = () => page.locator('[data-testid="sq-level"]').getAttribute('data-selected');
+  const lockedFlags = async () => page.locator('[data-testid="sq-level-btn"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-locked') === 'true'));
+  // Sequential levels: to reach level n in a test, seed clears of levels 1..n-1 (as if played earlier) and reopen.
   const goto = async (id) => {
+    const n = Number(id.slice(1));
+    await page.evaluate((n) => {
+      const b = JSON.parse(localStorage.getItem('nesg.minigame-best.v1') ?? '{}');
+      for (let k = 1; k < n; k++) if (!b[`squirrel-go-nuts:practice:${k}`]) b[`squirrel-go-nuts:practice:${k}`] = { timeMs: 1000, stars: 1 };
+      localStorage.setItem('nesg.minigame-best.v1', JSON.stringify(b));
+    }, n);
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.evaluate(() => { window.location.hash = '#/play/squirrel-go-nuts'; });
     await page.locator('[data-testid="sq-intro"]').waitFor({ timeout: 8000 });
-    await page.locator('[data-testid="sq-level"]').selectOption(id);
+    await lvl(id).click();
     await page.locator('[data-testid="sq-accept"]').click();
     await stage.and(page.locator(`[data-phase="play"][data-level="${id}"]`)).waitFor({ timeout: 5000 });
   };
@@ -117,8 +128,16 @@ async function run(name, width, height, mobile) {
   // Intro: how-to only (no story, no stars/hints), level picker, GOD bubble clear
   await page.locator('[data-testid="sq-intro"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, 'no LAB badge on the play screen');
-  assert.equal(await page.locator('[data-testid="sq-level"]').inputValue(), 'l1');
-  assert.equal(await page.locator('[data-testid="sq-level"] option').count(), 6, 'six levels');
+  assert.equal(await selected(), 'l1');
+  assert.equal(await page.locator('[data-testid="sq-level-btn"]').count(), 100, '100 levels in the picker');
+  const fresh = await lockedFlags();
+  assert.ok(fresh[0] === false && fresh.slice(1).every(Boolean), 'fresh: only level 1 open');
+  assert.equal(await lvl('l2').locator('.sq-lock').innerText(), '🔒', 'locked level shows a lock icon');
+  assert.ok(Number(await lvl('l5').evaluate((e) => getComputedStyle(e).opacity)) < 0.6, 'locked level is dimmed');
+  await lvl('l5').click({ force: true });
+  assert.equal(await selected(), 'l1', 'a locked level cannot be picked');
+  assert.match(await page.locator('[data-testid="sq-lock-msg"]').innerText(), /ผ่านด่าน 4 ก่อน/, 'locked tap explains');
+  await shot('intro-locked');
   const howto = await page.locator('[data-testid="sq-howto"]').innerText();
   assert.match(howto, /วางเส้นทางให้กระรอกเก็บลูกไม้ครบภายในจำนวนก้าว/);
   assert.match(howto, /ลากจากรัง แล้วกดวิ่ง/);
@@ -287,8 +306,20 @@ async function run(name, width, height, mobile) {
   assert.equal(await page.locator('[data-testid="sq-stars"] .on').count(), expected, `${hintsUsed} hints -> ${expected} stars`);
   await shot(`clear-${expected}star-hints`);
 
-  // A wasteful plan: the hint says to clear it and shows the way from the nest
+  // Sequential levels: levels 1 and 2 were cleared above, so the picker opens on level 3; 4.. are locked
   await page.locator('[data-testid="sq-close"]').click();
+  await page.evaluate(() => { window.location.hash = '#/play/squirrel-go-nuts'; });
+  await page.locator('[data-testid="sq-intro"]').waitFor({ timeout: 8000 });
+  assert.equal(await selected(), 'l3', 'picker lands on the next uncleared level');
+  const afterTwo = await lockedFlags();
+  assert.ok(afterTwo.slice(0, 3).every((x) => !x) && afterTwo.slice(3).every(Boolean), 'after clearing 1 and 2: levels 1-3 open');
+  assert.ok(Number(await lvl('l1').getAttribute('data-stars')) >= 1, 'cleared level 1 shows its stars and stays replayable');
+  await lvl('l6').click({ force: true });
+  assert.equal(await selected(), 'l3', 'level 6 is locked before level 5 is cleared');
+  await lvl('l1').click();
+  assert.equal(await selected(), 'l1', 'a cleared level can be picked again');
+
+  // A wasteful plan: the hint says to clear it and shows the way from the nest
   await goto('l6');
   assert.equal(await page.locator('[data-testid="sq-cell"]').count(), 49);
   assert.equal(await page.locator('[data-testid="sq-bonus-count"]').count(), 1, 'bonus counter on a level with bonus nuts');

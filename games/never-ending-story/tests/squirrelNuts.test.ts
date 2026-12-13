@@ -78,10 +78,10 @@ const L1 = LEVELS.l1;
 const T: Level = { rows: ['...n', '.#..', '....', 'S.b.'], steps: 6, home: false, solution: [] };
 const cell = (r: number, c: number) => r * 4 + c;
 
-test('module: lab, GOD only, id is the first-clear game id, 0.1.2, GOD menu label in th + en', () => {
+test('module: lab, GOD only, id is the first-clear game id, 0.2.0, GOD menu label in th + en', () => {
   ok(mod.id === 'squirrel-go-nuts' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0004', 'tags');
-  ok(mod.version === '0.1.2', 'version');
+  ok(mod.version === '0.2.0', 'version');
   ok(!!godTh['god.lab.game.squirrel-go-nuts'] && !!godEn['god.lab.game.squirrel-go-nuts'], 'lab menu label');
 });
 
@@ -270,6 +270,62 @@ test('first clear: a cleared level grants first-clear:squirrel-go-nuts once', ()
   ok(peekFirstClearPage()?.game === 'squirrel-go-nuts' && takeFirstClearPage() !== null && peekFirstClearPage() === null, 'page once');
   ok(recordClear(GAME_ID, true) === null && state.list.length === 1, 'second clear grants nothing');
   setFirstClearStore(null);
+});
+
+
+// Sequential levels (story nes-squirrel-sequential-levels): level N+1 opens when level N is cleared (any stars);
+// cleared levels stay replayable; skipped-ahead players keep cleared levels and get the first gap.
+import { isLevelOpen, levelBestKey, levelStars, nextLevelIndex, recordLevelClear } from '../src/modules/squirrel-go-nuts/progress.ts';
+
+const eqSq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const openListSq = (stars: number[]) => stars.map((_, i) => isLevelOpen(stars, i));
+
+test('sequential: level key uses the shared practice-level best key', () => {
+  ok(levelBestKey(7) === 'squirrel-go-nuts:practice:7', levelBestKey(7));
+});
+
+test('sequential: fresh player: only level 1 is open', () => {
+  const s = [0, 0, 0, 0];
+  ok(eqSq(openListSq(s), [true, false, false, false]), JSON.stringify(openListSq(s)));
+  ok(nextLevelIndex(s) === 0, 'start at level 1');
+});
+
+test('sequential: clearing level N (any stars) opens N+1; cleared levels stay open', () => {
+  ok(eqSq(openListSq([1, 0, 0, 0]), [true, true, false, false]), 'after level 1');
+  const t = [3, 2, 1, 0, 0];
+  ok(eqSq(openListSq(t), [true, true, true, true, false]), JSON.stringify(openListSq(t)));
+  ok(nextLevelIndex(t) === 3, 'next is level 4');
+});
+
+test('sequential: skipped ahead earlier: cleared levels stay open and the first gap opens', () => {
+  const s = [1, 0, 3, 0, 2, 0, 0];
+  ok(eqSq(openListSq(s), [true, true, true, true, true, true, false]), JSON.stringify(openListSq(s)));
+  ok(nextLevelIndex(s) === 1, 'continue at the first gap, level 2');
+  ok(eqSq(openListSq([0, 0, 2, 0]), [true, false, true, true]), 'level 1 never cleared');
+});
+
+test('sequential: all cleared: every level open, picker lands on the last level', () => {
+  const s = [1, 2, 3];
+  ok(openListSq(s).every(Boolean), 'all open');
+  ok(nextLevelIndex(s) === 2, 'last');
+});
+
+test('sequential: levelStars reads bests from the shared store; recordLevelClear keeps the best', () => {
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } };
+  ok(eqSq(levelStars(3), [0, 0, 0]), 'empty');
+  recordLevelClear(1, 2, 5000);
+  recordLevelClear(1, 1, 9000);
+  recordLevelClear(3, 3, 1000);
+  ok(eqSq(levelStars(4), [2, 0, 3, 0]), JSON.stringify(levelStars(4)));
+  const stored = JSON.parse(mem.get('nesg.minigame-best.v1') ?? '{}');
+  ok(!!stored['squirrel-go-nuts:practice:1'] && !!stored['squirrel-go-nuts:practice:3'], 'stored under practice keys that survive migration');
+  delete (globalThis as any).localStorage;
+});
+
+test('sequential: locales: locked strings exist in th and en; module 0.2.0', () => {
+  for (const k of ['squirrelNuts.levelLocked', 'squirrelNuts.levelLockedHint', 'squirrelNuts.levelStars', 'squirrelNuts.levelGridLabel']) ok(!!th[k] && !!en[k], k);
+  ok(mod.version === '0.2.0', `squirrel-go-nuts version ${mod.version}`);
 });
 
 if (failed) { console.error(`squirrelNuts: ${failed} failed`); process.exitCode = 1; } else console.log('squirrelNuts ok');

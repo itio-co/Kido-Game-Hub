@@ -8,6 +8,7 @@
     type Hint, type NutsResult, type Plan,
   } from './nuts';
   import { levelById, nutsTheme } from './themes';
+  import { isLevelOpen, levelStars, nextLevelIndex, recordLevelClear } from './progress';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
   let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: NutsResult) => void; onExit: () => void } = $props();
@@ -24,12 +25,25 @@
 
   type Phase = 'intro' | 'play' | 'run' | 'reveal';
   let phase = $state<Phase>('intro');
+  // Sequential levels: a level opens when the one before it is cleared; cleared levels stay open for replay.
+  let stars = $state<number[]>(levelStars(theme.levels.length));
   let levelId = $state('');
-  $effect.pre(() => { if (!levelId || !theme.levels.includes(levelId)) levelId = theme.levels[0]; });
+  $effect.pre(() => {
+    if (levelId && theme.levels.includes(levelId) && isLevelOpen(stars, theme.levels.indexOf(levelId))) return;
+    levelId = theme.levels[nextLevelIndex(stars)] ?? theme.levels[0];
+  });
+  const locked = (i: number) => !isLevelOpen(stars, i);
+  let lockMsg = $state('');
+  function pick(id: string, i: number): void {
+    if (locked(i)) { lockMsg = t('squirrelNuts.levelLockedHint', { n: i }); return; }
+    lockMsg = '';
+    levelId = id;
+  }
   const lid = $derived(levelId || theme.levels[0]);
   const level = $derived(levelById(lid));
   const parsed = $derived(parse(level));
   const levelNo = $derived(theme.levels.indexOf(lid) + 1);
+  const levelOpen = $derived(!locked(theme.levels.indexOf(lid)));
   const optionOf = (id: string, i: number) => {
     const l = levelById(id), p = parse(l);
     return t('squirrelNuts.levelOption', { n: i + 1, w: p.w, h: p.h, nuts: p.nuts.length, steps: l.steps });
@@ -63,6 +77,7 @@
   const tip = $derived(tipOf(level, plan));
 
   function start(): void {
+    if (!levelOpen) return;
     window.clearTimeout(timer);
     window.clearInterval(walker);
     plan = []; gesture = null; hints = 0; hint = null; runs = 0; runStep = 0; msg = ''; flash = false; result = null;
@@ -157,6 +172,11 @@
       result = res;
       // First-clear rule: every nut collected (and home on a home level) is the win, with any number of stars (GDP unlock rule).
       recordClear(GAME_ID, true);
+      // any star count clears the level and opens the next one
+      recordLevelClear(levelNo, res.stars, res.ms);
+      const next = stars.slice();
+      next[levelNo - 1] = Math.max(next[levelNo - 1] ?? 0, res.stars, 1);
+      stars = next;
       onResult?.(res);
       phase = 'reveal';
       return;
@@ -184,7 +204,14 @@
   }
   function nextLevel(): void {
     const i = theme.levels.indexOf(lid);
-    levelId = theme.levels[(i + 1) % theme.levels.length];
+    const n = (i + 1) % theme.levels.length;
+    if (locked(n)) {
+      // only if the next level (or level 1 after the last) were locked: back to the level picker
+      levelId = theme.levels[nextLevelIndex(stars)] ?? theme.levels[0];
+      phase = 'intro';
+      return;
+    }
+    levelId = theme.levels[n];
     start();
   }
 
@@ -204,14 +231,37 @@
         {#each howto as row, i (i)}<li>{row}</li>{/each}
       </ul>
       {#if theme.levels.length > 1}
-        <label class="sq-pick">
-          <span>{t('squirrelNuts.levelLabel')}</span>
-          <select bind:value={levelId} data-testid="sq-level">
-            {#each theme.levels as id, i (id)}<option value={id}>{optionOf(id, i)}</option>{/each}
-          </select>
-        </label>
+        <div class="sq-pick">
+          <span id="sq-pick-label">{t('squirrelNuts.levelLabel')} · {optionOf(lid, levelNo - 1)}</span>
+          <div class="sq-levels" role="listbox" aria-labelledby="sq-pick-label" aria-label={t('squirrelNuts.levelGridLabel')} data-testid="sq-level" data-selected={lid}>
+            {#each theme.levels as id, i (id)}
+              <button
+                type="button"
+                role="option"
+                class="sq-lv"
+                class:sel={id === lid}
+                class:locked={locked(i)}
+                class:done={(stars[i] ?? 0) > 0}
+                aria-selected={id === lid}
+                aria-disabled={locked(i)}
+                aria-label={locked(i) ? `${t('squirrelNuts.levelName', { n: i + 1 })} · ${t('squirrelNuts.levelLocked')}` : optionOf(id, i)}
+                title={optionOf(id, i)}
+                data-testid="sq-level-btn"
+                data-level={id}
+                data-locked={locked(i)}
+                data-stars={stars[i] ?? 0}
+                onclick={() => pick(id, i)}
+              >
+                <b>{i + 1}</b>
+                {#if locked(i)}<span class="sq-lock" aria-hidden="true">🔒</span>
+                {:else if (stars[i] ?? 0) > 0}<span class="sq-lvstars" aria-label={t('squirrelNuts.levelStars', { n: stars[i] })}>{'★'.repeat(stars[i])}</span>{/if}
+              </button>
+            {/each}
+          </div>
+          {#if lockMsg}<p class="sq-lockmsg" data-testid="sq-lock-msg" aria-live="polite">{lockMsg}</p>{/if}
+        </div>
       {/if}
-      <button type="button" class="sq-primary" data-testid="sq-accept" onclick={start}>{line('accept')}</button>
+      <button type="button" class="sq-primary" data-testid="sq-accept" disabled={!levelOpen} onclick={start}>{line('accept')}</button>
       <button type="button" class="sq-ghost" onclick={onExit}>{t('squirrelNuts.later')}</button>
     </section>
     </LabDialog>
@@ -338,7 +388,15 @@
   .sq-howto { margin: 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px dashed var(--accent); font-size: var(--fs-sm, 13px); line-height: 1.45; color: var(--text); }
   .sq-howto li { margin: 4px 0; }
   .sq-pick { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  .sq-pick select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 8px; }
+  .sq-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-height: min(34vh, 260px); overflow-y: auto; padding: 2px; }
+  .sq-lv { position: relative; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; padding: 3px 0; }
+  .sq-lv b { font-size: var(--fs, 16px); }
+  .sq-lv.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .sq-lv.done { border-color: var(--accent); }
+  .sq-lvstars { font-size: 9px; letter-spacing: 0; color: var(--coin, var(--accent)); }
+  .sq-lock { font-size: 10px; }
+  .sq-lv.locked { opacity: 0.45; background: var(--hud); color: var(--text-muted); cursor: not-allowed; }
+  .sq-lockmsg { margin: 0; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .sq-primary, .sq-ghost { min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); padding: 0 14px; }
   .sq-primary { background: var(--accent); color: var(--accent-ink); }
   .sq-ghost { background: var(--hud); color: var(--text); }
