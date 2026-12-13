@@ -1,10 +1,9 @@
-import { path3d, pathLength, exitsOf, PROPS3D, ROOMS3D } from '../src/modules/event-02/house3d.ts';
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
 import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
 import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
 import { buildLantern } from '../src/modules/lantern-shadow/puzzle.ts';
 import { case02Cleared, mergeCase02Save } from '../src/lib/case02Merge.ts';
-import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles, roomOf, walkPath, HOUSE } from '../src/modules/event-02/code.ts';
+import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles, roomOf, ROOMS, MAP_FLOORS, roomDef } from '../src/modules/event-02/code.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
@@ -81,16 +80,10 @@ ok(case02Cleared(JSON.stringify({ cleared: 1 })) && case02Cleared(JSON.stringify
   ok(roomOf('opening', 0) === null && roomOf('grandma-ask', 0) === 'kitchen' && roomOf('cabinet', 0) === 'study', 'rooms per scene');
   ok(roomOf('telescope', 0) === 'deck' && roomOf('telescope', 2) === 'mek', 'telescope on the deck, then Uncle Mek room');
   ok(STEPS.every((st) => roomOf(st, 0) !== 'grandma'), 'no scene in Grandma room');
-  ok(HOUSE.find((r) => r.id === 'grandma')?.locked === true, 'Grandma room locked');
-  ok(walkPath('living', 'kitchen').length === 1 && walkPath('kitchen', 'study').length === 2, 'same floor walks straight, floor change goes via the stairs');
-}
-{ // 3D house walk (t1119u)
-  ok(ROOMS3D.length === 6 && ROOMS3D.find((r) => r.id === 'grandma')?.locked === true, '6 rooms, Grandma locked');
-  const same = path3d('living', 'kitchen'), up = path3d('kitchen', 'study');
-  ok(same.every((p) => p[1] === 0) && up.some((p) => p[1] === 0) && up.some((p) => p[1] === 3), 'floor change climbs the stairs');
-  ok(pathLength(up) > pathLength(same), 'stairs walk is longer');
-  const end = up[up.length - 1]!; ok(end[0] === 2 && end[1] === 3, 'ends inside the study');
-  ok(exitsOf('living').includes('kitchen') && exitsOf('living').includes('study') && exitsOf('kitchen').includes('grandma'), 'door exits to adjacent rooms and the stairs');
-  ok(PROPS3D.map((p) => p.room).join() === 'study,deck,deck,deck', 'cabinet in the study, lantern/chair/telescope on the deck');
+  ok(ROOMS.length === 6 && roomDef('grandma').locked === true && !roomDef('grandma').image, '6 rooms, Grandma room locked (no image)');
+  ok(ROOMS.filter((r) => !r.locked).every((r) => /\.(jpg|webp)$/.test(r.image)), 'every open room has a pre-rendered image');
+  ok(ROOMS.every((r) => r.doors.every((d) => roomDef(d.to).floor === r.floor && d.x > 0 && d.x < 100 && d.y > 0 && d.y < 100)), 'doors lead to rooms on the same floor, inside the image');
+  ok(roomDef('living').doors.some((d) => d.to === 'kitchen') && roomDef('mek').doors.some((d) => d.to === 'deck'), 'living to kitchen, Mek room to deck');
+  ok(MAP_FLOORS.map((f) => f.image).join() === 'house-map.jpg,house-map-2f.jpg', 'Case 01 house-map floors');
 }
 if (failed) process.exitCode = 1; else console.log('case02: ok');

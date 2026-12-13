@@ -8,9 +8,9 @@
   import { LanternShadowStage } from '../lantern-shadow';
   import { ConnectingStarStage } from '../connecting-star';
   import { itemBySlug, itemCopy } from '../item';
-  import { HOUSE, SAVE_KEY, ZODIAC, centreOf, roomOf, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
+  import { MAP_FLOORS, ROOMS, SAVE_KEY, ZODIAC, roomDef, roomOf, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
   import { DISC_SLUG, starSlug } from './items.ts';
-  import Case02House from './Case02House.svelte';
+  import { ImageScene, type FlowScene, type FlowSpot } from '../event-core';
   import { recordCaseClear } from './clears.ts';
   import { markDirty } from '../../lib/cloudSync';
 
@@ -136,36 +136,28 @@
   /** House walk (t1111u/t1118u): a scene in another room waits until the player walks there on the house map. */
   const needRoom = $derived(roomOf(save.step, page));
   const walking = $derived(!!needRoom && needRoom !== (save.room ?? 'living'));
-  let travelling = $state(false);
-  let showMap = $state(true);
+  /** Like Case 01: the room image with door spots; the map button opens Case 01's house map. */
+  let showMap = $state(false);
+  let mapFloor = $state<1 | 2>(1);
   let lastNeed: string | null = null;
-  $effect(() => { const n = needRoom; if (n !== lastNeed) { lastNeed = n; showMap = true; } });
-  let house3d = $state<{ walk: (to: Room) => Promise<void> } | null>(null);
+  $effect(() => { const n = needRoom; if (n !== lastNeed) { lastNeed = n; showMap = false; } });
   const hereRoom = $derived((save.room ?? 'living') as Room);
-  /** Walk in 3D from the current room to another (map tap or a door exit), then save where the player stands. No warp. */
-  async function walkTo(room: Room) {
-    const box = HOUSE.find((b) => b.id === room);
-    if (travelling || !box || room === hereRoom) return;
-    if (box.locked) { toast = tt('map.lockedRoom'); setTimeout(() => (toast = ''), 2400); return; }
-    showMap = false;
-    travelling = true;
-    await house3d?.walk(room);
-    save.room = room; travelling = false; persist();
-    if (room !== needRoom) showMap = false;
+  const ROOM_SCENE = { contain: false } as FlowScene;
+  const MAP_SCENE = $derived({ contain: true, floors: MAP_FLOORS.map((f) => ({ ...f, title: tt('map.floor' + f.floor) })) } as unknown as FlowScene);
+  const spot = (id: string, to: Room, x: number, y: number): FlowSpot =>
+    ({ id, x, y, action: roomDef(to).locked ? { type: 'locked', text: tt('map.lockedRoom') } : { type: 'go', screen: to } }) as unknown as FlowSpot;
+  const doorSpots = $derived(roomDef(hereRoom).doors.map((d) => spot('door-' + d.to, d.to, d.x, d.y)));
+  const mapSpots = $derived(ROOMS.filter((r) => r.floor === mapFloor && r.id !== hereRoom).map((r) => spot('map-' + r.id, r.id, r.map.x, r.map.y)));
+  const spotRoom = (sp: FlowSpot) => sp.id.replace(/^(door|map)-/, '') as Room;
+  let picked = $state<string | null>(null);
+  function openMap() { mapFloor = roomDef(hereRoom).floor; picked = null; showMap = !showMap; }
+  /** Tap a door or a room on the map: change room the way Case 01 changes scene, then save where the player stands. */
+  function walkTo(room: Room) {
+    picked = null;
+    if (room === hereRoom && !showMap) return;
+    if (roomDef(room).locked) { toast = tt('map.lockedRoom'); setTimeout(() => (toast = ''), 2400); return; }
+    save.room = room; showMap = false; persist();
   }
-  const PROPS = [
-    { id: 'filing-cabinet', icon: '🗄️', x: 12, y: 34 },
-    { id: 'porch-lantern', icon: '🏮', x: 72, y: 34 },
-    { id: 'lounge-chair', icon: '🪑', x: 80, y: 34 },
-    { id: 'telescope', icon: '🔭', x: 88, y: 34 },
-  ];
-  const ROOMS = [
-    { id: 'study', floor: 2, x: 8, y: 10, w: 40, h: 34 },
-    { id: 'mek', floor: 2, x: 52, y: 10, w: 40, h: 34, open: true },
-    { id: 'kitchen', floor: 1, x: 8, y: 56, w: 40, h: 34 },
-    { id: 'grandma', floor: 1, x: 52, y: 56, w: 40, h: 16 },
-    { id: 'porch', floor: 1, x: 52, y: 74, w: 40, h: 16, here: true },
-  ];
 </script>
 
 <section class="c2" data-testid="case02" data-step={save.step} data-page={page}>
@@ -178,28 +170,19 @@
       {#if god}<button class="c2-skip" data-testid="case02-skip" onclick={() => { gameWon = false; next(); }}>{tt('skip')}</button>{/if}
     </div>
   {:else if walking && needRoom}
-    <div class="c2-walk" data-testid="case02-walk" data-from={save.room ?? 'living'} data-to={needRoom} data-travelling={travelling ? '1' : '0'}>
-      <header class="c2-hud"><button class="c2-x" onclick={onExit} aria-label={tt('hud.exit')}>←</button><span>{tt('walk.title', { room: tt('map.' + needRoom) })}</span><span></span></header>
-      <div class="c2-stage">
-        <Case02House bind:this={house3d} room={hereRoom} {travelling} label={(r: Room) => tt('map.' + r)} onExit={(r: Room) => walkTo(r)} />
-        {#if showMap && !travelling}
-        <div class="c2-house" data-testid="case02-housemap">
-          <span class="fl f2">{tt('map.floor2')}</span><span class="fl f1">{tt('map.floor1')}</span>
-          {#each HOUSE as r (r.id)}
-            <button class="hroom" class:target={r.id === needRoom} class:here={r.id === hereRoom} class:locked={r.locked}
-              style="left:{r.x}%;top:{r.y}%;width:{r.w}%;height:{r.h}%" data-testid={'case02-walk-' + r.id}
-              disabled={r.locked || r.id === hereRoom} title={r.locked ? tt('map.locked') : ''} onclick={() => walkTo(r.id)}>
-              {#if r.locked}🔒 {/if}{tt('map.' + r.id)}
-            </button>
-          {/each}
-          <span class="stairs" style="left:20%;top:49%">{tt('map.stairs')}</span>
-          {#each PROPS as pr (pr.id)}<span class="prop" data-testid={'case02-prop-' + pr.id} title={tt('prop.' + pr.id)} style="left:{pr.x}%;top:{pr.y}%">{pr.icon}</span>{/each}
-          <span class="me" data-testid="case02-walker" style="left:{centreOf(hereRoom).x}%;top:{centreOf(hereRoom).y}%">🧒</span>
-        </div>
+    <div class="c2-walk" data-testid="case02-walk" data-from={hereRoom} data-to={needRoom} data-view={showMap ? 'map' : 'room'}>
+      <header class="c2-hud"><button class="c2-x" onclick={onExit} aria-label={tt('hud.exit')}>←</button><span>{showMap ? tt('walk.map') : tt('map.' + hereRoom)}</span>
+        <button class="c2-x" data-testid="case02-map-toggle" onclick={openMap} aria-label={showMap ? tt('walk.look') : tt('walk.map')}>{showMap ? '✕' : '🗺️'}</button></header>
+      <div class="c2-stage" data-testid={showMap ? 'case02-housemap' : 'case02-room-' + hereRoom} data-spots={(showMap ? mapSpots : doorSpots).map(spotRoom).join(',')}>
+        {#if showMap}
+          <ImageScene scene={MAP_SCENE} image={MAP_FLOORS.find((f) => f.floor === mapFloor)!.image} spots={mapSpots} selected={picked} hintId={'map-' + needRoom} evidence={[]}
+            labelFor={(sp) => tt('map.' + spotRoom(sp))} onSpot={(sp) => walkTo(spotRoom(sp))} onMiss={() => (picked = null)} floor={mapFloor} onFloor={(f) => (mapFloor = f)} />
+        {:else}
+          <ImageScene scene={ROOM_SCENE} image={roomDef(hereRoom).image} spots={doorSpots} selected={picked} hintId={'door-' + needRoom} evidence={[]}
+            labelFor={(sp) => tt('map.' + spotRoom(sp))} onSpot={(sp) => walkTo(spotRoom(sp))} onMiss={() => (picked = null)} />
         {/if}
       </div>
-      <footer class="c2-panel"><p class="c2-line">{travelling ? tt('walk.going', { room: tt('map.' + needRoom) }) : tt('walk.hint')}</p>
-        {#if !travelling}<button class="c2-next ghost" data-testid="case02-map-toggle" onclick={() => (showMap = !showMap)}>{showMap ? tt('walk.look') : tt('walk.map')}</button>{/if}</footer>
+      <footer class="c2-panel"><p class="c2-line">{tt('walk.title', { room: tt('map.' + needRoom) })} · {tt('walk.hint')}</p></footer>
     </div>
   {:else}
     <div class="c2-plate" class:dim={beat?.dim} class:sepia={beat?.sepia}>
@@ -237,17 +220,6 @@
         <div class="c2-card" data-testid="case02-recipe">{tt('recipe-card.card', { page: save.round.page })}</div>
       {/if}
       {#if save.step === 'star-get'}<span class="c2-glyph" data-testid="case02-glyph" aria-label={tt('zodiac.' + z.id)}></span>{/if}
-      {#if save.step === 'telescope' && page === 1}
-        <div class="c2-map" data-testid="case02-map">
-          <h3>{tt('map.title')}</h3>
-          <div class="plan">
-            {#each ROOMS as r (r.id)}
-              <button class="room" class:open={r.open} class:here={r.here} style="left:{r.x}%;top:{r.y}%;width:{r.w}%;height:{r.h}%" data-testid={'case02-map-' + r.id} disabled={!r.open} title={r.open || r.here ? '' : tt('map.locked')} onclick={() => (page = 2)}>{tt('map.' + r.id)}</button>
-            {/each}
-            <span class="fl f2">{tt('map.floor2')}</span><span class="fl f1">{tt('map.floor1')}</span>
-          </div>
-        </div>
-      {/if}
     </div>
 
     <header class="c2-hud"><button class="c2-x" onclick={onExit} aria-label={tt('hud.exit')}>←</button><span>{beat?.hud ?? tt('hud.default')}</span><button class="c2-book" data-testid="case02-tracker-btn" onclick={() => (showTracker = !showTracker)}>{tt('hud.book')}</button></header>
@@ -366,25 +338,5 @@
   .c2-toast { position: absolute; z-index: 5; top: 56px; left: 50%; transform: translateX(-50%); margin: 0; background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
   .c2-walk { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
   .c2-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  .c2-house { position: absolute; inset: 12px; border-radius: 16px; background: color-mix(in srgb, var(--chip) 92%, transparent); box-shadow: 0 4px 18px color-mix(in srgb, var(--ink) 35%, transparent); }
-  .c2-house .hroom { position: absolute; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.85em; opacity: 0.6; }
-  .c2-house .hroom.here { opacity: 1; outline: 3px dashed var(--accent); }
-  .c2-house .hroom.target { opacity: 1; background: var(--accent); color: var(--accent-ink); font-weight: 800; animation: c2-pulse 1.4s ease-in-out infinite; }
-  .c2-house .hroom.locked { opacity: 0.4; }
-  .c2-house .fl { position: absolute; left: 6%; font-size: 0.75em; opacity: 0.7; }
-  .c2-house .f2 { top: 2%; } .c2-house .f1 { top: 50%; }
-  .c2-house .stairs { position: absolute; transform: translate(-50%, -50%); font-size: 0.7em; padding: 1px 6px; border-radius: 6px; background: var(--paper); border: 1px dashed var(--ink); }
-  .c2-house .prop { position: absolute; transform: translate(-50%, -50%); font-size: 18px; pointer-events: none; }
-  .c2-house .me { position: absolute; transform: translate(-50%, 20%); font-size: 26px; pointer-events: none; }
-  @keyframes c2-pulse { 50% { box-shadow: 0 0 0 6px var(--accent); } }
-  @media (prefers-reduced-motion: reduce) { .c2-house .hroom.target { animation: none; } }
-  .c2-map { position: absolute; z-index: 2; left: 6%; right: 6%; top: 14%; bottom: 30%; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; }
-  .c2-map h3 { margin: 0 0 6px; text-align: center; }
-  .c2-map .plan { position: relative; flex: 1; }
-  .c2-map .room { position: absolute; border: 2px solid var(--ink); border-radius: 8px; background: var(--chip); color: var(--ink); font: inherit; font-size: 0.85em; opacity: 0.55; }
-  .c2-map .room.open { opacity: 1; background: var(--accent); font-weight: 800; }
-  .c2-map .room.here { opacity: 1; outline: 3px dashed var(--accent-ink); }
-  .c2-map .fl { position: absolute; left: 0; font-size: 0.75em; opacity: 0.7; }
-  .c2-map .f2 { top: 0; } .c2-map .f1 { top: 47%; }
   .c2-coll .grid span img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
 </style>

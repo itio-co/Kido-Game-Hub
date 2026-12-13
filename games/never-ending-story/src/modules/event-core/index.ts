@@ -19,7 +19,8 @@ export {
 } from './progress';
 export { endingIdFor, primaryEventId } from './story';
 export { registerEventOpener } from './opener.ts';
-export type { CaseFlow, FlowEvent, FlowScene, ScreenId } from './types';
+export type { CaseFlow, FlowEvent, FlowScene, FlowSpot, ScreenId } from './types';
+export { default as ImageScene } from './ImageScene.svelte';
 
 export { default as NotebookPanel } from './NotebookPanel.svelte';
 export { default as HelperPanel } from './HelperPanel.svelte';

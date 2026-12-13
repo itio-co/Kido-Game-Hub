@@ -97,26 +97,23 @@ export function readSave(raw: string | null): Case02Save | null {
 }
 
 
-/** House walk (t1111u/t1118u): every scene happens in a room; moving to a scene in another room goes through the house map
- *  with the camera travelling along the plan (no warp). Grandma's room stays closed. */
+/** House walk (t1111u/t1118u, t1120u/t1121u): done exactly like Case 01. Each room is a pre-rendered image with door spots;
+ *  the house map (Case 01's own floor images) changes room on tap. The scene swaps the way Case 01 does (no real-time 3D).
+ *  Grandma's room stays closed. Spot x/y are % of the 720x1280 room image or the 864x1152 house-map image. */
 export type Room = 'living' | 'kitchen' | 'study' | 'mek' | 'deck' | 'grandma';
-export type RoomBox = { id: Room; floor: 1 | 2; x: number; y: number; w: number; h: number; locked?: boolean };
-export const HOUSE: RoomBox[] = [
-  { id: 'study', floor: 2, x: 6, y: 8, w: 28, h: 34 },
-  { id: 'mek', floor: 2, x: 36, y: 8, w: 28, h: 34 },
-  { id: 'deck', floor: 2, x: 66, y: 8, w: 28, h: 34 },
-  { id: 'living', floor: 1, x: 6, y: 56, w: 28, h: 34 },
-  { id: 'kitchen', floor: 1, x: 36, y: 56, w: 28, h: 34 },
-  { id: 'grandma', floor: 1, x: 66, y: 56, w: 28, h: 34, locked: true },
+export type RoomDoor = { to: Room; x: number; y: number };
+export type RoomDef = { id: Room; floor: 1 | 2; image: string; map: { x: number; y: number }; doors: RoomDoor[]; locked?: boolean };
+export const ROOMS: RoomDef[] = [
+  { id: 'living', floor: 1, image: 'living-wide.jpg', map: { x: 38.7, y: 48.4 }, doors: [{ to: 'kitchen', x: 12, y: 25.3 }, { to: 'grandma', x: 92, y: 33.8 }] },
+  { id: 'kitchen', floor: 1, image: 'kitchen-wide.jpg', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'living', x: 50, y: 92 }] },
+  { id: 'grandma', floor: 1, image: '', map: { x: 29.6, y: 79.9 }, doors: [], locked: true },
+  { id: 'study', floor: 2, image: 'case02/s08-study-evening.webp', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'mek', x: 12, y: 86 }] },
+  { id: 'mek', floor: 2, image: 'case02/s21-mek-room.webp', map: { x: 51.3, y: 79.9 }, doors: [{ to: 'deck', x: 30, y: 32 }, { to: 'study', x: 88, y: 90 }] },
+  { id: 'deck', floor: 2, image: 'case02/11-garden-porch-night.webp', map: { x: 20.5, y: 22 }, doors: [{ to: 'mek', x: 86, y: 62 }] },
 ];
-/** Stairs between the floors (plan %): a walk that changes floor goes through here. */
-export const STAIRS = { x: 20, y: 49 };
-export const centreOf = (room: Room) => { const r = HOUSE.find((b) => b.id === room)!; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
-/** Plan points the walker passes from one room to another (via the stairs when the floor changes). */
-export function walkPath(from: Room, to: Room): { x: number; y: number }[] {
-  const a = HOUSE.find((b) => b.id === from)!, b = HOUSE.find((r) => r.id === to)!;
-  return a.floor === b.floor ? [centreOf(to)] : [STAIRS, centreOf(to)];
-}
+/** Case 01's house-map floors (same images and spot places as flow/scene/house-map). */
+export const MAP_FLOORS: { floor: 1 | 2; image: string }[] = [{ floor: 1, image: 'house-map.jpg' }, { floor: 2, image: 'house-map-2f.jpg' }];
+export const roomDef = (room: Room) => ROOMS.find((r) => r.id === room)!;
 const ROOM_OF: Partial<Record<Step, Room>> = {
   'grandma-ask': 'kitchen', 'study-shelf': 'study', 'disc-front': 'study', 'disc-back': 'study', cabinet: 'study', 'drawer-try': 'study',
   'grandma-recipe': 'kitchen', stirfry: 'kitchen', 'recipe-card': 'kitchen', dinner: 'kitchen',

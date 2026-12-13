@@ -54,7 +54,7 @@ async function tapLines(page) {
 const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data-step');
 
 let lanternPlayed = false;
-let walks = 0;
+let walks = 0, doorWalks = 0, mapWalks = 0;
 { // God run
   const { ctx, page } = await open(true, '#/case-02');
   await page.locator('[data-testid="case02"]').waitFor({ timeout: 20000 });
@@ -68,36 +68,45 @@ let walks = 0;
     await shot(page, 'step-' + String(i).padStart(2, '0') + '-' + s + '-' + pg + '.png');
     const diff = page.locator('[data-testid="case02-diff-easy"]');
     if (await diff.count()) { await diff.click(); continue; }
-    // House walk (t1111u/t1118u): a scene in another room waits on the house map; tap the highlighted room, the camera travels there.
+    // House walk, like Case 01 (t1121u): the room image has door spots; the map button opens Case 01's house map. Room changes
+    // swap the scene the way Case 01 does (no 3D, no travel animation).
     const walk = page.locator('[data-testid="case02-walk"]');
     if (await walk.count()) {
       const to = await walk.getAttribute('data-to');
-      assert.equal(await page.locator('[data-testid="case02-walk-grandma"]').isDisabled(), true, 'grandma room stays closed');
+      const from = await walk.getAttribute('data-from');
       assert.equal(await page.locator('[data-testid="case02-next"]').count(), 0, 'no warp button while the scene is in another room');
-      await shot(page, 'walk-' + walks + '-map-' + to + '.png');
-      await page.locator('[data-testid="case02-house3d"]').waitFor({ timeout: 10000 });
-      const exitBtn = page.locator('[data-testid="case02-exit-' + to + '"]');
-      if (walks === 0) {
-        // click-walk: close the map, look at the 3D room, tap the door to the next room
+      await page.locator('[data-testid="case02-room-' + from + '"] img').waitFor({ timeout: 10000 });
+      await shot(page, 'walk-' + walks + '-room-' + from + '.png');
+      const tap = async (room) => {
+        const stage = page.locator('.c2-stage');
+        const ids = ((await stage.getAttribute('data-spots')) || '').split(',');
+        const k = ids.indexOf(room);
+        if (k < 0) return false;
+        await stage.locator('circle.hit').nth(k).click();
+        return true;
+      };
+      let byDoor = false;
+      for (let hop = 0; hop < 4 && (await walk.count()); hop++) {
+        if (await tap(to)) { byDoor = true; break; }
+        // no door to the target here: open the house map, pick the floor, tap the room (Case 01 map)
         await page.locator('[data-testid="case02-map-toggle"]').click();
-        await page.waitForTimeout(1500);
-        await shot(page, 'walk-' + walks + '-room3d.png');
-        assert.equal(await exitBtn.count(), 1, 'door exit to ' + to);
-        await exitBtn.click();
-      } else {
-        await page.locator('[data-testid="case02-walk-' + to + '"]').click();
+        await page.locator('[data-testid="case02-housemap"]').waitFor();
+        const fl = ['study', 'mek', 'deck'].includes(to) ? 2 : 1;
+        await page.locator('[data-testid="map-floor-' + fl + '"]').click();
+        await shot(page, 'walk-' + walks + '-map-' + to + '.png');
+        assert.equal(((await page.locator('.c2-stage').getAttribute('data-spots')) || '').split(',').includes(to), true, 'map spot for ' + to);
+        if (fl === 1) assert.equal(((await page.locator('.c2-stage').getAttribute('data-spots')) || '').includes('grandma'), true, 'grandma room shown (locked)');
+        byDoor = false;
+        await tap(to);
+        break;
       }
-      await page.waitForTimeout(900);
-      assert.equal(await walk.getAttribute('data-travelling'), '1', 'walking');
-      await shot(page, 'walk-' + walks + '-mid-' + to + '.png');
-      await walk.waitFor({ state: 'detached', timeout: 30000 });
+      if (byDoor) doorWalks += 1; else mapWalks += 1;
+      await walk.waitFor({ state: 'detached', timeout: 10000 });
       const sv = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
       assert.equal(sv.room, to, 'arrived room saved');
       walks += 1;
       continue;
     }
-    const mek = page.locator('[data-testid="case02-map-mek"]');
-    if (await mek.count()) { assert.equal(await page.locator('[data-testid="case02-map-grandma"]').isDisabled(), true, 'grandma room stays closed'); await mek.click(); continue; }
     await tapLines(page);
     if (s === 'recipe-card') { await page.locator('[data-testid="case02-next"]').click(); continue; }
     if (s === 'lantern' && !lanternPlayed) {
@@ -138,7 +147,7 @@ let walks = 0;
     if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else { await tapLines(page); await page.locator('[data-testid="case02-next"]').click(); }
   }
   assert.equal(await step(page), 'dial', 'reached the dial');
-  assert.ok(walks >= 6, 'walked between rooms (' + walks + ' walks)');
+  assert.ok(walks >= 6 && doorWalks >= 1 && mapWalks >= 1, 'walked between rooms (' + walks + ' walks: ' + doorWalks + ' by door, ' + mapWalks + ' by map)');
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
   const digits = [save.round.page, save.round.zodiac, save.round.hour].map((v) => v % 10);
   await page.locator('[data-testid="case02-tracker-btn"]').click();
