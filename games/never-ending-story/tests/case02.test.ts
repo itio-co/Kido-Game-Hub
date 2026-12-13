@@ -1,7 +1,8 @@
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
 import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
 import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
-import { mergeCase02Save } from '../src/lib/case02Merge.ts';
+import { buildLantern } from '../src/modules/lantern-shadow/puzzle.ts';
+import { case02Cleared, mergeCase02Save } from '../src/lib/case02Merge.ts';
 import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles } from '../src/modules/event-02/code.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
@@ -59,4 +60,20 @@ ok(/mergeCase02Save\(p\['nesg\.case02\.v1'\]/.test(readFileSync(new URL('../../s
   ok(m.step === 'dial' && m.stars.join() === 'Z08,Z03' && m.cleared === 2, 'merge keeps primary run, unions stars');
   ok(mergeCase02Save(undefined, b) === b && mergeCase02Save(a, null) === a, 'source run kept when primary has none');
 }
+
+// t1115u: inside Case 02 Lantern Shadow always uses 3 plates, whatever the difficulty, and the target is the round's zodiac; every deal builds.
+{
+  const LT = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/themes.json', import.meta.url), 'utf8')) as Record<string, { puzzles: string[]; rules: Record<string, { plates: number }> }>;
+  const FG = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/figures.json', import.meta.url), 'utf8')) as Record<string, { group: string; rows: string[] }>;
+  let n = 0;
+  for (const z of ZODIAC) {
+    const t = LT['case02-' + z.id]!;
+    ok(t.puzzles.join() === 'z-' + z.id, 'lantern target is zodiac ' + z.id);
+    for (const d of ['easy', 'normal', 'hard']) { ok(t.rules[d]!.plates === 3, 'case02-' + z.id + ' ' + d + ' uses 3 plates'); n++; }
+    try { const l = buildLantern('z-' + z.id, FG['z-' + z.id] as never, 3, 20101); ok(l.plates === 3 && new Set(l.plateOf).size === 3, 'z-' + z.id + ' deals across 3 plates'); } catch (e) { ok(false, 'z-' + z.id + ' build: ' + String(e)); }
+  }
+  ok(n === 36, '3 difficulties x 12 signs checked');
+}
+ok(!case02Cleared(null) && !case02Cleared('{bad') && !case02Cleared(JSON.stringify({ cleared: 0 })), 'case02Cleared false before a finish');
+ok(case02Cleared(JSON.stringify({ cleared: 1 })) && case02Cleared(JSON.stringify(mergeCase02Save({ cleared: 0 }, { cleared: 2 }))), 'case02Cleared true after a finish, kept by sync merge');
 if (failed) process.exitCode = 1; else console.log('case02: ok');

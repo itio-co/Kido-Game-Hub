@@ -42,6 +42,15 @@ async function open(god, hash) {
   return { ctx, page };
 }
 async function shot(page, name) { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, name) }); }
+async function tapLines(page) {
+  const ln = page.locator('[data-testid="case02-line"]');
+  for (let n = 0; n < 6 && (await ln.count()); n++) {
+    const li = Number(await ln.getAttribute('data-line')), lc = Number(await ln.getAttribute('data-lines'));
+    if (li >= lc - 1) break;
+    await ln.click();
+    await page.waitForTimeout(80);
+  }
+}
 const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data-step');
 
 let lanternPlayed = false;
@@ -60,6 +69,7 @@ let lanternPlayed = false;
     if (await diff.count()) { await diff.click(); continue; }
     const mek = page.locator('[data-testid="case02-map-mek"]');
     if (await mek.count()) { assert.equal(await page.locator('[data-testid="case02-map-grandma"]').isDisabled(), true, 'grandma room stays closed'); await mek.click(); continue; }
+    await tapLines(page);
     if (s === 'recipe-card') { await page.locator('[data-testid="case02-next"]').click(); continue; }
     if (s === 'lantern' && !lanternPlayed) {
       // Play Lantern Shadow for real: the zodiac shadow must read on the wall, the win screen stays up, closing it moves the case on.
@@ -69,6 +79,8 @@ let lanternPlayed = false;
       if (await wick.count()) await wick.click().catch(() => {});
       const plates = page.locator('[data-testid="ls-plate"]');
       await plates.first().waitFor({ timeout: 10000 });
+      assert.equal(await plates.count(), 3, 'Lantern Shadow in Case 02 uses 3 plates');
+      await shot(page, 'lantern-play-3plates.png');
       for (let k = 0; k < (await plates.count()); k++) {
         for (let n = 0; n < 26; n++) {
           if ((await page.locator('[data-testid="ls-stage"]').getAttribute('data-phase')) !== 'play') break;
@@ -94,7 +106,7 @@ let lanternPlayed = false;
       continue;
     }
     const skip = page.locator('[data-testid="case02-skip"]');
-    if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else await page.locator('[data-testid="case02-next"]').click();
+    if (await skip.count()) { await page.waitForTimeout(600); await shot(page, 'game-' + s + '.png'); await skip.dispatchEvent('click'); } else { await tapLines(page); await page.locator('[data-testid="case02-next"]').click(); }
   }
   assert.equal(await step(page), 'dial', 'reached the dial');
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
@@ -114,14 +126,33 @@ let lanternPlayed = false;
   assert.equal(await step(page), 'socket');
   await page.locator('[data-testid="case02-socket"]').click();
   await shot(page, '14-drawer-open.png');
+  await tapLines(page);
   await page.locator('[data-testid="case02-next"]').click();
   const coll = await page.locator('[data-testid="case02-collection"]').innerText();
   assert.match(coll, /1\/12/, 'one star collected');
   await shot(page, '15-collection.png');
   await page.locator('[data-testid="case02-finish"]').click();
-  await page.locator('[data-testid="case02-replay"]').click();
+  // t1117u: event picker before finishing replay shows Case 02 as solved; seed a fresh run for the "before" state below.
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith('nesg.player.v1')); const p = JSON.parse(localStorage.getItem(k)); p.flow.cleared = true; p.flow.caseDone = true; p.flow.nav = { ...p.flow.nav, screen: 'event-select', history: [], context: 'hub' }; localStorage.setItem(k, JSON.stringify(p)); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.evcard').first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(800);
+  const pick = (await page.locator('.evcard').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+  assert.equal(pick.length, 3, 'picker lists three event cards');
+  assert.match(pick[1], /ไขแล้ว · เล่นซ้ำได้/, 'finished Case 02 shows solved · replay: ' + pick[1]);
+  assert.match(pick[2], /\?\?\?/, 'the card after Case 02 stays ??? (case 03 not revealed): ' + pick[2]);
+  assert.doesNotMatch(pick[2], /ตลาดน้ำ/, 'case 03 title stays hidden');
+  assert.doesNotMatch(pick[2], /ปลดล็อกเมื่อจบคดี 02/, 'finishing Case 02 counts as จบคดี 02 for the next card: ' + pick[2]);
+  await shot(page, '17-picker-after-case02.png');
+  await page.goto(BASE + '#/case-02', { waitUntil: 'domcontentloaded' });
+  // replay: opening the finished case again (the solved card is replayable) starts a fresh run and keeps cleared + stars
+  await page.locator('.evcard').nth(1).dispatchEvent('click');
+  await page.locator('[data-testid="case02"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(800);
+  assert.ok(await page.locator('[data-testid="case02-diff-medium"]').count(), 'replay starts a new run from the opening (difficulty card)');
   const save2 = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('nesg.case02.v1')))));
-  assert.equal(save2.step, 'opening'); assert.equal(save2.stars.length, 1); assert.equal(save2.cleared, 1);
+  assert.equal(save2.stars.length, 1); assert.equal(save2.cleared, 1);
   // Assets page
   await page.goto(BASE + '#/assets?q=Case%2002', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);

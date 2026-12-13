@@ -57,7 +57,7 @@
         if (page === 1) return B('opening', img('s03-comic-car.webp'), [['me', 1]]);
         if (page === 2) return { ...B('arrive', img('s04-comic-arrive.webp'), [['mom', 1]]), next: tt('opening.next') };
         return null;
-      case 'grandma-ask': return B('grandma-ask', img('s06-kitchen-evening.webp'), [['grandma', 1]]);
+      case 'grandma-ask': return B('grandma-ask', img('s06-kitchen-grandma.webp'), [['grandma', 1]]);
       case 'study-shelf': return B('study-shelf', img('s08-study-evening.webp'), [['me', 1]]);
       case 'disc-front': return B('disc-front', img('04-star-disc-front.webp'), [['me', 1]]);
       case 'disc-back': return B('disc-back', img('05-star-disc-back.webp'), []);
@@ -65,17 +65,17 @@
       case 'drawer-try': return B('drawer-try', img('s14-drawer7.webp'), [['me', 1]]);
       case 'grandma-recipe': return B('grandma-recipe', img('s15-kitchen-disc.webp'), [['grandma', 1]]);
       case 'recipe-card': return B('recipe-card', img('s17-stirfry-win.webp'), [['grandma', 1], ['grandma', 2]]);
-      case 'dinner': return B('dinner', img('s21a-dinner.webp'), [['mek', 1], ['mom', 2]]);
+      case 'dinner': return B('dinner', img('s21a-dinner-comic.webp'), [['mek', 1], ['mom', 2]]);
       case 'night-sound': return B('night-sound', img('11-garden-porch-night.webp'), [['sound', 1]], { dim: true });
-      case 'porch-mek': return B('porch-mek', img('06-lantern.webp'), [['mek', 1], ['mek', 2]]);
-      case 'lantern-lit': return B('lantern-lit', img('06-lantern.webp'), [['mek', 1]]);
+      case 'porch-mek': return B('porch-mek', img('porch-mek.webp'), [['mek', 1], ['mek', 2]]);
+      case 'lantern-lit': return B('lantern-lit', img('lantern-lit-mek.webp'), [['mek', 1]]);
       case 'disc-insert': return B('disc-insert', img('06-lantern.webp'), [['me', 1]]);
       case 'memory-1': return B('memory-1', img('s33-lantern-wall.webp'), [['me', 1]]);
       case 'memory-2': return page === 0 ? B('memory-2', img('s34-memory.webp'), [], { sepia: true }) : B('memory-3', img('s37-memory-2.webp'), [], { sepia: true });
       case 'telescope':
         if (page === 1) return null;
         if (page === 2) return B('mek-room', img('s21-mek-room.webp'), [['me', 1]]);
-        return B('telescope', img('11-garden-porch-night.webp'), [['mek', 1]]);
+        return B('telescope', img('telescope-mek.webp'), [['mek', 1]]);
       case 'chair': return B('chair', img('07-porch-lounge-chair.webp'), [['me', 1]]);
       case 'star-get': return B('star-get', starImg, [['me', 1]]);
       case 'study-night': return B('study-night', img('s42-study-night.webp'), [['me', 1]], { dim: true });
@@ -90,6 +90,15 @@
     const item = itemBySlug(slug);
     if (item) { toast = tt('got', { name: itemCopy(item, locale).title }); setTimeout(() => (toast = ''), 2600); }
   }
+  /** Visual-novel dialogue (t1113u): one line at a time; the action button shows only after the last line. */
+  let lineIdx = $state(0);
+  const beatKey = $derived(save.step + ':' + page);
+  let lastBeatKey = '';
+  $effect(() => { const k = beatKey; if (k !== lastBeatKey) { lastBeatKey = k; lineIdx = 0; } });
+  const lineCount = $derived(beat?.lines.length ?? 0);
+  const moreLines = $derived(lineIdx < lineCount - 1);
+  function tapLine() { if (moreLines) lineIdx += 1; else if (lineCount > 0) lineIdx = lineCount; }
+  const showAction = $derived(lineCount === 0 || lineIdx >= lineCount - 1 && lineIdx >= lineCount || lineIdx === lineCount);
   function advance() {
     const s = save.step;
     if (s === 'opening' && page < 2) { page += 1; return; }
@@ -151,6 +160,19 @@
         <img src={img('s14-drawer7.webp')} alt="" />
       {:else if save.step === 'collection' || save.step === 'done'}
         <img src={img('s09-study-night.webp')} alt="" />
+      {:else if save.step === 'photo' && beat}
+        <!-- t1116u: the clock hands live in the photo's own 720x1280 coordinate space, so the pivot stays on the dial centre
+             (518, 540) at every viewport, whatever the plate's size. -->
+        <div class="c2-fit">
+          <img src={beat.bg} alt="" />
+          <svg class="c2-clock" viewBox="0 0 720 1280" data-testid="case02-clock" data-hour={save.round.hour}>
+            <g transform="translate(518 540)">
+              <line x1="0" y1="0" x2="0" y2="-24" transform="rotate({hands.hour})" />
+              <line class="min" x1="0" y1="0" x2="0" y2="-36" transform="rotate({hands.minute})" />
+              <circle r="3.5" />
+            </g>
+          </svg>
+        </div>
       {:else if beat}<img src={beat.bg} alt="" />{/if}
 
       {#if save.step === 'disc-back'}
@@ -164,13 +186,6 @@
         <div class="c2-card" data-testid="case02-recipe">{tt('recipe-card.card', { page: save.round.page })}</div>
       {/if}
       {#if save.step === 'star-get'}<span class="c2-glyph" data-testid="case02-glyph" aria-label={tt('zodiac.' + z.id)}></span>{/if}
-      {#if save.step === 'photo'}
-        <svg class="c2-clock" viewBox="-50 -50 100 100" data-testid="case02-clock" data-hour={save.round.hour}>
-          <line x1="0" y1="0" x2="0" y2="-26" transform="rotate({hands.hour})" />
-          <line class="min" x1="0" y1="0" x2="0" y2="-38" transform="rotate({hands.minute})" />
-          <circle r="3" />
-        </svg>
-      {/if}
       {#if save.step === 'telescope' && page === 1}
         <div class="c2-map" data-testid="case02-map">
           <h3>{tt('map.title')}</h3>
@@ -208,8 +223,16 @@
       {:else if save.step === 'telescope' && page === 1}
         <p class="c2-line">{tt('mek-room.hud')}</p>
       {:else if beat}
-        {#each beat.lines as [who, text]}<p class="c2-line"><b>{who}</b> {text}</p>{/each}
-        <button class="c2-next" data-testid="case02-next" onclick={advance}>{beat.next}</button>
+        {#if lineIdx < lineCount}
+          <button class="c2-say" data-testid="case02-line" data-line={lineIdx} data-lines={lineCount} onclick={tapLine}>
+            <span class="who">{beat.lines[lineIdx]![0]}</span>
+            <span class="txt">{beat.lines[lineIdx]![1]}</span>
+            <span class="cue" aria-hidden="true">▼</span>
+          </button>
+        {/if}
+        {#if lineIdx >= lineCount - 1 || lineCount === 0}
+          <button class="c2-next" data-testid="case02-next" onclick={advance}>{beat.next}</button>
+        {/if}
       {:else if save.step === 'dial'}
         <p class="c2-line">{tt('dial.prompt')}</p>
         <div class="c2-dial" data-testid="case02-dial">
@@ -238,16 +261,21 @@
 </section>
 
 <style>
+  /* Dialogue-overlap fix (t1108u): header, art and the dialogue/button bar are three stacked rows, so no box or button covers the art. */
   .c2 { position: absolute; inset: 0; z-index: 40; background: var(--hud); color: var(--on-image); display: flex; flex-direction: column; overflow: hidden; }
-  .c2-plate { position: absolute; inset: 0; }
-  .c2-plate > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .c2-plate { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .c2-plate > img { width: 100%; height: 100%; object-fit: contain; object-position: center top; display: block; }
   .c2-plate.dim > img { filter: brightness(0.55) saturate(0.8) hue-rotate(-10deg); }
   .c2-plate.sepia > img { filter: sepia(0.85) brightness(0.9); }
-  .c2-hud { position: relative; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 10px 12px; background: linear-gradient(var(--on-image-scrim), transparent); font-weight: 700; }
+  .c2-hud { position: relative; z-index: 2; flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--hud); font-weight: 700; }
   .c2-hud span { flex: 1; }
   .c2-x, .c2-book { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--chip); color: inherit; font: inherit; }
-  .c2-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 14px 14px 20px; background: linear-gradient(transparent, var(--on-image-scrim) 30%); display: flex; flex-direction: column; gap: 8px; }
+  .c2-panel { position: relative; z-index: 2; flex: 0 0 auto; max-height: 46%; overflow-y: auto; padding: 10px 14px 14px; background: var(--hud); display: flex; flex-direction: column; gap: 8px; }
   .c2-line { margin: 0; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 10px 12px; }
+  .c2-say { position: relative; display: block; width: 100%; text-align: left; border: 2px solid var(--accent); border-radius: 6px 18px 18px 18px; padding: 18px 34px 12px 14px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+  .c2-say .who { position: absolute; top: -12px; left: 12px; background: var(--accent); color: var(--ink); border-radius: 999px; padding: 2px 10px; font-weight: 800; font-size: 0.85em; }
+  .c2-say .cue { position: absolute; right: 12px; bottom: 8px; color: var(--accent-ink); animation: c2bob 1s ease-in-out infinite alternate; }
+  @keyframes c2bob { from { transform: translateY(0); } to { transform: translateY(4px); } }
   .c2-next { align-self: stretch; border: 0; border-radius: 14px; padding: 12px; background: var(--accent); color: var(--ink); font: inherit; font-weight: 800; }
   .c2-next.ghost { background: var(--chip); color: inherit; }
   .c2-note { position: absolute; left: 12%; right: 12%; top: 58%; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 10px 12px; font-size: 0.92em; }
@@ -257,7 +285,10 @@
   .c2-wall { position: absolute; left: 20%; right: 20%; top: 12%; aspect-ratio: 1; }
   .c2-wall i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--lshadow-ink); box-shadow: 0 0 6px var(--lshadow-ink); }
   .c2-glyph { display: none; }
-  .c2-clock { position: absolute; left: 71.9%; top: 42.7%; width: 11.5%; transform: translate(-50%, -50%); overflow: visible; }
+  .c2-plate { container-type: size; }
+  .c2-fit { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(100cqw, calc(100cqh * 720 / 1280)); aspect-ratio: 720 / 1280; }
+  .c2-fit > img { width: 100%; height: 100%; object-fit: fill; display: block; }
+  .c2-clock { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .c2-clock line { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
   .c2-clock line.min { stroke-width: 3.5; }
   .c2-clock circle { fill: var(--ink); }
