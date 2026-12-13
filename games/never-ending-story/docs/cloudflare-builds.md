@@ -1,6 +1,6 @@
 # Cloudflare Workers Builds for `nes-game` (operator steps)
 
-These steps are for the operator only. Agents do not install the GitHub app, connect Builds, enter secrets, push `release/nes`, or promote a Worker version. Never connect Builds to `nes-game-dev`. Never print secret values.
+These steps are for the operator only. Agents do not install the GitHub app, connect Builds, enter secrets, or change Builds settings. Never connect Builds to `nes-game-dev`. Never print secret values.
 
 Story: `nes-cf-builds-secrets`.
 
@@ -15,7 +15,7 @@ Story: `nes-cf-builds-secrets`.
 
 1. Install the [Cloudflare GitHub app](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) on the `itio-co` organization, with access to `itio-co/Kido-Game-Hub`.
 2. Open Worker **`nes-game` only** → Settings → Builds → Connect, pick GitHub and that repo.
-3. Production branch: `release/nes`. Create and push that branch only when releasing. Do not auto-deploy every merge to `main`.
+3. Production branch: `main`. Every merge (push) to `main` triggers a Workers Build, and a successful build deploys Worker `nes-game` to production (https://games.itio.space/never/). There is no `release/nes` branch. The release gate is the owner's approval and merge of the release PR into `main`.
 4. Turn **Enable Preview Builds** off. Leave builds on non-production branches off. No githack or preview deploys.
 5. Root directory: `/` (the monorepo root).
 6. Pin `NODE_VERSION=22` in Builds environment variables (not a runtime secret).
@@ -28,13 +28,24 @@ Story: `nes-cf-builds-secrets`.
 make verify && node games/never-ending-story/scripts/cloudflare/stage-assets.mjs games/never-ending-story/dist games/never-ending-story/.assets-stage /never && node games/never-ending-story/scripts/cloudflare/merge-old-chunks.mjs games/never-ending-story/.assets-stage
 ```
 
-9. Deploy command — upload a Worker version only, never promote it automatically:
+9. Deploy command — deploy the built Worker to production:
 
 ```
-npx wrangler versions upload -c games/never-ending-story/wrangler.jsonc
+npx wrangler deploy -c games/never-ending-story/wrangler.jsonc
 ```
 
-Do not set this to `npx wrangler deploy`. After the version is up and live-check passes, wait for the user to say "release", then promote the version the same way as today.
+A successful build on `main` goes to production directly; there is no separate `wrangler versions upload` and dashboard-promote step. After the deploy, run the production live check (`nes-live-check.sh --expect-version <version>`).
+
+The build command in step 8 runs `make verify` (checks, tests, build), then `stage-assets.mjs` (copies `dist` into `.assets-stage` under `/never`), then `merge-old-chunks.mjs` (adds the previous release's hashed `/never/assets/*` files to the stage).
+
+## Troubleshooting: a merge to `main` did not produce a build
+
+If production still serves the previous version and the Builds list in the dashboard still shows the previous commit (for example, after merging a release PR), the merge did not start a build.
+
+- **Do not retry the old build.** A retry rebuilds the commit that build was for, so it only redeploys the old version.
+- Check that the production branch in Settings → Builds is `main` and that Builds is still connected to `itio-co/Kido-Game-Hub`.
+- To start a new build of the current `main`, push a new commit to `main` (for example a small docs-only PR that the owner merges). The new push makes Builds pick up the latest `main`.
+- Fallback: deploy the merge commit from the box with `nes-deploy.sh --sha <merge>`, then run the live check.
 
 ## Secrets Store (masked card, not chat)
 
