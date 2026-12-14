@@ -104,15 +104,17 @@ export type Room = 'living' | 'kitchen' | 'study' | 'mek' | 'deck' | 'grandma';
 export type RoomDoor = { to: Room; x: number; y: number };
 export type RoomDef = { id: Room; floor: 1 | 2; image: string; map: { x: number; y: number }; doors: RoomDoor[]; locked?: boolean };
 export const ROOMS: RoomDef[] = [
-  { id: 'living', floor: 1, image: 'living-wide.jpg', map: { x: 38.7, y: 48.4 }, doors: [{ to: 'kitchen', x: 12, y: 25.3 }, { to: 'grandma', x: 92, y: 33.8 }] },
-  { id: 'kitchen', floor: 1, image: 'kitchen-wide.jpg', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'living', x: 50, y: 92 }] },
+  { id: 'living', floor: 1, image: 'case02/living-wide-empty.webp', map: { x: 38.7, y: 48.4 }, doors: [{ to: 'kitchen', x: 12, y: 25.3 }, { to: 'grandma', x: 92, y: 33.8 }] },
+  { id: 'kitchen', floor: 1, image: 'case02/kitchen-grandma.webp', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'living', x: 50, y: 92 }] },
   { id: 'grandma', floor: 1, image: '', map: { x: 29.6, y: 79.9 }, doors: [], locked: true },
-  { id: 'study', floor: 2, image: 'case02/s08-study-evening.webp', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'mek', x: 12, y: 86 }] },
+  { id: 'study', floor: 2, image: 'case02/study-frontal.webp', map: { x: 76.7, y: 60.8 }, doors: [{ to: 'mek', x: 24, y: 62 }] },
   { id: 'mek', floor: 2, image: 'case02/s21-mek-room.webp', map: { x: 51.3, y: 79.9 }, doors: [{ to: 'deck', x: 30, y: 32 }, { to: 'study', x: 88, y: 90 }] },
   { id: 'deck', floor: 2, image: 'case02/11-garden-porch-night.webp', map: { x: 20.5, y: 22 }, doors: [{ to: 'mek', x: 86, y: 62 }] },
 ];
 /** Case 01's house-map floors (same images and spot places as flow/scene/house-map). */
 export const MAP_FLOORS: { floor: 1 | 2; image: string }[] = [{ floor: 1, image: 'house-map.jpg' }, { floor: 2, image: 'house-map-2f.jpg' }];
+/** Study walk room (t1124u): the framed couple photo on top of the 12-drawer cabinet; tap it for the photo detail. */
+export const STUDY_PHOTO = { x: 86, y: 24 };
 export const roomDef = (room: Room) => ROOMS.find((r) => r.id === room)!;
 const ROOM_OF: Partial<Record<Step, Room>> = {
   'grandma-ask': 'kitchen', 'study-shelf': 'study', 'disc-front': 'study', 'disc-back': 'study', cabinet: 'study', 'drawer-try': 'study',

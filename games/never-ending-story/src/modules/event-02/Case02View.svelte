@@ -8,7 +8,7 @@
   import { LanternShadowStage } from '../lantern-shadow';
   import { ConnectingStarStage } from '../connecting-star';
   import { itemBySlug, itemCopy } from '../item';
-  import { MAP_FLOORS, ROOMS, SAVE_KEY, ZODIAC, roomDef, roomOf, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
+  import { MAP_FLOORS, ROOMS, SAVE_KEY, ZODIAC, roomDef, roomOf, STUDY_PHOTO, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
   import { DISC_SLUG, starSlug } from './items.ts';
   import { ImageScene, type FlowScene, type FlowSpot } from '../event-core';
   import { recordCaseClear } from './clears.ts';
@@ -147,6 +147,10 @@
   const spot = (id: string, to: Room, x: number, y: number): FlowSpot =>
     ({ id, x, y, action: roomDef(to).locked ? { type: 'locked', text: tt('map.lockedRoom') } : { type: 'go', screen: to } }) as unknown as FlowSpot;
   const doorSpots = $derived(roomDef(hereRoom).doors.map((d) => spot('door-' + d.to, d.to, d.x, d.y)));
+  /** t1124u: the photo on the study cabinet opens the story's framed-photo detail (with the clock hands). */
+  const roomSpots = $derived(hereRoom === 'study' ? [...doorSpots, { id: 'look-photo', x: STUDY_PHOTO.x, y: STUDY_PHOTO.y, action: { type: 'toast', text: '' } } as unknown as FlowSpot] : doorSpots);
+  let photoOpen = $state(false);
+  function tapRoomSpot(sp: FlowSpot) { if (sp.id === 'look-photo') { picked = null; photoOpen = true; return; } walkTo(spotRoom(sp)); }
   const mapSpots = $derived(ROOMS.filter((r) => r.floor === mapFloor && r.id !== hereRoom).map((r) => spot('map-' + r.id, r.id, r.map.x, r.map.y)));
   const spotRoom = (sp: FlowSpot) => sp.id.replace(/^(door|map)-/, '') as Room;
   let picked = $state<string | null>(null);
@@ -173,15 +177,30 @@
     <div class="c2-walk" data-testid="case02-walk" data-from={hereRoom} data-to={needRoom} data-view={showMap ? 'map' : 'room'}>
       <header class="c2-hud"><button class="c2-x" onclick={onExit} aria-label={tt('hud.exit')}>←</button><span>{showMap ? tt('walk.map') : tt('map.' + hereRoom)}</span>
         <button class="c2-x" data-testid="case02-map-toggle" onclick={openMap} aria-label={showMap ? tt('walk.look') : tt('walk.map')}>{showMap ? '✕' : '🗺️'}</button></header>
-      <div class="c2-stage" data-testid={showMap ? 'case02-housemap' : 'case02-room-' + hereRoom} data-spots={(showMap ? mapSpots : doorSpots).map(spotRoom).join(',')}>
+      <div class="c2-stage" data-testid={showMap ? 'case02-housemap' : 'case02-room-' + hereRoom} data-spots={(showMap ? mapSpots : roomSpots).map((sp) => sp.id === 'look-photo' ? 'photo' : spotRoom(sp)).join(',')}>
         {#if showMap}
           <ImageScene scene={MAP_SCENE} image={MAP_FLOORS.find((f) => f.floor === mapFloor)!.image} spots={mapSpots} selected={picked} hintId={'map-' + needRoom} evidence={[]}
             labelFor={(sp) => tt('map.' + spotRoom(sp))} onSpot={(sp) => walkTo(spotRoom(sp))} onMiss={() => (picked = null)} floor={mapFloor} onFloor={(f) => (mapFloor = f)} />
         {:else}
-          <ImageScene scene={ROOM_SCENE} image={roomDef(hereRoom).image} spots={doorSpots} selected={picked} hintId={'door-' + needRoom} evidence={[]}
-            labelFor={(sp) => tt('map.' + spotRoom(sp))} onSpot={(sp) => walkTo(spotRoom(sp))} onMiss={() => (picked = null)} />
+          <ImageScene scene={ROOM_SCENE} image={roomDef(hereRoom).image} spots={roomSpots} selected={picked} hintId={'door-' + needRoom} evidence={[]}
+            labelFor={(sp) => sp.id === 'look-photo' ? tt('walk.photo') : tt('map.' + spotRoom(sp))} onSpot={tapRoomSpot} onMiss={() => (picked = null)} />
         {/if}
       </div>
+      {#if photoOpen}
+        <div class="c2-photo" data-testid="case02-walk-photo" role="dialog" aria-label={tt('walk.photo')}>
+          <div class="c2-fit">
+            <img src={img('10-framed-photo-desk-nohands.webp')} alt="" />
+            <svg class="c2-clock" viewBox="0 0 720 1280" data-testid="case02-clock" data-hour={save.round.hour}>
+              <g transform="translate(518 540)">
+                <line x1="0" y1="0" x2="0" y2="-24" transform="rotate({hands.hour})" />
+                <line class="min" x1="0" y1="0" x2="0" y2="-36" transform="rotate({hands.minute})" />
+                <circle r="3.5" />
+              </g>
+            </svg>
+          </div>
+          <button class="c2-next" data-testid="case02-walk-photo-close" onclick={() => (photoOpen = false)}>{tt('walk.photoClose')}</button>
+        </div>
+      {/if}
       <footer class="c2-panel"><p class="c2-line">{tt('walk.title', { room: tt('map.' + needRoom) })} · {tt('walk.hint')}</p></footer>
     </div>
   {:else}
@@ -339,4 +358,6 @@
   .c2-walk { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
   .c2-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
   .c2-coll .grid span img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+  .c2-photo { position: absolute; inset: 0; z-index: 8; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; container-type: size; }
+  .c2-photo .c2-next { position: absolute; bottom: 18px; z-index: 2; }
 </style>

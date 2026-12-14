@@ -54,6 +54,7 @@ async function tapLines(page) {
 const step = (page) => page.locator('[data-testid="case02"]').getAttribute('data-step');
 
 let lanternPlayed = false;
+let photoShot = false;
 let walks = 0, doorWalks = 0, mapWalks = 0;
 { // God run
   const { ctx, page } = await open(true, '#/case-02');
@@ -85,6 +86,15 @@ let walks = 0, doorWalks = 0, mapWalks = 0;
         await stage.locator('circle.hit').nth(k).click();
         return true;
       };
+      if (from === 'study' && !photoShot) {
+        photoShot = true;
+        await tap('photo');
+        await page.locator('[data-testid="case02-walk-photo"]').waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        await shot(page, 'study-photo-tap.png');
+        await page.locator('[data-testid="case02-walk-photo-close"]').click();
+        await page.locator('[data-testid="case02-walk-photo"]').waitFor({ state: 'detached' });
+      }
       let byDoor = false;
       for (let hop = 0; hop < 4 && (await walk.count()); hop++) {
         if (await tap(to)) { byDoor = true; break; }

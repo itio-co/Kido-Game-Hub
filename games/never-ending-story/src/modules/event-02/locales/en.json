@@ -137,5 +137,7 @@
   "case02.walk.hint": "Tap a door in the picture to go next door, or tap 🗺️ to pick a room on the house map",
   "case02.walk.look": "Look around",
   "case02.walk.map": "🗺️ House map",
-  "case02.map.lockedRoom": "Grandma's bedroom is locked. You can't go in yet."
+  "case02.map.lockedRoom": "Grandma's bedroom is locked. You can't go in yet.",
+  "case02.walk.photo": "Photo of Grandpa and Grandma",
+  "case02.walk.photoClose": "Close"
 }
