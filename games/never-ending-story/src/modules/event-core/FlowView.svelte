@@ -11,6 +11,8 @@
   import { localizedField } from '../../lib/localized';
   import { PRACTICE_GROUPS, practiceGroup } from './types';
   import { cardIsNew } from './practiceUnlock';
+  import { case02Cleared } from '../../lib/case02Merge';
+  import { appStorage } from '../../lib/deployment';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
   import { readEggs } from '../../lib/eggs';
@@ -37,6 +39,13 @@
   } = $props();
 
   const storyId = $derived(primaryEventId(session.flow));
+  /** t1117u: read the synced Case 02 save whenever the event picker shows, so a finished Case 02 gets «ไขแล้ว · เล่นซ้ำได้». */
+  const case02Done = $derived.by(() => {
+    if (session.screen !== 'event-select') return false;
+    try { return case02Cleared(appStorage.getItem('nesg.case02.v1')); } catch { return false; }
+  });
+  /** Whether the event named by id is finished: case-01 from the flow save, case-02 from its own synced run save. */
+  const eventDone = (id: string | null) => (id === storyId ? session.cleared : id === 'case-02' ? case02Done : false);
   const introPages = $derived(session.flow?.pages.filter((item) => item.eventId === storyId) ?? []);
   const endingPages = $derived(session.flow?.pages.filter((item) => item.eventId === endingIdFor(storyId)) ?? []);
   const pages = $derived(session.screen === 'ending-comic' ? endingPages : introPages);
@@ -136,17 +145,19 @@
     <div class="evlist">
       <p class="evh">{t('event.leftRoom')}</p>
       {#each session.flow?.events ?? [] as event (event.id)}
+        {@const prevDone = eventDone(event.unlockAfter)}
         {@const open = !event.unlockAfter || (event.unlockAfter === storyId && session.cleared)}
+        {@const solved = eventDone(event.eventId)}
         <button type="button" class="evcard" class:off={!open} onclick={() => session.openEvent(event.eventId)}>
           <img src={imageUrl(event.cover)} alt="" />
           {#if open}
-            <span class="badge">{event.eventId === storyId && session.cleared ? t('event.solvedReplay') : t('event.new')}</span>
+            <span class="badge" data-event={event.eventId}>{solved ? t('event.solvedReplay') : t('event.new')}</span>
           {:else}
             <span class="lock"><span class="lock-icon" aria-hidden="true">🔒</span>{t('event.lock')}</span>
           {/if}
           <span class="evt">
             <b>{open ? locField(event, 'title') : '???'}</b>
-            <small>{open ? locField(event, 'subtitle') : session.cleared && event.unlockAfter === storyId ? t('event.comingSoon') : locField(event, 'lockedHint')}</small>
+            <small>{open ? locField(event, 'subtitle') : prevDone ? t('event.comingSoon') : locField(event, 'lockedHint')}</small>
           </span>
         </button>
       {/each}

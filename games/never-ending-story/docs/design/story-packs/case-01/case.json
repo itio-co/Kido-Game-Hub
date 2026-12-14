@@ -567,7 +567,42 @@
             "text": "ห้องนอนลุงเมฆกับป้า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ"
           },
           "doneEvidence": null,
-          "floor": 2
+          "floor": 2,
+          "unlessFlag": "feature:case-02"
+        },
+        {
+          "id": "a4c0e001-0000-4000-8000-000000c02001",
+          "kind": "hotspot",
+          "title": "ห้องนอนลุงเมฆ (คดี 02)",
+          "slug": "flow/house-map/case02-mek",
+          "titleEn": "Uncle Mek's room (Case 02)",
+          "x": 51.3,
+          "y": 79.9,
+          "when": "always",
+          "action": {
+            "type": "open-event",
+            "eventId": "case-02"
+          },
+          "doneEvidence": null,
+          "floor": 2,
+          "flag": "feature:case-02"
+        },
+        {
+          "id": "a4c0e001-0000-4000-8000-000000c02002",
+          "kind": "hotspot",
+          "title": "ระเบียงชั้น 2 (คดี 02)",
+          "slug": "flow/house-map/case02-deck",
+          "titleEn": "2F deck (Case 02)",
+          "x": 20.5,
+          "y": 22.0,
+          "when": "always",
+          "action": {
+            "type": "open-event",
+            "eventId": "case-02"
+          },
+          "doneEvidence": null,
+          "floor": 2,
+          "flag": "feature:case-02"
         },
         {
           "id": "a4c0e001-0000-4000-8000-0000000002f4",

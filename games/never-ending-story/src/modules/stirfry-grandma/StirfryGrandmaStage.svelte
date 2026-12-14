@@ -6,20 +6,22 @@
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
-  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, resetRunState, seedFor, stageResult, type StageDifficulty, type StageResult } from './stage';
+  import { GAME_ID, HOWTO_LINES, STAGE_DIFFICULTIES, bestsKey, inviteKeys, resetRunState, seedFor, stageResult, summaryOf, type StageDifficulty, type StageResult } from './stage';
+  import { STIRFRY_PACK_STARS } from './ruleSets';
   import { stageTheme } from './themes';
   import { mashConfig } from './mash';
   import { mashSounds, stirSound } from './sfx';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (lab only logs it). */
-  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StageResult) => void; onExit: () => void } = $props();
+  let { theme: themeId, onResult, onExit, fixedDifficulty }: { theme: string; onResult?: (result: StageResult) => void; onExit: () => void; /** An event picked the difficulty (Case 02 card): play it and hide the picker. */ fixedDifficulty?: StageDifficulty } = $props();
 
   const theme = $derived(stageTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
 
-  type Phase = 'intro' | 'countdown' | 'play' | 'rim' | 'reveal' | 'lose';
+  type Phase = 'intro' | 'countdown' | 'play' | 'summary' | 'rim' | 'reveal' | 'lose';
   let phase = $state<Phase>('intro');
   let difficulty = $state<StageDifficulty>('easy');
+  $effect.pre(() => { if (fixedDifficulty) difficulty = fixedDifficulty; });
   let result = $state<StageResult | null>(null);
   let rimTap = $state(0);
   let timer = 0;
@@ -94,21 +96,27 @@
     void tick().then(() => resetRunState(theme));
   }
 
+  /** 0.4.2 (t1112u): every finished round shows a score summary first (score, stars, pass bar). Below the bar is not a win:
+   *  no first clear, no best stars, the summary offers เล่นอีกครั้ง; the host (Case 02) gets won=false and does not move on. */
   function finished(run: RhythmStoryResult): void {
     const res = stageResult(themeId, theme, run);
     result = res;
-    const next = applyPackBest(readBests(), res.difficulty, res.score, res.stars).bests;
-    appStorage.setItem(bestsKey(theme), JSON.stringify(next));
+    if (res.won) {
+      const next = applyPackBest(readBests(), res.difficulty, res.score, res.stars).bests;
+      appStorage.setItem(bestsKey(theme), JSON.stringify(next));
+    }
     // First-clear rule: the stage's own win rule decides. Lab gating: see stage.ts GAME_ID; the achievement is stored, the player menu never lists a Lab game.
     recordClear(GAME_ID, res.won);
     onResult?.(res);
-    if (!res.won) {
-      phase = 'lose';
-      return;
-    }
+    phase = 'summary';
+  }
+
+  /** Summary «ไปต่อ» after a pass: Grandma's rim tap, then the recipe card. */
+  function continueWin(): void {
     phase = 'rim';
     tapRim();
   }
+  const summary = $derived(result ? summaryOf(result, theme) : null);
 
   /** Grandma taps the wok rim `rimTaps` times, then the recipe card flips. */
   function tapRim(): void {
@@ -149,6 +157,7 @@
       <ul class="sfg-howto" data-testid="sfg-howto">
         {#each HOWTO_LINES as key (key)}<li>{line(key)}</li>{/each}
       </ul>
+      {#if !fixedDifficulty}
       <div class="sfg-diffs" role="radiogroup" aria-label={t('stirfryGrandma.diffLabel')}>
         {#each STAGE_DIFFICULTIES as d (d)}
           {@const best = bestFor(bests, d).bestStars}
@@ -158,9 +167,35 @@
           </button>
         {/each}
       </div>
+      {/if}
       <p class="sfg-meta" data-testid="sfg-seed">{t('stirfryGrandma.chart', { seed: seedFor(theme, difficulty) })}</p>
       <button type="button" class="sfg-primary" data-testid="sfg-accept" onclick={accept}>{phase === 'lose' ? t('stirfryGrandma.retry') : line('accept')}</button>
       <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
+    </section>
+    </LabDialog>
+  {:else if phase === 'summary' && result && summary}
+    <LabDialog testid="sfg-summary-dialog">
+    <section class="sfg-card sfg-summary" data-testid="sfg-summary" data-pass={summary.pass ? '1' : '0'}>
+      <h2 class="sfg-sum-title" class:pass={summary.pass}>{summary.pass ? t('stirfryGrandma.summary.pass') : t('stirfryGrandma.summary.fail')}</h2>
+      <p class="sfg-stars" data-testid="sfg-summary-stars" data-stars={result.stars} aria-label={t('stirfryGrandma.starsLabel', { stars: result.stars })}>
+        {#each [1, 2, 3] as n (n)}<span class:on={n <= result.stars}>★</span>{/each}
+      </p>
+      <dl class="sfg-sum">
+        <dt>{t('stirfryGrandma.summary.score')}</dt><dd data-testid="sfg-summary-score">{result.score}</dd>
+        <dt>{t('stirfryGrandma.summary.dish')}</dt><dd data-testid="sfg-summary-progress">{result.progress}%</dd>
+        <dt>{t('stirfryGrandma.summary.stars')}</dt><dd>{result.stars}/3</dd>
+      </dl>
+      <p class="sfg-need" data-testid="sfg-summary-need">{t('stirfryGrandma.summary.need' + summary.need, { two: STIRFRY_PACK_STARS.two, three: STIRFRY_PACK_STARS.three })}</p>
+      {#if !summary.pass}
+        <div class="sfg-who">
+          <img class="sfg-portrait" src={imageUrl(theme.portrait)} alt={t('stirfryGrandma.grandma')} />
+          <div class="sfg-bubble"><p class="sfg-name">{t('stirfryGrandma.grandma')}</p><p data-testid="sfg-lose">{line('lose')}</p></div>
+        </div>
+        <button type="button" class="sfg-primary" data-testid="sfg-retry" onclick={accept}>{t('stirfryGrandma.summary.retry')}</button>
+        <button type="button" class="sfg-ghost" data-testid="sfg-later" onclick={onExit}>{t('stirfryGrandma.later')}</button>
+      {:else}
+        <button type="button" class="sfg-primary" data-testid="sfg-continue" onclick={continueWin}>{t('stirfryGrandma.summary.continue')}</button>
+      {/if}
     </section>
     </LabDialog>
   {:else if phase === 'countdown'}
@@ -280,5 +315,11 @@
   img.sfg-value { max-width: 90%; max-height: 90px; }
   .sfg-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); line-height: 1; }
   .sfg-stars .on { color: var(--coin, var(--accent)); }
+  .sfg-sum-title { margin: 0; font-size: 1.25em; color: var(--danger, var(--text)); }
+  .sfg-sum-title.pass { color: var(--accent); }
+  .sfg-sum { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; font-variant-numeric: tabular-nums; }
+  .sfg-sum dt { color: var(--text-muted); }
+  .sfg-sum dd { margin: 0; font-weight: 800; text-align: right; }
+  .sfg-need { margin: 0; text-align: center; font-size: var(--fs-sm, 13px); padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--accent); align-self: stretch; }
   @media (prefers-reduced-motion: reduce) { .sfg-flip, .sfg-wok.tap img { animation: none; } }
 </style>

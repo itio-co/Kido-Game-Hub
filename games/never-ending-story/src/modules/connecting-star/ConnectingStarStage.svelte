@@ -12,7 +12,7 @@
   import { connectingStarSettings } from './settings.ts';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
-  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: StarResult) => void; onExit: () => void } = $props();
+  let { theme: themeId, onResult, onExit, fixedDifficulty }: { theme: string; onResult?: (result: StarResult) => void; onExit: () => void; /** An event picked the difficulty (Case 02 card): play it and hide the picker. */ fixedDifficulty?: Difficulty } = $props();
 
   const theme = $derived(starTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
@@ -30,6 +30,7 @@
   /** God settings (module settings, `lab:connecting-star`): read once per mount. Code defaults = what the game did before. */
   const cfg = connectingStarSettings.get();
   let difficulty = $state<Difficulty>(cfg.startDifficulty);
+  $effect.pre(() => { if (fixedDifficulty) difficulty = fixedDifficulty; });
   /** Hint steps: the theme's count, capped by the setting. */
   const maxHints = $derived(Math.min(theme.maxHints, cfg.maxHints));
   let puzzleId = $state('');
@@ -232,11 +233,13 @@
       <ul class="howto" data-testid="cs-howto">
         {#each howto as row, i (i)}<li>{row}</li>{/each}
       </ul>
+      {#if !fixedDifficulty}
       <div class="diffs" role="radiogroup" aria-label={t('connectingStar.diffLabel')}>
         {#each DIFFICULTIES as d (d)}
           <button type="button" role="radio" aria-checked={difficulty === d} class="diff" class:on={difficulty === d} data-diff={d} onclick={() => (difficulty = d)}>{t(`connectingStar.diff.${d}`)}</button>
         {/each}
       </div>
+      {/if}
       {#if theme.puzzles.length > 1}
         <label class="pick">
           <span>{t('connectingStar.puzzleLabel')}</span>

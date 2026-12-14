@@ -1,5 +1,9 @@
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
-import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles } from '../src/modules/event-02/code.ts';
+import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
+import { buildLantern } from '../src/modules/lantern-shadow/puzzle.ts';
+import { case02Cleared, mergeCase02Save } from '../src/lib/case02Merge.ts';
+import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles, roomOf, ROOMS, MAP_FLOORS, roomDef } from '../src/modules/event-02/code.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
@@ -33,4 +37,53 @@ const run = newRun(5, { ...newRun(1), stars: ['Z03'], cleared: 2 });
 ok(run.stars.join() === 'Z03' && run.cleared === 2 && run.step === 'opening', 'replay keeps stars, new round');
 ok(readSave('{bad') === null && readSave(JSON.stringify({ v: 2 })) === null, 'bad save ignored');
 ok(readSave(JSON.stringify({ ...run, stars: ['Z03', 'Z99', 'x'] }))!.stars.join() === 'Z03', 'save stars filtered');
+
+// GDP 4.3 (t138u): a win inside the case records first-clear:<game> for each of the 4 minigames, once; non-case steps record nothing.
+{
+  const held: string[] = [];
+  setFirstClearStore({ has: (id) => held.includes(id), add: (g) => { held.push(g.achievementId); } });
+  for (const step of Object.keys(CASE02_GAMES)) ok(recordCaseClear(step)?.achievementId === 'first-clear:' + (CASE02_GAMES as Record<string, string>)[step], 'first clear recorded for ' + step);
+  ok(held.join() === 'first-clear:stirfry-grandma,first-clear:knot-untangle,first-clear:lantern-shadow,first-clear:connecting-star', 'all four unlocks held');
+  ok(recordCaseClear('lantern') === null && held.length === 4, 'second win does not grant again');
+  ok(recordCaseClear('dial') === null, 'non-game step records nothing');
+  setFirstClearStore(null);
+}
+// Lantern Shadow plays the round's zodiac
+const LANTERN = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/themes.json', import.meta.url), 'utf8')) as Record<string, { puzzles: string[] }>;
+for (const z of ZODIAC) ok(LANTERN['case02-' + z.id]?.puzzles.join() === 'z-' + z.id, 'lantern theme case02-' + z.id);
+// The run save syncs (state key) and a LINE merge keeps the primary run and unions the stars
+ok(/SYNC_KEYS = \[[^\]]*'nesg\.case02\.v1'/.test(readFileSync(new URL('../../src/lib/lineMerge.ts', import.meta.url), 'utf8')), 'case02 save is a synced state key');
+ok(/mergeCase02Save\(p\['nesg\.case02\.v1'\]/.test(readFileSync(new URL('../../src/lib/lineMerge.ts', import.meta.url), 'utf8')), 'LINE merge uses mergeCase02Save');
+{
+  const a = { v: 1, step: 'dial', stars: ['Z08'], cleared: 1 }, b = { v: 1, step: 'opening', stars: ['Z03'], cleared: 2 };
+  const m = mergeCase02Save(a, b) as { step: string; stars: string[]; cleared: number };
+  ok(m.step === 'dial' && m.stars.join() === 'Z08,Z03' && m.cleared === 2, 'merge keeps primary run, unions stars');
+  ok(mergeCase02Save(undefined, b) === b && mergeCase02Save(a, null) === a, 'source run kept when primary has none');
+}
+
+// t1115u: inside Case 02 Lantern Shadow always uses 3 plates, whatever the difficulty, and the target is the round's zodiac; every deal builds.
+{
+  const LT = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/themes.json', import.meta.url), 'utf8')) as Record<string, { puzzles: string[]; rules: Record<string, { plates: number }> }>;
+  const FG = JSON.parse(readFileSync(new URL('../../src/modules/lantern-shadow/figures.json', import.meta.url), 'utf8')) as Record<string, { group: string; rows: string[] }>;
+  let n = 0;
+  for (const z of ZODIAC) {
+    const t = LT['case02-' + z.id]!;
+    ok(t.puzzles.join() === 'z-' + z.id, 'lantern target is zodiac ' + z.id);
+    for (const d of ['easy', 'normal', 'hard']) { ok(t.rules[d]!.plates === 3, 'case02-' + z.id + ' ' + d + ' uses 3 plates'); n++; }
+    try { const l = buildLantern('z-' + z.id, FG['z-' + z.id] as never, 3, 20101); ok(l.plates === 3 && new Set(l.plateOf).size === 3, 'z-' + z.id + ' deals across 3 plates'); } catch (e) { ok(false, 'z-' + z.id + ' build: ' + String(e)); }
+  }
+  ok(n === 36, '3 difficulties x 12 signs checked');
+}
+ok(!case02Cleared(null) && !case02Cleared('{bad') && !case02Cleared(JSON.stringify({ cleared: 0 })), 'case02Cleared false before a finish');
+ok(case02Cleared(JSON.stringify({ cleared: 1 })) && case02Cleared(JSON.stringify(mergeCase02Save({ cleared: 0 }, { cleared: 2 }))), 'case02Cleared true after a finish, kept by sync merge');
+{ // house walk (t1111u/t1118u)
+  ok(roomOf('opening', 0) === null && roomOf('grandma-ask', 0) === 'kitchen' && roomOf('cabinet', 0) === 'study', 'rooms per scene');
+  ok(roomOf('telescope', 0) === 'deck' && roomOf('telescope', 2) === 'mek', 'telescope on the deck, then Uncle Mek room');
+  ok(STEPS.every((st) => roomOf(st, 0) !== 'grandma'), 'no scene in Grandma room');
+  ok(ROOMS.length === 6 && roomDef('grandma').locked === true && !roomDef('grandma').image, '6 rooms, Grandma room locked (no image)');
+  ok(ROOMS.filter((r) => !r.locked).every((r) => /\.(jpg|webp)$/.test(r.image)), 'every open room has a pre-rendered image');
+  ok(ROOMS.every((r) => r.doors.every((d) => roomDef(d.to).floor === r.floor && d.x > 0 && d.x < 100 && d.y > 0 && d.y < 100)), 'doors lead to rooms on the same floor, inside the image');
+  ok(roomDef('living').doors.some((d) => d.to === 'kitchen') && roomDef('mek').doors.some((d) => d.to === 'deck'), 'living to kitchen, Mek room to deck');
+  ok(MAP_FLOORS.map((f) => f.image).join() === 'house-map.jpg,house-map-2f.jpg', 'Case 01 house-map floors');
+}
 if (failed) process.exitCode = 1; else console.log('case02: ok');

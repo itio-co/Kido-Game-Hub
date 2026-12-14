@@ -20,6 +20,7 @@
     return mapScene.spots.filter((item) => {
       if (item.when !== 'always' && item.when !== session.slot) return false;
       if (mapScene.floors && item.floor && item.floor !== session.mapFloor) return false;
+      if (!session.spotFlagOk(item)) return false;
       return true;
     });
   })());

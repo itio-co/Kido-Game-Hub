@@ -17,7 +17,7 @@
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
-  import { Case02View, CASE02_FLAG } from './modules/event-02';
+  import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
   import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
   import { can } from './modules/policy';
   import { GameSettingsSheet, setGodSettingsCtx, godCall, settingsErrorCode } from './modules/settings';
@@ -222,6 +222,8 @@
   /** feature:case-02 (event-02 0.1.0): Case 02 «ลิ้นชักหมายเลข 7» opens from the event picker as its own view. God only for now; the case-01 lock does not apply to flag holders. */
   const case02On = $derived(can(effective.role, CASE02_FLAG, effective.actions));
   const playingCase02 = $derived(case02On && route.startsWith('#/case-02'));
+  /** Case 02 rooms on the Case 01 house map (spots with flag feature:case-02). */
+  $effect(() => session.setFlags(case02On ? [CASE02_FLAG] : []));
   $effect(() => registerEventOpener('case-02', () => {
     if (!case02On) return false;
     window.location.hash = '#/case-02';
@@ -277,6 +279,13 @@
     void session.go('player-room');
   }
 
+  /** Case 02: Grandma's recipe book goes into the library once (books state syncs with the player's save). */
+  function addRecipeBook(): void {
+    if (library.books.some((b) => b.id === RECIPE_BOOK_ID)) return;
+    persistBooks({ ...library, books: [...library.books, { id: RECIPE_BOOK_ID, title: t('case02.book.title'), author: t('case02.book.author'), status: 'want', shelves: [], source: 'manual', addedAt: Date.now() }] });
+    showToast(t('case02.book.added'));
+  }
+
   function persistBooks(next: BooksState): void {
     save = { ...save, player: { ...save.player, books: next } };
     writeSave(save);
@@ -322,7 +331,7 @@
     }
     return out;
   });
-  const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements });
+  const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements, collections: case02On ? [{ id: ZODIAC_COLLECTION, items: ZODIAC_STAR_SLUGS, owned: session.storage }] : [] });
   const achCatalog = $derived(buildCatalog(achInput));
   function openAchievements(): void {
     overlay = 'achievements';
@@ -930,7 +939,13 @@
       }} onClose={() => (godUnlockSheet = 'none')} />
   {/if}
   {#if playingCase02 && !browsing && !editing}
-    <Case02View onExit={() => (window.location.hash = '#/')} />
+    <Case02View
+      onExit={() => (window.location.hash = '#/')}
+      onGrant={(slug) => { session.addKeepable(slug); }}
+      onBook={addRecipeBook}
+      god={labAllowed}
+      locale={getLocale() === 'en' ? 'en' : 'th'}
+    />
   {/if}
   {#if browsing}
     <AssetBrowser />

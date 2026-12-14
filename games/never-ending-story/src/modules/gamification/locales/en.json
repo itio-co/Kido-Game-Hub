@@ -113,5 +113,8 @@
   "gam.group.streak_in_a_row": "Streak",
   "gam.group.first-clear": "First clears",
   "gam.ach.first-clear.gameName": "First clear: {game}",
-  "gam.ach.first-clear.gameDesc": "Clear {game} once. It then unlocks in the minigame menu for replay."
+  "gam.ach.first-clear.gameDesc": "Clear {game} once. It then unlocks in the minigame menu for replay.",
+  "gam.group.collections": "Collections",
+  "gam.ach.collections.zodiac-stars.name": "Collect Zodiac Stars",
+  "gam.ach.collections.zodiac-stars.desc": "Collect all {n} zodiac stars"
 }

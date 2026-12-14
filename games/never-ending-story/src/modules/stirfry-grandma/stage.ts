@@ -159,3 +159,9 @@ export function isFreshRunPayload(raw: string | null): boolean {
 export function resetRunState(theme: StageTheme, storage: RunStorage = appStorage): void {
   storage.removeItem(theme.storageKey);
 }
+
+/** Score summary popup data (0.4.2, t1112u): pass = the theme's star bar (winStars). The lab theme needs 2 stars:
+ *  the dish filled to 100% or score >= the pack's 2-star score (default 900), per the stars:stirfry-grandma rule. */
+export function summaryOf(result: Pick<StageResult, 'won' | 'stars'>, theme: Pick<StageTheme, 'winStars'>): { pass: boolean; need: 1 | 2 | 3 } {
+  return { pass: result.won, need: theme.winStars };
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "c9ffa1df-4e66-4bb6-a0ec-65adb1f41d65",
+    "kind": "item-kind",
+    "title": "ดาวราศี",
+    "titleEn": "Zodiac star",
+    "slug": "zodiac-star",
+    "icon": "case02/08-star-z08.webp"
+  },
+  {
+    "id": "8114ce0e-cdc7-4d79-b0dd-64969a3860b9",
+    "kind": "item-kind",
+    "title": "แผ่นหมุนดาว",
+    "titleEn": "Star disc",
+    "slug": "star-disc",
+    "icon": "case02/04-star-disc-front.webp"
+  }
+]

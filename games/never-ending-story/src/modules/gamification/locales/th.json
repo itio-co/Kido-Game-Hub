@@ -113,5 +113,8 @@
   "gam.group.streak_in_a_row": "สตรีค",
   "gam.group.first-clear": "ผ่านเกมครั้งแรก",
   "gam.ach.first-clear.gameName": "ผ่าน {game} ครั้งแรก",
-  "gam.ach.first-clear.gameDesc": "ผ่าน {game} ให้ได้สักครั้ง เกมนี้จะเปิดในเมนูมินิเกมให้เล่นซ้ำ"
+  "gam.ach.first-clear.gameDesc": "ผ่าน {game} ให้ได้สักครั้ง เกมนี้จะเปิดในเมนูมินิเกมให้เล่นซ้ำ",
+  "gam.group.collections": "ชุดสะสม",
+  "gam.ach.collections.zodiac-stars.name": "สะสมดาวราศี",
+  "gam.ach.collections.zodiac-stars.desc": "เก็บดาวราศีให้ครบ {n} ดวง"
 }

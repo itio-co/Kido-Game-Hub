@@ -1,0 +1,19 @@
+{
+  "id": "a3dcc68d-9f52-4d12-8824-8cfd2b730026",
+  "kind": "prop",
+  "title": "เก้าอี้นอนดูดาวบนชาน",
+  "titleEn": "Porch lounge chair",
+  "slug": "case-02/porch/lounge-chair",
+  "status": "modelled",
+  "statusNotes": "Tripo image-to-3D from the approved Case 02 reference (box pipeline). Not yet normalised or low-polied in Blender; Case 02 scenes are 2D plates, so it is shown in #/showcase only.",
+  "source": {
+    "ref": "/workspace/nes-case02-refs/07-porch-lounge-chair.png"
+  },
+  "ref": {
+    "crop": "ref/lounge-chair-ref.png"
+  },
+  "exports": {
+    "glb": "public/models/case02-lounge-chair.glb"
+  },
+  "notes": "Meshy returned 402 (no credits); Tripo used instead."
+}

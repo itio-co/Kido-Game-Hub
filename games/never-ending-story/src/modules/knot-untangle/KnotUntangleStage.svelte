@@ -3,11 +3,11 @@
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
   import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
-  import { BOARD, GAME_ID, NODE_R, PHYS, RopeSim, SETTLE_STEPS, hintFor, hintsLeft, knotResult, scramble, type KnotResult, type Pt } from './knot';
+  import { BOARD, GAME_ID, NODE_R, PHYS, RopeSim, SETTLE_STEPS, hintFor, hintsLeft, knotResult, scramble, type Difficulty, type KnotResult, type Pt } from './knot';
   import { knotTheme, levelById } from './themes';
 
   /** `theme` picks a themes.json entry; `onResult` is the seam an event uses later (the lab only logs it). */
-  let { theme: themeId, onResult, onExit }: { theme: string; onResult?: (result: KnotResult) => void; onExit: () => void } = $props();
+  let { theme: themeId, onResult, onExit, fixedDifficulty }: { theme: string; onResult?: (result: KnotResult) => void; onExit: () => void; /** An event picked the difficulty (Case 02 card): play the theme's first level of it and hide the level picker. */ fixedDifficulty?: Difficulty } = $props();
 
   const theme = $derived(knotTheme(themeId));
   const line = (key: string, vars?: Record<string, string | number>) => t(`${theme.copy}.${key}`, vars);
@@ -21,7 +21,10 @@
   type Phase = 'intro' | 'play' | 'reveal';
   let phase = $state<Phase>('intro');
   let levelId = $state('');
-  $effect.pre(() => { if (!levelId || !theme.levels.includes(levelId)) levelId = theme.levels[0]; });
+  $effect.pre(() => {
+    if (fixedDifficulty) { const want = theme.levels.find((id) => levelById(id).difficulty === fixedDifficulty) ?? theme.levels[0]; if (levelId !== want) levelId = want; return; }
+    if (!levelId || !theme.levels.includes(levelId)) levelId = theme.levels[0];
+  });
   const lid = $derived(levelId || theme.levels[0]);
   const level = $derived(levelById(lid));
   const pinned = $derived(new Set(level.pins));
@@ -243,7 +246,7 @@
       <ul class="ku-howto" data-testid="ku-howto">
         {#each howto as row, i (i)}<li>{row}</li>{/each}
       </ul>
-      {#if theme.levels.length > 1}
+      {#if theme.levels.length > 1 && !fixedDifficulty}
         <label class="ku-pick">
           <span>{t('knotUntangle.levelLabel')}</span>
           <select bind:value={levelId} data-testid="ku-level">

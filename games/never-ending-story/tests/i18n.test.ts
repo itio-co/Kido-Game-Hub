@@ -71,6 +71,7 @@ const OWNER: Record<string, string> = {
   stirfryGrandma: 'stirfry-grandma',
   connectingStar: 'connecting-star',
   lanternShadow: 'lantern-shadow',
+  case02: 'event-02',
   riverCrossing: 'river-crossing',
   knotUntangle: 'knot-untangle',
   colorPaths: 'color-paths',
@@ -254,8 +255,6 @@ const SCAN_SKIP_FILE = [
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,
   /star-rules\/api\.ts$/,
-  // event-02 0.1.0 (Case 02, God-only behind feature:case-02): Thai story copy lives in the pack for now; move it to locales before the flag is retired.
-  /event-02\/(Case02View\.svelte|code\.ts)$/,
 ];
 const QUOTED_THAI = /(['"`])((?:\\.|[\s\S])*?[\u0E00-\u0E7F](?:\\.|[\s\S])*?)\1/;
 

@@ -1,3 +1,4 @@
+import { mergeCase02Save } from './case02Merge.ts';
 /**
  * LINE login merge rules (NEG-40). Pure functions shared by the Worker (authoritative merge) and the client
  * (progress check for the Settings copy). Several players bound to one LINE account merge into the first
@@ -123,7 +124,7 @@ function mergeEggs(primary: unknown, source: unknown): Obj | null {
 }
 
 /** Cloud-synced localStorage keys (player_state). Prefs keys keep the primary's value. */
-export const SYNC_KEYS = ['nesg.player.v1', 'nesg.stirfry.v1', 'nesg.eggs.v1', 'nesg.minigame-best.v1', 'nesg.typist.v1', 'nesg.typing.v1', 'nesg.piano.v1'] as const;
+export const SYNC_KEYS = ['nesg.player.v1', 'nesg.stirfry.v1', 'nesg.eggs.v1', 'nesg.minigame-best.v1', 'nesg.typist.v1', 'nesg.typing.v1', 'nesg.piano.v1', 'nesg.case02.v1'] as const;
 
 /** Whole `player_state` document (key -> stored JSON). */
 export function mergeStateDoc(primary: unknown, source: unknown): Obj {
@@ -134,6 +135,7 @@ export function mergeStateDoc(primary: unknown, source: unknown): Obj {
   out['nesg.eggs.v1'] = mergeEggs(p['nesg.eggs.v1'], s['nesg.eggs.v1']);
   out['nesg.minigame-best.v1'] = mergeBests(p['nesg.minigame-best.v1'], s['nesg.minigame-best.v1']);
   for (const k of ['nesg.typist.v1', 'nesg.typing.v1', 'nesg.piano.v1']) out[k] = p[k] ?? s[k] ?? null;
+  out['nesg.case02.v1'] = mergeCase02Save(p['nesg.case02.v1'], s['nesg.case02.v1']);
   for (const k of Object.keys(out)) if (out[k] === null) delete out[k];
   return out;
 }

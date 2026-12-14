@@ -1,0 +1,144 @@
+[
+  {
+    "id": "ab543bc3-f416-481b-87e6-e3aa9901a314",
+    "kind": "star-disc",
+    "title": "แผ่นหมุนดาวของปู่",
+    "titleEn": "Grandpa's star disc",
+    "slug": "case02-star-disc",
+    "image": "case02/04-star-disc-front.webp",
+    "description": "แผ่นพลาสติกโปร่งแสง 3 แผ่นซ้อนกัน ขอบทอง หล่นจากชั้นหนังสือในห้องทำงาน ด้านหลังมีปริศนาลายมือปู่ เสียบหน้าโคมได้พอดี",
+    "descriptionEn": "Three thin translucent plates with a gold rim that fell from the study shelf. Grandpa's riddle is on the back, and it fits the lantern's slot."
+  },
+  {
+    "id": "10de49a2-2934-4345-8df0-c7badc7ce2aa",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีมังกร",
+    "titleEn": "Capricorn star",
+    "slug": "zodiac-star-z01",
+    "image": "case02/star-z01.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีมังกรอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Capricorn constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "c488df6b-2bef-4bb8-b769-0fca0ec998f0",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีกุมภ์",
+    "titleEn": "Aquarius star",
+    "slug": "zodiac-star-z02",
+    "image": "case02/star-z02.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีกุมภ์อยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Aquarius constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "807b7b2a-29cb-4137-affb-74374de1eb43",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีมีน",
+    "titleEn": "Pisces star",
+    "slug": "zodiac-star-z03",
+    "image": "case02/star-z03.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีมีนอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Pisces constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "b841e229-c96d-4cd2-98c5-ddf7ef86a6c5",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีเมษ",
+    "titleEn": "Aries star",
+    "slug": "zodiac-star-z04",
+    "image": "case02/star-z04.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีเมษอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Aries constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "b7adfdad-df7f-4e35-9c51-e62b77a326b4",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีพฤษภ",
+    "titleEn": "Taurus star",
+    "slug": "zodiac-star-z05",
+    "image": "case02/star-z05.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีพฤษภอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Taurus constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "42b21d73-20ca-495e-b6a2-69524c20f412",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีเมถุน",
+    "titleEn": "Gemini star",
+    "slug": "zodiac-star-z06",
+    "image": "case02/star-z06.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีเมถุนอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Gemini constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "b3375bbc-de1c-4615-999b-cf6c454e7486",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีกรกฎ",
+    "titleEn": "Cancer star",
+    "slug": "zodiac-star-z07",
+    "image": "case02/star-z07.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีกรกฎอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Cancer constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "9d6ef6d2-ce5a-4139-ae4a-72dc56cd068e",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีสิงห์",
+    "titleEn": "Leo star",
+    "slug": "zodiac-star-z08",
+    "image": "case02/08-star-z08.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีสิงห์อยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Leo constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "cdeffb93-9b3c-45fe-bdda-99fbbd0a989f",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีกันย์",
+    "titleEn": "Virgo star",
+    "slug": "zodiac-star-z09",
+    "image": "case02/star-z09.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีกันย์อยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Virgo constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "b0c3e198-2bae-4775-acce-85bbec48728e",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีตุลย์",
+    "titleEn": "Libra star",
+    "slug": "zodiac-star-z10",
+    "image": "case02/star-z10.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีตุลย์อยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Libra constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "83d52b64-1a24-43e6-a0ba-a7c69047c931",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีพิจิก",
+    "titleEn": "Scorpio star",
+    "slug": "zodiac-star-z11",
+    "image": "case02/star-z11.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีพิจิกอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Scorpio constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  },
+  {
+    "id": "c5651554-9c23-4c46-96b5-31da2af288fb",
+    "kind": "zodiac-star",
+    "title": "ดาวราศีธนู",
+    "titleEn": "Sagittarius star",
+    "slug": "zodiac-star-z12",
+    "image": "case02/star-z12.webp",
+    "description": "ดาวดวงจริงชิ้นเล็กเรืองแสง มีกลุ่มดาวราศีธนูอยู่ข้างใน ได้จากการโยงดาวบนชานบ้านในคดี 02 ใช้เสียบเบ้าลิ้นชัก 7",
+    "descriptionEn": "A small glowing real star with the Sagittarius constellation inside, won by connecting the stars on the porch in Case 02. It fits the socket of drawer 7.",
+    "collection": "zodiac-stars"
+  }
+]

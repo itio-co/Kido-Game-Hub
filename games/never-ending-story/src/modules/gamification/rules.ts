@@ -34,7 +34,19 @@ export type FirstClearDef = {
   reward: null;
 };
 
-export type AchievementDef = StreakBlockDef | FirstClearDef;
+/** 1.4.0: a set of items to collect (e.g. Collect Zodiac Stars Z01-Z12). Client-held: progress is the items in the player's room storage. Earned only when all are owned. */
+export type CollectionsDef = {
+  id: string;
+  kind: 'collections';
+  authority: 'client';
+  collection: string;
+  items: string[];
+  badge: null;
+  repeatable: false;
+  reward: null;
+};
+
+export type AchievementDef = StreakBlockDef | FirstClearDef | CollectionsDef;
 
 /**
  * 1.2.0: a data-driven achievement rule (one row of D1 `achievement_defs`, migration 020). The seed below is what the
