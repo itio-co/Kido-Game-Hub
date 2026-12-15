@@ -1,0 +1,35 @@
+# Mom (แม่). Case 01 only; appears in the first cutscene page.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/mom
+kind: character
+name:
+  th: แม่
+  en: Mom
+role:
+  th: แม่ของหนู
+  en: The child's mother
+aliases:
+  - mom
+visual:
+  summary: Thai woman in her thirties, black hair in a neat bun, cream long-sleeve blouse, purple patterned skirt.
+  must:
+    - neat bun (hers only)
+  never: []
+generation:
+  style: style/lowpoly-storybook
+  prompt: Mom, a Thai woman in her thirties, black hair in a neat bun, cream long-sleeve blouse, purple patterned skirt, warm smile, holding a phone or hugging the child.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: character/mom/case01
+    kind: variant
+    name:
+      th: Case 01
+      en: Case 01
+    views:
+      - id: character/mom/case01/cutscene
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/illustration/cutscene-01-p1

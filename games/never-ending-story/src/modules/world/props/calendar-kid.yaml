@@ -1,0 +1,38 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/calendar-kid
+kind: prop
+name:
+  th: ปฏิทินแขวน (ห้องเด็ก)
+  en: Wall calendar (child room)
+visual:
+  summary: Small paper wall calendar hanging on a hook; tapping it opens the calendar UI.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A small paper wall calendar with a pastel grid hanging from a wooden hook, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/calendar-kid/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/calendar-kid/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/player-room-wide.jpg
+            crop:
+              x: 33
+              y: 25
+              w: 17
+              h: 13
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/player-home/player-room/day/wide
+properties:
+  themes: public/img/decor/calendar-*.png

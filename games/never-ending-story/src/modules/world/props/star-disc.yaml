@@ -1,0 +1,52 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/star-disc
+kind: prop
+name:
+  th: จานดาว
+  en: Star disc
+visual:
+  summary: Round cream-ivory disc with a small brass knob in the centre; the front has a ring of zodiac marks and a stencil of dots, the back a different dot stencil and a riddle.
+  must:
+    - round cream disc
+    - brass centre knob
+    - dot stencil pattern
+generation:
+  style: style/lowpoly-storybook
+  prompt: A round cream-ivory stone-like disc with a small brass knob at the centre, faceted low-poly bevel, a pattern of small punched dots forming a star stencil, seen from above on a warm beige background.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/star-disc/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/star-disc/default/front
+        kind: view
+        camera: top-down
+        assets:
+          - file: public/img/case02/04-star-disc-front.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+        generation:
+          prompt: "Front side: a ring of tiny zodiac symbols around the edge and a dot stencil in the middle."
+          promptSource: reconstructed
+      - id: prop/star-disc/default/back
+        kind: view
+        camera: top-down
+        assets:
+          - file: public/img/case02/05-star-disc-back.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+        generation:
+          prompt: "Back side: a plainer face with a different arrangement of punched dots and a faint engraved line of text, no readable words."
+          promptSource: reconstructed
+      - id: prop/star-disc/default/in-hand
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/kitchen/evening/disc-closeup

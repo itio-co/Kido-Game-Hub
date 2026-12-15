@@ -13,7 +13,8 @@ export const HOTSPOT_KINDS = ['door', 'object', 'clue'] as const;
 
 export type Line = { who: string; text: Text };
 export type Hotspot = { id: string; kind: (typeof HOTSPOT_KINDS)[number]; x: number; y: number; to?: string; label?: Text; action?: unknown };
-export type Room = { id: string; title: Text; floor: number; image: string | null; map?: { x: number; y: number }; locked?: unknown; hotspots: Hotspot[] };
+/** A room of the case. With place (a room id of the world library) the title, floor, plan position and picture come from the library; view picks the variant and camera angle. Without place the room carries its own title and image (legacy). */
+export type Room = { id: string; place?: string; view?: string; title?: Text; floor?: number; image?: string | null; map?: { x: number; y: number }; locked?: unknown; hotspots: Hotspot[] };
 export type Page = { id: string; kind?: string; room?: string; toRoom?: string; image?: string; hud?: Text; lines?: Line[]; action?: { label: Text } };
 export type Step = {
   id: string; title: Text; room: string | null; kind: StepKind;
@@ -29,7 +30,8 @@ export type Flag = { id: string; set?: string };
 export type CaseDoc = {
   schema: typeof CASE_SCHEMA;
   case: { id: string; title: Text; [k: string]: unknown };
-  characters?: { id: string; name: Text }[];
+  /** id is the speaker id used by lines; ref points to a character of the world library (name and look live there). */
+  characters?: { id: string; ref?: string; name?: Text }[];
   questions?: { id: string; prompt: Text; solvedBy?: string[]; revealedBy?: string; reveals?: string }[];
   flags?: Flag[];
   clues?: Clue[];

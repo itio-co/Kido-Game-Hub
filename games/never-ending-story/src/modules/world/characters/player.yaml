@@ -1,0 +1,58 @@
+# The child the player controls. Case 01 art and Case 02 art draw the child differently (see notes).
+# Aliases: registry id "player", case02.yaml id "me".
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/player
+kind: character
+name:
+  th: หนู (ผู้เล่น)
+  en: Me (the child)
+role:
+  th: ตัวละครผู้เล่น
+  en: Player character
+aliases:
+  - player
+  - me
+properties:
+  ageApprox: 8
+visual:
+  summary: A Thai child, black hair, yellow top.
+  must:
+    - yellow top in every scene
+  never: []
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+notes: "Continuity question: the registry and the Case 01 cutscenes draw a boy (bowl-cut hair, yellow tee, blue shorts); the Case 02 art draws a girl-looking child (shoulder-length hair with fringe, mustard top, purple geometric skirt). Both ship. Needs an owner decision (same child with a new outfit, or two designs)."
+variants:
+  - id: character/player/case01
+    kind: variant
+    name:
+      th: ดีไซน์ Case 01
+      en: Case 01 design
+    generation:
+      prompt: A Thai child about eight years old, the player, short black bowl-cut hair with straight bangs, bright yellow t-shirt, blue shorts, round cheerful face, standing in a wooden living room.
+      promptSource: reconstructed
+    views:
+      - id: character/player/case01/cutscene
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/illustration/cutscene-01-p1
+          - ref: place/grandma-house/illustration/cutscene-01-p3
+  - id: character/player/case02
+    kind: variant
+    name:
+      th: ดีไซน์ Case 02
+      en: Case 02 design
+    generation:
+      prompt: A Thai child about nine years old, shoulder-length black hair with a straight fringe, mustard-yellow short-sleeve top, purple geometric-pattern skirt, warm curious smile.
+      promptSource: reconstructed
+    views:
+      - id: character/player/case02/scenes
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/deck/night/mek-talk
+          - ref: place/grandma-house/deck/night/telescope
+          - ref: place/grandma-house/kitchen/evening/cook-closeup

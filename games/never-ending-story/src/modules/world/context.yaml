@@ -1,0 +1,17 @@
+# Shared YAML-LD context of the world library and of the case files.
+# World files point to it with  "@context": ../context.yaml ; a case file lists it first and may add its own terms:  "@context": [../world/context.yaml, { ... }]
+# Ids are relative IRIs: "character/grandma-mali" is https://games.itio.space/never/id/character/grandma-mali .
+"@context":
+  "@vocab": "https://games.itio.space/never/vocab#"
+  "@base": "https://games.itio.space/never/id/"
+  id: "@id"
+  kind: "@type"
+  # references to other entities (values are ids)
+  depicts: { "@type": "@id" }
+  setting: { "@type": "@id" }
+  occupants: { "@type": "@id" }
+  style: { "@type": "@id" }
+  ref: { "@type": "@id" }
+  place: { "@type": "@id" }
+  view: { "@type": "@id" }
+  prop: { "@type": "@id" }

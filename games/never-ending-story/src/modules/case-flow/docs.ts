@@ -1,3 +1,4 @@
+import { viewFile, type WorldIndex } from '../world/index.ts';
 import { LONG_LINE_CHARS, type CaseDoc, type Line, type Page, type Step, type Text } from './schema.ts';
 
 export const GEN_START = '<!-- generated:case.yaml -->';
@@ -9,7 +10,7 @@ const mid = (id: string): string => 'n_' + id.replace(/[^a-zA-Z0-9_]/g, '_');
 const stepLines = (s: Step): Line[] => [...(s.lines ?? []), ...((s.pages ?? []) as Page[]).flatMap((p) => p.lines ?? [])];
 
 /** Markdown tables, a mermaid flow graph and a line-length report for a case. Deterministic. */
-export function generateCaseMarkdown(doc: CaseDoc): string {
+export function generateCaseMarkdown(doc: CaseDoc, world?: WorldIndex): string {
   const o: string[] = [];
   const steps = doc.steps ?? [];
   o.push(`### ${t(doc.case.title)} — generated from case.yaml`, '');
@@ -34,7 +35,13 @@ export function generateCaseMarkdown(doc: CaseDoc): string {
   o.push('');
 
   o.push('#### Rooms and hotspots', '', '| room | floor | image | hotspots |', '|---|---|---|---|');
-  for (const r of doc.rooms ?? []) o.push(`| ${t(r.title)} (${r.id}) | ${r.floor} | ${r.image ?? '—'} | ${(r.hotspots ?? []).map((h) => `${h.id}${h.to ? '→' + h.to : ''} (${h.x}, ${h.y})`).join('; ') || '—'} |`);
+  for (const r of doc.rooms ?? []) {
+    const w = r.place ? world?.entries.get(r.place)?.node : undefined;
+    const title = r.title ?? (w?.name as Text | undefined);
+    const floor = r.floor ?? (w?.floor as number | undefined);
+    const image = r.image !== undefined ? r.image : r.view && world ? (viewFile(world, r.view) ?? '—').replace(/^public\/img\/(case02\/)?/, '') : null;
+    o.push('| ' + t(title) + ' (' + r.id + ') | ' + (floor ?? '—') + ' | ' + (image ?? '—') + ' | ' + ((r.hotspots ?? []).map((h) => h.id + (h.to ? '→' + h.to : '') + ' (' + h.x + ', ' + h.y + ')').join('; ') || '—') + ' |');
+  }
   o.push('');
 
   if (doc.minigames?.length) {

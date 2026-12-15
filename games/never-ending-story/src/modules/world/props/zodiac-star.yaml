@@ -1,0 +1,261 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/zodiac-star
+kind: prop
+name:
+  th: ดาวจักรราศี
+  en: Zodiac star
+properties:
+  count: 12
+  note: Variant zNN is month NN (z01 = January = Capricorn). Same pose and lighting for all twelve; only the embossed glyph changes.
+visual:
+  summary: Golden five-pointed faceted star with a raised zodiac glyph in the centre, floating over a deep-navy starry sky.
+  must:
+    - same star silhouette for all twelve
+    - raised glyph in the centre
+generation:
+  style: style/lowpoly-storybook
+  prompt: A golden five-pointed faceted low-poly star floating in the centre of a deep-navy night sky with tiny stars, glowing warm light from inside, a raised zodiac glyph on its face, landscape 3:4.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/zodiac-star/z01
+    kind: variant
+    name:
+      th: ดาว มังกร
+      en: Capricorn star (month 1)
+    views:
+      - id: prop/zodiac-star/z01/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z01.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Capricorn symbol.
+          promptSource: reconstructed
+    properties:
+      month: 1
+      sign: capricorn
+  - id: prop/zodiac-star/z02
+    kind: variant
+    name:
+      th: ดาว กุมภ์
+      en: Aquarius star (month 2)
+    views:
+      - id: prop/zodiac-star/z02/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z02.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Aquarius symbol.
+          promptSource: reconstructed
+    properties:
+      month: 2
+      sign: aquarius
+  - id: prop/zodiac-star/z03
+    kind: variant
+    name:
+      th: ดาว มีน
+      en: Pisces star (month 3)
+    views:
+      - id: prop/zodiac-star/z03/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z03.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Pisces symbol.
+          promptSource: reconstructed
+    properties:
+      month: 3
+      sign: pisces
+  - id: prop/zodiac-star/z04
+    kind: variant
+    name:
+      th: ดาว เมษ
+      en: Aries star (month 4)
+    views:
+      - id: prop/zodiac-star/z04/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z04.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Aries symbol.
+          promptSource: reconstructed
+    properties:
+      month: 4
+      sign: aries
+  - id: prop/zodiac-star/z05
+    kind: variant
+    name:
+      th: ดาว พฤษภ
+      en: Taurus star (month 5)
+    views:
+      - id: prop/zodiac-star/z05/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z05.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Taurus symbol.
+          promptSource: reconstructed
+    properties:
+      month: 5
+      sign: taurus
+  - id: prop/zodiac-star/z06
+    kind: variant
+    name:
+      th: ดาว เมถุน
+      en: Gemini star (month 6)
+    views:
+      - id: prop/zodiac-star/z06/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z06.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Gemini symbol.
+          promptSource: reconstructed
+    properties:
+      month: 6
+      sign: gemini
+  - id: prop/zodiac-star/z07
+    kind: variant
+    name:
+      th: ดาว กรกฎ
+      en: Cancer star (month 7)
+    views:
+      - id: prop/zodiac-star/z07/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z07.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Cancer symbol.
+          promptSource: reconstructed
+    properties:
+      month: 7
+      sign: cancer
+  - id: prop/zodiac-star/z08
+    kind: variant
+    name:
+      th: ดาว สิงห์
+      en: Leo star (month 8)
+    views:
+      - id: prop/zodiac-star/z08/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/08-star-z08.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Leo symbol.
+          promptSource: reconstructed
+    properties:
+      month: 8
+      sign: leo
+  - id: prop/zodiac-star/z09
+    kind: variant
+    name:
+      th: ดาว กันย์
+      en: Virgo star (month 9)
+    views:
+      - id: prop/zodiac-star/z09/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z09.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Virgo symbol.
+          promptSource: reconstructed
+    properties:
+      month: 9
+      sign: virgo
+  - id: prop/zodiac-star/z10
+    kind: variant
+    name:
+      th: ดาว ตุล
+      en: Libra star (month 10)
+    views:
+      - id: prop/zodiac-star/z10/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z10.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Libra symbol.
+          promptSource: reconstructed
+    properties:
+      month: 10
+      sign: libra
+  - id: prop/zodiac-star/z11
+    kind: variant
+    name:
+      th: ดาว พิจิก
+      en: Scorpio star (month 11)
+    views:
+      - id: prop/zodiac-star/z11/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z11.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Scorpio symbol.
+          promptSource: reconstructed
+    properties:
+      month: 11
+      sign: scorpio
+  - id: prop/zodiac-star/z12
+    kind: variant
+    name:
+      th: ดาว ธนู
+      en: Sagittarius star (month 12)
+    views:
+      - id: prop/zodiac-star/z12/front
+        kind: view
+        camera: front
+        assets:
+          - file: public/img/case02/star-z12.webp
+            type: image
+            size: 720x960
+            origin: ai-image
+        generation:
+          prompt: The raised glyph on the star is the Sagittarius symbol.
+          promptSource: reconstructed
+    properties:
+      month: 12
+      sign: sagittarius

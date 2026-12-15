@@ -1,3 +1,4 @@
+import { hasFile, hasId, kindOf, viewFile, type WorldIndex } from '../world/index.ts';
 import { CASE_SCHEMA, HOTSPOT_KINDS, LONG_LINE_CHARS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
 
 type Obj = Record<string, unknown>;
@@ -12,16 +13,19 @@ const ID = /^[a-z0-9][a-z0-9._-]*$/i;
 function checkContext(doc: Obj, err: (path: string, message: string) => void): void {
   const ctx = doc['@context'];
   if (ctx == null) { err('"@context"', 'missing top-level "@context" (YAML-LD)'); return; }
-  if (!isObj(ctx)) { err('"@context"', '"@context" must be a mapping'); return; }
-  if (typeof ctx['@vocab'] !== 'string') err('"@context"."@vocab"', 'missing "@vocab"');
-  if (ctx.id !== '@id') err('"@context".id', '"id" must be declared as "@id"');
+  const parts: unknown[] = Array.isArray(ctx) ? ctx : [ctx];
+  if (!parts.every((p) => isObj(p) || typeof p === 'string')) { err('"@context"', '"@context" must be a mapping, a context file reference or a list of those'); return; }
+  // A reference to a shared context file (../world/context.yaml) supplies @vocab, id and kind; only a self-contained context must declare them.
+  if (parts.some((p) => typeof p === 'string')) return;
+  const merged = Object.assign({}, ...(parts as Obj[])) as Obj;
+  if (typeof merged['@vocab'] !== 'string') err('"@context"."@vocab"', 'missing "@vocab"');
+  if (merged.id !== '@id') err('"@context".id', '"id" must be declared as "@id"');
 }
-
 /**
  * Validate a parsed case document. Never throws: returns every problem found.
  * errors = the document cannot be trusted; warnings = design smells (long lines, orphan nodes).
  */
-export function validateCase(doc: unknown): Issue[] {
+export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
   const out: Issue[] = [];
   const err = (path: string, message: string) => out.push({ level: 'error', path, message });
   const warn = (path: string, message: string) => out.push({ level: 'warning', path, message });
@@ -75,8 +79,14 @@ export function validateCase(doc: unknown): Issue[] {
   // rooms and hotspots
   rooms.forEach((r) => {
     const rp = `rooms.${String(r.id)}`;
-    checkText(r.title, rp + '.title');
-    if (r.image !== null && !isStr(r.image)) err(rp + '.image', 'image must be a file name or null');
+    if (r.place !== undefined) {
+      if (!world) warn(rp + '.place', 'world library not loaded: place and view are not checked');
+      for (const k of ['title', 'floor', 'image', 'map'] as const) if (r[k] !== undefined) err(rp + '.' + k, k + ' comes from the world library (place ' + String(r.place) + '); remove it from the case');
+      if (isStr(r.view) && isStr(r.place) && !r.view.startsWith(r.place + '/')) err(rp + '.view', 'view ' + r.view + ' does not belong to place ' + r.place);
+    } else {
+      checkText(r.title, rp + '.title');
+      if (r.image !== null && !isStr(r.image)) err(rp + '.image', 'image must be a file name or null');
+    }
     if (r.hotspots == null) return;
     if (!Array.isArray(r.hotspots)) { err(rp + '.hotspots', 'must be a list'); return; }
     const hs = new Set<string>();
@@ -201,6 +211,25 @@ export function validateCase(doc: unknown): Issue[] {
   }
   if (isObj(doc.twist)) {
     for (const k of ['setup', 'reveal'] as const) if (doc.twist[k] !== undefined) ref(doc.twist[k], stepIds, 'twist.' + k, 'step');
+  }
+  // references into the world library (character, place, view, prop) and pictures that the library does not know
+  if (world) {
+    const want: Record<string, string[]> = { place: ['house', 'room'], view: ['view', 'illustration'], prop: ['prop'] };
+    const walk = (v: unknown, path: string, key: string): void => {
+      if (Array.isArray(v)) { v.forEach((x, i) => walk(x, path + '[' + i + ']', key)); return; }
+      if (isObj(v)) { for (const [k, x] of Object.entries(v)) walk(x, path ? path + '.' + k : k, k); return; }
+      if (typeof v !== 'string') return;
+      const kinds = key === 'ref' && path.startsWith('characters[') ? ['character'] : want[key];
+      if (!kinds) return;
+      if (!hasId(world, v)) err(path, 'unknown world entity "' + v + '"');
+      else if (!kinds.includes(kindOf(world, v) ?? '')) err(path, '"' + v + '" is a ' + String(kindOf(world, v)) + ', expected ' + kinds.join(' or '));
+    };
+    for (const key of ['characters', 'rooms', 'items', 'steps', 'case'] as const) walk(doc[key], key, key);
+    rooms.forEach((r) => { if (isStr(r.place) && isStr(r.view) && hasId(world, r.view) && viewFile(world, r.view) === null) warn('rooms.' + String(r.id), 'view has no picture file'); });
+    const imgs = new Set<string>();
+    const pick = (v: unknown, key = ''): void => { if (Array.isArray(v)) v.forEach((x) => pick(x, key)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) pick(x, k); else if (key === 'image' && typeof v === 'string' && !v.startsWith('dynamic:')) imgs.add(v); };
+    pick(doc.steps);
+    for (const n of imgs) if (!hasFile(world, 'public/img/case02/' + n) && !hasFile(world, 'public/img/' + n)) warn('steps', 'image "' + n + '" is not catalogued in the world library');
   }
   return out;
 }

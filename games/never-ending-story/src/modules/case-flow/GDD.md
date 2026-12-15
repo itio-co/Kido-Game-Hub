@@ -18,6 +18,7 @@
 - `yaml.ts`: ตัวโหลด YAML บาง ๆ บนไลบรารีมาตรฐาน `yaml` (eemeli/yaml) syntax ผิดจะได้ `YamlError` พร้อมเลขบรรทัด และคีย์ซ้ำถือเป็น error
 - `validate.ts`: `validateCase(doc)` คืนรายการปัญหา (error / warning) ไม่ throw
 - `docs.ts`: `generateCaseMarkdown(doc)` และ `spliceGenerated(md, generated)` เขียนเฉพาะระหว่าง `<!-- generated:case.yaml -->` กับ `<!-- /generated:case.yaml -->`
+- `validateCase(doc, world)` และ `generateCaseMarkdown(doc, world)` รับดัชนีของโมดูล `world` เพื่ออ่านตัวละคร ห้อง และสิ่งของที่อ้างด้วย id (`ref` `place` `view` `prop`) ถ้าไม่ส่งมาจะเตือนว่าไม่ได้ตรวจลิงก์
 - ข้อมูลคดี 02: `src/modules/event-02/case02.yaml`
 
 ## 9–10. UX / Data
@@ -27,4 +28,4 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
-| 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml |
+| 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml (ลิงก์ไปคลัง `world` ด้วย id) |

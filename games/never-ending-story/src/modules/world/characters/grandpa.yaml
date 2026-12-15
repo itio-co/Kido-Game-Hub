@@ -1,0 +1,65 @@
+# Grandpa (ปู่), seen young: a sticker portrait, a full-body reference, photos and memory scenes. Registry id "grandpa-young".
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/grandpa
+kind: character
+name:
+  th: ปู่
+  en: Grandpa
+role:
+  th: คุณปู่ (ตอนหนุ่ม)
+  en: Grandfather (young)
+aliases:
+  - grandpa-young
+visual:
+  summary: Thai man in his twenties, short spiky black hair, thick eyebrows, wide friendly smile.
+  must:
+    - short spiky black hair
+    - thick eyebrows
+  never:
+    - grey hair when young
+    - glasses
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart, elderly, grey hair, glasses
+variants:
+  - id: character/grandpa/young
+    kind: variant
+    name:
+      th: ตอนหนุ่ม
+      en: Young
+    views:
+      - id: character/grandpa/young/sticker
+        kind: view
+        camera: portrait
+        generation:
+          prompt: Young Grandpa as a round sticker portrait, Thai man in his twenties, short spiky black hair, thick eyebrows, rust-orange collared shirt over a white tee, wide friendly smile, peach background, white dashed circular border.
+          promptSource: reconstructed
+        assets:
+          - file: public/img/egg-young-grandpa.webp
+            type: image
+            size: 720x720
+            origin: ai-image
+      - id: character/grandpa/young/full-body
+        kind: view
+        camera: full-body
+        generation:
+          prompt: Full-body character reference, a young Thai man, short dark hair, plain white t-shirt, blue jeans, brown backpack straps on both shoulders, standing straight on a plain cream background.
+          promptSource: reconstructed
+        assets:
+          - file: public/img/case02/01-young-grandpa.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+      - id: character/grandpa/young/photo
+        kind: view
+        camera: object
+        notes: Appears as the man in the framed desk photo.
+        assets:
+          - ref: prop/framed-photo/hands/desk
+      - id: character/grandpa/young/memory
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/deck/memory/memory-1
+          - ref: place/grandma-house/deck/memory/memory-2

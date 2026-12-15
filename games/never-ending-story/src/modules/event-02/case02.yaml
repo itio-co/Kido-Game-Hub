@@ -1,27 +1,25 @@
+# World entities (characters, places, props) live in ../world/ and are referenced by id: characters[].ref, rooms[].place + view, items[].prop, action.view. Step art (steps[].image) stays a plain file name and must be catalogued in the world library.
 # nes-case/0.1 — Case 02 «ลิ้นชักหมายเลข 7» as structured data. Authoring source for the flow editor; NOT read by the game yet.
 # Built from the shipped code (event-02@0.2.1, event-core@1.10.1) + locales/{th,en}.json. Text strings are copied verbatim.
 # Top-level sections: case, characters, questions, round (randomisation), zodiac, flags, clues, items, minigames (inputs/outputs), rooms (hotspots), steps (scene nodes), edges (conditions), deduction, twist.
 # Coordinates: hotspot x/y are percent of the 720x1280 room image. Step nodes with kind=minigame reference minigames[].id.
 "@context":
-  "@vocab": "https://games.itio.space/never/vocab#"
-  "@base": "https://games.itio.space/never/id/"
-  id: "@id"
-  kind: "@type"
-  room: { "@type": "@id" }
-  toRoom: { "@type": "@id" }
-  to: { "@type": "@id" }
-  from: { "@type": "@id" }
-  who: { "@type": "@id" }
-  revealedBy: { "@type": "@id" }
-  reveals: { "@type": "@id" }
-  solvedBy: { "@type": "@id" }
-  foundAt: { "@type": "@id" }
-  playedAtStep: { "@type": "@id" }
-  onFailBack: { "@type": "@id" }
-  minigame: { "@type": "@id" }
-  goto: { "@type": "@id" }
-  set: { "@type": "@id" }
-  sets: { "@type": "@id" }
+  - ../world/context.yaml
+  - room: { "@type": "@id" }
+    toRoom: { "@type": "@id" }
+    to: { "@type": "@id" }
+    from: { "@type": "@id" }
+    who: { "@type": "@id" }
+    revealedBy: { "@type": "@id" }
+    reveals: { "@type": "@id" }
+    solvedBy: { "@type": "@id" }
+    foundAt: { "@type": "@id" }
+    playedAtStep: { "@type": "@id" }
+    onFailBack: { "@type": "@id" }
+    minigame: { "@type": "@id" }
+    goto: { "@type": "@id" }
+    set: { "@type": "@id" }
+    sets: { "@type": "@id" }
 schema: nes-case/0.1
 case:
   id: case-02
@@ -37,30 +35,20 @@ case:
   assets: public/img/case02/
   houseMapFloors:
     - floor: 1
-      image: house-map.jpg
+      view: place/grandma-house/plan-1f
     - floor: 2
-      image: house-map-2f.jpg
+      view: place/grandma-house/plan-2f
 characters:
   - id: me
-    name:
-      th: หนู
-      en: Me
+    ref: character/player
   - id: mom
-    name:
-      th: แม่
-      en: Mom
+    ref: character/mom
   - id: grandma
-    name:
-      th: ย่ามะลิ
-      en: Grandma Mali
+    ref: character/grandma-mali
   - id: mek
-    name:
-      th: ลุงเมฆ
-      en: Uncle Mek
+    ref: character/uncle-mek
   - id: sound
-    name:
-      th: เสียง
-      en: Sound
+    ref: character/sound
 questions:
   - id: q-sound
     prompt:
@@ -225,14 +213,17 @@ clues:
     foundAt: memory-1
 items:
   - slug: case02-star-disc
+    prop: prop/star-disc
     kind: star-disc
     givenAt: disc-back
   - slug: zodiac-star-z01..z12
+    prop: prop/zodiac-star
     kind: zodiac-star
     collection: zodiac-stars
     givenAt: star-get
     note: the round star only
   - id: case02-recipe-book
+    prop: prop/recipe-book
     kind: library-book
     title:
       th: จานอร่อยจากปู่ย่า สูตรโบราณ 100 ปี
@@ -331,14 +322,8 @@ minigames:
       - item:zodiac-star(round.zodiac)
 rooms:
   - id: living
-    title:
-      th: ห้องนั่งเล่น
-      en: Living room
-    floor: 1
-    image: living-wide-empty.webp
-    map:
-      x: 38.7
-      y: 48.4
+    place: place/grandma-house/living
+    view: place/grandma-house/living/empty/wide
     hotspots:
       - id: door-kitchen
         kind: door
@@ -357,14 +342,8 @@ rooms:
           th: ห้องนอนย่า
           en: Grandma's room
   - id: kitchen
-    title:
-      th: ครัว
-      en: Kitchen
-    floor: 1
-    image: kitchen-grandma.webp
-    map:
-      x: 76.7
-      y: 60.8
+    place: place/grandma-house/kitchen
+    view: place/grandma-house/kitchen/now-grandma/wide
     hotspots:
       - id: door-living
         kind: door
@@ -375,28 +354,15 @@ rooms:
           th: ห้องนั่งเล่น
           en: Living room
   - id: grandma
-    title:
-      th: ห้องนอนย่า
-      en: Grandma's room
-    floor: 1
-    image: null
-    map:
-      x: 29.6
-      y: 79.9
+    place: place/grandma-house/grandma-bedroom
     locked:
       message:
         th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
         en: Grandma's bedroom is locked. You can't go in yet.
     hotspots: []
   - id: study
-    title:
-      th: ห้องทำงาน
-      en: Study
-    floor: 2
-    image: study-frontal.webp
-    map:
-      x: 76.7
-      y: 60.8
+    place: place/grandma-house/study
+    view: place/grandma-house/study/library/frontal
     hotspots:
       - id: door-mek
         kind: door
@@ -415,17 +381,11 @@ rooms:
           en: Photo of Grandpa and Grandma
         action:
           type: open-detail
-          image: 10-framed-photo-desk-nohands.webp
+          view: prop/framed-photo/nohands/desk
           overlay: clock-hands(round.hour)
   - id: mek
-    title:
-      th: ห้องนอนลุงเมฆ
-      en: Uncle Mek's room
-    floor: 2
-    image: s21-mek-room.webp
-    map:
-      x: 51.3
-      y: 79.9
+    place: place/grandma-house/mek-bedroom
+    view: place/grandma-house/mek-bedroom/night/wide
     hotspots:
       - id: door-deck
         kind: door
@@ -444,14 +404,8 @@ rooms:
           th: ห้องทำงาน
           en: Study
   - id: deck
-    title:
-      th: ระเบียงชั้น 2
-      en: 2F deck
-    floor: 2
-    image: 11-garden-porch-night.webp
-    map:
-      x: 20.5
-      y: 22
+    place: place/grandma-house/deck
+    view: place/grandma-house/deck/night/wide
     hotspots:
       - id: door-mek
         kind: door

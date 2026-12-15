@@ -1,0 +1,31 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/recipe-book
+kind: prop
+name:
+  th: สมุดสูตรอาหารและสมุดโน้ต
+  en: Recipe book and notebook
+visual:
+  summary: Brown leather recipe book and a smaller notebook lying on a wooden desk under a warm lamp.
+  must:
+    - brown leather cover
+generation:
+  style: style/lowpoly-storybook
+  prompt: A thick brown leather recipe book with a smaller notebook on top lying on a wooden desk, a warm lamp glowing at the upper left, faceted low-poly render.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/recipe-book/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/recipe-book/default/desk
+        kind: view
+        camera: closeup
+        assets:
+          - file: public/img/case02/09-recipe-book-and-notebook.webp
+            type: image
+            size: 720x1280
+            origin: ai-image

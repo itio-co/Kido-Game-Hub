@@ -1,0 +1,103 @@
+# Grandma Mali (ย่ามะลิ). Case 01 art follows the canon (short loose silver hair, never a bun). Case 02 kitchen art draws a grey bun: a continuity conflict, kept as its own variant so nothing is lost.
+# Registry id "grandma", case02.yaml id "grandma".
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/grandma-mali
+kind: character
+name:
+  th: ย่ามะลิ
+  en: Grandma Mali
+role:
+  th: คุณย่า
+  en: Grandmother
+aliases:
+  - grandma
+properties:
+  ageApprox: 90
+visual:
+  summary: Kind Thai grandmother, silver hair, warm brown eyes, lavender button cardigan, long purple geometric pha sin skirt.
+  must:
+    - lavender cardigan and purple geometric pha sin skirt
+    - warm brown eyes
+  never:
+    - hair bun in Case 01 art (canon)
+    - topknot
+generation:
+  style: style/lowpoly-storybook
+  prompt: Grandma Mali, a kind Thai grandmother, warm brown eyes, lavender button cardigan, long purple geometric pha sin skirt.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart, hair bun, topknot, long hair, bald
+  promptSource: reconstructed
+variants:
+  - id: character/grandma-mali/elder
+    kind: variant
+    name:
+      th: "วัยสูงอายุ (canon: ผมสั้นปล่อย)"
+      en: Elder, canon hair
+    state:
+      hair: short loose silver bob around the ears
+    generation:
+      prompt: Short loose silver hair in a soft bob that sits around the ears, never a bun and never a topknot, sitting on a beige sofa.
+      promptSource: reconstructed
+    views:
+      - id: character/grandma-mali/elder/portrait
+        kind: view
+        camera: portrait
+        setting: place/grandma-house/living/now
+        assets:
+          - file: public/img/living-grandma.jpg
+            type: image
+            size: 720x1280
+            origin: ai-image
+            notes: Dedicated close-up used by the grandma screen.
+      - id: character/grandma-mali/elder/scenes
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/illustration/cutscene-01-p2
+          - ref: place/grandma-house/illustration/cutscene-01-p3
+          - ref: place/grandma-house/living/yesterday/wide
+          - ref: place/grandma-house/kitchen/now-grandma/wide
+  - id: character/grandma-mali/elder-bun
+    kind: variant
+    name:
+      th: "วัยสูงอายุ (ภาพ Case 02: มวยผม)"
+      en: Elder, Case 02 art (bun)
+    state:
+      hair: grey bun on top of the head
+    notes: Conflicts with canon; the shipped Case 02 kitchen and dinner art draws a bun. Regenerate with the canon variant unless the owner decides otherwise.
+    generation:
+      prompt: Grey hair gathered in a small bun on top of the head, beige or lavender blouse, warm smile, cooking in a rustic kitchen.
+      promptSource: reconstructed
+    views:
+      - id: character/grandma-mali/elder-bun/scenes
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/kitchen/evening/cook-closeup
+          - ref: place/grandma-house/kitchen/evening/cook-closeup-2
+          - ref: place/grandma-house/kitchen/evening/disc-closeup
+          - ref: place/grandma-house/illustration/dinner
+          - ref: place/grandma-house/illustration/dinner-comic
+  - id: character/grandma-mali/young
+    kind: variant
+    name:
+      th: วัยสาว
+      en: Young
+    generation:
+      prompt: Full-body character reference, a young Thai girl with shoulder-length black hair and a straight fringe, mustard-yellow short-sleeve top, purple geometric-pattern skirt, white sneakers, standing straight on a plain cream background.
+      promptSource: reconstructed
+    views:
+      - id: character/grandma-mali/young/full-body
+        kind: view
+        camera: full-body
+        assets:
+          - file: public/img/case02/02-young-grandma-mali.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+      - id: character/grandma-mali/young/memory
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/deck/memory/memory-1
+          - ref: place/grandma-house/deck/memory/memory-2

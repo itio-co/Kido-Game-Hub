@@ -1,0 +1,36 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/calendar-grandma
+kind: prop
+name:
+  th: ปฏิทินของย่า
+  en: Grandma's calendar
+visual:
+  summary: Wall calendar with a red circled date, hanging next to the shelf; controls the day (rewind).
+generation:
+  style: style/lowpoly-storybook
+  prompt: A paper wall calendar with a red circled date, hanging on a hook, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/calendar-grandma/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/calendar-grandma/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/living-wide.jpg
+            crop:
+              x: 72
+              y: 21
+              w: 17
+              h: 12
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/living/now

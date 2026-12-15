@@ -1,0 +1,38 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/family-album
+kind: prop
+name:
+  th: อัลบั้มครอบครัว (ปกดอกไม้)
+  en: Family album (flower cover)
+visual:
+  summary: Family photo album with a pastel floral-patterned cover.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A closed family photo album with a pastel faceted floral cover, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/family-album/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/family-album/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/living-wide-afternoon.jpg
+            crop:
+              x: 46
+              y: 63
+              w: 24
+              h: 11
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/living/afternoon
+properties:
+  closeup: public/img/album-found.jpg

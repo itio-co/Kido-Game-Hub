@@ -1,0 +1,46 @@
+# 3D source pack: assets-src/telescope (Tripo image-to-3D). Appears in Uncle Mek's room and on the deck; the reference crop is assets-src/telescope/ref/telescope-ref.png.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/telescope
+kind: prop
+name:
+  th: กล้องโทรทรรศน์
+  en: Telescope
+visual:
+  summary: Brass-and-cream refractor telescope on a wooden tripod.
+  must:
+    - wooden tripod
+    - brass tube bands
+generation:
+  style: style/lowpoly-storybook
+  prompt: A small refractor telescope with a cream tube and brass bands on a wooden three-legged tripod, faceted low-poly render.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/telescope/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/telescope/default/reference
+        kind: view
+        camera: detail
+        assets:
+          - file: assets-src/telescope/ref/telescope-ref.png
+            type: reference
+            origin: crop
+      - id: prop/telescope/default/3d
+        kind: view
+        camera: model
+        assets:
+          - file: public/models/case02-telescope.glb
+            type: model
+            origin: tripo
+            reference: assets-src/telescope/ref/telescope-ref.png
+            source: assets-src/telescope
+      - id: prop/telescope/default/in-bedroom
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/mek-bedroom/night/wide

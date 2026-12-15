@@ -1,0 +1,49 @@
+# 3D source pack: assets-src/porch-lantern (Tripo image-to-3D). 13 reference iterations (v1..v13) exist only in the box refs folder, not in the repo.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/porch-lantern
+kind: prop
+name:
+  th: โคมไฟระเบียง
+  en: Porch lantern
+visual:
+  summary: Wooden-framed hanging lantern with glass panes and a warm glowing flame, mounted on a bracket on the deck wall.
+  must:
+    - warm glow
+    - wooden frame with glass panes
+generation:
+  style: style/lowpoly-storybook
+  prompt: A traditional Thai wooden-framed lantern with four glass panes, a pointed roof cap and a hanging chain, a warm candle glow inside, faceted low-poly render.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/porch-lantern/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/porch-lantern/default/reference
+        kind: view
+        camera: scene
+        assets:
+          - file: public/img/case02/06-lantern.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+            notes: Lantern on the dark deck; the approved reference and the Tripo input.
+        setting: place/grandma-house/deck/night
+      - id: prop/porch-lantern/default/3d
+        kind: view
+        camera: model
+        assets:
+          - file: public/models/case02-porch-lantern.glb
+            type: model
+            origin: tripo
+            reference: public/img/case02/06-lantern.webp
+            source: assets-src/porch-lantern
+      - id: prop/porch-lantern/default/lit-with-mek
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/deck/night/lantern-lit

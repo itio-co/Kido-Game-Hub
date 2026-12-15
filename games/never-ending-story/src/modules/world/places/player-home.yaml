@@ -1,0 +1,62 @@
+# The player's own home (the hub). Only the child's room exists as a picture.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: place/player-home
+kind: house
+name:
+  th: บ้านของหนู
+  en: The player's home
+visual:
+  summary: "The child's own home: warm beige walls and wooden floor."
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+rooms:
+  - id: place/player-home/player-room
+    kind: room
+    name:
+      th: ห้องของฉัน
+      en: My room
+    floor: 1
+    visual:
+      summary: "Small child's bedroom: single wooden bed with a pastel patchwork quilt, wooden nightstand, window with blue curtains and a plant, wall calendar, wall shelf, a diamond-pattern rug with a low play table and a floor cushion."
+      must:
+        - wooden bed with patchwork quilt
+        - nightstand
+        - window with blue curtains
+    generation:
+      prompt: "The child's bedroom, portrait 9:16 wide shot: beige walls, a single wooden bed with a pastel patchwork quilt, a wooden nightstand with one drawer, a window with blue curtains and a potted plant, a wall calendar and a small wooden wall shelf, a door at the right, a pastel diamond-pattern rug with a low wooden play table (cards, small cubes) and a floor cushion, warm wooden floor."
+      promptSource: reconstructed
+    variants:
+      - id: place/player-home/player-room/day
+        kind: variant
+        name:
+          th: กลางวัน (ฮับ)
+          en: Day (hub)
+        state:
+          time: day
+        views:
+          - id: place/player-home/player-room/day/wide
+            kind: view
+            camera: wide
+            depicts:
+              - prop/nightstand
+              - prop/calendar-kid
+            assets:
+              - file: public/img/player-room-wide.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+illustrations:
+  - id: place/player-home/illustration/photo-placement
+    kind: illustration
+    name:
+      th: ภาพสอนวางรูป
+      en: Photo placement tutorial
+    setting: place/player-home/player-room
+    notes: Composite of three panels showing a wall shelf and a photo frame.
+    assets:
+      - file: public/img/photo-placement.jpg
+        type: image
+        size: 720x1280
+        origin: composite
