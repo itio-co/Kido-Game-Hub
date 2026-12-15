@@ -1,0 +1,208 @@
+import { CASE_SCHEMA, HOTSPOT_KINDS, LONG_LINE_CHARS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const ID = /^[a-z0-9][a-z0-9._-]*$/i;
+
+/**
+ * Validate a parsed case document. Never throws: returns every problem found.
+ * errors = the document cannot be trusted; warnings = design smells (long lines, orphan nodes).
+ */
+export function validateCase(doc: unknown): Issue[] {
+  const out: Issue[] = [];
+  const err = (path: string, message: string) => out.push({ level: 'error', path, message });
+  const warn = (path: string, message: string) => out.push({ level: 'warning', path, message });
+
+  if (!isObj(doc)) { err('', 'document must be a mapping'); return out; }
+  if (doc.schema !== CASE_SCHEMA) err('schema', `expected "${CASE_SCHEMA}"`);
+  if (!isObj(doc.case) || !isStr(doc.case.id)) err('case.id', 'missing case id');
+  else checkText(doc.case.title, 'case.title');
+
+  const list = (key: string, required = false): Obj[] => {
+    const v = doc[key];
+    if (v == null) { if (required) err(key, 'missing'); return []; }
+    if (!Array.isArray(v)) { err(key, 'must be a list'); return []; }
+    return v.filter((x, i) => { if (!isObj(x)) { err(`${key}[${i}]`, 'must be a mapping'); return false; } return true; }) as Obj[];
+  };
+  function checkText(v: unknown, path: string, needEn = false): void {
+    if (!isObj(v) || !isStr(v.th)) { err(path, 'text must be { th, en } with a non-empty th'); return; }
+    if (v.en !== undefined && typeof v.en !== 'string') err(path + '.en', 'en must be a string');
+    if (needEn && !isStr(v.en)) warn(path, 'no English text');
+  }
+  const ids = (items: Obj[], key: string, idKey = 'id'): Set<string> => {
+    const seen = new Set<string>();
+    items.forEach((it, i) => {
+      const id = it[idKey] ?? it.slug ?? it.id;
+      if (!isStr(id)) { err(`${key}[${i}]`, 'missing id'); return; }
+      if (!ID.test(id) && idKey === 'id') warn(`${key}.${id}`, 'id is not a plain slug');
+      if (seen.has(id)) err(`${key}.${id}`, 'duplicate id');
+      seen.add(id);
+    });
+    return seen;
+  };
+
+  const characters = list('characters');
+  const questions = list('questions');
+  const flags = list('flags');
+  const clues = list('clues');
+  const minigames = list('minigames');
+  const rooms = list('rooms', true);
+  const steps = list('steps', true);
+  const edges = list('edges', true);
+
+  const charIds = ids(characters, 'characters');
+  ids(questions, 'questions');
+  const flagIds = ids(flags, 'flags');
+  const clueIds = ids(clues, 'clues');
+  const mgIds = ids(minigames, 'minigames');
+  const roomIds = ids(rooms, 'rooms');
+  const stepIds = ids(steps, 'steps');
+
+  // rooms and hotspots
+  rooms.forEach((r) => {
+    const rp = `rooms.${String(r.id)}`;
+    checkText(r.title, rp + '.title');
+    if (r.image !== null && !isStr(r.image)) err(rp + '.image', 'image must be a file name or null');
+    if (r.hotspots == null) return;
+    if (!Array.isArray(r.hotspots)) { err(rp + '.hotspots', 'must be a list'); return; }
+    const hs = new Set<string>();
+    (r.hotspots as unknown[]).forEach((h, i) => {
+      if (!isObj(h)) { err(`${rp}.hotspots[${i}]`, 'must be a mapping'); return; }
+      const hp = `${rp}.hotspots.${String(h.id ?? i)}`;
+      if (!isStr(h.id)) err(hp, 'missing id');
+      else if (hs.has(h.id)) err(hp, 'duplicate hotspot id in this room');
+      else hs.add(h.id);
+      if (!(HOTSPOT_KINDS as readonly unknown[]).includes(h.kind)) err(hp + '.kind', `kind must be one of ${HOTSPOT_KINDS.join(', ')}`);
+      for (const ax of ['x', 'y'] as const) {
+        const v = h[ax];
+        if (typeof v !== 'number' || v < 0 || v > 100) err(`${hp}.${ax}`, 'must be a percent between 0 and 100');
+      }
+      if (h.kind === 'door' && (!isStr(h.to) || !roomIds.has(h.to))) err(hp + '.to', `door leads to unknown room "${String(h.to)}"`);
+    });
+  });
+
+  // reference helpers
+  const ref = (v: unknown, set: Set<string>, path: string, what: string) => { if (!isStr(v) || !set.has(v)) err(path, `unknown ${what} "${String(v)}"`); };
+  /** "clue:E30" / "item:x" / "library:x" style tokens in gives/requires/produces. */
+  const token = (v: unknown, path: string) => {
+    if (!isStr(v)) { err(path, 'must be a string'); return; }
+    const m = /^clue:(\S+)/.exec(v);
+    if (m && !clueIds.has(m[1]!)) err(path, `unknown clue "${m[1]}"`);
+  };
+  const lines = (ls: unknown, path: string) => {
+    if (ls == null) return;
+    if (!Array.isArray(ls)) { err(path, 'lines must be a list'); return; }
+    ls.forEach((l, i) => {
+      const lp = `${path}[${i}]`;
+      if (!isObj(l)) { err(lp, 'line must be a mapping'); return; }
+      const line = l as unknown as Line;
+      if (characters.length && (!isStr(line.who) || !charIds.has(line.who))) err(lp + '.who', `unknown speaker "${String(line.who)}"`);
+      checkText(line.text, lp + '.text');
+      if (isObj(line.text) && isStr(line.text.th) && line.text.th.length > LONG_LINE_CHARS) warn(lp, `line is long (${line.text.th.length} chars > ${LONG_LINE_CHARS})`);
+    });
+  };
+
+  steps.forEach((s) => {
+    const sp = `steps.${String(s.id)}`;
+    checkText(s.title, sp + '.title');
+    if (!(STEP_KINDS as readonly unknown[]).includes(s.kind)) err(sp + '.kind', `kind must be one of ${STEP_KINDS.join(', ')}`);
+    if (s.room !== null && s.room !== undefined && (!isStr(s.room) || !roomIds.has(s.room))) err(sp + '.room', `unknown room "${String(s.room)}"`);
+    lines(s.lines, sp + '.lines');
+    if (s.pages !== undefined) {
+      if (!Array.isArray(s.pages)) err(sp + '.pages', 'must be a list');
+      else (s.pages as unknown as Page[]).forEach((p, i) => {
+        const pp = `${sp}.pages[${i}]`;
+        if (!isObj(p)) { err(pp, 'page must be a mapping'); return; }
+        if (!isStr(p.id)) err(pp, 'missing page id');
+        lines(p.lines, pp + '.lines');
+        if (p.room !== undefined && (!isStr(p.room) || !roomIds.has(p.room))) err(pp + '.room', `unknown room "${p.room}"`);
+        if (p.toRoom !== undefined && (!isStr(p.toRoom) || !roomIds.has(p.toRoom))) err(pp + '.toRoom', `unknown room "${p.toRoom}"`);
+      });
+    }
+    if (s.kind === 'minigame') {
+      if (!isStr(s.minigame) || !mgIds.has(s.minigame)) err(sp + '.minigame', `unknown minigame "${String(s.minigame)}"`);
+      if (s.onFailBack !== undefined) ref(s.onFailBack, stepIds, sp + '.onFailBack', 'step');
+    } else if (s.minigame !== undefined) warn(sp, 'minigame set on a step that is not kind minigame');
+    for (const k of ['gives', 'requires'] as const) {
+      const v = s[k];
+      if (v === undefined) continue;
+      if (!Array.isArray(v)) err(`${sp}.${k}`, 'must be a list');
+      else v.forEach((t, i) => token(t, `${sp}.${k}[${i}]`));
+    }
+  });
+
+  minigames.forEach((m) => {
+    const mp = `minigames.${String(m.id)}`;
+    if (!isStr(m.module)) err(mp + '.module', 'missing module id');
+    if (m.playedAtStep !== undefined) ref(m.playedAtStep, stepIds, mp + '.playedAtStep', 'step');
+    if (Array.isArray(m.produces)) m.produces.forEach((t, i) => token(t, `${mp}.produces[${i}]`));
+  });
+  clues.forEach((c) => { if (c.foundAt !== undefined) ref(c.foundAt, stepIds, `clues.${String(c.id)}.foundAt`, 'step'); });
+  flags.forEach((f) => {
+    if (typeof f.set === 'string') {
+      const step = f.set.split('/')[0]!;
+      if (!stepIds.has(step)) err(`flags.${String(f.id)}.set`, `unknown step "${step}"`);
+    }
+  });
+  questions.forEach((q) => {
+    const qp = `questions.${String(q.id)}`;
+    checkText(q.prompt, qp + '.prompt');
+    if (q.revealedBy !== undefined) ref(q.revealedBy, stepIds, qp + '.revealedBy', 'step');
+    if (q.reveals !== undefined) ref(q.reveals, stepIds, qp + '.reveals', 'step');
+    if (Array.isArray(q.solvedBy)) q.solvedBy.forEach((s, i) => ref(s, stepIds, `${qp}.solvedBy[${i}]`, 'step'));
+  });
+
+  // edges
+  const outAdj = new Map<string, string[]>();
+  const inDeg = new Map<string, number>();
+  edges.forEach((e, i) => {
+    const ep = `edges[${i}]`;
+    if (!isStr(e.from) || !stepIds.has(e.from)) err(ep + '.from', `unknown step "${String(e.from)}"`);
+    if (!isStr(e.to) || !stepIds.has(e.to)) err(ep + '.to', `unknown step "${String(e.to)}"`);
+    if (!isStr(e.when)) warn(ep + '.when', 'edge has no condition');
+    if (isStr(e.from) && isStr(e.to)) {
+      outAdj.set(e.from, [...(outAdj.get(e.from) ?? []), e.to]);
+      if (e.from !== e.to) inDeg.set(e.to, (inDeg.get(e.to) ?? 0) + 1);
+    }
+  });
+
+  // reachability from the first step
+  if (steps.length) {
+    const start = String(steps[0]!.id);
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length) for (const n of outAdj.get(queue.shift()!) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n); }
+    for (const s of steps) if (!seen.has(String(s.id))) warn(`steps.${String(s.id)}`, 'not reachable from the first step');
+    const ends = steps.filter((s) => s.kind === 'end');
+    if (!ends.length) warn('steps', 'no step of kind "end"');
+    for (const s of steps) if (s.kind !== 'end' && !(outAdj.get(String(s.id)) ?? []).length) warn(`steps.${String(s.id)}`, 'dead end: no outgoing edge');
+  }
+
+  // deduction and twist
+  if (isObj(doc.deduction)) {
+    const d = doc.deduction;
+    if (Array.isArray(d.unlockWhen)) d.unlockWhen.forEach((f, i) => { if (!isStr(f) || !flagIds.has(f)) err(`deduction.unlockWhen[${i}]`, `unknown flag "${String(f)}"`); });
+    if (Array.isArray(d.digits)) d.digits.forEach((g, i) => { if (isObj(g)) token(g.from, `deduction.digits[${i}].from`); });
+    if (isObj(d.onSolve) && d.onSolve.goto !== undefined) ref(d.onSolve.goto, stepIds, 'deduction.onSolve.goto', 'step');
+  }
+  if (isObj(doc.twist)) {
+    for (const k of ['setup', 'reveal'] as const) if (doc.twist[k] !== undefined) ref(doc.twist[k], stepIds, 'twist.' + k, 'step');
+  }
+  return out;
+}
+
+export const hasErrors = (issues: Issue[]): boolean => issues.some((i) => i.level === 'error');
+export type { CaseDoc };
+
+/** Validate a nes-minigame/0.1 document (inputs/outputs stub). Never throws. */
+export function validateMinigame(doc: unknown): Issue[] {
+  const out: Issue[] = [];
+  const err = (path: string, message: string) => out.push({ level: 'error', path, message });
+  if (!isObj(doc)) { err('', 'document must be a mapping'); return out; }
+  if (doc.schema !== 'nes-minigame/0.1') err('schema', 'expected "nes-minigame/0.1"');
+  for (const k of ['id', 'module']) if (!isStr(doc[k])) err(k, 'missing');
+  if (!isObj(doc.inputs)) err('inputs', 'missing inputs mapping');
+  if (!isObj(doc.outputs)) err('outputs', 'missing outputs mapping');
+  return out;
+}

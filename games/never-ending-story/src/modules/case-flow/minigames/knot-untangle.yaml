@@ -1,0 +1,17 @@
+# nes-minigame/0.1 — input/output stub for knot-untangle as Case 02 uses it (from the shipped stage props; not the full minigame GDP).
+schema: nes-minigame/0.1
+id: knot-untangle
+gdp: GAME-0009
+module: knot-untangle@0.1.4
+lab: true
+inputs:
+  theme: string            # themes.json entry, e.g. lab or case02-<zodiac>
+  fixedDifficulty: easy | normal | hard   # set by the event card; hides the game's own picker
+outputs:
+  result:
+    won: boolean
+events:
+  onResult: called with the result when the run ends
+  onExit: player leaves the stage
+case02:
+  playedAtStep: knot

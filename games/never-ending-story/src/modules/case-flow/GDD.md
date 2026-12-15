@@ -1,0 +1,30 @@
+# GDD: case-flow · ข้อมูลออกแบบคดีแบบมีโครงสร้าง (`case-flow`)
+
+> kido story `nes-flow-editor` · ขั้นที่ 1 ของแผน Scene / Game Flow Editor · ยังไม่ต่อเข้ากับตัวเกม
+
+| ฟิลด์ | ค่า |
+|---|---|
+| kind | feature |
+| เวอร์ชัน | 0.1.0 |
+| อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |
+
+## 1. จุดประสงค์
+อ่าน ตรวจ และสร้างเอกสารจากไฟล์ออกแบบคดี `nes-case/0.1` (YAML) เพื่อให้ editor แก้คดีเป็นข้อมูล ไม่ต้องแก้โค้ด
+
+## 2–7. ผู้เล่น / loop / กฎ / input / คะแนน / progression
+ไม่ใช่โมดูลที่ผู้เล่นเห็น ไม่มีผลต่อการเล่น
+
+## 8. Content / config surface
+- `yaml.ts`: ตัวอ่าน YAML ชุดย่อย (ไม่เพิ่ม dependency) สิ่งที่ไม่รองรับจะ error ไม่เดา
+- `validate.ts`: `validateCase(doc)` คืนรายการปัญหา (error / warning) ไม่ throw
+- `docs.ts`: `generateCaseMarkdown(doc)` และ `spliceGenerated(md, generated)` เขียนเฉพาะระหว่าง `<!-- generated:case.yaml -->` กับ `<!-- /generated:case.yaml -->`
+- ข้อมูลคดี 02: `src/modules/event-02/case02.yaml`
+
+## 9–10. UX / Data
+ไม่มี UI และไม่มีข้อมูลฝั่งเซิร์ฟเวอร์ [backlog] editor, compile เป็น runtime pack, case-runner
+
+## Changelog
+
+| เวอร์ชัน | การเปลี่ยนแปลง |
+|---|---|
+| 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml |
