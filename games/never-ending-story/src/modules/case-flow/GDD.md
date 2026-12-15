@@ -15,7 +15,7 @@
 ไม่ใช่โมดูลที่ผู้เล่นเห็น ไม่มีผลต่อการเล่น
 
 ## 8. Content / config surface
-- `yaml.ts`: ตัวอ่าน YAML ชุดย่อย (ไม่เพิ่ม dependency) สิ่งที่ไม่รองรับจะ error ไม่เดา
+- `yaml.ts`: ตัวโหลด YAML บาง ๆ บนไลบรารีมาตรฐาน `yaml` (eemeli/yaml) syntax ผิดจะได้ `YamlError` พร้อมเลขบรรทัด และคีย์ซ้ำถือเป็น error
 - `validate.ts`: `validateCase(doc)` คืนรายการปัญหา (error / warning) ไม่ throw
 - `docs.ts`: `generateCaseMarkdown(doc)` และ `spliceGenerated(md, generated)` เขียนเฉพาะระหว่าง `<!-- generated:case.yaml -->` กับ `<!-- /generated:case.yaml -->`
 - ข้อมูลคดี 02: `src/modules/event-02/case02.yaml`

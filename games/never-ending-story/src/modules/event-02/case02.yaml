@@ -2,6 +2,26 @@
 # Built from the shipped code (event-02@0.2.1, event-core@1.10.1) + locales/{th,en}.json. Text strings are copied verbatim.
 # Top-level sections: case, characters, questions, round (randomisation), zodiac, flags, clues, items, minigames (inputs/outputs), rooms (hotspots), steps (scene nodes), edges (conditions), deduction, twist.
 # Coordinates: hotspot x/y are percent of the 720x1280 room image. Step nodes with kind=minigame reference minigames[].id.
+"@context":
+  "@vocab": "https://games.itio.space/never/vocab#"
+  "@base": "https://games.itio.space/never/id/"
+  id: "@id"
+  kind: "@type"
+  room: { "@type": "@id" }
+  toRoom: { "@type": "@id" }
+  to: { "@type": "@id" }
+  from: { "@type": "@id" }
+  who: { "@type": "@id" }
+  revealedBy: { "@type": "@id" }
+  reveals: { "@type": "@id" }
+  solvedBy: { "@type": "@id" }
+  foundAt: { "@type": "@id" }
+  playedAtStep: { "@type": "@id" }
+  onFailBack: { "@type": "@id" }
+  minigame: { "@type": "@id" }
+  goto: { "@type": "@id" }
+  set: { "@type": "@id" }
+  sets: { "@type": "@id" }
 schema: nes-case/0.1
 case:
   id: case-02

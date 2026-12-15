@@ -16,7 +16,14 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const d = parseYaml('# c\na: 1\nb: text\nc: "q: x"\nd: \'it\'\'s\'\nf:\n  - 1\n  - two\ng:\n  - id: x\n    n: 2.5\n    sub:\n      k: null\n  - id: y\nh: []\ni: {}\nj: true\nk: ~\n') as Record<string, unknown>;
   ok(d.a === 1 && d.b === 'text' && d.c === 'q: x' && d.d === "it's", 'scalars, quoted values, escaped single quote');
 }
-try { parseYaml('e: [x]\n'); ok(false, 'non-empty flow list must be rejected'); } catch (e) { ok(e instanceof YamlError, 'non-empty flow list rejected'); }
+// standard YAML: flow collections, block scalars and anchors are ordinary YAML and must parse
+{
+  const f = parseYaml('e: [x, 2]\nm: {a: 1}\nb: |\n  line1\n  line2\nanchor: &x 1\nalias: *x\n') as Record<string, any>;
+  ok(JSON.stringify(f.e) === '["x",2]' && f.m.a === 1, 'flow list and flow mapping parse');
+  ok(f.b === 'line1\nline2\n', 'block scalar parses');
+  ok(f.alias === 1, 'anchor and alias resolve');
+  ok(parseYaml('') === null, 'empty document is null');
+}
 {
   const d = parseYaml('f:\n  - 1\n  - two\ng:\n  - id: x\n    n: 2.5\n    sub:\n      k: null\n  - id: y\nh: []\ni: {}\nj: true\nk: ~\nl: a # trailing comment\n') as Record<string, any>;
   ok(JSON.stringify(d.f) === '[1,"two"]', 'sequence of scalars');
@@ -26,7 +33,7 @@ try { parseYaml('e: [x]\n'); ok(false, 'non-empty flow list must be rejected'); 
   const q = parseYaml('a: "say \\"hi\\" # not a comment"\n') as Record<string, unknown>;
   ok(q.a === 'say "hi" # not a comment', 'hash inside quotes is kept');
 }
-for (const [src, why] of [['a: |\n  x\n', 'block scalar'], ['a: &x 1\n', 'anchor'], ['a:\n\tb: 1\n', 'tab indent'], ['a: 1\na: 2\n', 'duplicate key'], ['a: "open\n', 'unterminated quote']] as const) {
+for (const [src, why] of [['a: 1\na: 2\n', 'duplicate key'], ['a: "open\n', 'unterminated quote'], ['a: [1, 2\n', 'unclosed flow list']] as const) {
   try { parseYaml(src); ok(false, why + ' must be rejected'); } catch (e) { ok(e instanceof YamlError, why + ' rejected'); }
 }
 
@@ -71,6 +78,14 @@ for (const n of named) if (!n.startsWith('dynamic:') && !n.startsWith('house-map
   ok(validateCase(orph).some((i) => i.level === 'warning' && i.path === 'steps.lonely'), 'unreachable step is a warning');
   ok(validateCase(null).some((i) => i.level === 'error'), 'non-mapping document is an error');
   ok(validateCase({ schema: 'other' }).some((i) => i.path === 'schema'), 'wrong schema is an error');
+  // YAML-LD context
+  ok((doc as any)['@context'] && (doc as any)['@context'].id === '@id' && (doc as any)['@context'].kind === '@type', 'case02.yaml has a top-level @context declaring id as @id and kind as @type');
+  const noctx = clone(doc) as any; delete noctx['@context'];
+  ok(validateCase(noctx).some((i) => i.level === 'error' && i.path === '"@context"'), 'missing @context is an error');
+  const badctx = clone(doc) as any; badctx['@context'] = 'x';
+  ok(validateCase(badctx).some((i) => i.level === 'error' && i.path === '"@context"'), 'non-mapping @context is an error');
+  const stripped = clone(doc) as any; delete stripped['@context'];
+  ok(validateCase(stripped).filter((i) => i.path !== '"@context"').length === issues.length, '@context does not change any other validation result');
 }
 
 // --- markdown generator

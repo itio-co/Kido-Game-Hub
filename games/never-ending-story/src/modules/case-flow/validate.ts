@@ -6,6 +6,18 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const ID = /^[a-z0-9][a-z0-9._-]*$/i;
 
 /**
+ * YAML-LD: the document carries one top-level "@context" (quoted, because "@" starts a reserved YAML indicator).
+ * Only its presence and shape are checked; the context itself is metadata for linked data and is ignored by validation and later compilation.
+ */
+function checkContext(doc: Obj, err: (path: string, message: string) => void): void {
+  const ctx = doc['@context'];
+  if (ctx == null) { err('"@context"', 'missing top-level "@context" (YAML-LD)'); return; }
+  if (!isObj(ctx)) { err('"@context"', '"@context" must be a mapping'); return; }
+  if (typeof ctx['@vocab'] !== 'string') err('"@context"."@vocab"', 'missing "@vocab"');
+  if (ctx.id !== '@id') err('"@context".id', '"id" must be declared as "@id"');
+}
+
+/**
  * Validate a parsed case document. Never throws: returns every problem found.
  * errors = the document cannot be trusted; warnings = design smells (long lines, orphan nodes).
  */
@@ -15,6 +27,7 @@ export function validateCase(doc: unknown): Issue[] {
   const warn = (path: string, message: string) => out.push({ level: 'warning', path, message });
 
   if (!isObj(doc)) { err('', 'document must be a mapping'); return out; }
+  checkContext(doc, err);
   if (doc.schema !== CASE_SCHEMA) err('schema', `expected "${CASE_SCHEMA}"`);
   if (!isObj(doc.case) || !isStr(doc.case.id)) err('case.id', 'missing case id');
   else checkText(doc.case.title, 'case.title');
@@ -200,6 +213,7 @@ export function validateMinigame(doc: unknown): Issue[] {
   const out: Issue[] = [];
   const err = (path: string, message: string) => out.push({ level: 'error', path, message });
   if (!isObj(doc)) { err('', 'document must be a mapping'); return out; }
+  checkContext(doc, err);
   if (doc.schema !== 'nes-minigame/0.1') err('schema', 'expected "nes-minigame/0.1"');
   for (const k of ['id', 'module']) if (!isStr(doc[k])) err(k, 'missing');
   if (!isObj(doc.inputs)) err('inputs', 'missing inputs mapping');

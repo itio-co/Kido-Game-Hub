@@ -54,4 +54,16 @@ Case YAML refers to it only through `minigames[].module` + inputs/outputs, so th
 
 Note: Case 01 and the other cases are not converted here (Case 01 is already JSON data in `case-flow.json`).
 
-Implementation: `src/modules/case-flow/` (reader `yaml.ts`, `validate.ts`, `docs.ts`). The reader supports a YAML subset (block mappings/sequences, quoted and plain scalars, `[]`, `{}`); unsupported YAML is an error. CLI: `node --experimental-strip-types scripts/case-flow.mjs validate|docs <case.yaml>`.
+Implementation: `src/modules/case-flow/` (reader `yaml.ts`, `validate.ts`, `docs.ts`). `yaml.ts` is a thin loader on the standard `yaml` package (full YAML 1.2; duplicate keys are an error). It is kept as one small function so a script-wrapped variant could be added later as a separate unwrap step. CLI: `node --experimental-strip-types scripts/case-flow.mjs validate|docs <case.yaml>`.
+
+## YAML-LD (linked data)
+
+Case files are valid YAML-LD: JSON-LD written in YAML (W3C JSON-LD 1.1; the YAML-LD draft of the W3C JSON-LD CG). The goal is cross-case linking, for example one shared character (grandma) that several cases point at, and links from a case to its minigames and clues.
+
+- One top-level `"@context"` per file, right before `schema:`. The `schema` version (`nes-case/0.1`) stays as it is. No `@`-keys are written in the body.
+- Keys that start with `@` must be quoted in YAML (`"@context"`, `"@vocab"`, `"@base"`, `"@id"`, `"@type"`), because a plain `@` starts a reserved YAML indicator.
+- The context maps the existing keys: `"@vocab"` = `https://games.itio.space/never/vocab#` (every plain key becomes a vocabulary term), `"@base"` = `https://games.itio.space/never/id/` (bare ids become absolute ids, so the same id in two cases is the same node), `id: "@id"` (the node's identity), `kind: "@type"` (the node's type), and reference fields as `{ "@type": "@id" }` so their values become links: `room`, `toRoom`, `to`, `from`, `who`, `revealedBy`, `reveals`, `solvedBy`, `foundAt`, `playedAtStep`, `onFailBack`, `minigame`, `goto`, `set`, `sets`.
+- `type` is **not** mapped to `@type`: in this data it means a widget or value type (`input.type: dial`, `outputs.won.type: boolean`).
+- Known limits: reference lists such as `gives`, `requires` and `produces` hold prefixed tokens (`clue:E30`, `item:case02-star-disc`) and are left as plain strings; `from` in `deduction.digits` is such a token too. `set`/`sets` name flags or a step, and a flag `set` may be `step/page`. Ids are unique per case today; sharing ids across cases needs an id convention later.
+- The validator checks that `"@context"` exists, is a mapping, has `"@vocab"` and declares `id` as `"@id"`. It ignores the context otherwise, and later compilation ignores it too.
+- Minigame stubs (`nes-minigame/0.1`) carry the same `"@context"` without the reference mappings.
