@@ -362,7 +362,7 @@ rooms:
     hotspots: []
   - id: study
     place: place/grandma-house/study
-    view: place/grandma-house/study/library/frontal
+    view: place/grandma-house/study/shelf-wall/frontal
     hotspots:
       - id: door-mek
         kind: door
@@ -449,6 +449,7 @@ steps:
               en: Hard
       - id: comic-car
         image: s03-comic-car.webp
+        shot: shot/case-02/comic-car
         hud:
           th: การ์ตูนเปิด · เย็นวันศุกร์
           en: Opening comic · Friday evening
@@ -463,6 +464,7 @@ steps:
             en: At Grandma's
       - id: comic-arrive
         image: s04-comic-arrive.webp
+        shot: shot/case-02/comic-arrive
         hud:
           th: ถึงบ้านย่าตอนพลบค่ำ
           en: Arriving at Grandma's at dusk
@@ -482,6 +484,7 @@ steps:
     room: kitchen
     kind: dialogue
     image: s06-kitchen-grandma.webp
+    shot: shot/case-02/grandma-ask
     hud:
       th: ครัว · ตอนเย็น
       en: Kitchen · evening
@@ -501,6 +504,7 @@ steps:
     room: study
     kind: dialogue
     image: s08-study-evening.webp
+    shot: shot/case-02/study-shelf
     hud:
       th: ห้องทำงานชั้น 2 · มุมหนังสือ
       en: Upstairs study · book corner
@@ -607,6 +611,7 @@ steps:
     room: kitchen
     kind: dialogue
     image: s15-kitchen-disc.webp
+    shot: shot/case-02/grandma-recipe
     hud:
       th: ครัว · ย่าดูแผ่นหมุนดาว
       en: Kitchen · Grandma looks at the disc
@@ -634,6 +639,7 @@ steps:
     room: kitchen
     kind: dialogue
     image: s17-stirfry-win.webp
+    shot: shot/case-02/recipe-card
     hud:
       th: การ์ดสูตร · หลักที่ 1
       en: Recipe card · digit 1
@@ -667,6 +673,7 @@ steps:
     room: kitchen
     kind: comic
     image: s21a-dinner-comic.webp
+    shot: shot/case-02/dinner
     hud:
       th: คัตซีน · ครอบครัวกินข้าวผัดไข่ด้วยกัน
       en: Cutscene · family dinner of egg fried rice
@@ -710,6 +717,7 @@ steps:
     room: deck
     kind: dialogue
     image: porch-mek.webp
+    shot: shot/case-02/porch-mek
     hud:
       th: ชานบ้าน · โคมไม้ของปู่แกว่งกระแทกเสา
       en: Porch · Grandpa's lantern knocks the post
@@ -743,6 +751,7 @@ steps:
     room: deck
     kind: dialogue
     image: lantern-lit-mek.webp
+    shot: shot/case-02/lantern-lit
     hud:
       th: โคมหยุดแกว่ง เสียงหาย โคมติดไฟอีกครั้ง
       en: The lantern is still, the noise is gone, the lantern glows again
@@ -818,6 +827,7 @@ steps:
     pages:
       - id: memory-a
         image: s34-memory.webp
+        shot: shot/case-02/memory-1
         hud:
           th: ความทรงจำ · ปู่ตอนหนุ่มกับย่าบนชานนี้
           en: Memory · young Grandpa and Grandma on this porch
@@ -828,6 +838,7 @@ steps:
             en: Two people under the stars…
       - id: memory-b
         image: s37-memory-2.webp
+        shot: shot/case-02/memory-2
         hud:
           th: ความทรงจำ 2/2 · สองคนใต้ดาว
           en: Memory 2/2 · two people under the stars
@@ -845,6 +856,7 @@ steps:
     pages:
       - id: ask
         image: telescope-mek.webp
+        shot: shot/case-02/telescope
         hud:
           th: ชานบ้าน · ลุงเมฆ
           en: Porch · Uncle Mek

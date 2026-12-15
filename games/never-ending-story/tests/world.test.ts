@@ -1,6 +1,6 @@
 // world 0.1.0: the shared world library (characters, places, props, style) as YAML-LD, its validator and id helpers.
 import { parseYaml } from '../src/modules/case-flow/yaml.ts';
-import { loadWorld, indexWorld, validateWorld, hasErrors, worldStats, composeGeneration, viewFile, hasFile, iri, resolveContext } from '../src/modules/world/index.ts';
+import { loadWorld, indexWorld, validateWorld, hasErrors, worldStats, composeGeneration, viewFile, hasFile, iri, resolveContext, regenList, coverage } from '../src/modules/world/index.ts';
 import type { WorldFile } from '../src/modules/world/index.ts';
 import { CHARACTERS } from '../src/modules/character/registry.ts';
 
@@ -20,8 +20,9 @@ const st = worldStats(w);
 
 // --- the shipped library
 ok(!hasErrors(issues), 'world library has no errors: ' + JSON.stringify(issues.filter((i) => i.level === 'error').slice(0, 5)));
-ok(issues.every((i) => i.level === 'warning' && /no gen prompt/.test(i.message)), 'the only warnings are "no gen prompt"');
-ok(issues.length > 0 && issues.length <= st.byStatus.missing, 'there is one no-prompt warning per entity that has pictures without prompts');
+ok(issues.every((i) => i.level === 'warning' && /no gen prompt|floor-plan camera|no cameraId/.test(i.message)), 'the only warnings are "no gen prompt" and missing floor-plan cameras');
+ok(issues.filter((i) => /floor-plan camera/.test(i.message)).length === 3, 'three room views have no floor-plan camera yet (two exterior views, the player room)');
+ok(issues.filter((i) => /no gen prompt/.test(i.message)).length > 0 && issues.filter((i) => /no gen prompt/.test(i.message)).length <= st.byStatus.missing, 'there is one no-prompt warning per entity that has pictures without prompts');
 ok(files.length >= 30 && st.characters === 7 && st.houses === 2 && st.rooms === 8 && st.props === 22 && st.styles === 1, 'expected library size: ' + JSON.stringify({ n: files.length, ...st, missing: undefined }));
 ok(st.assets === st.byStatus.original + st.byStatus.reconstructed + st.byStatus.derived + st.byStatus.missing, 'every asset has exactly one prompt status');
 ok(st.byStatus.original === 5 && st.byStatus.missing === 9, 'prompt coverage is as recorded (5 original nightstand pictures, 9 story pages without prompt): ' + JSON.stringify(st.byStatus));
@@ -35,7 +36,7 @@ ok(files.every((f) => (f.doc as Record<string, unknown>)['@context'] === (f.path
 const ids = [...w.entries.keys()];
 ok(ids.filter((i) => i.startsWith('place/grandma-house/living/')).length > 8 && w.entries.get('place/grandma-house/living/empty')?.chain.at(-2)?.id === 'place/grandma-house/living', 'Case 02 empty living room is a variant of the same room as the Case 01 living room');
 ok(w.entries.get('place/grandma-house/living/now/wide')?.chain.map((n) => n.id).join('>') === 'place/grandma-house>place/grandma-house/living>place/grandma-house/living/now>place/grandma-house/living/now/wide', 'a view knows house > room > variant > view');
-ok(ids.every((i) => /^(character|place|prop|style)\//.test(i)) && new Set(ids).size === ids.length, 'ids are unique and type-prefixed');
+ok(ids.every((i) => /^(character|place|prop|style|shot)\//.test(i)) && new Set(ids).size === ids.length, 'ids are unique and type-prefixed');
 ok(viewFile(w, 'place/grandma-house/exterior/case02/comic') === 'public/img/case02/s03-comic-car.webp', 'a linked view resolves to the file at its home');
 
 // registry parity: every shipped portrait and every case picture is catalogued, characters keep their registry ids as aliases
@@ -91,6 +92,43 @@ mut((f) => { delete doc(f, 'props/star-disc.yaml').generation; delete doc(f, 'pr
   ok(!hasErrors(ctxOnly), 'validation without a file-system callback skips the existence check');
   ok(!hasErrors(validateWorld([], {})), 'an empty library is valid');
   ok(validateWorld([{ path: 'props/x.yaml', doc: null }]).some((i) => i.level === 'error'), 'a non-mapping file is an error');
+}
+
+// --- canon flags, references, floor-plan cameras, layers and shots
+{
+  const regen = regenList(w);
+  const files2 = regen.map((r) => r.file);
+  for (const f of ['public/img/case02/kitchen-grandma.webp', 'public/img/case02/s06-kitchen-evening.webp', 'public/img/case02/s15-kitchen-disc.webp', 'public/img/case02/s21a-dinner.webp', 'public/img/case02/s04-comic-arrive.webp']) ok(files2.includes(f), 'bun picture is listed for regeneration: ' + f);
+  for (const f of ['public/img/case02/porch-mek.webp', 'public/img/case02/s17-stirfry-win.webp', 'public/img/case02/telescope-mek.webp']) ok(files2.includes(f), 'Case 02 child picture is listed for regeneration: ' + f);
+  for (const f of ['public/img/case02/study-frontal.webp', 'public/img/case02/s08-study-evening.webp', 'public/img/case02/s09-study-night.webp', 'public/img/case02/s42-study-night.webp']) ok(files2.includes(f), 'library-look study picture is listed for regeneration: ' + f);
+  for (const f of ['public/img/case02/s03-comic-car.webp', 'public/img/case02/s04-comic-arrive.webp']) ok(files2.includes(f), 'wooden-house exterior is listed for regeneration: ' + f);
+  ok(w.entries.get('character/grandma-mali/elder-bun')?.node.canon === false && w.entries.get('character/player/case02')?.node.needsRegen === true, 'off-canon variants are flagged');
+  ok(/girl/.test(String(w.entries.get('character/player')?.node.visual?.summary)), 'the player is described as a girl');
+  ok(![...w.entries.values()].some((e) => e.kind === 'variant' && e.chain.some((c) => c.kind === 'room') && e.node.state && 'occupants' in e.node.state), 'room variants have no occupants');
+  ok([...w.entries.values()].filter((e) => e.kind === 'shot').length === 13, 'thirteen Case 02 shots');
+  const shot = w.entries.get('shot/case-02/grandma-ask')!.node as any;
+  ok(typeof shot.view === 'string' && shot.characters.length === 2 && shot.characters.every((c: any) => typeof c.x === 'number' && typeof c.z === 'number'), 'a shot names its plate view and character placements');
+  const rows = coverage(w);
+  ok(rows.some((r) => r.kind === 'room' && r.entity === 'place/grandma-house/study') && rows.filter((r) => r.kind === 'character').every((r) => r.cells.length === 32), 'coverage has room matrices and 32-cell character sprite matrices');
+  const st2 = rows.find((r) => r.entity === 'place/grandma-house/study')!;
+  ok(st2.cells.some((c) => c.angle === 'south-shelf-wall' && c.time === 'day' && c.status === 'missing'), 'the bookshelf-wall angle has no canonical day picture yet');
+  ok(st2.cells.some((c) => c.angle === 'east-wide' && c.time === 'day' && c.status === 'canonical'), 'the Case 01 study wide view is canonical');
+  const fp = w.entries.get('place/grandma-house/study/day/wide')!.node.floorPlan as any;
+  ok(fp && fp.facing === 90 && fp.floor === 2, 'the Case 01 study view looks east on floor 2');
+  ok((w.entries.get('place/grandma-house/study/shelf-wall/frontal')!.node.floorPlan as any).facing === 180, 'the bookshelf-wall view looks south');
+  const mutX = (fn: (f: WorldFile[]) => void, expect: RegExp, level = 'error', what = '') => { const f = clone(files); fn(f); const got = validateWorld(f, { assetExists: exists }); ok(got.some((i) => i.level === level && expect.test(i.message)), (what || String(expect)) + ' is a ' + level + ': ' + JSON.stringify(got.filter((i) => i.level === level).slice(0, 3))); };
+  const docX = (f: WorldFile[], p: string) => f.find((x) => x.path === p)!.doc as any;
+  const room = (f: WorldFile[], id: string) => docX(f, 'places/grandma-house.yaml').rooms.find((r: any) => r.id === id);
+  mutX((f) => { room(f, 'place/grandma-house/living').variants[0].views[0].floorPlan.facing = 400; }, /degrees 0\.\.360/, 'error', 'a facing outside 0..360');
+  mutX((f) => { room(f, 'place/grandma-house/living').variants[0].views[0].floorPlan.x = 140; }, /percent of the plan/, 'error', 'a camera x outside the plan');
+  mutX((f) => { room(f, 'place/grandma-house/living').variants[0].views[0].floorPlan.floor = 2; }, /differs from the room floor/, 'error', 'a camera on the wrong floor');
+  mutX((f) => { delete room(f, 'place/grandma-house/living').variants[0].views[0].floorPlan; }, /floor-plan camera/, 'warning', 'a room view without a floor-plan camera');
+  mutX((f) => { room(f, 'place/grandma-house/living').variants[0].views[0].cameraId = 'nope'; }, /not declared in cameras/, 'error', 'an undeclared camera id');
+  mutX((f) => { room(f, 'place/grandma-house/living').variants[0].state = { time: 'day', occupants: ['character/mom'] }; }, /occupants/, 'error', 'occupants on a room variant');
+  mutX((f) => { docX(f, 'characters/player.yaml').references[0].ref = 'character/nobody/x'; }, /unknown reference/, 'error', 'a reference to an unknown picture');
+  mutX((f) => { docX(f, 'shots/case-02.yaml').shots[0].view = 'place/grandma-house/nowhere'; }, /plate view/, 'error', 'a shot with an unknown plate');
+  mutX((f) => { docX(f, 'shots/case-02.yaml').shots[0].characters[0].character = 'character/nobody'; }, /unknown character/, 'error', 'a shot with an unknown character');
+  mutX((f) => { docX(f, 'shots/case-02.yaml').shots[0].characters[0].x = 120; }, /percent/, 'error', 'a placement outside the plate');
 }
 
 if (failed) { console.error('world: ' + failed + ' failure(s)'); process.exitCode = 1; } else console.log('world: all checks passed');

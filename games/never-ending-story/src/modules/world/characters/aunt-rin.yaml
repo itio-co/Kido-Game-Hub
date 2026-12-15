@@ -40,8 +40,35 @@ variants:
             type: image
             size: 720x1280
             origin: ai-image
+            composite: legacy
+            needsSplit: true
+            canonical: true
       - id: character/aunt-rin/case01/scene
         kind: view
         camera: scene
         assets:
           - ref: place/grandma-house/living/afternoon/wide
+references:
+  - ref: character/aunt-rin/case01/portrait
+    canonical: true
+    angle: front
+    time: day
+  - ref: character/aunt-rin/case01/scene
+    canonical: true
+    angle: scene
+    time: afternoon
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

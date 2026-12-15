@@ -1,7 +1,7 @@
 import type { WorldFile } from './schema.ts';
 
 /** The folders of the library, in load order. context.yaml sits next to them. */
-export const WORLD_DIRS = ['styles', 'characters', 'places', 'props'] as const;
+export const WORLD_DIRS = ['styles', 'characters', 'places', 'props', 'shots'] as const;
 
 /**
  * Read every *.yaml of the library through injected I/O (keeps the module free of node imports).

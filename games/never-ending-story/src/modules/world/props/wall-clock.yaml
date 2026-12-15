@@ -66,3 +66,6 @@ variants:
             origin: blender
             source: assets-src/clock
             notes: Master, 2068 triangles.
+angles:
+  - detail
+  - model

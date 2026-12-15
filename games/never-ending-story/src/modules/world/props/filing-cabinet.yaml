@@ -34,7 +34,7 @@ variants:
             size: 720x1280
             origin: ai-image
             notes: Approved reference shown in the study; also the Tripo input.
-        setting: place/grandma-house/study/library
+        setting: place/grandma-house/study/shelf-wall
       - id: prop/filing-cabinet/closed/drawer-7
         kind: view
         camera: closeup
@@ -56,3 +56,13 @@ variants:
             reference: public/img/case02/03-cabinet-12-drawers.webp
             source: assets-src/filing-cabinet
             notes: "Not normalised or low-polied yet; shown in #/showcase only."
+angles:
+  - frontal
+  - closeup
+  - model
+references:
+  - ref: place/grandma-house/study/day/wide
+    angle: east-wide
+    time: day
+    canonical: true
+    note: "Room context: the study is pink-walled."

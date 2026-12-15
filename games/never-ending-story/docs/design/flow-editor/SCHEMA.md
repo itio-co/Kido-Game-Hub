@@ -127,3 +127,89 @@ A room that has `place` must not carry its own `title`, `floor`, `image` or `map
 node --experimental-strip-types scripts/case-flow.mjs world [dir] [--missing]    check the library, print counts, list pictures with no prompt
 node --experimental-strip-types scripts/case-flow.mjs validate src/modules/event-02/case02.yaml
 ```
+
+
+### Canon, off-canon pictures and regeneration (owner decisions, 2026-12-15)
+
+The owner's canon decisions are stored as data, not only as notes:
+
+| decision | data |
+|---|---|
+| Grandma Mali has short loose hair, as in the original | `character/grandma-mali/elder` is canon; `elder-bun` and every picture with the bun have `canon: false` |
+| The player is the Case 01 child, and that child is a girl | `character/player/case01` is canon (girl, bowl-cut hair, yellow shirt, blue pants); the Case 02 design (`case02`: shoulder-length hair, mustard top, purple skirt) is off-canon |
+| The study is the Case 01 room (within one month); Case 02 only adds the camera toward the bookshelf on the right | one room `place/grandma-house/study`; variants `library*` renamed `shelf-wall*` (a camera angle, not another room) |
+| Grandma's house from outside is the modern two-storey house of Case 01 | `exterior/case01` is canon; `exterior/case02` (Thai wooden stilt house) is off-canon |
+
+Fields (on an entity, variant, view or asset; a picture also counts as off-canon or needing regeneration when a parent carries the flag):
+
+- `canon: false`: the picture or design is not canon any more.
+- `needsRegen: true`: the picture must be generated again to match canon.
+- `note`: why (warning when an off-canon entry has none).
+- `canonical: true`: an approved source image. Pictures from Case 01 are canonical where the owner's canon says so; off-canon pictures are never canonical.
+
+`case-flow.mjs world --regen` lists every off-canon / needs-regen picture and every legacy composite (see Layers), with the reason and the canonical reference pictures to regenerate from.
+
+### Reference images and coverage
+
+Consistency comes from **reference images across camera angles and times of day**, not only from text.
+
+- `references` on an entity (character, room, house, prop): the reference set, a list of `{ ref: <view or sprite id>, angle, time, canonical, note }`. `ref` must resolve to an existing view, illustration or sprite (error otherwise); a reference marked canonical must not be off-canon.
+- `generation.references: [<view ids>]`: which reference pictures were, or should be, fed to the image model for this picture. The validator warns when a needs-regen or off-canon picture has no canonical reference to regenerate from.
+- Room views are grouped by camera: a room declares `cameras: [{ id, name, facing }]` and each view names its `cameraId`, so the same angle at different times lines up. A room lists the times it is seen in `times` (day, afternoon, evening, night).
+
+### Floor-plan camera on every room view
+
+Every room view records where the camera stands on the floor plan, so the editor can later draw cameras on the plan:
+
+```yaml
+cameraId: east-wide
+floorPlan: { floor: 2, x: 66, y: 60, facing: 90, source: "derived from plan + pictures" }
+```
+
+- `x`, `y`: percent of the plan image, the same coordinate space as the room `plan` and the house-map spots (x to the right, y down).
+- `facing`: degrees clockwise from the top of the plan image: 0 = up, 90 = right, 180 = down, 270 = left.
+- `floor`: must equal the room's floor.
+- `source`: how the position was derived (and how sure it is).
+
+Validator: missing `floorPlan` or `cameraId` on a room view is a **warning** for now; out-of-range x/y/facing, a floor mismatch, or a `cameraId` not declared in the room's `cameras` is an error.
+
+### Layers: plates, sprites and shots
+
+Scenes and characters are separate images:
+
+- **Room variants and views are environment-only background plates** (no people). A variant's state is time of day / lighting and prop states. `occupants` is no longer allowed on a room variant state (error); who is in the room is said by the shot.
+- **Characters are transparent cut-out sprites**, stored in `sprites` on the character and keyed by `pose`, `expression`, `angle` (front, side, back, three-quarter) and `lighting` (at least day, night). `spriteAxes { poses, expressions, angles, lighting }` on the character says which combinations are wanted. No sprite files exist yet.
+- **`shot` (composition)** is a new entity type, kept in `shots/<case>.yaml` under a `shotset` (`shot/case-02`, shots `shot/case-02/<name>`). A shot references one room view (the plate) and lists character placements and optional prop overlays:
+
+```yaml
+- id: shot/case-02/grandma-ask
+  kind: shot
+  view: place/grandma-house/kitchen/evening/cook-closeup-2   # plate
+  legacyImage: public/img/case02/s06-kitchen-grandma.webp    # the baked picture it replaces
+  characters:
+    - character: character/grandma-mali
+      sprite: null           # sprite id once sprites exist
+      x: 50                  # anchor, percent of plate width
+      y: 90                  # anchor, percent of plate height
+      scale: 1
+      z: 1                   # z-order relative to plate and props
+```
+
+- Case steps and pages may carry `shot: <shot id>` next to `image`. `image` stays for now: **the gameplay runtime is not changed**; compositing plates and sprites at runtime comes with the Case 02 rebuild.
+- Existing baked pictures that include people are marked `composite: legacy` and `needsSplit: true` (split into plate + sprites); they appear in `world --regen`.
+
+Validator: a shot's `view` must resolve to a view; placements need a known character, x/y in 0..100 and a positive scale; sprite ids, prop overlays and `legacyImage` must be catalogued; sprite `angle`/`lighting` must be known values.
+
+### Coverage report
+
+`case-flow.mjs world --coverage` prints, per entity, which combinations exist as canonical pictures and which are missing:
+
+- room: camera × time of day
+- character: pose × expression × angle × lighting (sprites)
+- prop: angle
+
+Legend: `C` canonical, `p` present but not marked canonical, `L` canonical but legacy composite (people baked in), `X` off-canon / needs regen, `.` missing.
+
+```
+node --experimental-strip-types scripts/case-flow.mjs world [dir] [--missing] [--regen] [--coverage]
+```

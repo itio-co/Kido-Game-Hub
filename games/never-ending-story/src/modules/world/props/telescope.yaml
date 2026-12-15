@@ -44,3 +44,7 @@ variants:
         camera: scene
         assets:
           - ref: place/grandma-house/mek-bedroom/night/wide
+angles:
+  - detail
+  - model
+  - scene

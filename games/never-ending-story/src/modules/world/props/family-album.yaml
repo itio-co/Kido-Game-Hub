@@ -36,3 +36,5 @@ variants:
         setting: place/grandma-house/living/afternoon
 properties:
   closeup: public/img/album-found.jpg
+angles:
+  - detail

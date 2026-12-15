@@ -33,3 +33,23 @@ variants:
         camera: scene
         assets:
           - ref: place/grandma-house/illustration/cutscene-01-p1
+references:
+  - ref: character/mom/case01/cutscene
+    canonical: true
+    angle: scene
+    time: day
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

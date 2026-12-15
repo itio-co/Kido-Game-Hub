@@ -50,3 +50,6 @@ variants:
         camera: scene
         assets:
           - ref: place/grandma-house/kitchen/evening/disc-closeup
+angles:
+  - top-down
+  - scene

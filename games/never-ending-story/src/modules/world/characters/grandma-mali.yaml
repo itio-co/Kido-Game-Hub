@@ -1,4 +1,4 @@
-# Grandma Mali (ย่ามะลิ). Case 01 art follows the canon (short loose silver hair, never a bun). Case 02 kitchen art draws a grey bun: a continuity conflict, kept as its own variant so nothing is lost.
+# Grandma Mali (ย่ามะลิ). Canon (owner decision): short loose silver hair, never a bun. Case 02 kitchen art draws a grey bun: kept as the off-canon variant elder-bun (needs regeneration) so nothing is lost.
 # Registry id "grandma", case02.yaml id "grandma".
 "@context": ../context.yaml
 schema: nes-world/0.1
@@ -17,10 +17,11 @@ properties:
 visual:
   summary: Kind Thai grandmother, silver hair, warm brown eyes, lavender button cardigan, long purple geometric pha sin skirt.
   must:
+    - short loose silver hair, never a bun
     - lavender cardigan and purple geometric pha sin skirt
     - warm brown eyes
   never:
-    - hair bun in Case 01 art (canon)
+    - hair bun
     - topknot
 generation:
   style: style/lowpoly-storybook
@@ -49,6 +50,9 @@ variants:
             size: 720x1280
             origin: ai-image
             notes: Dedicated close-up used by the grandma screen.
+            composite: legacy
+            needsSplit: true
+            canonical: true
       - id: character/grandma-mali/elder/scenes
         kind: view
         camera: scene
@@ -56,7 +60,6 @@ variants:
           - ref: place/grandma-house/illustration/cutscene-01-p2
           - ref: place/grandma-house/illustration/cutscene-01-p3
           - ref: place/grandma-house/living/yesterday/wide
-          - ref: place/grandma-house/kitchen/now-grandma/wide
   - id: character/grandma-mali/elder-bun
     kind: variant
     name:
@@ -64,20 +67,26 @@ variants:
       en: Elder, Case 02 art (bun)
     state:
       hair: grey bun on top of the head
-    notes: Conflicts with canon; the shipped Case 02 kitchen and dinner art draws a bun. Regenerate with the canon variant unless the owner decides otherwise.
+    notes: "Off-canon (owner decision): canon is short loose hair. The shipped Case 02 kitchen and dinner art draws a bun; regenerate with the canon elder look."
     generation:
       prompt: Grey hair gathered in a small bun on top of the head, beige or lavender blouse, warm smile, cooking in a rustic kitchen.
       promptSource: reconstructed
+      references:
+        - character/grandma-mali/elder/portrait
     views:
       - id: character/grandma-mali/elder-bun/scenes
         kind: view
         camera: scene
         assets:
+          - ref: place/grandma-house/kitchen/now-grandma/wide
           - ref: place/grandma-house/kitchen/evening/cook-closeup
           - ref: place/grandma-house/kitchen/evening/cook-closeup-2
           - ref: place/grandma-house/kitchen/evening/disc-closeup
           - ref: place/grandma-house/illustration/dinner
           - ref: place/grandma-house/illustration/dinner-comic
+    canon: false
+    needsRegen: true
+    note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision).
   - id: character/grandma-mali/young
     kind: variant
     name:
@@ -101,3 +110,31 @@ variants:
         assets:
           - ref: place/grandma-house/deck/memory/memory-1
           - ref: place/grandma-house/deck/memory/memory-2
+references:
+  - ref: character/grandma-mali/elder/portrait
+    canonical: true
+    angle: front
+    time: day
+  - ref: character/grandma-mali/elder/scenes
+    canonical: true
+    angle: scene
+    time: day
+  - ref: character/grandma-mali/young/full-body
+    angle: front
+    canonical: false
+    note: "Young Grandma: a different age, not a reference for the elder."
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

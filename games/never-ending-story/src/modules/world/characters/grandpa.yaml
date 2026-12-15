@@ -40,6 +40,7 @@ variants:
             type: image
             size: 720x720
             origin: ai-image
+            canonical: true
       - id: character/grandpa/young/full-body
         kind: view
         camera: full-body
@@ -63,3 +64,25 @@ variants:
         assets:
           - ref: place/grandma-house/deck/memory/memory-1
           - ref: place/grandma-house/deck/memory/memory-2
+references:
+  - ref: character/grandpa/young/sticker
+    canonical: true
+    angle: front
+  - ref: character/grandpa/young/full-body
+    angle: front
+    canonical: false
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

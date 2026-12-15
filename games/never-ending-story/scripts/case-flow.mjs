@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // case-flow CLI (authoring only, never part of the build or the game).
 //   node --experimental-strip-types scripts/case-flow.mjs validate <case.yaml> [--world <dir>]   check a case; its place/view/prop/ref ids are resolved in the world library
-//   node --experimental-strip-types scripts/case-flow.mjs world [<dir>] [--missing]              check the world library (cross-file ids, asset files, gen prompts) and print counts
+//   node --experimental-strip-types scripts/case-flow.mjs world [<dir>] [--missing] [--regen] [--coverage]
+//        check the world library (cross-file ids, asset files, gen prompts) and print counts; --missing lists pictures with no gen prompt,
+//        --regen lists off-canon / needs-regen / legacy-composite pictures, --coverage prints the coverage matrix (room camera x time, character sprite axes, prop angles)
 //   node --experimental-strip-types scripts/case-flow.mjs docs <case.yaml>                       print generated markdown
 //   node --experimental-strip-types scripts/case-flow.mjs docs <case.yaml> --md <doc.md> [--write]
 //        splice the generated block between the <!-- generated:case.yaml --> markers of <doc.md>; prints the result, --write saves it
@@ -12,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseYaml } from '../src/modules/case-flow/yaml.ts';
 import { validateCase, hasErrors } from '../src/modules/case-flow/validate.ts';
 import { generateCaseMarkdown, spliceGenerated } from '../src/modules/case-flow/docs.ts';
-import { loadWorld, validateWorld, indexWorld, worldStats, resolveContext } from '../src/modules/world/index.ts';
+import { loadWorld, validateWorld, indexWorld, worldStats, resolveContext, regenList, coverage } from '../src/modules/world/index.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -39,6 +41,21 @@ if (cmd === 'world') {
   const st = worldStats(w.index);
   console.log(JSON.stringify({ ...st, missing: undefined }, null, 2));
   if (rest.includes('--missing')) for (const m of st.missing) console.log('no prompt: ' + m);
+  if (rest.includes('--regen')) {
+    const list = regenList(w.index);
+    console.log('needs regeneration or split: ' + list.length + ' picture(s)');
+    for (const it of list) console.log('- ' + it.file + '  [' + it.owner + ']' + (it.legacySplit ? '  (legacy composite: split into plate + sprites)' : '') + '  refs: ' + (it.canonicalRefs.join(', ') || 'NONE') + (it.reasons.length ? '  reason: ' + it.reasons.join(' ') : ''));
+  }
+  if (rest.includes('--coverage')) {
+    const rows = coverage(w.index);
+    const mark = { canonical: 'C', present: 'p', legacy: 'L', 'off-canon': 'X', missing: '.' };
+    console.log('coverage: C = canonical, p = present, L = canonical but legacy composite (people baked in), X = off-canon / needs regen, . = missing');
+    for (const r of rows) {
+      const ok = r.cells.filter((c) => c.status === 'canonical').length;
+      console.log(r.entity + ' (' + r.kind + '): ' + ok + '/' + r.cells.length + ' canonical');
+      for (const c of r.cells) if (c.status !== 'canonical') console.log('    ' + mark[c.status] + ' ' + c.angle + (c.time ? ' @ ' + c.time : '') + (c.views.length ? '  ' + c.views.join(', ') : ''));
+    }
+  }
   process.exit(errs ? 1 : 0);
 }
 

@@ -38,3 +38,5 @@ properties:
   decoys:
     - prop/toy-star-box
     - prop/leaf-box
+angles:
+  - detail

@@ -29,3 +29,5 @@ variants:
             type: image
             size: 720x1280
             origin: ai-image
+angles:
+  - closeup

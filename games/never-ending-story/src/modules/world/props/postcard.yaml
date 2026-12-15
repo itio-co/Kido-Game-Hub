@@ -28,3 +28,8 @@ variants:
             size: 720x1280
             origin: ai-image
             notes: Open album showing photos, a framed man portrait and the postcard.
+            composite: legacy
+            needsSplit: true
+            canonical: true
+angles:
+  - closeup

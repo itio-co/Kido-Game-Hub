@@ -34,3 +34,5 @@ variants:
               unit: percent
             notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
         setting: place/grandma-house/living/now
+angles:
+  - detail

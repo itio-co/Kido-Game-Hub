@@ -46,3 +46,5 @@ variants:
             size: 720x1280
             origin: ai-image
             notes: Used by the study look-photo hotspot; the game draws the hands on top.
+angles:
+  - closeup

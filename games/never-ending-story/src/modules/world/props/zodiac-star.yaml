@@ -259,3 +259,5 @@ variants:
     properties:
       month: 12
       sign: sagittarius
+angles:
+  - front

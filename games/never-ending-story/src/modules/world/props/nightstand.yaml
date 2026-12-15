@@ -68,3 +68,6 @@ variants:
             origin: blender
             source: assets-src/nightstand
             notes: Master, 948 triangles, 2048 px base colour.
+angles:
+  - detail
+  - model

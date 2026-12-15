@@ -47,3 +47,6 @@ variants:
         camera: scene
         assets:
           - ref: place/grandma-house/deck/night/lantern-lit
+angles:
+  - scene
+  - model

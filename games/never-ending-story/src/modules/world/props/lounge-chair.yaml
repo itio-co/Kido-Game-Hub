@@ -41,3 +41,6 @@ variants:
             origin: tripo
             reference: public/img/case02/07-porch-lounge-chair.webp
             source: assets-src/lounge-chair
+angles:
+  - scene
+  - model

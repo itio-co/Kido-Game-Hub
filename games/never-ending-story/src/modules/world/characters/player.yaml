@@ -1,4 +1,4 @@
-# The child the player controls. Case 01 art and Case 02 art draw the child differently (see notes).
+# The child the player controls. Canon (owner decision): the Case 01 design, and the child is a girl. The Case 02 design is off-canon (see notes).
 # Aliases: registry id "player", case02.yaml id "me".
 "@context": ../context.yaml
 schema: nes-world/0.1
@@ -16,22 +16,29 @@ aliases:
 properties:
   ageApprox: 8
 visual:
-  summary: A Thai child, black hair, yellow top.
+  summary: "The player: a Thai girl about eight years old, short black bowl-cut hair with straight bangs, bright yellow t-shirt, blue pants, round cheerful face (Case 01 design is canon)."
   must:
-    - yellow top in every scene
-  never: []
+    - girl
+    - short black bowl-cut hair with straight bangs
+    - bright yellow t-shirt
+    - blue pants
+  never:
+    - shoulder-length hair
+    - purple skirt
+    - mustard top (Case 02 design)
 generation:
   style: style/lowpoly-storybook
-  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
-notes: "Continuity question: the registry and the Case 01 cutscenes draw a boy (bowl-cut hair, yellow tee, blue shorts); the Case 02 art draws a girl-looking child (shoulder-length hair with fringe, mustard top, purple geometric skirt). Both ship. Needs an owner decision (same child with a new outfit, or two designs)."
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart, shoulder-length hair, skirt, boy
+  prompt: The player, a Thai girl about eight years old, short black bowl-cut hair with straight bangs, bright yellow t-shirt, blue pants, round cheerful face.
+notes: "Canon (owner decision): the Case 01 child design, and the child is a girl. The Case 02 art draws a different child (shoulder-length hair, mustard top, purple skirt): off-canon, needs regeneration."
 variants:
   - id: character/player/case01
     kind: variant
     name:
-      th: ดีไซน์ Case 01
-      en: Case 01 design
+      th: "ดีไซน์ Case 01 (canon: เด็กผู้หญิง)"
+      en: "Case 01 design (canon: girl)"
     generation:
-      prompt: A Thai child about eight years old, the player, short black bowl-cut hair with straight bangs, bright yellow t-shirt, blue shorts, round cheerful face, standing in a wooden living room.
+      prompt: A Thai girl about eight years old, the player, short black bowl-cut hair with straight bangs, bright yellow t-shirt, blue pants, round cheerful face, standing in a wooden living room.
       promptSource: reconstructed
     views:
       - id: character/player/case01/cutscene
@@ -48,6 +55,8 @@ variants:
     generation:
       prompt: A Thai child about nine years old, shoulder-length black hair with a straight fringe, mustard-yellow short-sleeve top, purple geometric-pattern skirt, warm curious smile.
       promptSource: reconstructed
+      references:
+        - character/player/case01/cutscene
     views:
       - id: character/player/case02/scenes
         kind: view
@@ -56,3 +65,26 @@ variants:
           - ref: place/grandma-house/deck/night/mek-talk
           - ref: place/grandma-house/deck/night/telescope
           - ref: place/grandma-house/kitchen/evening/cook-closeup
+    canon: false
+    needsRegen: true
+    note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+references:
+  - ref: character/player/case01/cutscene
+    canonical: true
+    angle: front
+    time: day
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

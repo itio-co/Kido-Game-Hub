@@ -1,4 +1,4 @@
-import { ASSET_ORIGINS, ASSET_TYPES, KIND_PREFIX, PROMPT_SOURCES, TOP_KINDS, WORLD_ID, WORLD_SCHEMA, type Asset, type Generation, type Issue, type Node, type WorldFile } from './schema.ts';
+import { ASSET_ORIGINS, ASSET_TYPES, KIND_PREFIX, PROMPT_SOURCES, SPRITE_ANGLES, SPRITE_LIGHTING, TIME_ALIASES, TIMES, TOP_KINDS, WORLD_ID, WORLD_SCHEMA, type Asset, type Canon, type Composite, type Generation, type Issue, type Node, type ReferenceEntry, type WorldFile } from './schema.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -11,9 +11,9 @@ export type AssetEntry = { asset: Asset; ownerId: string; index: number; path: s
 export type WorldIndex = { entries: Map<string, Entry>; assets: AssetEntry[]; files: Map<string, string>; styles: Map<string, Node> };
 export type PromptStatus = 'original' | 'reconstructed' | 'derived' | 'missing';
 
-const NESTED = ['rooms', 'illustrations', 'variants', 'views'] as const;
+const NESTED = ['rooms', 'illustrations', 'variants', 'views', 'sprites', 'shots'] as const;
 /** Kinds whose assets count towards "this entity has assets but no gen prompt". */
-const OWNER_KINDS = new Set(['character', 'house', 'room', 'prop', 'illustration']);
+const OWNER_KINDS = new Set(['character', 'house', 'room', 'prop', 'illustration', 'sprite']);
 
 /** Walk every file once: entries by id, assets with their ancestors, file path -> asset path. Pure; never throws. */
 export function indexWorld(files: WorldFile[]): WorldIndex {
@@ -123,15 +123,15 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
         if (!file.startsWith(dir + '/') || file !== dir + '/' + slug + '.yaml') err(n.id, 'file must be ' + dir + '/' + slug + '.yaml, found ' + file);
       }
     }
-    if (n.kind !== 'variant' && n.kind !== 'view' && n.kind !== 'style') {
+    if (!['variant', 'view', 'style', 'sprite', 'shot', 'shotset'].includes(String(n.kind))) {
       const nm = n.name as Obj | undefined;
       if (!isObj(nm) || !isStr(nm.th)) err(n.id + '.name', 'name must be { th, en } with a non-empty th');
     }
     if (n.generation !== undefined) checkGeneration(n.generation, n.id + '.generation');
     if (n.kind === 'view' && !isStr(n.camera)) warn(n.id + '.camera', 'view has no camera');
-    const slots: Record<string, string[]> = { house: ['rooms', 'illustrations', 'views'], room: ['variants'], variant: ['views'], view: [], illustration: [], character: ['variants'], prop: ['variants'], style: [] };
+    const slots: Record<string, string[]> = { house: ['rooms', 'illustrations', 'views'], room: ['variants'], variant: ['views'], view: [], illustration: [], character: ['variants', 'sprites'], prop: ['variants'], style: [], shotset: ['shots'], shot: [], sprite: [] };
     const allowed = slots[String(n.kind)] ?? [];
-    for (const key of ['rooms', 'illustrations', 'variants', 'views'] as const) {
+    for (const key of ['rooms', 'illustrations', 'variants', 'views', 'sprites', 'shots'] as const) {
       const child = n[key];
       if (child === undefined) continue;
       if (!allowed.includes(key)) { err(n.id + '.' + key, key + ' not allowed under kind ' + String(n.kind)); continue; }
@@ -168,6 +168,7 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
     if (n.depicts !== undefined) { if (!Array.isArray(n.depicts)) err(e.id + '.depicts', 'must be a list'); else n.depicts.forEach((d, i) => ref(d, e.id + '.depicts[' + i + ']', ['character', 'prop'], 'depicted entity')); }
     if (n.setting !== undefined) ref(n.setting, e.id + '.setting', ['house', 'room', 'variant', 'view'], 'setting');
     const occ = isObj(n.state) ? (n.state as Obj).occupants : undefined;
+    if (occ !== undefined && n.kind === 'variant' && e.chain.some((c) => c.kind === 'room')) err(e.id + '.state.occupants', 'room variants are environment-only: people belong in shots, not in state.occupants');
     if (occ !== undefined) { if (!Array.isArray(occ)) err(e.id + '.state.occupants', 'must be a list'); else occ.forEach((d, i) => ref(d, e.id + '.state.occupants[' + i + ']', ['character'], 'occupant')); }
   }
 
@@ -213,7 +214,204 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
     perOwner.set(a.top, rec);
   }
   for (const [id, r] of perOwner) if (r.missing > 0) warn(id, r.missing + ' of ' + r.total + ' asset(s) have no gen prompt (add generation.prompt on the entity, variant or view)');
+
+  // ---- canon flags, reference sets, generation.references, cameras on the floor plan, layers and shots
+  const isBool = (v: unknown) => v === undefined || typeof v === 'boolean';
+  const checkCanon = (o: Canon & Composite & { canonical?: boolean }, path: string) => {
+    for (const k of ['canon', 'needsRegen', 'needsSplit', 'canonical'] as const) if (!isBool((o as Obj)[k])) err(path + '.' + k, k + ' must be true or false');
+    if (o.composite !== undefined && o.composite !== 'legacy') err(path + '.composite', 'composite must be "legacy"');
+    if (o.canon === false && !isStr(o.note)) warn(path, 'off-canon without a note explaining why');
+  };
+  for (const e of w.entries.values()) {
+    const n = e.node;
+    checkCanon(n, e.id);
+    if (n.kind === 'variant' && isObj(n.state) && (n.state as Obj).occupants !== undefined && !e.chain.some((c) => c.kind === 'room')) { /* character/prop variants may keep state */ }
+    // reference set of an entity
+    if (n.references !== undefined) {
+      if (!Array.isArray(n.references)) err(e.id + '.references', 'references must be a list');
+      else (n.references as ReferenceEntry[]).forEach((r, i) => {
+        const p = e.id + '.references[' + i + ']';
+        if (!isObj(r)) { err(p, 'reference must be a mapping { ref, angle, time, canonical }'); return; }
+        ref(r.ref, p + '.ref', ['view', 'illustration', 'sprite'], 'reference picture');
+        if (r.canonical === true && isStr(r.ref) && w.entries.get(r.ref)?.chain.some((c) => c.canon === false)) err(p, 'an off-canon picture cannot be a canonical reference');
+      });
+    }
+    const g = isObj(n.generation) ? (n.generation as Generation) : undefined;
+    if (g?.references !== undefined) {
+      if (!Array.isArray(g.references)) err(e.id + '.generation.references', 'must be a list of ids');
+      else g.references.forEach((r, i) => ref(r, e.id + '.generation.references[' + i + ']', ['view', 'illustration', 'sprite'], 'reference picture'));
+    }
+    // room views: camera on the floor plan
+    if (n.kind === 'view' && e.chain.some((c) => c.kind === 'room')) {
+      const room = e.chain.find((c) => c.kind === 'room')!;
+      const fp = n.floorPlan as Obj | undefined;
+      if (fp === undefined) warn(e.id + '.floorPlan', 'room view has no floor-plan camera (floor, x, y, facing)');
+      else if (!isObj(fp)) err(e.id + '.floorPlan', 'floorPlan must be { floor, x, y, facing }');
+      else {
+        for (const k of ['x', 'y'] as const) if (typeof fp[k] !== 'number' || (fp[k] as number) < 0 || (fp[k] as number) > 100) err(e.id + '.floorPlan.' + k, 'must be a percent of the plan image, 0..100');
+        if (typeof fp.facing !== 'number' || (fp.facing as number) < 0 || (fp.facing as number) >= 360) err(e.id + '.floorPlan.facing', 'must be degrees 0..360 (0 = top of the plan, clockwise)');
+        if (typeof fp.floor !== 'number') err(e.id + '.floorPlan.floor', 'floor must be a number');
+        else if (typeof room.floor === 'number' && fp.floor !== room.floor) err(e.id + '.floorPlan.floor', 'floor ' + fp.floor + ' differs from the room floor ' + room.floor);
+      }
+      if (n.cameraId !== undefined) {
+        const cams = (room.cameras ?? []) as { id: string }[];
+        if (!cams.some((c) => c.id === n.cameraId)) err(e.id + '.cameraId', 'camera "' + String(n.cameraId) + '" is not declared in cameras of ' + room.id);
+      } else warn(e.id + '.cameraId', 'room view has no cameraId (which declared camera angle it is)');
+    }
+    // sprites
+    if (n.kind === 'sprite') {
+      if (!(SPRITE_ANGLES as readonly unknown[]).includes(n.angle)) err(e.id + '.angle', 'sprite angle must be one of ' + SPRITE_ANGLES.join(', '));
+      if (!(SPRITE_LIGHTING as readonly unknown[]).includes(n.lighting)) err(e.id + '.lighting', 'sprite lighting must be one of ' + SPRITE_LIGHTING.join(', '));
+      for (const k of ['pose', 'expression'] as const) if (!isStr(n[k])) err(e.id + '.' + k, 'sprite needs ' + k);
+    }
+    // shots
+    if (n.kind === 'shot') {
+      ref(n.view, e.id + '.view', ['view'], 'plate view');
+      const v = isStr(n.view) ? w.entries.get(n.view) : undefined;
+      if (v && !v.chain.some((c) => c.kind === 'room') && v.kind === 'view') warn(e.id + '.view', 'plate is not a room view');
+      if (n.characters !== undefined) {
+        if (!Array.isArray(n.characters)) err(e.id + '.characters', 'must be a list');
+        else (n.characters as Obj[]).forEach((c, i) => {
+          const p = e.id + '.characters[' + i + ']';
+          if (!isObj(c)) { err(p, 'placement must be a mapping'); return; }
+          ref(c.character, p + '.character', ['character'], 'character');
+          if (c.sprite !== undefined && c.sprite !== null) ref(c.sprite, p + '.sprite', ['sprite'], 'sprite');
+          for (const k of ['x', 'y'] as const) if (typeof c[k] !== 'number' || (c[k] as number) < 0 || (c[k] as number) > 100) err(p + '.' + k, 'anchor must be a percent of the plate, 0..100');
+          if (c.scale !== undefined && (typeof c.scale !== 'number' || (c.scale as number) <= 0)) err(p + '.scale', 'scale must be a positive number');
+        });
+      }
+      if (n.props !== undefined) {
+        if (!Array.isArray(n.props)) err(e.id + '.props', 'must be a list');
+        else (n.props as Obj[]).forEach((c, i) => { if (isObj(c)) ref(c.prop, e.id + '.props[' + i + '].prop', ['prop'], 'prop'); });
+      }
+      if (n.legacyImage !== undefined && isStr(n.legacyImage) && !w.files.has(n.legacyImage)) err(e.id + '.legacyImage', 'legacy image "' + n.legacyImage + '" is not an asset file of the library');
+    }
+  }
+  for (const a of w.assets) {
+    if (isStr(a.asset.ref)) continue;
+    checkCanon(a.asset, a.path);
+    const gr = a.asset.generation?.references;
+    if (gr !== undefined) { if (!Array.isArray(gr)) err(a.path + '.generation.references', 'must be a list of ids'); else gr.forEach((r, i) => ref(r, a.path + '.generation.references[' + i + ']', ['view', 'illustration', 'sprite'], 'reference picture')); }
+    const c = canonOf(a);
+    if ((c.offCanon || c.needsRegen) && !referencesOf(w, a).some((r) => isCanonicalRef(w, r))) warn(a.path, 'needs regeneration but has no canonical reference image to regenerate from (' + (a.asset.file ?? '') + ')');
+  }
   return out;
 }
 
 export const hasErrors = (issues: Issue[]): boolean => issues.some((i) => i.level === 'error');
+
+// ---------------------------------------------------------------- canon, references, cameras, layers, coverage
+
+export type CanonInfo = { offCanon: boolean; needsRegen: boolean; notes: string[]; legacy: boolean; needsSplit: boolean };
+/** Canon flags of an asset: its own flags plus those of every node above it. */
+export function canonOf(a: AssetEntry): CanonInfo {
+  const levels: (Canon & Composite)[] = [...a.chain, a.asset];
+  const notes = levels.filter((l) => l.canon === false || l.needsRegen === true).map((l) => l.note).filter(isStr);
+  return { offCanon: levels.some((l) => l.canon === false), needsRegen: levels.some((l) => l.needsRegen === true), notes: [...new Set(notes)], legacy: levels.some((l) => l.composite === 'legacy'), needsSplit: levels.some((l) => l.needsSplit === true) };
+}
+
+/** The view/illustration/sprite ids that own a picture, following links: for a link the home is returned. */
+function homesOf(w: WorldIndex, e: Entry): string[] {
+  const out: string[] = [];
+  for (const a of e.node.assets ?? []) {
+    if (isStr(a.ref)) { const h = w.entries.get(a.ref); if (h) out.push(...homesOf(w, h)); }
+    else if (isStr(a.file) || isStr(a.from)) out.push(e.id);
+  }
+  return [...new Set(out)];
+}
+
+/** Reference pictures that apply to an asset: generation.references of the asset and of the nodes above it, plus the reference set of its owner. */
+export function referencesOf(w: WorldIndex, a: AssetEntry): string[] {
+  const ids: string[] = [];
+  for (const g of [...a.chain.map((n) => n.generation), a.asset.generation]) if (isObj(g) && Array.isArray((g as Generation).references)) ids.push(...((g as Generation).references as string[]));
+  const owner = w.entries.get(a.top);
+  for (const r of owner?.node.references ?? []) if (isStr(r.ref)) ids.push(r.ref);
+  return [...new Set(ids)];
+}
+/** True when the picture at this view/illustration/sprite id (or a linked home) is marked canonical and is itself canon. */
+export function isCanonicalRef(w: WorldIndex, id: string): boolean {
+  const e = w.entries.get(id);
+  if (!e) return false;
+  for (const home of homesOf(w, e)) {
+    const h = w.entries.get(home);
+    if (!h) continue;
+    const flagged = h.node.canonical === true || (h.node.assets ?? []).some((x) => x.canonical === true) || (w.entries.get(h.owner)?.node.references ?? []).some((r) => r.ref === h.id && r.canonical === true);
+    const off = h.chain.some((n) => n.canon === false) || (h.node.assets ?? []).some((x) => x.canon === false);
+    if (flagged && !off) return true;
+  }
+  return false;
+}
+
+export type RegenItem = { file: string; owner: string; reasons: string[]; canonicalRefs: string[]; legacySplit: boolean };
+/** Every picture that must be regenerated or split, with the canonical references it can be regenerated from. */
+export function regenList(w: WorldIndex): RegenItem[] {
+  const out: RegenItem[] = [];
+  for (const a of w.assets) {
+    if (isStr(a.asset.ref)) continue;
+    const c = canonOf(a);
+    if (!c.offCanon && !c.needsRegen && !c.needsSplit) continue;
+    const refs = referencesOf(w, a).filter((r) => isCanonicalRef(w, r));
+    out.push({ file: a.asset.file ?? a.asset.from ?? a.path, owner: a.top, reasons: c.notes, canonicalRefs: refs, legacySplit: c.needsSplit });
+  }
+  return out;
+}
+
+export type CoverageCell = { angle: string; time: string; status: 'canonical' | 'present' | 'legacy' | 'off-canon' | 'missing'; views: string[] };
+export type CoverageRow = { entity: string; kind: string; cells: CoverageCell[] };
+/** Room: camera angle x time of day. Character: pose x expression x angle x lighting (sprites). Prop: angle. */
+export function coverage(w: WorldIndex): CoverageRow[] {
+  const rows: CoverageRow[] = [];
+  const all = [...w.entries.values()];
+  const statusOfView = (id: string): CoverageCell['status'] => {
+    const e = w.entries.get(id);
+    if (!e) return 'missing';
+    const homes = homesOf(w, e).map((h) => w.entries.get(h)!).filter(Boolean);
+    if (!homes.length) return 'missing';
+    const info = homes.map((h) => { const a = w.assets.find((x) => x.ownerId === h.id && !isStr(x.asset.ref)); return a ? canonOf(a) : null; });
+    if (info.some((c) => c && (c.offCanon || c.needsRegen))) return 'off-canon';
+    if (homes.some((h) => h.node.canonical === true || (h.node.assets ?? []).some((x) => x.canonical === true)) || isCanonicalRef(w, id)) return info.some((c) => c?.legacy) ? 'legacy' : 'canonical';
+    if (info.some((c) => c?.legacy)) return 'legacy';
+    return 'present';
+  };
+  const rank = { canonical: 5, legacy: 4, present: 3, 'off-canon': 2, missing: 1 } as const;
+  const best = (ids: string[]): CoverageCell['status'] => ids.map(statusOfView).sort((a, b) => rank[b] - rank[a])[0] ?? 'missing';
+
+  for (const room of all.filter((e) => e.kind === 'room')) {
+    const cams = (room.node.cameras ?? []) as { id: string; name?: string }[];
+    const times = ((room.node.times ?? TIMES) as string[]);
+    if (!cams.length) continue;
+    const views = all.filter((e) => e.kind === 'view' && e.id.startsWith(room.id + '/'));
+    const cells: CoverageCell[] = [];
+    for (const cam of cams) for (const t of times) {
+      const hit = views.filter((v) => v.node.cameraId === cam.id && timeOf(v) === t);
+      cells.push({ angle: cam.id, time: t, status: hit.length ? best(hit.map((v) => v.id)) : 'missing', views: hit.map((v) => v.id) });
+    }
+    rows.push({ entity: room.id, kind: 'room', cells });
+  }
+  for (const ch of all.filter((e) => e.kind === 'character')) {
+    const axes = ch.node.spriteAxes as { poses?: string[]; expressions?: string[]; angles?: string[]; lighting?: string[] } | undefined;
+    if (!axes) continue;
+    const sprites = (ch.node.sprites ?? []) as Node[];
+    const cells: CoverageCell[] = [];
+    for (const p of axes.poses ?? []) for (const x of axes.expressions ?? []) for (const an of axes.angles ?? []) for (const l of axes.lighting ?? []) {
+      const hit = sprites.filter((s) => s.pose === p && s.expression === x && s.angle === an && s.lighting === l && (s.assets ?? []).some((a) => isStr(a.file)));
+      cells.push({ angle: [p, x, an].join('/'), time: l, status: hit.length ? best(hit.map((s) => s.id)) : 'missing', views: hit.map((s) => s.id) });
+    }
+    rows.push({ entity: ch.id, kind: 'character', cells });
+  }
+  for (const pr of all.filter((e) => e.kind === 'prop')) {
+    const angles = (pr.node.angles ?? []) as string[];
+    if (!angles.length) continue;
+    const views = all.filter((e) => e.kind === 'view' && e.id.startsWith(pr.id + '/'));
+    const cells = angles.map((an) => { const hit = views.filter((v) => v.node.camera === an); return { angle: an, time: '', status: hit.length ? best(hit.map((v) => v.id)) : 'missing', views: hit.map((v) => v.id) }; });
+    rows.push({ entity: pr.id, kind: 'prop', cells });
+  }
+  return rows;
+}
+/** Time of day of a view: its own "time", else the state.time of its variant, mapped through TIME_ALIASES. */
+export function timeOf(e: Entry): string {
+  const own = e.node.time;
+  const variant = [...e.chain].reverse().find((n) => n.kind === 'variant');
+  const t = isStr(own) ? own : isStr(variant?.state?.time) ? String(variant!.state!.time) : '';
+  return TIME_ALIASES[t] ?? t;
+}

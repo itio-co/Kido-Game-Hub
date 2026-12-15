@@ -214,7 +214,7 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
   }
   // references into the world library (character, place, view, prop) and pictures that the library does not know
   if (world) {
-    const want: Record<string, string[]> = { place: ['house', 'room'], view: ['view', 'illustration'], prop: ['prop'] };
+    const want: Record<string, string[]> = { place: ['house', 'room'], view: ['view', 'illustration'], prop: ['prop'], shot: ['shot'] };
     const walk = (v: unknown, path: string, key: string): void => {
       if (Array.isArray(v)) { v.forEach((x, i) => walk(x, path + '[' + i + ']', key)); return; }
       if (isObj(v)) { for (const [k, x] of Object.entries(v)) walk(x, path ? path + '.' + k : k, k); return; }

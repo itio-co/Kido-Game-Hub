@@ -36,3 +36,5 @@ variants:
         setting: place/player-home/player-room/day/wide
 properties:
   themes: public/img/decor/calendar-*.png
+angles:
+  - detail
