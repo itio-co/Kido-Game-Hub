@@ -51,14 +51,19 @@ ok(doc.steps.every((s, i) => s.id === STEPS[i]), 'case02.yaml step ids and order
 ok(doc.rooms.length === ROOMS.length && doc.rooms.every((r) => ROOMS.some((c) => c.id === r.id)), 'case02.yaml rooms match code ROOMS');
 for (const r of doc.rooms) {
   const c = ROOMS.find((x) => x.id === r.id)!;
-  const doors = r.hotspots.filter((h) => h.kind === 'door');
-  ok(doors.length === c.doors.length && doors.every((h) => c.doors.some((d) => d.to === h.to && d.x === h.x && d.y === h.y)), `doors of ${r.id} match code`);
-  ok(typeof r.place === 'string' && r.title === undefined && r.image === undefined && r.floor === undefined, 'room ' + r.id + ' is a link: place and view only');
-  const pf = r.view ? viewFile(world, r.view) : null;
+  const sc = (doc.scenes ?? []).find((x) => x.room === r.id);
+  const doors = (sc?.hotspots ?? []).filter((h) => h.kind === 'door');
+  ok(doors.length === c.doors.length && doors.every((h) => c.doors.some((d) => d.to === h.to && d.x === h.x && d.y === h.y)), `doors of ${r.id} (on its explore scene) match code`);
+  ok(typeof r.place === 'string' && r.title === undefined && r.floor === undefined && !('hotspots' in r) && !('view' in r), 'room ' + r.id + ' is a link: place only, no picture and no hotspots');
+  ok(Boolean(sc) || Boolean(r.locked), 'room ' + r.id + ' has an explore scene or is locked');
+  const pf = sc ? viewFile(world, sc.view) : null;
   ok((pf ? pf.replace(/^public\/img\//, '') : '') === c.image, 'view picture of ' + r.id + ' matches the code image (' + c.image + ')');
   const place = world.entries.get(r.place!)?.node as { floor?: number; plan?: { x: number; y: number } } | undefined;
   ok(place?.floor === c.floor && place?.plan?.x === c.map.x && place?.plan?.y === c.map.y, 'floor and plan position of ' + r.id + ' in the world match the code');
 }
+ok((doc.chapters ?? []).flatMap((c) => c.steps).join() === doc.steps.map((s) => s.id).join(), 'chapters list every step once, in play order');
+ok((doc.chapters ?? []).length === 6, 'six chapters');
+ok(doc.steps.every((s) => s.hotspots === undefined && (s.pages ?? []).every((p) => p.hotspots === undefined)), 'no step carries invented hotspots (only scenes have real ones)');
 ok(((doc.case as any).houseMapFloors as { floor: number; view: string }[]).every((f, i) => viewFile(world, f.view) === 'public/img/' + MAP_FLOORS[i]!.image && f.floor === MAP_FLOORS[i]!.floor), 'house map floors point at the plan views whose pictures are the code MAP_FLOORS');
 ok((doc.characters ?? []).every((c) => typeof c.ref === 'string' && world.entries.get(c.ref)?.kind === 'character' && c.name === undefined), 'case characters are links to world characters');
 // images named in the file exist
@@ -75,10 +80,29 @@ for (const n of named) if (!n.startsWith('dynamic:') && !n.startsWith('house-map
   ok(validateCase(bad).some((i) => i.level === 'error' && /unknown step "nowhere"/.test(i.message)), 'edge to unknown step is an error');
   const dup = clone(doc) as any; dup.steps[1].id = dup.steps[0].id;
   ok(validateCase(dup).some((i) => /duplicate id/.test(i.message)), 'duplicate step id is an error');
-  const door = clone(doc) as any; door.rooms[0].hotspots[0].to = 'attic';
+  const door = clone(doc) as any; door.scenes[0].hotspots[0].to = 'attic';
   ok(validateCase(door).some((i) => /unknown room "attic"/.test(i.message)), 'door to unknown room is an error');
-  const xy = clone(doc) as any; xy.rooms[0].hotspots[0].x = 140;
+  const xy = clone(doc) as any; xy.scenes[0].hotspots[0].x = 140;
   ok(validateCase(xy).some((i) => /percent/.test(i.message)), 'hotspot outside 0..100 is an error');
+  const roomHs = clone(doc) as any; roomHs.rooms[0].hotspots = [];
+  ok(validateCase(roomHs).some((i) => i.level === 'error' && /not to a room/.test(i.message)), 'hotspots on a room are an error');
+  const stepHs = clone(doc) as any; stepHs.steps[1].hotspots = [{ id: 'h', kind: 'object', x: 10, y: 10 }, { id: 'h', kind: 'object', x: 120, y: 10 }];
+  const sh = validateCase(stepHs);
+  ok(sh.some((i) => /duplicate hotspot id in this frame/.test(i.message)) && sh.some((i) => i.path === 'steps.grandma-ask.hotspots.h.x'), 'hotspots on a step are checked per frame');
+  const pageHs = clone(doc) as any; pageHs.steps[0].pages[1].hotspots = [{ id: 'd', kind: 'door', to: 'attic', x: 1, y: 1 }];
+  ok(validateCase(pageHs).some((i) => i.path === 'steps.opening.pages.comic-car.hotspots.d.to'), 'hotspots on a page are checked');
+  const scView = clone(doc) as any; scView.scenes[0].view = 'place/grandma-house/kitchen/now/wide';
+  ok(validateCase(scView).some((i) => /does not belong to the room place/.test(i.message)), 'a scene view outside its room place is an error');
+  const chDup = clone(doc) as any; chDup.chapters[1].steps.push('opening');
+  ok(validateCase(chDup).some((i) => i.level === 'error' && /already in chapter/.test(i.message)), 'a step in two chapters is an error');
+  const chMiss = clone(doc) as any; chMiss.chapters[5].steps.pop();
+  ok(validateCase(chMiss).some((i) => i.level === 'error' && /is in no chapter/.test(i.message)), 'a step in no chapter is an error');
+  const chBad = clone(doc) as any; chBad.chapters[0].steps.push('ghost');
+  ok(validateCase(chBad).some((i) => /unknown step "ghost"/.test(i.message)), 'unknown step in a chapter is an error');
+  const chOrder = clone(doc) as any; chOrder.chapters.reverse();
+  ok(validateCase(chOrder).some((i) => i.level === 'warning' && /order/.test(i.message)), 'chapters out of play order is a warning');
+  const scClash = clone(doc) as any; scClash.scenes[0].id = 'opening';
+  ok(validateCase(scClash).some((i) => /also a step id/.test(i.message)), 'a scene id equal to a step id is an error');
   const mg = clone(doc) as any; mg.steps.find((s: any) => s.kind === 'minigame').minigame = 'nope';
   ok(validateCase(mg).some((i) => /unknown minigame/.test(i.message)), 'unknown minigame is an error');
   const clue = clone(doc) as any; clue.steps.find((s: any) => s.gives).gives = ['clue:E99'];
@@ -104,8 +128,8 @@ for (const n of named) if (!n.startsWith('dynamic:') && !n.startsWith('house-map
   const has = (c: unknown, level: string, re: RegExp) => (c as { level: string; message: string }[]).some((i) => i.level === level && re.test(i.message));
   const rp = clone(doc) as any; rp.rooms[0].place = 'place/grandma-house/attic';
   ok(has(validateCase(rp, world), 'error', /unknown world entity "place\/grandma-house\/attic"/), 'room place that is not in the library is an error');
-  const rv = clone(doc) as any; rv.rooms[0].view = 'place/grandma-house/kitchen/now/wide';
-  ok(has(validateCase(rv, world), 'error', /does not belong to place/), 'view of another room is an error');
+  const rv = clone(doc) as any; rv.rooms[0].view = 'place/grandma-house/living/empty/wide';
+  ok(has(validateCase(rv, world), 'error', /a room has no picture/), 'a view on a room is an error (the picture belongs to its scene)');
   const rk = clone(doc) as any; rk.rooms[0].view = 'prop/star-disc';
   ok(has(validateCase(rk, world), 'error', /expected view or illustration/), 'a prop id used as a view is an error');
   const rt = clone(doc) as any; rt.rooms[0].title = { th: 'x' };
@@ -126,7 +150,7 @@ for (const n of named) if (!n.startsWith('dynamic:') && !n.startsWith('house-map
   const md = generateCaseMarkdown(doc, world);
   ok(md.includes('```mermaid') && md.includes('#### Steps') && md.includes('#### Long dialogue lines'), 'generated markdown has flow, steps and long-line sections');
   ok(md === generateCaseMarkdown(doc, world), 'generation is deterministic');
-  ok(md.includes('| ห้องนั่งเล่น (living) | 1 | living-wide-empty.webp |'), 'the room table takes title, floor and picture from the world library');
+  ok(md.includes('| ห้องนั่งเล่น (living) | 1 | explore-living | living-wide-empty.webp |') && md.includes('#### Chapters'), 'the room table takes title and floor from the world library and the picture from the room scene; chapters are listed');
   const page = `# Doc\n\nkeep me\n\n${GEN_START}\nold\n${GEN_END}\n\nkeep me too\n`;
   const out = spliceGenerated(page, md);
   ok(out.startsWith('# Doc\n\nkeep me\n\n' + GEN_START) && out.endsWith(GEN_END + '\n\nkeep me too\n') && !out.includes('\nold\n'), 'splice replaces only the block between the markers');

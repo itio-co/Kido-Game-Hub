@@ -1,0 +1,37 @@
+# GDD: flow-editor · Flow Editor อ่านอย่างเดียว (`flow-editor`)
+
+> kido story `nes-flow-editor` · ขั้นที่ 2 ของแผน Scene / Game Flow Editor · สำหรับ God เท่านั้น ผู้เล่นไม่เห็น
+
+| ฟิลด์ | ค่า |
+|---|---|
+| kind | admin |
+| เวอร์ชัน | 0.1.0 |
+| URL | `/never/editor` (desktop) |
+| แฟล็ก | `feature:flow-editor` + `admin:access` (จาก `GET /api/god/me`) |
+| อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |
+
+## 1. จุดประสงค์
+ดูคดีทั้งเรื่องเป็นผืนผ้าใบแบบ UI Screen Flow: ทุกฉาก (ภาพจริง) ลูกศรพร้อมป้าย และจิ้มของแต่ละชิ้นเพื่อดู property โดยอ่านจากไฟล์ออกแบบ (`case02.yaml` + คลังโลก `world/*.yaml`) อย่างเดียว ยังไม่แก้ไฟล์
+
+## 2–7. ผู้เล่น / loop / กฎ / input / คะแนน / progression
+ไม่ใช่โมดูลที่ผู้เล่นเห็น ไม่มีผลต่อการเล่น
+
+## 8. Content / config surface
+- ข้อมูล: `scripts/flowEditorData.mjs` (Vite plugin) อ่าน YAML ตอน build แล้วส่งเป็น JSON ผ่าน `virtual:nes-editor-data` ฝั่งเบราว์เซอร์ไม่มีตัวอ่าน YAML
+- `model.ts` (pure): `buildModel({ caseDoc, worldFiles })` คืนเฟรม กลุ่มตามบท ลูกศร ต้นไม้คดี/คลังโลก กล้องบนผัง และ `inspect(key)`
+- กลุ่มบนผืนผ้าใบ = `chapters[]` ในไฟล์คดี (ตรวจโดย case-flow) + กลุ่ม «ฉากสำรวจห้อง» จาก `scenes[]`
+- ลูกศรทุกเส้นมีป้าย: ไปฉากถัดไปใช้ป้ายปุ่มของขั้นนั้น (ไม่มีปุ่มใช้ «ต่อไป») หน้า→หน้า ชนะ/แพ้ รหัสถูก/ผิด ประตู และเดินไปห้อง
+- จุดกดผูกกับฉากที่มันอยู่ (scene / step / page) วาดบนเฟรมนั้นเท่านั้น
+- ตัวละครที่ยังไม่มี sprite แสดงเป็นกรอบเปล่ากับชื่อ
+
+## 9. UX
+แท็บบน: Flow / World / Map / Coverage · Flow: ซ้าย Component Tree ของคดี กลางผืนผ้าใบ (ลากเลื่อน Ctrl+ล้อซูม ปุ่มพอดีจอ minimap) ขวา Inspector · World: ต้นไม้คลังโลก ภาพ และ Inspector · Map: ผังบ้านกับจุดกล้องและลูกศรทิศ · Coverage: ตารางมุมกล้อง × เวลา · ลิงก์ deep link `?tab=&sel=`
+
+## 10. Data
+ไม่มีข้อมูลฝั่งเซิร์ฟเวอร์ Worker เสิร์ฟ `editor.html` ที่ `/never/editor` (noindex, frame DENY, no-referrer) ไม่ precache [backlog] แก้ไขแล้วบันทึกกลับเป็น YAML
+
+## Changelog
+
+| เวอร์ชัน | การเปลี่ยนแปลง |
+|---|---|
+| 0.1.0 | รุ่นแรก: อ่านอย่างเดียว 4 แท็บ, กลุ่มตามบท, ลูกศรมีป้ายทุกเส้น, จุดกดต่อฉาก, กรอบตัวละครเปล่า |

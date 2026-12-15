@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { editorFilesPlugin } from './scripts/editorFilesPlugin.mjs';
+import { flowEditorDataPlugin } from './scripts/flowEditorData.mjs';
 // @ts-expect-error module has no types
 import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 
@@ -58,12 +59,12 @@ function precachePlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin()],
+  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
   build: {
     chunkSizeWarningLimit: 800,
-    rollupOptions: { input: { main: 'index.html', god: 'god.html' } },
+    rollupOptions: { input: { main: 'index.html', god: 'god.html', editor: 'editor.html' } },
   },
 });

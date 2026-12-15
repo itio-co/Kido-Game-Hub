@@ -25,15 +25,17 @@ items:     [{slug|id, prop?: prop/<id>, kind, givenAt, collection?}]
 minigames: [{id, gdp, module, dependsOn, playedAtStep,
              inputs{difficulty{from,map}, theme{value}}, outputs{won:boolean},
              reads[], produces[], onResult}]
-rooms:     [{id, place: place/<house>/<room>, view: <view id>, locked?, hotspots:[{id, kind: door|object|clue, x, y, to?, label, action?}]}]
+rooms:     [{id, place: place/<house>/<room>, locked?}]                                # where; no picture, no hotspots
+scenes:    [{id, kind: explore, room, view: <view id>, hotspots?}]                    # one free-roam screen per room (doors, objects)
+chapters:  [{id, title{th,en}, steps[]}]                                              # groups on the editor canvas; every step in exactly one, in steps[] order
 steps:     [{id, title, room, kind: dialogue|comic|inspect|input|minigame|walk|card|end,
              image, hud, lines:[{who,text{th,en}}], action{label}, pages?[], gives[], sets[], requires[],
-             minigame?, onFailBack?, input?, overlay?}]                                 # = graph nodes
+             minigame?, onFailBack?, input?, overlay?, shot?, hotspots?}]               # = graph nodes; pages[] may carry hotspots too
 edges:     [{from, to, when}]                                                           # conditions/flags
 deduction: {kind, unlockWhen[flags], digits[{n, from: clue, formula}], socket, onWrong, onSolve}
 twist:     null | {setup: step, reveal: step, redHerring, resolution}                  # none in current Case 02
 ```
-Conventions: ids are slugs (compiler assigns UUIDs); every cross-reference must resolve; text is always {th,en}; hotspot x/y are % of the image; expressions (`round.zodiac`, `codeMatches`) come from a small fixed whitelist, not free code.
+Conventions: ids are slugs (compiler assigns UUIDs); every cross-reference must resolve; text is always {th,en}; hotspot x/y are % of the image; hotspots = [{id, kind: door|object|clue, x, y, to?, label, action?}] belong to the frame that shows them (a scene, a step or a page), never to a room or a camera view, and ids are unique per frame; expressions (`round.zodiac`, `codeMatches`) come from a small fixed whitelist, not free code.
 
 ## Minigame GDP schema (`minigame.yaml` beside the GDP md; example: lantern-shadow)
 ```yaml
@@ -113,7 +115,8 @@ Rule of thumb: if the **content** changed it is a variant; if only the **camera*
 ```yaml
 "@context": [../world/context.yaml, { room: { "@type": "@id" }, … }]   # shared terms first, case terms after
 characters: [{ id: grandma, ref: character/grandma-mali }]              # id = speaker id used by lines
-rooms:      [{ id: living, place: place/grandma-house/living, view: place/grandma-house/living/empty/wide, hotspots: [...] }]
+rooms:      [{ id: living, place: place/grandma-house/living }]
+scenes:     [{ id: explore-living, kind: explore, room: living, view: place/grandma-house/living/empty/wide, hotspots: [...] }]
 items:      [{ slug: case02-star-disc, prop: prop/star-disc, ... }]
 ```
 
@@ -121,7 +124,7 @@ A room that has `place` must not carry its own `title`, `floor`, `image` or `map
 
 ### Validator and commands
 
-`validateWorld(files, { assetExists })` errors on: wrong schema or missing `@context`, malformed or duplicate ids, a child id outside its parent, a file name that does not match the id, unknown references (`depicts`, `setting`, `occupants`, `style`, `ref`, `from`), wrong kind of target, missing asset file on disk, a file listed twice, bad crop box, bad `promptSource`. It warns for each entity (character, room, prop, illustration) whose pictures have **no gen prompt** at any level (derived crops, models and references are exempt). `validateCase(doc, world)` resolves `place`, `view`, `prop` and character `ref` ids against the library (unknown id = error).
+`validateWorld(files, { assetExists })` errors on: wrong schema or missing `@context`, malformed or duplicate ids, a child id outside its parent, a file name that does not match the id, unknown references (`depicts`, `setting`, `occupants`, `style`, `ref`, `from`), wrong kind of target, missing asset file on disk, a file listed twice, bad crop box, bad `promptSource`. It warns for each entity (character, room, prop, illustration) whose pictures have **no gen prompt** at any level (derived crops, models and references are exempt). `validateCase(doc, world)` resolves `place`, `view`, `prop` and character `ref` ids against the library (unknown id = error); a scene view must be a view of its room's place.
 
 ```
 node --experimental-strip-types scripts/case-flow.mjs world [dir] [--missing]    check the library, print counts, list pictures with no prompt

@@ -692,8 +692,9 @@ export default {
       if (path.startsWith('/api/')) return await api(req, env, path.slice(4));
       if (req.method !== 'GET' && req.method !== 'HEAD') return err(405, 'method');
       // Admin SPA: /never/god and deep links /never/god/<section>/<id>. Relative asset URLs are rewritten to absolute /never/ paths.
-      if (path === '/god' || path.startsWith('/god/')) {
-        const res = await asset(req, env, '/god.html', BASE);
+      // Flow editor (God-only, read-only case/world viewer): /never/editor, same headers and base rewrite as /god.
+      if (path === '/god' || path.startsWith('/god/') || path === '/editor' || path === '/editor/') {
+        const res = await asset(req, env, path.startsWith('/editor') ? '/editor.html' : '/god.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         headers.set('x-frame-options', 'DENY');

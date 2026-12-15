@@ -13,12 +13,19 @@ export const HOTSPOT_KINDS = ['door', 'object', 'clue'] as const;
 
 export type Line = { who: string; text: Text };
 export type Hotspot = { id: string; kind: (typeof HOTSPOT_KINDS)[number]; x: number; y: number; to?: string; label?: Text; action?: unknown };
-/** A room of the case. With place (a room id of the world library) the title, floor, plan position and picture come from the library; view picks the variant and camera angle. Without place the room carries its own title and image (legacy). */
-export type Room = { id: string; place?: string; view?: string; title?: Text; floor?: number; image?: string | null; map?: { x: number; y: number }; locked?: unknown; hotspots: Hotspot[] };
-export type Page = { id: string; kind?: string; room?: string; toRoom?: string; image?: string; hud?: Text; lines?: Line[]; action?: { label: Text } };
+/** A room of the case: a link to a room of the world library (place: title, floor, plan position). Without place the room carries its own title (legacy). Rooms hold no hotspots and no picture: those belong to scenes. */
+export type Room = { id: string; place?: string; title?: Text; floor?: number; map?: { x: number; y: number }; locked?: unknown };
+/** A scene the player looks at outside the step flow: the free-roam screen of a room (kind explore). view is its picture (a world view of the room); hotspots are tapped on that picture (x/y percent of it). Doors lead to a room, i.e. to that room's explore scene. */
+export const SCENE_KINDS = ['explore'] as const;
+export type Scene = { id: string; kind: (typeof SCENE_KINDS)[number]; room: string; view: string; hotspots?: Hotspot[] };
+/** A chapter groups steps in play order (one section of the flow editor canvas). Every step belongs to exactly one chapter. */
+export type Chapter = { id: string; title: Text; steps: string[] };
+export type Page = { id: string; kind?: string; room?: string; toRoom?: string; image?: string; hud?: Text; lines?: Line[]; action?: { label: Text }; shot?: string; hotspots?: Hotspot[] };
 export type Step = {
   id: string; title: Text; room: string | null; kind: StepKind;
-  image?: string; hud?: Text; lines?: Line[]; action?: { label: Text }; pages?: Page[];
+  image?: string; hud?: Text; lines?: Line[]; action?: { label: Text }; pages?: Page[]; shot?: string;
+  /** Hotspots on this step's own picture (x/y percent of it). Hotspots are bound to the frame that shows them, never to a room. */
+  hotspots?: Hotspot[];
   gives?: string[]; sets?: string[]; requires?: string[];
   minigame?: string; onFailBack?: string;
 };
@@ -37,6 +44,8 @@ export type CaseDoc = {
   clues?: Clue[];
   minigames?: MinigameRef[];
   rooms: Room[];
+  scenes?: Scene[];
+  chapters?: Chapter[];
   steps: Step[];
   edges: Edge[];
   deduction?: { unlockWhen?: string[]; digits?: { n: number; from: string }[]; onSolve?: { goto?: string } };

@@ -1,8 +1,8 @@
-# World entities (characters, places, props) live in ../world/ and are referenced by id: characters[].ref, rooms[].place + view, items[].prop, action.view. Step art (steps[].image) stays a plain file name and must be catalogued in the world library.
+# World entities (characters, places, props) live in ../world/ and are referenced by id: characters[].ref, rooms[].place, scenes[].view, items[].prop, action.view. Step art (steps[].image) stays a plain file name and must be catalogued in the world library.
 # nes-case/0.1 — Case 02 «ลิ้นชักหมายเลข 7» as structured data. Authoring source for the flow editor; NOT read by the game yet.
 # Built from the shipped code (event-02@0.2.1, event-core@1.10.1) + locales/{th,en}.json. Text strings are copied verbatim.
-# Top-level sections: case, characters, questions, round (randomisation), zodiac, flags, clues, items, minigames (inputs/outputs), rooms (hotspots), steps (scene nodes), edges (conditions), deduction, twist.
-# Coordinates: hotspot x/y are percent of the 720x1280 room image. Step nodes with kind=minigame reference minigames[].id.
+# Top-level sections: case, characters, questions, round (randomisation), zodiac, flags, clues, items, minigames (inputs/outputs), rooms (place links), scenes (room screens + hotspots), chapters, steps (scene nodes; may carry hotspots), edges (conditions), deduction, twist.
+# Coordinates: hotspot x/y are percent of the 720x1280 picture of the scene or step that owns the hotspot. Step nodes with kind=minigame reference minigames[].id.
 "@context":
   - ../world/context.yaml
   - room: { "@type": "@id" }
@@ -323,6 +323,25 @@ minigames:
 rooms:
   - id: living
     place: place/grandma-house/living
+  - id: kitchen
+    place: place/grandma-house/kitchen
+  - id: grandma
+    place: place/grandma-house/grandma-bedroom
+    locked:
+      message:
+        th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+        en: Grandma's bedroom is locked. You can't go in yet.
+  - id: study
+    place: place/grandma-house/study
+  - id: mek
+    place: place/grandma-house/mek-bedroom
+  - id: deck
+    place: place/grandma-house/deck
+# Scenes: the free-roam screen of each room (a tappable picture). Hotspots belong to the scene (or to a step / page), never to the room: x/y are percent of that scene picture.
+scenes:
+  - id: explore-living
+    kind: explore
+    room: living
     view: place/grandma-house/living/empty/wide
     hotspots:
       - id: door-kitchen
@@ -341,8 +360,9 @@ rooms:
         label:
           th: ห้องนอนย่า
           en: Grandma's room
-  - id: kitchen
-    place: place/grandma-house/kitchen
+  - id: explore-kitchen
+    kind: explore
+    room: kitchen
     view: place/grandma-house/kitchen/now-grandma/wide
     hotspots:
       - id: door-living
@@ -353,15 +373,9 @@ rooms:
         label:
           th: ห้องนั่งเล่น
           en: Living room
-  - id: grandma
-    place: place/grandma-house/grandma-bedroom
-    locked:
-      message:
-        th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
-        en: Grandma's bedroom is locked. You can't go in yet.
-    hotspots: []
-  - id: study
-    place: place/grandma-house/study
+  - id: explore-study
+    kind: explore
+    room: study
     view: place/grandma-house/study/shelf-wall/frontal
     hotspots:
       - id: door-mek
@@ -383,8 +397,9 @@ rooms:
           type: open-detail
           view: prop/framed-photo/nohands/desk
           overlay: clock-hands(round.hour)
-  - id: mek
-    place: place/grandma-house/mek-bedroom
+  - id: explore-mek
+    kind: explore
+    room: mek
     view: place/grandma-house/mek-bedroom/night/wide
     hotspots:
       - id: door-deck
@@ -403,8 +418,9 @@ rooms:
         label:
           th: ห้องทำงาน
           en: Study
-  - id: deck
-    place: place/grandma-house/deck
+  - id: explore-deck
+    kind: explore
+    room: deck
     view: place/grandma-house/deck/night/wide
     hotspots:
       - id: door-mek
@@ -415,6 +431,68 @@ rooms:
         label:
           th: ห้องนอนลุงเมฆ
           en: Uncle Mek's room
+# Chapters group the steps for the flow editor (one section per chapter, in play order). Every step is in exactly one chapter.
+chapters:
+  - id: ch1-opening
+    title:
+      th: เปิดเรื่อง (การ์ตูน)
+      en: Opening comic
+    steps:
+      - opening
+  - id: ch2-kitchen-ask
+    title:
+      th: ครัว · ย่าให้ไปหยิบสมุดสูตร
+      en: "Kitchen: Grandma asks for the recipe book"
+    steps:
+      - grandma-ask
+  - id: ch3-study-evening
+    title:
+      th: ห้องทำงาน (เย็น) · แผ่นดาวและตู้ลิ้นชัก
+      en: "Study (evening): star disc and drawer cabinet"
+    steps:
+      - study-shelf
+      - disc-front
+      - disc-back
+      - cabinet
+      - drawer-try
+  - id: ch4-kitchen-dinner
+    title:
+      th: ครัว (เย็น) · ผัดข้าวและมื้อเย็น
+      en: "Kitchen (evening): stir-fry and dinner"
+    steps:
+      - grandma-recipe
+      - stirfry
+      - recipe-card
+      - dinner
+  - id: ch5-deck-night
+    title:
+      th: ระเบียงชั้น 2 (ค่ำ) · โคม ความทรงจำ กล้อง
+      en: "2F deck (night): lantern, memory, telescope"
+    steps:
+      - night-sound
+      - porch-mek
+      - knot
+      - lantern-lit
+      - disc-insert
+      - lantern
+      - memory-1
+      - memory-2
+      - telescope
+      - chair
+      - connecting-star
+      - star-get
+  - id: ch6-study-night
+    title:
+      th: ห้องทำงาน (กลางคืน) · รหัสลิ้นชัก 7
+      en: "Study (night): drawer 7 code"
+    steps:
+      - study-night
+      - photo
+      - dial
+      - socket
+      - drawer-open
+      - collection
+      - done
 steps:
   - id: opening
     title:

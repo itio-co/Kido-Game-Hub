@@ -1,0 +1,42 @@
+/* Flow editor (module flow-editor, God-only desktop tool): light, Figma-like palette. Colour values live in the theme module. */
+:root {
+  --fe-white: #fff;
+  --fe-soft: #f4f4f4;
+  --fe-canvas: #efefef;
+  --fe-line: #e3e3e3;
+  --fe-muted: #999;
+  --fe-ink-2: #666;
+  --fe-ink: #222;
+  --fe-bar: #2c2c2c;
+  --fe-bar-2: #3d3d3d;
+  --fe-blue: #0d99ff;
+  --fe-link: #0d79d6;
+  --fe-blue-soft: #e5f4ff;
+  --fe-info-bg: #def0ff;
+  --fe-info-ink: #0b5ea8;
+  --fe-red: #f24822;
+  --fe-red-bg: #ffe1da;
+  --fe-red-ink: #b3260a;
+  --fe-green: #14ae5c;
+  --fe-green-bg: #daf5e6;
+  --fe-green-ink: #0b7a3e;
+  --fe-purple: #9747ff;
+  --fe-purple-bg: #efe3ff;
+  --fe-purple-ink: #6a1fc9;
+  --fe-yellow: #ffcd29;
+  --fe-orange: #ff9f1a;
+  --fe-pink: #ff5a8a;
+  --fe-brown: #b26b00;
+  --fe-violet: #7b61ff;
+  --fe-mini-b: #4b3b8f;
+  --fe-mini-a: #2b2350;
+  --fe-shadow: rgba(0, 0, 0, 0.12);
+  --fe-tag-bg: rgba(0, 0, 0, 0.7);
+  --fe-section-line: rgba(0, 0, 0, 0.07);
+  --fe-section-bg: rgba(0, 0, 0, 0.035);
+  --fe-glass: rgba(255, 255, 255, 0.35);
+  --fe-orange-a: rgba(255, 159, 26, 0.2);
+  --fe-green-a: rgba(20, 174, 92, 0.3);
+  --fe-blue-a: rgba(13, 153, 255, 0.3);
+  --fe-blue-a2: rgba(13, 153, 255, 0.08);
+}

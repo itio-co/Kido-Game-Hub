@@ -34,15 +34,21 @@ export function generateCaseMarkdown(doc: CaseDoc, world?: WorldIndex): string {
   });
   o.push('');
 
-  o.push('#### Rooms and hotspots', '', '| room | floor | image | hotspots |', '|---|---|---|---|');
+  o.push('#### Rooms and scenes', '', '| room | floor | scene | image | hotspots |', '|---|---|---|---|---|');
   for (const r of doc.rooms ?? []) {
     const w = r.place ? world?.entries.get(r.place)?.node : undefined;
     const title = r.title ?? (w?.name as Text | undefined);
     const floor = r.floor ?? (w?.floor as number | undefined);
-    const image = r.image !== undefined ? r.image : r.view && world ? (viewFile(world, r.view) ?? '—').replace(/^public\/img\/(case02\/)?/, '') : null;
-    o.push('| ' + t(title) + ' (' + r.id + ') | ' + (floor ?? '—') + ' | ' + (image ?? '—') + ' | ' + ((r.hotspots ?? []).map((h) => h.id + (h.to ? '→' + h.to : '') + ' (' + h.x + ', ' + h.y + ')').join('; ') || '—') + ' |');
+    const sc = (doc.scenes ?? []).find((x) => x.room === r.id);
+    const image = sc && world ? (viewFile(world, sc.view) ?? '—').replace(/^public\/img\/(case02\/)?/, '') : null;
+    o.push('| ' + t(title) + ' (' + r.id + ') | ' + (floor ?? '—') + ' | ' + (sc?.id ?? (r.locked ? 'locked' : '—')) + ' | ' + (image ?? '—') + ' | ' + ((sc?.hotspots ?? []).map((h) => h.id + (h.to ? '→' + h.to : '') + ' (' + h.x + ', ' + h.y + ')').join('; ') || '—') + ' |');
   }
   o.push('');
+  if (doc.chapters?.length) {
+    o.push('#### Chapters', '', '| chapter | steps |', '|---|---|');
+    for (const c of doc.chapters) o.push('| ' + t(c.title) + ' (' + c.id + ') | ' + c.steps.join(', ') + ' |');
+    o.push('');
+  }
 
   if (doc.minigames?.length) {
     o.push('#### Minigames', '', '| id | module | played at | produces |', '|---|---|---|---|');

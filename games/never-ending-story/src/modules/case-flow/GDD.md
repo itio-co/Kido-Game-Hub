@@ -28,4 +28,4 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
-| 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml (ลิงก์ไปคลัง `world` ด้วย id) |
+| 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml (ลิงก์ไปคลัง `world` ด้วย id) · `chapters[]` (ทุกขั้นอยู่ในบทเดียวตามลำดับ) · `scenes[]` ฉากสำรวจห้อง (ภาพ + จุดกด) · จุดกดผูกกับฉาก (scene / step / page) ห้องมีจุดกดหรือภาพไม่ได้ |

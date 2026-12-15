@@ -1,5 +1,5 @@
 import { hasFile, hasId, kindOf, viewFile, type WorldIndex } from '../world/index.ts';
-import { CASE_SCHEMA, HOTSPOT_KINDS, LONG_LINE_CHARS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
+import { CASE_SCHEMA, HOTSPOT_KINDS, LONG_LINE_CHARS, SCENE_KINDS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -76,34 +76,53 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
   const roomIds = ids(rooms, 'rooms');
   const stepIds = ids(steps, 'steps');
 
-  // rooms and hotspots
+  const scenes = list('scenes');
+  const chapters = list('chapters');
+  const sceneIds = ids(scenes, 'scenes');
+  // hotspots belong to the frame that shows them (a scene, a step or a page), never to a room
+  const checkHotspots = (v: unknown, at: string): void => {
+    if (v == null) return;
+    if (!Array.isArray(v)) { err(at + '.hotspots', 'must be a list'); return; }
+    const hs = new Set<string>();
+    (v as unknown[]).forEach((h, i) => {
+      if (!isObj(h)) { err(at + '.hotspots[' + i + ']', 'must be a mapping'); return; }
+      const hp = at + '.hotspots.' + String(h.id ?? i);
+      if (!isStr(h.id)) err(hp, 'missing id');
+      else if (hs.has(h.id)) err(hp, 'duplicate hotspot id in this frame');
+      else hs.add(h.id);
+      if (!(HOTSPOT_KINDS as readonly unknown[]).includes(h.kind)) err(hp + '.kind', 'kind must be one of ' + HOTSPOT_KINDS.join(', '));
+      for (const ax of ['x', 'y'] as const) {
+        const n = h[ax];
+        if (typeof n !== 'number' || n < 0 || n > 100) err(hp + '.' + ax, 'must be a percent between 0 and 100');
+      }
+      if (h.kind === 'door' && (!isStr(h.to) || !roomIds.has(h.to))) err(hp + '.to', 'door leads to unknown room "' + String(h.to) + '"');
+    });
+  };
+
+  // rooms: links to the world library, no picture and no hotspots of their own
   rooms.forEach((r) => {
-    const rp = `rooms.${String(r.id)}`;
+    const rp = 'rooms.' + String(r.id);
     if (r.place !== undefined) {
       if (!world) warn(rp + '.place', 'world library not loaded: place and view are not checked');
       for (const k of ['title', 'floor', 'image', 'map'] as const) if (r[k] !== undefined) err(rp + '.' + k, k + ' comes from the world library (place ' + String(r.place) + '); remove it from the case');
-      if (isStr(r.view) && isStr(r.place) && !r.view.startsWith(r.place + '/')) err(rp + '.view', 'view ' + r.view + ' does not belong to place ' + r.place);
-    } else {
-      checkText(r.title, rp + '.title');
-      if (r.image !== null && !isStr(r.image)) err(rp + '.image', 'image must be a file name or null');
-    }
-    if (r.hotspots == null) return;
-    if (!Array.isArray(r.hotspots)) { err(rp + '.hotspots', 'must be a list'); return; }
-    const hs = new Set<string>();
-    (r.hotspots as unknown[]).forEach((h, i) => {
-      if (!isObj(h)) { err(`${rp}.hotspots[${i}]`, 'must be a mapping'); return; }
-      const hp = `${rp}.hotspots.${String(h.id ?? i)}`;
-      if (!isStr(h.id)) err(hp, 'missing id');
-      else if (hs.has(h.id)) err(hp, 'duplicate hotspot id in this room');
-      else hs.add(h.id);
-      if (!(HOTSPOT_KINDS as readonly unknown[]).includes(h.kind)) err(hp + '.kind', `kind must be one of ${HOTSPOT_KINDS.join(', ')}`);
-      for (const ax of ['x', 'y'] as const) {
-        const v = h[ax];
-        if (typeof v !== 'number' || v < 0 || v > 100) err(`${hp}.${ax}`, 'must be a percent between 0 and 100');
-      }
-      if (h.kind === 'door' && (!isStr(h.to) || !roomIds.has(h.to))) err(hp + '.to', `door leads to unknown room "${String(h.to)}"`);
-    });
+    } else checkText(r.title, rp + '.title');
+    if (r.hotspots !== undefined) err(rp + '.hotspots', 'hotspots belong to a scene, step or page (the frame whose picture shows them), not to a room');
+    if (r.view !== undefined) err(rp + '.view', 'a room has no picture; the picture of its free-roam screen is scenes[].view');
   });
+  // scenes: free-roam screens, one picture each
+  const roomOfScene = new Map<string, string>();
+  scenes.forEach((sc) => {
+    const at = 'scenes.' + String(sc.id);
+    if (!(SCENE_KINDS as readonly unknown[]).includes(sc.kind)) err(at + '.kind', 'kind must be one of ' + SCENE_KINDS.join(', '));
+    if (!isStr(sc.room) || !roomIds.has(sc.room)) err(at + '.room', 'unknown room "' + String(sc.room) + '"');
+    else if (roomOfScene.has(sc.room)) err(at + '.room', 'room ' + sc.room + ' already has scene ' + roomOfScene.get(sc.room));
+    else roomOfScene.set(sc.room, String(sc.id));
+    const room = rooms.find((r) => r.id === sc.room);
+    if (!isStr(sc.view)) err(at + '.view', 'missing view (the picture of this scene)');
+    else if (room && isStr(room.place) && !sc.view.startsWith(room.place + '/')) err(at + '.view', 'view ' + sc.view + ' does not belong to the room place ' + String(room.place));
+    checkHotspots(sc.hotspots, at);
+  });
+  rooms.forEach((r) => { if (!r.locked && isStr(r.id) && !roomOfScene.has(r.id) && scenes.length) warn('rooms.' + r.id, 'room has no explore scene and is not locked: a door to it shows nothing'); });
 
   // reference helpers
   const ref = (v: unknown, set: Set<string>, path: string, what: string) => { if (!isStr(v) || !set.has(v)) err(path, `unknown ${what} "${String(v)}"`); };
@@ -132,6 +151,7 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
     if (!(STEP_KINDS as readonly unknown[]).includes(s.kind)) err(sp + '.kind', `kind must be one of ${STEP_KINDS.join(', ')}`);
     if (s.room !== null && s.room !== undefined && (!isStr(s.room) || !roomIds.has(s.room))) err(sp + '.room', `unknown room "${String(s.room)}"`);
     lines(s.lines, sp + '.lines');
+    checkHotspots(s.hotspots, sp);
     if (s.pages !== undefined) {
       if (!Array.isArray(s.pages)) err(sp + '.pages', 'must be a list');
       else (s.pages as unknown as Page[]).forEach((p, i) => {
@@ -139,6 +159,7 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
         if (!isObj(p)) { err(pp, 'page must be a mapping'); return; }
         if (!isStr(p.id)) err(pp, 'missing page id');
         lines(p.lines, pp + '.lines');
+        checkHotspots(p.hotspots, sp + '.pages.' + String(p.id));
         if (p.room !== undefined && (!isStr(p.room) || !roomIds.has(p.room))) err(pp + '.room', `unknown room "${p.room}"`);
         if (p.toRoom !== undefined && (!isStr(p.toRoom) || !roomIds.has(p.toRoom))) err(pp + '.toRoom', `unknown room "${p.toRoom}"`);
       });
@@ -202,6 +223,28 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
     for (const s of steps) if (s.kind !== 'end' && !(outAdj.get(String(s.id)) ?? []).length) warn(`steps.${String(s.id)}`, 'dead end: no outgoing edge');
   }
 
+  // scene ids must not collide with step ids (both are frames of the flow canvas)
+  for (const id of sceneIds) if (stepIds.has(id)) err('scenes.' + id, 'id is also a step id');
+  // chapters: every step in exactly one chapter
+  if (chapters.length) {
+    ids(chapters, 'chapters');
+    const placed = new Map<string, string>();
+    chapters.forEach((c) => {
+      const cp = 'chapters.' + String(c.id);
+      checkText(c.title, cp + '.title');
+      if (!Array.isArray(c.steps) || !c.steps.length) { err(cp + '.steps', 'must be a non-empty list of step ids'); return; }
+      (c.steps as unknown[]).forEach((st, i) => {
+        if (!isStr(st) || !stepIds.has(st)) { err(cp + '.steps[' + i + ']', 'unknown step "' + String(st) + '"'); return; }
+        if (placed.has(st)) err(cp + '.steps[' + i + ']', 'step "' + st + '" is already in chapter ' + placed.get(st));
+        else placed.set(st, String(c.id));
+      });
+    });
+    for (const st of stepIds) if (!placed.has(st)) err('chapters', 'step "' + st + '" is in no chapter');
+    const order = steps.map((x) => String(x.id)).filter((x) => placed.has(x));
+    const chOrder = chapters.flatMap((c) => (Array.isArray(c.steps) ? (c.steps as unknown[]).map(String) : [])).filter((x) => placed.has(x));
+    if (order.join() !== chOrder.join()) warn('chapters', 'chapters do not list the steps in the order of steps[]');
+  } else if (steps.length) warn('chapters', 'no chapters: the flow editor shows every step in one section');
+
   // deduction and twist
   if (isObj(doc.deduction)) {
     const d = doc.deduction;
@@ -224,8 +267,8 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
       if (!hasId(world, v)) err(path, 'unknown world entity "' + v + '"');
       else if (!kinds.includes(kindOf(world, v) ?? '')) err(path, '"' + v + '" is a ' + String(kindOf(world, v)) + ', expected ' + kinds.join(' or '));
     };
-    for (const key of ['characters', 'rooms', 'items', 'steps', 'case'] as const) walk(doc[key], key, key);
-    rooms.forEach((r) => { if (isStr(r.place) && isStr(r.view) && hasId(world, r.view) && viewFile(world, r.view) === null) warn('rooms.' + String(r.id), 'view has no picture file'); });
+    for (const key of ['characters', 'rooms', 'scenes', 'items', 'steps', 'case'] as const) walk(doc[key], key, key);
+    scenes.forEach((sc) => { if (isStr(sc.view) && hasId(world, sc.view) && viewFile(world, sc.view) === null) warn('scenes.' + String(sc.id), 'view has no picture file'); });
     const imgs = new Set<string>();
     const pick = (v: unknown, key = ''): void => { if (Array.isArray(v)) v.forEach((x) => pick(x, key)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) pick(x, k); else if (key === 'image' && typeof v === 'string' && !v.startsWith('dynamic:')) imgs.add(v); };
     pick(doc.steps);
