@@ -124,7 +124,7 @@ export function parseYaml(source: string): unknown {
         continue;
       }
       const c = keyColon(rest);
-      if (c >= 0 && rest[0] !== '"' ? true : c >= 0) {
+      if (c >= 0) {
         // "- key: value": an item that is a mapping; its keys start at the column of "key"
         const itemIndent = indent + (ln.text.length - rest.length);
         const obj: Record<string, unknown> = {};
