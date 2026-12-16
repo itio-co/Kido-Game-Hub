@@ -18,6 +18,7 @@
   ],
   "exclude": [
     "tests/i18n.test.ts",
+    "tests/flowEditorFields.test.ts",
     "tests/leaderboardAll.test.ts",
     "tests/linePicture.test.ts",
     "tests/lineSignupTicket.test.ts"

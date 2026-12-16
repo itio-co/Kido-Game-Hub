@@ -438,7 +438,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   // Flow editor save (flow-editor 0.1.2): God edits Case 01 -> validates the YAML -> opens a PR on the case file.
-  if (path === '/god/editor-pr') return flowEditorSaveApi(req, env);
+  if (path === '/god/editor-pr' || path.startsWith('/god/editor-pr/')) return flowEditorSaveApi(req, env, path.slice('/god/editor-pr'.length));
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
@@ -703,7 +703,7 @@ export default {
       // Admin SPA: /never/god and deep links /never/god/<section>/<id>. Relative asset URLs are rewritten to absolute /never/ paths.
       // Flow editor (God-only, read-only case/world viewer): /never/editor, same headers and base rewrite as /god.
       if (path === '/god' || path.startsWith('/god/') || path === '/editor' || path === '/editor/') {
-        const res = await asset(req, env, path.startsWith('/editor') ? '/editor.html' : '/god.html', BASE);
+        const res = await asset(req, env, path.startsWith('/editor') || path === '/god/github/editor' ? '/editor.html' : '/god.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         headers.set('x-frame-options', 'DENY');

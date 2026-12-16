@@ -1,11 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { god, ApiError } from '../god/api';
-  import { appBase } from '../../lib/deployment';
+  import { appBase, appStorage } from '../../lib/deployment';
   import { buildModel, pathTo, type EditorData, type EditorModel, type TreeNode } from './model.ts';
   import { assetUrl } from './assets.ts';
   import { EDITOR_FLAG, canOpenEditor, pickEditorEvent, type EditorEvents } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
+  import FieldEditor from './FieldEditor.svelte';
+  import { openDoc, docText, setAt, deleteAt, addItem, moveItem, valueAt, pathForKey, edgesFrom, suggestions, type YDoc, type YPath, type FieldOps } from './yamlEdit.ts';
+  import { parseYaml, validateCase } from '../case-flow/index.ts';
+  import { indexWorld } from '../world/index.ts';
   import Tree from './Tree.svelte';
   import Inspector from './Inspector.svelte';
   import MapView from './MapView.svelte';
@@ -24,37 +28,138 @@
   const backHref = $derived(`${appBase()}/god#/events/${encodeURIComponent(eventId)}`);
   let focus = $state(0);
   let open = $state(new Set<string>());
-  // nes-case01-flow: editing. The case file text comes from the God-only editor data (caseYaml). Save sends it to
-  // POST /api/god/editor-pr, which validates it on the server and opens a PR on the case file for review.
+  // nes-case01-flow: editing (owner decisions 2026-12-16). Two modes over one draft text: fields (forms in the inspector that edit
+  // the YAML Document in place) and YAML (the whole file as text). Save = POST /api/god/editor-pr/start (server validates,
+  // answers a GitHub OAuth URL) -> GitHub -> /never/god/github/editor?code&state -> POST .../finish: the server commits as the
+  // God's own GitHub account, into their open editor PR or a new one. The draft waits in sessionStorage during the round trip.
+  type GhStatus = { configured: boolean; linked: boolean; login: string | null; canLink: boolean };
+  type Pending = { eventId: string; yaml?: string; note?: string };
+  const PENDING_KEY = 'fe-pending-save';
+  const savedKey = (id: string) => 'fe-saved:' + id;
+  let baseData = $state.raw<EditorData | null>(null);
   let caseYaml = $state<string | null>(null);
   let editing = $state(false);
+  let editMode = $state<'fields' | 'yaml'>('fields');
   let draft = $state('');
+  let savedYaml = $state<string | null>(null);
+  let savedPr = $state<{ number: number; url: string } | null>(null);
   let saveNote = $state('');
   let saving = $state(false);
-  let saveMsg = $state<{ kind: 'ok' | 'err'; text: string; url?: string } | null>(null);
+  let saveMsg = $state<{ kind: 'ok' | 'err' | 'info'; text: string; url?: string } | null>(null);
+  let gh = $state<GhStatus | null>(null);
+  let localErrors = $state(0);
+  let yamlError = $state<string | null>(null);
+  let ydoc = $state.raw<YDoc | null>(null);
+  let ydocSrc = $state<string | null>(null);
+  let rev = $state(0);
   const canSave = $derived(eventId === 'case-01' && caseYaml !== null);
-  const dirty = $derived(caseYaml !== null && draft !== caseYaml);
+  const dirty = $derived(caseYaml !== null && draft !== (savedYaml ?? caseYaml));
+  const changedFromProd = $derived(caseYaml !== null && draft !== caseYaml);
 
-  async function saveEdit() {
-    if (saving || !dirty) return;
+  // GitHub OAuth came back here (/never/god/github/editor?code&state): read it once and drop it from the URL.
+  let callback: { code: string | null; state: string | null; error: string | null; pending: Pending | null } | null = null;
+  if (/\/god\/github\/editor\/?$/.test(location.pathname)) {
+    let pending: Pending | null = null;
+    try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as Pending | null; } catch { pending = null; }
+    sessionStorage.removeItem(PENDING_KEY);
+    callback = { code: q.get('code'), state: q.get('state'), error: q.get('error'), pending };
+    const ev = pending?.eventId ?? 'case-01';
+    q.delete('code'); q.delete('state'); q.delete('error'); q.set('event', ev);
+    history.replaceState(null, '', appBase() + '/editor?event=' + encodeURIComponent(ev));
+  }
+
+  function errText(e: unknown): string {
+    const st = e instanceof ApiError ? e.status : 0;
+    const d = e instanceof ApiError ? e.data : {};
+    const code = typeof d.error === 'string' ? d.error : e instanceof ApiError ? e.code : '';
+    if (code === 'yaml-parse') return 'YAML ผิดรูปแบบ: ' + String(d.message ?? '');
+    if (code === 'invalid') return 'ไฟล์ไม่ผ่านการตรวจ: ' + ((d.issues as { path: string; message: string }[] | undefined) ?? []).map((i) => i.path + ' ' + i.message).join(' · ');
+    if (code === 'no-changes') return 'ไม่มีการเปลี่ยนแปลง';
+    if (code === 'github-not-configured') return 'ระบบยังไม่ได้ตั้ง GitHub OAuth (เจ้าของต้องตั้งค่า)';
+    if (code === 'no-player') return 'ต้องเข้าสู่ระบบด้วยบัญชีผู้เล่นที่เป็น God (เข้าด้วยรหัสผ่านอย่างเดียวเปิด PR ในชื่อคุณไม่ได้)';
+    if (code === 'github-mismatch') return 'บัญชี GitHub ที่เพิ่งอนุญาตไม่ใช่บัญชีที่เชื่อมไว้ (@' + String(d.login ?? '') + ')';
+    if (code === 'github-taken') return 'บัญชี GitHub นี้เชื่อมกับผู้เล่นอื่นอยู่แล้ว';
+    if (code === 'github-scope') return 'GitHub ไม่ได้ให้สิทธิ์เขียน repo (public_repo)';
+    if (code === 'github-no-write') return 'บัญชี GitHub @' + String(d.login ?? '') + ' ไม่มีสิทธิ์เขียน itio-co/Kido-Game-Hub';
+    if (code === 'bad-state') return 'การยืนยันกับ GitHub หมดอายุ ลองบันทึกใหม่';
+    if (st === 401 || st === 403) return 'ไม่มีสิทธิ์บันทึก (ต้องเป็น God และเปิด feature:flow-editor)';
+    return 'บันทึกไม่สำเร็จ (' + (code || st) + ')';
+  }
+
+  async function loadGh() {
+    try { gh = await god<GhStatus>('editor-pr/status'); } catch { gh = null; }
+  }
+
+  /** Save (or link only, without yaml): the server validates, then we go to GitHub and come back to finish. */
+  async function startSave(linkOnly = false) {
+    if (saving || (!linkOnly && !changedFromProd)) return;
     saving = true; saveMsg = null;
     try {
-      const res = await god<{ pr?: { number?: number; url?: string }; warnings?: number }>('editor-pr', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ eventId, yaml: draft, note: saveNote }) });
-      saveMsg = { kind: 'ok', text: 'เปิด PR #' + (res.pr?.number ?? '?') + ' ให้รีวิวแล้ว', url: res.pr?.url };
-      caseYaml = draft;
-    } catch (e) {
-      const st = e instanceof ApiError ? e.status : 0;
-      const d = (e instanceof ApiError ? (e as unknown as { data?: Record<string, unknown> }).data : null) ?? null;
-      const code = typeof d?.error === 'string' ? d.error : '';
-      let text = 'บันทึกไม่สำเร็จ (' + st + ')';
-      if (code === 'yaml-parse') text = 'YAML ผิดรูปแบบ: ' + String(d?.message ?? '');
-      else if (code === 'invalid') text = 'ไฟล์ไม่ผ่านการตรวจ: ' + ((d?.issues as { path: string; message: string }[] | undefined) ?? []).map((i) => i.path + ' ' + i.message).join(' · ');
-      else if (code === 'no-changes') text = 'ไม่มีการเปลี่ยนแปลงจากไฟล์บน main';
-      else if (code === 'not-configured' || code === 'github-forbidden') text = 'ยังเปิด PR ไม่ได้: GitHub App ของระบบยังไม่ได้ตั้งค่าหรือยังไม่มีสิทธิ์เขียน repo (ต้องให้เจ้าของตั้งค่า)';
-      else if (st === 401 || st === 403) text = 'ไม่มีสิทธิ์บันทึก (ต้องเป็น God และเปิด feature:flow-editor)';
-      saveMsg = { kind: 'err', text };
-    } finally { saving = false; }
+      const body: Pending = linkOnly ? { eventId } : { eventId, yaml: draft, note: saveNote };
+      const res = await god<{ url?: string }>('editor-pr/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.url) throw new ApiError(0, 'no-url');
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify(body));
+      saveMsg = { kind: 'info', text: 'กำลังไป GitHub เพื่อยืนยันบัญชี…' };
+      location.assign(res.url);
+    } catch (e) { saveMsg = { kind: 'err', text: errText(e) }; saving = false; }
   }
+
+  async function finishSave(cb: NonNullable<typeof callback>) {
+    if (cb.error || !cb.code || !cb.state || !cb.pending) { saveMsg = { kind: 'err', text: cb.error ? 'ยกเลิกที่ GitHub (' + cb.error + ')' : 'ไม่พบงานที่รอบันทึก ลองใหม่' }; if (cb.pending?.yaml) { draft = cb.pending.yaml; editing = true; } return; }
+    editing = true; saving = true;
+    if (cb.pending.yaml) { draft = cb.pending.yaml; saveNote = cb.pending.note ?? ''; }
+    saveMsg = { kind: 'info', text: cb.pending.yaml ? 'กำลังบันทึกเป็น PR…' : 'กำลังเชื่อมบัญชี GitHub…' };
+    try {
+      const res = await god<{ login?: string; linked?: boolean; added?: boolean; pr?: { number: number; url: string }; mainChanged?: boolean }>('editor-pr/finish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...cb.pending, code: cb.code, state: cb.state }) });
+      if (!cb.pending.yaml) { saveMsg = { kind: 'ok', text: 'เชื่อมบัญชี GitHub @' + (res.login ?? '') + ' แล้ว' }; }
+      else {
+        const pr = res.pr!;
+        savedYaml = cb.pending.yaml; savedPr = pr;
+        try { appStorage.setItem(savedKey(eventId), JSON.stringify({ yaml: cb.pending.yaml, pr })); } catch { /* storage full: the PR still has it */ }
+        saveMsg = { kind: 'ok', url: pr.url, text: (res.added ? 'เพิ่ม commit เข้า PR #' + pr.number + ' ของคุณ' : 'เปิด PR #' + pr.number) + ' ในชื่อ @' + (res.login ?? '') + ' แล้ว' + (res.mainChanged ? ' · main แก้ไฟล์นี้หลังเวอร์ชันใน editor ไปแก้ conflict ใน PR' : '') };
+      }
+    } catch (e) { saveMsg = { kind: 'err', text: errText(e) }; }
+    finally { saving = false; await loadGh(); }
+  }
+
+  // field mode: keep a YAML Document in step with the draft (re-parse only when the text changed outside the form)
+  $effect(() => {
+    if (!editing || editMode !== 'fields' || draft === ydocSrc) return;
+    const d = openDoc(draft);
+    if (d.errors.length) { yamlError = d.errors[0]!.message.split('\n')[0]!; ydoc = null; }
+    else { yamlError = null; ydoc = d; }
+    ydocSrc = draft; rev++;
+  });
+  function apply(fn: (d: YDoc) => void) {
+    if (!ydoc) return;
+    fn(ydoc);
+    draft = docText(ydoc, caseYaml ?? undefined); ydocSrc = draft; rev++;
+  }
+  const ops: FieldOps = {
+    set: (p, v) => apply((d) => setAt(d, p, v)), del: (p) => apply((d) => deleteAt(d, p)),
+    add: (p, v) => apply((d) => addItem(d, p, v)), move: (p, a, b) => apply((d) => moveItem(d, p, a, b)),
+  };
+  const draftJs = $derived.by(() => { void rev; return ydoc ? ydoc.toJS() : null; });
+  const sugg = $derived(suggestions(draftJs));
+  const selPath = $derived<YPath | null>(draftJs && selected ? pathForKey(selected, draftJs) : null);
+  const selValue = $derived.by(() => { void rev; return ydoc && selPath ? valueAt(ydoc, selPath) : null; });
+  const selStep = $derived(selPath && selPath.length === 2 && selPath[0] === 'steps' ? String((selValue as { id?: unknown } | null)?.id ?? '') : '');
+
+  // live preview: the canvas and the check follow the draft (both modes), a moment after typing stops
+  let previewTimer: number | undefined;
+  $effect(() => {
+    const text = draft; const base = baseData;
+    if (!editing || !base) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      try {
+        const doc = parseYaml(text);
+        localErrors = validateCase(doc, indexWorld(base.worldFiles)).filter((i) => i.level === 'error').length;
+        model = buildModel({ ...base, caseDoc: doc as EditorData['caseDoc'] });
+        if (editMode === 'yaml') yamlError = null;
+      } catch (e) { yamlError = e instanceof Error ? e.message : String(e); }
+    }, 350);
+  });
 
   // The case + world data is not in this bundle: it comes from GET /api/god/editor-data after the gate passes.
   async function load() {
@@ -75,12 +180,20 @@
       if (!pick.data) { gate = 'noevent'; return; }
       if (!pick.data.caseDoc || !Array.isArray(pick.data.worldFiles)) { gate = 'error'; return; }
       model = buildModel(pick.data);
-      caseYaml = typeof (pick.data as { caseYaml?: unknown }).caseYaml === 'string' ? (pick.data as { caseYaml: string }).caseYaml : null;
+      baseData = pick.data;
+      caseYaml = typeof pick.data.caseYaml === 'string' ? pick.data.caseYaml : null;
       draft = caseYaml ?? '';
+      // a God's last saved version (in their PR, not on prod yet) is where their next edit starts
+      try {
+        const saved = JSON.parse(appStorage.getItem(savedKey(eventId)) ?? 'null') as { yaml?: string; pr?: { number: number; url: string } } | null;
+        if (saved?.yaml && caseYaml !== null && saved.yaml !== caseYaml) { savedYaml = saved.yaml; savedPr = saved.pr ?? null; draft = saved.yaml; }
+      } catch { /* ignore */ }
       for (const n of [...model.caseTree, ...model.worldTree].slice(0, 12)) open.add(n.key);
       if (selected) expandTo(selected);
       open = new Set(open);
       gate = 'ok';
+      if (callback) { const cb = callback; callback = null; await finishSave(cb); }
+      if (eventId === 'case-01') void loadGh();
     } catch (e) {
       gate = e instanceof ApiError && e.status === 401 ? 'login' : e instanceof ApiError && e.status === 403 ? 'denied' : 'error';
     }
@@ -143,15 +256,25 @@
       <span class="fe-ro">{canSave ? (dirty ? 'มีการแก้ไขที่ยังไม่บันทึก' : 'แก้ไขได้ · บันทึกเป็น PR') : 'อ่านอย่างเดียว'} · v{version}</span>
     </header>
     {#if editing && canSave}
-      <section class="fe-edit" data-testid="fe-edit-panel">
-        <textarea data-testid="fe-yaml" bind:value={draft} spellcheck="false" aria-label="case01.yaml"></textarea>
-        <div class="fe-editbar">
-          <input data-testid="fe-note" bind:value={saveNote} maxlength="500" placeholder="หมายเหตุถึงผู้รีวิว (ไม่บังคับ)" />
-          <button data-testid="fe-revert" onclick={() => { draft = caseYaml ?? ''; saveMsg = null; }} disabled={!dirty || saving}>คืนค่าเดิม</button>
-          <button class="fe-save" data-testid="fe-save" onclick={saveEdit} disabled={!dirty || saving}>{saving ? 'กำลังเปิด PR…' : 'บันทึกเป็น PR'}</button>
-          {#if saveMsg}<span class:fe-ok={saveMsg.kind === 'ok'} class:fe-err={saveMsg.kind === 'err'} data-testid="fe-save-msg">{saveMsg.text} {#if saveMsg.url}<a href={saveMsg.url} target="_blank" rel="noopener">เปิด PR</a>{/if}</span>{/if}
-        </div>
-      </section>
+      <div class="fe-editbar" data-testid="fe-edit-panel">
+        <div class="fe-modes"><button class:fe-on={editMode === 'fields'} data-testid="fe-mode-fields" onclick={() => (editMode = 'fields')}>ช่องกรอก</button><button class:fe-on={editMode === 'yaml'} data-testid="fe-mode-yaml" onclick={() => (editMode = 'yaml')}>YAML</button></div>
+        <span class="fe-gh" data-testid="fe-gh">
+          {#if !gh}…
+          {:else if !gh.configured}<span class="fe-err">GitHub OAuth ยังไม่ได้ตั้งค่า</span>
+          {:else if !gh.canLink}<span class="fe-err">ต้องเข้าด้วยบัญชีผู้เล่นที่เป็น God</span>
+          {:else if !gh.linked}ยังไม่ได้เชื่อม GitHub <button data-testid="fe-gh-link" onclick={() => startSave(true)} disabled={saving}>เชื่อมบัญชี GitHub</button>
+          {:else}PR ในชื่อ <b>@{gh.login}</b>{/if}
+        </span>
+        <span class:fe-err={localErrors > 0} class="fe-check" data-testid="fe-check">{yamlError ? 'YAML ผิดรูปแบบ' : localErrors ? 'ตรวจไม่ผ่าน ' + localErrors : 'ตรวจผ่าน'}</span>
+        {#if savedPr}<a class="fe-prlink" href={savedPr.url} target="_blank" rel="noopener" data-testid="fe-my-pr">PR #{savedPr.number} ของคุณ</a>{/if}
+        <input data-testid="fe-note" bind:value={saveNote} maxlength="500" placeholder="หมายเหตุถึงผู้รีวิว (ไม่บังคับ)" />
+        <button data-testid="fe-revert" onclick={() => { draft = savedYaml ?? caseYaml ?? ''; saveMsg = null; }} disabled={!dirty || saving}>คืนค่า</button>
+        <button class="fe-save" data-testid="fe-save" onclick={() => startSave(false)} disabled={!changedFromProd || saving || !!yamlError || localErrors > 0 || !gh?.configured || !gh?.canLink}>{saving ? 'กำลังบันทึก…' : gh && !gh.linked ? 'เชื่อม GitHub แล้วบันทึกเป็น PR' : 'บันทึกเป็น PR'}</button>
+      </div>
+      {#if saveMsg}<div class="fe-msg" class:fe-ok={saveMsg.kind === 'ok'} class:fe-err={saveMsg.kind === 'err'} data-testid="fe-save-msg">{saveMsg.text} {#if saveMsg.url}<a href={saveMsg.url} target="_blank" rel="noopener">เปิด PR</a>{/if}</div>{/if}
+      {#if editMode === 'yaml'}
+        <section class="fe-edit"><textarea data-testid="fe-yaml" bind:value={draft} spellcheck="false" aria-label="case01.yaml"></textarea>{#if yamlError}<p class="fe-err fe-yerr">{yamlError}</p>{/if}</section>
+      {/if}
     {/if}
     <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'}>
       {#if tab === 'flow' || tab === 'world'}
@@ -184,7 +307,28 @@
           <CoverageView {model} onselect={(k) => (selected = k)} />
         {/if}
       </main>
-      <aside class="fe-right"><div class="fe-ph">Inspector</div><Inspector {info} onselect={(k) => select(k)} /></aside>
+      <aside class="fe-right" class:fe-wide={editing && editMode === 'fields'}>
+        {#if editing && canSave && editMode === 'fields'}
+          <div class="fe-ph">แก้ไขแบบช่องกรอก</div>
+          <div class="fe-fields" data-testid="fe-fields">
+            {#each Object.entries(sugg) as [k, vals] (k)}<datalist id={'fe-dl-' + k}>{#each vals as v (v)}<option value={v}></option>{/each}</datalist>{/each}
+            {#if yamlError}<p class="fe-err">YAML ผิดรูปแบบ แก้ในโหมด YAML ก่อน: {yamlError}</p>
+            {:else if !selPath}<p class="fe-muted">เลือกฉาก จุดกด step ลูกศร หรือบท แล้วแก้ช่องที่นี่ หรือ <button class="fe-linkbtn" data-testid="fe-whole" onclick={() => select('case')}>แก้ทุกช่องของไฟล์</button>{selected ? ' (รายการนี้คำนวณจากข้อมูลอื่น แก้ตรงไม่ได้)' : ''}</p>
+            {:else}
+              <h3 class="fe-fh">{selPath.length ? selPath.join(' › ') : 'ทั้งไฟล์ case01.yaml'}</h3>
+              {#key selPath.join('.')}<FieldEditor value={selValue} path={selPath} name={String(selPath.at(-1) ?? '')} openDepth={selPath.length ? 2 : 1} {sugg} {ops} />{/key}
+              {#if selStep}
+                <h3 class="fe-fh">ลูกศรออกจาก step «{selStep}» (edges)</h3>
+                {#each edgesFrom(draftJs, selStep) as i (i)}
+                  <div class="fe-edge" data-testid={'fe-edge-' + i}><FieldEditor value={valueAt(ydoc!, ['edges', i])} path={['edges', i]} name="edge" {sugg} {ops} /><button onclick={() => ops.del(['edges', i])}>ลบลูกศร</button></div>
+                {/each}
+                <button data-testid="fe-edge-add" onclick={() => ops.add(['edges'], { from: selStep, to: '', when: '' })}>+ ลูกศรใหม่จาก step นี้</button>
+              {/if}
+            {/if}
+          </div>
+        {/if}
+        <div class="fe-ph">Inspector</div><Inspector {info} onselect={(k) => select(k)} />
+      </aside>
     </div>
   </div>
 {/if}
@@ -202,13 +346,23 @@
   nav button.fe-on { background: var(--fe-blue); color: var(--fe-white); font-weight: 600; }
   .fe-stats { margin-left: auto; color: var(--fe-muted); }
   .fe-ro { color: var(--fe-yellow); }
-  .fe-editbtn, .fe-editbar button { font: inherit; cursor: pointer; border: 1px solid var(--fe-line); border-radius: 6px; padding: 3px 10px; }
-  .fe-edit { flex: none; display: flex; flex-direction: column; height: 45%; border-bottom: 1px solid var(--fe-line); background: var(--fe-white); }
-  .fe-edit textarea { flex: 1; min-height: 0; border: 0; padding: 8px 12px; font: 12px/1.45 ui-monospace, monospace; resize: none; white-space: pre; }
-  .fe-editbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; }
-  .fe-editbar input { flex: 1; font: inherit; padding: 3px 8px; }
+  .fe-editbtn, .fe-editbar button, .fe-fields > button, .fe-edge button { font: inherit; cursor: pointer; border: 1px solid var(--fe-line); border-radius: 6px; padding: 3px 10px; background: var(--fe-white); color: var(--fe-ink); }
+  .fe-editbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; background: var(--fe-white); border-bottom: 1px solid var(--fe-line); flex-wrap: wrap; }
+  .fe-editbar input { flex: 1; min-width: 140px; font: inherit; padding: 3px 8px; }
   .fe-editbar .fe-save { background: var(--fe-blue); color: var(--fe-white); }
   .fe-editbar button:disabled { opacity: .5; cursor: default; }
+  .fe-modes { display: flex; } .fe-modes button { border-radius: 0; } .fe-modes button.fe-on { background: var(--fe-blue); color: var(--fe-white); }
+  .fe-gh button { padding: 1px 8px; margin-left: 4px; }
+  .fe-check { color: var(--fe-green-ink); } .fe-prlink { color: var(--fe-link); }
+  .fe-msg { flex: none; padding: 4px 12px; font-size: 12px; background: var(--fe-white); border-bottom: 1px solid var(--fe-line); }
+  .fe-edit { flex: none; display: flex; flex-direction: column; height: 45%; border-bottom: 1px solid var(--fe-line); background: var(--fe-white); }
+  .fe-edit textarea { flex: 1; min-height: 0; border: 0; padding: 8px 12px; font: 12px/1.45 ui-monospace, monospace; resize: none; white-space: pre; }
+  .fe-yerr { margin: 0; padding: 4px 12px; font-size: 12px; }
+  .fe-fields { padding: 8px 10px 14px; font-size: 12px; border-bottom: 2px solid var(--fe-line); }
+  .fe-fh { font-size: 11px; color: var(--fe-ink-2); margin: 6px 0; word-break: break-all; }
+  .fe-edge { border: 1px dashed var(--fe-line); border-radius: 4px; padding: 4px; margin: 4px 0; }
+  .fe-linkbtn { background: none; border: 0; color: var(--fe-link); cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+  .fe-main:has(.fe-wide) { grid-template-columns: 250px 1fr 400px; }
   .fe-ok { color: var(--fe-green-ink); } .fe-err { color: var(--fe-red-ink); }
   .fe-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr 300px; }
   .fe-main.fe-noleft { grid-template-columns: 1fr 300px; }

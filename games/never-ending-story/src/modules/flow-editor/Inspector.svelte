@@ -33,7 +33,7 @@
         {/if}
       </section>
     {/each}
-    <p class="fe-ro">อ่านอย่างเดียว · แก้ข้อมูลที่ case02.yaml / world/*.yaml</p>
+    <p class="fe-ro">แก้ Case 01 ได้ด้วยปุ่ม «แก้ไข» · คดีอื่นและ world/*.yaml แก้ที่ไฟล์ใน repo</p>
   {/if}
 </div>
 
