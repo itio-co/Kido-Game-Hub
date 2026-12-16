@@ -1,0 +1,22 @@
+{
+  "id": "profile",
+  "name": "Profile Settings",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Common profile settings: named presets (profiles) of configurable values for any game, built on the settings field types (number, enum, boolean). A game calls registerProfiles({ ns, id, fields, profiles, fallback? }) in its own profiles.ts with its schema and default profiles; each default profile may list conditions (when), each a set of key/value pairs such as { difficulty: 'easy', level: 3 }. handle.select(ctx) returns the first non-hidden profile with a when entry whose every key equals the value in ctx, else the fallback. God overrides, hidden defaults and added profiles live in D1 tables profiles and profile_audit (migration 029_profiles.sql, apply at release), with revert from the audit. Public GET /api/profiles with a device cache that works offline; God API /api/god/profiles* (profile:configure + feature:profile-admin) validated against the posted wire schema; God page #/profiles lists, edits, copies, adds, hides and reverts profiles, warns on duplicate conditions, and shows an empty state until a game registers. Players do not configure profiles. No game is wired yet (Sudoku comes later).",
+  "entry": "src/modules/profile/index.ts",
+  "publicEntries": [
+    "src/modules/profile/index.ts",
+    "src/modules/profile/schema.ts",
+    "src/modules/profile/registry.ts",
+    "src/modules/profile/server.ts",
+    "src/modules/profile/client.ts",
+    "src/modules/profile/discover.ts",
+    "src/modules/profile/ProfileAdmin.svelte"
+  ],
+  "dependsOn": {
+    "core": ">=0.12.2",
+    "settings": "^0.1.1"
+  },
+  "gdd": "src/modules/profile/GDD.md"
+}

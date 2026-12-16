@@ -762,6 +762,7 @@
   "god.player.viaLine": "Signed in with LINE",
   "god.player.viaChallenge": "Challenge link{who}",
   "god.player.viaInvite": "Invited by {name} · code {code}",
+  "god.nav.profiles": "Play profiles",
   "god.nav.settings": "Game settings",
   "god.action.settings:configure": "Edit the values games expose on the Game settings page",
   "god.action.feature:settings-admin": "Flag: generic Game settings page (settings)",
@@ -808,5 +809,7 @@
   "god.step.c2dinner": "Kitchen (evening): stir-fry and dinner",
   "god.step.c2deckNight": "2F deck (night): lantern, memory, telescope",
   "god.step.c2studyNight": "Study (night): drawer 7 code",
-  "god.step.c2completed": "Finished Case 02"
+  "god.step.c2completed": "Finished Case 02",
+  "god.action.profile:configure": "Edit, add or copy the play profiles of games",
+  "god.action.feature:profile-admin": "Flag: Play profiles page (profile)"
 }

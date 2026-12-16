@@ -21,6 +21,7 @@ import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, li
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { publicSettings } from '../src/modules/settings/server';
+import { publicProfiles } from '../src/modules/profile/server';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
@@ -431,6 +432,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  // Profiles God stored (module profile): public read, cached 30 s at the edge.
+  if (path === '/profiles' && req.method === 'GET') return publicProfiles(env.DB as unknown as RulesDb);
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));

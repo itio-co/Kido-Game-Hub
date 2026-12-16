@@ -96,6 +96,7 @@ const OWNER: Record<string, string> = {
   rules: 'rules',
   stars: 'star-rules',
   cfg: 'settings',
+  prf: 'profile',
 };
 
 function ownerFromSource(source: string): string {

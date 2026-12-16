@@ -19,6 +19,7 @@
   import { StarRulesPanel } from '../star-rules';
   import { RulesAdmin } from '../rules';
   import { SettingsAdmin } from '../settings';
+  import { ProfileAdmin } from '../profile';
   import '../../app.css';
   import { version } from '../../../package.json';
   import { buildInfo } from '../../lib/buildInfo';
@@ -49,8 +50,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'accounts' | 'roles' | 'policies' | 'groups';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'accounts', 'roles', 'policies', 'groups'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -96,11 +97,11 @@
     { id: 'design', items: ['gdp'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings', 'profiles'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -138,6 +139,7 @@
     stars: 'minigame:configure',
     rules: 'rules:configure',
     settings: 'settings:configure',
+    profiles: 'profile:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -147,13 +149,14 @@
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
   /** Pages behind a feature flag need it as well as their action. */
-  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin' };
+  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin' };
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!SECTION_FLAG[sec] || can(SECTION_FLAG[sec]!))));
   /** settings 0.1.0: the generic form replaces the Star rules panel when the flag is on (the old panel stays as the fallback until the flag retires). */
   const genericSettings = $derived(can('feature:settings-admin') && can('settings:configure'));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const profilesOwner = $derived(section === 'profiles' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const settingsOwner = $derived(section === 'settings' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const eventDetailId = $derived(section === 'events' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const eventName = (e: Row) => (t(`god.event.${e.eventId}`) !== `god.event.${e.eventId}` ? t(`god.event.${e.eventId}`) : String(e.module?.name ?? e.eventId));
@@ -307,7 +310,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules' || section === 'settings') { /* the panels load their own data */ }
+      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles') { /* the panels load their own data */ }
       else if (section === 'wishes' && wishDetailRef) {
         data = { ok: true };
         wishDetail = ((await god<Row>(`wishes/${encodeURIComponent(wishDetailRef)}`)) as Row).wish ?? null;
@@ -734,6 +737,8 @@
             </div>
           </article>
         {/if}
+      {:else if section === 'profiles'}
+        <ProfileAdmin request={god} canWrite={can('profile:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={profilesOwner} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

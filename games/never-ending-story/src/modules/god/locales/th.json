@@ -762,6 +762,7 @@
   "god.player.viaLine": "เข้าสู่ระบบด้วย LINE",
   "god.player.viaChallenge": "ลิงก์แข่งขัน{who}",
   "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}",
+  "god.nav.profiles": "โปรไฟล์การเล่น",
   "god.nav.settings": "ตั้งค่าเกม",
   "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
   "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)",
@@ -808,5 +809,7 @@
   "god.step.c2dinner": "ครัว (เย็น) · ผัดข้าวและมื้อเย็น",
   "god.step.c2deckNight": "ระเบียงชั้น 2 (ค่ำ) · โคม ความทรงจำ กล้อง",
   "god.step.c2studyNight": "ห้องทำงาน (กลางคืน) · รหัสลิ้นชัก 7",
-  "god.step.c2completed": "จบคดี 02"
+  "god.step.c2completed": "จบคดี 02",
+  "god.action.profile:configure": "แก้ เพิ่ม หรือคัดลอกโปรไฟล์การเล่นของเกม",
+  "god.action.feature:profile-admin": "Flag: หน้าโปรไฟล์การเล่น (profile)"
 }
