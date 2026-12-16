@@ -7,6 +7,7 @@
  */
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
+import { flowEditorDataApi } from '../src/modules/flow-editor/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
@@ -430,6 +431,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  // Flow editor data (flow-editor 0.1.1): God-only, admin:access + feature:flow-editor, bundled in the Worker.
+  if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');

@@ -3,6 +3,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { editorFilesPlugin } from './scripts/editorFilesPlugin.mjs';
 import { flowEditorDataPlugin } from './scripts/flowEditorData.mjs';
 // @ts-expect-error module has no types
+import { checkEditorBundlePlugin } from './scripts/checkEditorBundle.mjs';
+// @ts-expect-error module has no types
 import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 
 function modulesPlugin(): Plugin {
@@ -59,7 +61,7 @@ function precachePlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin()],
+  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },

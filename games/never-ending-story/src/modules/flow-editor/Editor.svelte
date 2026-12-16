@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import data from 'virtual:nes-editor-data';
   import { god, ApiError } from '../god/api';
   import { appBase } from '../../lib/deployment';
-  import { buildModel, pathTo, type EditorModel, type TreeNode } from './model.ts';
+  import { buildModel, pathTo, type EditorData, type EditorModel, type TreeNode } from './model.ts';
   import { assetUrl } from './assets.ts';
   import { EDITOR_FLAG, canOpenEditor } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
@@ -16,26 +15,37 @@
   type Tab = 'flow' | 'world' | 'map' | 'coverage';
   const TABS: { id: Tab; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'world', label: 'World' }, { id: 'map', label: 'Map' }, { id: 'coverage', label: 'Coverage' }];
   const q = new URLSearchParams(location.search);
-  let gate = $state<'checking' | 'ok' | 'login' | 'denied' | 'error'>('checking');
+  let gate = $state<'checking' | 'loading' | 'ok' | 'login' | 'denied' | 'error'>('checking');
   let model = $state.raw<EditorModel | null>(null);
   let tab = $state<Tab>((['flow', 'world', 'map', 'coverage'] as Tab[]).includes(q.get('tab') as Tab) ? (q.get('tab') as Tab) : 'flow');
   let selected = $state<string | null>(q.get('sel'));
   let focus = $state(0);
   let open = $state(new Set<string>());
 
-  onMount(async () => {
+  // The case + world data is not in this bundle: it comes from GET /api/god/editor-data after the gate passes.
+  async function load() {
+    gate = 'checking';
     try {
       const me = await god<{ actions?: string[] }>('me');
       if (!canOpenEditor(me.actions)) { gate = 'denied'; return; }
-      model = buildModel(data);
+    } catch (e) {
+      gate = e instanceof ApiError && (e.status === 401 || e.status === 403) ? 'login' : 'error';
+      return;
+    }
+    gate = 'loading';
+    try {
+      const res = await god<{ data?: EditorData }>('editor-data');
+      if (!res.data || !res.data.caseDoc || !Array.isArray(res.data.worldFiles)) { gate = 'error'; return; }
+      model = buildModel(res.data);
       for (const n of [...model.caseTree, ...model.worldTree].slice(0, 12)) open.add(n.key);
       if (selected) expandTo(selected);
       open = new Set(open);
       gate = 'ok';
     } catch (e) {
-      gate = e instanceof ApiError && (e.status === 401 || e.status === 403) ? 'login' : 'error';
+      gate = e instanceof ApiError && e.status === 401 ? 'login' : e instanceof ApiError && e.status === 403 ? 'denied' : 'error';
     }
-  });
+  }
+  onMount(load);
 
   const tree = $derived<TreeNode[]>(model ? (tab === 'flow' ? model.caseTree : model.worldTree) : []);
   const info = $derived(model && selected ? model.inspect(selected) : null);
@@ -78,7 +88,8 @@
     {#if gate === 'checking'}<p>กำลังตรวจสิทธิ์ God…</p>
     {:else if gate === 'login'}<p>หน้านี้สำหรับ God เท่านั้น กรุณาเข้าสู่ระบบที่หน้า God ก่อน</p><a href={appBase() + '/god'}>ไปหน้า God</a>
     {:else if gate === 'denied'}<p>บัญชีนี้ไม่มีสิทธิ์ (ต้องมี admin:access และ {EDITOR_FLAG})</p><a href={appBase() + '/god'}>กลับหน้า God</a>
-    {:else}<p>ตรวจสิทธิ์ไม่สำเร็จ ลองโหลดใหม่</p>{/if}
+    {:else if gate === 'loading'}<p>กำลังโหลดข้อมูลคดีและคลังโลก…</p>
+    {:else}<p>โหลดข้อมูลไม่สำเร็จ</p><button class="fe-retry" onclick={load}>ลองใหม่</button>{/if}
   </div>
 {:else}
   <div class="fe-app">

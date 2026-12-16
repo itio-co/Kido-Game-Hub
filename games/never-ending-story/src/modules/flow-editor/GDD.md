@@ -5,7 +5,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 0.1.0 |
+| เวอร์ชัน | 0.1.1 |
 | URL | `/never/editor` (desktop) |
 | แฟล็ก | `feature:flow-editor` + `admin:access` (จาก `GET /api/god/me`) |
 | อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |
@@ -17,7 +17,9 @@
 ไม่ใช่โมดูลที่ผู้เล่นเห็น ไม่มีผลต่อการเล่น
 
 ## 8. Content / config surface
-- ข้อมูล: `scripts/flowEditorData.mjs` (Vite plugin) อ่าน YAML ตอน build แล้วส่งเป็น JSON ผ่าน `virtual:nes-editor-data` ฝั่งเบราว์เซอร์ไม่มีตัวอ่าน YAML
+- ข้อมูล: `scripts/flowEditorData.mjs` อ่าน YAML ตอน build แล้วเขียน `worker/editor-data.generated.js` ซึ่งถูก bundle เข้าไฟล์ Worker (ไม่อยู่ใน Static Assets) ฝั่งเบราว์เซอร์ไม่มีตัวอ่าน YAML และไม่มีข้อมูลคดี
+- API: `GET /api/god/editor-data` (`server.ts`) ตรวจ session แบบเดียวกับ `/api/god/me` ต้องมี `admin:access` และ `feature:flow-editor` ไม่มี session ตอบ 401 ไม่มีสิทธิ์ตอบ 403 สำเร็จตอบ `{ ok, data: { caseDoc, worldFiles } }` พร้อม `cache-control: no-store`
+- ตรวจ bundle: `scripts/checkEditorBundle.mjs` ทำงานหลัง `vite build` ทุกครั้ง ค้นทุกไฟล์ใน `dist/` หาข้อความไทยของคดี 02 และ id ของคลังโลก ถ้าเจอ build ไม่ผ่าน
 - `model.ts` (pure): `buildModel({ caseDoc, worldFiles })` คืนเฟรม กลุ่มตามบท ลูกศร ต้นไม้คดี/คลังโลก กล้องบนผัง และ `inspect(key)`
 - กลุ่มบนผืนผ้าใบ = `chapters[]` ในไฟล์คดี (ตรวจโดย case-flow) + กลุ่ม «ฉากสำรวจห้อง» จาก `scenes[]`
 - ลูกศรทุกเส้นมีป้าย: ไปฉากถัดไปใช้ป้ายปุ่มของขั้นนั้น (ไม่มีปุ่มใช้ «ต่อไป») หน้า→หน้า ชนะ/แพ้ รหัสถูก/ผิด ประตู และเดินไปห้อง
@@ -34,4 +36,5 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
+| 0.1.1 | ข้อมูลคดีและคลังโลกย้ายไปอยู่หลัง `GET /api/god/editor-data` (God เท่านั้น) ไม่ฝังใน bundle ฝั่ง client; editor โหลดข้อมูลหลังผ่าน gate มีสถานะกำลังโหลดและโหลดไม่สำเร็จ (ลองใหม่) |
 | 0.1.0 | รุ่นแรก: อ่านอย่างเดียว 4 แท็บ, กลุ่มตามบท, ลูกศรมีป้ายทุกเส้น, จุดกดต่อฉาก, กรอบตัวละครเปล่า |
