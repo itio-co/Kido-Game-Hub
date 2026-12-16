@@ -46,7 +46,7 @@ const deny = (body: unknown, status: number) => {
 };
 
 /**
- * GET /api/god/asset/<file> (flow-editor 0.1.2): a God-only picture (unpublished or editor-only) from the private R2
+ * GET /api/god/asset/<file> (flow-editor 0.1.1): a God-only picture (unpublished or editor-only) from the private R2
  * bucket. Same gate as /api/god/editor-data: 401 without a session, 403 without admin:access or feature:flow-editor.
  * Then 404 for any file that is not on the private list (or not uploaded yet) and 503 when the bucket binding is missing.
  * Always private, no-store, nosniff, noindex.

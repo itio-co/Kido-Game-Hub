@@ -1,6 +1,6 @@
 # Publish step: God-only pictures in a private R2 bucket
 
-kido `nes-publish-asset-cdn` · world 0.1.1 · flow-editor 0.1.2
+kido `nes-publish-asset-cdn` · world 0.1.1 · flow-editor 0.1.1
 
 The repo is the only source of every picture. Nobody edits the bucket by hand.
 

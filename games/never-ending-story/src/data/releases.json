@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.12.3",
+      "date": "2026-12-16",
+      "title": {
+        "en": "Showcase page tidy-up; unreleased pictures move to a private store",
+        "th": "ปรับหน้าโชว์เคส และย้ายภาพที่ยังไม่เปิดตัวไปที่เก็บส่วนตัว"
+      },
+      "body": {
+        "en": "The showcase page no longer shows the two reference-photo comparison sliders. Pictures that are not released yet now live in a private store that only the team can open. Gameplay is unchanged.",
+        "th": "หน้าโชว์เคสไม่มีแถบเทียบภาพอ้างอิงสองภาพแล้ว ภาพที่ยังไม่เปิดตัวย้ายไปอยู่ในที่เก็บส่วนตัวที่เปิดได้เฉพาะทีม การเล่นเกมเหมือนเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.12.3"
+    },
+    {
       "version": "0.12.2",
       "date": "2026-12-16",
       "title": {

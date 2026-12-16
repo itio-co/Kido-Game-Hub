@@ -435,7 +435,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
-  // God-only pictures (flow-editor 0.1.2): unpublished / editor-only files from the private R2 bucket EDITOR_ASSETS.
+  // God-only pictures (flow-editor 0.1.1): unpublished / editor-only files from the private R2 bucket EDITOR_ASSETS.
   if (path.startsWith('/god/asset/')) return flowEditorAssetApi(req, env, path.slice('/god/asset/'.length));
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').

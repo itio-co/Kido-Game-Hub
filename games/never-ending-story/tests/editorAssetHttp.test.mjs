@@ -1,4 +1,4 @@
-// GET /api/god/asset/<file> (flow-editor 0.1.2) through the real Worker over SQLite (node:sqlite standing in for D1)
+// GET /api/god/asset/<file> (flow-editor 0.1.1) through the real Worker over SQLite (node:sqlite standing in for D1)
 // with a mocked private R2 bucket. No session 401; a player 403; a God whose feature:flow-editor is denied 403; a God 200
 // with the bytes, private no-store and nosniff. Unknown or unsafe files 404/400, missing binding 503, not uploaded 404.
 // Test-only tokens; never a real secret; no network.
