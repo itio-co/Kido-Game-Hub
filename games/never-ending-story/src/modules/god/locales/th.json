@@ -778,5 +778,22 @@
   "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)",
   "god.action.feature:back-stack": "Flag: ปุ่ม Back และปุ่มย้อนกลับของเครื่องย้อนทีละหน้าตามหน้าต่างที่เปิดไว้",
   "god.action.feature:case-02": "Flag: คดี 02 «ลิ้นชักหมายเลข 7» เปิดจากหน้าเลือกอีเวนต์ (GOD ก่อน)",
-  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)"
+  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)",
+  "god.event.case-02": "Event 02 · ลิ้นชักหมายเลข 7",
+  "god.events.detail": "รายละเอียด",
+  "god.events.backAll": "อีเวนต์ทั้งหมด",
+  "god.events.notFound": "ไม่พบอีเวนต์นี้",
+  "god.events.module": "โมดูลของอีเวนต์นี้",
+  "god.events.modId": "รหัสโมดูล",
+  "god.events.modName": "ชื่อ",
+  "god.events.modVersion": "เวอร์ชัน",
+  "god.events.modStatus": "สถานะ",
+  "god.events.modFlags": "Feature flag",
+  "god.events.modDeps": "โมดูลที่ต้องใช้",
+  "god.events.modGdd": "GDD / เอกสาร",
+  "god.events.openFlow": "เปิด Flow Editor",
+  "god.events.noFlow": "อีเวนต์นี้ยังไม่มีข้อมูล Flow Editor",
+  "god.events.noModule": "อีเวนต์นี้ไม่มีโมดูลอีเวนต์ในทะเบียนโมดูล",
+  "god.events.status.god-only": "เฉพาะ God",
+  "god.events.status.public": "เปิดให้ผู้เล่น"
 }
