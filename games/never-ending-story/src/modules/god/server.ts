@@ -16,7 +16,7 @@ import { rulesGodApi, type RulesDb } from '../rules/server.ts';
 import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { settingsGodApi } from '../settings/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
-import { eventModules, mergeEvents, type FlowCase } from './eventsCatalog.ts';
+import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
 import editorData from '../../../worker/editor-data.generated.js';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
@@ -388,17 +388,24 @@ function flowCases(): FlowCase[] {
 // Before, the list was only the eventIds present in player_events, so an event nobody synced (Case 02, God-only) was missing.
 async function events(req: Request, env: GodEnv): Promise<Response> {
   const rows = (await env.DB.prepare('SELECT eventId, status, progress_json FROM player_events').all<{ eventId: string; status: string; progress_json: string }>()).results;
-  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number> }> = {};
+  // nes-god-event-detail: each event counts its own funnel steps (Case 02 has its own chapters).
+  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number>; steps: string[] }> = {};
   for (const r of rows) {
-    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(STEPS.map((s) => [s.id, 0])) });
+    const steps = stepsFor(r.eventId, STEPS);
+    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) });
     const p = (safeJson(r.progress_json) ?? {}) as Record<string, unknown>;
     e.started += 1;
     if (r.status === 'completed') e.completed += 1;
-    for (const s of STEPS) if (s.test(p, r.status)) e.funnel[s.id] += 1;
+    for (const s of steps) if (s.test(p, r.status)) e.funnel[s.id] += 1;
   }
-  const empty = Object.fromEntries(STEPS.map((s) => [s.id, 0]));
   const modules = eventModules(await readRegistry(req, env), flowCases());
-  return json({ ok: true, steps: STEPS.map((s) => s.id), events: mergeEvents(modules, Object.values(out), empty) });
+  const ids = new Set([...modules.map((m) => m.eventId), ...Object.keys(out)]);
+  for (const id of ids) {
+    if (out[id]) continue;
+    const steps = stepsFor(id, STEPS);
+    out[id] = { eventId: id, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) };
+  }
+  return json({ ok: true, steps: STEPS.map((s) => s.id), events: mergeEvents(modules, Object.values(out), {}) });
 }
 
 function snapStore(kv: GodKv): SnapshotStore {

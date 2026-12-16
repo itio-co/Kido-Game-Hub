@@ -795,5 +795,12 @@
   "god.events.noFlow": "This event has no Flow Editor data yet",
   "god.events.noModule": "This event has no event module in the module registry",
   "god.events.status.god-only": "God only",
-  "god.events.status.public": "Open to players"
+  "god.events.status.public": "Open to players",
+  "god.step.c2started": "Started Case 02",
+  "god.step.c2kitchenAsk": "Kitchen: Grandma asks for the recipe book",
+  "god.step.c2studyEvening": "Study (evening): star disc and drawer cabinet",
+  "god.step.c2dinner": "Kitchen (evening): stir-fry and dinner",
+  "god.step.c2deckNight": "2F deck (night): lantern, memory, telescope",
+  "god.step.c2studyNight": "Study (night): drawer 7 code",
+  "god.step.c2completed": "Finished Case 02"
 }

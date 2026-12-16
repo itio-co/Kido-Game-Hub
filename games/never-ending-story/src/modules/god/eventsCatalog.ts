@@ -67,3 +67,22 @@ export function mergeEvents(modules: EventModuleInfo[], stats: EventStats[], emp
   for (const s of stats) if (!known.has(s.eventId)) rows.push({ ...s, module: null });
   return rows;
 }
+
+/** nes-god-event-detail: funnel steps per event. Case 01 keeps the original steps (passed in by the server).
+ * Case 02 steps follow its chapters (case02.yaml chapters[]) read from the run save fields stored in progress_json:
+ * `reached` = index of the furthest Case 02 step (see src/lib/case02Merge.ts CASE02_STEPS). */
+export type StepDef = { id: string; test: (p: Record<string, unknown>, status: string) => boolean };
+const reachedAtLeast = (n: number) => (p: Record<string, unknown>, status: string) => status === 'completed' || (Number(p.reached) || 0) >= n;
+export const CASE02_FUNNEL: StepDef[] = [
+  { id: 'c2started', test: () => true },
+  { id: 'c2kitchenAsk', test: reachedAtLeast(1) },   // ch2 grandma-ask
+  { id: 'c2studyEvening', test: reachedAtLeast(2) }, // ch3 study-shelf
+  { id: 'c2dinner', test: reachedAtLeast(7) },       // ch4 grandma-recipe
+  { id: 'c2deckNight', test: reachedAtLeast(11) },   // ch5 night-sound
+  { id: 'c2studyNight', test: reachedAtLeast(23) },  // ch6 study-night
+  { id: 'c2completed', test: (_p, s) => s === 'completed' },
+];
+/** Steps of an event; an event without its own list uses the Case 01 steps. */
+export function stepsFor(eventId: string, case01: StepDef[]): StepDef[] {
+  return eventId === 'case-02' ? CASE02_FUNNEL : case01;
+}

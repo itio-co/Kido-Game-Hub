@@ -591,7 +591,7 @@
             <p class="note">{t('god.events.noModule')}</p>
           {/if}
           <h3>{t('god.events.funnel')}</h3>
-          {#each data.steps as step (step)}
+          {#each (Array.isArray(e.steps) ? e.steps : data.steps) as step (step)}
             <div class="bar"><span>{t(`god.step.${step}`)}</span><i style="width:{e.started ? (e.funnel[step] / e.started) * 100 : 0}%"></i><b>{e.funnel[step]}</b></div>
           {/each}
         {/if}
@@ -605,7 +605,7 @@
               <div class="card"><small>{t('god.events.rate')}</small><strong>{e.started ? Math.round((e.completed / e.started) * 100) : 0}%</strong></div>
             </div>
             <h3>{t('god.events.funnel')}</h3>
-            {#each data.steps as step (step)}
+            {#each (Array.isArray(e.steps) ? e.steps : data.steps) as step (step)}
               <div class="bar"><span>{t(`god.step.${step}`)}</span><i style="width:{e.started ? (e.funnel[step] / e.started) * 100 : 0}%"></i><b>{e.funnel[step]}</b></div>
             {/each}
           </section>

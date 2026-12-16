@@ -27,6 +27,7 @@ export const STREAK_EVENT = 'nes-streak';
 /** Synced into player_state. Bests and module prefs joined in NEG-40 so a LINE restore on a new device is complete. */
 const STATE_KEYS = SYNC_KEYS;
 import { EVENT_ID } from '../modules/event-01';
+import { case02EventBody } from './case02Merge.ts';
 import { eventProgressBody } from '../modules/event-core/progress';
 
 type Meta = { stateRev: number; homeRev: number; localAt: number; dirty: boolean };
@@ -426,6 +427,7 @@ async function putRev(path: 'state' | 'home', data: unknown, revKey: 'stateRev' 
 
 let timer = 0;
 let lastEvent = '';
+let lastCase02 = '';
 /** Called after every local save; debounced upload of state, home and event progress. */
 export function markDirty(): void {
   setMeta({ dirty: true, localAt: Date.now() });
@@ -450,6 +452,12 @@ export async function pushAll(): Promise<void> {
   if (ev && JSON.stringify(ev) !== lastEvent) {
     const res = await call(`players/me/events/${EVENT_ID}`, { method: 'PUT', body: JSON.stringify(ev) });
     if (res?.ok) lastEvent = JSON.stringify(ev);
+  }
+  // nes-god-event-detail: Case 02 progress (run save nesg.case02.v1) is synced as events/case-02, like Case 01.
+  const ev2 = case02EventBody(snap['nesg.case02.v1']);
+  if (ev2 && JSON.stringify(ev2) !== lastCase02) {
+    const res = await call('players/me/events/case-02', { method: 'PUT', body: JSON.stringify(ev2) });
+    if (res?.ok) lastCase02 = JSON.stringify(ev2);
   }
   if (okState && okHome) setMeta({ dirty: false });
 }
