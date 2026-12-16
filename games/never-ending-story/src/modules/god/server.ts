@@ -16,6 +16,8 @@ import { rulesGodApi, type RulesDb } from '../rules/server.ts';
 import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { settingsGodApi } from '../settings/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
+import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
+import editorData from '../../../worker/editor-data.generated.js';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
@@ -366,17 +368,49 @@ async function board(env: GodEnv, game: string, diff: string, ruleset: string): 
   return json({ ok: true, game, difficulty: diff, ruleset: ruleset || null, rows: results });
 }
 
-async function events(env: GodEnv): Promise<Response> {
+/** nes-god-event-detail: the module registry (modules.json), the same source as GET /modules. Read-only. */
+async function readRegistry(req: Request, env: GodEnv): Promise<{ modules?: Record<string, unknown>[] } | null> {
+  let reg: unknown = null;
+  if (env.ASSETS) {
+    const res = await env.ASSETS.fetch(new Request(new URL(`${normalizeAppBase(env.APP_BASE)}/modules.json`, req.url)));
+    if (res.ok) reg = await res.json().catch(() => null);
+  }
+  reg ??= await env.ASSETS_KV.get('/modules.json', 'json');
+  return (reg as { modules?: Record<string, unknown>[] } | null) ?? null;
+}
+
+/** Cases the flow editor has design data for (compiled into the Worker, God-only). */
+function flowCases(): FlowCase[] {
+  const events = (editorData as { events?: Record<string, { caseDoc?: { case?: Record<string, unknown> } }> }).events ?? {};
+  return Object.entries(events).flatMap(([key, d]) => {
+    const c = d?.caseDoc?.case;
+    const id = typeof c?.id === 'string' ? c.id : key;
+    return [{ id, event: typeof c?.event === 'string' ? c.event : undefined }];
+  });
+}
+
+// nes-god-event-detail: every event module is listed (Case 01 and Case 02), joined with the D1 play stats.
+// Before, the list was only the eventIds present in player_events, so an event nobody synced (Case 02, God-only) was missing.
+async function events(req: Request, env: GodEnv): Promise<Response> {
   const rows = (await env.DB.prepare('SELECT eventId, status, progress_json FROM player_events').all<{ eventId: string; status: string; progress_json: string }>()).results;
-  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number> }> = {};
+  // nes-god-event-detail: each event counts its own funnel steps (Case 02 has its own chapters).
+  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number>; steps: string[] }> = {};
   for (const r of rows) {
-    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(STEPS.map((s) => [s.id, 0])) });
+    const steps = stepsFor(r.eventId, STEPS);
+    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) });
     const p = (safeJson(r.progress_json) ?? {}) as Record<string, unknown>;
     e.started += 1;
     if (r.status === 'completed') e.completed += 1;
-    for (const s of STEPS) if (s.test(p, r.status)) e.funnel[s.id] += 1;
+    for (const s of steps) if (s.test(p, r.status)) e.funnel[s.id] += 1;
   }
-  return json({ ok: true, steps: STEPS.map((s) => s.id), events: Object.values(out) });
+  const modules = eventModules(await readRegistry(req, env), flowCases());
+  const ids = new Set([...modules.map((m) => m.eventId), ...Object.keys(out)]);
+  for (const id of ids) {
+    if (out[id]) continue;
+    const steps = stepsFor(id, STEPS);
+    out[id] = { eventId: id, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) };
+  }
+  return json({ ok: true, steps: STEPS.map((s) => s.id), events: mergeEvents(modules, Object.values(out), {}) });
 }
 
 function snapStore(kv: GodKv): SnapshotStore {
@@ -655,7 +689,7 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/events' && req.method === 'GET') {
     const blocked = await deny('events:read');
     if (blocked) return blocked;
-    return events(env);
+    return events(req, env);
   }
   if (path === '/snapshots' && req.method === 'GET') {
     const blocked = await deny('snapshots:read');

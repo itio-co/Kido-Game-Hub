@@ -5,7 +5,8 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 0.1.0 |
+| เวอร์ชัน | 0.1.1 | `/never/editor?event=<eventId>` เปิดข้อมูล flow ของอีเวนต์นั้น ถ้าไม่ส่ง `event` ใช้ค่าเริ่มต้น case-02 ถ้าไม่รู้จักหรือยังไม่มีข้อมูล แสดงข้อความภาษาไทยพร้อมลิงก์กลับไปหน้า Event Detail · ข้อมูล editor-data จัดเป็น `{ defaultEvent, events: { [eventId]: { caseDoc, worldFiles } } }` เพิ่มอีเวนต์ได้โดยเพิ่ม YAML ใน `CASES` (ยัง God เท่านั้นเหมือนเดิม) (`nes-god-event-detail`) |
+| 0.1.0 |
 | URL | `/never/editor` (desktop) |
 | แฟล็ก | `feature:flow-editor` + `admin:access` (จาก `GET /api/god/me`) |
 | อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |

@@ -64,6 +64,8 @@ Each module has `src/modules/<id>/module.json`:
 
 Optional `"tags"`: a flat map of boolean or string flags, default `{}`, e.g. `"tags": { "isLab": true, "engine": "yailang" }`. `npm run check:modules` rejects other value types. The registry (`modules.json`) carries `tags` for every module; the player bundle gets only `{ id: tags }` for modules that have tags (`virtual:nes-module-tags`). Tags are not stored in D1.
 
+Optional event fields (kind `event` only, `nes-god-event-detail`): `"status"` is `public` (open to players) or `god-only`, and `"flags"` lists the feature flags that gate the event (`[]` when none). Every event module must declare both; `npm run check:modules` rejects other values, unknown flags, or these fields on a non-event module. The registry carries them, and the God Event Detail page (`#/events/<eventId>`) shows them.
+
 `tags.isLab: true` marks a GOD-only lab game: players never see it (`moduleVisible` / `visibleModules` in `src/lib/moduleTags.ts`); GOD (`god_pet:use`) opens it from the GOD float «Lab» menu with a LAB badge. The view lives in `src/modules/<id>/lab.ts`, loaded lazily by `loadLab()` (`src/lib/labGames.ts`) only after the GOD check; `lab-*` chunks and `.wasm` files are left out of the service-worker precache. Never test lab-ness by module id.
 
 Supported ranges: exact `1.2.3`, `^1.2.3`, `~1.2.3`, `>=1.2.3`, `*` (space-separated = AND).

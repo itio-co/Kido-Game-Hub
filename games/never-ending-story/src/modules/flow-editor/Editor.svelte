@@ -4,7 +4,7 @@
   import { appBase } from '../../lib/deployment';
   import { buildModel, pathTo, type EditorData, type EditorModel, type TreeNode } from './model.ts';
   import { assetUrl } from './assets.ts';
-  import { EDITOR_FLAG, canOpenEditor } from './gate.ts';
+  import { EDITOR_FLAG, canOpenEditor, pickEditorEvent, type EditorEvents } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
   import Tree from './Tree.svelte';
   import Inspector from './Inspector.svelte';
@@ -15,10 +15,13 @@
   type Tab = 'flow' | 'world' | 'map' | 'coverage';
   const TABS: { id: Tab; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'world', label: 'World' }, { id: 'map', label: 'Map' }, { id: 'coverage', label: 'Coverage' }];
   const q = new URLSearchParams(location.search);
-  let gate = $state<'checking' | 'loading' | 'ok' | 'login' | 'denied' | 'error'>('checking');
+  let gate = $state<'checking' | 'loading' | 'ok' | 'login' | 'denied' | 'error' | 'noevent'>('checking');
   let model = $state.raw<EditorModel | null>(null);
   let tab = $state<Tab>((['flow', 'world', 'map', 'coverage'] as Tab[]).includes(q.get('tab') as Tab) ? (q.get('tab') as Tab) : 'flow');
   let selected = $state<string | null>(q.get('sel'));
+  // nes-god-event-detail: ?event=<eventId> opens that event; missing = the default (case-02).
+  let eventId = $state<string>(q.get('event')?.trim() || 'case-02');
+  const backHref = $derived(`${appBase()}/god#/events/${encodeURIComponent(eventId)}`);
   let focus = $state(0);
   let open = $state(new Set<string>());
 
@@ -34,9 +37,13 @@
     }
     gate = 'loading';
     try {
-      const res = await god<{ data?: EditorData }>('editor-data');
-      if (!res.data || !res.data.caseDoc || !Array.isArray(res.data.worldFiles)) { gate = 'error'; return; }
-      model = buildModel(res.data);
+      const res = await god<{ data?: EditorEvents<EditorData> }>('editor-data');
+      if (!res.data || !res.data.events || typeof res.data.events !== 'object') { gate = 'error'; return; }
+      const pick = pickEditorEvent(res.data, q.get('event'));
+      eventId = pick.eventId;
+      if (!pick.data) { gate = 'noevent'; return; }
+      if (!pick.data.caseDoc || !Array.isArray(pick.data.worldFiles)) { gate = 'error'; return; }
+      model = buildModel(pick.data);
       for (const n of [...model.caseTree, ...model.worldTree].slice(0, 12)) open.add(n.key);
       if (selected) expandTo(selected);
       open = new Set(open);
@@ -89,6 +96,7 @@
     {:else if gate === 'login'}<p>หน้านี้สำหรับ God เท่านั้น กรุณาเข้าสู่ระบบที่หน้า God ก่อน</p><a href={appBase() + '/god'}>ไปหน้า God</a>
     {:else if gate === 'denied'}<p>บัญชีนี้ไม่มีสิทธิ์ (ต้องมี admin:access และ {EDITOR_FLAG})</p><a href={appBase() + '/god'}>กลับหน้า God</a>
     {:else if gate === 'loading'}<p>กำลังโหลดข้อมูลคดีและคลังโลก…</p>
+    {:else if gate === 'noevent'}<p data-testid="fe-no-event">ไม่พบข้อมูล Flow Editor ของอีเวนต์ «{eventId}» (อีเวนต์นี้ยังไม่มีข้อมูล หรือไม่มีอีเวนต์นี้)</p><a href={backHref} data-testid="fe-back-event">กลับไปหน้ารายละเอียดอีเวนต์</a>
     {:else}<p>โหลดข้อมูลไม่สำเร็จ</p><button class="fe-retry" onclick={load}>ลองใหม่</button>{/if}
   </div>
 {:else}

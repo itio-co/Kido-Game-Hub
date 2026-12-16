@@ -99,6 +99,27 @@ export function tagErrors(m) {
     .map(([key]) => `${m.id}: tags.${key} must be a boolean or string (key: letters, digits, _ or -)`);
 }
 
+/** nes-god-event-detail: event modules declare `status` (public | god-only) and `flags` (feature flags that gate the event, [] = none).
+ * Only kind `event` may have them; every event module must have both. Flags must be known feature flags (src/lib/policies.ts FEATURE_ACTIONS). */
+export const EVENT_STATUSES = ['public', 'god-only'];
+function knownFeatureFlags() {
+  const src = fs.readFileSync(path.join(ROOT, 'src/lib/policies.ts'), 'utf8');
+  const m = /FEATURE_ACTIONS\s*=\s*\[([^\]]*)\]/.exec(src);
+  return new Set(m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : []);
+}
+export function eventFieldErrors(m, known = knownFeatureFlags()) {
+  const errors = [];
+  const isEvent = kindOf(m) === 'event';
+  if (!isEvent) {
+    for (const k of ['status', 'flags']) if (m[k] !== undefined) errors.push(`${m.id}: "${k}" is only for kind "event" modules`);
+    return errors;
+  }
+  if (!EVENT_STATUSES.includes(m.status)) errors.push(`${m.id}: event "status" must be one of ${EVENT_STATUSES.join(', ')} (got ${JSON.stringify(m.status)})`);
+  if (!Array.isArray(m.flags) || m.flags.some((f) => typeof f !== 'string')) errors.push(`${m.id}: event "flags" must be an array of feature flag names ([] when none)`);
+  else for (const f of m.flags) if (!known.has(f)) errors.push(`${m.id}: flags has unknown feature flag ${JSON.stringify(f)}`);
+  return errors;
+}
+
 /** { id: tags } for every module whose module.json has a non-empty valid `tags` (bundled for the lab menu). */
 export function moduleTags(mods = readManifests()) {
   return Object.fromEntries(mods.filter((m) => !tagErrors(m).length && m.tags && Object.keys(m.tags).length).map((m) => [m.id, m.tags]));
@@ -174,6 +195,7 @@ export function buildRegistry() {
       // Legacy keys so a god build that still says "edition" can read this registry.
       edition: pack, editions: packs,
       tags: m.tags && typeof m.tags === 'object' && !Array.isArray(m.tags) ? m.tags : {},
+      ...(kindOf(m) === 'event' ? { status: m.status ?? null, flags: Array.isArray(m.flags) ? m.flags : [] } : {}),
       ruleset: RULESET_KINDS.has(kindOf(m)) || m.ruleset === true,
       rulesets,
       gdd: m.gdd ?? null,
@@ -190,6 +212,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (cmd === 'check') {
     const errors = checkBoundaries();
     for (const m of readManifests()) errors.push(...tagErrors(m));
+    for (const m of readManifests()) errors.push(...eventFieldErrors(m));
     for (const id of CORE_LAB_GAMES) if (!fs.existsSync(path.join(MODULES, id, 'module.json'))) errors.push(`src/lib/coreLabGames.json: unknown module ${id}`);
     const reg = buildRegistry();
     for (const m of reg.modules) if (!m.gddMarkdown) errors.push(`${m.id} has no GDD (set "gdd" in module.json and create the file; template: docs/gdd/TEMPLATE.md)`);
