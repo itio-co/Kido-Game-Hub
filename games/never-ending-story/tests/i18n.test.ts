@@ -253,6 +253,8 @@ const SCAN_SKIP_FILE = [
   /gdp\/seeds\.generated\.ts$/,
   // rule registrations carry their own {th,en} labels so a new game needs no locale change (docs: rules / star-rules GDD §8)
   /\/ruleSets\.ts$/,
+  // profile registrations carry their own {th,en} field and profile labels the same way (profile GDD, first consumer sudoku)
+  /\/profiles\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,

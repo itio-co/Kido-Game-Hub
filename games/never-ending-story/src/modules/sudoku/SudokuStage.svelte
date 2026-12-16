@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
   import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle } from './boards.ts';
@@ -20,10 +21,10 @@
   type Saved = { run: Run; profile: string; pick: string };
 
   function readJson<T>(key: string): T | null {
-    try { const s = localStorage.getItem(key); return s ? (JSON.parse(s) as T) : null; } catch { return null; }
+    try { const s = appStorage.getItem(key); return s ? (JSON.parse(s) as T) : null; } catch { return null; }
   }
   function writeJson(key: string, v: unknown): void {
-    try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
+    try { if (v === null) appStorage.removeItem(key); else appStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
   }
 
   const stored = readJson<Prefs>(PREFS_KEY);
@@ -341,7 +342,8 @@
   .sdk-ghost { background: var(--hud); color: var(--text); }
   button:disabled { opacity: 0.45; }
   .sdk-building { margin: auto; color: var(--text-muted); }
-  .sdk-info { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 0 4px; font-size: var(--fs-sm, 13px); font-variant-numeric: tabular-nums; }
+  /* right inset (68px) keeps the GOD bubble parked on the right edge off the mistake counter and clock */
+  .sdk-info { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 0 68px 0 4px; font-size: var(--fs-sm, 13px); font-variant-numeric: tabular-nums; }
   .sdk-info b { flex: 1; min-width: 0; font-size: var(--fs, 16px); }
   .sdk-info .warn { color: var(--danger); font-weight: 800; }
   .sdk-clock { font-weight: 800; }
@@ -362,7 +364,7 @@
   .sdk-cell.same { background: color-mix(in srgb, var(--accent) 26%, transparent); }
   .sdk-cell.hintrel { background: color-mix(in srgb, var(--success, var(--accent)) 18%, transparent); }
   .sdk-cell.sel { background: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
-  .sdk-cell.hinted { box-shadow: inset 0 0 0 3px var(--success, var(--accent)); animation: sdk-blink 0.9s ease-in-out infinite; }
+  .sdk-cell.hinted { background: color-mix(in srgb, var(--success, var(--accent)) 38%, transparent); box-shadow: inset 0 0 0 3px var(--success, var(--accent)); animation: sdk-blink 0.9s ease-in-out infinite; }
   .sdk-cell.given { color: var(--sdk-ink, var(--text)); font-weight: 900; }
   .sdk-cell.conflict .sdk-v, .sdk-cell.wrong .sdk-v { color: var(--danger); }
   .sdk-cell.conflict { background: color-mix(in srgb, var(--danger) 16%, transparent); }

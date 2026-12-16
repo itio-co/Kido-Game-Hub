@@ -139,6 +139,24 @@ test('hint: points at a cell with the reason, never fills; uses only correct ent
   eq(h2.value, sol[h2.cell], 'still right with a wrong entry on the board');
 });
 
+test('hints walk a normal and a hard board to the end, always with a reason (never just the answer)', () => {
+  for (const d of ['normal', 'hard'] as const) {
+    const p = labPuzzle(d, 1);
+    const g = p.givens.slice();
+    const vias = new Set<string>();
+    for (let guard = 0; guard < 81; guard++) {
+      const h = nextHint(CLASSIC, g, p.solution);
+      if (!h) break;
+      ok(h.technique !== 'answer', d + ': hint has a technique');
+      eq(h.value, p.solution[h.cell], d + ': right value');
+      h.via.forEach((x) => vias.add(x));
+      g[h.cell] = h.value;
+    }
+    eq(gridString(g), gridString(p.solution), d + ': hints finish the board');
+    ok(vias.size > 0, d + ': some hint needed a harder technique first');
+  }
+});
+
 const EASY_SET: SudokuSettings = settingsFor('easy').values;
 const NORMAL: SudokuSettings = settingsFor('normal').values;
 const HARD: SudokuSettings = settingsFor('hard').values;
