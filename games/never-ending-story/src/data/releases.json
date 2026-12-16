@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.12.3",
+      "date": "2026-12-16",
+      "title": {
+        "en": "God tools: accepted-wish actions, event detail, play profiles",
+        "th": "เครื่องมือ God: จัดการคำขอที่รับแล้ว หน้ารายละเอียดอีเวนต์ และโปรไฟล์การเล่น"
+      },
+      "body": {
+        "en": "This release adds team tools: accepted wishes count as read and can be cancelled, each event has a detail page with its module and a Flow Editor button, Case 02 progress shows in the event stats, and a new play profile module. Players do not see these tools, and gameplay is unchanged.",
+        "th": "รุ่นนี้เพิ่มเครื่องมือสำหรับทีม: คำขอที่รับแล้วถือว่าอ่านแล้วและยกเลิกได้ อีเวนต์มีหน้ารายละเอียดพร้อมโมดูลและปุ่มเปิด Flow Editor สถิติอีเวนต์แสดงความคืบหน้าคดี 02 และมีโมดูลโปรไฟล์การเล่นใหม่ ผู้เล่นไม่เห็นเครื่องมือเหล่านี้ และการเล่นเกมเหมือนเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.12.3"
+    },
+    {
       "version": "0.12.2",
       "date": "2026-12-16",
       "title": {

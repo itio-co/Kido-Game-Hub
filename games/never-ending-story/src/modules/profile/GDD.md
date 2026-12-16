@@ -88,4 +88,4 @@ const p = handle.select({ difficulty, level }); // p.values
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 0.1.0 | ยังไม่ release | โมดูลใหม่: registry ของ schema และโปรไฟล์ตั้งต้น ตัวเลือกโปรไฟล์ตามเงื่อนไข key/value คำเตือนเงื่อนไขซ้ำ ซ่อน/กู้คืนโปรไฟล์ตั้งต้น ย้อนกลับจากประวัติ ตาราง D1 `profiles` / `profile_audit` (migration 029) API สาธารณะและ API ของ God แคชออฟไลน์ หน้า God `#/profiles` (แสดงสถานะว่างเมื่อยังไม่มีเกมลงทะเบียน) flag `feature:profile-admin` |
+| 0.1.0 | 0.12.3 | โมดูลใหม่: registry ของ schema และโปรไฟล์ตั้งต้น ตัวเลือกโปรไฟล์ตามเงื่อนไข key/value คำเตือนเงื่อนไขซ้ำ ซ่อน/กู้คืนโปรไฟล์ตั้งต้น ย้อนกลับจากประวัติ ตาราง D1 `profiles` / `profile_audit` (migration 029) API สาธารณะและ API ของ God แคชออฟไลน์ หน้า God `#/profiles` (แสดงสถานะว่างเมื่อยังไม่มีเกมลงทะเบียน) flag `feature:profile-admin` |

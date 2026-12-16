@@ -5,8 +5,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 0.1.1 | `/never/editor?event=<eventId>` เปิดข้อมูล flow ของอีเวนต์นั้น ถ้าไม่ส่ง `event` ใช้ค่าเริ่มต้น case-02 ถ้าไม่รู้จักหรือยังไม่มีข้อมูล แสดงข้อความภาษาไทยพร้อมลิงก์กลับไปหน้า Event Detail · ข้อมูล editor-data จัดเป็น `{ defaultEvent, events: { [eventId]: { caseDoc, worldFiles } } }` เพิ่มอีเวนต์ได้โดยเพิ่ม YAML ใน `CASES` (ยัง God เท่านั้นเหมือนเดิม) (`nes-god-event-detail`) |
-| 0.1.0 |
+| เวอร์ชัน | 0.1.1 |
 | URL | `/never/editor` (desktop) |
 | แฟล็ก | `feature:flow-editor` + `admin:access` (จาก `GET /api/god/me`) |
 | อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |
@@ -37,5 +36,6 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
+| 0.1.1 | `/never/editor?event=<eventId>` เปิดข้อมูล flow ของอีเวนต์นั้น ถ้าไม่ส่ง `event` ใช้ค่าเริ่มต้น case-02 ถ้าไม่รู้จักหรือยังไม่มีข้อมูล แสดงข้อความภาษาไทยพร้อมลิงก์กลับไปหน้า Event Detail · ข้อมูล editor-data จัดเป็น `{ defaultEvent, events: { [eventId]: { caseDoc, worldFiles } } }` เพิ่มอีเวนต์ได้โดยเพิ่ม YAML ใน `CASES` (ยัง God เท่านั้นเหมือนเดิม) (`nes-god-event-detail`) |
 | 0.1.0 | ข้อมูลคดีและคลังโลกย้ายไปอยู่หลัง `GET /api/god/editor-data` (God เท่านั้น) ไม่ฝังใน bundle ฝั่ง client; editor โหลดข้อมูลหลังผ่าน gate มีสถานะกำลังโหลดและโหลดไม่สำเร็จ (ลองใหม่) |
 | 0.1.0 | รุ่นแรก: อ่านอย่างเดียว 4 แท็บ, กลุ่มตามบท, ลูกศรมีป้ายทุกเส้น, จุดกดต่อฉาก, กรอบตัวละครเปล่า |
