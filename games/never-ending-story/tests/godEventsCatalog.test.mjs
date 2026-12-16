@@ -58,3 +58,19 @@ assert.deepEqual(hit({ reached: 0 }), ['c2started']);
 assert.deepEqual(hit({ reached: C02_STEPS.indexOf('stirfry') }), ['c2started', 'c2kitchenAsk', 'c2studyEvening', 'c2dinner']);
 assert.deepEqual(hit({ reached: 0 }, 'completed'), CASE02_FUNNEL.map((x) => x.id));
 console.log('case02 sync + funnel ok');
+
+// nes-god-event-detail: /never/editor?event=<eventId> picks that event's data
+import { pickEditorEvent } from '../src/modules/flow-editor/gate.ts';
+import { buildEditorEvents } from '../scripts/flowEditorData.mjs';
+const all = { defaultEvent: 'case-02', events: { 'case-02': { n: 2 }, 'case-01': { n: 1 } } };
+assert.deepEqual(pickEditorEvent(all, null), { eventId: 'case-02', data: { n: 2 } });
+assert.deepEqual(pickEditorEvent(all, ''), { eventId: 'case-02', data: { n: 2 } });
+assert.deepEqual(pickEditorEvent(all, 'case-02'), { eventId: 'case-02', data: { n: 2 } });
+assert.deepEqual(pickEditorEvent(all, 'case-01'), { eventId: 'case-01', data: { n: 1 } });
+assert.deepEqual(pickEditorEvent(all, 'case-09'), { eventId: 'case-09', data: null });
+assert.deepEqual(pickEditorEvent(all, 'constructor'), { eventId: 'constructor', data: null });
+const built = buildEditorEvents();
+assert.equal(built.defaultEvent, 'case-02');
+assert.deepEqual(Object.keys(built.events), ['case-02']);
+assert.equal(built.events['case-02'].caseDoc.case.id, 'case-02');
+console.log('editor ?event pick ok');

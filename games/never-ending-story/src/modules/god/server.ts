@@ -379,9 +379,12 @@ async function readRegistry(req: Request, env: GodEnv): Promise<{ modules?: Reco
 
 /** Cases the flow editor has design data for (compiled into the Worker, God-only). */
 function flowCases(): FlowCase[] {
-  const c = (editorData as { caseDoc?: { case?: Record<string, unknown> } }).caseDoc?.case;
-  if (!c || typeof c.id !== 'string') return [];
-  return [{ id: c.id, event: typeof c.event === 'string' ? c.event : undefined }];
+  const events = (editorData as { events?: Record<string, { caseDoc?: { case?: Record<string, unknown> } }> }).events ?? {};
+  return Object.entries(events).flatMap(([key, d]) => {
+    const c = d?.caseDoc?.case;
+    const id = typeof c?.id === 'string' ? c.id : key;
+    return [{ id, event: typeof c?.event === 'string' ? c.event : undefined }];
+  });
 }
 
 // nes-god-event-detail: every event module is listed (Case 01 and Case 02), joined with the D1 play stats.
