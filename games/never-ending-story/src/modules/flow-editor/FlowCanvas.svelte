@@ -8,7 +8,7 @@
   let host: HTMLDivElement | undefined = $state();
   let z = $state(1), tx = $state(0), ty = $state(0);
   let vw = $state(1000), vh = $state(700);
-  const COLORS: Record<string, string> = { next: 'var(--fe-ink-2)', page: 'var(--fe-muted)', win: 'var(--fe-green)', fail: 'var(--fe-red)', cond: 'var(--fe-blue)', loop: 'var(--fe-red)', door: 'var(--fe-brown)', walk: 'var(--fe-violet)' };
+  const COLORS: Record<string, string> = { next: 'var(--fe-ink-2)', page: 'var(--fe-muted)', win: 'var(--fe-green)', fail: 'var(--fe-red)', cond: 'var(--fe-blue)', loop: 'var(--fe-red)', door: 'var(--fe-brown)', walk: 'var(--fe-violet)', event: 'var(--fe-blue)', time: 'var(--fe-violet)' };
 
   function fit() {
     if (!host) return;
@@ -95,7 +95,7 @@
   }
   const paths = $derived(model.edges.map((e) => ({ e, p: route(e) })));
   const selFrame = $derived(frameOf(selected));
-  const KIND_TH: Record<string, string> = { comic: 'การ์ตูน', dialogue: 'บทสนทนา', inspect: 'ดูของ', minigame: 'มินิเกม', input: 'ใส่รหัส', card: 'การ์ด', end: 'จบ', choice: 'เลือก', walk: 'เดิน', explore: 'สำรวจห้อง' };
+  const KIND_TH: Record<string, string> = { comic: 'การ์ตูน', dialogue: 'บทสนทนา', inspect: 'ดูของ', minigame: 'มินิเกม', input: 'ใส่รหัส', card: 'การ์ด', end: 'จบ', choice: 'เลือก', walk: 'เดิน', explore: 'สำรวจห้อง', 'event-link': 'ลิงก์ไปอีเวนต์' };
   const showObjects = (f: Frame) => z >= 0.9 || selFrame?.id === f.id;
 
   // minimap
@@ -128,6 +128,7 @@
         <button class="fe-ft" data-sel onclick={() => onselect('f:' + f.id)}><b>{f.id}</b> · {f.title} <span class="fe-kind">{KIND_TH[f.kind] ?? f.kind}</span></button>
         <button class="fe-body" data-sel onclick={() => onselect('f:' + f.id)} aria-label={f.id}>
           {#if f.file}<img src={assetUrl(f.file)} alt="" loading="lazy" draggable="false" />
+          {:else if f.kind === 'event-link'}<span class="fe-mini fe-eventlink"><span class="fe-mg">🔗</span><b>{f.title}</b><a href={assetUrl('editor') + '?event=' + encodeURIComponent(f.eventLink ?? '')} data-testid="fe-event-link">เปิด Flow Editor ของ {f.eventLink}</a></span>
           {:else if f.kind === 'minigame'}<span class="fe-mini"><span class="fe-mg">🎮</span><b>{f.title}</b><small>{model.doc.steps.find((s) => s.id === f.stepId)?.minigame}</small><small>เล่นในโมดูลมินิเกม ไม่มีภาพฉาก</small></span>
           {:else}<span class="fe-mini fe-noimg"><b>{f.imageName ?? 'ไม่มีภาพ'}</b><small>ภาพเปลี่ยนตามรอบ</small></span>{/if}
         </button>

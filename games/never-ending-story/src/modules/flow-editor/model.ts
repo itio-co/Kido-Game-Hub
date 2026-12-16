@@ -12,13 +12,15 @@ export type Placement = { character: string; name: string; sprite: string | null
 export type Frame = {
   id: string; kind: string; title: string; section: string;
   stepId?: string; pageId?: string; sceneId?: string; room?: string | null;
+  /** nes-case/0.2: time slot of a room frame (Case 01). */ time?: string | null;
+  /** Link to another event's editor (?event=<id>), for a cross-event link frame. */ eventLink?: string;
   /** project path of the picture, e.g. public/img/case02/x.webp (null: minigame or no picture). */
   file: string | null; imageName: string | null; worldOwners: string[];
   shot: string | null; plate: string | null; placements: Placement[]; propOverlays: string[];
   hotspots: Hotspot[]; flags: FileFlags;
   x: number; y: number;
 };
-export type EdgeKind = 'next' | 'page' | 'win' | 'fail' | 'cond' | 'loop' | 'door' | 'walk';
+export type EdgeKind = 'next' | 'page' | 'win' | 'fail' | 'cond' | 'loop' | 'door' | 'walk' | 'event' | 'time';
 export type FlowEdge = { id: string; from: string; to: string; kind: EdgeKind; label: string; when: string };
 export type Section = { id: string; title: string; frames: string[]; x: number; y: number; w: number; h: number };
 export type TreeNode = { key: string; label: string; icon: string; dot?: 'regen' | 'legacy' | 'canonical'; note?: string; children?: TreeNode[] };
@@ -27,6 +29,7 @@ export type InspectSection = { title: string; rows?: Row[]; chips?: { text: stri
 export type Inspect = { kind: string; title: string; image?: string; sections: InspectSection[] };
 export type MapCamera = { key: string; x: number; y: number; facing: number; floor: number; room: string; cameraIds: string[]; views: string[]; status: 'regen' | 'canonical' | 'present'; lowConfidence: boolean };
 
+export const TIME_LABEL: Record<string, string> = { now: 'ตอนนี้ 17:00', afternoon: 'บ่ายนี้ 14:00', yesterday: 'เมื่อวาน' };
 export const FRAME_W = 150;
 export const FRAME_H = 267;
 const GAP_X = 70, PAD = 28, ROW_GAP = 150, ROW_MAX = 3600, SECTION_GAP = 90;
@@ -89,14 +92,28 @@ export function buildModel(data: EditorData) {
     for (const sid of ch.steps) { const s = stepById.get(sid); if (s) addStep(s, ch.id); }
     sections.push({ id: ch.id, title: th(ch.title), frames: frames.slice(before).map((f) => f.id), x: 0, y: 0, w: 0, h: 0 });
   }
+  const isCloseup = (x: Scene): boolean => !!x.screen && !['living-room', 'kitchen', 'study', 'house-map'].includes(x.screen);
   const scenes: Scene[] = doc.scenes ?? [];
+  /** The explore frame a door to a room opens: its 'now' frame, else its first frame (close-up screens last). */
+  const sceneOfRoom = (room: string): Scene | undefined => scenes.find((x) => x.room === room && (!x.time || x.time === 'now') && !isCloseup(x)) ?? scenes.find((x) => x.room === room);
   if (scenes.length) {
     const before = frames.length;
     for (const sc of scenes) {
       const file = viewFile(w, sc.view);
-      mk({ id: sc.id, kind: 'explore', title: name(doc.rooms.find((r) => r.id === sc.room)?.place ?? sc.room), section: 'scenes', sceneId: sc.id, room: sc.room, file, imageName: file ? file.split('/').pop()! : null, shot: null, hotspots: sc.hotspots ?? [] });
+      const roomName = th(sc.title) || name(doc.rooms.find((r) => r.id === sc.room)?.place ?? sc.room);
+      const slot = sc.time ? ' · ' + TIME_LABEL[sc.time] : '';
+      const floor = sc.floor ? ' · ชั้น ' + sc.floor : '';
+      mk({ id: sc.id, kind: 'explore', title: roomName + slot + floor, section: 'scenes', sceneId: sc.id, room: sc.room, time: sc.time ?? null, file, imageName: file ? file.split('/').pop()! : null, shot: sc.shot ?? null, hotspots: sc.hotspots ?? [] });
     }
     sections.push({ id: 'scenes', title: 'ฉากสำรวจห้อง (เดินในบ้าน)', frames: frames.slice(before).map((f) => f.id), x: 0, y: 0, w: 0, h: 0 });
+  }
+  // nes-case/0.2: one link frame per other event that a hotspot links to (hotspot.toEvent)
+  for (const sc of scenes) for (const h of sc.hotspots ?? []) {
+    if (!h.toEvent) continue;
+    const id = 'event:' + h.toEvent;
+    if (byId.has(id)) continue;
+    mk({ id, kind: 'event-link', title: 'ไป ' + h.toEvent.replace('case-', 'Case '), section: 'scenes', room: null, file: null, imageName: null, shot: null, hotspots: [], eventLink: h.toEvent });
+    sections.find((x) => x.id === 'scenes')?.frames.push(id);
   }
   // layout: sections left to right, wrapping into rows
   let x = 40, y = 70, rowH = 0;
@@ -142,8 +159,45 @@ export function buildModel(data: EditorData) {
   });
   for (const sc of scenes) for (const h of sc.hotspots ?? []) {
     if (h.kind !== 'door' || !h.to) continue;
-    const target = scenes.find((x) => x.room === h.to);
+    const target = sceneOfRoom(h.to);
     if (target) edges.push({ id: 'door:' + sc.id + ':' + h.id, from: sc.id, to: target.id, kind: 'door', label: 'ประตู · ' + th(h.label), when: 'tap door ' + h.id });
+  }
+
+  // nes-case/0.2: close-ups inside a room (hotspot action go -> scene), time-slot switches, cross-event links, minigame starts
+  type Act = { type?: string; scene?: string; minigame?: string } | undefined;
+  const mgStep = new Map((doc.minigames ?? []).map((m) => [m.id, m.playedAtStep ?? m.id]));
+  const linkMinigame = (from: string, a: Act, via: string) => {
+    const step = a?.type === 'minigame' && a.minigame ? mgStep.get(a.minigame) : undefined;
+    if (step && byId.has(step) && !edges.some((e) => e.id === 'mg:' + from + ':' + step)) edges.push({ id: 'mg:' + from + ':' + step, from, to: step, kind: 'next', label: 'เล่นมินิเกม', when: 'start minigame ' + a!.minigame });
+  };
+  const dlgs = (doc.dialogues ?? []);
+  for (const sc of scenes) {
+    for (const h of sc.hotspots ?? []) {
+      const a = h.action as Act;
+      if (h.kind !== 'door' && a?.type === 'go' && a.scene && byId.has(a.scene) && a.scene !== sc.id) edges.push({ id: 'go:' + sc.id + ':' + h.id, from: sc.id, to: a.scene, kind: 'door', label: 'ไป · ' + th(h.label), when: 'tap ' + h.id });
+      linkMinigame(sc.id, a, h.id);
+      if (h.toEvent) {
+        const id = 'event:' + h.toEvent;
+        if (!edges.some((e) => e.from === sc.id && e.to === id)) edges.push({ id: 'event:' + sc.id + ':' + h.id, from: sc.id, to: id, kind: 'event', label: 'ลิงก์ไป ' + h.toEvent.replace('case-', 'Case ') + (h.flag ? ' (' + h.flag + ')' : ''), when: 'tap ' + h.id });
+      }
+      if (a?.type === 'clock' || a?.type === 'calendar') {
+        for (const other of scenes) {
+          if (other.room !== sc.room || !other.time || other.id === sc.id || other.screen !== sc.screen) continue;
+          if (a.type === 'clock' && (other.time === 'yesterday' || sc.time === 'yesterday')) continue;
+          if (a.type === 'calendar' && other.time === 'afternoon') continue;
+          edges.push({ id: 'time:' + sc.id + ':' + other.id, from: sc.id, to: other.id, kind: 'time', label: (a.type === 'clock' ? 'นาฬิกา · ' : 'ปฏิทิน · ') + TIME_LABEL[other.time], when: 'change time to ' + other.time });
+        }
+      }
+    }
+    // dialogues entered from this scene: their choices may start a minigame or go to a scene
+    for (const key of ['enter'] as const) {
+      const dl = dlgs.find((x) => x.id === sc[key]);
+      for (const c of dl?.choices ?? []) linkMinigame(sc.id, c.action as Act, dl!.id + ':' + c.id);
+    }
+  }
+  for (const sc of scenes) for (const h of sc.hotspots ?? []) {
+    const a = h.action as (Act & { dialogue?: string });
+    if (a?.type === 'dialogue') { const dl = dlgs.find((x) => x.id === a.dialogue); for (const c of dl?.choices ?? []) linkMinigame(sc.id, c.action as Act, dl!.id + ':' + c.id); }
   }
 
   // ---------------------------------------------------------------- trees
@@ -278,6 +332,8 @@ export function buildModel(data: EditorData) {
           { k: 'id', v: f.id }, { k: 'ชื่อ', v: f.title }, { k: 'kind', v: f.kind },
           ...(f.room ? [{ k: 'room', v: f.room + ' → ' + (doc.rooms.find((r) => r.id === f.room)?.place ?? ''), link: 'w:' + (doc.rooms.find((r) => r.id === f.room)?.place ?? '') }] : []),
           ...(sc ? [{ k: 'view', v: sc.view, link: 'w:' + sc.view }] : []),
+          ...(sc?.time ? [{ k: 'ช่วงเวลา', v: TIME_LABEL[sc.time] ?? sc.time }] : []),
+          ...(f.eventLink ? [{ k: 'ไปอีเวนต์', v: f.eventLink + ' (?event=' + f.eventLink + ')' }] : []),
           ...(src?.hud ? [{ k: 'hud', v: th(src.hud) }] : []),
           ...((s?.gives ?? []).length ? [{ k: 'gives', v: s!.gives!.join(', ') }] : []),
           ...((s?.sets ?? []).length ? [{ k: 'sets', v: s!.sets!.join(', ') }] : []),
@@ -302,6 +358,12 @@ export function buildModel(data: EditorData) {
       return { kind: 'Hotspot · ' + h.kind, title: h.id, image: f.file ?? undefined, sections: [
         { title: 'Hotspot', rows: [{ k: 'id', v: h.id }, { k: 'frame', v: f.id, link: 'f:' + f.id }, { k: 'kind', v: h.kind }, { k: 'label', v: th(h.label) }, { k: 'x, y (%)', v: h.x + ', ' + h.y },
           ...(h.to ? [{ k: 'to room', v: h.to + (room?.locked ? ' (ล็อก)' : ''), link: toScene ? 'f:' + toScene.id : undefined }] : []),
+          ...(h.when ? [{ k: 'ช่วงเวลา', v: h.when }] : []),
+          ...(h.doneEvidence ? [{ k: 'เสร็จเมื่อได้', v: h.doneEvidence }] : []),
+          ...(h.flag ? [{ k: 'แสดงเมื่อมี flag', v: h.flag }] : []),
+          ...(h.unlessFlag ? [{ k: 'ซ่อนเมื่อมี flag', v: h.unlessFlag }] : []),
+          ...(h.toEvent ? [{ k: 'ลิงก์ไปอีเวนต์', v: h.toEvent + ' (?event=' + h.toEvent + ')', link: 'f:event:' + h.toEvent }] : []),
+          ...((h.action as { type?: string } | undefined)?.type ? [{ k: 'action', v: JSON.stringify(h.action), code: true }] : []),
           ...(h.action ? [{ k: 'action', v: JSON.stringify(h.action), code: true }] : [])] },
         ...(act?.view ? worldSections(act.view) : []),
         ...(room?.locked ? [{ title: 'ล็อก', text: th((room.locked as { message?: Text }).message) }] : []),
