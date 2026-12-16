@@ -353,8 +353,13 @@
   "god.wishes.status.rejected": "ปฏิเสธ",
   "god.wishes.status.in_progress": "กำลังทำ",
   "god.wishes.status.released": "ปล่อยแล้ว",
+  "god.wishes.status.cancelled": "ยกเลิก",
   "god.wishes.story": "เรื่อง {id}",
   "god.wishes.version": "เวอร์ชัน {v}",
+  "god.wishes.cancel": "ยกเลิกคำขอนี้",
+  "god.wishes.detailTitle": "รายละเอียดคำขอ",
+  "god.wishes.backToList": "กลับไปที่รายการคำขอ",
+  "god.wishes.openDetail": "เปิดรายละเอียด",
   "god.accounts.title": "บัญชีระบบ",
   "god.accounts.blurb": "บัญชีสำหรับบอท เช่น grant-a-wish และ NEVER GDP ไม่ใช่ผู้เล่น สิทธิ์มาจากบทบาทและนโยบายเหมือนผู้ใช้ โทเคนแสดงครั้งเดียวตอนสร้างหรือหมุน เก็บไว้ในช่องกรอกแบบปิดตัวอักษร อย่าแปะในแชท",
   "god.accounts.name": "ชื่อบัญชี",
@@ -778,5 +783,6 @@
   "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)",
   "god.action.feature:back-stack": "Flag: ปุ่ม Back และปุ่มย้อนกลับของเครื่องย้อนทีละหน้าตามหน้าต่างที่เปิดไว้",
   "god.action.feature:case-02": "Flag: คดี 02 «ลิ้นชักหมายเลข 7» เปิดจากหน้าเลือกอีเวนต์ (GOD ก่อน)",
-  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)"
+  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)",
+  "god.action.feature:wish-accepted-actions": "Flag: คำขอที่รับแล้วถือว่าอ่านแล้ว ปฏิเสธไม่ได้ และยกเลิกได้จากหน้า Detail (GOD ก่อน)"
 }

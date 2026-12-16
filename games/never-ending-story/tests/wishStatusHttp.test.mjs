@@ -109,10 +109,8 @@ assert.equal((await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST', h
 let w = (await ok(await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST', headers: bearer('god') }))).wish;
 assert.equal(w.status, 'accepted');
 assert.match(w.decidedBy, /^god:/);
-w = (await ok(await call(`/api/god/wishes/${ids[0]}/reject`, { method: 'POST' }))).wish;
-assert.equal(w.status, 'rejected');
-assert.equal(w.decidedBy, 'password');
-await ok(await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST' }));
+// nes-wish-accepted-actions: with the flag (on for God by default) an accepted wish can no longer be rejected.
+assert.equal((await call(`/api/god/wishes/${ids[0]}/reject`, { method: 'POST' })).status, 409, 'accepted wish cannot be rejected');
 await ok(await call(`/api/god/wishes/${ids[1]}/reject`, { method: 'POST' }));
 assert.equal((await call(`/api/god/wishes/${ids[2]}/progress`, { method: 'POST', headers: bearer('god'), body: { storyId: 'x-story' } })).status, 403, 'a god cannot set progress');
 
@@ -162,7 +160,7 @@ w = (await ok(await call(`/api/god/wishes/${ids[0]}/released`, { method: 'POST',
 assert.equal(w.status, 'released');
 assert.equal(w.releasedVersion, '0.8.1');
 const audit = sqlite.prepare('SELECT action, actor FROM god_wish_events WHERE wish_id=? ORDER BY id').all(ids[0]).map((r) => `${r.action}:${r.actor.split(':')[0]}`);
-assert.deepEqual(audit, ['accept:god', 'reject:password', 'accept:password', 'progress:service', 'released:service']);
+assert.deepEqual(audit, ['accept:god', 'progress:service', 'released:service']);
 assert.ok(sqlite.prepare('SELECT last_used_at FROM service_accounts WHERE id=?').get(made.account.id).last_used_at > 0);
 
 // scope enforcement: read-only account
