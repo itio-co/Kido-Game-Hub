@@ -76,6 +76,7 @@ const OWNER: Record<string, string> = {
   knotUntangle: 'knot-untangle',
   colorPaths: 'color-paths',
   squirrelNuts: 'squirrel-go-nuts',
+  sudoku: 'sudoku',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',

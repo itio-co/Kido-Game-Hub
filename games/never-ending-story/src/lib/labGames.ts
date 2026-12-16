@@ -19,6 +19,7 @@ export const LAB_TITLE_KEYS: Record<string, string> = {
   'knot-untangle': 'knotUntangle.title',
   'stirfry-grandma': 'stirfryGrandma.title',
   'squirrel-go-nuts': 'squirrelNuts.title',
+  sudoku: 'sudoku.title',
   'color-paths': 'colorPaths.title',
 };
 

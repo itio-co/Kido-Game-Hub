@@ -1,0 +1,25 @@
+{
+  "id": "sudoku",
+  "name": "Sudoku",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Lab game from GAME-0011 (Sudoku Original): classic 9x9 Sudoku with one answer per board. Rules are data (variant: grid size, symbols, all-different units, drawn regions), so later variants add data, not engine code. Seeded generator (mulberry32) + solution-counting solver prove one answer; a logical solver (singles, locked candidates, pairs, triples, X-wing) grades the board by the hardest technique it needs (easy / normal / hard) and explains hints. 100 lab boards per difficulty build in one attempt (boardPack.generated.ts from scripts/sudoku-boards.ts); later boards build at play time. Play profiles on the common profile module (sudoku/profiles.ts: sudoku-easy, sudoku-normal, sudoku-hard, picked by difficulty; code defaults work without D1 rows). Stars and a prepared, hidden score on the rules module (sudoku/ruleSets.ts: sudoku:stars, sudoku:score per difficulty). Hint = highlight the next cell + the reason; Accept fills it and counts one hint, Cancel does not. Pencil notes, erase, undo, highlights, mistake counter and loss by profile, timer, run saved on the device. Emits sudoku.run_finished and sudoku.first_clear, records the first clear (first-clear:sudoku) through minigame-core. GOD only (tags.isLab).",
+  "entry": "src/modules/sudoku/index.ts",
+  "publicEntries": [
+    "src/modules/sudoku/index.ts",
+    "src/modules/sudoku/lab.ts",
+    "src/modules/sudoku/ruleSets.ts",
+    "src/modules/sudoku/profiles.ts"
+  ],
+  "dependsOn": {
+    "minigame-core": "^1.13.2",
+    "profile": "^0.1.0",
+    "rules": "^0.1.0",
+    "settings": "^0.1.1"
+  },
+  "tags": {
+    "isLab": true,
+    "gdp": "GAME-0011"
+  },
+  "gdd": "src/modules/sudoku/GDD.md"
+}
