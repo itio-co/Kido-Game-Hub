@@ -39,5 +39,13 @@
   "prf.err.tooMany": "The maximum number of profiles is reached",
   "prf.err.invalid-profile": "Invalid values",
   "prf.err.forbidden": "Not allowed to edit profiles",
-  "prf.err.generic": "Error ({code})"
+  "prf.err.generic": "Error ({code})",
+  "prf.example.title": "Example profiles (not wired to a game)",
+  "prf.example.mistakes": "Mistakes allowed before losing",
+  "prf.example.mistakes.off": "Off",
+  "prf.example.hints": "Max hints",
+  "prf.example.highlight": "Highlight",
+  "prf.example.easy": "Easy",
+  "prf.example.normal": "Normal",
+  "prf.example.hard": "Hard"
 }

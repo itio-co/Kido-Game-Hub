@@ -39,5 +39,13 @@
   "prf.err.tooMany": "โปรไฟล์ครบจำนวนสูงสุดแล้ว",
   "prf.err.invalid-profile": "ค่าไม่ถูกต้อง",
   "prf.err.forbidden": "ไม่มีสิทธิ์แก้โปรไฟล์",
-  "prf.err.generic": "ผิดพลาด ({code})"
+  "prf.err.generic": "ผิดพลาด ({code})",
+  "prf.example.title": "ตัวอย่างโปรไฟล์ (ยังไม่ต่อกับเกม)",
+  "prf.example.mistakes": "ผิดได้กี่ครั้งก่อนแพ้",
+  "prf.example.mistakes.off": "ไม่แพ้",
+  "prf.example.hints": "คำใบ้สูงสุด",
+  "prf.example.highlight": "ไฮไลต์",
+  "prf.example.easy": "ง่าย",
+  "prf.example.normal": "กลาง",
+  "prf.example.hard": "ยาก"
 }
