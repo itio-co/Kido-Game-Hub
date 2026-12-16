@@ -110,7 +110,7 @@ export type WishRow = {
   /** Every image in order (index 0 = screenshotUrl). Older Workers send none; then it is just the screenshot. */
   images: { index: number; url: string }[];
   readAt: string | null;
-  status: 'new' | 'accepted' | 'rejected' | 'in_progress' | 'released';
+  status: 'new' | 'accepted' | 'rejected' | 'in_progress' | 'released' | 'cancelled';
   storyId: string | null;
   releasedVersion: string | null;
 };
@@ -144,7 +144,7 @@ function asRow(raw: Record<string, unknown>): WishRow {
     screenshotUrl: typeof raw.screenshotUrl === 'string' ? raw.screenshotUrl : null,
     images: imagesOf(raw),
     readAt: typeof raw.readAt === 'string' ? raw.readAt : null,
-    status: raw.status === 'accepted' || raw.status === 'rejected' || raw.status === 'in_progress' || raw.status === 'released' ? raw.status : 'new',
+    status: raw.status === 'accepted' || raw.status === 'rejected' || raw.status === 'in_progress' || raw.status === 'released' || raw.status === 'cancelled' ? raw.status : 'new',
     storyId: typeof raw.storyId === 'string' ? raw.storyId : null,
     releasedVersion: typeof raw.releasedVersion === 'string' ? raw.releasedVersion : null,
   };
