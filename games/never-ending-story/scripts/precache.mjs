@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   // and must see live trigger fields (including orientation), not a stale cache.
   if (file === 'manifest.webmanifest' || file.endsWith('.webmanifest')) return;
   // Admin page + module registry: always network, never cached.
-  if (file === 'god' || file === 'god.html' || file === 'modules.json' || url.pathname.includes('/god/')) {
+  if (file === 'god' || file === 'god.html' || file === 'editor' || file === 'editor.html' || file === 'modules.json' || url.pathname.includes('/god/')) {
     // Admin needs the server: say so instead of a bare browser error page when offline.
     if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => new Response(OFFLINE_ADMIN_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
     return;
@@ -134,6 +134,8 @@ export async function generatePrecache(outDir) {
     // Exclude the web manifest so Chrome's WebAPK update is never served from the SW cache.
     // The admin app (god.html and its entry chunk/css) is online-only and never served from the cache.
     if (/^god-[A-Za-z0-9_-]+\.(js|css)$/.test(base)) return false;
+    // The flow editor (editor.html, its entry chunk/css) is God-only and online-only too.
+    if (/^editor-[A-Za-z0-9_-]+\.(js|css)$/.test(base) || base === 'editor.html') return false;
     // GOD-only lab games (module tags.isLab): their lab chunk and wasm load on demand, never for players.
     if (!precacheIncludes(base)) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');

@@ -255,6 +255,8 @@ const SCAN_SKIP_FILE = [
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,
   /star-rules\/api\.ts$/,
+  // flow-editor 0.1.0: God-only desktop viewer of the Thai design data (case YAML, world library); no player strings
+  /\/flow-editor\//,
 ];
 const QUOTED_THAI = /(['"`])((?:\\.|[\s\S])*?[\u0E00-\u0E7F](?:\\.|[\s\S])*?)\1/;
 

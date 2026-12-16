@@ -1,0 +1,38 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/map-pieces
+kind: prop
+name:
+  th: ชิ้นแผนผังแม่เหล็กและถาด
+  en: Magnetic map pieces and tray
+visual:
+  summary: Grey tray holding jigsaw-shaped magnetic pieces of the house plan.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A grey rounded tray holding cream jigsaw-shaped magnetic puzzle pieces, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/map-pieces/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/map-pieces/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/living-shelf-tray.jpg
+            crop:
+              x: 0
+              y: 47
+              w: 100
+              h: 38
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/living/now/shelf-tray
+angles:
+  - detail

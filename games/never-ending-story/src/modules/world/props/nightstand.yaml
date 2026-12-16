@@ -1,0 +1,73 @@
+# 3D source pack: assets-src/nightstand. The only prompt in the repo that is an original (not reconstructed): assets-src/nightstand/prompt.md, with per-tool settings.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/nightstand
+kind: prop
+name:
+  th: โต๊ะข้างเตียง
+  en: Nightstand
+properties:
+  dimensionsCm:
+    width: 61
+    depth: 40.5
+    height: 55
+  colors:
+    top: "#e0995a"
+    front: "#c47d42"
+    side: "#a8652f"
+visual:
+  summary: "Wooden bedside table: one shallow drawer with a small horizontal knob, four square legs, side stretcher bars only, open space under the cabinet."
+  must:
+    - one drawer
+    - no front or back stretcher
+generation:
+  style: style/lowpoly-storybook
+  prompt: "A stylized low-poly cartoon wooden bedside table (nightstand) for a cozy mobile game, single object, centered. Rectangular box-shaped top cabinet with one shallow drawer on the front and a small horizontal rectangular wooden knob in the middle of the drawer. Four straight square legs, one at each corner. Sturdy horizontal stretcher bars (about 4.5 x 7 cm) low between the front and back legs on the left side and on the right side only; there is NO front stretcher and NO back stretcher, the space under the cabinet is open (no shelf or board under the drawer). Proportions: 61 cm wide, 40.5 cm deep, 55 cm tall; the cabinet is about the top 28 % of the height, the legs are long. Warm orange-honey wood, flat colours, soft hand-painted look, very little wood grain, no varnish shine. Clean simple geometry with slightly bevelled edges, game-ready, low polygon count."
+  negative: bed, bed post, mattress, pillow, blanket, wall, skirting board, floor, floor planks, rug, shadow, ground plane, lamp, objects on top, text, multiple drawers, doors, handles on the sides, curved legs, cabriole legs, back panel, shelf under the cabinet, metal, glass, photorealistic, high detail grain
+  promptSource: original
+  source: assets-src/nightstand/prompt.md
+variants:
+  - id: prop/nightstand/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/nightstand/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/player-room-wide.jpg
+            crop:
+              x: 368
+              y: 540
+              w: 252
+              h: 284
+              unit: px
+            notes: Pixel box in the 720x1280 image.
+          - file: assets-src/nightstand/ref/nightstand-ref.png
+            type: reference
+            origin: crop
+          - file: assets-src/nightstand/ref/nightstand-isolated-1024.png
+            type: reference
+            origin: crop
+            notes: Isolated 1024x1024 input for the image-to-3D tools.
+      - id: prop/nightstand/default/3d
+        kind: view
+        camera: model
+        assets:
+          - file: public/models/nightstand.glb
+            type: model
+            origin: blender
+            source: assets-src/nightstand
+            notes: Low-poly, 212 triangles.
+          - file: public/models/nightstand-master.glb
+            type: model
+            origin: blender
+            source: assets-src/nightstand
+            notes: Master, 948 triangles, 2048 px base colour.
+angles:
+  - detail
+  - model

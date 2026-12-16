@@ -1,0 +1,38 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/coffee-table
+kind: prop
+name:
+  th: โต๊ะกลาง
+  en: Coffee table
+visual:
+  summary: Low rectangular dark-wood coffee table with chamfered legs.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A low rectangular dark-brown wooden coffee table with chamfered legs, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/coffee-table/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/coffee-table/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/living-table.jpg
+            crop:
+              x: 0
+              y: 8
+              w: 100
+              h: 70
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/living/now
+angles:
+  - detail

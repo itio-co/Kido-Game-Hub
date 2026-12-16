@@ -1,0 +1,42 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/star-box
+kind: prop
+name:
+  th: กล่องสีน้ำเงินรูปดาว
+  en: Blue star box
+visual:
+  summary: Blue wooden box with a yellow star on the front and a sliding-block lock on the lid (the real box, study).
+generation:
+  style: style/lowpoly-storybook
+  prompt: A blue wooden toy-like box with a yellow star on the front and colourful sliding blocks on the lid, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/star-box/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/star-box/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/study-box.jpg
+            crop:
+              x: 4
+              y: 33
+              w: 92
+              h: 48
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/study/day
+properties:
+  decoys:
+    - prop/toy-star-box
+    - prop/leaf-box
+angles:
+  - detail

@@ -1,0 +1,50 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/framed-photo
+kind: prop
+name:
+  th: กรอบรูปบนโต๊ะ
+  en: Framed photo on the desk
+visual:
+  summary: Wooden frame holding a photo of a smiling young couple (young man in a white tee, young woman in a mustard top), a small wall clock face at the upper right of the photo.
+  must:
+    - wooden frame
+    - young couple
+    - clock face at upper right of the picture
+generation:
+  style: style/lowpoly-storybook
+  prompt: A wooden picture frame standing on a wooden desk, holding a photo of a smiling young Thai couple, the man in a white t-shirt and the woman in a mustard-yellow top, a small round wall clock visible at the upper right of the photo, warm lamp light, faceted low-poly render.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/framed-photo/hands
+    kind: variant
+    name:
+      th: มีเข็มนาฬิกา
+      en: Clock with hands
+    views:
+      - id: prop/framed-photo/hands/desk
+        kind: view
+        camera: closeup
+        assets:
+          - file: public/img/case02/10-framed-photo-desk.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+  - id: prop/framed-photo/nohands
+    kind: variant
+    name:
+      th: ไม่มีเข็ม (ผู้เล่นตั้งเอง)
+      en: Clock without hands (the game overlays hands)
+    views:
+      - id: prop/framed-photo/nohands/desk
+        kind: view
+        camera: closeup
+        assets:
+          - file: public/img/case02/10-framed-photo-desk-nohands.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+            notes: Used by the study look-photo hotspot; the game draws the hands on top.
+angles:
+  - closeup

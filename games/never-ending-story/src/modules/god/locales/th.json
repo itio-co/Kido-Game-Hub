@@ -777,5 +777,6 @@
   "god.wish.change.not-found": "ไม่พบคำขอนี้แล้ว",
   "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)",
   "god.action.feature:back-stack": "Flag: ปุ่ม Back และปุ่มย้อนกลับของเครื่องย้อนทีละหน้าตามหน้าต่างที่เปิดไว้",
-  "god.action.feature:case-02": "Flag: คดี 02 «ลิ้นชักหมายเลข 7» เปิดจากหน้าเลือกอีเวนต์ (GOD ก่อน)"
+  "god.action.feature:case-02": "Flag: คดี 02 «ลิ้นชักหมายเลข 7» เปิดจากหน้าเลือกอีเวนต์ (GOD ก่อน)",
+  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)"
 }

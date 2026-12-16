@@ -1,0 +1,245 @@
+# Shots (compositions) of Case 02: one room view (background plate) plus character placements (sprite, anchor x/y in plate %, scale, z-order) and optional prop overlays.
+# legacyImage is the baked picture the shot replaces; the placements are approximate until sprites exist. Sprite files do not exist yet, so sprite is null.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: shot/case-02
+kind: shotset
+name:
+  th: ช็อตคดี 02
+  en: Case 02 shots
+shots:
+  - id: shot/case-02/grandma-ask
+    kind: shot
+    name: grandma-ask
+    view: place/grandma-house/kitchen/evening/cook-closeup-2
+    legacyImage: public/img/case02/s06-kitchen-grandma.webp
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 30
+        y: 62
+        scale: 1
+        z: 1
+      - character: character/player
+        sprite: null
+        x: 62
+        y: 70
+        scale: 1
+        z: 2
+  - id: shot/case-02/study-shelf
+    kind: shot
+    name: study-shelf
+    view: place/grandma-house/study/shelf-wall-evening/desk
+    legacyImage: public/img/case02/s08-study-evening.webp
+    characters: []
+    notes: The picture shows no people; kept as a shot so the step points at a composition.
+  - id: shot/case-02/grandma-recipe
+    kind: shot
+    name: grandma-recipe
+    view: place/grandma-house/kitchen/evening/disc-closeup
+    legacyImage: public/img/case02/s15-kitchen-disc.webp
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 25
+        y: 60
+        scale: 1
+        z: 1
+      - character: character/player
+        sprite: null
+        x: 65
+        y: 68
+        scale: 1
+        z: 2
+    props:
+      - prop: prop/star-disc
+  - id: shot/case-02/recipe-card
+    kind: shot
+    name: recipe-card
+    view: place/grandma-house/kitchen/evening/stirfry-win
+    legacyImage: public/img/case02/s17-stirfry-win.webp
+    characters:
+      - character: character/player
+        sprite: null
+        x: 55
+        y: 60
+        scale: 1
+        z: 1
+    props:
+      - prop: prop/recipe-book
+  - id: shot/case-02/dinner
+    kind: shot
+    name: dinner
+    view: place/grandma-house/living/empty/wide
+    legacyImage: public/img/case02/s21a-dinner-comic.webp
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 30
+        y: 60
+        scale: 1
+        z: 1
+      - character: character/uncle-mek
+        sprite: null
+        x: 55
+        y: 58
+        scale: 1
+        z: 2
+      - character: character/mom
+        sprite: null
+        x: 72
+        y: 60
+        scale: 1
+        z: 3
+      - character: character/player
+        sprite: null
+        x: 45
+        y: 70
+        scale: 1
+        z: 4
+    notes: Dinner table scene; the plate is a placeholder (the empty living room) until a dinner plate exists. The legacy picture is off-canon (bun, Case 02 child).
+  - id: shot/case-02/porch-mek
+    kind: shot
+    name: porch-mek
+    view: place/grandma-house/deck/night/mek-talk
+    legacyImage: public/img/case02/porch-mek.webp
+    characters:
+      - character: character/uncle-mek
+        sprite: null
+        x: 38
+        y: 62
+        scale: 1
+        z: 1
+      - character: character/player
+        sprite: null
+        x: 66
+        y: 72
+        scale: 1
+        z: 2
+  - id: shot/case-02/lantern-lit
+    kind: shot
+    name: lantern-lit
+    view: place/grandma-house/deck/night/lantern-lit
+    legacyImage: public/img/case02/lantern-lit-mek.webp
+    characters:
+      - character: character/uncle-mek
+        sprite: null
+        x: 38
+        y: 62
+        scale: 1
+        z: 1
+      - character: character/player
+        sprite: null
+        x: 66
+        y: 72
+        scale: 1
+        z: 2
+  - id: shot/case-02/memory-1
+    kind: shot
+    name: memory-1
+    view: place/grandma-house/deck/memory/memory-1
+    legacyImage: public/img/case02/s34-memory.webp
+    characters:
+      - character: character/grandpa
+        sprite: null
+        x: 40
+        y: 62
+        scale: 1
+        z: 1
+        variant: young
+      - character: character/grandma-mali
+        sprite: null
+        x: 62
+        y: 64
+        scale: 1
+        z: 2
+        variant: young
+  - id: shot/case-02/memory-2
+    kind: shot
+    name: memory-2
+    view: place/grandma-house/deck/memory/memory-2
+    legacyImage: public/img/case02/s37-memory-2.webp
+    characters:
+      - character: character/grandpa
+        sprite: null
+        x: 40
+        y: 70
+        scale: 1
+        z: 1
+        variant: young
+      - character: character/grandma-mali
+        sprite: null
+        x: 62
+        y: 72
+        scale: 1
+        z: 2
+        variant: young
+  - id: shot/case-02/telescope
+    kind: shot
+    name: telescope
+    view: place/grandma-house/deck/night/telescope
+    legacyImage: public/img/case02/telescope-mek.webp
+    characters:
+      - character: character/uncle-mek
+        sprite: null
+        x: 36
+        y: 62
+        scale: 1
+        z: 1
+      - character: character/player
+        sprite: null
+        x: 66
+        y: 72
+        scale: 1
+        z: 2
+  - id: shot/case-02/comic-car
+    kind: shot
+    name: comic-car
+    view: place/grandma-house/exterior/case02/comic
+    legacyImage: public/img/case02/s03-comic-car.webp
+    characters:
+      - character: character/player
+        sprite: null
+        x: 50
+        y: 60
+        scale: 1
+        z: 1
+    notes: Legacy comic; the exterior is off-canon (wooden stilt house).
+  - id: shot/case-02/comic-arrive
+    kind: shot
+    name: comic-arrive
+    view: place/grandma-house/exterior/case02/comic
+    legacyImage: public/img/case02/s04-comic-arrive.webp
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 30
+        y: 60
+        scale: 1
+        z: 1
+      - character: character/uncle-mek
+        sprite: null
+        x: 70
+        y: 60
+        scale: 1
+        z: 2
+      - character: character/player
+        sprite: null
+        x: 50
+        y: 72
+        scale: 1
+        z: 3
+    notes: Legacy comic; the exterior is off-canon (wooden stilt house).
+  - id: shot/case-02/kitchen-grandma
+    kind: shot
+    name: kitchen-grandma
+    view: place/grandma-house/kitchen/now-grandma/wide
+    legacyImage: public/img/case02/kitchen-grandma.webp
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 62
+        y: 60
+        scale: 1
+        z: 1
+    notes: Room view used by the kitchen in the house walk; the baked picture has Grandma (bun) in it.

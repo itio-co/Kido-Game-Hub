@@ -1,0 +1,16 @@
+{
+  "id": "case-flow",
+  "name": "Case flow (design data)",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: nes-case/0.1 case design as structured YAML: YAML loader on the standard yaml package (yaml.ts), validator (validate.ts: ids, references, hotspots, reachability, long-line warnings) and markdown generator (docs.ts: tables, mermaid flow, line-length report, written between <!-- generated:case.yaml --> markers). Case files link to the world library (module world) by id: characters[].ref, rooms[].place, scenes[].view, items[].prop; validateCase(doc, world) resolves them, generateCaseMarkdown(doc, world) reads room titles and pictures from it. Authoring source for the flow editor (games.itio.space/never/editor, later slice). chapters[] group the steps (every step in exactly one chapter, in order); scenes[] are the explore room screens with their own view and hotspots; hotspots belong to a scene, step or page, never to a room. Not wired into gameplay.",
+  "entry": "src/modules/case-flow/index.ts",
+  "publicEntries": [
+    "src/modules/case-flow/index.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.12.1",
+    "world": ">=0.1.0"
+  },
+  "gdd": "src/modules/case-flow/GDD.md"
+}

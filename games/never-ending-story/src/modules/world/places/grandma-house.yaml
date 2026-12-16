@@ -1,0 +1,1397 @@
+# Grandma's house (บ้านย่า): one house, two floors. A room is a Room; a state of that room (time of day, who is in it) is a Variant; a camera angle on a variant is a View; a View lists its asset files.
+# Rule of thumb: same room = same room id (variants differ in state); same house = same id prefix. IDs resolve as IRIs under the @base of ../context.yaml.
+# Illustrations are story pages (cutscenes, comics, endings) that show the house and its people; they are catalogued here so every picture has one home.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: place/grandma-house
+kind: house
+name:
+  th: บ้านย่า
+  en: Grandma's house
+aliases:
+  - house-map
+properties:
+  floors: 2
+  region: Thailand
+  planImages:
+    - public/img/house-map.jpg
+    - public/img/house-map-2f.jpg
+visual:
+  summary: Thai family home with a salmon-pink living room, pastel kitchen, upstairs study and bedroom, and a wooden deck. Warm wood, patterned rugs, soft lamp light.
+  must:
+    - warm wooden floors
+    - patterned rugs
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+views:
+  - id: place/grandma-house/plan-1f
+    kind: view
+    camera: top-down
+    generation:
+      prompt: "Top-down floor plan of the ground floor of a small Thai house in a flat illustrated style: cream floor, dark wall outlines, a green garden at the top right, coloured furniture blocks, no text."
+      promptSource: reconstructed
+    assets:
+      - file: public/img/house-map.jpg
+        type: image
+        size: 864x1152
+        origin: ai-image
+        canonical: true
+  - id: place/grandma-house/plan-2f
+    kind: view
+    camera: top-down
+    generation:
+      prompt: Top-down floor plan of the upper floor of the same house, same style and palette as the ground floor plan.
+      promptSource: reconstructed
+    assets:
+      - file: public/img/house-map-2f.jpg
+        type: image
+        size: 864x1152
+        origin: ai-image
+        canonical: true
+rooms:
+  - id: place/grandma-house/living
+    kind: room
+    name:
+      th: ห้องนั่งเล่น
+      en: Living room
+    floor: 1
+    plan:
+      x: 38.7
+      y: 48.4
+    visual:
+      summary: "Pink-walled living room with dark wood trim: beige sofa, teal armchair, wooden coffee table on a diamond rug, shelf, clock, wall calendar, fan, blue star box. Doors: kitchen (left), Grandma's room (right)."
+      must:
+        - pink walls
+        - wall clock top left
+        - blue star box at right
+        - door frames left and right
+    generation:
+      prompt: "Cozy Thai grandmother's living room, portrait 9:16 wide shot from the corner: salmon-pink painted walls with dark wood trim and ceiling, round wall clock at top left, wooden display shelf with a framed picture and small keepsakes, wall calendar with a red circled date, beige two-seat sofa against the back wall, teal armchair at left, low wooden coffee table with a woven tray of pink flowers and a paper note, blue-grey diamond-pattern rug, small wooden side table with a retro electric fan, a blue star box on the floor at right, open wooden door frames to the kitchen (left) and a bedroom (right), warm wooden floor."
+      promptSource: reconstructed
+    variants:
+      - id: place/grandma-house/living/now
+        kind: variant
+        name:
+          th: ตอนนี้ (ค่าเริ่ม Case 01)
+          en: Now (Case 01 default)
+        state:
+          time: day
+        generation:
+          prompt: Uncle Mek sits in the teal armchair reading a crossword newspaper; Grandma Mali sits on the sofa with her hands folded.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/living/now/wide
+            kind: view
+            camera: wide
+            depicts:
+              - character/uncle-mek
+              - character/grandma-mali
+              - prop/star-box
+            assets:
+              - file: public/img/living-wide.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                composite: legacy
+                needsSplit: true
+                canonical: true
+            cameraId: south-wide
+            floorPlan:
+              floor: 1
+              x: 42
+              y: 37
+              facing: 180
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+          - id: place/grandma-house/living/now/table
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/coffee-table
+              - prop/rin-note
+            generation:
+              prompt: "Close-up of the wooden coffee table top from above: a woven tray with pink flowers, a small paper note and a folded checked cloth on the diamond rug."
+              promptSource: reconstructed
+            assets:
+              - file: public/img/living-table.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: table-closeup
+            floorPlan:
+              floor: 1
+              x: 39
+              y: 42
+              facing: 180
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+          - id: place/grandma-house/living/now/shelf-tray
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/map-pieces
+            generation:
+              prompt: "Close-up of the wooden shelf: a grey tray of jigsaw-like magnetic map pieces next to books and a small plant."
+              promptSource: reconstructed
+            assets:
+              - file: public/img/living-shelf-tray.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: shelf-closeup
+            floorPlan:
+              floor: 1
+              x: 55
+              y: 41
+              facing: 90
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+      - id: place/grandma-house/living/afternoon
+        kind: variant
+        name:
+          th: บ่าย
+          en: Afternoon
+        state:
+          time: afternoon
+        generation:
+          prompt: Late afternoon sun slants in from the right; Aunt Rin in a sage-green shirt and beige apron leans over the coffee table with a blue cloth, the flower bowl tipped over and water spilled, a floral-cover album on the table, sofa and armchair empty.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/living/afternoon/wide
+            kind: view
+            camera: wide
+            depicts:
+              - character/aunt-rin
+              - prop/family-album
+            assets:
+              - file: public/img/living-wide-afternoon.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                composite: legacy
+                needsSplit: true
+                canonical: true
+            cameraId: south-wide
+            floorPlan:
+              floor: 1
+              x: 42
+              y: 37
+              facing: 180
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+      - id: place/grandma-house/living/yesterday
+        kind: variant
+        name:
+          th: เมื่อวาน
+          en: Yesterday
+        state:
+          time: yesterday
+        generation:
+          prompt: Grandma Mali stands at the wooden shelf holding a framed picture, a table lamp is lit on the side table, the flower bowl stands upright on the table, the wall calendar shows another page, nobody else in the room.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/living/yesterday/wide
+            kind: view
+            camera: wide
+            depicts:
+              - character/grandma-mali
+            assets:
+              - file: public/img/living-wide-yesterday.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                composite: legacy
+                needsSplit: true
+                canonical: true
+            cameraId: south-wide
+            floorPlan:
+              floor: 1
+              x: 42
+              y: 37
+              facing: 180
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+        time: day
+      - id: place/grandma-house/living/empty
+        kind: variant
+        name:
+          th: ว่าง (Case 02)
+          en: Empty (Case 02)
+        state:
+          time: day
+        notes: "Same layout as /living/now with nobody in the room: the proof that Case 02 reuses the Case 01 room."
+        generation:
+          prompt: Nobody in the room; the armchair and sofa are empty. Everything else as in the default living room.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/living/empty/wide
+            kind: view
+            camera: wide
+            assets:
+              - file: public/img/case02/living-wide-empty.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: south-wide
+            floorPlan:
+              floor: 1
+              x: 42
+              y: 37
+              facing: 180
+              source: "Estimated from the plan furniture and the picture: the sofa stands along the south wall and is behind the people in the picture, so the camera looks south (180) from the north side of the room."
+    cameras:
+      - id: south-wide
+        name: Wide from the north side, looking south at the sofa wall
+        facing: 180
+      - id: table-closeup
+        name: Close-up of the coffee table
+        facing: 180
+      - id: shelf-closeup
+        name: Close-up of the shelf on the east wall
+        facing: 90
+    times:
+      - day
+      - afternoon
+      - evening
+      - night
+    references:
+      - ref: place/grandma-house/living/empty/wide
+        angle: south-wide
+        time: day
+        canonical: true
+        note: "Empty plate of the same room: the background without people."
+      - ref: place/grandma-house/living/now/wide
+        angle: south-wide
+        time: day
+        canonical: true
+      - ref: place/grandma-house/living/afternoon/wide
+        angle: south-wide
+        time: afternoon
+        canonical: true
+      - ref: place/grandma-house/living/yesterday/wide
+        angle: south-wide
+        time: day
+        canonical: true
+      - ref: place/grandma-house/living/now/table
+        angle: table-closeup
+        time: day
+        canonical: true
+      - ref: place/grandma-house/living/now/shelf-tray
+        angle: shelf-closeup
+        time: day
+        canonical: true
+  - id: place/grandma-house/kitchen
+    kind: room
+    name:
+      th: ครัว
+      en: Kitchen
+    floor: 1
+    plan:
+      x: 76.7
+      y: 60.8
+    visual:
+      summary: Pastel kitchen with sage-green and pink cabinets, copper pot, window with cream curtains, towel rail. A second, rustic evening look (wok on a stove, wooden prep table) is used for the Case 02 cooking close-ups.
+      must:
+        - window with cream curtains
+        - sage-green and pink cabinets
+        - copper pot
+    generation:
+      prompt: "Small Thai home kitchen seen through a dark wooden door frame, portrait 9:16: L-shaped counter with a beige top, sage-green and salmon-pink lower cabinets, a copper-coloured pot with a lid beside a steel sink, a black pot on the stove, peach and sage-green upper cabinets with a green range hood, a window with cream curtains showing green trees, a small shelf with a plant, a towel rail, a geometric peach and teal rug on the wooden floor."
+      promptSource: reconstructed
+    variants:
+      - id: place/grandma-house/kitchen/now
+        kind: variant
+        name:
+          th: ตอนนี้
+          en: Now
+        state:
+          time: day
+        generation:
+          prompt: A jar of pink flowers on the counter and a blue towel hanging wet and dripping from the rail.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/kitchen/now/wide
+            kind: view
+            camera: wide
+            depicts:
+              - prop/flower-vase
+              - prop/wet-cloth
+            assets:
+              - file: public/img/kitchen-wide.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: north-wide
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 68
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+          - id: place/grandma-house/kitchen/now/close
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/flower-vase
+              - prop/wet-cloth
+            generation:
+              prompt: Close-up of the towel rail with a blue towel dripping water next to a glass vase of pink lilies.
+              promptSource: reconstructed
+            assets:
+              - file: public/img/kitchen-close.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: counter-closeup
+            floorPlan:
+              floor: 1
+              x: 75
+              y: 64
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+      - id: place/grandma-house/kitchen/past
+        kind: variant
+        name:
+          th: เมื่อก่อน
+          en: Past
+        state:
+          time: past
+        generation:
+          prompt: Dry towel rail and no flowers on the counter.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/kitchen/past/wide
+            kind: view
+            camera: wide
+            assets:
+              - file: public/img/kitchen-wide-past.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: north-wide
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 68
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+      - id: place/grandma-house/kitchen/now-grandma
+        kind: variant
+        name:
+          th: ย่าอยู่ที่อ่างล้างจาน (Case 02)
+          en: Grandma at the sink (Case 02)
+        state:
+          time: day
+        generation:
+          prompt: Grandma Mali stands at the sink in her lavender cardigan and purple pha sin skirt, her back mostly to us, washing up.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/kitchen/now-grandma/wide
+            kind: view
+            camera: wide
+            depicts:
+              - character/grandma-mali
+            assets:
+              - file: public/img/case02/kitchen-grandma.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision).
+                composite: legacy
+                needsSplit: true
+            cameraId: north-wide
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 68
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+            generation:
+              references:
+                - place/grandma-house/kitchen/now/wide
+                - character/grandma-mali/elder/portrait
+      - id: place/grandma-house/kitchen/evening
+        kind: variant
+        name:
+          th: "ค่ำ: มุมทำอาหาร (Case 02)"
+          en: Evening cooking corner (Case 02)
+        state:
+          time: evening
+        notes: "A rustic look (charcoal stove, wok, mortar) that does not match the pastel kitchen above. Needs an owner decision: same room redressed, or an extra cooking corner."
+        generation:
+          prompt: "Rustic wooden kitchen corner in warm evening light: a dark wooden prep table with garlic and a bowl of rice, a black wok over a glowing charcoal stove, a stone mortar, a window with a wooden frame, a lit table lamp."
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/kitchen/evening/cook-closeup
+            kind: view
+            camera: closeup
+            depicts:
+              - character/grandma-mali
+              - character/player
+            assets:
+              - file: public/img/case02/s06-kitchen-evening.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: cook-closeup
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 66
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+            generation:
+              references:
+                - place/grandma-house/kitchen/now/wide
+                - character/grandma-mali/elder/portrait
+                - character/player/case01/cutscene
+          - id: place/grandma-house/kitchen/evening/cook-closeup-2
+            kind: view
+            camera: closeup
+            depicts:
+              - character/grandma-mali
+              - character/player
+            assets:
+              - file: public/img/case02/s06-kitchen-grandma.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: cook-closeup
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 66
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+            generation:
+              references:
+                - place/grandma-house/kitchen/now/wide
+                - character/grandma-mali/elder/portrait
+                - character/player/case01/cutscene
+          - id: place/grandma-house/kitchen/evening/disc-closeup
+            kind: view
+            camera: closeup
+            depicts:
+              - character/grandma-mali
+              - character/player
+              - prop/star-disc
+            assets:
+              - file: public/img/case02/s15-kitchen-disc.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: cook-closeup
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 66
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+            generation:
+              references:
+                - place/grandma-house/kitchen/now/wide
+                - character/grandma-mali/elder/portrait
+                - character/player/case01/cutscene
+          - id: place/grandma-house/kitchen/evening/stirfry-win
+            kind: view
+            camera: closeup
+            depicts:
+              - character/player
+              - prop/recipe-book
+            generation:
+              prompt: The child in a mustard top proudly shows a plate of fried egg rice with cucumber slices, a leather recipe book on the table, a steaming pan behind.
+              promptSource: reconstructed
+              references:
+                - place/grandma-house/kitchen/now/wide
+                - character/player/case01/cutscene
+            assets:
+              - file: public/img/case02/s17-stirfry-win.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: cook-closeup
+            floorPlan:
+              floor: 1
+              x: 74
+              y: 66
+              facing: 0
+              source: "Estimated: the picture is framed by the door on the south side and looks at the counter and window on the north wall, so the camera looks north (0)."
+    cameras:
+      - id: north-wide
+        name: From the doorway, looking north at the counter and window
+        facing: 0
+      - id: counter-closeup
+        name: Close-up of the towel rail and counter
+        facing: 0
+      - id: cook-closeup
+        name: Close-up of the cooking corner (Case 02 evening art)
+        facing: 0
+    times:
+      - day
+      - evening
+      - night
+    references:
+      - ref: place/grandma-house/kitchen/now/wide
+        angle: north-wide
+        time: day
+        canonical: true
+      - ref: place/grandma-house/kitchen/past/wide
+        angle: north-wide
+        time: day
+        canonical: true
+      - ref: place/grandma-house/kitchen/now/close
+        angle: counter-closeup
+        time: day
+        canonical: true
+  - id: place/grandma-house/study
+    kind: room
+    name:
+      th: ห้องทำงาน
+      en: Study
+    floor: 2
+    plan:
+      x: 76.7
+      y: 60.8
+    notes: "Owner decision: the Case 01 study and the Case 02 study are the SAME room (Case 02 happens within one month of Case 01). The Case 02 pictures are a new camera angle facing the bookshelf wall on the right side of the Case 01 view. On the floor plan the bookshelf runs along the south wall, the desk stands at the north wall, the window is in the east wall and the door is in the west wall. Case 01 wide view looks east: desk on the left, window ahead, bookshelf on the right. The bookshelf-wall view looks south: door to the west on the left, bookshelf ahead, window wall on the left. The Case 02 pictures draw the room as a dark wood-panelled library, which contradicts the pink walls of Case 01, so they are off-canon and need regeneration."
+    visual:
+      summary: "Second-floor study with salmon-pink walls and dark wood trim: wooden desk with a grey lamp at the north wall, window with pink curtains in the east wall, framed family pictures, a bookshelf, blue star box and yellow leaf box on the wooden floor. The south wall is the bookshelf wall: a long low bookshelf in the floor plan, where Case 02 puts the tall 12-drawer cabinet with the framed photo on top."
+      must:
+        - salmon-pink walls
+        - wooden floor
+        - bookshelf wall on the south side
+        - desk at the north wall
+        - window in the east wall
+      never:
+        - dark wood-panelled library walls
+    generation:
+      prompt: "A study on the second floor of a Thai house, salmon-pink painted walls with dark wood trim, warm wooden floor, portrait 9:16. North wall: wooden desk with a grey articulated lamp. East wall: window with pink curtains. South wall: the bookshelf wall."
+      promptSource: reconstructed
+    variants:
+      - id: place/grandma-house/study/day
+        kind: variant
+        name:
+          th: กลางวัน (Case 01)
+          en: Day (Case 01 look)
+        state:
+          time: day
+        generation:
+          prompt: "Small bright study with salmon walls: a wooden desk with a grey articulated lamp at left, a wooden chair, a window with pink curtains showing sky and trees, framed family pictures on the wall, a small bookshelf with potted plants and a red box on top, a blue star box and a yellow leaf box on the wooden floor."
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/study/day/wide
+            kind: view
+            camera: wide
+            depicts:
+              - prop/star-box
+              - prop/leaf-box
+            assets:
+              - file: public/img/study-wide.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: east-wide
+            floorPlan:
+              floor: 2
+              x: 66
+              y: 60
+              facing: 90
+              source: "Derived from the floor plan and the pictures: see the room notes."
+          - id: place/grandma-house/study/day/box
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/star-box
+            generation:
+              prompt: Close-up of the blue wooden star box with colourful sliding blocks on its lid, on the wooden floor.
+              promptSource: reconstructed
+            assets:
+              - file: public/img/study-box.jpg
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canonical: true
+            cameraId: box-closeup
+            floorPlan:
+              floor: 2
+              x: 76
+              y: 60
+              facing: 90
+              source: "Derived from the floor plan and the pictures: see the room notes."
+      - id: place/grandma-house/study/shelf-wall
+        kind: variant
+        name:
+          th: "ค่ำ: หันไปทางผนังชั้นหนังสือ (Case 02)"
+          en: Evening, facing the bookshelf wall (Case 02)
+        state:
+          time: evening
+        generation:
+          prompt: "Library study seen head-on: a wall of bookshelves full of old books, a tall narrow wooden cabinet with twelve small brass-handled drawers in front, a framed photo on top of it, a green potted plant at its foot, a patterned rug, an open door at the left leading to a lamp-lit room."
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/study/shelf-wall/frontal
+            kind: view
+            camera: frontal
+            depicts:
+              - prop/filing-cabinet
+              - prop/framed-photo
+            assets:
+              - file: public/img/case02/study-frontal.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Study drawn as a dark wood-panelled library; canon is the same pink-walled study as Case 01 (same room, seen within one month), with the bookshelf wall on the right side of the Case 01 view.
+            cameraId: south-shelf-wall
+            floorPlan:
+              floor: 2
+              x: 77
+              y: 53
+              facing: 180
+              source: "Derived from the floor plan and the pictures: see the room notes."
+            generation:
+              references:
+                - place/grandma-house/study/day/wide
+      - id: place/grandma-house/study/shelf-wall-evening
+        kind: variant
+        name:
+          th: "ค่ำ: โต๊ะหน้าผนังชั้นหนังสือ (Case 02)"
+          en: Evening, desk at the bookshelf wall (Case 02)
+        state:
+          time: evening
+        generation:
+          prompt: Evening light through a window with cream curtains; a framed photo of a young couple on a wooden desk with a grey desk lamp in front, the tall drawer cabinet and a potted plant behind.
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/study/shelf-wall-evening/desk
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/filing-cabinet
+              - prop/framed-photo
+            assets:
+              - file: public/img/case02/s08-study-evening.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Study drawn as a dark wood-panelled library; canon is the same pink-walled study as Case 01 (same room, seen within one month), with the bookshelf wall on the right side of the Case 01 view.
+            cameraId: desk-closeup
+            floorPlan:
+              floor: 2
+              x: 77
+              y: 56
+              facing: 180
+              source: "Derived from the floor plan and the pictures: see the room notes."
+            generation:
+              references:
+                - place/grandma-house/study/day/wide
+      - id: place/grandma-house/study/shelf-wall-night
+        kind: variant
+        name:
+          th: "กลางคืน: ผนังชั้นหนังสือ (Case 02)"
+          en: Night, bookshelf wall (Case 02)
+        state:
+          time: night
+        generation:
+          prompt: "Night: a small table lamp lit beside the tall drawer cabinet, a window shutter open on the right, a potted plant at the foot of the cabinet."
+          promptSource: reconstructed
+        views:
+          - id: place/grandma-house/study/shelf-wall-night/drawer-open
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/filing-cabinet
+            notes: One drawer pulled open.
+            assets:
+              - file: public/img/case02/s09-study-night.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Study drawn as a dark wood-panelled library; canon is the same pink-walled study as Case 01 (same room, seen within one month), with the bookshelf wall on the right side of the Case 01 view.
+            cameraId: cabinet-closeup
+            floorPlan:
+              floor: 2
+              x: 80
+              y: 58
+              facing: 180
+              source: "Derived from the floor plan and the pictures: see the room notes."
+            generation:
+              references:
+                - place/grandma-house/study/day/wide
+          - id: place/grandma-house/study/shelf-wall-night/photo
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/filing-cabinet
+              - prop/framed-photo
+            assets:
+              - file: public/img/case02/s42-study-night.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: Study drawn as a dark wood-panelled library; canon is the same pink-walled study as Case 01 (same room, seen within one month), with the bookshelf wall on the right side of the Case 01 view.
+            cameraId: cabinet-closeup
+            floorPlan:
+              floor: 2
+              x: 80
+              y: 58
+              facing: 180
+              source: "Derived from the floor plan and the pictures: see the room notes."
+            generation:
+              references:
+                - place/grandma-house/study/day/wide
+    cameras:
+      - id: east-wide
+        name: "From the west side, looking east at the window: desk left, bookshelf wall right (Case 01)"
+        facing: 90
+      - id: south-shelf-wall
+        name: From the north side, looking south at the bookshelf wall (Case 02)
+        facing: 180
+      - id: box-closeup
+        name: Close-up of the star box
+        facing: 90
+      - id: desk-closeup
+        name: Close-up of the desk with the framed photo
+        facing: 180
+      - id: cabinet-closeup
+        name: Close-up of the 12-drawer cabinet
+        facing: 180
+    times:
+      - day
+      - evening
+      - night
+    references:
+      - ref: place/grandma-house/study/day/wide
+        angle: east-wide
+        time: day
+        canonical: true
+        note: "Canon room look: pink walls, desk left, window ahead, bookshelf on the right."
+      - ref: place/grandma-house/study/day/box
+        angle: box-closeup
+        time: day
+        canonical: true
+  - id: place/grandma-house/grandma-bedroom
+    kind: room
+    name:
+      th: ห้องนอนย่า
+      en: Grandma's bedroom
+    floor: 1
+    plan:
+      x: 29.6
+      y: 79.9
+    notes: Locked in Case 02; no picture exists yet.
+    variants: []
+    times:
+      - day
+      - night
+    references: []
+  - id: place/grandma-house/mek-bedroom
+    kind: room
+    name:
+      th: ห้องนอนลุงเมฆ
+      en: Uncle Mek's bedroom
+    floor: 2
+    plan:
+      x: 51.3
+      y: 79.9
+    visual:
+      summary: Attic-style bedroom with exposed roof beams, a big window with cream curtains and the night sky, a bed with a blue-orange geometric quilt, a brass telescope on a wooden tripod, a desk with a lamp and a stack of books, a potted plant.
+      must:
+        - telescope at the window
+        - geometric quilt
+        - night sky
+    generation:
+      prompt: "Uncle Mek's attic-style bedroom at night, portrait 9:16: exposed wooden roof beams, a large open window with cream curtains showing a starry night sky with the Milky Way, a bed with a blue and orange geometric quilt, a brass telescope on a wooden tripod beside the window, a wooden desk with a glowing lamp and stacked books, a potted plant, a patterned rug."
+      promptSource: reconstructed
+    variants:
+      - id: place/grandma-house/mek-bedroom/night
+        kind: variant
+        name:
+          th: กลางคืน
+          en: Night
+        state:
+          time: night
+        views:
+          - id: place/grandma-house/mek-bedroom/night/wide
+            kind: view
+            camera: wide
+            depicts:
+              - prop/telescope
+            assets:
+              - file: public/img/case02/s21-mek-room.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+            cameraId: north-wide
+            floorPlan:
+              floor: 2
+              x: 51
+              y: 86
+              facing: 0
+              source: "Low confidence estimate: the window with the night sky is taken to be the north wall."
+    cameras:
+      - id: north-wide
+        name: Looking north at the window wall
+        facing: 0
+    times:
+      - day
+      - night
+    references: []
+  - id: place/grandma-house/deck
+    kind: room
+    name:
+      th: ระเบียงชั้น 2
+      en: 2F deck
+    floor: 2
+    plan:
+      x: 20.5
+      y: 22
+    visual:
+      summary: "Wooden second-floor deck at night: dark plank floor, railing with garden hedges behind, neighbouring rooftops with warm lit windows, starry sky with the Milky Way, a wall lantern on the house wall at right, a potted plant, a telescope on a tripod."
+      must:
+        - night sky
+        - lantern on the right wall
+        - wooden railing
+    generation:
+      prompt: "Wooden second-floor porch deck at night, portrait 9:16: dark plank floor, a railing with a garden hedge behind it, neighbouring rooftops with warm lit windows in the distance, a starry sky with the Milky Way, a warm glowing lantern on the house wall at the right, a potted plant at the right corner."
+      promptSource: reconstructed
+    variants:
+      - id: place/grandma-house/deck/night
+        kind: variant
+        name:
+          th: กลางคืน
+          en: Night
+        state:
+          time: night
+        views:
+          - id: place/grandma-house/deck/night/wide
+            kind: view
+            camera: wide
+            depicts:
+              - prop/telescope
+            notes: Case 02 default deck view.
+            assets:
+              - file: public/img/case02/11-garden-porch-night.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+            cameraId: north-wide
+            floorPlan:
+              floor: 2
+              x: 21
+              y: 28
+              facing: 0
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+          - id: place/grandma-house/deck/night/mek-talk
+            kind: view
+            camera: closeup
+            depicts:
+              - character/uncle-mek
+              - character/player
+              - prop/porch-lantern
+            assets:
+              - file: public/img/case02/porch-mek.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: east-wall
+            floorPlan:
+              floor: 2
+              x: 17
+              y: 22
+              facing: 90
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+            generation:
+              references:
+                - character/player/case01/cutscene
+                - character/uncle-mek/case01/portrait
+          - id: place/grandma-house/deck/night/lantern-lit
+            kind: view
+            camera: closeup
+            depicts:
+              - character/uncle-mek
+              - character/player
+              - prop/porch-lantern
+            assets:
+              - file: public/img/case02/lantern-lit-mek.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: east-wall
+            floorPlan:
+              floor: 2
+              x: 17
+              y: 22
+              facing: 90
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+            generation:
+              references:
+                - character/player/case01/cutscene
+                - character/uncle-mek/case01/portrait
+          - id: place/grandma-house/deck/night/telescope
+            kind: view
+            camera: closeup
+            depicts:
+              - character/uncle-mek
+              - character/player
+              - prop/telescope
+            assets:
+              - file: public/img/case02/telescope-mek.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                canon: false
+                needsRegen: true
+                note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+                composite: legacy
+                needsSplit: true
+            cameraId: east-wall
+            floorPlan:
+              floor: 2
+              x: 17
+              y: 22
+              facing: 90
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+            generation:
+              references:
+                - character/player/case01/cutscene
+                - character/uncle-mek/case01/portrait
+          - id: place/grandma-house/deck/night/lantern-wall
+            kind: view
+            camera: closeup
+            depicts:
+              - prop/porch-lantern
+              - prop/telescope
+            generation:
+              prompt: The wall lantern glowing warm on the house wall, tiny golden sparks drifting up toward a starry sky, the telescope and railing at the left.
+              promptSource: reconstructed
+            assets:
+              - file: public/img/case02/s33-lantern-wall.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+            cameraId: east-wall
+            floorPlan:
+              floor: 2
+              x: 19
+              y: 21
+              facing: 90
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+      - id: place/grandma-house/deck/memory
+        kind: variant
+        name:
+          th: ความทรงจำ
+          en: Memory (past)
+        state:
+          time: past
+        notes: "Flashback look of the same deck: soft sepia-grey tint, young Grandpa and young Grandma."
+        views:
+          - id: place/grandma-house/deck/memory/memory-1
+            kind: view
+            camera: scene
+            depicts:
+              - character/grandpa
+              - character/grandma-mali
+              - prop/porch-lantern
+            generation:
+              prompt: A young man in a white t-shirt and a young girl in a mustard top and purple skirt stand side by side on the wooden deck at night under a wall lantern, looking up at the sky, muted flashback colours.
+              promptSource: reconstructed
+            assets:
+              - file: public/img/case02/s34-memory.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                composite: legacy
+                needsSplit: true
+            cameraId: memory
+            floorPlan:
+              floor: 2
+              x: 21
+              y: 27
+              facing: 0
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+          - id: place/grandma-house/deck/memory/memory-2
+            kind: view
+            camera: scene
+            depicts:
+              - character/grandpa
+              - character/grandma-mali
+              - prop/porch-lantern
+            generation:
+              prompt: The young man sits on the deck floor pointing up at a constellation drawn as golden dotted lines in the night sky, the young girl sits beside him looking up, wall lantern at the right.
+              promptSource: reconstructed
+            assets:
+              - file: public/img/case02/s37-memory-2.webp
+                type: image
+                size: 720x1280
+                origin: ai-image
+                composite: legacy
+                needsSplit: true
+            cameraId: memory
+            floorPlan:
+              floor: 2
+              x: 21
+              y: 27
+              facing: 0
+              source: "Low confidence estimate: the deck is the open wooden area at the top left of the 2F plan; the wide view looks out over the railing."
+    cameras:
+      - id: north-wide
+        name: Looking north across the deck to the railing
+        facing: 0
+      - id: east-wall
+        name: Looking east at the house wall with the lantern
+        facing: 90
+      - id: memory
+        name: Flashback framing of the deck
+        facing: 0
+    times:
+      - evening
+      - night
+    references: []
+  - id: place/grandma-house/exterior
+    kind: room
+    name:
+      th: ภายนอกบ้าน
+      en: House exterior
+    floor: 0
+    notes: "Canon exterior (owner decision): the modern two-storey house of Case 01. The Case 02 comics draw a traditional wooden stilt house: off-canon, needs regeneration."
+    variants:
+      - id: place/grandma-house/exterior/case01
+        kind: variant
+        name:
+          th: บ้านสองชั้นสมัยใหม่ (canon)
+          en: Modern two-storey house (canon)
+        views:
+          - id: place/grandma-house/exterior/case01/cutscene
+            kind: view
+            camera: scene
+            assets:
+              - ref: place/grandma-house/illustration/cutscene-01-p2
+      - id: place/grandma-house/exterior/case02
+        kind: variant
+        name:
+          th: "Case 02: บ้านไม้ไทย"
+          en: "Case 02: traditional wooden house"
+        views:
+          - id: place/grandma-house/exterior/case02/comic
+            kind: view
+            camera: scene
+            assets:
+              - ref: place/grandma-house/illustration/comic-car
+              - ref: place/grandma-house/illustration/comic-arrive
+        canon: false
+        needsRegen: true
+        note: Shows a traditional Thai wooden stilt house; canon exterior is the modern two-storey house of Case 01.
+    times:
+      - day
+      - evening
+      - night
+    references:
+      - ref: place/grandma-house/exterior/case01/cutscene
+        angle: front
+        time: day
+        canonical: true
+illustrations:
+  - id: place/grandma-house/illustration/cutscene-01-p1
+    kind: illustration
+    assets:
+      - file: public/img/cutscene-01-p1.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: คัตซีน 01 หน้า 1
+      en: Cutscene 01 page 1
+    depicts:
+      - character/mom
+      - character/player
+    setting: place/grandma-house/exterior
+  - id: place/grandma-house/illustration/cutscene-01-p2
+    kind: illustration
+    assets:
+      - file: public/img/cutscene-01-p2.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: คัตซีน 01 หน้า 2
+      en: Cutscene 01 page 2
+    depicts:
+      - character/grandma-mali
+    setting: place/grandma-house/exterior/case01
+  - id: place/grandma-house/illustration/cutscene-01-p3
+    kind: illustration
+    assets:
+      - file: public/img/cutscene-01-p3.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: คัตซีน 01 หน้า 3
+      en: Cutscene 01 page 3
+    depicts:
+      - character/grandma-mali
+      - character/player
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/ending-01
+    kind: illustration
+    assets:
+      - file: public/img/ending-01.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: ตอนจบ 1
+      en: Ending 1
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/ending-02
+    kind: illustration
+    assets:
+      - file: public/img/ending-02.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: ตอนจบ 2
+      en: Ending 2
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/ending-03
+    kind: illustration
+    assets:
+      - file: public/img/ending-03.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: ตอนจบ 3
+      en: Ending 3
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/ending-04
+    kind: illustration
+    assets:
+      - file: public/img/ending-04.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: ตอนจบ 4
+      en: Ending 4
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/ending-05
+    kind: illustration
+    assets:
+      - file: public/img/ending-05.jpg
+        type: image
+        size: 720x1280
+        origin: ai-image
+        composite: legacy
+        needsSplit: true
+        canonical: true
+    name:
+      th: ตอนจบ 5
+      en: Ending 5
+    setting: place/grandma-house/living
+  - id: place/grandma-house/illustration/event-card
+    kind: illustration
+    assets:
+      - file: public/img/case02/s02-event-card.webp
+        type: image
+        size: 720x1280
+        origin: ai-image
+        canon: false
+        needsRegen: true
+        note: Study drawn as a dark wood-panelled library; canon is the same pink-walled study as Case 01 (same room, seen within one month), with the bookshelf wall on the right side of the Case 01 view.
+    name:
+      th: การ์ดเหตุการณ์ Case 02
+      en: Case 02 event card
+    depicts:
+      - prop/filing-cabinet
+      - prop/porch-lantern
+      - prop/star-disc
+    setting: place/grandma-house/study
+    generation:
+      prompt: "A study corner at dusk: the tall 12-drawer cabinet, a small lit lantern on the wooden floor, a lace star-shaped doily, a table lamp, bookshelves."
+      promptSource: reconstructed
+      references:
+        - place/grandma-house/study/day/wide
+  - id: place/grandma-house/illustration/comic-car
+    kind: illustration
+    assets:
+      - file: public/img/case02/s03-comic-car.webp
+        type: image
+        size: 720x1280
+        origin: ai-image
+        canon: false
+        needsRegen: true
+        note: The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants). Shows a traditional Thai wooden stilt house; canon exterior is the modern two-storey house of Case 01.
+        composite: legacy
+        needsSplit: true
+    name:
+      th: "คอมิก: นั่งรถ"
+      en: "Comic: the car ride"
+    depicts:
+      - character/player
+    setting: place/grandma-house/exterior/case02
+    generation:
+      prompt: "Comic panel: a small beige car drives along a dirt road through green paddies toward a wooden stilt house under a sunset sky, the child inside."
+      promptSource: reconstructed
+      references:
+        - place/grandma-house/exterior/case01/cutscene
+        - character/player/case01/cutscene
+  - id: place/grandma-house/illustration/comic-arrive
+    kind: illustration
+    assets:
+      - file: public/img/case02/s04-comic-arrive.webp
+        type: image
+        size: 720x1280
+        origin: ai-image
+        canon: false
+        needsRegen: true
+        note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants). Shows a traditional Thai wooden stilt house; canon exterior is the modern two-storey house of Case 01.
+        composite: legacy
+        needsSplit: true
+    name:
+      th: "คอมิก: ถึงบ้านย่า"
+      en: "Comic: arriving"
+    depicts:
+      - character/grandma-mali
+      - character/uncle-mek
+      - character/player
+    setting: place/grandma-house/exterior/case02
+    generation:
+      prompt: "Comic panel: a traditional wooden Thai house at dusk with palms; the family waits at the foot of the stairs while the child runs toward them."
+      promptSource: reconstructed
+      references:
+        - place/grandma-house/exterior/case01/cutscene
+        - character/grandma-mali/elder/portrait
+        - character/player/case01/cutscene
+  - id: place/grandma-house/illustration/dinner
+    kind: illustration
+    assets:
+      - file: public/img/case02/s21a-dinner.webp
+        type: image
+        size: 720x1280
+        origin: ai-image
+        canon: false
+        needsRegen: true
+        note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+        composite: legacy
+        needsSplit: true
+    name:
+      th: มื้อค่ำ
+      en: Dinner
+    depicts:
+      - character/grandma-mali
+      - character/uncle-mek
+      - character/player
+    setting: place/grandma-house/living
+    notes: Room not confirmed (low wooden table with floor cushions; the plan has no dining room).
+    generation:
+      prompt: "Warm family dinner around a low wooden table on floor cushions under a glowing lamp: grandma, uncle, mother and the child laughing, plates of fried rice and soup."
+      promptSource: reconstructed
+      references:
+        - place/grandma-house/living/now/wide
+        - character/grandma-mali/elder/portrait
+        - character/player/case01/cutscene
+  - id: place/grandma-house/illustration/dinner-comic
+    kind: illustration
+    assets:
+      - file: public/img/case02/s21a-dinner-comic.webp
+        type: image
+        size: 720x1280
+        origin: ai-image
+        canon: false
+        needsRegen: true
+        note: Grandma Mali has a hair bun; canon is short loose silver hair (owner decision). The child is drawn in the Case 02 design (shoulder-length hair, mustard top, purple skirt); canon is the Case 01 girl (bowl-cut hair, yellow shirt, blue pants).
+        composite: legacy
+        needsSplit: true
+    name:
+      th: มื้อค่ำ (คอมิก 3 ช่อง)
+      en: Dinner (3-panel comic)
+    depicts:
+      - character/grandma-mali
+      - character/uncle-mek
+      - character/player
+    setting: place/grandma-house/living
+    generation:
+      prompt: "Three stacked comic panels of the family dinner around a low wooden table: serving, tasting, laughing together."
+      promptSource: reconstructed
+      references:
+        - place/grandma-house/living/now/wide
+        - character/grandma-mali/elder/portrait
+        - character/player/case01/cutscene
+references:
+  - ref: place/grandma-house/plan-1f
+    angle: top-down
+    time: day
+    canonical: true
+  - ref: place/grandma-house/plan-2f
+    angle: top-down
+    time: day
+    canonical: true
+  - ref: place/grandma-house/exterior/case01/cutscene
+    angle: front
+    time: day
+    canonical: true

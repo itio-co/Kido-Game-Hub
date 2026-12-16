@@ -1,0 +1,1328 @@
+# World entities (characters, places, props) live in ../world/ and are referenced by id: characters[].ref, rooms[].place, scenes[].view, items[].prop, action.view. Step art (steps[].image) stays a plain file name and must be catalogued in the world library.
+# nes-case/0.1 — Case 02 «ลิ้นชักหมายเลข 7» as structured data. Authoring source for the flow editor; NOT read by the game yet.
+# Built from the shipped code (event-02@0.2.1, event-core@1.10.1) + locales/{th,en}.json. Text strings are copied verbatim.
+# Top-level sections: case, characters, questions, round (randomisation), zodiac, flags, clues, items, minigames (inputs/outputs), rooms (place links), scenes (room screens + hotspots), chapters, steps (scene nodes; may carry hotspots), edges (conditions), deduction, twist.
+# Coordinates: hotspot x/y are percent of the 720x1280 picture of the scene or step that owns the hotspot. Step nodes with kind=minigame reference minigames[].id.
+"@context":
+  - ../world/context.yaml
+  - room: { "@type": "@id" }
+    toRoom: { "@type": "@id" }
+    to: { "@type": "@id" }
+    from: { "@type": "@id" }
+    who: { "@type": "@id" }
+    revealedBy: { "@type": "@id" }
+    reveals: { "@type": "@id" }
+    solvedBy: { "@type": "@id" }
+    foundAt: { "@type": "@id" }
+    playedAtStep: { "@type": "@id" }
+    onFailBack: { "@type": "@id" }
+    minigame: { "@type": "@id" }
+    goto: { "@type": "@id" }
+    set: { "@type": "@id" }
+    sets: { "@type": "@id" }
+schema: nes-case/0.1
+case:
+  id: case-02
+  event: event-02
+  title:
+    th: คดี 02 ลิ้นชักหมายเลข 7
+    en: "Case 02: The Seventh Drawer"
+  gdp: EVENT-0002
+  flag: feature:case-02
+  visibility: god-only
+  coordinates: percent of a 720x1280 room image; house map 864x1152
+  saveKey: nesg.case02.v1
+  assets: public/img/case02/
+  houseMapFloors:
+    - floor: 1
+      view: place/grandma-house/plan-1f
+    - floor: 2
+      view: place/grandma-house/plan-2f
+characters:
+  - id: me
+    ref: character/player
+  - id: mom
+    ref: character/mom
+  - id: grandma
+    ref: character/grandma-mali
+  - id: mek
+    ref: character/uncle-mek
+  - id: sound
+    ref: character/sound
+questions:
+  - id: q-sound
+    prompt:
+      th: เสียงเคาะที่ชานบ้านมาจากอะไร
+      en: What is the knocking on the porch?
+    answer: the loosened lantern rope lets the lantern swing into the post (not a ghost)
+    playerDeduces: false
+    revealedBy: porch-mek
+    solvedBy:
+      - knot
+  - id: q-drawer7
+    prompt:
+      th: ลิ้นชัก 7 เปิดยังไง
+      en: How does drawer 7 open?
+    answer: 3-digit dial + the round zodiac star in the socket
+    playerDeduces: partly (digit 2 from the shadow; digit 1 and 3 are read off props)
+    solvedBy:
+      - dial
+      - socket
+    reveals: drawer-open
+round:
+  rolledAt: event start; kept in the run save; re-rolled on replay
+  rng: mulberry32(seed)
+  rolls:
+    page: 1-12
+    zodiac: 1-12
+    hour: 1-12
+  digit: unitDigit(v) = v % 10  (10->0, 11->1, 12->2)
+  code:
+    - unitDigit(page)
+    - unitDigit(zodiac)
+    - unitDigit(hour)
+  star: Z{zodiac as 2 digits}
+zodiac:
+  - month: 1
+    id: capricorn
+    glyph: ♑
+    star: Z01
+    name:
+      th: มังกร
+      en: Capricorn
+  - month: 2
+    id: aquarius
+    glyph: ♒
+    star: Z02
+    name:
+      th: กุมภ์
+      en: Aquarius
+  - month: 3
+    id: pisces
+    glyph: ♓
+    star: Z03
+    name:
+      th: มีน
+      en: Pisces
+  - month: 4
+    id: aries
+    glyph: ♈
+    star: Z04
+    name:
+      th: เมษ
+      en: Aries
+  - month: 5
+    id: taurus
+    glyph: ♉
+    star: Z05
+    name:
+      th: พฤษภ
+      en: Taurus
+  - month: 6
+    id: gemini
+    glyph: ♊
+    star: Z06
+    name:
+      th: เมถุน
+      en: Gemini
+  - month: 7
+    id: cancer
+    glyph: ♋
+    star: Z07
+    name:
+      th: กรกฎ
+      en: Cancer
+  - month: 8
+    id: leo
+    glyph: ♌
+    star: Z08
+    name:
+      th: สิงห์
+      en: Leo
+  - month: 9
+    id: virgo
+    glyph: ♍
+    star: Z09
+    name:
+      th: กันย์
+      en: Virgo
+  - month: 10
+    id: libra
+    glyph: ♎
+    star: Z10
+    name:
+      th: ตุลย์
+      en: Libra
+  - month: 11
+    id: scorpio
+    glyph: ♏
+    star: Z11
+    name:
+      th: พิจิก
+      en: Scorpio
+  - month: 12
+    id: sagittarius
+    glyph: ♐
+    star: Z12
+    name:
+      th: ธนู
+      en: Sagittarius
+flags:
+  - id: tracker.page
+    set: recipe-card
+    shows: digit 1 = unitDigit(round.page)
+  - id: tracker.zodiac
+    set: star-get
+    shows: digit 2 = unitDigit(round.zodiac)
+  - id: tracker.hour
+    set: photo
+    shows: digit 3 = unitDigit(round.hour)
+  - id: tracker.star
+    set: star-get
+    shows: star glyph + Zxx
+  - id: difficulty
+    set: opening/event-card
+    values:
+      - easy
+      - medium
+      - hard
+clues:
+  - id: E25
+    title: Grandpa notebook (Return of shadows)
+    foundAt: drawer-open
+  - id: E26
+    title: Lantern rope retied
+    foundAt: knot
+  - id: E28
+    title: "Digit 1: recipe page of fried egg rice"
+    foundAt: recipe-card
+  - id: E29
+    title: Star disc (stencil + riddle on back)
+    foundAt: disc-back
+  - id: E30
+    title: Recipe book
+    foundAt: disc-front
+  - id: E31
+    title: "Digit 3: hour on the old photo clock"
+    foundAt: photo
+  - id: E32
+    title: Lantern shadow shows the zodiac
+    foundAt: lantern
+  - id: E33
+    title: "Digit 2: month number of the zodiac name (player works it out)"
+    foundAt: memory-1
+items:
+  - slug: case02-star-disc
+    prop: prop/star-disc
+    kind: star-disc
+    givenAt: disc-back
+  - slug: zodiac-star-z01..z12
+    prop: prop/zodiac-star
+    kind: zodiac-star
+    collection: zodiac-stars
+    givenAt: star-get
+    note: the round star only
+  - id: case02-recipe-book
+    prop: prop/recipe-book
+    kind: library-book
+    title:
+      th: จานอร่อยจากปู่ย่า สูตรโบราณ 100 ปี
+      en: "Tasty Dishes from Grandpa and Grandma: 100-Year-Old Recipes"
+    givenAt: recipe-card
+minigames:
+  - id: stirfry-grandma
+    gdp: GAME-0005
+    module: stirfry-grandma
+    dependsOn: ^0.4.2
+    playedAtStep: stirfry
+    inputs:
+      difficulty:
+        from: save.difficulty
+        map:
+          easy: easy
+          medium: normal
+          hard: hard
+        pickerHidden: true
+      theme:
+        value: "'lab'"
+    outputs:
+      won:
+        type: boolean
+    onResult: won -> recordClear(stirfry-grandma, first clear unlocks it in the minigame menu); lost/leave -> back to onFailBack; God can skip
+    reads: []
+    produces:
+      - clue:E28 digit 1 via recipe card (after win, step recipe-card)
+  - id: knot-untangle
+    gdp: GAME-0009
+    module: knot-untangle
+    dependsOn: ^0.1.4
+    playedAtStep: knot
+    inputs:
+      difficulty:
+        from: save.difficulty
+        map:
+          easy: easy
+          medium: normal
+          hard: hard
+        pickerHidden: true
+      theme:
+        value: "'lab'"
+    outputs:
+      won:
+        type: boolean
+    onResult: won -> recordClear(knot-untangle, first clear unlocks it in the minigame menu); lost/leave -> back to onFailBack; God can skip
+    reads: []
+    produces:
+      - clue:E26 rope retied (lantern lights)
+  - id: lantern-shadow
+    gdp: GAME-0004
+    module: lantern-shadow
+    dependsOn: ^0.1.6
+    playedAtStep: lantern
+    inputs:
+      difficulty:
+        from: save.difficulty
+        map:
+          easy: easy
+          medium: normal
+          hard: hard
+        pickerHidden: true
+      theme:
+        value: "'case02-' + zodiac(round.zodiac).id"
+    outputs:
+      won:
+        type: boolean
+    onResult: won -> recordClear(lantern-shadow, first clear unlocks it in the minigame menu); lost/leave -> back to onFailBack; God can skip
+    reads:
+      - round.zodiac (shape)
+    produces:
+      - clue:E32 zodiac shadow -> player derives month digit (E33)
+  - id: connecting-star
+    gdp: GAME-0001
+    module: connecting-star
+    dependsOn: ^0.3.4
+    playedAtStep: connecting-star
+    inputs:
+      difficulty:
+        from: save.difficulty
+        map:
+          easy: easy
+          medium: normal
+          hard: hard
+        pickerHidden: true
+      theme:
+        value: "'case02-' + zodiac(round.zodiac).id"
+    outputs:
+      won:
+        type: boolean
+    onResult: won -> recordClear(connecting-star, first clear unlocks it in the minigame menu); lost/leave -> back to onFailBack; God can skip
+    reads:
+      - round.zodiac (constellation)
+    produces:
+      - item:zodiac-star(round.zodiac)
+rooms:
+  - id: living
+    place: place/grandma-house/living
+  - id: kitchen
+    place: place/grandma-house/kitchen
+  - id: grandma
+    place: place/grandma-house/grandma-bedroom
+    locked:
+      message:
+        th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+        en: Grandma's bedroom is locked. You can't go in yet.
+  - id: study
+    place: place/grandma-house/study
+  - id: mek
+    place: place/grandma-house/mek-bedroom
+  - id: deck
+    place: place/grandma-house/deck
+# Scenes: the free-roam screen of each room (a tappable picture). Hotspots belong to the scene (or to a step / page), never to the room: x/y are percent of that scene picture.
+scenes:
+  - id: explore-living
+    kind: explore
+    room: living
+    view: place/grandma-house/living/empty/wide
+    hotspots:
+      - id: door-kitchen
+        kind: door
+        to: kitchen
+        x: 12
+        y: 25.3
+        label:
+          th: ครัว
+          en: Kitchen
+      - id: door-grandma
+        kind: door
+        to: grandma
+        x: 92
+        y: 33.8
+        label:
+          th: ห้องนอนย่า
+          en: Grandma's room
+  - id: explore-kitchen
+    kind: explore
+    room: kitchen
+    view: place/grandma-house/kitchen/now-grandma/wide
+    hotspots:
+      - id: door-living
+        kind: door
+        to: living
+        x: 50
+        y: 92
+        label:
+          th: ห้องนั่งเล่น
+          en: Living room
+  - id: explore-study
+    kind: explore
+    room: study
+    view: place/grandma-house/study/shelf-wall/frontal
+    hotspots:
+      - id: door-mek
+        kind: door
+        to: mek
+        x: 24
+        y: 62
+        label:
+          th: ห้องนอนลุงเมฆ
+          en: Uncle Mek's room
+      - id: look-photo
+        kind: object
+        x: 86
+        y: 24
+        label:
+          th: รูปถ่ายของปู่กับย่า
+          en: Photo of Grandpa and Grandma
+        action:
+          type: open-detail
+          view: prop/framed-photo/nohands/desk
+          overlay: clock-hands(round.hour)
+  - id: explore-mek
+    kind: explore
+    room: mek
+    view: place/grandma-house/mek-bedroom/night/wide
+    hotspots:
+      - id: door-deck
+        kind: door
+        to: deck
+        x: 30
+        y: 32
+        label:
+          th: ระเบียงชั้น 2
+          en: 2F deck
+      - id: door-study
+        kind: door
+        to: study
+        x: 88
+        y: 90
+        label:
+          th: ห้องทำงาน
+          en: Study
+  - id: explore-deck
+    kind: explore
+    room: deck
+    view: place/grandma-house/deck/night/wide
+    hotspots:
+      - id: door-mek
+        kind: door
+        to: mek
+        x: 86
+        y: 62
+        label:
+          th: ห้องนอนลุงเมฆ
+          en: Uncle Mek's room
+# Chapters group the steps for the flow editor (one section per chapter, in play order). Every step is in exactly one chapter.
+chapters:
+  - id: ch1-opening
+    title:
+      th: เปิดเรื่อง (การ์ตูน)
+      en: Opening comic
+    steps:
+      - opening
+  - id: ch2-kitchen-ask
+    title:
+      th: ครัว · ย่าให้ไปหยิบสมุดสูตร
+      en: "Kitchen: Grandma asks for the recipe book"
+    steps:
+      - grandma-ask
+  - id: ch3-study-evening
+    title:
+      th: ห้องทำงาน (เย็น) · แผ่นดาวและตู้ลิ้นชัก
+      en: "Study (evening): star disc and drawer cabinet"
+    steps:
+      - study-shelf
+      - disc-front
+      - disc-back
+      - cabinet
+      - drawer-try
+  - id: ch4-kitchen-dinner
+    title:
+      th: ครัว (เย็น) · ผัดข้าวและมื้อเย็น
+      en: "Kitchen (evening): stir-fry and dinner"
+    steps:
+      - grandma-recipe
+      - stirfry
+      - recipe-card
+      - dinner
+  - id: ch5-deck-night
+    title:
+      th: ระเบียงชั้น 2 (ค่ำ) · โคม ความทรงจำ กล้อง
+      en: "2F deck (night): lantern, memory, telescope"
+    steps:
+      - night-sound
+      - porch-mek
+      - knot
+      - lantern-lit
+      - disc-insert
+      - lantern
+      - memory-1
+      - memory-2
+      - telescope
+      - chair
+      - connecting-star
+      - star-get
+  - id: ch6-study-night
+    title:
+      th: ห้องทำงาน (กลางคืน) · รหัสลิ้นชัก 7
+      en: "Study (night): drawer 7 code"
+    steps:
+      - study-night
+      - photo
+      - dial
+      - socket
+      - drawer-open
+      - collection
+      - done
+steps:
+  - id: opening
+    title:
+      th: การ์ตูนเปิด
+      en: Opening comic
+    room: null
+    kind: comic
+    gdpStep: 1
+    pages:
+      - id: event-card
+        image: s02-event-card.webp
+        kind: choice
+        hud:
+          th: เลือกระดับความยาก
+          en: Choose a difficulty
+        choice:
+          sets: difficulty
+          options:
+            - easy
+            - medium
+            - hard
+          default: medium
+          labels:
+            easy:
+              th: ง่าย
+              en: Easy
+            medium:
+              th: ปานกลาง
+              en: Medium
+            hard:
+              th: ยาก
+              en: Hard
+      - id: comic-car
+        image: s03-comic-car.webp
+        shot: shot/case-02/comic-car
+        hud:
+          th: การ์ตูนเปิด · เย็นวันศุกร์
+          en: Opening comic · Friday evening
+        lines:
+          - who: me
+            text:
+              th: หนูหิวแล้ว อยากกินของโปรด
+              en: I'm hungry. I want my favourite food.
+        action:
+          label:
+            th: ถึงบ้านย่า
+            en: At Grandma's
+      - id: comic-arrive
+        image: s04-comic-arrive.webp
+        shot: shot/case-02/comic-arrive
+        hud:
+          th: ถึงบ้านย่าตอนพลบค่ำ
+          en: Arriving at Grandma's at dusk
+        lines:
+          - who: mom
+            text:
+              th: งั้นก็ต้องไปช่วยย่าทำนะ
+              en: Then go and help Grandma cook.
+        action:
+          label:
+            th: ถึงบ้านย่า
+            en: At Grandma's
+  - id: grandma-ask
+    title:
+      th: ย่าให้ไปหยิบสมุดสูตร
+      en: Grandma asks for the recipe book
+    room: kitchen
+    kind: dialogue
+    image: s06-kitchen-grandma.webp
+    shot: shot/case-02/grandma-ask
+    hud:
+      th: ครัว · ตอนเย็น
+      en: Kitchen · evening
+    lines:
+      - who: grandma
+        text:
+          th: จะกินข้าวผัดไข่ใช่ไหมจ๊ะ ขึ้นไปหยิบสมุดสูตรที่ห้องทำงานของปู่ชั้น 2 ให้ย่าหน่อย
+          en: Egg fried rice, is it? Please fetch the recipe book from Grandpa's study upstairs.
+    action:
+      label:
+        th: ขึ้นไปห้องทำงาน
+        en: Go to the study
+  - id: study-shelf
+    title:
+      th: ชั้นหนังสือในห้องทำงาน
+      en: Study bookshelf
+    room: study
+    kind: dialogue
+    image: s08-study-evening.webp
+    shot: shot/case-02/study-shelf
+    hud:
+      th: ห้องทำงานชั้น 2 · มุมหนังสือ
+      en: Upstairs study · book corner
+    lines:
+      - who: me
+        text:
+          th: ชั้นหนังสือเต็มเลย สมุดสูตรน่าจะอยู่ตรงนี้
+          en: So many books. The recipe book must be here.
+    action:
+      label:
+        th: แตะชั้นหนังสือ
+        en: Tap the shelf
+  - id: disc-front
+    title:
+      th: แผ่นหมุนดาว (หน้า)
+      en: Star disc, front
+    room: study
+    kind: inspect
+    image: 04-star-disc-front.webp
+    gives:
+      - clue:E30
+    hud:
+      th: ได้สมุดสูตร · แผ่นหมุนดาวหล่นลงมา
+      en: Got the recipe book · a star disc fell out
+    lines:
+      - who: me
+        text:
+          th: ได้สมุดสูตรแล้ว… อ้าว มีแผ่นอะไรหล่นมาด้วย
+          en: Got the recipe book… oh, something fell out too.
+    action:
+      label:
+        th: พลิกดูด้านหลัง
+        en: Turn it over
+  - id: disc-back
+    title:
+      th: แผ่นหมุนดาว (หลัง) ปริศนา
+      en: Star disc, back, riddle
+    room: study
+    kind: inspect
+    image: 05-star-disc-back.webp
+    hud:
+      th: แผ่นหมุนดาวของปู่ · ด้านหลัง
+      en: Grandpa's star disc · back
+    lines: []
+    action:
+      label:
+        th: เก็บใส่กระเป๋า
+        en: Put it in the bag
+    note:
+      id: riddle
+      lines:
+        - th: «สามเลขซ่อนอยู่ในบ้าน ดาวหนึ่งดวงซ่อนอยู่บนฟ้า ครบเมื่อไหร่ลิ้นชักหมายเลข 7 จะเปิด»
+          en: “Three numbers hide in the house, one star hides in the sky. Find them all and drawer number 7 will open.”
+        - th: «เวลาที่ไม่เคยเดินต่อ ซ่อนอยู่ข้างหลังคนสองคน»
+          en: “A time that never moved on hides behind two people.”
+      hand:
+        th: ใช้แค่หลักหน่วย
+        en: Use only the last digit
+    gives:
+      - item:case02-star-disc
+      - clue:E29
+  - id: cabinet
+    title:
+      th: ตู้เอกสาร 12 ชั้น
+      en: 12-drawer cabinet
+    room: study
+    kind: dialogue
+    image: 03-cabinet-12-drawers.webp
+    hud:
+      th: ตู้เอกสาร 12 ชั้นของปู่
+      en: Grandpa's 12-drawer cabinet
+    lines:
+      - who: me
+        text:
+          th: ลิ้นชักหมายเลข 7 มีแป้นรหัสกับเบ้ารูปดาว
+          en: Drawer 7 has a dial lock and a star-shaped socket.
+    action:
+      label:
+        th: ลองเปิดลิ้นชัก 7
+        en: Try drawer 7
+  - id: drawer-try
+    title:
+      th: ลองเปิดลิ้นชัก 7 (ล็อก)
+      en: Try drawer 7 (locked)
+    room: study
+    kind: dialogue
+    image: s14-drawer7.webp
+    hud:
+      th: ลิ้นชัก 7 ยังเปิดไม่ได้
+      en: Drawer 7 won't open yet
+    lines:
+      - who: me
+        text:
+          th: ล็อกอยู่ ต้องมีเลขสามตัว แล้วก็ดาวหนึ่งดวง
+          en: It's locked. I need three numbers and one star.
+    action:
+      label:
+        th: เอาสูตรไปให้ย่า
+        en: Take the book to Grandma
+  - id: grandma-recipe
+    title:
+      th: ย่าดูแผ่นหมุนดาว
+      en: Grandma looks at the disc
+    room: kitchen
+    kind: dialogue
+    image: s15-kitchen-disc.webp
+    shot: shot/case-02/grandma-recipe
+    hud:
+      th: ครัว · ย่าดูแผ่นหมุนดาว
+      en: Kitchen · Grandma looks at the disc
+    lines:
+      - who: grandma
+        text:
+          th: แผ่นของปู่นี่นา… ผัดข้าวกับย่าให้ชนะก่อน แล้วย่าจะใบ้ให้
+          en: That's Grandpa's disc… win the stir-fry with me first, then I'll give you a hint.
+    action:
+      label:
+        th: ผัดกับย่า
+        en: Stir-fry with Grandma
+  - id: stirfry
+    title:
+      th: ผัดกับย่า
+      en: Stir-fry with Grandma
+    room: kitchen
+    kind: minigame
+    minigame: stirfry-grandma
+    onFailBack: grandma-recipe
+  - id: recipe-card
+    title:
+      th: การ์ดสูตร · หลักที่ 1
+      en: Recipe card, digit 1
+    room: kitchen
+    kind: dialogue
+    image: s17-stirfry-win.webp
+    shot: shot/case-02/recipe-card
+    hud:
+      th: การ์ดสูตร · หลักที่ 1
+      en: Recipe card · digit 1
+    lines:
+      - who: grandma
+        text:
+          th: เก่งมากจ้ะ ลองดูเลขหน้าของเมนูโปรดของเราในสมุดสูตรสิ
+          en: Well done! Look up the page of your favourite dish in the recipe book.
+      - who: grandma
+        text:
+          th: แล้วหนังสือ «จานอร่อยจากปู่ย่า สูตรโบราณ 100 ปี» เล่มนี้ ย่าให้หนูนะ
+          en: "And this book, “Tasty Dishes from Grandpa and Grandma: 100-Year-Old Recipes”, is yours now."
+    action:
+      label:
+        th: ไปกินข้าว
+        en: Time to eat
+    card:
+      template:
+        th: การ์ดสูตร · ข้าวผัดไข่ หน้า {page}
+        en: Recipe card · egg fried rice, page {page}
+      value: round.page
+    gives:
+      - clue:E28
+      - library:case02-recipe-book
+    sets:
+      - tracker.page
+  - id: dinner
+    title:
+      th: คัตซีนกินข้าว
+      en: Family dinner cutscene
+    room: kitchen
+    kind: comic
+    image: s21a-dinner-comic.webp
+    shot: shot/case-02/dinner
+    hud:
+      th: คัตซีน · ครอบครัวกินข้าวผัดไข่ด้วยกัน
+      en: Cutscene · family dinner of egg fried rice
+    lines:
+      - who: mek
+        text:
+          th: อ้าว หลานมาแล้ว ข้าวผัดไข่ฝีมือหลานอร่อยนะเนี่ย
+          en: Oh, you're here! Your egg fried rice is delicious.
+      - who: mom
+        text:
+          th: กินเสร็จแล้วแยกย้ายกันไปพักนะ
+          en: After dinner, everyone go and rest.
+    action:
+      label:
+        th: ค่ำลง…
+        en: Night falls…
+  - id: night-sound
+    title:
+      th: เสียงก๊อกที่ชาน
+      en: Knocking sound
+    room: deck
+    kind: dialogue
+    image: 11-garden-porch-night.webp
+    dim: true
+    hud:
+      th: ค่ำ · มีเสียงดังจากชานบ้าน
+      en: Night · a noise from the porch
+    lines:
+      - who: sound
+        text:
+          th: ก๊อก… ก๊อก… ก๊อก…
+          en: Knock… knock… knock…
+    action:
+      label:
+        th: ออกไปชานกับลุงเมฆ
+        en: Go out with Uncle Mek
+  - id: porch-mek
+    title:
+      th: ลุงเมฆเล่าเรื่องโคม
+      en: Uncle Mek explains the lantern
+    room: deck
+    kind: dialogue
+    image: porch-mek.webp
+    shot: shot/case-02/porch-mek
+    hud:
+      th: ชานบ้าน · โคมไม้ของปู่แกว่งกระแทกเสา
+      en: Porch · Grandpa's lantern knocks the post
+    lines:
+      - who: mek
+        text:
+          th: เมื่อคืนย่าสะดุดเชือกโคมจนหลุด เชือกเลยหย่อน โคมแกว่งไปชนเสา ไม่ใช่ผีหรอก
+          en: Last night Grandma tripped on the lantern rope, so it hangs loose and the lantern swings into the post. No ghost.
+      - who: mek
+        text:
+          th: ช่วยลุงคลายเชือกแล้วคล้องเข้าตะขอหน่อยนะ
+          en: Help me untangle the rope and hook it back up.
+    action:
+      label:
+        th: แก้เชือก
+        en: Untangle the rope
+  - id: knot
+    title:
+      th: แก้เชือกโคม
+      en: Untangle the lantern rope
+    room: deck
+    kind: minigame
+    minigame: knot-untangle
+    onFailBack: porch-mek
+    gives:
+      - clue:E26
+  - id: lantern-lit
+    title:
+      th: โคมติดไฟ
+      en: Lantern lit
+    room: deck
+    kind: dialogue
+    image: lantern-lit-mek.webp
+    shot: shot/case-02/lantern-lit
+    hud:
+      th: โคมหยุดแกว่ง เสียงหาย โคมติดไฟอีกครั้ง
+      en: The lantern is still, the noise is gone, the lantern glows again
+    lines:
+      - who: mek
+        text:
+          th: หน้าโคมมีช่องเสียบนะ ปู่ทำไว้รับแผ่นอะไรสักอย่าง
+          en: There's a slot on the front. Grandpa made it to hold some kind of disc.
+    action:
+      label:
+        th: เสียบแผ่นหมุนดาว
+        en: Insert the star disc
+  - id: disc-insert
+    title:
+      th: เสียบแผ่นเข้าโคม
+      en: Insert the disc
+    room: deck
+    kind: dialogue
+    image: 06-lantern.webp
+    requires:
+      - item:case02-star-disc
+    hud:
+      th: เสียบแผ่นหมุนดาวเข้าหน้าโคม
+      en: The star disc goes into the lantern
+    lines:
+      - who: me
+        text:
+          th: พอดีเลย! ลองหมุนให้เงาบนผนังเป็นรูปดู
+          en: A perfect fit! Turn it until the shadow makes a picture.
+    action:
+      label:
+        th: หมุนแผ่น (เงาโคม)
+        en: Turn the disc (Lantern Shadow)
+  - id: lantern
+    title:
+      th: เงาโคม
+      en: Lantern Shadow
+    room: deck
+    kind: minigame
+    minigame: lantern-shadow
+    onFailBack: disc-insert
+    gives:
+      - clue:E32
+  - id: memory-1
+    title:
+      th: เงาเป็นราศี
+      en: Shadow shows the zodiac
+    room: deck
+    kind: dialogue
+    image: s33-lantern-wall.webp
+    gives:
+      - clue:E33
+    sets: []
+    hud:
+      th: เงาบนผนังเป็นรูปกลุ่มดาวราศี
+      en: The shadow is a zodiac constellation
+    lines:
+      - who: me
+        text:
+          th: เงาจุดบนผนังเป็นรูปกลุ่มดาว! ราศีนี้ตรงกับเดือนไหนนะ…
+          en: The dots make a constellation! Which month has this zodiac in its name…
+    action:
+      label:
+        th: มองเงานาน ๆ…
+        en: Keep looking…
+  - id: memory-2
+    title:
+      th: ความทรงจำปู่ย่า
+      en: Grandpa and Grandma memory
+    room: deck
+    kind: comic
+    sepia: true
+    pages:
+      - id: memory-a
+        image: s34-memory.webp
+        shot: shot/case-02/memory-1
+        hud:
+          th: ความทรงจำ · ปู่ตอนหนุ่มกับย่าบนชานนี้
+          en: Memory · young Grandpa and Grandma on this porch
+        lines: []
+        action:
+          label:
+            th: สองคนใต้ดาว…
+            en: Two people under the stars…
+      - id: memory-b
+        image: s37-memory-2.webp
+        shot: shot/case-02/memory-2
+        hud:
+          th: ความทรงจำ 2/2 · สองคนใต้ดาว
+          en: Memory 2/2 · two people under the stars
+        lines: []
+        action:
+          label:
+            th: กลับสู่ปัจจุบัน
+            en: Back to now
+  - id: telescope
+    title:
+      th: ไปหยิบกล้องที่ห้องลุง
+      en: Fetch the telescope
+    room: deck
+    kind: dialogue
+    pages:
+      - id: ask
+        image: telescope-mek.webp
+        shot: shot/case-02/telescope
+        hud:
+          th: ชานบ้าน · ลุงเมฆ
+          en: Porch · Uncle Mek
+        lines:
+          - who: mek
+            text:
+              th: กล้องส่องดาวของปู่อยู่ในห้องลุง หลานไปหยิบมาสิ ลุงรออยู่ตรงนี้
+              en: Grandpa's telescope is in my room. Go and get it, I'll wait here.
+        action:
+          label:
+            th: ไปห้องลุงเมฆ
+            en: Go to Uncle Mek's room
+      - id: walk-to-mek
+        kind: walk
+        toRoom: mek
+        image: 11-garden-porch-night.webp
+        hud:
+          th: ห้องนอนลุงเมฆ · ตอนค่ำ
+          en: Uncle Mek's room · night
+        note: player must walk the house map to Uncle Mek room (page 1)
+      - id: mek-room
+        room: mek
+        image: s21-mek-room.webp
+        hud:
+          th: ห้องนอนลุงเมฆ · ตอนค่ำ
+          en: Uncle Mek's room · night
+        lines:
+          - who: me
+            text:
+              th: นั่นไง กล้องส่องดาวของปู่ข้างหน้าต่าง
+              en: There it is, Grandpa's telescope by the window.
+        action:
+          label:
+            th: หยิบกล้องแล้วกลับชาน
+            en: Take it back to the porch
+  - id: chair
+    title:
+      th: นอนเก้าอี้ ดูดาว
+      en: Lie back, look at the sky
+    room: deck
+    kind: dialogue
+    image: 07-porch-lounge-chair.webp
+    hud:
+      th: นอนเก้าอี้บนชาน มองดาว
+      en: Lying on the porch chair, stargazing
+    lines:
+      - who: me
+        text:
+          th: ลองหาราศีเดียวกับเงาโคมบนฟ้าดีกว่า
+          en: Let's find the same zodiac in the sky.
+    action:
+      label:
+        th: โยงดาว
+        en: Connect the stars
+  - id: connecting-star
+    title:
+      th: โยงดาว
+      en: Connecting Star
+    room: deck
+    kind: minigame
+    minigame: connecting-star
+    onFailBack: chair
+  - id: star-get
+    title:
+      th: ได้ดาวราศี
+      en: Get the zodiac star
+    room: deck
+    kind: dialogue
+    image: dynamic:star-z{round.zodiac}.webp
+    hud:
+      th: ได้ดาวดวงจริงมาเก็บ!
+      en: A real star to keep!
+    lines:
+      - who: me
+        text:
+          th: ดาวเรืองแสงดวงเล็ก ๆ มีรูปราศีอยู่ข้างใน
+          en: A small glowing star with the zodiac inside.
+    action:
+      label:
+        th: กลับห้องทำงาน
+        en: Back to the study
+    gives:
+      - item:zodiac-star(round.zodiac)
+    sets:
+      - tracker.zodiac
+      - tracker.star
+    stars: add(starId(round.zodiac))
+  - id: study-night
+    title:
+      th: กลับห้องทำงานตอนค่ำ
+      en: Back in the study at night
+    room: study
+    kind: dialogue
+    image: s42-study-night.webp
+    dim: true
+    hud:
+      th: ห้องทำงานชั้น 2 · ตอนค่ำ
+      en: Upstairs study · night
+    lines:
+      - who: me
+        text:
+          th: «เวลาที่ไม่เคยเดินต่อ ซ่อนอยู่ข้างหลังคนสองคน»… รูปบนโต๊ะนั่นไง
+          en: “A time that never moved on hides behind two people”… the photo on the desk!
+    action:
+      label:
+        th: ดูรูปบนโต๊ะ
+        en: Look at the photo
+  - id: photo
+    title:
+      th: รูปเก่า นาฬิกา · หลักที่ 3
+      en: Old photo clock, digit 3
+    room: study
+    kind: inspect
+    image: 10-framed-photo-desk-nohands.webp
+    hud:
+      th: รูปถ่ายเก่าของปู่กับย่า · หลักที่ 3
+      en: Old photo of Grandpa and Grandma · digit 3
+    lines: []
+    action:
+      label:
+        th: ไปที่ลิ้นชัก 7
+        en: Go to drawer 7
+    overlay:
+      kind: clock-hands
+      pivot:
+        x: 518
+        y: 540
+        space: 720x1280
+      hour: round.hour
+      minute: 0
+    gives:
+      - clue:E31
+    sets:
+      - tracker.hour
+  - id: dial
+    title:
+      th: หมุนแป้นรหัส 3 หลัก
+      en: Turn the 3-digit dial
+    room: study
+    kind: input
+    image: s14-drawer7.webp
+    hud:
+      th: หมุนแป้นรหัส 3 หลักของลิ้นชัก 7
+      en: Turn drawer 7's three-digit dial
+    input:
+      type: dial
+      wheels: 3
+      values: 0-9
+      checks: codeMatches(round, dial)
+      wrong:
+        th: ยังไม่ถูก ลองดูตัวติดตามในสมุดคดีอีกที
+        en: Not yet. Check the tracker in the case notebook.
+      submit:
+        th: ลองเปิด
+        en: Try it
+  - id: socket
+    title:
+      th: เสียบดาวลงเบ้า
+      en: Seat the star
+    room: study
+    kind: input
+    image: s14-drawer7.webp
+    hud:
+      th: รหัสถูกแล้ว! เสียบดาว {glyph} ลงเบ้ารูปดาว
+      en: The code is right! Put the {glyph} star into the socket.
+    requires:
+      - star(round.zodiac)
+    input:
+      type: socket
+      item: zodiac-star(round.zodiac)
+      submit:
+        th: เสียบดาว
+        en: Insert the star
+  - id: drawer-open
+    title:
+      th: ลิ้นชักเปิด สมุดคืนเงา
+      en: "Drawer opens: the notebook"
+    room: study
+    kind: dialogue
+    image: 09-recipe-book-and-notebook.webp
+    gives:
+      - clue:E25
+    hud:
+      th: ลิ้นชัก 7 เปิดแล้ว · สมุดคืนเงาของปู่
+      en: Drawer 7 is open · Grandpa's shadow-night notebook
+    lines:
+      - who: me
+        text:
+          th: สมุดของปู่… แล้วดาวก็หลุดจากเบ้ากลับมาที่หนู
+          en: Grandpa's notebook… and the star pops out of the socket back to me.
+    action:
+      label:
+        th: ดูชุดสะสม
+        en: See the collection
+  - id: collection
+    title:
+      th: การ์ดสะสมดาวราศี x/12
+      en: Collect Zodiac Stars card
+    room: study
+    kind: card
+    image: s09-study-night.webp
+    hud:
+      th: สะสมดาวราศี · {have}/12
+      en: Collect Zodiac Stars · {have}/12
+    collection: zodiac-stars
+    action:
+      label:
+        th: จบคดี 02
+        en: Finish Case 02
+  - id: done
+    title:
+      th: จบคดี
+      en: Case closed
+    room: null
+    kind: end
+    image: s09-study-night.webp
+    lines:
+      - who: me
+        text:
+          th: ปิดคดีแล้ว! เล่นซ้ำจะได้รหัสและราศีใหม่ เพื่อสะสมดาวให้ครบ 12 ดวง
+          en: Case closed! Play again for a new code and zodiac, and collect all 12 stars.
+    actions:
+      - id: replay
+        label:
+          th: เล่นอีกรอบ
+          en: Play again
+        effect: newRun(keep stars)
+      - id: back
+        label:
+          th: กลับ
+          en: Back
+    effects:
+      - cleared += 1
+edges:
+  - from: opening
+    to: grandma-ask
+    when: action pressed after the last line
+  - from: grandma-ask
+    to: study-shelf
+    when: action pressed after the last line
+  - from: study-shelf
+    to: disc-front
+    when: action pressed after the last line
+  - from: disc-front
+    to: disc-back
+    when: action pressed after the last line
+  - from: disc-back
+    to: cabinet
+    when: action pressed after the last line
+  - from: cabinet
+    to: drawer-try
+    when: action pressed after the last line
+  - from: drawer-try
+    to: grandma-recipe
+    when: action pressed after the last line
+  - from: grandma-recipe
+    to: stirfry
+    when: action pressed after the last line
+  - from: stirfry
+    to: recipe-card
+    when: minigame.won OR god.skip
+  - from: stirfry
+    to: grandma-recipe
+    when: player leaves without a win
+  - from: recipe-card
+    to: dinner
+    when: action pressed after the last line
+  - from: dinner
+    to: night-sound
+    when: action pressed after the last line
+  - from: night-sound
+    to: porch-mek
+    when: action pressed after the last line
+  - from: porch-mek
+    to: knot
+    when: action pressed after the last line
+  - from: knot
+    to: lantern-lit
+    when: minigame.won OR god.skip
+  - from: knot
+    to: porch-mek
+    when: player leaves without a win
+  - from: lantern-lit
+    to: disc-insert
+    when: action pressed after the last line
+  - from: disc-insert
+    to: lantern
+    when: action pressed after the last line
+  - from: lantern
+    to: memory-1
+    when: minigame.won OR god.skip
+  - from: lantern
+    to: disc-insert
+    when: player leaves without a win
+  - from: memory-1
+    to: memory-2
+    when: action pressed after the last line
+  - from: memory-2
+    to: telescope
+    when: action pressed after the last line
+  - from: telescope
+    to: chair
+    when: action pressed after the last line
+  - from: chair
+    to: connecting-star
+    when: action pressed after the last line
+  - from: connecting-star
+    to: star-get
+    when: minigame.won OR god.skip
+  - from: connecting-star
+    to: chair
+    when: player leaves without a win
+  - from: star-get
+    to: study-night
+    when: action pressed after the last line
+  - from: study-night
+    to: photo
+    when: action pressed after the last line
+  - from: photo
+    to: dial
+    when: action pressed after the last line
+  - from: dial
+    to: socket
+    when: codeMatches(round, dial)
+  - from: dial
+    to: dial
+    when: wrong code -> ยังไม่ถูก ลองดูตัวติดตามในสมุดคดีอีกที
+  - from: socket
+    to: drawer-open
+    when: action pressed after the last line
+  - from: drawer-open
+    to: collection
+    when: action pressed after the last line
+  - from: collection
+    to: done
+    when: action pressed after the last line
+deduction:
+  kind: dial-lock + socket
+  unlockWhen:
+    - tracker.page
+    - tracker.zodiac
+    - tracker.hour
+    - tracker.star
+  digits:
+    - n: 1
+      from: clue:E28
+      formula: unitDigit(round.page)
+    - n: 2
+      from: clue:E33
+      formula: unitDigit(round.zodiac)
+    - n: 3
+      from: clue:E31
+      formula: unitDigit(round.hour)
+  socket:
+    item: zodiac-star(round.zodiac)
+  onWrong:
+    message:
+      th: ยังไม่ถูก ลองดูตัวติดตามในสมุดคดีอีกที
+      en: Not yet. Check the tracker in the case notebook.
+    penalty: none
+    escalation: none
+  onSolve:
+    goto: drawer-open
+  note: The current build has no player-made deduction beyond reading three numbers; the game states the answers. This is the section the redesign changes.
+twist: null
+tracker:
+  title:
+    th: ตัวติดตาม · ลิ้นชัก 7
+    en: Tracker · drawer 7
+  rows:
+    - th: หลักที่ 1 · เลขหน้าเมนูโปรด
+      en: Digit 1 · page of the favourite dish
+    - th: หลักที่ 2 · ราศีจากเงาโคม
+      en: Digit 2 · zodiac from the lantern shadow
+    - th: หลักที่ 3 · นาฬิกาในรูป
+      en: Digit 3 · clock in the photo
+    - th: ดาว
+      en: Star
+ui:
+  hudExit:
+    th: ออกจากคดี
+    en: Leave the case
+  hudBook:
+    th: สมุดคดี
+    en: Case notebook
+  gotItem:
+    th: ได้ {name} ใส่กระเป๋าแล้ว
+    en: "{name} is in your bag"
+  godSkip:
+    th: ข้ามด่าน (God)
+    en: Skip level (God)

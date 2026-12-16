@@ -1,0 +1,15 @@
+# Shared art style. Every entity names it in generation.style; its prompt and negative are prepended when a prompt is composed.
+# Source: the character registry (src/modules/character/registry.ts), which holds the same text. promptSource is reconstructed: no original generation prompt was stored.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: style/lowpoly-storybook
+kind: style
+name:
+  th: สไตล์สตอรีบุ๊กโลว์โพลี
+  en: Low-poly storybook
+generation:
+  prompt: Stylized low-poly 3D storybook render, faceted clay-like surfaces, large glossy eyes, warm cozy light, Thai family home, no text, no watermark.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+visual:
+  summary: Pre-rendered stills, portrait 720x1280 (9:16) for rooms and portraits; faceted low-poly look with warm wood, soft golden lamp light and night-blue skies.

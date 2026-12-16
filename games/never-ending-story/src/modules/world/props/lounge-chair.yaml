@@ -1,0 +1,46 @@
+# 3D source pack: assets-src/lounge-chair (Tripo image-to-3D).
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/lounge-chair
+kind: prop
+name:
+  th: เก้าอี้นอนระเบียง
+  en: Porch lounge chair
+visual:
+  summary: Wooden reclining lounge chair with a slatted back and armrests on the dark deck.
+  must:
+    - reclined wooden frame
+    - armrests
+generation:
+  style: style/lowpoly-storybook
+  prompt: A wooden reclining porch lounge chair with long armrests and a slatted back, medium-brown wood, faceted low-poly render, standing on a dark wooden deck at night.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/lounge-chair/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/lounge-chair/default/reference
+        kind: view
+        camera: scene
+        assets:
+          - file: public/img/case02/07-porch-lounge-chair.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+        setting: place/grandma-house/deck/night
+      - id: prop/lounge-chair/default/3d
+        kind: view
+        camera: model
+        assets:
+          - file: public/models/case02-lounge-chair.glb
+            type: model
+            origin: tripo
+            reference: public/img/case02/07-porch-lounge-chair.webp
+            source: assets-src/lounge-chair
+angles:
+  - scene
+  - model

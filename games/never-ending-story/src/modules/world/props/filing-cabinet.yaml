@@ -1,0 +1,68 @@
+# Case 02 key prop. Meshy returned 402 (no credits), so the 3D model came from Tripo image-to-3D; 3D source pack: assets-src/filing-cabinet (asset id e03d8cda-6301-4c12-a9b2-842658d77bf4).
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/filing-cabinet
+kind: prop
+name:
+  th: ตู้เอกสาร 12 ลิ้นชักของปู่
+  en: Grandpa's 12-drawer filing cabinet
+visual:
+  summary: Tall narrow dark-wood cabinet with twelve small drawers in one column, each with a brass pull and label holder; drawer 7 has a round brass combination dial and a shield-shaped keyhole.
+  must:
+    - twelve drawers in one column
+    - brass pulls
+    - drawer 7 has a round dial and a shield keyhole
+  never: []
+generation:
+  style: style/lowpoly-storybook
+  prompt: A tall narrow antique wooden filing cabinet with twelve small drawers in one column, dark walnut wood with faceted low-poly bevels, a small brass pull and card holder on every drawer, the seventh drawer with a round brass combination dial and a shield-shaped keyhole.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/filing-cabinet/closed
+    kind: variant
+    name:
+      th: ปิด
+      en: Closed
+    views:
+      - id: prop/filing-cabinet/closed/front
+        kind: view
+        camera: frontal
+        assets:
+          - file: public/img/case02/03-cabinet-12-drawers.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+            notes: Approved reference shown in the study; also the Tripo input.
+        setting: place/grandma-house/study/shelf-wall
+      - id: prop/filing-cabinet/closed/drawer-7
+        kind: view
+        camera: closeup
+        assets:
+          - file: public/img/case02/s14-drawer7.webp
+            type: image
+            size: 720x1280
+            origin: ai-image
+        generation:
+          prompt: "Close-up of the lower middle of the cabinet: the seventh drawer with a round brass combination dial and a shield-shaped keyhole, brass pulls on the drawers above and below."
+          promptSource: reconstructed
+      - id: prop/filing-cabinet/closed/3d
+        kind: view
+        camera: model
+        assets:
+          - file: public/models/case02-filing-cabinet.glb
+            type: model
+            origin: tripo
+            reference: public/img/case02/03-cabinet-12-drawers.webp
+            source: assets-src/filing-cabinet
+            notes: "Not normalised or low-polied yet; shown in #/showcase only."
+angles:
+  - frontal
+  - closeup
+  - model
+references:
+  - ref: place/grandma-house/study/day/wide
+    angle: east-wide
+    time: day
+    canonical: true
+    note: "Room context: the study is pink-walled."

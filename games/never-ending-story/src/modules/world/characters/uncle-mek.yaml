@@ -1,0 +1,82 @@
+# Uncle Mek (ลุงเมฆ): crossword in Case 01, adult guide on the deck in Case 02. Registry id "uncle-mek", case02.yaml id "mek".
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/uncle-mek
+kind: character
+name:
+  th: ลุงเมฆ
+  en: Uncle Mek
+role:
+  th: ลุง
+  en: Uncle
+aliases:
+  - uncle-mek
+  - mek
+visual:
+  summary: Friendly Thai man in his forties, short black hair, rectangular glasses, light blue polo or short-sleeve shirt, beige or brown trousers.
+  must:
+    - rectangular glasses
+    - light blue shirt
+  never: []
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+variants:
+  - id: character/uncle-mek/case01
+    kind: variant
+    name:
+      th: "Case 01: ปริศนาอักษรไขว้"
+      en: "Case 01: crossword"
+    generation:
+      prompt: Uncle Mek seated in a teal armchair holding an open newspaper crossword with both hands, a yellow pencil tucked behind his ear, light blue polo shirt, beige trousers, brown shoes.
+      promptSource: reconstructed
+    views:
+      - id: character/uncle-mek/case01/portrait
+        kind: view
+        camera: portrait
+        setting: place/grandma-house/living/now
+        assets:
+          - file: public/img/uncle-mek.jpg
+            type: image
+            size: 720x1280
+            origin: ai-image
+            composite: legacy
+            needsSplit: true
+            canonical: true
+  - id: character/uncle-mek/case02
+    kind: variant
+    name:
+      th: "Case 02: ระเบียงตอนกลางคืน"
+      en: "Case 02: night deck"
+    generation:
+      prompt: Uncle Mek standing, friendly smile, rectangular glasses, light blue short-sleeve button shirt, brown trousers, pointing at the night sky.
+      promptSource: reconstructed
+    views:
+      - id: character/uncle-mek/case02/scenes
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/deck/night/mek-talk
+          - ref: place/grandma-house/deck/night/lantern-lit
+          - ref: place/grandma-house/deck/night/telescope
+          - ref: place/grandma-house/illustration/dinner
+references:
+  - ref: character/uncle-mek/case01/portrait
+    canonical: true
+    angle: front
+    time: day
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

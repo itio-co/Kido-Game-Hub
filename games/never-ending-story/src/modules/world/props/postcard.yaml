@@ -1,0 +1,35 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/postcard
+kind: prop
+name:
+  th: โปสการ์ดห้องสมุดวันวาน
+  en: Library postcard
+visual:
+  summary: Postcard tucked in the open family album.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A small postcard showing a library building, tucked into a family album page. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/postcard/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/postcard/default/in-album
+        kind: view
+        camera: closeup
+        assets:
+          - file: public/img/album-found.jpg
+            type: image
+            size: 720x1280
+            origin: ai-image
+            notes: Open album showing photos, a framed man portrait and the postcard.
+            composite: legacy
+            needsSplit: true
+            canonical: true
+angles:
+  - closeup

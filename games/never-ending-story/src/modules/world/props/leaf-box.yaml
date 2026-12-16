@@ -1,0 +1,38 @@
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: prop/leaf-box
+kind: prop
+name:
+  th: กล่องรูปใบไม้
+  en: Leaf box (decoy)
+visual:
+  summary: Yellow box with a green leaf on the front, beside the star box in the study.
+generation:
+  style: style/lowpoly-storybook
+  prompt: A yellow wooden box with a green leaf on the front, faceted low-poly render. Single object, centred on a plain neutral background, even soft light.
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+  promptSource: reconstructed
+variants:
+  - id: prop/leaf-box/default
+    kind: variant
+    name:
+      th: ค่าเริ่ม
+      en: Default
+    views:
+      - id: prop/leaf-box/default/in-room
+        kind: view
+        camera: detail
+        assets:
+          - type: image
+            origin: crop
+            from: public/img/study-wide.jpg
+            crop:
+              x: 57
+              y: 57
+              w: 20
+              h: 14
+              unit: percent
+            notes: Percent box [x, y, w, h] of the source image, from prototypes/asset-showcase/assets.json.
+        setting: place/grandma-house/study/day
+angles:
+  - detail

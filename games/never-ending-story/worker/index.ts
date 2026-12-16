@@ -7,6 +7,7 @@
  */
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
+import { flowEditorDataApi } from '../src/modules/flow-editor/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
@@ -430,6 +431,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
+  if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
@@ -692,8 +695,9 @@ export default {
       if (path.startsWith('/api/')) return await api(req, env, path.slice(4));
       if (req.method !== 'GET' && req.method !== 'HEAD') return err(405, 'method');
       // Admin SPA: /never/god and deep links /never/god/<section>/<id>. Relative asset URLs are rewritten to absolute /never/ paths.
-      if (path === '/god' || path.startsWith('/god/')) {
-        const res = await asset(req, env, '/god.html', BASE);
+      // Flow editor (God-only, read-only case/world viewer): /never/editor, same headers and base rewrite as /god.
+      if (path === '/god' || path.startsWith('/god/') || path === '/editor' || path === '/editor/') {
+        const res = await asset(req, env, path.startsWith('/editor') ? '/editor.html' : '/god.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         headers.set('x-frame-options', 'DENY');

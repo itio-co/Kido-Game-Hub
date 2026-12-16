@@ -1,0 +1,74 @@
+# Aunt Rin (น้าริน). Case 01 only. She moved the album; she is not a villain. There is no character called "friend B" in the game.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/aunt-rin
+kind: character
+name:
+  th: น้าริน
+  en: Aunt Rin
+role:
+  th: น้า
+  en: Aunt
+aliases:
+  - aunt-rin
+visual:
+  summary: Gentle Thai woman, black hair in a low ponytail, sage-green button shirt, beige apron, olive skirt.
+  must:
+    - low ponytail
+    - sage-green shirt
+    - beige apron
+  never: []
+generation:
+  style: style/lowpoly-storybook
+  negative: photorealistic pores, extra fingers, deformed hands, text, watermark, logo, blurry, horror, modern glass skyscraper, anime lineart
+variants:
+  - id: character/aunt-rin/case01
+    kind: variant
+    name:
+      th: Case 01
+      en: Case 01
+    generation:
+      prompt: Aunt Rin, a gentle Thai woman, black hair in a low ponytail, sage-green button shirt, beige apron, olive skirt, holding a folded blue cloth, seated on a beige sofa.
+      promptSource: reconstructed
+    views:
+      - id: character/aunt-rin/case01/portrait
+        kind: view
+        camera: portrait
+        setting: place/grandma-house/living/now
+        assets:
+          - file: public/img/rin.jpg
+            type: image
+            size: 720x1280
+            origin: ai-image
+            composite: legacy
+            needsSplit: true
+            canonical: true
+      - id: character/aunt-rin/case01/scene
+        kind: view
+        camera: scene
+        assets:
+          - ref: place/grandma-house/living/afternoon/wide
+references:
+  - ref: character/aunt-rin/case01/portrait
+    canonical: true
+    angle: front
+    time: day
+  - ref: character/aunt-rin/case01/scene
+    canonical: true
+    angle: scene
+    time: afternoon
+spriteAxes:
+  poses:
+    - standing
+    - sitting
+  expressions:
+    - neutral
+    - smile
+  angles:
+    - front
+    - side
+    - back
+    - three-quarter
+  lighting:
+    - day
+    - night

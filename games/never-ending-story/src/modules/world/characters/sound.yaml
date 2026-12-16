@@ -1,0 +1,17 @@
+# "Sound" (เสียง): the off-screen voice speaker of Case 02. No picture, nothing to generate.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: character/sound
+kind: character
+name:
+  th: เสียง
+  en: Sound
+role:
+  th: เสียงนอกจอ
+  en: Off-screen voice
+aliases:
+  - sound
+properties:
+  voiceOnly: true
+visual:
+  summary: No visual.
