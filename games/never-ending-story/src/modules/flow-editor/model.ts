@@ -6,7 +6,7 @@
 import { coverage, indexWorld, regenList, viewFile, canonOf, type CoverageRow, type RegenItem, type WorldIndex, type WorldFile, type Node, type Entry } from '../world/index.ts';
 import type { CaseDoc, Step, Page, Hotspot, Text, Scene } from '../case-flow/index.ts';
 
-export type EditorData = { caseDoc: CaseDoc; worldFiles: WorldFile[] };
+export type EditorData = { caseDoc: CaseDoc; caseYaml?: string; worldFiles: WorldFile[] };
 export type FileFlags = { regen: boolean; legacy: boolean; canonical: boolean; reasons: string[]; refs: string[] };
 export type Placement = { character: string; name: string; sprite: string | null; x: number; y: number; scale: number; z: number; variant?: string };
 export type Frame = {
@@ -185,7 +185,7 @@ export function buildModel(data: EditorData) {
           if (other.room !== sc.room || !other.time || other.id === sc.id || other.screen !== sc.screen) continue;
           if (a.type === 'clock' && (other.time === 'yesterday' || sc.time === 'yesterday')) continue;
           if (a.type === 'calendar' && other.time === 'afternoon') continue;
-          edges.push({ id: 'time:' + sc.id + ':' + other.id, from: sc.id, to: other.id, kind: 'time', label: (a.type === 'clock' ? 'นาฬิกา · ' : 'ปฏิทิน · ') + TIME_LABEL[other.time], when: 'change time to ' + other.time });
+          if (!edges.some((e) => e.id === 'time:' + sc.id + ':' + other.id)) edges.push({ id: 'time:' + sc.id + ':' + other.id, from: sc.id, to: other.id, kind: 'time', label: (a.type === 'clock' ? 'นาฬิกา · ' : 'ปฏิทิน · ') + TIME_LABEL[other.time], when: 'change time to ' + other.time });
         }
       }
     }

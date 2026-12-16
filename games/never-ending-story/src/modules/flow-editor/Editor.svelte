@@ -24,6 +24,37 @@
   const backHref = $derived(`${appBase()}/god#/events/${encodeURIComponent(eventId)}`);
   let focus = $state(0);
   let open = $state(new Set<string>());
+  // nes-case01-flow: editing. The case file text comes from the God-only editor data (caseYaml). Save sends it to
+  // POST /api/god/editor-pr, which validates it on the server and opens a PR on the case file for review.
+  let caseYaml = $state<string | null>(null);
+  let editing = $state(false);
+  let draft = $state('');
+  let saveNote = $state('');
+  let saving = $state(false);
+  let saveMsg = $state<{ kind: 'ok' | 'err'; text: string; url?: string } | null>(null);
+  const canSave = $derived(eventId === 'case-01' && caseYaml !== null);
+  const dirty = $derived(caseYaml !== null && draft !== caseYaml);
+
+  async function saveEdit() {
+    if (saving || !dirty) return;
+    saving = true; saveMsg = null;
+    try {
+      const res = await god<{ pr?: { number?: number; url?: string }; warnings?: number }>('editor-pr', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ eventId, yaml: draft, note: saveNote }) });
+      saveMsg = { kind: 'ok', text: 'เปิด PR #' + (res.pr?.number ?? '?') + ' ให้รีวิวแล้ว', url: res.pr?.url };
+      caseYaml = draft;
+    } catch (e) {
+      const st = e instanceof ApiError ? e.status : 0;
+      const d = (e instanceof ApiError ? (e as unknown as { data?: Record<string, unknown> }).data : null) ?? null;
+      const code = typeof d?.error === 'string' ? d.error : '';
+      let text = 'บันทึกไม่สำเร็จ (' + st + ')';
+      if (code === 'yaml-parse') text = 'YAML ผิดรูปแบบ: ' + String(d?.message ?? '');
+      else if (code === 'invalid') text = 'ไฟล์ไม่ผ่านการตรวจ: ' + ((d?.issues as { path: string; message: string }[] | undefined) ?? []).map((i) => i.path + ' ' + i.message).join(' · ');
+      else if (code === 'no-changes') text = 'ไม่มีการเปลี่ยนแปลงจากไฟล์บน main';
+      else if (code === 'not-configured' || code === 'github-forbidden') text = 'ยังเปิด PR ไม่ได้: GitHub App ของระบบยังไม่ได้ตั้งค่าหรือยังไม่มีสิทธิ์เขียน repo (ต้องให้เจ้าของตั้งค่า)';
+      else if (st === 401 || st === 403) text = 'ไม่มีสิทธิ์บันทึก (ต้องเป็น God และเปิด feature:flow-editor)';
+      saveMsg = { kind: 'err', text };
+    } finally { saving = false; }
+  }
 
   // The case + world data is not in this bundle: it comes from GET /api/god/editor-data after the gate passes.
   async function load() {
@@ -44,6 +75,8 @@
       if (!pick.data) { gate = 'noevent'; return; }
       if (!pick.data.caseDoc || !Array.isArray(pick.data.worldFiles)) { gate = 'error'; return; }
       model = buildModel(pick.data);
+      caseYaml = typeof (pick.data as { caseYaml?: unknown }).caseYaml === 'string' ? (pick.data as { caseYaml: string }).caseYaml : null;
+      draft = caseYaml ?? '';
       for (const n of [...model.caseTree, ...model.worldTree].slice(0, 12)) open.add(n.key);
       if (selected) expandTo(selected);
       open = new Set(open);
@@ -103,11 +136,23 @@
   <div class="fe-app">
     <header class="fe-top">
       <b class="fe-logo">◆ NES Flow Editor</b>
-      <span class="fe-file">case02.yaml · {model.doc.case.id ?? 'case'}</span>
+      <span class="fe-file">{model.doc.case.id === 'case-01' ? 'case01.yaml' : 'case02.yaml'} · {model.doc.case.id ?? 'case'}</span>
       <nav>{#each TABS as t (t.id)}<button class:fe-on={tab === t.id} onclick={() => setTab(t.id)}>{t.label}</button>{/each}</nav>
       <span class="fe-stats">{stats}</span>
-      <span class="fe-ro">อ่านอย่างเดียว · v{version}</span>
+      {#if canSave}<button class="fe-editbtn" data-testid="fe-edit" onclick={() => { editing = !editing; }}>{editing ? 'ปิดการแก้ไข' : 'แก้ไข'}</button>{/if}
+      <span class="fe-ro">{canSave ? (dirty ? 'มีการแก้ไขที่ยังไม่บันทึก' : 'แก้ไขได้ · บันทึกเป็น PR') : 'อ่านอย่างเดียว'} · v{version}</span>
     </header>
+    {#if editing && canSave}
+      <section class="fe-edit" data-testid="fe-edit-panel">
+        <textarea data-testid="fe-yaml" bind:value={draft} spellcheck="false" aria-label="case01.yaml"></textarea>
+        <div class="fe-editbar">
+          <input data-testid="fe-note" bind:value={saveNote} maxlength="500" placeholder="หมายเหตุถึงผู้รีวิว (ไม่บังคับ)" />
+          <button data-testid="fe-revert" onclick={() => { draft = caseYaml ?? ''; saveMsg = null; }} disabled={!dirty || saving}>คืนค่าเดิม</button>
+          <button class="fe-save" data-testid="fe-save" onclick={saveEdit} disabled={!dirty || saving}>{saving ? 'กำลังเปิด PR…' : 'บันทึกเป็น PR'}</button>
+          {#if saveMsg}<span class:fe-ok={saveMsg.kind === 'ok'} class:fe-err={saveMsg.kind === 'err'} data-testid="fe-save-msg">{saveMsg.text} {#if saveMsg.url}<a href={saveMsg.url} target="_blank" rel="noopener">เปิด PR</a>{/if}</span>{/if}
+        </div>
+      </section>
+    {/if}
     <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'}>
       {#if tab === 'flow' || tab === 'world'}
         <aside class="fe-left">
@@ -157,6 +202,14 @@
   nav button.fe-on { background: var(--fe-blue); color: var(--fe-white); font-weight: 600; }
   .fe-stats { margin-left: auto; color: var(--fe-muted); }
   .fe-ro { color: var(--fe-yellow); }
+  .fe-editbtn, .fe-editbar button { font: inherit; cursor: pointer; border: 1px solid var(--fe-line); border-radius: 6px; padding: 3px 10px; }
+  .fe-edit { flex: none; display: flex; flex-direction: column; height: 45%; border-bottom: 1px solid var(--fe-line); background: var(--fe-white); }
+  .fe-edit textarea { flex: 1; min-height: 0; border: 0; padding: 8px 12px; font: 12px/1.45 ui-monospace, monospace; resize: none; white-space: pre; }
+  .fe-editbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; }
+  .fe-editbar input { flex: 1; font: inherit; padding: 3px 8px; }
+  .fe-editbar .fe-save { background: var(--fe-blue); color: var(--fe-white); }
+  .fe-editbar button:disabled { opacity: .5; cursor: default; }
+  .fe-ok { color: var(--fe-green-ink); } .fe-err { color: var(--fe-red-ink); }
   .fe-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr 300px; }
   .fe-main.fe-noleft { grid-template-columns: 1fr 300px; }
   .fe-left, .fe-right { background: var(--fe-white); overflow: auto; min-height: 0; }

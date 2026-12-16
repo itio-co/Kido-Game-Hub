@@ -25,7 +25,8 @@ export function buildEditorData(caseFile = CASES[0]) {
     if (!fs.existsSync(d)) continue;
     for (const name of fs.readdirSync(d).filter((f) => f.endsWith('.yaml')).sort()) worldFiles.push({ path: dir + '/' + name, doc: read(path.join(d, name)) });
   }
-  return { caseDoc: read(caseFile), worldFiles };
+  // caseYaml: the source text, so the editor can show and edit the file as written (nes-case01-flow).
+  return { caseDoc: read(caseFile), caseYaml: fs.readFileSync(caseFile, "utf8").replace(/^\uFEFF/, ""), worldFiles };
 }
 
 export const DEFAULT_EVENT = 'case-02';

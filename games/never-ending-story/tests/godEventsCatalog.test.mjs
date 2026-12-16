@@ -71,6 +71,6 @@ assert.deepEqual(pickEditorEvent(all, 'case-09'), { eventId: 'case-09', data: nu
 assert.deepEqual(pickEditorEvent(all, 'constructor'), { eventId: 'constructor', data: null });
 const built = buildEditorEvents();
 assert.equal(built.defaultEvent, 'case-02');
-assert.deepEqual(Object.keys(built.events), ['case-02']);
+assert.deepEqual(Object.keys(built.events), ['case-02', 'case-01']);
 assert.equal(built.events['case-02'].caseDoc.case.id, 'case-02');
 console.log('editor ?event pick ok');
