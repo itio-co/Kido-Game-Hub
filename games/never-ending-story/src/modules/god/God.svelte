@@ -19,6 +19,7 @@
   import { StarRulesPanel } from '../star-rules';
   import { RulesAdmin } from '../rules';
   import { SettingsAdmin } from '../settings';
+  import { ProfileAdmin } from '../profile';
   import '../../app.css';
   import { version } from '../../../package.json';
   import { buildInfo } from '../../lib/buildInfo';
@@ -49,8 +50,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'accounts' | 'roles' | 'policies' | 'groups';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'accounts', 'roles', 'policies', 'groups'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -96,11 +97,11 @@
     { id: 'design', items: ['gdp'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings', 'profiles'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -138,6 +139,7 @@
     stars: 'minigame:configure',
     rules: 'rules:configure',
     settings: 'settings:configure',
+    profiles: 'profile:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -147,14 +149,18 @@
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
   /** Pages behind a feature flag need it as well as their action. */
-  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin' };
+  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin' };
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!SECTION_FLAG[sec] || can(SECTION_FLAG[sec]!))));
   /** settings 0.1.0: the generic form replaces the Star rules panel when the flag is on (the old panel stays as the fallback until the flag retires). */
   const genericSettings = $derived(can('feature:settings-admin') && can('settings:configure'));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const profilesOwner = $derived(section === 'profiles' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const settingsOwner = $derived(section === 'settings' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const eventDetailId = $derived(section === 'events' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  const eventName = (e: Row) => (t(`god.event.${e.eventId}`) !== `god.event.${e.eventId}` ? t(`god.event.${e.eventId}`) : String(e.module?.name ?? e.eventId));
+  const statusName = (s: unknown) => (!s ? '–' : t(`god.events.status.${s}`) !== `god.events.status.${s}` ? t(`god.events.status.${s}`) : String(s));
   const subId = $derived((section === 'games' || section === 'modules') && parts[1] ? decodeURIComponent(parts[1]) : null);
   const modules = $derived<Row[]>(section === 'modules' && Array.isArray(data?.modules) ? data.modules.map((m: Row) => ({ ...m, kind: normalizeKind(String(m.kind)), pack: packOf(m) })) : []);
   const navGroups = $derived(NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => navSections.includes(s)) })).filter((g) => g.items.length));
@@ -304,7 +310,11 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules' || section === 'settings') { /* the panels load their own data */ }
+      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles') { /* the panels load their own data */ }
+      else if (section === 'wishes' && wishDetailRef) {
+        data = { ok: true };
+        wishDetail = ((await god<Row>(`wishes/${encodeURIComponent(wishDetailRef)}`)) as Row).wish ?? null;
+      }
       else if (section === 'wishes') data = await god<Row>(`wishes?order=desc&limit=100${wishUnread ? '&unread=1' : ''}${wishStatus ? `&status=${wishStatus}` : ''}`);
     } catch (e) { loadError = errText(e); }
   }
@@ -336,13 +346,31 @@
 
   let wishUnread = $state(false);
   let wishStatus = $state('');
-  const WISH_STATUSES = ['new', 'accepted', 'rejected', 'in_progress', 'released'] as const;
+  /** nes-wish-accepted-actions (flag feature:wish-accepted-actions, God only): accepted wishes count as read and cannot be
+   *  rejected; an accepted wish not yet in progress can be cancelled from its detail page (#/wishes/<id>) into «ยกเลิก». */
+  const wishAccepted = $derived(can('feature:wish-accepted-actions'));
+  const WISH_STATUSES = $derived<readonly string[]>(wishAccepted
+    ? ['new', 'accepted', 'rejected', 'in_progress', 'released', 'cancelled']
+    : ['new', 'accepted', 'rejected', 'in_progress', 'released']);
+  const WISH_READ_STATUSES = ['accepted', 'in_progress', 'released', 'cancelled'];
+  const wishIsUnread = (w: Row) => !w.readAt && !(wishAccepted && WISH_READ_STATUSES.includes(w.status ?? 'new'));
+  const wishDetailRef = $derived(wishAccepted && section === 'wishes' && parts[1] ? decodeURIComponent(parts[1]) : null);
+  let wishDetail = $state<Row | null>(null);
+  let wishCancelBusy = $state(false);
   async function markWishRead(id: string) {
     try {
       await god('wishes/mark-read', { method: 'POST', body: JSON.stringify({ ids: [id] }) });
       await load();
       void refreshUnread();
     } catch (e) { flash(errText(e)); }
+  }
+  async function cancelWish(id: string) {
+    wishCancelBusy = true;
+    try {
+      await god(`wishes/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' });
+      await load();
+      void refreshUnread();
+    } catch (e) { flash(errText(e)); } finally { wishCancelBusy = false; }
   }
   async function decideWish(id: string, action: 'accept' | 'reject') {
     try {
@@ -550,17 +578,59 @@
             <tbody>{#each board as r, i (r.sessionId)}<tr><td>{i + 1}</td><td><a href="#/players/{encodeURIComponent(r.playerId)}">{r.nickname || short(r.playerId)}</a></td><td>{r.score}</td><td>{fmtTime(r.timeMs)}</td><td>{r.verified ? '✓' : '–'}</td><td>{fmtDate(r.ts)}</td><td><button type="button" class="danger sm" onclick={() => removeRun(r)}>{t('god.games.remove')}</button></td></tr>
             {:else}<tr><td colspan="7">{t('god.empty')}</td></tr>{/each}</tbody></table>
         {/if}
+      {:else if section === 'events' && data && eventDetailId}
+        <!-- nes-god-event-detail: Event Detail (#/events/<eventId>) -->
+        {@const e = (data.events as Row[]).find((x) => x.eventId === eventDetailId)}
+        <a href="#/events" class="gback" data-testid="event-back">‹ {t('god.events.backAll')}</a>
+        {#if !e}
+          <p>{t('god.events.notFound')}</p>
+        {:else}
+          <h2 data-testid="event-title">{eventName(e)}</h2>
+          <div class="cards">
+            <div class="card"><small>{t('god.events.started')}</small><strong>{e.started}</strong></div>
+            <div class="card"><small>{t('god.events.completed')}</small><strong>{e.completed}</strong></div>
+            <div class="card"><small>{t('god.events.rate')}</small><strong>{e.started ? Math.round((e.completed / e.started) * 100) : 0}%</strong></div>
+          </div>
+          {#if e.module}
+            {@const m = e.module}
+            <section class="event evmod" data-testid="event-module">
+              <h3>{t('god.events.module')} <code>{m.moduleId}</code></h3>
+              <dl class="evdl">
+                <dt>{t('god.events.modId')}</dt><dd><code>{m.moduleId}</code></dd>
+                <dt>{t('god.events.modName')}</dt><dd>{m.name}</dd>
+                <dt>{t('god.events.modVersion')}</dt><dd data-testid="event-mod-version">v{m.version}</dd>
+                <dt>{t('god.events.modStatus')}</dt><dd data-testid="event-mod-status">{statusName(m.status)}</dd>
+                <dt>{t('god.events.modFlags')}</dt><dd>{#each m.flags as f (f)}<code>{f}</code>{:else}–{/each}</dd>
+                <dt>{t('god.events.modDeps')}</dt><dd><ul class="evdeps">{#each m.dependsOn as d (d.id)}<li class:bad={!d.ok}>{d.ok ? '✓' : '✗'} <a href="#/modules/{d.id}">{d.id}</a> <small>{d.range}</small></li>{/each}</ul></dd>
+                <dt>{t('god.events.modGdd')}</dt><dd>{#if m.gdd}<a href="#/modules/{m.moduleId}" data-testid="event-mod-gdd">{m.gdd}</a>{:else}–{/if}</dd>
+              </dl>
+              <div class="evacts">
+                {#if m.flow && can('feature:flow-editor')}
+                  <a class="evbtn" href="{appBase()}/editor?event={encodeURIComponent(e.eventId)}" data-testid="event-open-editor">{t('god.events.openFlow')}</a>
+                {:else if !m.flow}
+                  <p class="note" data-testid="event-no-flow">{t('god.events.noFlow')}</p>
+                {/if}
+              </div>
+            </section>
+          {:else}
+            <p class="note">{t('god.events.noModule')}</p>
+          {/if}
+          <h3>{t('god.events.funnel')}</h3>
+          {#each (Array.isArray(e.steps) ? e.steps : data.steps) as step (step)}
+            <div class="bar"><span>{t(`god.step.${step}`)}</span><i style="width:{e.started ? (e.funnel[step] / e.started) * 100 : 0}%"></i><b>{e.funnel[step]}</b></div>
+          {/each}
+        {/if}
       {:else if section === 'events' && data}
         {#each data.events as e (e.eventId)}
-          <section class="event">
-            <h2>{t(`god.event.${e.eventId}`) === `god.event.${e.eventId}` ? e.eventId : t(`god.event.${e.eventId}`)}</h2>
+          <section class="event" data-testid="event-card-{e.eventId}">
+            <h2>{eventName(e)}{#if e.module} <a class="evdetail" href="#/events/{encodeURIComponent(e.eventId)}" data-testid="event-detail-{e.eventId}">{t('god.events.detail')} ›</a>{/if}</h2>
             <div class="cards">
               <div class="card"><small>{t('god.events.started')}</small><strong>{e.started}</strong></div>
               <div class="card"><small>{t('god.events.completed')}</small><strong>{e.completed}</strong></div>
               <div class="card"><small>{t('god.events.rate')}</small><strong>{e.started ? Math.round((e.completed / e.started) * 100) : 0}%</strong></div>
             </div>
             <h3>{t('god.events.funnel')}</h3>
-            {#each data.steps as step (step)}
+            {#each (Array.isArray(e.steps) ? e.steps : data.steps) as step (step)}
               <div class="bar"><span>{t(`god.step.${step}`)}</span><i style="width:{e.started ? (e.funnel[step] / e.started) * 100 : 0}%"></i><b>{e.funnel[step]}</b></div>
             {/each}
           </section>
@@ -639,6 +709,36 @@
         <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'settings'}
         <SettingsAdmin request={god} canWrite={can('settings:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={settingsOwner} />
+      {:else if section === 'wishes' && wishDetailRef && data}
+        <p><a href="#/wishes" data-testid="god-wish-back">&lsaquo; {t('god.wishes.backToList')}</a></p>
+        <h2>{t('god.wishes.detailTitle')}</h2>
+        {#if wishDetail}
+          {@const w = wishDetail}
+          <article class="pcard wish wish-detail" class:unread={wishIsUnread(w)} data-testid="god-wish-detail" data-status={w.status ?? 'new'}>
+            <div class="head">
+              {#if w.number != null}<b class="wno" data-testid="god-wish-detail-number">#{w.number}</b>{/if}
+              <span class="tag wstat {w.status ?? 'new'}" data-testid="god-wish-detail-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
+              <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
+              {#if wishIsUnread(w)}<span class="tag" data-testid="god-wish-detail-unread">{t('god.wishes.unread')}</span>{/if}
+            </div>
+            <p class="text">{w.text}</p>
+            <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if (w.images?.length ?? 0) > 1}{#each w.images as img (img.index)} · <a href={img.url} target="_blank" rel="noopener">{t('god.wishes.image', { n: img.index + 1 })}</a>{/each}{:else if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
+            <div class="wish-actions">
+              {#if w.status === 'new' || w.status === 'rejected' || !w.status}
+                <button type="button" class="pri" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>
+              {/if}
+              {#if w.status === 'new' || w.status === 'accepted' || !w.status}
+                {#if !(wishAccepted && w.status === 'accepted')}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
+              {/if}
+              {#if wishAccepted && w.status === 'accepted' && can('wishes:moderate')}
+                <button type="button" class="danger" data-testid="wish-cancel" disabled={wishCancelBusy} onclick={() => cancelWish(w.id)}>{t('god.wishes.cancel')}</button>
+              {/if}
+              {#if wishIsUnread(w)}<button type="button" class="ghost" data-testid="wish-mark-read" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
+            </div>
+          </article>
+        {/if}
+      {:else if section === 'profiles'}
+        <ProfileAdmin request={god} canWrite={can('profile:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={profilesOwner} />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">
@@ -650,21 +750,21 @@
         </div>
         <ul class="pcards" data-testid="god-wishes">
           {#each data.wishes ?? [] as w (w.id)}
-            <li class="pcard wish" class:unread={!w.readAt} data-testid="god-wish-row" data-status={w.status ?? 'new'}>
+            <li class="pcard wish" class:unread={wishIsUnread(w)} data-testid="god-wish-row" data-status={w.status ?? 'new'}>
               <div class="head">
                 {#if w.number != null}<b class="wno" data-testid="god-wish-number">#{w.number}</b>{/if}
                 <span class="tag wstat {w.status ?? 'new'}" data-testid="wish-status">{t(`god.wishes.status.${w.status ?? 'new'}`)}</span>
                 <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
-                {#if !w.readAt}<span class="tag">{t('god.wishes.unread')}</span>{/if}
+                {#if wishIsUnread(w)}<span class="tag" data-testid="wish-unread">{t('god.wishes.unread')}</span>{/if}
               </div>
-              <p class="text">{w.text}</p>
+              {#if wishAccepted}<p class="text"><a class="wish-open" href="#/wishes/{encodeURIComponent(w.id)}" data-testid="wish-open-detail" aria-label={t('god.wishes.openDetail')}>{w.text}</a></p>{:else}<p class="text">{w.text}</p>{/if}
               <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if (w.images?.length ?? 0) > 1}{#each w.images as img (img.index)} · <a href={img.url} target="_blank" rel="noopener" data-testid="wish-image-link">{t('god.wishes.image', { n: img.index + 1 })}</a>{/each}{:else if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
               <div class="wish-actions">
                 {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}
                   {#if w.status !== 'accepted'}<button type="button" class="pri" data-testid="wish-accept" onclick={() => decideWish(w.id, 'accept')}>{t('god.wishes.accept')}</button>{/if}
-                  {#if w.status !== 'rejected'}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
+                  {#if w.status !== 'rejected' && !(wishAccepted && w.status === 'accepted')}<button type="button" class="danger" data-testid="wish-reject" onclick={() => decideWish(w.id, 'reject')}>{t('god.wishes.reject')}</button>{/if}
                 {/if}
-                {#if !w.readAt}<button type="button" class="ghost" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
+                {#if wishIsUnread(w)}<button type="button" class="ghost" data-testid="wish-mark-read" onclick={() => markWishRead(w.id)}>{t('god.wishes.markRead')}</button>{/if}
               </div>
             </li>
           {:else}
@@ -779,6 +879,13 @@
   .admin { margin-top: 24px; padding: 16px; border: 1px solid var(--danger); border-radius: 12px; }
   .danger-note { color: var(--text); font-size: 0.9em; }
   .gback { display: inline-block; margin-bottom: 8px; }
+  .evdetail { font-size: 0.8em; font-weight: 600; margin-left: 8px; }
+  .evdl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 8px 0; }
+  .evdl dt { opacity: 0.7; }
+  .evdl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .evdeps { list-style: none; padding: 0; margin: 0; }
+  .evdeps li.bad { color: var(--danger); }
+  .evbtn { display: inline-block; padding: 10px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
   .event { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
   .bar { display: grid; grid-template-columns: 170px 1fr 40px; align-items: center; gap: 8px; margin: 4px 0; }
   .bar i { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--surface), var(--surface)); min-width: 2px; }
@@ -858,6 +965,8 @@
   .kv b { display: block; font-size: 14px; color: var(--text); }
   .wish.unread { border-left: 3px solid var(--accent); }
   .wish .text { margin: 0; white-space: pre-wrap; }
+  .wish .wish-open { color: inherit; text-decoration: none; display: block; }
+  .wish-detail { display: flex; flex-direction: column; gap: 8px; }
   .wish .meta { margin: 0; font-size: 12px; color: var(--text-muted); }
   .wish-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .wish-actions:empty { display: none; }
@@ -867,6 +976,7 @@
   .tag.wstat.new { background: var(--accent); color: var(--accent-ink); }
   .tag.wstat.accepted, .tag.wstat.released { color: var(--success); }
   .tag.wstat.rejected { color: var(--danger); }
+  .tag.wstat.cancelled { color: var(--text-muted); }
   .wish-filter, .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
   .chip { flex: none; }
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

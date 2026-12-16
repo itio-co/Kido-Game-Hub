@@ -4,7 +4,7 @@ import { actionsFor, canFor, checkerFor, ensurePolicyTables, withGroups } from '
 import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
-import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, type WishAction } from './wish';
+import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, ensureWishTable, WISH_ACCEPTED_FLAG, WISH_READ_STATUSES, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { achievementAdminApi } from '../gamification/adminApi';
@@ -15,7 +15,10 @@ import { gdpApi } from '../gdp/server';
 import { rulesGodApi, type RulesDb } from '../rules/server.ts';
 import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { settingsGodApi } from '../settings/server.ts';
+import { profileGodApi } from '../profile/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
+import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
+import editorData from '../../../worker/editor-data.generated.js';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).
@@ -287,7 +290,7 @@ const STEPS: { id: string; test: (p: Record<string, unknown>, status: string) =>
   { id: 'completed', test: (_p, s) => s === 'completed' },
 ];
 
-async function dashboard(env: GodEnv): Promise<Response> {
+async function dashboard(env: GodEnv, acceptedActions = false): Promise<Response> {
   const now = Date.now();
   const one = async (sql: string, ...args: unknown[]) => (await env.DB.prepare(sql).bind(...args).first<{ n: number }>())?.n ?? 0;
   const [players, runs, active24, active7, new7] = await Promise.all([
@@ -310,7 +313,9 @@ async function dashboard(env: GodEnv): Promise<Response> {
      FROM win_reports w LEFT JOIN players p ON p.playerId=w.playerId ORDER BY w.created_at DESC, w.id DESC LIMIT 10`).all());
   const recentPlayers = (await env.DB.prepare('SELECT playerId, nickname, created_at, last_seen FROM players ORDER BY created_at DESC LIMIT 10').all()).results;
   // 0.8.2: unread Wish count for the admin nav badge. null before the wish table exists.
-  const unreadWishes = await optionalCount('SELECT count(*) n FROM god_wishes WHERE read_at IS NULL');
+  // nes-wish-accepted-actions: with the flag, a wish that was accepted counts as read.
+  if (acceptedActions) { try { await ensureWishTable(env.DB); } catch { /* no wish table yet: optionalCount returns null */ } }
+  const unreadWishes = await optionalCount(`SELECT count(*) n FROM god_wishes WHERE read_at IS NULL${acceptedActions ? ` AND COALESCE(status,'new') NOT IN (${WISH_READ_STATUSES.map((x) => `'${x}'`).join(',')})` : ''}`);
   return json({ ok: true, now, counts: { players, runs, active24, active7, new7 }, unreadWishes, byGame, recentRuns, recentWins, recentPlayers });
 
   async function optionalCount(sql: string): Promise<number | null> {
@@ -364,17 +369,49 @@ async function board(env: GodEnv, game: string, diff: string, ruleset: string): 
   return json({ ok: true, game, difficulty: diff, ruleset: ruleset || null, rows: results });
 }
 
-async function events(env: GodEnv): Promise<Response> {
+/** nes-god-event-detail: the module registry (modules.json), the same source as GET /modules. Read-only. */
+async function readRegistry(req: Request, env: GodEnv): Promise<{ modules?: Record<string, unknown>[] } | null> {
+  let reg: unknown = null;
+  if (env.ASSETS) {
+    const res = await env.ASSETS.fetch(new Request(new URL(`${normalizeAppBase(env.APP_BASE)}/modules.json`, req.url)));
+    if (res.ok) reg = await res.json().catch(() => null);
+  }
+  reg ??= await env.ASSETS_KV.get('/modules.json', 'json');
+  return (reg as { modules?: Record<string, unknown>[] } | null) ?? null;
+}
+
+/** Cases the flow editor has design data for (compiled into the Worker, God-only). */
+function flowCases(): FlowCase[] {
+  const events = (editorData as { events?: Record<string, { caseDoc?: { case?: Record<string, unknown> } }> }).events ?? {};
+  return Object.entries(events).flatMap(([key, d]) => {
+    const c = d?.caseDoc?.case;
+    const id = typeof c?.id === 'string' ? c.id : key;
+    return [{ id, event: typeof c?.event === 'string' ? c.event : undefined }];
+  });
+}
+
+// nes-god-event-detail: every event module is listed (Case 01 and Case 02), joined with the D1 play stats.
+// Before, the list was only the eventIds present in player_events, so an event nobody synced (Case 02, God-only) was missing.
+async function events(req: Request, env: GodEnv): Promise<Response> {
   const rows = (await env.DB.prepare('SELECT eventId, status, progress_json FROM player_events').all<{ eventId: string; status: string; progress_json: string }>()).results;
-  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number> }> = {};
+  // nes-god-event-detail: each event counts its own funnel steps (Case 02 has its own chapters).
+  const out: Record<string, { eventId: string; started: number; completed: number; funnel: Record<string, number>; steps: string[] }> = {};
   for (const r of rows) {
-    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(STEPS.map((s) => [s.id, 0])) });
+    const steps = stepsFor(r.eventId, STEPS);
+    const e = (out[r.eventId] ??= { eventId: r.eventId, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) });
     const p = (safeJson(r.progress_json) ?? {}) as Record<string, unknown>;
     e.started += 1;
     if (r.status === 'completed') e.completed += 1;
-    for (const s of STEPS) if (s.test(p, r.status)) e.funnel[s.id] += 1;
+    for (const s of steps) if (s.test(p, r.status)) e.funnel[s.id] += 1;
   }
-  return json({ ok: true, steps: STEPS.map((s) => s.id), events: Object.values(out) });
+  const modules = eventModules(await readRegistry(req, env), flowCases());
+  const ids = new Set([...modules.map((m) => m.eventId), ...Object.keys(out)]);
+  for (const id of ids) {
+    if (out[id]) continue;
+    const steps = stepsFor(id, STEPS);
+    out[id] = { eventId: id, started: 0, completed: 0, funnel: Object.fromEntries(steps.map((s) => [s.id, 0])), steps: steps.map((s) => s.id) };
+  }
+  return json({ ok: true, steps: STEPS.map((s) => s.id), events: mergeEvents(modules, Object.values(out), {}) });
 }
 
 function snapStore(kv: GodKv): SnapshotStore {
@@ -414,12 +451,12 @@ async function postWish(req: Request, env: GodEnv, secret: string, who: Principa
 }
 
 /** Read wishes (god and above) or mark them read (super_god only; the caller must already have passed that gate). */
-async function readWishes(req: Request, env: GodEnv, path: string): Promise<Response> {
+async function readWishes(req: Request, env: GodEnv, path: string, acceptedActions = false): Promise<Response> {
   const origin = new URL(req.url).origin;
   const appBase = normalizeAppBase(env.APP_BASE);
   const base = `${origin}${appBase}/api/god`;
   const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
-  if (path === '/wishes' && req.method === 'GET') return send(await listWishes(env.DB, new URL(req.url).searchParams, base));
+  if (path === '/wishes' && req.method === 'GET') return send(await listWishes(env.DB, new URL(req.url).searchParams, base, false, acceptedActions));
   if (path === '/wishes/mark-read' && req.method === 'POST') {
     let input: unknown = null;
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
@@ -489,12 +526,12 @@ async function serviceApi(req: Request, env: GodEnv, path: string, token: string
   return fail(403, 'forbidden');
 }
 
-async function godWishMove(req: Request, env: GodEnv, id: string, action: WishAction, who: Principal): Promise<Response> {
+async function godWishMove(req: Request, env: GodEnv, id: string, action: WishAction, who: Principal, acceptedActions = false): Promise<Response> {
   let input: unknown = {};
   if (action === 'progress' || action === 'released') {
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
   }
-  const r = await setWishStatus(env.DB, id, action, input, actorOf(who), Date.now(), base(req, env));
+  const r = await setWishStatus(env.DB, id, action, input, actorOf(who), Date.now(), base(req, env), acceptedActions);
   return json(r.body, r.status);
 }
 
@@ -545,7 +582,9 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   const rulesOut = await rulesGodApi(req, rulesDb, path, who, async (action) => (await canFor(env.DB, who, action)) && (await canFor(env.DB, who, STAR_FLAG)))
     ?? await starRulesApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
     // settings 0.1.0: settings:configure + feature:settings-admin (+ rules:configure for rules fields), checked inside.
-    ?? await settingsGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
+    ?? await settingsGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
+    // profile 0.1.0: profile:configure + feature:profile-admin, checked inside.
+    ?? await profileGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
   if (rulesOut) return rulesOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
@@ -562,10 +601,11 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     if (blocked) return blocked;
     return postWish(req, env, secret, who);
   }
+  const acceptedActions = async () => canFor(env.DB, who, WISH_ACCEPTED_FLAG);
   if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') {
     const blocked = await deny('wishes:read');
     if (blocked) return blocked;
-    return readWishes(req, env, path);
+    return readWishes(req, env, path, await acceptedActions());
   }
   // 2.21.0: the author pulls back a wish God has not decided on yet: edit and resend (PUT) or delete. wishes:create + author-only + status new, checked in wish.ts.
   const own = /^\/wishes\/([A-Za-z0-9_-]{16,64})$/.exec(path);
@@ -587,7 +627,15 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (decide && req.method === 'POST') {
     const blocked = await deny('wishes:moderate');
     if (blocked) return blocked;
-    return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who);
+    return godWishMove(req, env, decodeURIComponent(decide[1]), decide[2] as WishAction, who, await acceptedActions());
+  }
+  // nes-wish-accepted-actions: cancel an accepted wish that is not in progress -> «ยกเลิก» (cancelled). Only with the flag.
+  const cancel = /^\/wishes\/([^/]+)\/cancel$/.exec(path);
+  if (cancel && req.method === 'POST') {
+    const blocked = await deny('wishes:moderate');
+    if (blocked) return blocked;
+    if (!(await acceptedActions())) return fail(404, 'no-such-endpoint');
+    return godWishMove(req, env, decodeURIComponent(cancel[1]), 'cancel', who, true);
   }
   const move = /^\/wishes\/([^/]+)\/(progress|released)$/.exec(path);
   if (move && req.method === 'POST') {
@@ -613,7 +661,7 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/dashboard' && req.method === 'GET') {
     const blocked = await deny('dashboard:read');
     if (blocked) return blocked;
-    return dashboard(env);
+    return dashboard(env, await canFor(env.DB, who, WISH_ACCEPTED_FLAG));
   }
   if (path === '/games' && req.method === 'GET') {
     const blocked = await deny('games:read');
@@ -644,7 +692,7 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
   if (path === '/events' && req.method === 'GET') {
     const blocked = await deny('events:read');
     if (blocked) return blocked;
-    return events(env);
+    return events(req, env);
   }
   if (path === '/snapshots' && req.method === 'GET') {
     const blocked = await deny('snapshots:read');

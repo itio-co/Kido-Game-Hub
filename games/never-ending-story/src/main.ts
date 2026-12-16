@@ -14,6 +14,7 @@ import { detectLocale, setLocale } from './lib/i18n';
 import InAppBlock from './components/InAppBlock.svelte';
 import { startRules } from './modules/rules/client.ts';
 import { startSettings } from './modules/settings/client.ts';
+import { startProfiles } from './modules/profile/client.ts';
 import './app.css';
 import './modules/theme/themes.css';
 
@@ -56,6 +57,8 @@ if (gate.action !== 'pass') {
   // Rule overrides God has set (star rules...): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
   void startRules();
   void startSettings();
+  // Profiles God stored (module profile): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
+  void startProfiles();
   void Promise.all([hydrateStats(), pullOnStartup()]).finally(() => {
     mount(App, { target });
     startBackgroundSync();
