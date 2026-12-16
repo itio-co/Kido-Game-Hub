@@ -39,7 +39,7 @@
   const ownerName = (o: string) => { const d = schemasOf(o)[0]; return d ? schemaName(d) : o; };
   const def = $derived.by(() => { void rev; return owner ? schemasOf(owner)[0] : undefined; });
   const profiles = $derived.by((): Profile[] => { void rev; return def ? listProfiles(def.ns, def.id) : []; });
-  const profileName = (p: Profile) => (typeof p.label === 'string' ? p.label : textOf(p.label, locale, p.id, tr));
+  const profileName = (p: Profile) => textOf(p.label, locale, p.id, tr);
   const fieldName = (f: ProfileField) => textOf(f.label, locale, f.id, tr);
   const msg = (e: unknown) => { const c = errorCode(e); return c === null ? '' : t(`prf.err.${c}`) === `prf.err.${c}` ? t('prf.err.generic', { code: c }) : t(`prf.err.${c}`); };
   const fmt = (ms: number) => new Date(ms).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
@@ -63,7 +63,7 @@
   function closeOwner() { owner = null; edit = null; if (location.hash.startsWith('#/profiles/')) location.hash = '#/profiles'; }
 
   function fill(p: Profile | undefined, values?: Values) {
-    label = p ? (typeof p.label === 'string' ? p.label : textOf(p.label, locale, '', tr)) : '';
+    label = p ? textOf(p.label, locale, '', tr) : '';
     when = p ? p.when.join(', ') : '';
     const v = values ?? p?.values ?? {};
     draft = Object.fromEntries((def?.fields ?? []).map((f) => [f.id, f.type === 'number' ? (v[f.id] as number) : f.type === 'boolean' ? v[f.id] === true : String(v[f.id] ?? '')]));
