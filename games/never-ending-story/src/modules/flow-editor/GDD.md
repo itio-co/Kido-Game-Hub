@@ -5,7 +5,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 0.1.0 |
+| เวอร์ชัน | 0.1.1 |
 | URL | `/never/editor` (desktop) |
 | แฟล็ก | `feature:flow-editor` + `admin:access` (จาก `GET /api/god/me`) |
 | อ้างอิง | `docs/design/flow-editor/PLAN.md`, `docs/design/flow-editor/SCHEMA.md` |
@@ -36,5 +36,6 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
+| 0.1.1 | ภาพที่ยังไม่ publish และภาพเฉพาะ editor (ภาพอ้างอิง canonical, ภาพตั้งต้นใน assets-src) โหลดผ่าน `GET /api/god/asset/<file>` (God เท่านั้น, admin:access + feature:flow-editor) จาก R2 แบบไม่เปิดสาธารณะ; ภาพที่ publish แล้วยังมาจาก Static Assets เหมือนเดิม; ภาพที่ยังไม่ได้อัปโหลดแสดงเป็นกรอบว่าง |
 | 0.1.0 | ข้อมูลคดีและคลังโลกย้ายไปอยู่หลัง `GET /api/god/editor-data` (God เท่านั้น) ไม่ฝังใน bundle ฝั่ง client; editor โหลดข้อมูลหลังผ่าน gate มีสถานะกำลังโหลดและโหลดไม่สำเร็จ (ลองใหม่) |
 | 0.1.0 | รุ่นแรก: อ่านอย่างเดียว 4 แท็บ, กลุ่มตามบท, ลูกศรมีป้ายทุกเส้น, จุดกดต่อฉาก, กรอบตัวละครเปล่า |

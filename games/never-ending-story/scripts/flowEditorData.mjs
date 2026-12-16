@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { splitAssets } from '../src/modules/world/publish.ts';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const WORLD = path.join(ROOT, 'src/modules/world');
@@ -17,7 +18,11 @@ export const GENERATED = path.join(ROOT, 'worker/editor-data.generated.js');
 
 const read = (f) => parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''), { uniqueKeys: true });
 
-/** { caseDoc, worldFiles: [{ path, doc }] } in the same shape loadWorld() returns. */
+/**
+ * { caseDoc, worldFiles: [{ path, doc }], privateAssets: [file] }; worldFiles has the shape loadWorld() returns.
+ * privateAssets (world 0.1.1 publish split) are the God-only pictures: the editor loads them through
+ * GET /api/god/asset/<file>, and the Worker serves only keys on this list.
+ */
 export function buildEditorData() {
   const worldFiles = [];
   for (const dir of WORLD_DIRS) {
@@ -25,7 +30,7 @@ export function buildEditorData() {
     if (!fs.existsSync(d)) continue;
     for (const name of fs.readdirSync(d).filter((f) => f.endsWith('.yaml')).sort()) worldFiles.push({ path: dir + '/' + name, doc: read(path.join(d, name)) });
   }
-  return { caseDoc: read(CASES[0]), worldFiles };
+  return { caseDoc: read(CASES[0]), worldFiles, privateAssets: splitAssets(worldFiles).private };
 }
 
 export function renderGenerated() {

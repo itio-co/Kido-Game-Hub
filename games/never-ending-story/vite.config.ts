@@ -5,6 +5,8 @@ import { flowEditorDataPlugin } from './scripts/flowEditorData.mjs';
 // @ts-expect-error module has no types
 import { checkEditorBundlePlugin } from './scripts/checkEditorBundle.mjs';
 // @ts-expect-error module has no types
+import { publishedAssetsPlugin } from './scripts/publishAssets.mjs';
+// @ts-expect-error module has no types
 import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 
 function modulesPlugin(): Plugin {
@@ -61,7 +63,7 @@ function precachePlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin()],
+  plugins: [svelte(), assetManifestPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin(), publishedAssetsPlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },

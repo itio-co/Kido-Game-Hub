@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { FRAME_W, FRAME_H, type EditorModel, type FlowEdge, type Frame } from './model.ts';
-  import { assetUrl } from './assets.ts';
+  import { assetSrc } from './assets.ts';
 
   let { model, selected, focus = 0, onselect, initialZoom = 'fit' }: { model: EditorModel; selected: string | null; focus?: number; onselect: (key: string) => void; initialZoom?: string } = $props();
 
@@ -127,7 +127,7 @@
       <div class="fe-frame" class:fe-on={selected === 'f:' + f.id} style:left={f.x + 'px'} style:top={f.y + 'px'} style:width={FRAME_W + 'px'} style:height={FRAME_H + 'px'}>
         <button class="fe-ft" data-sel onclick={() => onselect('f:' + f.id)}><b>{f.id}</b> · {f.title} <span class="fe-kind">{KIND_TH[f.kind] ?? f.kind}</span></button>
         <button class="fe-body" data-sel onclick={() => onselect('f:' + f.id)} aria-label={f.id}>
-          {#if f.file}<img src={assetUrl(f.file)} alt="" loading="lazy" draggable="false" />
+          {#if f.file}<img use:assetSrc={f.file} alt="" loading="lazy" draggable="false" />
           {:else if f.kind === 'minigame'}<span class="fe-mini"><span class="fe-mg">🎮</span><b>{f.title}</b><small>{model.doc.steps.find((s) => s.id === f.stepId)?.minigame}</small><small>เล่นในโมดูลมินิเกม ไม่มีภาพฉาก</small></span>
           {:else}<span class="fe-mini fe-noimg"><b>{f.imageName ?? 'ไม่มีภาพ'}</b><small>ภาพเปลี่ยนตามรอบ</small></span>{/if}
         </button>

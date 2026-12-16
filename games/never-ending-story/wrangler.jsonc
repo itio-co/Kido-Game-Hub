@@ -35,6 +35,16 @@
       // No migrations array — do not auto-apply SQL on upload.
     }
   ],
+  // world 0.1.1 / flow-editor 0.1.2 (kido nes-publish-asset-cdn): PRIVATE bucket of God-only pictures (unpublished
+  // and editor-only: canonical references, generation inputs). Filled from the repo at release only by
+  // scripts/publishAssets.mjs; never edited by hand; no r2.dev URL or custom domain. Served by GET /never/api/god/asset/<file>
+  // (admin:access + feature:flow-editor). The bucket must exist before this config is uploaded (release step).
+  "r2_buckets": [
+    {
+      "binding": "EDITOR_ASSETS",
+      "bucket_name": "nes-editor-assets"
+    }
+  ],
   "assets": {
     "binding": "ASSETS",
     "directory": ".assets-stage",

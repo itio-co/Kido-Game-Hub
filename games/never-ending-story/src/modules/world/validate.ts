@@ -198,6 +198,8 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
       if (!isStr(p)) { err(where + '.' + key, 'must be a path'); continue; }
       if (options.assetExists && !options.assetExists(p)) err(where + '.' + key, 'file not found: ' + p);
     }
+    if (as.published !== undefined && typeof as.published !== 'boolean') err(where + '.published', 'published must be true or false');
+    if (as.published === true && isStr(as.file) && !as.file.startsWith('public/')) err(where + '.published', 'only a file under public/ can be published (' + as.file + ')');
     if (isStr(as.file)) {
       const prev = used.get(as.file);
       if (prev) err(where + '.file', 'file already listed at ' + prev + ' (list a file once; link to it with "ref")'); else used.set(as.file, where);

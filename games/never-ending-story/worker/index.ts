@@ -7,7 +7,7 @@
  */
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
-import { flowEditorDataApi } from '../src/modules/flow-editor/server';
+import { flowEditorDataApi, flowEditorAssetApi, type EditorAssetsBucket } from '../src/modules/flow-editor/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
@@ -30,6 +30,8 @@ interface Env extends AuthEnv {
   ASSETS?: Fetcher;
   ASSETS_KV: KVNamespace;
   DB: D1Database;
+  /** Private R2 bucket nes-editor-assets (God-only pictures, filled at release by scripts/publishAssets.mjs). Missing -> 503. */
+  EDITOR_ASSETS?: EditorAssetsBucket;
   GOD_ADMIN_PASSWORD?: string;
   GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
@@ -433,6 +435,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
+  // God-only pictures (flow-editor 0.1.2): unpublished / editor-only files from the private R2 bucket EDITOR_ASSETS.
+  if (path.startsWith('/god/asset/')) return flowEditorAssetApi(req, env, path.slice('/god/asset/'.length));
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');

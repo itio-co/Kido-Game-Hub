@@ -3,7 +3,7 @@
   import { god, ApiError } from '../god/api';
   import { appBase } from '../../lib/deployment';
   import { buildModel, pathTo, type EditorData, type EditorModel, type TreeNode } from './model.ts';
-  import { assetUrl } from './assets.ts';
+  import { assetSrc, setPrivateAssets } from './assets.ts';
   import { EDITOR_FLAG, canOpenEditor } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
   import Tree from './Tree.svelte';
@@ -36,6 +36,7 @@
     try {
       const res = await god<{ data?: EditorData }>('editor-data');
       if (!res.data || !res.data.caseDoc || !Array.isArray(res.data.worldFiles)) { gate = 'error'; return; }
+      setPrivateAssets(res.data.privateAssets);
       model = buildModel(res.data);
       for (const n of [...model.caseTree, ...model.worldTree].slice(0, 12)) open.add(n.key);
       if (selected) expandTo(selected);
@@ -114,14 +115,14 @@
           <div class="fe-wv">
             {#if info}
               <h2>{info.title} <small>{info.kind}</small></h2>
-              {#if info.image}<img class="fe-big" src={assetUrl(info.image)} alt="" />{/if}
+              {#if info.image}<img class="fe-big" use:assetSrc={info.image} alt="" />{/if}
               {#each info.sections.filter((s) => s.images?.length) as s, i (i)}
                 <h3>{s.title}</h3>
-                <div class="fe-grid">{#each s.images ?? [] as im, j (j)}<button onclick={() => im.link && select(im.link)}><img src={assetUrl(im.src)} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
+                <div class="fe-grid">{#each s.images ?? [] as im, j (j)}<button onclick={() => im.link && select(im.link)}><img use:assetSrc={im.src} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
               {/each}
               {#if linked.length}
                 <h3>ภาพจากรายการที่ลิงก์ไว้</h3>
-                <div class="fe-grid">{#each linked as im (im.link)}<button onclick={() => select(im.link)}><img src={assetUrl(im.src)} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
+                <div class="fe-grid">{#each linked as im (im.link)}<button onclick={() => select(im.link)}><img use:assetSrc={im.src} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
               {:else if !info.image && !info.sections.some((s) => s.images?.length)}<p class="fe-muted">รายการนี้ไม่มีภาพ ดู property ทางขวา</p>{/if}
             {:else}<p class="fe-muted">เลือกรายการในคลังโลกทางซ้าย</p>{/if}
           </div>
@@ -159,6 +160,7 @@
   .fe-wv { height: 100%; overflow: auto; padding: 18px 22px; box-sizing: border-box; background: var(--fe-canvas); }
   .fe-wv h2 { margin: 0 0 10px; font-size: 16px; } .fe-wv h2 small { color: var(--fe-muted); font-weight: 400; font-size: 12px; }
   .fe-wv h3 { font-size: 12px; color: var(--fe-ink-2); margin: 16px 0 6px; }
+  :global(img[data-missing]) { min-width: 48px; min-height: 36px; outline: 1px dashed currentColor; }
   .fe-big { max-width: 100%; max-height: 52vh; display: block; background: var(--fe-white); border-radius: 4px; box-shadow: 0 1px 4px var(--fe-shadow); }
   .fe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .fe-grid button { background: var(--fe-white); border: 1px solid var(--fe-line); border-radius: 4px; padding: 0; cursor: pointer; font: inherit; text-align: left; }

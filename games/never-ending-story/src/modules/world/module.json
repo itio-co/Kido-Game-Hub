@@ -2,11 +2,12 @@
   "id": "world",
   "name": "World library (characters, places, props)",
   "kind": "feature",
-  "version": "0.1.0",
-  "description": "0.1.0: shared world library as YAML-LD (nes-world/0.1): one file per character, place (house > rooms > variants > views) and prop, plus a shared style and context.yaml. Each entity keeps its properties, visual spec, generation prompts (original or reconstructed) and asset list so it can be regenerated the same way; ids are IRIs under the shared @base. Validator resolves cross-file references, checks asset files exist and warns where assets have no gen prompt. Authoring data for the flow editor and case files; not wired into gameplay.",
+  "version": "0.1.1",
+  "description": "0.1.1: publish split (kido nes-publish-asset-cdn): asset field `published` (false = not released yet); publish.ts decides public (files under public/ not marked published: false, i.e. every picture the live game uses) vs private (published: false, and every file outside public/ such as assets-src canonical references). Private pictures never enter dist (stripped and checked on every vite build) and are uploaded from the repo to the private R2 bucket at release only (scripts/publishAssets.mjs). Validator rejects published: true outside public/. 0.1.0: shared world library as YAML-LD (nes-world/0.1): one file per character, place (house > rooms > variants > views) and prop, plus a shared style and context.yaml. Each entity keeps its properties, visual spec, generation prompts (original or reconstructed) and asset list so it can be regenerated the same way; ids are IRIs under the shared @base. Validator resolves cross-file references, checks asset files exist and warns where assets have no gen prompt. Authoring data for the flow editor and case files; not wired into gameplay.",
   "entry": "src/modules/world/index.ts",
   "publicEntries": [
-    "src/modules/world/index.ts"
+    "src/modules/world/index.ts",
+    "src/modules/world/publish.ts"
   ],
   "dependsOn": {
     "core": ">=0.12.1"

@@ -82,6 +82,11 @@ export type Asset = Canon & Composite & {
   ref?: string;
   /** Approved source picture that other pictures are regenerated from. */
   canonical?: boolean;
+  /**
+   * world 0.1.1 publish split: false keeps a file under public/ out of the player build (God-only, served from the
+   * private R2 bucket after release). Absent = published for files under public/. Files outside public/ are never published.
+   */
+  published?: boolean;
   generation?: Generation;
   notes?: string;
 };
