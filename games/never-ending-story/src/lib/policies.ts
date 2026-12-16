@@ -15,7 +15,7 @@ import { isGroupId, scopeCovers, type GroupResource } from './groups.ts';
  * and `god.actionGroup.features` to the God locales. nes-pbac (policy 1.1.0): `feature:groups` shows Groups in User Management and
  * `feature:github-link` the GitHub connect card; star rules (rules 0.1.0): `feature:rules-admin` opens the Rules and Star rules God pages and API; settings 0.1.0: `feature:settings-admin` opens the generic settings page and API; gamification 1.3.0: `feature:achievements-page` shows the Achievement page and its My Room button; ui-controls 0.1.0: `feature:settings-menu` shows the master-detail player Settings (God only for now); `feature:first-run-login` shows the first-run / logged-out LINE sign-in landing (God only for now); `feature:share-every-game` (share 1.3.0, minigame-core 1.13.0) adds a standard share button on result screens that did not already have one; challenge 1.3.7: `feature:leaderboard-v2` shows the redesigned leaderboard (one board per game, scores combined across ruleset versions; the old split UI is the fallback); `feature:block-inapp-browser` (nes-line-ios-swipe-dismiss): the game does not run in LINE/Facebook/... in-app browsers (LINE is redirected to the default browser, others see an open-in-browser screen; God first, then move it to BUILTIN_ACTIONS.player); `feature:sticker-album` (item-box 1.3.0, list-view 0.1.0) puts stickers into one album slot grouped by collection with a grid/list view; `feature:back-stack` (nes-back-navigation-stack): Back and the device back gesture step back one level along the screens and windows the player opened (God first); players never have them; `feature:case-02` (event-02 0.1.0): Case 02 opens from the event picker (God first); `feature:flow-editor` (flow-editor 0.1.0): the read-only case/world flow editor at /never/editor (God only). See src/modules/policy/GDD.md.
  */
-export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin', 'feature:settings-admin', 'feature:achievements-page', 'feature:settings-menu', 'feature:first-run-login', 'feature:share-every-game', 'feature:leaderboard-v2', 'feature:block-inapp-browser', 'feature:sticker-album', 'feature:back-stack', 'feature:case-02', 'feature:flow-editor'] as const;
+export const FEATURE_ACTIONS = ['feature:groups', 'feature:github-link', 'feature:rules-admin', 'feature:settings-admin', 'feature:achievements-page', 'feature:settings-menu', 'feature:first-run-login', 'feature:share-every-game', 'feature:leaderboard-v2', 'feature:block-inapp-browser', 'feature:sticker-album', 'feature:back-stack', 'feature:case-02', 'feature:flow-editor', 'feature:profile-admin'] as const;
 
 /**
  * Global on/off flags stored in `god_meta` under the flag name. Unlike FEATURE_ACTIONS (per-role grants
@@ -71,6 +71,7 @@ export const POLICY_ACTIONS = [
   'rules:configure',
   'minigame:configure',
   'settings:configure',
+  'profile:configure',
   ...FEATURE_ACTIONS,
 ] as const;
 
@@ -86,7 +87,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
   { id: 'design', actions: ['gdp:read', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'gdp:write', 'release:run'] },
   { id: 'rewards', actions: ['achievements:read', 'achievements:write'] },
   { id: 'invites', actions: ['invites:read', 'invites:moderate', 'invites:manage'] },
-  { id: 'config', actions: ['rules:configure', 'minigame:configure', 'settings:configure'] },
+  { id: 'config', actions: ['rules:configure', 'minigame:configure', 'settings:configure', 'profile:configure'] },
   { id: 'system', actions: ['audit:read', 'accounts:manage', 'rbac:manage'] },
   ...(FEATURE_ACTIONS.length ? [{ id: 'features', actions: [...FEATURE_ACTIONS] as PolicyAction[] }] : []),
 ];
@@ -96,7 +97,7 @@ export const ACTION_GROUPS: { id: string; actions: PolicyAction[] }[] = [
  * `achievements:*` (gamification 1.2.0) are in no seed: only super_god and the password session have them until a policy grants them.
  */
 export const GOD_SEED_ACTIONS: PolicyAction[] = POLICY_ACTIONS.filter((a) =>
-  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', 'rules:configure', 'minigame:configure', 'settings:configure', ...FEATURE_ACTIONS].includes(a),
+  !['users:set_role', 'users:merge', 'audit:read', 'accounts:manage', 'wishes:read_accepted', 'wishes:set_progress', 'wishes:set_released', 'rbac:manage', 'gdp:read', 'gdp:write', 'gdp:comment', 'gdp:edit', 'gdp:status', 'gdp:moderate', 'gdp:secret_read', 'release:run', 'achievements:read', 'achievements:write', 'invites:read', 'invites:moderate', 'invites:manage', 'lab:view', 'rules:configure', 'minigame:configure', 'settings:configure', 'profile:configure', ...FEATURE_ACTIONS].includes(a),
 );
 
 /**

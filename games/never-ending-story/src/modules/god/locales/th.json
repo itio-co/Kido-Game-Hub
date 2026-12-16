@@ -757,6 +757,7 @@
   "god.player.viaLine": "เข้าสู่ระบบด้วย LINE",
   "god.player.viaChallenge": "ลิงก์แข่งขัน{who}",
   "god.player.viaInvite": "ชวนโดย {name} · รหัส {code}",
+  "god.nav.profiles": "โปรไฟล์การเล่น",
   "god.nav.settings": "ตั้งค่าเกม",
   "god.action.settings:configure": "แก้ค่าที่เกมเปิดให้ตั้งในหน้าตั้งค่าเกม",
   "god.action.feature:settings-admin": "Flag: หน้าตั้งค่าเกมแบบกลาง (settings)",
@@ -778,5 +779,7 @@
   "god.action.feature:sticker-album": "Flag: สมุดสะสมสติกเกอร์ (จัดกลุ่มตามชุด เลือกแบบตาราง/รายการ)",
   "god.action.feature:back-stack": "Flag: ปุ่ม Back และปุ่มย้อนกลับของเครื่องย้อนทีละหน้าตามหน้าต่างที่เปิดไว้",
   "god.action.feature:case-02": "Flag: คดี 02 «ลิ้นชักหมายเลข 7» เปิดจากหน้าเลือกอีเวนต์ (GOD ก่อน)",
-  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)"
+  "god.action.feature:flow-editor": "Flag: Flow Editor อ่านอย่างเดียว (คดีและคลังโลก) ที่ /never/editor (GOD เท่านั้น)",
+  "god.action.profile:configure": "แก้ เพิ่ม หรือคัดลอกโปรไฟล์การเล่นของเกม",
+  "god.action.feature:profile-admin": "Flag: หน้าโปรไฟล์การเล่น (profile)"
 }
