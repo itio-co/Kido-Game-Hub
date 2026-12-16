@@ -1,9 +1,9 @@
 /** Pure helpers for the God Events page (nes-god-event-detail).
  * The event list comes from the module registry (modules.json): every module of kind `event` is one event.
  * An event module names its event id by convention: `event-NN` is `case-NN` (event-01 → case-01), which is the
- * `eventId` the game syncs into D1 `player_events`. A manifest may override it with `"event": { "id": ... }`.
- * Status and feature flags come from the case design data the flow editor compiles (case.flag, case.visibility),
- * or from the manifest's optional `event` block. Nothing here reads D1. */
+ * `eventId` the game syncs into D1 `player_events`.
+ * Status and feature flags come from the event module's own manifest (`status`: public | god-only, `flags`: feature flags),
+ * carried by the registry. The case design data is used only to mark which events have flow editor data. Nothing here reads D1. */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Mod = Record<string, any>;
@@ -26,10 +26,9 @@ export interface EventStats { eventId: string; started: number; completed: numbe
 export interface EventRow extends EventStats { module: EventModuleInfo | null }
 
 /** Case design data known to the flow editor (from the compiled editor data, Worker-only). */
-export interface FlowCase { id: string; event?: string; flag?: string; visibility?: string }
+export interface FlowCase { id: string; event?: string }
 
 export function eventIdOfModule(m: Mod): string {
-  if (m.event && typeof m.event.id === 'string') return m.event.id;
   const hit = /^event-(\d+)$/.exec(String(m.id));
   return hit ? `case-${hit[1]}` : String(m.id);
 }
@@ -41,9 +40,8 @@ export function eventModules(registry: { modules?: Mod[] } | null | undefined, f
     .map((m): EventModuleInfo => {
       const eventId = eventIdOfModule(m);
       const fc = flowCases.find((c) => c.event === m.id || c.id === eventId);
-      const decl = m.event && typeof m.event === 'object' ? m.event : {};
-      const flags = Array.isArray(decl.flags) ? decl.flags.map(String) : fc?.flag ? [fc.flag] : [];
-      const status = typeof decl.status === 'string' ? decl.status : fc?.visibility ?? null;
+      const flags = Array.isArray(m.flags) ? m.flags.map(String) : [];
+      const status = typeof m.status === 'string' ? m.status : null;
       return {
         moduleId: String(m.id),
         eventId,

@@ -2,7 +2,7 @@
   "id": "event-01",
   "name": "Event 01 · Visit Grandma",
   "kind": "event",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "First story event (case-01): data in public/data/case-flow.json. 1.1.4: Case 02 rooms on the Case 01 house map (floor 2: Uncle Mek's room and the 2F deck open Case 02), shown only with feature:case-02 (spot flag/unlessFlag).",
   "entry": "src/modules/event-01/index.ts",
   "publicEntries": [
@@ -21,5 +21,7 @@
   "assets": [
     "public/data/case-flow.json#case-01"
   ],
+  "status": "public",
+  "flags": [],
   "gdd": "src/modules/event-01/GDD.md"
 }

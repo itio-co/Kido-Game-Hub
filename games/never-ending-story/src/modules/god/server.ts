@@ -381,7 +381,7 @@ async function readRegistry(req: Request, env: GodEnv): Promise<{ modules?: Reco
 function flowCases(): FlowCase[] {
   const c = (editorData as { caseDoc?: { case?: Record<string, unknown> } }).caseDoc?.case;
   if (!c || typeof c.id !== 'string') return [];
-  return [{ id: c.id, event: typeof c.event === 'string' ? c.event : undefined, flag: typeof c.flag === 'string' ? c.flag : undefined, visibility: typeof c.visibility === 'string' ? c.visibility : undefined }];
+  return [{ id: c.id, event: typeof c.event === 'string' ? c.event : undefined }];
 }
 
 // nes-god-event-detail: every event module is listed (Case 01 and Case 02), joined with the D1 play stats.
