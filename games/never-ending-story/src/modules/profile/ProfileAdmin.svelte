@@ -8,11 +8,11 @@
   import { t, getLocale } from '../../lib/i18n';
   import { textOf } from '../settings/schema.ts';
   import './discover.ts';
-  import { NAME_RE, PROFILE_LIMITS, WHEN_RE, type Problem, type ProfileField, type Values } from './schema.ts';
-  import { listProfileSchemas, listProfiles, ownerOf, setProfileOverrides, validateProfile, wireSchema, type Profile } from './registry.ts';
+  import { COND_KEY_RE, COND_VALUE_RE, NAME_RE, PROFILE_LIMITS, PROFILE_LIMITS_KEYS, type Condition, type Problem, type ProfileField, type Values } from './schema.ts';
+  import { conditionKey, conditionOverlaps, listProfileSchemas, listProfiles, ownerOf, setProfileOverrides, validateProfile, wireSchema, type Profile } from './registry.ts';
 
   type Request = <T = Record<string, unknown>>(path: string, init?: RequestInit) => Promise<T>;
-  type Audit = { at: number; actor: string; key: string; action: 'set' | 'reset' | 'remove' };
+  type Audit = { id?: string; at: number; actor: string; key: string; action: 'set' | 'reset' | 'remove' | 'hide' | 'restore' | 'revert'; before: unknown };
   let { request, canWrite = false, onFlash, errorCode, initialOwner = null }: {
     request: Request; canWrite?: boolean; onFlash: (msg: string) => void; errorCode: (e: unknown) => string | null; initialOwner?: string | null;
   } = $props();
@@ -27,7 +27,9 @@
   $effect(() => { owner = initialOwner ?? null; });
   let edit = $state<{ pid: string; isNew: boolean; copiedFrom?: string } | null>(null);
   let label = $state('');
-  let when = $state('');
+  /** Conditions being edited; each pair is kept as text until save. */
+  let conds = $state<{ key: string; value: string }[][]>([]);
+  let condHidden = $state(false);
   let newId = $state('');
   let draft = $state<Record<string, string | number | boolean>>({});
   let formErr = $state<string[]>([]);
@@ -43,6 +45,27 @@
   const fieldName = (f: ProfileField) => textOf(f.label, locale, f.id, tr);
   const msg = (e: unknown) => { const c = errorCode(e); return c === null ? '' : t(`prf.err.${c}`) === `prf.err.${c}` ? t('prf.err.generic', { code: c }) : t(`prf.err.${c}`); };
   const fmt = (ms: number) => new Date(ms).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
+  const overlaps = $derived.by(() => { void rev; return conditionOverlaps(profiles); });
+  const condText = (w: Condition) => Object.entries(w).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + '=' + String(v)).join(', ');
+  /** Overlaps that involve the conditions currently in the form of the profile being edited. */
+  const editOverlaps = $derived.by(() => {
+    if (!edit) return [];
+    const pid = (edit.isNew ? newId.trim() : edit.pid) || '?';
+    const mine = parsedConds().conds;
+    const others = profiles.filter((x) => x.id !== edit?.pid && !x.hidden);
+    const out: { condition: Condition; profiles: string[] }[] = [];
+    for (const w of mine) {
+      const k = conditionKey(w);
+      const ids = others.filter((x) => x.when.some((y) => conditionKey(y) === k)).map((x) => x.id);
+      const dupInForm = mine.filter((x) => conditionKey(x) === k).length > 1;
+      if (ids.length || dupInForm) {
+        const order = profiles.filter((x) => ids.includes(x.id)).map((x) => x.id);
+        const all = edit.isNew ? [...order, pid] : profiles.filter((x) => ids.includes(x.id) || x.id === edit?.pid).map((x) => x.id);
+        if (!out.some((o) => conditionKey(o.condition) === k)) out.push({ condition: w, profiles: all.length > 1 ? all : [pid, pid] });
+      }
+    }
+    return out;
+  });
   const ownAudit = $derived(def ? audit.filter((a) => a.key.startsWith(`${def.ns}:${def.id}:`)) : []);
 
   function shown(f: ProfileField, v: unknown): string {
@@ -64,7 +87,8 @@
 
   function fill(p: Profile | undefined, values?: Values) {
     label = p ? textOf(p.label, locale, '', tr) : '';
-    when = p ? p.when.join(', ') : '';
+    conds = p ? p.when.map((w) => Object.entries(w).map(([k, v]) => ({ key: k, value: String(v) }))) : [];
+    condHidden = !!p?.hidden;
     const v = values ?? p?.values ?? {};
     draft = Object.fromEntries((def?.fields ?? []).map((f) => [f.id, f.type === 'number' ? (v[f.id] as number) : f.type === 'boolean' ? v[f.id] === true : String(v[f.id] ?? '')]));
     formErr = [];
@@ -72,7 +96,7 @@
   function openEdit(p: Profile) { edit = { pid: p.id, isNew: false }; newId = p.id; fill(p); }
   function openCopy(p: Profile) {
     edit = { pid: '', isNew: true, copiedFrom: p.id }; newId = '';
-    fill(p, p.values); label = `${profileName(p)} (${t('prf.copySuffix')})`; when = '';
+    fill(p, p.values); label = `${profileName(p)} (${t('prf.copySuffix')})`; conds = [];
   }
   function openAdd() {
     const base = profiles[0];
@@ -81,7 +105,26 @@
   }
   function closeEdit() { edit = null; formErr = []; }
 
-  const parseWhen = () => when.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+  /** Conditions from the form: numbers stay numbers when the text is numeric, true/false become booleans. */
+  function parsedConds(): { conds: Condition[]; bad: boolean } {
+    const out: Condition[] = [];
+    let bad = conds.length > PROFILE_LIMITS.when;
+    for (const pairs of conds) {
+      const c: Condition = {};
+      if (!pairs.length || pairs.length > PROFILE_LIMITS_KEYS) bad = true;
+      for (const { key, value } of pairs) {
+        const k = key.trim(), v = value.trim();
+        if (!COND_KEY_RE.test(k) || !COND_VALUE_RE.test(v) || k in c) bad = true;
+        c[k] = v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+      }
+      out.push(c);
+    }
+    return { conds: out, bad };
+  }
+  const addCond = () => { conds = [...conds, [{ key: '', value: '' }]]; };
+  const addPair = (i: number) => { conds[i] = [...conds[i], { key: '', value: '' }]; };
+  const dropCond = (i: number) => { conds = conds.filter((_, j) => j !== i); };
+  const dropPair = (i: number, j: number) => { conds[i] = conds[i].filter((_, k) => k !== j); if (!conds[i].length) dropCond(i); };
   function valuesOf(): Values {
     return Object.fromEntries((def?.fields ?? []).map((f) => {
       const d = draft[f.id];
@@ -102,8 +145,9 @@
     const errs: string[] = [];
     if (!NAME_RE.test(pid)) errs.push(t('prf.err.id'));
     else if (edit.isNew && profiles.some((p) => p.id === pid)) errs.push(t('prf.err.idTaken'));
-    const w = parseWhen();
-    if (w.length > PROFILE_LIMITS.when || w.some((x) => !WHEN_RE.test(x))) errs.push(t('prf.err.when'));
+    const parsed = parsedConds();
+    const w = parsed.conds;
+    if (parsed.bad) errs.push(t('prf.err.when'));
     if (label.length > PROFILE_LIMITS.label) errs.push(t('prf.err.label'));
     const values = valuesOf();
     errs.push(...validateProfile(def, values).map(problemText));
@@ -129,6 +173,26 @@
     } catch (e) { formErr = [msg(e)]; } finally { busy = false; }
   }
 
+  async function toggleHidden(p: Profile) {
+    if (!def) return;
+    busy = true;
+    try {
+      await request("profiles/" + def.ns + "/" + def.id + "/" + p.id, { method: 'PUT', body: JSON.stringify({ schema: wireSchema(def), action: p.hidden ? 'restore' : 'hide' }) });
+      onFlash(t(p.hidden ? 'prf.restored' : 'prf.hiddenDone', { id: p.id }));
+      await load();
+    } catch (e) { loadErr = msg(e); } finally { busy = false; }
+  }
+
+  async function revert(a: Audit) {
+    if (!def || !a.id) return;
+    busy = true;
+    try {
+      await request('profiles/revert', { method: 'POST', body: JSON.stringify({ auditId: a.id, schema: wireSchema(def) }) });
+      onFlash(t('prf.reverted'));
+      await load();
+    } catch (e) { loadErr = msg(e); } finally { busy = false; }
+  }
+
   void load();
 </script>
 
@@ -144,7 +208,27 @@
         <label class="prf-row"><span>{t('prf.id')}</span><input type="text" bind:value={newId} maxlength="41" disabled={!canWrite} data-testid="prf-id" /></label>
       {/if}
       <label class="prf-row"><span>{t('prf.label')}</span><input type="text" bind:value={label} maxlength={PROFILE_LIMITS.label} disabled={!canWrite} data-testid="prf-label" /></label>
-      <label class="prf-row"><span>{t('prf.when')}</span><input type="text" bind:value={when} disabled={!canWrite} data-testid="prf-when" placeholder={t('prf.whenHint')} /></label>
+      <div class="prf-conds" data-testid="prf-conds">
+        <span class="prf-label">{t('prf.when')}</span>
+        <p class="prf-note">{t('prf.whenHint')}</p>
+        {#each conds as pairs, i (i)}
+          <div class="prf-cond" data-testid="prf-cond" data-index={i}>
+            {#each pairs as pair, j (j)}
+              <span class="prf-chip prf-chip-edit">
+                <input type="text" bind:value={pair.key} disabled={!canWrite} placeholder={t('prf.condKey')} aria-label={t('prf.condKey')} data-testid="prf-cond-key" />
+                <span>=</span>
+                <input type="text" bind:value={pair.value} disabled={!canWrite} placeholder={t('prf.condValue')} aria-label={t('prf.condValue')} data-testid="prf-cond-value" />
+                {#if canWrite}<button type="button" class="prf-x" aria-label={t('prf.condRemovePair')} data-testid="prf-cond-drop-pair" onclick={() => dropPair(i, j)}>×</button>{/if}
+              </span>
+            {/each}
+            {#if canWrite}<button type="button" class="prf-btn prf-small" data-testid="prf-cond-add-pair" onclick={() => addPair(i)}>{t('prf.condAddPair')}</button>{/if}
+          </div>
+        {/each}
+        {#if canWrite}<button type="button" class="prf-btn prf-small" data-testid="prf-cond-add" onclick={addCond}>{t('prf.condAdd')}</button>{/if}
+      </div>
+      {#if editOverlaps.length}
+        <ul class="prf-warn" role="status" data-testid="prf-overlap-edit">{#each editOverlaps as o, i (i)}<li>{t('prf.overlap', { cond: condText(o.condition), ids: o.profiles.join(', '), first: o.profiles[0] })}</li>{/each}</ul>
+      {/if}
       {#each def.fields as f (f.id)}
         <div class="prf-field" data-testid="prf-field" data-field={f.id} data-type={f.type}>
           {#if f.type === 'boolean'}
@@ -182,24 +266,32 @@
       </div>
       <p class="prf-note">{t('prf.schemaIntro')} <code>{def.ns}:{def.id}</code></p>
       {#if loadErr}<p class="prf-err" role="alert">{loadErr}</p>{/if}
+      {#if overlaps.length}
+        <ul class="prf-warn" role="status" data-testid="prf-overlap">{#each overlaps as o, i (i)}<li>{t('prf.overlap', { cond: condText(o.condition), ids: o.profiles.join(', '), first: o.profiles[0] })}</li>{/each}</ul>
+      {/if}
       {#each profiles as p (p.id)}
-        <div class="prf-card" data-testid="prf-profile" data-profile={p.id} data-source={p.source}>
+        <div class="prf-card" class:prf-hidden={p.hidden} data-testid="prf-profile" data-profile={p.id} data-source={p.source} data-hidden={p.hidden ? 'true' : 'false'}>
           <div class="prf-cardhead">
             <span class="prf-name">{profileName(p)} <code>{p.id}</code></span>
             {#if p.source !== 'default'}<span class="prf-tag" data-testid="prf-source">{t(`prf.source.${p.source}`)}</span>{/if}
+            {#if p.hidden}<span class="prf-tag prf-tag-hidden" data-testid="prf-hidden-tag">{t('prf.hidden')}</span>{/if}
           </div>
-          <p class="prf-note">{t('prf.when')}: {p.when.length ? p.when.join(', ') : '–'}</p>
+          <div class="prf-chips"><span class="prf-note">{t('prf.when')}:</span>
+            {#each p.when as w, i (i)}<span class="prf-chip" data-testid="prf-when-chip">{#each Object.entries(w).sort(([a], [b]) => a.localeCompare(b)) as [k, v], j (k)}{#if j}<span class="prf-plus">+</span>{/if}<span>{k}={String(v)}</span>{/each}</span>{:else}<span class="prf-note">–</span>{/each}
+          </div>
           <ul class="prf-values">{#each def.fields as f (f.id)}<li>{fieldName(f)}: {shown(f, p.values[f.id])}</li>{/each}</ul>
           <div class="prf-actions">
             <button type="button" class="prf-btn" data-testid="prf-edit-btn" onclick={() => openEdit(p)}>{canWrite ? t('prf.edit') : t('prf.view')}</button>
             {#if canWrite}<button type="button" class="prf-btn" data-testid="prf-copy-btn" onclick={() => openCopy(p)}>{t('prf.copy')}</button>{/if}
+            {#if canWrite && p.source !== 'added'}<button type="button" class="prf-btn" data-testid={p.hidden ? 'prf-restore-btn' : 'prf-hide-btn'} disabled={busy} onclick={() => toggleHidden(p)}>{p.hidden ? t('prf.restore') : t('prf.hide')}</button>{/if}
           </div>
         </div>
       {/each}
       {#if canWrite}<button type="button" class="prf-btn prf-primary" data-testid="prf-add-btn" onclick={openAdd}>{t('prf.add')}</button>{/if}
       {#if ownAudit.length}
         <h3>{t('prf.audit')}</h3>
-        <ul class="prf-values" data-testid="prf-audit">{#each ownAudit.slice(0, 10) as a, i (i)}<li>{fmt(a.at)} · {a.actor} · {t(`prf.action.${a.action}`)} <code>{a.key}</code></li>{/each}</ul>
+        <ul class="prf-values" data-testid="prf-audit">{#each ownAudit.slice(0, 10) as a, i (i)}<li>{fmt(a.at)} · {a.actor} · {t(`prf.action.${a.action}`)} <code>{a.key}</code>
+              {#if canWrite && a.id}<button type="button" class="prf-btn prf-small" data-testid="prf-revert-btn" data-audit={a.id} disabled={busy} onclick={() => revert(a)}>{t('prf.revert')}</button>{/if}</li>{/each}</ul>
       {/if}
     </section>
   {/if}
@@ -240,6 +332,20 @@
   .prf-btn { padding: 8px 14px; min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
   .prf-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); justify-self: start; }
   .prf-danger { color: var(--danger); }
+  .prf-hidden { opacity: 0.55; }
+  .prf-tag-hidden { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+  .prf-label { font-weight: 600; }
+  .prf-conds, .prf-cond { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+  .prf-conds { flex-direction: column; align-items: stretch; }
+  .prf-cond { padding: 6px; border: 1px dashed var(--border); border-radius: 12px; }
+  .prf-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .prf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-size: 0.85em; max-width: 100%; flex-wrap: wrap; }
+  .prf-chip-edit { padding: 2px 6px; border-radius: 10px; }
+  .prf-chip input { width: 84px; min-height: 32px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+  .prf-plus { color: var(--text-muted); }
+  .prf-x { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 1.1em; cursor: pointer; padding: 0 4px; }
+  .prf-small { padding: 4px 10px; min-height: 32px; font-size: 0.9em; }
+  .prf-warn { margin: 0; padding: 8px 10px 8px 26px; border-radius: 12px; border: 1px solid var(--warning, var(--accent)); color: var(--text); font-size: 0.9em; }
   .prf-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; align-items: center; font-weight: 600; }
   .prf-inline { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .prf-inline input { width: 22px; height: 22px; accent-color: var(--accent); }

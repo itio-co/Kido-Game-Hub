@@ -14,11 +14,15 @@ export type { Locale, Problem, Text, Values };
 export type ProfileField = NumberField | EnumField | BooleanField;
 export type ProfileWireField = Extract<WireField, { type: 'number' | 'enum' | 'boolean' }>;
 
+/** One condition: key/value pairs that must all equal the game's context (e.g. difficulty + level). */
+export type CondValue = string | number | boolean;
+export type Condition = Record<string, CondValue>;
+
 export type ProfileDef = {
   id: string;
   label?: Text;
-  /** Condition strings that pick this profile (e.g. a difficulty or level id). */
-  when?: readonly string[];
+  /** Conditions that pick this profile. Each is a set of key/value pairs, e.g. { difficulty: 'easy', level: 3 }. */
+  when?: readonly Condition[];
   values: Values;
 };
 
@@ -41,7 +45,18 @@ export type ProfileSchemaDef<V extends Values = Values> = {
 export type ProfileWireSchema = { fields: ProfileWireField[]; defaults: string[] };
 
 export const PROFILE_LIMITS = { profiles: 64, when: 16, label: 80 } as const;
-export const WHEN_RE = /^[A-Za-z0-9_.:-]{1,48}$/;
+export const COND_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+export const COND_VALUE_RE = /^[^\s,]{1,48}$/;
+export const PROFILE_LIMITS_KEYS = 8;
+const isCondValue = (v: unknown): v is CondValue => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && COND_VALUE_RE.test(v));
+/** A valid condition: a plain object with 1..8 keys (COND_KEY_RE) and string / finite number / boolean values. */
+export function isCondition(w: unknown): w is Condition {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return false;
+  const keys = Object.keys(w);
+  return keys.length >= 1 && keys.length <= PROFILE_LIMITS_KEYS && keys.every((k) => COND_KEY_RE.test(k) && isCondValue((w as Record<string, unknown>)[k]));
+}
+/** True when every key of `when` is in `ctx` with the same value (extra ctx keys are fine). */
+export const conditionMatches = (when: Condition, ctx: Condition): boolean => Object.keys(when).every((k) => Object.prototype.hasOwnProperty.call(ctx, k) && ctx[k] === when[k]);
 export const schemaKey = (ns: string, id: string): string => `${ns}:${id}`;
 export const profileKey = (ns: string, id: string, profileId: string): string => `${ns}:${id}:${profileId}`;
 
@@ -62,7 +77,8 @@ export function profileWireSchemaErrors(s: unknown): string[] {
 export function profileMetaErrors(p: Record<string, unknown>): Problem[] {
   const out: Problem[] = [];
   if (p.label !== undefined && p.label !== null && (typeof p.label !== 'string' || p.label.length > PROFILE_LIMITS.label)) out.push({ field: 'label', code: 'label' });
-  if (p.when !== undefined && (!Array.isArray(p.when) || p.when.length > PROFILE_LIMITS.when || p.when.some((w) => typeof w !== 'string' || !WHEN_RE.test(w)))) out.push({ field: 'when', code: 'when' });
+  if (p.when !== undefined && (!Array.isArray(p.when) || p.when.length > PROFILE_LIMITS.when || p.when.some((w) => !isCondition(w)))) out.push({ field: 'when', code: 'when' });
+  if (p.hidden !== undefined && typeof p.hidden !== 'boolean') out.push({ field: 'hidden', code: 'hidden' });
   return out;
 }
 
