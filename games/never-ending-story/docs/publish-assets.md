@@ -14,6 +14,13 @@ The repo is the only source of every picture. Nobody edits the bucket by hand.
 | file under `public/` with `published: false` (not released yet) | **private**: stripped from `dist`, uploaded to R2 |
 | file outside `public/` (`assets-src/` canonical references, generation inputs) | **private**: never in `dist`, uploaded to R2 |
 
+**Editor-only floor plans** (owner, 2026-12-16): the player map images (a house's `planImages`, today
+`public/img/house-map.jpg` and `house-map-2f.jpg`) stay public and unchanged. Any other floor-plan picture, such as a more
+detailed plan with camera positions that only the editor uses, is God-only: put it in the world library with
+`published: false` (a file outside `public/` is private anyway). The world validator rejects a floor-plan view
+(id ending in `/plan-...`) whose file is under `public/`, is not in `planImages`, and is not `published: false`.
+No editor-only floor-plan image exists yet; none was created.
+
 To release a picture: set `published: true` (or remove `published: false`) in its world YAML; the next build ships it.
 
 ## Every build
@@ -21,8 +28,9 @@ To release a picture: set `published: true` (or remove `published: false`) in it
 `vite build` runs `publishedAssetsPlugin` (`scripts/publishAssets.mjs`): it deletes private files that `public/` copied
 into `dist`, then **fails the build** when `dist` still holds a private picture by path, by identical bytes, or by name in a
 script / json / html file. The asset manifest in the player bundle skips private files too.
-Known public copies that the live game already uses (`showcase/clock-ref.png`, `showcase/nightstand-ref.png`) are allowed
-by name in `KNOWN_PUBLIC_COPIES`.
+The former public copies `showcase/clock-ref.png` and `showcase/nightstand-ref.png` were removed (owner, 2026-12-16): the
+reference crops live only as `assets-src/{clock,nightstand}/ref/*-ref.png`, which are private. Any byte copy of a private
+picture in dist fails the build.
 
 ```bash
 node scripts/publishAssets.mjs                    # dry run (default): public list + R2 list

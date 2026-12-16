@@ -5,6 +5,7 @@ import { requirePolicy, type GodEnv } from '../god/server';
 import data from '../../../worker/editor-data.generated.js';
 import { EDITOR_FLAG } from './gate.ts';
 import { PRIVATE_KEY } from '../world/publish.ts';
+import { PRIVATE_ALIASES } from '../world/aliases.ts';
 
 const reply = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
@@ -58,7 +59,8 @@ export async function flowEditorAssetApi(req: Request, env: EditorAssetEnv, rawF
   if (flagged instanceof Response) return flagged;
   let file = '';
   try { file = decodeURIComponent(rawFile); } catch { return deny({ ok: false, error: 'bad-path' }, 400); }
-  if (!PRIVATE_KEY.test(file)) return deny({ ok: false, error: 'bad-path' }, 400);
+  if (Object.hasOwn(PRIVATE_ALIASES, file)) file = PRIVATE_ALIASES[file];
+  else if (!PRIVATE_KEY.test(file)) return deny({ ok: false, error: 'bad-path' }, 400);
   if (!PRIVATE_FILES.has(file)) return deny({ ok: false, error: 'not-found' }, 404);
   const bucket = env.EDITOR_ASSETS;
   if (!bucket || typeof bucket.get !== 'function') return deny({ ok: false, error: 'assets-unavailable' }, 503);

@@ -1,10 +1,8 @@
 <script lang="ts">
   import type { NightstandEntity, PlayerRoom } from '../lib/types';
-  import CompareSlider from './CompareSlider.svelte';
   import NightstandView from './NightstandView.svelte';
   import type { NightstandVariant } from '../lib/nightstandStage';
   import { findAsset } from '../lib/showcaseAssets';
-  import { assetUrl } from '../lib/assetUrl.ts';
 
   let { room }: { room: PlayerRoom } = $props();
 
@@ -13,7 +11,6 @@
     return found && found.kind === 'nightstand' ? found : null;
   });
 
-  const mock = assetUrl('showcase/nightstand-ref.png');
 
   const initial: NightstandVariant = location.hash.includes('model=master') ? 'master' : 'lowpoly';
   let variant = $state<NightstandVariant>(initial);
@@ -54,9 +51,7 @@
       <h2>ตู้ข้างเตียง</h2>
       <div class="frame table-frame">
         {#key variant}
-          <CompareSlider src={mock}>
-            <NightstandView {variant} />
-          </CompareSlider>
+          <NightstandView {variant} />
         {/key}
       </div>
     </section>

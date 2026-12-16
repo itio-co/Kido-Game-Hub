@@ -65,9 +65,11 @@ const images: AssetRecord[] = Object.keys(import.meta.glob('/public/img/*.jpg'))
 const references: AssetRecord[] = models.flatMap(({ model, metadata }) => model?.ref ? [{
   key: `reference/${model.slug}`, title: `${model.title} · ภาพอ้างอิง`,
   titleEn: `${metadata?.titleEn ?? model.title} reference`, kind: 'reference' as const,
-  slug: model.slug, image: model.ref.src,
-  source: `public/showcase/${model.slug.split('/').pop()}-ref.png`,
-  description: `Original ${model.ref.width} × ${model.ref.height} px crop from the project artwork. Used for camera matching; not a render.`,
+  slug: model.slug, image: model.ref.src || model.ref.mockup?.src || '',
+  source: model.ref.privateFile ? 'God-only reference crop (private R2, GET /api/god/asset)' : `public/showcase/${model.slug.split('/').pop()}-ref.png`,
+  description: model.ref.privateFile
+    ? `The original ${model.ref.width} × ${model.ref.height} px reference crop is God-only; shown here is the artwork it was cut from. Used for camera matching.`
+    : `Original ${model.ref.width} × ${model.ref.height} px crop from the project artwork. Used for camera matching; not a render.`,
   model,
 }] : []);
 

@@ -1,4 +1,5 @@
 import { appStorage } from '../deployment';
+import { godBlobUrl } from '../godAsset.ts';
 import type { ShowcaseAsset } from '../showcaseAssets';
 import { FORMAT_MATCH, stableStringify } from './editorFilesCore.mjs';
 import {
@@ -312,13 +313,14 @@ export class MatchState {
 
   // ---------- image / view window ----------
   /** Displayed image rectangle in ref px. */
-  get imageRect(): { x: number; y: number; w: number; h: number; src: string } {
+  get imageRect(): { x: number; y: number; w: number; h: number; src: string; privateFile?: string } {
     const ref = this.asset.ref!;
     if (this.image === 'wide' && ref.mockup) {
       const t = this.crop;
       return { x: -t.x / t.s, y: -t.y / t.s, w: this.full.w / t.s, h: this.full.h / t.s, src: ref.mockup.src };
     }
-    return { x: 0, y: 0, w: ref.width, h: ref.height, src: ref.src };
+    // God-only crop (publish split): src stays '' and the editor loads privateFile through the God route.
+    return { x: 0, y: 0, w: ref.width, h: ref.height, src: ref.src, privateFile: ref.src ? undefined : ref.privateFile };
   }
   /** Default strip kept free under the image at fit, so the zoom buttons never cover it (phones). */
   static readonly PAD_BOTTOM = PAD_BOTTOM_DEFAULT;
@@ -839,14 +841,15 @@ export class MatchState {
   // ---------- guide line ↔ mock-up edges ----------
   /** Build (once per image, cached) the edge map of the current view image, in an idle callback. */
   async loadEdges(): Promise<void> {
-    const src = this.imageRect.src;
+    const src = this.imageRect.src || (this.imageRect.privateFile ? await godBlobUrl(this.imageRect.privateFile) : '') || '';
+    if (!src) { this.edgeMap = null; this.edgeUrl = null; return; }
     let job = MatchState.edgeCache.get(src);
     if (!job) {
       job = computeEdges(src);
       MatchState.edgeCache.set(src, job);
     }
     const r = await job;
-    if (this.imageRect.src !== src) return; // view switched meanwhile
+    if (this.imageRect.src && this.imageRect.src !== src) return; // view switched meanwhile
     this.edgeMap = r?.map ?? null;
     this.edgeUrl = r?.url ?? null;
     if (r) this.edgeNat = { w: r.w, h: r.h };

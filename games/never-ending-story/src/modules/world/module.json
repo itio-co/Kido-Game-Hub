@@ -7,7 +7,8 @@
   "entry": "src/modules/world/index.ts",
   "publicEntries": [
     "src/modules/world/index.ts",
-    "src/modules/world/publish.ts"
+    "src/modules/world/publish.ts",
+    "src/modules/world/aliases.ts"
   ],
   "dependsOn": {
     "core": ">=0.12.1"

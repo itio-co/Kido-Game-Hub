@@ -129,4 +129,15 @@ try {
   assert.deepEqual(gets, [], 'no R2 read without the flag');
   assert.equal((await get('super_god')).status, 200, 'super god is all-allow');
 } finally { Date.now = realNow; }
+// 7. aliases used by the player-bundle pages (3D model editor) resolve to the private file, behind the same gate
+{
+  const { PRIVATE_ALIASES } = await import('../src/modules/world/aliases.ts');
+  for (const [alias, file] of Object.entries(PRIVATE_ALIASES)) {
+    assert.ok(PRIVATE.includes(file), alias + ' maps to a private file');
+    assert.equal((await get(null, alias)).status, 401, 'alias without a session is 401');
+    assert.equal((await get('player', alias)).status, 403, 'alias for a player is 403');
+  }
+  const alias = Object.keys(PRIVATE_ALIASES).find((k) => PRIVATE_ALIASES[k] === KEY);
+  if (alias) { const r = await get('super_god', alias); assert.equal(r.status, 200, 'God gets the aliased picture'); assert.ok(isPng(r.buf)); }
+}
 console.log('editorAssetHttp: all checks passed (' + PRIVATE.length + ' private files listed)');

@@ -23,13 +23,6 @@ export const BUCKET = 'nes-editor-assets';
 export const BINDING = 'EDITOR_ASSETS';
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 export const contentTypeOf = (f) => TYPES[f.split('.').pop().toLowerCase()] ?? 'application/octet-stream';
-/**
- * Public copies of private pictures that the live game already ships and uses (src/lib/showcaseAssets.ts, the model
- * editor's camera match). Byte-identical to assets-src/{clock,nightstand}/ref/*.png. Kept public so players and the
- * live build stay unchanged; whether to move them behind the God route is an open question for the owner.
- * Any other byte copy of a private picture in dist fails the build.
- */
-export const KNOWN_PUBLIC_COPIES = new Set(['showcase/clock-ref.png', 'showcase/nightstand-ref.png']);
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 
 /** { public: [file], private: [{ file, key, bytes, sha256, contentType }], stripped: [dist-relative] } */
@@ -78,7 +71,7 @@ export function findPrivateInDist(distDir, plan = publishPlan()) {
     if (stripped.has(rel)) { leaks.push(rel + ': private file by path'); continue; }
     const buf = fs.readFileSync(abs);
     const same = byHash.get(sha256(buf));
-    if (same && !KNOWN_PUBLIC_COPIES.has(rel)) leaks.push(rel + ': same bytes as private ' + same);
+    if (same) leaks.push(rel + ': same bytes as private ' + same);
     if (/\.(js|mjs|json|html|css|txt|webmanifest|map)$/.test(rel)) {
       const text = buf.toString('utf8');
       for (const n of names) if (text.includes(n)) leaks.push(rel + ': names private ' + n);

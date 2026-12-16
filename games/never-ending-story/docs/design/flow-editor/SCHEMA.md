@@ -173,6 +173,7 @@ floorPlan: { floor: 2, x: 66, y: 60, facing: 90, source: "derived from plan + pi
 - `facing`: degrees clockwise from the top of the plan image: 0 = up, 90 = right, 180 = down, 270 = left.
 - `floor`: must equal the room's floor.
 - `source`: how the position was derived (and how sure it is).
+- **Publish (kido `nes-publish-asset-cdn`):** the player map images (`planImages`, `public/img/house-map*.jpg`) stay public. An editor-only floor-plan image (a more detailed plan with camera positions, used only by the editor) is God-only: mark its asset `published: false`, so the publish step keeps it out of `dist` and uploads it to the private R2 bucket. The validator enforces this for floor-plan views (`/plan-...`) whose file is under `public/` and not in `planImages`. None exists yet. See `docs/publish-assets.md`.
 
 Validator: missing `floorPlan` or `cameraId` on a room view is a **warning** for now; out-of-range x/y/facing, a floor mismatch, or a `cameraId` not declared in the room's `cameras` is an error.
 

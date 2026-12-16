@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { assetVisibility, splitAssets, strippedFromDist, PRIVATE_KEY } from '../src/modules/world/publish.ts';
 import { validateWorld } from '../src/modules/world/validate.ts';
-import { publishPlan, stripUnpublished, findPrivateInDist, KNOWN_PUBLIC_COPIES } from '../scripts/publishAssets.mjs';
+import { publishPlan, stripUnpublished, findPrivateInDist } from '../scripts/publishAssets.mjs';
 
 // 1. rule
 assert.equal(assetVisibility({ file: 'public/img/a.webp' }), 'public');
@@ -26,6 +26,16 @@ assert.deepEqual(strippedFromDist(split), ['img/new.webp']);
 const bad = validateWorld([doc([{ file: 'assets-src/t/ref.png', published: true }])]).filter((i) => i.level === 'error' && i.path.endsWith('.published'));
 assert.equal(bad.length, 1, 'published: true outside public/ is an error');
 assert.equal(validateWorld([doc([{ file: 'public/img/x.webp', published: 'yes' }])]).filter((i) => i.path.endsWith('.published')).length, 1, 'published must be boolean');
+
+// 2b. editor-only floor plans are God-only: a floor-plan view that is not a player map image (house planImages) needs published: false
+const house = (planAssets, editorPlan) => ({ path: 'places/h.yaml', doc: { '@context': '../context.yaml', schema: 'nes-world/0.1', id: 'place/h', kind: 'house', name: { th: 'บ' },
+  properties: { planImages: ['public/img/house-map.jpg'] },
+  views: [{ id: 'place/h/plan-1f', kind: 'view', camera: 'top-down', assets: planAssets }, ...(editorPlan ? [{ id: 'place/h/plan-1f-cameras', kind: 'view', camera: 'top-down', assets: editorPlan }] : [])] } });
+const planErrs = (files) => validateWorld(files).filter((i) => i.level === 'error' && i.path.endsWith('.published') && i.message.includes('editor-only floor plan'));
+assert.equal(planErrs([house([{ file: 'public/img/house-map.jpg' }])]).length, 0, 'the player map image stays public');
+assert.equal(planErrs([house([{ file: 'public/img/house-map.jpg' }], [{ file: 'public/img/plan-editor-1f.png' }])]).length, 1, 'an editor-only floor plan under public/ without published: false is an error');
+assert.equal(planErrs([house([{ file: 'public/img/house-map.jpg' }], [{ file: 'public/img/plan-editor-1f.png', published: false }])]).length, 0, 'published: false makes it God-only');
+assert.deepEqual(splitAssets([house([{ file: 'public/img/house-map.jpg' }], [{ file: 'public/img/plan-editor-1f.png', published: false }])]).private, ['public/img/plan-editor-1f.png'], 'the editor-only plan goes to R2');
 
 // 3. the real library: every picture the live game uses is public; private = editor-only files
 const plan = publishPlan();
@@ -57,7 +67,8 @@ try {
   fs.writeFileSync(path.join(tmp, 'assets/x.js'), 'const u="' + priv.file + '"');
   assert.ok(findPrivateInDist(tmp, plan).some((l) => l.includes('names private')), 'a name in a script is found');
   fs.rmSync(path.join(tmp, 'assets/x.js'));
-  for (const rel of KNOWN_PUBLIC_COPIES) assert.ok(fs.existsSync(path.join('public', rel)), 'known public copy exists: ' + rel);
+  // the former public showcase copies are gone: they are the private assets-src refs now
+  for (const rel of ['showcase/clock-ref.png', 'showcase/nightstand-ref.png']) assert.equal(fs.existsSync(path.join('public', rel)), false, 'public copy removed: ' + rel);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
 // 5. CLI: dry run is the default and lists both sets; --apply refuses without the release confirmation

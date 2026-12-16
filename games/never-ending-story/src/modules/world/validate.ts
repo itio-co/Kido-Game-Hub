@@ -206,6 +206,23 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
     }
   }
 
+
+  // ---- editor-only floor plans (publish split): the player map images are the house planImages; any other
+  // floor-plan picture (a view whose id ends in /plan-<floor>, e.g. a more detailed plan with cameras) is God-only.
+  const playerPlans = new Set<string>();
+  for (const f of files) {
+    const d = f.doc;
+    const props = isObj(d) && isObj(d.properties) ? d.properties : null;
+    if (props && Array.isArray(props.planImages)) for (const x of props.planImages) if (isStr(x)) playerPlans.add(x);
+  }
+  for (const a of w.assets) {
+    const file = a.asset.file;
+    if (!isStr(file) || isStr(a.asset.ref)) continue;
+    if (!/\/plan-[a-z0-9-]+$/.test(a.ownerId)) continue;
+    if (playerPlans.has(file) || !file.startsWith('public/')) continue;
+    if (a.asset.published !== false) err(a.path + '.published', 'editor-only floor plan ' + file + ' is not a player map image (house planImages); it must be published: false so it stays God-only');
+  }
+
   // entities that have pictures but no gen prompt
   const perOwner = new Map<string, { total: number; missing: number }>();
   for (const a of w.assets) {
