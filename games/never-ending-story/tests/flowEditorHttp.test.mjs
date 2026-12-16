@@ -1,4 +1,4 @@
-// GET /api/god/editor-data (flow-editor 0.1.1) through the real Worker over SQLite (node:sqlite standing in for D1).
+// GET /api/god/editor-data (flow-editor 0.1.0) through the real Worker over SQLite (node:sqlite standing in for D1).
 // No session 401; a player 403; a God whose feature:flow-editor is denied 403; a God with the flag and the password
 // session 200 with the compiled case + world data, no-store. Also: the generated Worker data is fresh, and the
 // built client (dist/, when present) contains no editor data. Test-only password and tokens; never a real secret.

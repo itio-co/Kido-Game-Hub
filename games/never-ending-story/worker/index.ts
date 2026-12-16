@@ -431,7 +431,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
-  // Flow editor data (flow-editor 0.1.1): God-only, admin:access + feature:flow-editor, bundled in the Worker.
+  // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
