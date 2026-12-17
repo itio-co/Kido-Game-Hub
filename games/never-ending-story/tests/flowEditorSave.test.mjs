@@ -59,7 +59,9 @@ assert.notEqual(WEDITED, WSRC); assert.notEqual(WBAD, WSRC);
 const USER_TOKEN = 'test-only-user-token';
 const UP = 'itio-co/Kido-Game-Hub';
 const calls = [];
-const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], prs: {}, nextPr: 501, push: true, forkReady: true, mainSha: {}, history: [], refStatus: 201, raw: 'raw-from-branch', gen: null, rawByPath: {} };
+const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], prs: {}, nextPr: 501, push: true, forkReady: true, mainSha: {}, history: [], refStatus: 201, raw: 'raw-from-branch', gen: null, rawByPath: {},
+  // round 5 git model (off by default): real branch heads, commits with parents, non-fast-forward refused, generated data per commit
+  model: false, heads: {}, commits: {}, trees: {}, n: 0, raceOnce: false, delayMs: 0 };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -92,25 +94,49 @@ globalThis.fetch = async (input, init = {}) => {
   if (rest === '/merge-upstream' && method === 'POST') return json(200, {});
   if (rest === '/pulls' && method === 'GET') return json(200, gh.pulls);
   if (rest === '/git/ref/heads/main') return json(200, { object: { sha: 'mainsha' } });
-  if (rest.startsWith('/git/ref/heads/')) return json(200, { object: { sha: 'branchhead' } });
+  if (rest.startsWith('/git/ref/heads/')) { const br = rest.slice('/git/ref/heads/'.length); return json(200, { object: { sha: gh.model ? (gh.heads[repo + '#' + br] ?? 'c0') : 'branchhead' } }); }
   if (rest.startsWith('/contents/')) {
     const file = rest.slice('/contents/'.length);
-    if (file === GENFILE) return gh.gen ? json(200, { content: Buffer.from(gh.gen, 'utf8').toString('base64') }) : json(404, {});
+    if (file === GENFILE) {
+      if (gh.model) { const t = gh.commits[u.searchParams.get('ref')]; const g = t && gh.trees[t.tree]?.[GENFILE]; return g ? json(200, { content: Buffer.from(g, 'utf8').toString('base64') }) : json(404, {}); }
+      return gh.gen ? json(200, { content: Buffer.from(gh.gen, 'utf8').toString('base64') }) : json(404, {});
+    }
     const ref = u.searchParams.get('ref');
     if (ref === 'main') return json(200, { sha: gh.mainSha[file] ?? gitBlobSha(fs.readFileSync(file.slice(GAME.length), 'utf8')) });
     const h = gh.history.find((x) => x.sha === ref);
     return h ? json(200, { sha: h.fileSha }) : json(404, {});
   }
   if (rest === '/commits') return json(200, gh.history.map((x) => ({ sha: x.sha })));
+  if (rest === '/git/refs' && method === 'POST' && gh.model) { gh.heads[repo + '#' + body.ref.replace('refs/heads/', '')] = body.sha; return json(201, {}); }
   if (rest === '/git/refs' && method === 'POST') return json(gh.refStatus, gh.refStatus < 300 ? {} : { message: 'Resource not accessible' });
-  if (rest.startsWith('/git/commits/') && method === 'GET') return json(200, { sha: rest.split('/').pop(), tree: { sha: 'basetree' } });
-  if (rest === '/git/trees' && method === 'POST') return json(201, { sha: 'newtree' });
-  if (rest === '/git/commits' && method === 'POST') return json(201, { sha: 'newcommit' });
-  if (rest.startsWith('/git/refs/heads/') && method === 'PATCH') return json(200, {});
+  if (rest.startsWith('/git/commits/') && method === 'GET') { const c = rest.split('/').pop(); return json(200, { sha: c, tree: { sha: gh.model ? (gh.commits[c]?.tree ?? 'basetree') : 'basetree' } }); }
+  if (rest === '/git/trees' && method === 'POST') {
+    if (!gh.model) return json(201, { sha: 'newtree' });
+    if (gh.delayMs) await new Promise((r) => setTimeout(r, gh.delayMs));
+    const id = '7ee' + (++gh.n).toString(16).padStart(5, '0'); const files = { ...(gh.trees[body.base_tree] ?? {}) };
+    for (const e of body.tree) files[e.path] = e.content;
+    gh.trees[id] = files; return json(201, { sha: id });
+  }
+  if (rest === '/git/commits' && method === 'POST') {
+    if (!gh.model) return json(201, { sha: 'newcommit' });
+    const id = 'c0ffee' + (++gh.n).toString(16).padStart(4, '0'); gh.commits[id] = { tree: body.tree, parents: body.parents }; return json(201, { sha: id });
+  }
+  if (rest.startsWith('/git/refs/heads/') && method === 'PATCH') {
+    if (!gh.model) return json(200, {});
+    const key = repo + '#' + rest.slice('/git/refs/heads/'.length);
+    if (gh.raceOnce) { // someone else moved the branch between our read and our update
+      gh.raceOnce = false; const ext = 'e87' + (++gh.n).toString(16).padStart(4, '0'); const cur = gh.heads[key] ?? 'c0';
+      gh.commits[ext] = { tree: gh.commits[cur]?.tree ?? 'basetree', parents: [cur] }; gh.heads[key] = ext;
+    }
+    const cur = gh.heads[key] ?? 'c0';
+    if (!(gh.commits[body.sha]?.parents ?? []).includes(cur)) return json(422, { message: 'Update is not a fast forward' });
+    gh.heads[key] = body.sha; return json(200, {});
+  }
   if (repo === UP && rest === '/pulls' && method === 'POST') {
     const n = gh.nextPr++;
     const [owner, ref] = body.head.includes(':') ? body.head.split(':') : ['itio-co', body.head];
-    gh.prs[n] = { number: n, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/' + n, node_id: 'PR_' + n, state: 'open', merged: false, draft: !!body.draft, user: { login: gh.user.login }, head: { ref, sha: 'head' + n, repo: { full_name: owner === 'itio-co' ? UP : owner + '/Kido-Game-Hub' } } };
+    const hr = owner === 'itio-co' ? UP : owner + '/Kido-Game-Hub';
+    gh.prs[n] = { number: n, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/' + n, node_id: 'PR_' + n, state: 'open', merged: false, draft: !!body.draft, user: { login: gh.user.login }, head: { ref, sha: gh.model ? (gh.heads[hr + '#' + ref] ?? 'c0') : 'head' + n, repo: { full_name: hr } } };
     return json(201, gh.prs[n]);
   }
   return json(404, { message: 'mock: no route ' + method + ' ' + p });
@@ -306,6 +332,66 @@ try {
   wexp.world = wexp.world.map((w) => (w.path === 'shots/case-01.yaml' ? { path: w.path, yaml: WEDITED, sha: gitBlobSha(WEDITED) } : w));
   assert.equal(wt.body.tree[1].content, renderEvents(wexp), 'world edit: same .ts as the build script');
 
+  // ---- round 5: two near-simultaneous saves by the same God (two tabs) into the same PR
+  {
+    gh.model = true; gh.delayMs = 40; gh.heads = {}; gh.commits = { c0: { tree: 'basetree', parents: [] } }; gh.trees = { basetree: {} }; gh.n = 0;
+    sqlite.prepare('DELETE FROM flow_editor_prs').run(); sqlite.prepare('DELETE FROM flow_editor_pr_files').run();
+    const startState = async (payload) => { const st = await call('god', '/start', payload); assert.equal(st.status, 200, JSON.stringify(st.body)); return new URL(st.body.url).searchParams.get('state'); };
+    const A = { key: KEY, yaml: EDITED.replace('แก้ไขจาก editor', 'แท็บ A'), prDraft: true };
+    const Bw = { key: WKEY, yaml: WEDITED, prDraft: true };
+    // both tabs start (two pending states survive), then both come back from GitHub at the same time: no PR yet
+    const sA = await startState(A); const sB = await startState(Bw);
+    calls.length = 0;
+    const [ra, rb] = await Promise.all([
+      call('god', '/finish', { ...A, code: 'test-only-code-123', state: sA }),
+      call('god', '/finish', { ...Bw, code: 'test-only-code-123', state: sB }),
+    ]);
+    assert.equal(ra.status, 200, JSON.stringify(ra.body)); assert.equal(rb.status, 200, JSON.stringify(rb.body));
+    assert.equal(posts('/pulls').length, 1, 'two simultaneous first saves open ONE PR');
+    assert.equal([ra.body.added, rb.body.added].filter(Boolean).length, 1, 'one save opened the PR, the other added a commit');
+    assert.equal(ra.body.pr.number, rb.body.pr.number);
+    const rec = sqlite.prepare('SELECT number, branch FROM flow_editor_prs').all();
+    assert.equal(rec.length, 1);
+    const key = UP + '#' + rec[0].branch;
+    const head = gh.heads[key];
+    const files = gh.trees[gh.commits[head].tree];
+    assert.equal(files[FILE], A.yaml, 'tab A edit is in the PR head');
+    assert.equal(files[GAME + WKEY], Bw.yaml, 'tab B edit is in the PR head');
+    const gen = JSON.parse(files[GENFILE].slice(files[GENFILE].indexOf('const data: EditorData = ') + 25, files[GENFILE].lastIndexOf(';\nexport default data;')));
+    assert.equal(gen.events['case-01'].caseYaml, A.yaml, 'regenerated data keeps tab A');
+    assert.equal(gen.world.find((w) => w.path === 'shots/case-01.yaml').yaml, Bw.yaml, 'regenerated data keeps tab B');
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM flow_editor_pr_files').get().n, 2, 'both files recorded for the PR');
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM flow_editor_locks').get().n, 0, 'the save lease is released');
+
+    // the branch moved outside the editor between read and update: refused (not forced), rebuilt on the new head, both kept
+    const C = { key: KEY2, yaml: EDITED2, prDraft: true };
+    gh.raceOnce = true;
+    calls.length = 0;
+    const rc = await roundTrip('god', C);
+    assert.equal(rc.status, 200, JSON.stringify(rc.body)); assert.equal(rc.body.added, true);
+    const moves = calls.filter((c) => c.method === 'PATCH' && c.path.includes('/git/refs/heads/'));
+    assert.equal(moves.length, 2, 'first ref update refused, second after rebuilding');
+    assert.ok(moves.every((c) => c.body.force === false), 'never forced');
+    const head2 = gh.heads[key];
+    assert.ok(gh.commits[head2].parents[0].startsWith('e87'), 'the rebuilt commit sits on the commit made outside the editor');
+    const f2 = gh.trees[gh.commits[head2].tree];
+    assert.equal(f2[GAME + KEY2], EDITED2); assert.equal(f2[FILE], A.yaml); assert.equal(f2[GAME + WKEY], Bw.yaml);
+
+    // ---- round 5: stale draft. A draft that started from the PR head; then the PR gets a newer commit.
+    const headNow = gh.heads[key]; gh.prs[rec[0].number].head.sha = headNow; // GitHub: the PR head follows its branch
+    assert.equal((await call('god', '/draft', { key: KEY, yaml: EDITED.replace('แก้ไขจาก editor', 'ร่างเก่า'), base: 'pr', baseSha: headNow })).status, 200);
+    let fi2 = await call('god', '/file?key=' + encodeURIComponent(KEY));
+    assert.equal(fi2.body.draft.baseSha, headNow); assert.equal(fi2.body.pr.headSha, headNow); assert.equal(fi2.body.draftStale, false, 'same head: not stale');
+    const nx = '1a7e' + (++gh.n).toString(16).padStart(4, '0'); gh.commits[nx] = { tree: gh.commits[head2].tree, parents: [head2] }; gh.heads[key] = nx; gh.prs[rec[0].number].head.sha = nx;
+    fi2 = await call('god', '/file?key=' + encodeURIComponent(KEY));
+    assert.equal(fi2.body.pr.headSha, nx); assert.equal(fi2.body.draftStale, true, 'PR head moved on: the draft is stale');
+    // a draft started from main has no base sha: never reported stale
+    await call('god', '/draft', { key: KEY, yaml: EDITED.replace('แก้ไขจาก editor', 'ร่างจาก main'), base: 'main' });
+    assert.equal((await call('god', '/file?key=' + encodeURIComponent(KEY))).body.draftStale, false);
+    assert.equal((await call('god', '/draft', { key: KEY, yaml: EDITED, base: 'pr', baseSha: 'not a sha!' })).status, 200);
+    assert.equal((await call('god', '/file?key=' + encodeURIComponent(KEY))).body.draft.baseSha, null, 'a malformed base sha is dropped');
+    gh.model = false; gh.delayMs = 0;
+  }
   // errors
   gh.user = { id: 9999, login: 'someone-else' };
   const mm = await roundTrip('god', save);
@@ -348,5 +434,6 @@ try {
     assert.equal((await call('god', '/draft', { key: KEY, yaml: EDITED })).status, 403);
     assert.equal(calls.length, 0);
   } finally { Date.now = realNow; }
+
   console.log('flowEditorSave: all checks passed');
 } finally { globalThis.fetch = realFetch; }

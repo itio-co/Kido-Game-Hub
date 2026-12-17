@@ -7,9 +7,10 @@
 import type { GroupDb } from '../../lib/groupStore';
 
 export const FLOW_EDITOR_TABLES_SQL = [
-  'CREATE TABLE IF NOT EXISTS flow_editor_drafts (player_id TEXT NOT NULL, file TEXT NOT NULL, event_id TEXT, yaml TEXT NOT NULL, base TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (player_id, file))',
+  'CREATE TABLE IF NOT EXISTS flow_editor_drafts (player_id TEXT NOT NULL, file TEXT NOT NULL, event_id TEXT, yaml TEXT NOT NULL, base TEXT NOT NULL, base_sha TEXT, updated_at INTEGER NOT NULL, PRIMARY KEY (player_id, file))',
   'CREATE TABLE IF NOT EXISTS flow_editor_prs (player_id TEXT NOT NULL PRIMARY KEY, login TEXT NOT NULL, number INTEGER NOT NULL, url TEXT NOT NULL, head_repo TEXT NOT NULL, branch TEXT NOT NULL, state TEXT NOT NULL, draft INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS flow_editor_pr_files (player_id TEXT NOT NULL, file TEXT NOT NULL, yaml TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (player_id, file))',
+  'CREATE TABLE IF NOT EXISTS flow_editor_locks (player_id TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL, until INTEGER NOT NULL)',
 ];
 
 const ensured = new WeakSet<object>();
@@ -21,18 +22,19 @@ export async function ensureFlowEditorTables(db: GroupDb): Promise<void> {
 
 /** Where a draft started: main (prod), the God's PR branch, or an older draft. */
 export type DraftBase = 'main' | 'pr' | 'draft';
-export type Draft = { yaml: string; base: DraftBase; updatedAt: number };
+/** baseSha: the head commit of the God's PR when a draft started from that PR (round 5: tells a stale draft). */
+export type Draft = { yaml: string; base: DraftBase; baseSha: string | null; updatedAt: number };
 
 export async function getDraft(db: GroupDb, playerId: string, file: string): Promise<Draft | null> {
   await ensureFlowEditorTables(db);
-  const r = await db.prepare('SELECT yaml, base, updated_at FROM flow_editor_drafts WHERE player_id = ? AND file = ?').bind(playerId, file).first<{ yaml: string; base: string; updated_at: number }>();
-  return r ? { yaml: r.yaml, base: (['main', 'pr', 'draft'].includes(r.base) ? r.base : 'main') as DraftBase, updatedAt: Number(r.updated_at) } : null;
+  const r = await db.prepare('SELECT yaml, base, base_sha, updated_at FROM flow_editor_drafts WHERE player_id = ? AND file = ?').bind(playerId, file).first<{ yaml: string; base: string; base_sha: string | null; updated_at: number }>();
+  return r ? { yaml: r.yaml, base: (['main', 'pr', 'draft'].includes(r.base) ? r.base : 'main') as DraftBase, baseSha: r.base_sha ?? null, updatedAt: Number(r.updated_at) } : null;
 }
 
-export async function putDraft(db: GroupDb, playerId: string, file: string, eventId: string | null, yaml: string, base: DraftBase, nowMs: number = Date.now()): Promise<void> {
+export async function putDraft(db: GroupDb, playerId: string, file: string, eventId: string | null, yaml: string, base: DraftBase, nowMs: number = Date.now(), baseSha: string | null = null): Promise<void> {
   await ensureFlowEditorTables(db);
-  await db.prepare('INSERT INTO flow_editor_drafts (player_id, file, event_id, yaml, base, updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT (player_id, file) DO UPDATE SET event_id = excluded.event_id, yaml = excluded.yaml, base = excluded.base, updated_at = excluded.updated_at')
-    .bind(playerId, file, eventId, yaml, base, nowMs).run();
+  await db.prepare('INSERT INTO flow_editor_drafts (player_id, file, event_id, yaml, base, base_sha, updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (player_id, file) DO UPDATE SET event_id = excluded.event_id, yaml = excluded.yaml, base = excluded.base, base_sha = excluded.base_sha, updated_at = excluded.updated_at')
+    .bind(playerId, file, eventId, yaml, base, baseSha, nowMs).run();
 }
 
 export async function deleteDraft(db: GroupDb, playerId: string, file: string): Promise<void> {
@@ -80,4 +82,23 @@ export async function putPrFile(db: GroupDb, playerId: string, file: string, yam
   await ensureFlowEditorTables(db);
   await db.prepare('INSERT INTO flow_editor_pr_files (player_id, file, yaml, updated_at) VALUES (?,?,?,?) ON CONFLICT (player_id, file) DO UPDATE SET yaml = excluded.yaml, updated_at = excluded.updated_at')
     .bind(playerId, file, yaml, nowMs).run();
+}
+
+// ---- one save at a time per God (round 5): a lease row in D1, so two tabs / devices saving together never race
+const LOCK_MS = 90_000;
+export async function acquireSaveLock(db: GroupDb, playerId: string, waitMs = 45_000, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<string | null> {
+  await ensureFlowEditorTables(db);
+  const token = crypto.randomUUID();
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const nowMs = Date.now();
+    const r = await db.prepare('INSERT INTO flow_editor_locks (player_id, token, until) VALUES (?,?,?) ON CONFLICT (player_id) DO UPDATE SET token = excluded.token, until = excluded.until WHERE flow_editor_locks.until < ?')
+      .bind(playerId, token, nowMs + LOCK_MS, nowMs).run();
+    if (Number(r.meta?.changes ?? 0) > 0) return token;
+    if (Date.now() >= end) return null;
+    await sleep(250);
+  }
+}
+export async function releaseSaveLock(db: GroupDb, playerId: string, token: string): Promise<void> {
+  await db.prepare('DELETE FROM flow_editor_locks WHERE player_id = ? AND token = ?').bind(playerId, token).run();
 }

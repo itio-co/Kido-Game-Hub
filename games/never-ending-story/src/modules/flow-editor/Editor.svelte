@@ -38,11 +38,11 @@
   type GhStatus = { configured: boolean; linked: boolean; login: string | null; canLink: boolean; canEdit?: boolean };
   type WorldText = { path: string; yaml: string; sha: string };
   type AllData = EditorEvents<EditorData> & { world?: WorldText[] };
-  type PrInfo = { number: number; url: string; state: 'open' | 'closed' | 'merged'; draft: boolean; headRepo: string; branch: string };
+  type PrInfo = { number: number; url: string; state: 'open' | 'closed' | 'merged'; draft: boolean; headRepo: string; branch: string; headSha?: string | null };
   type StartFrom = 'main' | 'pr' | 'draft';
-  type FileInfo = { draft: { yaml: string; base: StartFrom; updatedAt: number } | null; pr: PrInfo | null; prYaml: string | null; noPlayer?: boolean };
+  type FileInfo = { draft: { yaml: string; base: StartFrom; baseSha?: string | null; updatedAt: number } | null; draftStale?: boolean; pr: PrInfo | null; prYaml: string | null; noPlayer?: boolean };
   type Pending = { key: string; eventId: string; yaml?: string; note?: string; prDraft?: boolean; closedPr?: 'reopen' | 'new'; from?: StartFrom };
-  type SaveRes = { login?: string; linked?: boolean; added?: boolean; reopened?: boolean; forked?: boolean; headRepo?: string; draft?: boolean; draftChanged?: boolean; pr?: { number: number; url: string }; branch?: string; mainChanged?: boolean };
+  type SaveRes = { headSha?: string; login?: string; linked?: boolean; added?: boolean; reopened?: boolean; forked?: boolean; headRepo?: string; draft?: boolean; draftChanged?: boolean; pr?: { number: number; url: string }; branch?: string; mainChanged?: boolean };
   const PENDING_KEY = 'fe-pending-save';
   const WORLD_DIR = 'src/modules/world/';
   let allData = $state.raw<AllData | null>(null);
@@ -54,7 +54,9 @@
   let fileInfo = $state.raw<FileInfo | null>(null);
   let chooser = $state.raw<{ key: string; info: FileInfo } | null>(null);
   // round 4: main / own PR chosen while a server draft exists -> warn before replacing the draft
-  let draftWarn = $state.raw<{ key: string; info: FileInfo; kind: 'main' | 'pr' } | null>(null);
+  let draftWarn = $state.raw<{ key: string; info: FileInfo; kind: 'main' | 'pr'; stale?: boolean } | null>(null);
+  // round 5: the PR head commit this editing session is based on (sent with the draft, so a later PR commit marks it stale)
+  let baseSha = $state<string | null>(null);
   let savePanel = $state(false);
   let prDraftChoice = $state<boolean | null>(null);
   let closedChoice = $state<'reopen' | 'new' | null>(null);
@@ -120,6 +122,7 @@
     if (code === 'reopen-failed') return 'เปิด PR #' + String(prn ?? '') + ' กลับมาไม่ได้ (branch อาจถูกลบแล้ว) เลือก «เปิด PR ใหม่» แทน';
     if (code === 'unsupported-file') return 'ไฟล์นี้แก้ผ่าน editor ไม่ได้';
     if (code === 'not-case-editor') return 'บัญชีนี้ไม่มีสิทธิ์แก้คดี';
+    if (code === 'save-busy' || code === 'github-busy') return 'มีการบันทึกอื่นของบัญชีนี้กำลังทำอยู่ ลองบันทึกอีกครั้ง';
     if (code === 'bad-state') return 'การยืนยันกับ GitHub หมดอายุ ลองบันทึกใหม่';
     if (st === 401 || st === 403) return 'ไม่มีสิทธิ์บันทึก (ต้องเป็น God และเปิด feature:flow-editor)';
     return 'บันทึกไม่สำเร็จ (' + (code || st) + ')';
@@ -142,6 +145,8 @@
     fileInfo = info;
     const prUsable = !!info?.pr && info.pr.state !== 'merged' && info.prYaml != null && info.prYaml !== mainText;
     const draftUsable = !!info?.draft && info.draft.yaml !== mainText && info.draft.yaml !== info.prYaml;
+    // round 5: the draft started from the PR, and the PR got newer commits since (e.g. saved from another device)
+    if (info?.draftStale && info.draft && info.pr && info.pr.state !== 'merged' && info.prYaml != null) { draftWarn = { key, info, kind: 'pr', stale: true }; return; }
     if (info && (prUsable || draftUsable)) chooser = { key, info };
   }
   const draftPending = (info: FileInfo | null) => !!info?.draft && info.draft.yaml !== mainText && info.draft.yaml !== info.prYaml;
@@ -162,6 +167,8 @@
   }
   function startFrom(kind: StartFrom, info: FileInfo | null) {
     const text = kind === 'pr' ? info?.prYaml : kind === 'draft' ? info?.draft?.yaml : mainText;
+    const prHead = info?.pr && info.pr.state !== 'merged' ? info.pr.headSha ?? null : null;
+    baseSha = kind === 'pr' ? prHead : kind === 'draft' ? info?.draft?.baseSha ?? null : null;
     fromKind = kind; fromText = text ?? mainText ?? ''; draft = fromText; ydocSrc = null;
     draftSavedAt = kind === 'draft' ? info?.draft?.updatedAt ?? null : null; draftSaveErr = false;
     chooser = null;
@@ -182,9 +189,9 @@
   async function saveDraftNow() {
     clearTimeout(draftTimer);
     if (!editKey || !dirty || !gh?.canLink) return;
-    const key = editKey, yaml = draft, base = fromKind;
+    const key = editKey, yaml = draft, base = fromKind, sha = baseSha;
     try {
-      const r = await god<{ updatedAt?: number }>('editor-pr/draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, yaml, base }) });
+      const r = await god<{ updatedAt?: number }>('editor-pr/draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, yaml, base, baseSha: sha }) });
       draftSavedAt = r.updatedAt ?? Date.now(); draftSaveErr = false;
     } catch { draftSaveErr = true; }
   }
@@ -241,8 +248,8 @@
       if (!p.yaml) { saveMsg = { kind: 'ok', text: 'เชื่อมบัญชี GitHub @' + (res.login ?? '') + ' แล้ว' }; }
       else {
         const pr = res.pr!;
-        fromText = p.yaml; fromKind = 'pr'; draftSavedAt = null;
-        fileInfo = { draft: null, pr: { number: pr.number, url: pr.url, state: 'open', draft: !!res.draft, headRepo: res.headRepo ?? '', branch: res.branch ?? '' }, prYaml: p.yaml };
+        fromText = p.yaml; fromKind = 'pr'; draftSavedAt = null; baseSha = res.headSha ?? null;
+        fileInfo = { draft: null, pr: { number: pr.number, url: pr.url, state: 'open', draft: !!res.draft, headRepo: res.headRepo ?? '', branch: res.branch ?? '', headSha: res.headSha ?? null }, prYaml: p.yaml };
         saveMsg = { kind: 'ok', url: pr.url, text: (res.reopened ? 'เปิด PR #' + pr.number + ' กลับมาและเพิ่ม commit แล้ว' : res.added ? 'เพิ่ม commit เข้า PR #' + pr.number + ' ของคุณแล้ว' : 'เปิด PR #' + pr.number + ' แล้ว')
           + ' ในชื่อ @' + (res.login ?? '') + (res.forked ? ' (จาก fork ' + (res.headRepo ?? '') + ')' : '') + ' · ' + (res.draft ? 'draft' : 'พร้อมให้รีวิว')
           + (res.mainChanged ? ' · main แก้ไฟล์นี้หลังเวอร์ชันใน editor ไปแก้ conflict ใน PR' : '') };
@@ -445,10 +452,11 @@
       <div class="fe-modal" role="dialog" aria-modal="true" data-testid="fe-draft-warn">
         <div class="fe-mbox">
           <h3>มีร่างของ {label(draftWarn.key)} ที่ยังไม่บันทึก</h3>
+          {#if draftWarn.stale}<p class="fe-err" data-testid="fe-draft-stale">PR #{draftWarn.info.pr?.number} ของคุณมี commit ใหม่กว่า หลังจากร่างนี้เริ่มจาก PR (เช่น บันทึกจากอีกเครื่อง)</p>{/if}
           <p>ร่างนี้แก้ล่าสุด {hhmm(draftWarn.info.draft!.updatedAt)} (เก็บบนเซิร์ฟเวอร์) ถ้าเริ่มจาก {draftWarn.kind === 'pr' ? 'PR #' + (draftWarn.info.pr?.number ?? '') + ' ของคุณ' : 'main'} ร่างนี้จะถูกเขียนทับเมื่อเริ่มแก้</p>
           <button data-testid="fe-draft-continue" onclick={() => { startFrom('draft', draftWarn!.info); draftWarn = null; }}><b>ทำต่อจากร่าง</b><small>เปิดร่างที่ค้างไว้</small></button>
           <button data-testid="fe-draft-discard" onclick={() => void discardDraftAndStart()}><b>ทิ้งร่าง แล้วเริ่มจาก {draftWarn.kind === 'pr' ? 'PR ของคุณ' : 'main'}</b><small>ลบร่างบนเซิร์ฟเวอร์</small></button>
-          <div class="fe-mrow"><button data-testid="fe-draft-back" onclick={() => { chooser = { key: draftWarn!.key, info: draftWarn!.info }; draftWarn = null; }}>ย้อนกลับ</button></div>
+          <div class="fe-mrow"><button data-testid="fe-draft-back" onclick={() => { if (!draftWarn!.stale) chooser = { key: draftWarn!.key, info: draftWarn!.info }; draftWarn = null; }}>ย้อนกลับ</button></div>
         </div>
       </div>
     {/if}

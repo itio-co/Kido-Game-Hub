@@ -999,6 +999,7 @@ CREATE TABLE IF NOT EXISTS flow_editor_drafts (
   event_id TEXT,               -- the case for case files, NULL for world files
   yaml TEXT NOT NULL,
   base TEXT NOT NULL,          -- main | pr | draft: where the draft started
+  base_sha TEXT,               -- head commit of the God's PR when the draft started from that PR (round 5)
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (player_id, file)
 );
@@ -1020,4 +1021,11 @@ CREATE TABLE IF NOT EXISTS flow_editor_pr_files (
   yaml TEXT NOT NULL,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (player_id, file)
+);
+
+-- round 5: one save at a time per God (lease; a crashed save frees it after 90 s)
+CREATE TABLE IF NOT EXISTS flow_editor_locks (
+  player_id TEXT NOT NULL PRIMARY KEY,
+  token TEXT NOT NULL,
+  until INTEGER NOT NULL
 );

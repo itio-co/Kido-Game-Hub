@@ -24,7 +24,7 @@
 import { requirePolicy, type GodEnv } from '../god/server';
 import { EDITOR_FLAG } from './gate.ts';
 import { canEditCases } from './permission.ts';
-import { clearPrFiles, deleteDraft, getDraft, getPrFile, getPrRecord, putDraft, putPrFile, putPrRecord, setPrState, type DraftBase, type PrRecord } from './store.ts';
+import { acquireSaveLock, clearPrFiles, deleteDraft, releaseSaveLock, getDraft, getPrFile, getPrRecord, putDraft, putPrFile, putPrRecord, setPrState, type DraftBase, type PrRecord } from './store.ts';
 import { parseYaml, validateCase, type Issue } from '../case-flow/index.ts';
 import { indexWorld, validateWorld, type WorldFile } from '../world/index.ts';
 import { consumeLinkPending, createLinkPending, getGithubLink, setGithubLink, type GroupDb } from '../../lib/groupStore';
@@ -142,7 +142,7 @@ export function branchName(login: string, nowMs: number): string {
 
 export const editorRedirectUri = (env: Pick<EditorSaveEnv, 'APP_BASE'>, reqUrl: string) => new URL(normalizeAppBase(env.APP_BASE) + '/god/github/editor', reqUrl).href;
 
-type Body = { key?: unknown; eventId?: unknown; yaml?: unknown; note?: unknown; code?: unknown; state?: unknown; prDraft?: unknown; closedPr?: unknown; base?: unknown };
+type Body = { baseSha?: unknown; key?: unknown; eventId?: unknown; yaml?: unknown; note?: unknown; code?: unknown; state?: unknown; prDraft?: unknown; closedPr?: unknown; base?: unknown };
 export type ClosedChoice = 'reopen' | 'new';
 type Checked = { t: EditTarget; yaml: string | null; doc: unknown; note: string; warnings: number; prDraft: boolean; closedPr: ClosedChoice | null };
 
@@ -169,7 +169,7 @@ function checkBody(b: Body, all: EditorData): Checked | Response {
   return { t, yaml: b.yaml, doc: c.doc, note, warnings: c.issues.length, prDraft, closedPr };
 }
 
-export type SaveResult = { added: boolean; reopened: boolean; forked: boolean; pr: { number: number; url: string }; branch: string; headRepo: string; draft: boolean; draftChanged: boolean; mainChanged: boolean; baseFound: boolean };
+export type SaveResult = { headSha: string; added: boolean; reopened: boolean; forked: boolean; pr: { number: number; url: string }; branch: string; headRepo: string; draft: boolean; draftChanged: boolean; mainChanged: boolean; baseFound: boolean };
 export type SaveError = { error: string; step: string; status: number; pr?: { number: number; url: string } };
 type GhRes = { status: number; ok: boolean; body: any };
 type Pull = { number: number; url: string; nodeId: string; draft: boolean; headRepo: string; branch: string };
@@ -215,6 +215,7 @@ export async function commitAsGod(f: Fetch, token: string, login: string, c: Che
     if (found) mine = pullOf(found);
   }
 
+  // a new commit on an existing PR branch landed meanwhile (another device, or a push by hand): the caller retries on the new head
   // 2. where the branch lives
   let repo = SAVE_REPO; let forked = false;
   let branch: string; let headSha: string; let mainChanged = false; let baseFound = true;
@@ -275,13 +276,18 @@ export async function commitAsGod(f: Fetch, token: string, login: string, c: Che
   ] });
   if (!tree.ok) return fail('write-tree', tree);
   const fileName = t.repoPath.slice(GAME_DIR.length);
+  let commitSha = '';
   if (tree.body?.sha === head.body?.tree?.sha) {
     if (!mine) return { error: 'no-changes', step: 'write-tree', status: 409 };
   } else {
     const msg = 'flow-editor: edit ' + fileName + (c.note ? '\n\n' + c.note : '');
     const commit = await api('POST', W + '/git/commits', { message: msg, tree: tree.body.sha, parents: [headSha] });
     if (!commit.ok) return fail('write-commit', commit);
+    commitSha = String(commit.body.sha);
     const move = await api('PATCH', W + '/git/refs/heads/' + branch, { sha: commit.body.sha, force: false });
+    // optimistic check: GitHub refuses (422) a non-fast-forward move, i.e. the branch moved after we read its head.
+    // Never force: report it, and commitAsGodSafe rebuilds the commit on the new head.
+    if (!move.ok && move.status === 422) return { error: 'branch-moved', step: 'move-branch', status: 422 };
     if (!move.ok) return fail('move-branch', move);
   }
   if (mine) {
@@ -292,7 +298,7 @@ export async function commitAsGod(f: Fetch, token: string, login: string, c: Che
       const gb = (await g.json().catch(() => ({}))) as { errors?: unknown[] };
       if (g.ok && !gb.errors) { draftChanged = true; draft = c.prDraft; }
     }
-    return { added: true, reopened, forked: repo !== SAVE_REPO, pr: { number: mine.number, url: mine.url }, branch, headRepo: repo, draft, draftChanged, mainChanged: false, baseFound: true };
+    return { headSha: tree.body?.sha === head.body?.tree?.sha ? headSha : String(commitSha), added: true, reopened, forked: repo !== SAVE_REPO, pr: { number: mine.number, url: mine.url }, branch, headRepo: repo, draft, draftChanged, mainChanged: false, baseFound: true };
   }
   const note = mainChanged
     ? (baseFound ? '\n\n**main changed ' + fileName + ' after this editor version.** This branch starts from the commit the editor was built from, so GitHub shows the conflict; resolve it here, then run "node scripts/flowEditorData.mjs" and commit the regenerated editor data.'
@@ -307,11 +313,25 @@ export async function commitAsGod(f: Fetch, token: string, login: string, c: Che
       + '\n\nReview before merging. Nothing is deployed by this PR.',
   });
   if (!pr.ok) return fail('create-pr', pr);
-  return { added: false, reopened: false, forked, pr: { number: pr.body.number, url: pr.body.html_url }, branch, headRepo: repo, draft: c.prDraft, draftChanged: false, mainChanged, baseFound };
+  return { headSha: String(commitSha), added: false, reopened: false, forked, pr: { number: pr.body.number, url: pr.body.html_url }, branch, headRepo: repo, draft: c.prDraft, draftChanged: false, mainChanged, baseFound };
+}
+
+/**
+ * Round 5: commitAsGod, retried when the PR branch moved under it (optimistic check on the ref update), rebuilt on the new head.
+ * Saves of one God are also serialized by a D1 lease (store.ts), so this retry mainly covers commits made outside the editor.
+ */
+export async function commitAsGodSafe(...args: Parameters<typeof commitAsGod>): Promise<SaveResult | SaveError> {
+  let out = await commitAsGod(...args);
+  for (let i = 0; i < 3 && 'error' in out && out.error === 'branch-moved'; i++) {
+    await (args[7] ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(300);
+    out = await commitAsGod(...args);
+  }
+  if ('error' in out && out.error === 'branch-moved') return { error: 'github-busy', step: 'move-branch', status: 409 };
+  return out;
 }
 
 /** The God's PR for a file, refreshed from public GitHub (no token: the repo and forks are public). Falls back to the record. */
-async function prView(f: Fetch, db: GroupDb, playerId: string, rec: PrRecord, t: EditTarget): Promise<{ pr: { number: number; url: string; state: PrRecord['state']; draft: boolean; headRepo: string; branch: string; checked: boolean }; yaml: string | null }> {
+async function prView(f: Fetch, db: GroupDb, playerId: string, rec: PrRecord, t: EditTarget): Promise<{ pr: { number: number; url: string; state: PrRecord['state']; draft: boolean; headRepo: string; branch: string; checked: boolean; headSha: string | null }; yaml: string | null }> {
   let state = rec.state; let draft = rec.draft; let checked = false; let sha = '';
   try {
     const r = await f('https://api.github.com/repos/' + SAVE_REPO + '/pulls/' + rec.number, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'nes-game-worker', 'x-github-api-version': '2022-11-28' } });
@@ -328,7 +348,7 @@ async function prView(f: Fetch, db: GroupDb, playerId: string, rec: PrRecord, t:
       if (raw.ok) yaml = await raw.text();
     } catch { /* keep the recorded text */ }
   }
-  return { pr: { number: rec.number, url: rec.url, state, draft, headRepo: rec.headRepo, branch: rec.branch, checked }, yaml };
+  return { pr: { number: rec.number, url: rec.url, state, draft, headRepo: rec.headRepo, branch: rec.branch, checked, headSha: sha || null }, yaml };
 }
 
 export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: string, deps: Deps = {}): Promise<Response> {
@@ -358,7 +378,9 @@ export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: s
       pr = v.pr; prYaml = v.yaml;
       if (v.pr.checked && (v.pr.state !== rec.state || v.pr.draft !== rec.draft)) await setPrState(db, who.playerId, v.pr.state, v.pr.draft);
     }
-    return reply({ ok: true, key: t.key, draft, pr, prYaml });
+    // round 5: a draft that started from the PR, while the PR head has moved on since (e.g. saved from another device)
+    const draftStale = !!draft?.baseSha && !!pr?.headSha && pr.state !== 'merged' && draft.baseSha !== pr.headSha;
+    return reply({ ok: true, key: t.key, draft, pr, prYaml, draftStale });
   }
   if (req.method !== 'POST' || !['/start', '/finish', '/draft', '/draft/delete'].includes(sub)) return reply({ ok: false, error: 'no-such-endpoint' }, 404);
   let b: Body;
@@ -373,8 +395,9 @@ export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: s
     if (typeof b.yaml !== 'string') return reply({ ok: false, error: 'missing-yaml' }, 400);
     if (b.yaml.length > MAX_YAML) return reply({ ok: false, error: 'too-large' }, 413);
     const base: DraftBase = b.base === 'pr' || b.base === 'draft' ? b.base : 'main';
+    const baseSha = typeof b.baseSha === 'string' && /^[0-9a-f]{7,64}$/i.test(b.baseSha) ? b.baseSha : null;
     const now = deps.now ?? Date.now();
-    await putDraft(db, who.playerId, t.key, t.kind === 'case' ? t.eventId : null, b.yaml, base, now);
+    await putDraft(db, who.playerId, t.key, t.kind === 'case' ? t.eventId : null, b.yaml, base, now, baseSha);
     return reply({ ok: true, updatedAt: now });
   }
 
@@ -407,12 +430,19 @@ export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: s
   }
   if (c.yaml === null) return reply({ ok: true, linked: true, login: ex.user.login, teamSync });
   if (!ex.scopes.includes(SAVE_SCOPE) && !ex.scopes.includes('repo')) return reply({ ok: false, error: 'github-scope', login: ex.user.login }, 403);
-  const out = await commitAsGod(f, ex.token, ex.user.login, { ...c, yaml: c.yaml }, all, rec && rec.state !== 'merged' ? rec : null, deps.now ?? Date.now(), deps.sleep);
-  if ('error' in out) return reply({ ok: false, ...out, login: ex.user.login }, out.status === 409 ? 409 : 502);
-  const now = deps.now ?? Date.now();
-  if (!out.added) await clearPrFiles(db, who.playerId);
-  await putPrRecord(db, who.playerId, { login: ex.user.login, number: out.pr.number, url: out.pr.url, headRepo: out.headRepo, branch: out.branch, state: 'open', draft: out.draft }, now);
-  await putPrFile(db, who.playerId, c.t.key, c.yaml, now);
-  await deleteDraft(db, who.playerId, c.t.key);
-  return reply({ ok: true, login: ex.user.login, teamSync, ...out });
+  // round 5: one save at a time per God (D1 lease), and the PR record is read again inside the lease, so a save that
+  // waited for another tab's save sees the PR that save opened and adds its commit there.
+  const lock = await acquireSaveLock(db, who.playerId);
+  if (!lock) return reply({ ok: false, error: 'save-busy', login: ex.user.login }, 409);
+  try {
+    const rec2 = await getPrRecord(db, who.playerId);
+    const out = await commitAsGodSafe(f, ex.token, ex.user.login, { ...c, yaml: c.yaml }, all, rec2 && rec2.state !== 'merged' ? rec2 : null, deps.now ?? Date.now(), deps.sleep);
+    if ('error' in out) return reply({ ok: false, ...out, login: ex.user.login }, out.status === 409 ? 409 : 502);
+    const now = deps.now ?? Date.now();
+    if (!out.added) await clearPrFiles(db, who.playerId);
+    await putPrRecord(db, who.playerId, { login: ex.user.login, number: out.pr.number, url: out.pr.url, headRepo: out.headRepo, branch: out.branch, state: 'open', draft: out.draft }, now);
+    await putPrFile(db, who.playerId, c.t.key, c.yaml, now);
+    await deleteDraft(db, who.playerId, c.t.key);
+    return reply({ ok: true, login: ex.user.login, teamSync, ...out });
+  } finally { await releaseSaveLock(db, who.playerId, lock); }
 }
