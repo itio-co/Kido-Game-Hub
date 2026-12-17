@@ -59,7 +59,7 @@ assert.notEqual(WEDITED, WSRC); assert.notEqual(WBAD, WSRC);
 const USER_TOKEN = 'test-only-user-token';
 const UP = 'itio-co/Kido-Game-Hub';
 const calls = [];
-const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], prs: {}, nextPr: 501, push: true, forkReady: true, mainSha: {}, history: [], refStatus: 201, raw: 'raw-from-branch' };
+const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], prs: {}, nextPr: 501, push: true, forkReady: true, mainSha: {}, history: [], refStatus: 201, raw: 'raw-from-branch', gen: null, rawByPath: {} };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -73,7 +73,7 @@ globalThis.fetch = async (input, init = {}) => {
     assert.equal(body.client_id, 'test-client-id'); assert.ok(body.code_verifier && body.redirect_uri.endsWith('/never/god/github/editor'));
     return json(200, { access_token: USER_TOKEN, token_type: 'bearer', scope: gh.scope });
   }
-  if (u.host === 'raw.githubusercontent.com') { assert.equal(auth, null, 'raw reads carry no token'); return new Response(gh.raw, { status: 200 }); }
+  if (u.host === 'raw.githubusercontent.com') { assert.equal(auth, null, 'raw reads carry no token'); const hit = Object.entries(gh.rawByPath).find(([k]) => u.pathname.endsWith('/' + k)); return new Response(hit ? hit[1] : gh.raw, { status: 200 }); }
   if (u.host !== 'api.github.com') throw new Error('unexpected fetch in test: ' + url);
   const p = u.pathname;
   const pm = p.match(/^\/repos\/itio-co\/Kido-Game-Hub\/pulls\/(\d+)$/);
@@ -95,6 +95,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (rest.startsWith('/git/ref/heads/')) return json(200, { object: { sha: 'branchhead' } });
   if (rest.startsWith('/contents/')) {
     const file = rest.slice('/contents/'.length);
+    if (file === GENFILE) return gh.gen ? json(200, { content: Buffer.from(gh.gen, 'utf8').toString('base64') }) : json(404, {});
     const ref = u.searchParams.get('ref');
     if (ref === 'main') return json(200, { sha: gh.mainSha[file] ?? gitBlobSha(fs.readFileSync(file.slice(GAME.length), 'utf8')) });
     const h = gh.history.find((x) => x.sha === ref);
@@ -206,7 +207,7 @@ try {
   assert.equal(r1.status, 200, JSON.stringify(r1.body));
   assert.equal(r1.body.added, false); assert.equal(r1.body.login, 'God-One'); assert.equal(r1.body.pr.number, 501); assert.equal(r1.body.forked, false);
   assert.equal(r1.body.draft, true); assert.equal(r1.body.teamSync, false, 'GITHUB_TEAM_SYNC off: no team sync');
-  assert.match(r1.body.branch, /^flow-editor\/case-01-god-one-\d{8}-\d{6}$/);
+  assert.match(r1.body.branch, /^flow-editor\/god-god-one-\d{8}-\d{6}$/);
   assert.equal(r1.body.mainChanged, false);
   assert.equal(posts('/git/refs')[0].body.sha, 'mainsha', 'new branch from main');
   const tree = posts('/git/trees')[0];
@@ -230,7 +231,7 @@ try {
   assert.ok(calls.some((c) => c.host === 'raw.githubusercontent.com' && c.path === '/' + UP + '/head501/' + FILE));
 
   // second save (God now picks ready): a commit on the God's PR, which is switched to ready; another God's PR is never touched
-  gh.pulls = [{ number: 600, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/600', user: { login: 'other-god' }, head: { ref: 'flow-editor/case-01-other-god-20261216-000000', repo: { full_name: UP } } }];
+  gh.pulls = [{ number: 600, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/600', user: { login: 'other-god' }, head: { ref: 'flow-editor/god-other-god-20261216-000000', repo: { full_name: UP } } }];
   calls.length = 0;
   const r2 = await roundTrip('god', { ...save, yaml: EDITED.replace('แก้ไขจาก editor', 'แก้ครั้งที่สอง'), prDraft: false });
   assert.equal(r2.status, 200, JSON.stringify(r2.body));
@@ -273,14 +274,33 @@ try {
   assert.equal(r4.status, 200); assert.equal(r4.body.baseFound, false, 'version not in history: branch from main with a warning');
   delete gh.mainSha[FILE];
 
-  // a world file: its own PR (branch per file), both files in one commit, the generated data regenerated for every case
+  // round 4: ONE PR per God for every file. The God's PR is open again; a world file save adds a commit to it, and the
+  // generated data is regenerated from the branch's copy, so the case01.yaml edit saved there earlier stays in it.
+  const edited1 = EDITED;
+  const onBranch = structuredClone(all);
+  onBranch.events['case-01'] = { ...onBranch.events['case-01'], caseDoc: parse(edited1, { uniqueKeys: true }), caseYaml: edited1, caseYamlSha: gitBlobSha(edited1) };
+  gh.gen = renderEvents(onBranch);
+  Object.assign(gh.prs[r4.body.pr.number], { state: 'open', merged: false });
   calls.length = 0;
   const w1 = await roundTrip('god', { key: WKEY, yaml: WEDITED, prDraft: true });
-  assert.equal(w1.status, 200, JSON.stringify(w1.body)); assert.equal(w1.body.added, false);
-  assert.match(w1.body.branch, /^flow-editor\/world-shots-case-01-god-one-\d{8}-\d{6}$/);
+  assert.equal(w1.status, 200, JSON.stringify(w1.body)); assert.equal(w1.body.added, true, 'the world edit goes into the God\'s one PR');
+  assert.equal(w1.body.pr.number, r4.body.pr.number); assert.equal(w1.body.branch, r4.body.branch);
+  assert.equal(posts('/pulls').length + posts('/git/refs').length, 0, 'no new branch or PR for another file');
+  // the chooser for case01.yaml still offers the God's PR (its text), and the world file too
+  gh.rawByPath = { [KEY]: edited1, [WKEY]: WEDITED };
+  const f1 = await call('god', '/file?key=' + encodeURIComponent(KEY));
+  assert.equal(f1.body.pr.number, r4.body.pr.number); assert.equal(f1.body.prYaml, edited1);
+  const fw = await call('god', '/file?key=' + encodeURIComponent(WKEY));
+  assert.equal(fw.body.pr.number, r4.body.pr.number); assert.equal(fw.body.prYaml, WEDITED);
+  // a file the God's PR never touched: no recorded text; the branch text equals main, so the chooser does not offer it as different
+  gh.rawByPath = { [KEY2]: SRC2 };
+  assert.equal((await call('god', '/file?key=' + encodeURIComponent(KEY2))).body.prYaml, SRC2);
+  gh.rawByPath = {};
+  calls.length = 0;
+  await roundTrip('god', { key: WKEY, yaml: WEDITED, prDraft: true });
   const wt = posts('/git/trees')[0];
   assert.deepEqual(wt.body.tree.map((x) => x.path), [GAME + WKEY, GENFILE]);
-  const wexp = structuredClone(all);
+  const wexp = structuredClone(onBranch);
   const wdoc = parse(WEDITED, { uniqueKeys: true });
   for (const ev of Object.values(wexp.events)) ev.worldFiles = ev.worldFiles.map((f) => (f.path === 'shots/case-01.yaml' ? { path: f.path, doc: wdoc } : f));
   wexp.world = wexp.world.map((w) => (w.path === 'shots/case-01.yaml' ? { path: w.path, yaml: WEDITED, sha: gitBlobSha(WEDITED) } : w));

@@ -53,6 +53,8 @@
   let fromKind = $state<StartFrom>('main');
   let fileInfo = $state.raw<FileInfo | null>(null);
   let chooser = $state.raw<{ key: string; info: FileInfo } | null>(null);
+  // round 4: main / own PR chosen while a server draft exists -> warn before replacing the draft
+  let draftWarn = $state.raw<{ key: string; info: FileInfo; kind: 'main' | 'pr' } | null>(null);
   let savePanel = $state(false);
   let prDraftChoice = $state<boolean | null>(null);
   let closedChoice = $state<'reopen' | 'new' | null>(null);
@@ -132,7 +134,7 @@
 
   /** Open a file for editing: start from main, and ask where to start when the God has a draft or an editor PR for it. */
   async function openFile(key: string) {
-    editKey = key; mainText = textOf(key); fileInfo = null; chooser = null; saveMsg = null;
+    editKey = key; mainText = textOf(key); fileInfo = null; chooser = null; draftWarn = null; saveMsg = null;
     startFrom('main', null);
     if (key.startsWith(WORLD_DIR) && tab === 'flow') setTab('world');
     const info = await loadFileInfo(key);
@@ -141,6 +143,22 @@
     const prUsable = !!info?.pr && info.pr.state !== 'merged' && info.prYaml != null && info.prYaml !== mainText;
     const draftUsable = !!info?.draft && info.draft.yaml !== mainText && info.draft.yaml !== info.prYaml;
     if (info && (prUsable || draftUsable)) chooser = { key, info };
+  }
+  const draftPending = (info: FileInfo | null) => !!info?.draft && info.draft.yaml !== mainText && info.draft.yaml !== info.prYaml;
+  /** main / own PR picked in the chooser: with a server draft, ask first (continue from the draft, or discard it). */
+  function pickStart(kind: 'main' | 'pr') {
+    if (!chooser) return;
+    if (draftPending(chooser.info)) { draftWarn = { key: chooser.key, info: chooser.info, kind }; chooser = null; return; }
+    startFrom(kind, chooser.info);
+  }
+  async function discardDraftAndStart() {
+    if (!draftWarn) return;
+    const w = draftWarn;
+    try { await god('editor-pr/draft/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: w.key }) }); } catch { /* the next autosave replaces it anyway */ }
+    if (editKey !== w.key) return;
+    fileInfo = fileInfo ? { ...fileInfo, draft: null } : fileInfo;
+    startFrom(w.kind, { ...w.info, draft: null });
+    draftWarn = null;
   }
   function startFrom(kind: StartFrom, info: FileInfo | null) {
     const text = kind === 'pr' ? info?.prYaml : kind === 'draft' ? info?.draft?.yaml : mainText;
@@ -412,14 +430,25 @@
       <div class="fe-modal" role="dialog" aria-modal="true" data-testid="fe-chooser">
         <div class="fe-mbox">
           <h3>เริ่มแก้ {label(chooser.key)} จากฉบับไหน</h3>
-          <button data-testid="fe-start-main" onclick={() => startFrom('main', chooser!.info)}><b>main</b><small>ฉบับที่ใช้อยู่ตอนนี้</small></button>
+          <button data-testid="fe-start-main" onclick={() => pickStart('main')}><b>main</b><small>ฉบับที่ใช้อยู่ตอนนี้</small></button>
           {#if chooser.info.pr && chooser.info.pr.state !== 'merged' && chooser.info.prYaml != null}
-            <button data-testid="fe-start-pr" onclick={() => startFrom('pr', chooser!.info)}><b>PR #{chooser.info.pr.number} ของคุณ</b><small>{chooser.info.pr.state === 'closed' ? 'ปิดแล้ว ยังไม่ merge' : chooser.info.pr.draft ? 'draft' : 'รอรีวิว'} · {chooser.info.pr.headRepo}</small></button>
+            <button data-testid="fe-start-pr" onclick={() => pickStart('pr')}><b>PR #{chooser.info.pr.number} ของคุณ</b><small>{chooser.info.pr.state === 'closed' ? 'ปิดแล้ว ยังไม่ merge' : chooser.info.pr.draft ? 'draft' : 'รอรีวิว'} · {chooser.info.pr.headRepo}</small></button>
           {/if}
           {#if chooser.info.draft && chooser.info.draft.yaml !== mainText}
             <button data-testid="fe-start-draft" onclick={() => startFrom('draft', chooser!.info)}><b>ร่างที่ยังไม่บันทึก</b><small>แก้ล่าสุด {hhmm(chooser.info.draft.updatedAt)} (เก็บบนเซิร์ฟเวอร์)</small></button>
           {/if}
-          <p class="fe-muted">ถ้าเริ่มจากฉบับอื่น ร่างเดิมจะถูกแทนเมื่อเริ่มแก้</p>
+          {#if draftPending(chooser.info)}<p class="fe-muted">มีร่างที่ยังไม่บันทึก ถ้าเลือก main หรือ PR จะถามก่อนเขียนทับร่าง</p>{/if}
+        </div>
+      </div>
+    {/if}
+    {#if draftWarn}
+      <div class="fe-modal" role="dialog" aria-modal="true" data-testid="fe-draft-warn">
+        <div class="fe-mbox">
+          <h3>มีร่างของ {label(draftWarn.key)} ที่ยังไม่บันทึก</h3>
+          <p>ร่างนี้แก้ล่าสุด {hhmm(draftWarn.info.draft!.updatedAt)} (เก็บบนเซิร์ฟเวอร์) ถ้าเริ่มจาก {draftWarn.kind === 'pr' ? 'PR #' + (draftWarn.info.pr?.number ?? '') + ' ของคุณ' : 'main'} ร่างนี้จะถูกเขียนทับเมื่อเริ่มแก้</p>
+          <button data-testid="fe-draft-continue" onclick={() => { startFrom('draft', draftWarn!.info); draftWarn = null; }}><b>ทำต่อจากร่าง</b><small>เปิดร่างที่ค้างไว้</small></button>
+          <button data-testid="fe-draft-discard" onclick={() => void discardDraftAndStart()}><b>ทิ้งร่าง แล้วเริ่มจาก {draftWarn.kind === 'pr' ? 'PR ของคุณ' : 'main'}</b><small>ลบร่างบนเซิร์ฟเวอร์</small></button>
+          <div class="fe-mrow"><button data-testid="fe-draft-back" onclick={() => { chooser = { key: draftWarn!.key, info: draftWarn!.info }; draftWarn = null; }}>ย้อนกลับ</button></div>
         </div>
       </div>
     {/if}
