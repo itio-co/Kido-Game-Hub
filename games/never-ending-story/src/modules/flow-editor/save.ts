@@ -1,20 +1,31 @@
-// flow-editor: save Case 01 edits as a pull request authored by the God who saves (story nes-case01-flow).
-// Owner decisions (2026-12-16): the PR is opened by that God's own GitHub account (not an App or a bot); one open editor PR
-// per God per event (a later save adds a commit to it; other Gods' PRs are never touched); when main changed the file since
-// the editor's version, the save still goes through and the conflict is resolved in the PR.
+// flow-editor: save edits as a pull request authored by the God who saves (story nes-case01-flow).
+// Owner decisions 2026-12-16 / 2026-12-17:
+// - the PR is opened by that God's own GitHub account (not an App or a bot); one editor PR per God per file: a later save adds a
+//   commit to it, other Gods' PRs are never touched; a merged PR means the next save starts a new branch + PR from main; a PR
+//   closed without merge makes the save ask the God first: reopen it, or open a new one (pr-closed-choose)
+// - a God without push access to the repo gets a fork in their own account and the PR comes from the fork
+// - the God picks draft or ready for review on every save
+// - every case in the editor and every world/<dir>/*.yaml file is editable, under one permission (canEditCases)
+// - unsaved drafts live on the server per God per file (store.ts), so they follow the God to another device
+// - when main changed the file since the editor's version, the save still goes through and the conflict is resolved in the PR
 //
-// Routes (God only: admin:access + feature:flow-editor, same-origin for POST), under /api/god/editor-pr:
-//   GET  /status   configured / linked GitHub login / can this session link (needs a player session)
-//   POST /start    { eventId, yaml?, note? } validate the YAML first (422, nothing sent anywhere), then an OAuth URL
-//                  (PKCE, scope public_repo) back to /never/god/github/editor. Without yaml: link the account only.
-//   POST /finish   { eventId, code, state, yaml?, note? } consume the state, validate again, exchange the code for a user
-//                  token, check it is the God's linked GitHub account (link it on first use), then commit + PR as that user.
+// Routes (God only: admin:access + feature:flow-editor + canEditCases, same-origin for POST), under /api/god/editor-pr:
+//   GET  /status               configured / linked GitHub login / can this session link (needs a player session) / canEdit
+//   GET  /file?key=<file>      the God's server draft and editor PR for that file (+ the PR's current text, read from public GitHub)
+//   POST /draft                { key, yaml, base } store the unsaved draft      POST /draft/delete { key }
+//   POST /start                { key, yaml?, note?, prDraft?, closedPr? } validate first (422, nothing sent anywhere), then an
+//                              OAuth URL (PKCE, scope public_repo) back to /never/god/github/editor. Without yaml: link only.
+//   POST /finish               { ...same, code, state } consume the state, validate again, exchange the code for a user token,
+//                              check it is the God's linked GitHub account (link it on first use, then the team sync when it
+//                              is on), then commit + PR as that user.
 // The user token lives only inside the /finish request: never stored, logged or returned. Secrets by NAME only:
 // GITHUB_OAUTH_CLIENT_ID (var) and GITHUB_OAUTH_CLIENT_SECRET (secret), the OAuth App of the God GitHub link.
 import { requirePolicy, type GodEnv } from '../god/server';
 import { EDITOR_FLAG } from './gate.ts';
+import { canEditCases } from './permission.ts';
+import { deleteDraft, getDraft, getPrRecord, putDraft, putPrRecord, setPrState, type DraftBase, type PrRecord } from './store.ts';
 import { parseYaml, validateCase, type Issue } from '../case-flow/index.ts';
-import { indexWorld } from '../world/index.ts';
+import { indexWorld, validateWorld, type WorldFile } from '../world/index.ts';
 import { consumeLinkPending, createLinkPending, getGithubLink, setGithubLink, type GroupDb } from '../../lib/groupStore';
 import { authorizeUrl, exchangeUserToken, githubLinkConfigured, type GithubLinkEnv } from '../../lib/githubLink';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../../lib/githubSync';
@@ -26,21 +37,22 @@ export interface EditorSaveEnv extends GodEnv, GithubLinkEnv { APP_BASE?: string
 export const SAVE_REPO = 'itio-co/Kido-Game-Hub';
 export const SAVE_BASE = 'main';
 export const SAVE_SCOPE = 'public_repo';
-/** Events whose editor edits can be saved as a PR, and the case file each one writes. */
-export const SAVE_FILES: Record<string, string> = { 'case-01': 'games/never-ending-story/src/modules/event-01/case01.yaml' };
-export const GENERATED_FILE = 'games/never-ending-story/worker/editor-data.generated.ts';
+export const GAME_DIR = 'games/never-ending-story/';
+export const GENERATED_FILE = GAME_DIR + 'worker/editor-data.generated.ts';
+const WORLD_PREFIX = 'src/modules/world/';
 const MAX_YAML = 400_000;
 
 type Fetch = typeof fetch;
-type Deps = { fetch?: Fetch; now?: number; data?: EditorData };
+type Deps = { fetch?: Fetch; now?: number; data?: EditorData; sleep?: (ms: number) => Promise<void> };
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } });
 
-/** Same text as scripts/flowEditorData.mjs renderEvents (a test keeps them equal). */
-const GENERATED_HEADER = '// GENERATED by scripts/flowEditorData.mjs from src/modules/event-02/case02.yaml, src/modules/event-01/case01.yaml and src/modules/world/**. Do not edit.\n'
+/** Same text as scripts/flowEditorData.mjs GENERATED_HEADER (a test keeps them equal). */
+const GENERATED_HEADER = '// GENERATED by scripts/flowEditorData.mjs from the case files in CASES and src/modules/world/**. Do not edit.\n'
   + '// God-only flow editor data, bundled into the Worker script (never into Static Assets).\n'
-  + 'export type EditorEventData = { caseDoc: unknown; caseYaml: string; caseYamlSha: string; worldFiles: { path: string; doc: unknown }[] };\n'
-  + 'export type EditorData = { defaultEvent: string; events: Record<string, EditorEventData> };\n';
+  + 'export type EditorEventData = { caseFile: string; caseDoc: unknown; caseYaml: string; caseYamlSha: string; worldFiles: { path: string; doc: unknown }[] };\n'
+  + 'export type EditorWorldText = { path: string; yaml: string; sha: string };\n'
+  + 'export type EditorData = { defaultEvent: string; events: Record<string, EditorEventData>; world: EditorWorldText[] };\n';
 
 /** git hash-object of a text (sha1 of "blob <bytes>\0<content>"). */
 export async function gitBlobSha(text: string): Promise<string> {
@@ -51,10 +63,37 @@ export async function gitBlobSha(text: string): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The generated Worker module with one event's case replaced: the same text node scripts/flowEditorData.mjs would write. */
-export async function regenerateEditorData(all: EditorData, eventId: string, caseDoc: unknown, yamlText: string): Promise<string> {
-  const one: EditorEventData = { ...all.events[eventId]!, caseDoc, caseYaml: yamlText, caseYamlSha: await gitBlobSha(yamlText) };
-  const next: EditorData = { defaultEvent: all.defaultEvent, events: { ...all.events, [eventId]: one } };
+/** One editable file. key = its path inside games/never-ending-story (the id used by drafts, PR records and the browser). */
+export type EditTarget =
+  | { key: string; repoPath: string; kind: 'case'; eventId: string; text: string; sha: string; slug: string }
+  | { key: string; repoPath: string; kind: 'world'; worldPath: string; text: string; sha: string; slug: string };
+
+/** Every file the editor can save: each event's case file and every world/<dir>/*.yaml. */
+export function editTargets(all: EditorData): Map<string, EditTarget> {
+  const out = new Map<string, EditTarget>();
+  for (const [eventId, ev] of Object.entries(all.events)) {
+    if (!ev.caseFile) continue;
+    out.set(ev.caseFile, { key: ev.caseFile, repoPath: GAME_DIR + ev.caseFile, kind: 'case', eventId, text: ev.caseYaml, sha: ev.caseYamlSha, slug: eventId });
+  }
+  for (const w of all.world ?? []) {
+    const key = WORLD_PREFIX + w.path;
+    out.set(key, { key, repoPath: GAME_DIR + key, kind: 'world', worldPath: w.path, text: w.yaml, sha: w.sha, slug: 'world-' + w.path.replace(/\.yaml$/, '').replace(/[^a-z0-9-]+/gi, '-').toLowerCase() });
+  }
+  return out;
+}
+
+/** The generated Worker module with one file replaced: the same text scripts/flowEditorData.mjs would write. */
+export async function regenerateEditorData(all: EditorData, t: EditTarget, doc: unknown, yamlText: string): Promise<string> {
+  const sha = await gitBlobSha(yamlText);
+  let next: EditorData;
+  if (t.kind === 'case') {
+    const one: EditorEventData = { ...all.events[t.eventId]!, caseDoc: doc, caseYaml: yamlText, caseYamlSha: sha };
+    next = { defaultEvent: all.defaultEvent, events: { ...all.events, [t.eventId]: one }, world: all.world };
+  } else {
+    const events: Record<string, EditorEventData> = {};
+    for (const [id, ev] of Object.entries(all.events)) events[id] = { ...ev, worldFiles: ev.worldFiles.map((f) => (f.path === t.worldPath ? { path: f.path, doc } : f)) };
+    next = { defaultEvent: all.defaultEvent, events, world: all.world.map((w) => (w.path === t.worldPath ? { path: w.path, yaml: yamlText, sha } : w)) };
+  }
   return GENERATED_HEADER + 'const data: EditorData = ' + JSON.stringify(next) + ';\nexport default data;\n';
 }
 
@@ -62,112 +101,216 @@ export async function regenerateEditorData(all: EditorData, eventId: string, cas
 export function checkEditedYaml(yamlText: string, eventId: string, ev: EditorEventData): { doc: unknown; issues: Issue[]; parseError?: string } {
   let doc: unknown;
   try { doc = parseYaml(yamlText); } catch (e) { return { doc: null, issues: [], parseError: e instanceof Error ? e.message : String(e) }; }
-  const issues = validateCase(doc, indexWorld(ev.worldFiles));
+  const issues = validateCase(doc, indexWorld(ev.worldFiles as WorldFile[]));
   const id = (doc as { case?: { id?: unknown } } | null)?.case?.id;
   if (id !== eventId) issues.push({ level: 'error', path: 'case.id', message: 'case.id must stay "' + eventId + '"' });
   return { doc, issues };
 }
 
-/** Branch of a God's editor PR: flow-editor/<event>-<login>-<UTC stamp>. The prefix (without the stamp) finds their open PR. */
-export const branchPrefix = (eventId: string, login: string) => 'flow-editor/' + eventId + '-' + login.toLowerCase() + '-';
-export function branchName(eventId: string, login: string, nowMs: number): string {
-  return branchPrefix(eventId, login) + new Date(nowMs).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
+/** Parse + validate an edited world file: the world library validator, and every case must still pass against the new world. */
+export function checkEditedWorld(yamlText: string, worldPath: string, all: EditorData): { doc: unknown; issues: Issue[]; parseError?: string } {
+  let doc: unknown;
+  try { doc = parseYaml(yamlText); } catch (e) { return { doc: null, issues: [], parseError: e instanceof Error ? e.message : String(e) }; }
+  const first = Object.values(all.events)[0];
+  const files = (first?.worldFiles ?? []).map((f) => (f.path === worldPath ? { path: f.path, doc } : f)) as WorldFile[];
+  const issues: Issue[] = validateWorld(files).map((i) => ({ ...i }));
+  const w = indexWorld(files);
+  for (const [id, ev] of Object.entries(all.events)) {
+    for (const i of validateCase(ev.caseDoc, w)) if (i.level === 'error') issues.push({ ...i, path: id + ': ' + i.path });
+  }
+  return { doc, issues };
+}
+
+export function checkEdit(t: EditTarget, yamlText: string, all: EditorData) {
+  return t.kind === 'case' ? checkEditedYaml(yamlText, t.eventId, all.events[t.eventId]!) : checkEditedWorld(yamlText, t.worldPath, all);
+}
+
+/** Branch of a God's editor PR: flow-editor/<file slug>-<login>-<UTC stamp>. The prefix (without the stamp) finds their open PR. */
+export const branchPrefix = (slug: string, login: string) => 'flow-editor/' + slug + '-' + login.toLowerCase() + '-';
+export function branchName(slug: string, login: string, nowMs: number): string {
+  return branchPrefix(slug, login) + new Date(nowMs).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
 }
 
 export const editorRedirectUri = (env: Pick<EditorSaveEnv, 'APP_BASE'>, reqUrl: string) => new URL(normalizeAppBase(env.APP_BASE) + '/god/github/editor', reqUrl).href;
 
-type Body = { eventId?: unknown; yaml?: unknown; note?: unknown; code?: unknown; state?: unknown };
-type Checked = { eventId: string; file: string; ev: EditorEventData; yaml: string | null; doc: unknown; note: string; warnings: number };
+type Body = { key?: unknown; eventId?: unknown; yaml?: unknown; note?: unknown; code?: unknown; state?: unknown; prDraft?: unknown; closedPr?: unknown; base?: unknown };
+export type ClosedChoice = 'reopen' | 'new';
+type Checked = { t: EditTarget; yaml: string | null; doc: unknown; note: string; warnings: number; prDraft: boolean; closedPr: ClosedChoice | null };
 
-function checkBody(b: Body, all: EditorData): Checked | Response {
-  const eventId = typeof b.eventId === 'string' ? b.eventId : '';
-  const file = SAVE_FILES[eventId];
-  const ev = all.events[eventId];
-  if (!file || !ev) return reply({ ok: false, error: 'unsupported-event' }, 400);
-  const note = typeof b.note === 'string' ? b.note.slice(0, 500) : '';
-  if (b.yaml === undefined || b.yaml === null) return { eventId, file, ev, yaml: null, doc: null, note, warnings: 0 };
-  if (typeof b.yaml !== 'string' || !b.yaml.trim()) return reply({ ok: false, error: 'missing-yaml' }, 400);
-  if (b.yaml.length > MAX_YAML) return reply({ ok: false, error: 'too-large' }, 413);
-  const c = checkEditedYaml(b.yaml, eventId, ev);
-  if (c.parseError) return reply({ ok: false, error: 'yaml-parse', message: c.parseError }, 422);
-  if (c.issues.some((i) => i.level === 'error')) return reply({ ok: false, error: 'invalid', issues: c.issues.filter((i) => i.level === 'error').slice(0, 50) }, 422);
-  return { eventId, file, ev, yaml: b.yaml, doc: c.doc, note, warnings: c.issues.length };
+/** key (a file path), or the older eventId (that event's case file). */
+function targetOf(b: Body, all: EditorData): EditTarget | null {
+  const targets = editTargets(all);
+  if (typeof b.key === 'string') return targets.get(b.key) ?? null;
+  if (typeof b.eventId === 'string') { const f = all.events[b.eventId]?.caseFile; return f ? targets.get(f) ?? null : null; }
+  return null;
 }
 
-export type SaveResult = { added: boolean; pr: { number: number; url: string }; branch: string; mainChanged: boolean; baseFound: boolean };
-type GhRes = { status: number; ok: boolean; body: any };
+function checkBody(b: Body, all: EditorData): Checked | Response {
+  const t = targetOf(b, all);
+  if (!t) return reply({ ok: false, error: 'unsupported-file' }, 400);
+  const note = typeof b.note === 'string' ? b.note.slice(0, 500) : '';
+  const prDraft = b.prDraft === true;
+  const closedPr = b.closedPr === 'reopen' || b.closedPr === 'new' ? b.closedPr : null;
+  if (b.yaml === undefined || b.yaml === null) return { t, yaml: null, doc: null, note, warnings: 0, prDraft, closedPr };
+  if (typeof b.yaml !== 'string' || !b.yaml.trim()) return reply({ ok: false, error: 'missing-yaml' }, 400);
+  if (b.yaml.length > MAX_YAML) return reply({ ok: false, error: 'too-large' }, 413);
+  const c = checkEdit(t, b.yaml, all);
+  if (c.parseError) return reply({ ok: false, error: 'yaml-parse', message: c.parseError }, 422);
+  if (c.issues.some((i) => i.level === 'error')) return reply({ ok: false, error: 'invalid', issues: c.issues.filter((i) => i.level === 'error').slice(0, 50) }, 422);
+  return { t, yaml: b.yaml, doc: c.doc, note, warnings: c.issues.length, prDraft, closedPr };
+}
 
-/** Commit the case file + regenerated editor data as the token's user: into their open editor PR, else a new branch + PR. */
-export async function commitAsGod(f: Fetch, token: string, login: string, c: Checked & { yaml: string }, all: EditorData, nowMs: number): Promise<SaveResult | { error: string; step: string; status: number }> {
+export type SaveResult = { added: boolean; reopened: boolean; forked: boolean; pr: { number: number; url: string }; branch: string; headRepo: string; draft: boolean; draftChanged: boolean; mainChanged: boolean; baseFound: boolean };
+export type SaveError = { error: string; step: string; status: number; pr?: { number: number; url: string } };
+type GhRes = { status: number; ok: boolean; body: any };
+type Pull = { number: number; url: string; nodeId: string; draft: boolean; headRepo: string; branch: string };
+const pullOf = (p: any): Pull => ({ number: Number(p?.number), url: String(p?.html_url ?? ''), nodeId: String(p?.node_id ?? ''), draft: !!p?.draft, headRepo: String(p?.head?.repo?.full_name ?? SAVE_REPO), branch: String(p?.head?.ref ?? '') });
+
+/**
+ * Commit the file + regenerated editor data as the token's user.
+ * 1. the God's editor PR for this file: the recorded one (D1), else an open PR by this login on its branch prefix.
+ *    open -> add a commit; merged -> new branch from main; closed without merge -> the God's choice (reopen / new), asked first.
+ * 2. no PR to reuse: push access to the repo -> branch in the repo; none -> fork in the God's account, branch there.
+ * 3. one commit with both files (Git Data API), then the PR (draft or ready, as the God chose; an existing PR is switched).
+ */
+export async function commitAsGod(f: Fetch, token: string, login: string, c: Checked & { yaml: string }, all: EditorData, rec: PrRecord | null, nowMs: number, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<SaveResult | SaveError> {
   const R = '/repos/' + SAVE_REPO;
   const api = async (method: string, path: string, payload?: unknown): Promise<GhRes> => {
     const r = await f('https://api.github.com' + path, { method, headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token, 'user-agent': 'nes-game-worker', 'x-github-api-version': '2022-11-28', ...(payload ? { 'content-type': 'application/json' } : {}) }, body: payload ? JSON.stringify(payload) : undefined });
     return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
   };
-  const fail = (step: string, r: GhRes) => ({ error: r.status === 401 ? 'github-auth' : r.status === 403 || r.status === 404 ? 'github-no-write' : 'github-failed', step, status: r.status });
+  const fail = (step: string, r: GhRes): SaveError => ({ error: r.status === 401 ? 'github-auth' : r.status === 403 || r.status === 404 ? 'github-no-write' : 'github-failed', step, status: r.status });
+  const t = c.t;
 
-  // 1. this God's open editor PR for this event (head branch in this repo, opened by this login)
-  const pulls = await api('GET', R + '/pulls?state=open&per_page=100');
-  if (!pulls.ok) return fail('list-prs', pulls);
-  const prefix = branchPrefix(c.eventId, login);
-  const mine = (Array.isArray(pulls.body) ? pulls.body : []).find((p: any) =>
-    String(p?.user?.login ?? '').toLowerCase() === login.toLowerCase() && String(p?.head?.ref ?? '').startsWith(prefix) && p?.head?.repo?.full_name === SAVE_REPO);
+  // 1. the God's PR for this file
+  let mine: Pull | null = null; let reopened = false;
+  if (rec) {
+    const p = await api('GET', R + '/pulls/' + rec.number);
+    if (p.ok && p.body?.state === 'open') mine = pullOf(p.body);
+    else if (p.ok && !p.body?.merged && !p.body?.merged_at) {
+      const closed = pullOf(p.body);
+      if (!c.closedPr) return { error: 'pr-closed-choose', step: 'find-pr', status: 409, pr: { number: closed.number, url: closed.url } };
+      if (c.closedPr === 'reopen') {
+        const ro = await api('PATCH', R + '/pulls/' + closed.number, { state: 'open' });
+        if (!ro.ok) return { error: 'reopen-failed', step: 'reopen-pr', status: ro.status, pr: { number: closed.number, url: closed.url } };
+        mine = pullOf({ ...p.body, ...ro.body, head: p.body.head }); reopened = true;
+      }
+    } else if (!p.ok && p.status !== 404) return fail('read-pr', p);
+  }
+  if (!mine && !rec) {
+    const pulls = await api('GET', R + '/pulls?state=open&per_page=100');
+    if (!pulls.ok) return fail('list-prs', pulls);
+    const prefix = branchPrefix(t.slug, login);
+    const found = (Array.isArray(pulls.body) ? pulls.body : []).find((p: any) =>
+      String(p?.user?.login ?? '').toLowerCase() === login.toLowerCase() && String(p?.head?.ref ?? '').startsWith(prefix));
+    if (found) mine = pullOf(found);
+  }
 
+  // 2. where the branch lives
+  let repo = SAVE_REPO; let forked = false;
   let branch: string; let headSha: string; let mainChanged = false; let baseFound = true;
   if (mine) {
-    branch = mine.head.ref;
-    const ref = await api('GET', R + '/git/ref/heads/' + branch);
+    repo = mine.headRepo; branch = mine.branch;
+    const ref = await api('GET', '/repos/' + repo + '/git/ref/heads/' + branch);
     if (!ref.ok) return fail('read-branch', ref);
     headSha = ref.body?.object?.sha;
   } else {
+    const info = await api('GET', R);
+    if (!info.ok) return fail('read-repo', info);
+    if (!info.body?.permissions?.push) {
+      // no push access: fork into the God's own account (GitHub returns the existing fork when there is one)
+      const fk = await api('POST', R + '/forks', { default_branch_only: true });
+      if (!fk.ok || !fk.body?.full_name) return { ...fail('fork', fk), error: 'fork-failed' };
+      repo = String(fk.body.full_name); forked = true;
+      let ready = false;
+      for (let i = 0; i < 8 && !ready; i++) { const g = await api('GET', '/repos/' + repo); ready = g.ok; if (!ready) await sleep(1500); }
+      if (!ready) return { error: 'fork-not-ready', step: 'fork', status: 504 };
+      await api('POST', '/repos/' + repo + '/merge-upstream', { branch: SAVE_BASE }); // best effort: an old fork catches up with main
+    }
     const main = await api('GET', R + '/git/ref/heads/' + SAVE_BASE);
     if (!main.ok) return fail('read-main', main);
     headSha = main.body?.object?.sha;
-    const cur = await api('GET', R + '/contents/' + c.file + '?ref=' + SAVE_BASE);
+    const cur = await api('GET', R + '/contents/' + t.repoPath + '?ref=' + SAVE_BASE);
     if (!cur.ok) return fail('read-file', cur);
-    if (cur.body?.sha !== c.ev.caseYamlSha) {
+    if (cur.body?.sha !== t.sha) {
       // main changed the file since the editor's version: branch from the newest commit that still has that version,
       // so the PR shows a real conflict to resolve instead of silently overwriting main's change.
       mainChanged = true; baseFound = false;
-      const hist = await api('GET', R + '/commits?sha=' + SAVE_BASE + '&path=' + encodeURIComponent(c.file) + '&per_page=20');
+      const hist = await api('GET', R + '/commits?sha=' + SAVE_BASE + '&path=' + encodeURIComponent(t.repoPath) + '&per_page=20');
       for (const cm of Array.isArray(hist.body) ? hist.body.slice(0, 20) : []) {
-        const at = await api('GET', R + '/contents/' + c.file + '?ref=' + cm.sha);
-        if (at.ok && at.body?.sha === c.ev.caseYamlSha) { headSha = cm.sha; baseFound = true; break; }
+        const at = await api('GET', R + '/contents/' + t.repoPath + '?ref=' + cm.sha);
+        if (at.ok && at.body?.sha === t.sha) { headSha = cm.sha; baseFound = true; break; }
       }
     }
-    branch = branchName(c.eventId, login, nowMs);
-    const mk = await api('POST', R + '/git/refs', { ref: 'refs/heads/' + branch, sha: headSha });
+    branch = branchName(t.slug, login, nowMs);
+    const mk = await api('POST', '/repos/' + repo + '/git/refs', { ref: 'refs/heads/' + branch, sha: headSha });
     if (!mk.ok) return fail('create-branch', mk);
   }
-  // 2. one commit with both files (Git Data API), authored by the God's account
-  const head = await api('GET', R + '/git/commits/' + headSha);
+  const W = '/repos/' + repo;
+  // 3. one commit with both files, authored by the God's account
+  const head = await api('GET', W + '/git/commits/' + headSha);
   if (!head.ok) return fail('read-commit', head);
-  const generated = await regenerateEditorData(all, c.eventId, c.doc, c.yaml);
-  const tree = await api('POST', R + '/git/trees', { base_tree: head.body?.tree?.sha, tree: [
-    { path: c.file, mode: '100644', type: 'blob', content: c.yaml },
+  const generated = await regenerateEditorData(all, t, c.doc, c.yaml);
+  const tree = await api('POST', W + '/git/trees', { base_tree: head.body?.tree?.sha, tree: [
+    { path: t.repoPath, mode: '100644', type: 'blob', content: c.yaml },
     { path: GENERATED_FILE, mode: '100644', type: 'blob', content: generated },
   ] });
   if (!tree.ok) return fail('write-tree', tree);
-  if (tree.body?.sha === head.body?.tree?.sha) return { error: 'no-changes', step: 'write-tree', status: 409 };
-  const msg = 'flow-editor: edit ' + c.eventId + ' (' + c.file.split('/').pop() + ')' + (c.note ? '\n\n' + c.note : '');
-  const commit = await api('POST', R + '/git/commits', { message: msg, tree: tree.body.sha, parents: [headSha] });
-  if (!commit.ok) return fail('write-commit', commit);
-  const move = await api('PATCH', R + '/git/refs/heads/' + branch, { sha: commit.body.sha, force: false });
-  if (!move.ok) return fail('move-branch', move);
-  if (mine) return { added: true, pr: { number: mine.number, url: mine.html_url }, branch, mainChanged: false, baseFound: true };
+  const fileName = t.repoPath.slice(GAME_DIR.length);
+  if (tree.body?.sha === head.body?.tree?.sha) {
+    if (!mine) return { error: 'no-changes', step: 'write-tree', status: 409 };
+  } else {
+    const msg = 'flow-editor: edit ' + fileName + (c.note ? '\n\n' + c.note : '');
+    const commit = await api('POST', W + '/git/commits', { message: msg, tree: tree.body.sha, parents: [headSha] });
+    if (!commit.ok) return fail('write-commit', commit);
+    const move = await api('PATCH', W + '/git/refs/heads/' + branch, { sha: commit.body.sha, force: false });
+    if (!move.ok) return fail('move-branch', move);
+  }
+  if (mine) {
+    let draftChanged = false; let draft = mine.draft;
+    if (mine.draft !== c.prDraft && mine.nodeId) {
+      const m = c.prDraft ? 'convertPullRequestToDraft' : 'markPullRequestReadyForReview';
+      const g = await f('https://api.github.com/graphql', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', 'user-agent': 'nes-game-worker' }, body: JSON.stringify({ query: 'mutation($id: ID!) { ' + m + '(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', variables: { id: mine.nodeId } }) });
+      const gb = (await g.json().catch(() => ({}))) as { errors?: unknown[] };
+      if (g.ok && !gb.errors) { draftChanged = true; draft = c.prDraft; }
+    }
+    return { added: true, reopened, forked: repo !== SAVE_REPO, pr: { number: mine.number, url: mine.url }, branch, headRepo: repo, draft, draftChanged, mainChanged: false, baseFound: true };
+  }
   const note = mainChanged
-    ? (baseFound ? '\n\n**main changed ' + c.file + ' after this editor version.** This branch starts from the commit the editor was built from, so GitHub shows the conflict; resolve it here, then run "node scripts/flowEditorData.mjs" and commit the regenerated editor data.'
-      : '\n\n**main changed ' + c.file + ' after this editor version** and that version was not found in the recent history, so this branch starts from main: check the diff for changes this PR would undo.')
+    ? (baseFound ? '\n\n**main changed ' + fileName + ' after this editor version.** This branch starts from the commit the editor was built from, so GitHub shows the conflict; resolve it here, then run "node scripts/flowEditorData.mjs" and commit the regenerated editor data.'
+      : '\n\n**main changed ' + fileName + ' after this editor version** and that version was not found in the recent history, so this branch starts from main: check the diff for changes this PR would undo.')
     : '';
   const pr = await api('POST', R + '/pulls', {
-    title: 'Flow Editor: edit ' + c.eventId + ' (' + c.file.split('/').pop() + ') by ' + login,
-    head: branch, base: SAVE_BASE,
-    body: 'Opened from the NES Flow Editor by @' + login + '. Changes ' + c.file + ' and the regenerated ' + GENERATED_FILE + '.\n\n'
+    title: 'Flow Editor: edit ' + fileName.split('/').pop() + (t.kind === 'case' ? ' (' + t.eventId + ')' : ' (world)') + ' by ' + login,
+    head: repo === SAVE_REPO ? branch : repo.split('/')[0] + ':' + branch, base: SAVE_BASE, draft: c.prDraft, maintainer_can_modify: true,
+    body: 'Opened from the NES Flow Editor by @' + login + '. Changes ' + t.repoPath + ' and the regenerated ' + GENERATED_FILE + '.\n\n'
+      + (forked ? 'From a fork (' + repo + '): this account has no push access to ' + SAVE_REPO + '.\n\n' : '')
       + (c.note ? 'Note: ' + c.note + '\n\n' : '') + 'Validator: 0 errors, ' + c.warnings + ' warning(s). Later saves by the same God add commits to this PR.' + note
       + '\n\nReview before merging. Nothing is deployed by this PR.',
   });
   if (!pr.ok) return fail('create-pr', pr);
-  return { added: false, pr: { number: pr.body.number, url: pr.body.html_url }, branch, mainChanged, baseFound };
+  return { added: false, reopened: false, forked, pr: { number: pr.body.number, url: pr.body.html_url }, branch, headRepo: repo, draft: c.prDraft, draftChanged: false, mainChanged, baseFound };
+}
+
+/** The God's PR for a file, refreshed from public GitHub (no token: the repo and forks are public). Falls back to the record. */
+async function prView(f: Fetch, rec: PrRecord, t: EditTarget): Promise<{ pr: { number: number; url: string; state: PrRecord['state']; draft: boolean; headRepo: string; branch: string; checked: boolean }; yaml: string | null }> {
+  let state = rec.state; let draft = rec.draft; let checked = false; let sha = '';
+  try {
+    const r = await f('https://api.github.com/repos/' + SAVE_REPO + '/pulls/' + rec.number, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'nes-game-worker', 'x-github-api-version': '2022-11-28' } });
+    if (r.ok) {
+      const b = (await r.json()) as { state?: string; merged?: boolean; merged_at?: string | null; draft?: boolean; head?: { sha?: string } };
+      state = b.state === 'open' ? 'open' : b.merged || b.merged_at ? 'merged' : 'closed';
+      draft = !!b.draft; sha = b.head?.sha ?? ''; checked = true;
+    }
+  } catch { /* GitHub unreachable or rate limited: use the record */ }
+  let yaml: string | null = state === 'merged' ? null : rec.yaml;
+  if (state !== 'merged' && sha) {
+    try {
+      const raw = await f('https://raw.githubusercontent.com/' + rec.headRepo + '/' + sha + '/' + t.repoPath, { headers: { 'user-agent': 'nes-game-worker' } });
+      if (raw.ok) yaml = await raw.text();
+    } catch { /* keep the recorded text */ }
+  }
+  return { pr: { number: rec.number, url: rec.url, state, draft, headRepo: rec.headRepo, branch: rec.branch, checked }, yaml };
 }
 
 export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: string, deps: Deps = {}): Promise<Response> {
@@ -175,23 +318,55 @@ export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: s
   if (admin instanceof Response) return admin;
   const who = await requirePolicy(req, env, EDITOR_FLAG);
   if (who instanceof Response) return who;
+  if (!canEditCases(who)) return reply({ ok: false, error: 'not-case-editor' }, 403);
   const db = env.DB as unknown as GroupDb;
   const all = deps.data ?? data;
   const configured = githubLinkConfigured(env);
+  const f = deps.fetch ?? fetch;
+  const url = new URL(req.url);
 
   if (sub === '/status' && req.method === 'GET') {
     const link = who.playerId ? await getGithubLink(db, who.playerId) : null;
-    return reply({ ok: true, configured, linked: !!link, login: link?.login ?? null, canLink: !!who.playerId, repo: SAVE_REPO, scope: SAVE_SCOPE });
+    return reply({ ok: true, configured, linked: !!link, login: link?.login ?? null, canLink: !!who.playerId, canEdit: true, repo: SAVE_REPO, scope: SAVE_SCOPE });
   }
-  if (req.method !== 'POST' || (sub !== '/start' && sub !== '/finish')) return reply({ ok: false, error: 'no-such-endpoint' }, 404);
+  if (sub === '/file' && req.method === 'GET') {
+    const t = editTargets(all).get(url.searchParams.get('key') ?? '');
+    if (!t) return reply({ ok: false, error: 'unsupported-file' }, 400);
+    if (!who.playerId) return reply({ ok: true, key: t.key, draft: null, pr: null, prYaml: null, noPlayer: true });
+    const [draft, rec] = await Promise.all([getDraft(db, who.playerId, t.key), getPrRecord(db, who.playerId, t.key)]);
+    let pr = null; let prYaml: string | null = null;
+    if (rec) {
+      const v = await prView(f, rec, t);
+      pr = v.pr; prYaml = v.yaml;
+      if (v.pr.checked && (v.pr.state !== rec.state || v.pr.draft !== rec.draft)) await setPrState(db, who.playerId, t.key, v.pr.state, v.pr.draft);
+    }
+    return reply({ ok: true, key: t.key, draft, pr, prYaml });
+  }
+  if (req.method !== 'POST' || !['/start', '/finish', '/draft', '/draft/delete'].includes(sub)) return reply({ ok: false, error: 'no-such-endpoint' }, 404);
   let b: Body;
   try { b = (await req.json()) as Body; } catch { return reply({ ok: false, error: 'bad-json' }, 400); }
   if (!b || typeof b !== 'object') return reply({ ok: false, error: 'bad-json' }, 400);
+
+  if (sub === '/draft' || sub === '/draft/delete') {
+    const t = targetOf(b, all);
+    if (!t) return reply({ ok: false, error: 'unsupported-file' }, 400);
+    if (!who.playerId) return reply({ ok: false, error: 'no-player' }, 403);
+    if (sub === '/draft/delete') { await deleteDraft(db, who.playerId, t.key); return reply({ ok: true }); }
+    if (typeof b.yaml !== 'string') return reply({ ok: false, error: 'missing-yaml' }, 400);
+    if (b.yaml.length > MAX_YAML) return reply({ ok: false, error: 'too-large' }, 413);
+    const base: DraftBase = b.base === 'pr' || b.base === 'draft' ? b.base : 'main';
+    const now = deps.now ?? Date.now();
+    await putDraft(db, who.playerId, t.key, t.kind === 'case' ? t.eventId : null, b.yaml, base, now);
+    return reply({ ok: true, updatedAt: now });
+  }
+
   const c = checkBody(b, all);
   if (c instanceof Response) return c;
-  if (c.yaml !== null && c.yaml === c.ev.caseYaml) return reply({ ok: false, error: 'no-changes' }, 409);
   if (!configured) return reply({ ok: false, error: 'github-not-configured' }, 503);
   if (!who.playerId) return reply({ ok: false, error: 'no-player' }, 403);
+  const rec = await getPrRecord(db, who.playerId, c.t.key);
+  // unchanged from main and no PR of this God to bring it into: nothing to save
+  if (c.yaml !== null && c.yaml === c.t.text && (!rec || rec.state === 'merged')) return reply({ ok: false, error: 'no-changes' }, 409);
 
   if (sub === '/start') {
     const p = await createLinkPending(db, who.playerId);
@@ -201,19 +376,22 @@ export async function flowEditorSaveApi(req: Request, env: EditorSaveEnv, sub: s
   if (typeof b.code !== 'string' || typeof b.state !== 'string') return reply({ ok: false, error: 'bad-request' }, 400);
   const verifier = await consumeLinkPending(db, who.playerId, b.state);
   if (!verifier) return reply({ ok: false, error: 'bad-state' }, 400);
-  const f = deps.fetch ?? fetch;
   const ex = await exchangeUserToken(env, b.code, editorRedirectUri(env, req.url), verifier, f);
   if (!ex.ok) return reply({ ok: false, error: ex.error }, ex.error === 'github-failed' ? 502 : 400);
   const link = await getGithubLink(db, who.playerId);
   if (link && link.githubUserId !== ex.user.id) return reply({ ok: false, error: 'github-mismatch', login: link.login }, 409);
+  let teamSync = false;
   if (!link) {
     const set = await setGithubLink(db, who.playerId, ex.user.id, ex.user.login);
     if (!set.ok) return reply({ ok: false, error: set.error }, set.error === 'github-taken' ? 409 : 400);
-    if (syncState(env as never) === 'ready') { try { await runTeamSync(env as unknown as GithubSyncEnv); } catch { /* a link never fails because the sync does */ } }
+    // owner decision 2026-12-17: linking from the editor runs the PBAC team sync too, when GITHUB_TEAM_SYNC is on
+    if (syncState(env as never) === 'ready') { try { await runTeamSync(env as unknown as GithubSyncEnv); teamSync = true; } catch { /* a link never fails because the sync does */ } }
   }
-  if (c.yaml === null) return reply({ ok: true, linked: true, login: ex.user.login });
+  if (c.yaml === null) return reply({ ok: true, linked: true, login: ex.user.login, teamSync });
   if (!ex.scopes.includes(SAVE_SCOPE) && !ex.scopes.includes('repo')) return reply({ ok: false, error: 'github-scope', login: ex.user.login }, 403);
-  const out = await commitAsGod(f, ex.token, ex.user.login, { ...c, yaml: c.yaml }, all, deps.now ?? Date.now());
-  if ('error' in out) return reply({ ok: false, ...out, login: ex.user.login }, out.error === 'no-changes' ? 409 : 502);
-  return reply({ ok: true, login: ex.user.login, ...out });
+  const out = await commitAsGod(f, ex.token, ex.user.login, { ...c, yaml: c.yaml }, all, rec && rec.state !== 'merged' ? rec : null, deps.now ?? Date.now(), deps.sleep);
+  if ('error' in out) return reply({ ok: false, ...out, login: ex.user.login }, out.status === 409 ? 409 : 502);
+  await putPrRecord(db, who.playerId, c.t.key, { login: ex.user.login, number: out.pr.number, url: out.pr.url, headRepo: out.headRepo, branch: out.branch, state: 'open', draft: out.draft, yaml: c.yaml }, deps.now ?? Date.now());
+  await deleteDraft(db, who.playerId, c.t.key);
+  return reply({ ok: true, login: ex.user.login, teamSync, ...out });
 }

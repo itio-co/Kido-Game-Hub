@@ -126,3 +126,17 @@ export function suggestions(js: unknown): Record<string, string[]> {
 }
 
 export const isCollection = (v: unknown) => isMap(v) || isSeq(v);
+
+/** World files: the path of the node whose id (or @id) is the given id, depth first; null when there is none. */
+export function findIdPath(js: unknown, id: string, at: YPath = []): YPath | null {
+  if (Array.isArray(js)) {
+    for (let i = 0; i < js.length; i++) { const p = findIdPath(js[i], id, [...at, i]); if (p) return p; }
+    return null;
+  }
+  if (js && typeof js === 'object') {
+    const o = js as Record<string, unknown>;
+    if (o.id === id || o['@id'] === id) return at;
+    for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object') { const p = findIdPath(v, id, [...at, k]); if (p) return p; } }
+  }
+  return null;
+}

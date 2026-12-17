@@ -1,5 +1,5 @@
-// /api/god/editor-pr (flow-editor 0.1.2, story nes-case01-flow): God edits case01.yaml -> server validates -> GitHub OAuth as
-// that God -> commit + PR authored by the God's own GitHub account; one open editor PR per God (later saves add commits).
+// /api/god/editor-pr (flow-editor 0.1.2, story nes-case01-flow): God edits a case or world file -> server validates -> GitHub OAuth as
+// that God -> commit + PR authored by the God's own GitHub account (fork without push access); one PR per God per file; server drafts.
 // GitHub is mocked (global fetch is replaced): no real GitHub call and no real PR. Test-only ids, tokens and passwords only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { rolldown } from 'rolldown';
 import { parse } from 'yaml';
-import { buildEditorEvents, renderEvents, gitBlobSha } from '../scripts/flowEditorData.mjs';
+import { buildEditorEvents, renderEvents, gitBlobSha, GENERATED_HEADER } from '../scripts/flowEditorData.mjs';
 
 const bundle = await rolldown({ input: 'worker/index.ts' });
 const { output } = await bundle.generate({ format: 'esm' });
@@ -37,17 +37,29 @@ const PASSWORD = 'test-only-password';
 const base = { APP_BASE: '/never', ASSETS_KV: kv, DB: db, GOD_ADMIN_PASSWORD: PASSWORD };
 const env = { ...base, GITHUB_OAUTH_CLIENT_ID: 'test-client-id', GITHUB_OAUTH_CLIENT_SECRET: 'test-only-client-secret' };
 
-const FILE = 'games/never-ending-story/src/modules/event-01/case01.yaml';
-const GENFILE = 'games/never-ending-story/worker/editor-data.generated.ts';
-const SRC = fs.readFileSync('src/modules/event-01/case01.yaml', 'utf8');
+
+const GAME = 'games/never-ending-story/';
+const KEY = 'src/modules/event-01/case01.yaml';
+const FILE = GAME + KEY;
+const GENFILE = GAME + 'worker/editor-data.generated.ts';
+const SRC = fs.readFileSync(KEY, 'utf8');
 const BASE_SHA = gitBlobSha(SRC);
 const EDITED = SRC.replace(/^([ \t]*th:[ \t]*).+$/m, '$1แก้ไขจาก editor');
 assert.notEqual(EDITED, SRC);
+const KEY2 = 'src/modules/event-02/case02.yaml';
+const SRC2 = fs.readFileSync(KEY2, 'utf8');
+const EDITED2 = SRC2.replace(/^([ \t]*th:[ \t]*).+$/m, '$1แก้คดี 02 จาก editor');
+const WKEY = 'src/modules/world/shots/case-01.yaml';
+const WSRC = fs.readFileSync(WKEY, 'utf8');
+const WEDITED = WSRC.replace('  th: ช็อตคดี 01', '  th: ช็อตคดี 01 (แก้จาก editor)');
+const WBAD = WSRC.replace('id: shot/case-01/house-map-1f', 'id: BAD ID');
+assert.notEqual(WEDITED, WSRC); assert.notEqual(WBAD, WSRC);
 
-// ---- mocked GitHub (OAuth + REST)
+// ---- mocked GitHub (OAuth + REST + GraphQL + raw)
 const USER_TOKEN = 'test-only-user-token';
+const UP = 'itio-co/Kido-Game-Hub';
 const calls = [];
-const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], mainFileSha: BASE_SHA, history: [], refStatus: 201 };
+const gh = { user: { id: 4242, login: 'God-One' }, scope: 'public_repo', pulls: [], prs: {}, nextPr: 501, push: true, forkReady: true, mainSha: {}, history: [], refStatus: 201, raw: 'raw-from-branch' };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -61,27 +73,45 @@ globalThis.fetch = async (input, init = {}) => {
     assert.equal(body.client_id, 'test-client-id'); assert.ok(body.code_verifier && body.redirect_uri.endsWith('/never/god/github/editor'));
     return json(200, { access_token: USER_TOKEN, token_type: 'bearer', scope: gh.scope });
   }
+  if (u.host === 'raw.githubusercontent.com') { assert.equal(auth, null, 'raw reads carry no token'); return new Response(gh.raw, { status: 200 }); }
   if (u.host !== 'api.github.com') throw new Error('unexpected fetch in test: ' + url);
-  assert.equal(auth, 'Bearer ' + USER_TOKEN, 'every GitHub API call uses the God user token');
-  const R = '/repos/itio-co/Kido-Game-Hub';
   const p = u.pathname;
+  const pm = p.match(/^\/repos\/itio-co\/Kido-Game-Hub\/pulls\/(\d+)$/);
+  if (pm && method === 'GET' && auth === null) { const pr = gh.prs[pm[1]]; return pr ? json(200, pr) : json(404, {}); } // public read (GET /file)
+  assert.equal(auth, 'Bearer ' + USER_TOKEN, 'every other GitHub API call uses the God user token: ' + method + ' ' + p);
+  if (p === '/graphql') return json(200, { data: {} });
   if (p === '/user') return json(200, gh.user);
-  if (p === R + '/pulls' && method === 'GET') return json(200, gh.pulls);
-  if (p === R + '/git/ref/heads/main') return json(200, { object: { sha: 'mainsha' } });
-  if (p.startsWith(R + '/git/ref/heads/')) return json(200, { object: { sha: 'branchhead' } });
-  if (p === R + '/contents/' + FILE) {
+  if (pm && method === 'GET') { const pr = gh.prs[pm[1]]; return pr ? json(200, pr) : json(404, {}); }
+  if (pm && method === 'PATCH') { const pr = gh.prs[pm[1]]; Object.assign(pr, body); return json(200, pr); }
+  const m = p.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/);
+  if (!m) return json(404, { message: 'mock: no route ' + method + ' ' + p });
+  const [, repo, rest = ''] = m;
+  if (repo === UP && rest === '' && method === 'GET') return json(200, { full_name: UP, permissions: { push: gh.push, pull: true } });
+  if (repo === UP && rest === '/forks' && method === 'POST') return json(202, { full_name: gh.user.login + '/Kido-Game-Hub' });
+  if (repo !== UP && rest === '' && method === 'GET') return gh.forkReady ? json(200, { full_name: repo }) : json(404, {});
+  if (rest === '/merge-upstream' && method === 'POST') return json(200, {});
+  if (rest === '/pulls' && method === 'GET') return json(200, gh.pulls);
+  if (rest === '/git/ref/heads/main') return json(200, { object: { sha: 'mainsha' } });
+  if (rest.startsWith('/git/ref/heads/')) return json(200, { object: { sha: 'branchhead' } });
+  if (rest.startsWith('/contents/')) {
+    const file = rest.slice('/contents/'.length);
     const ref = u.searchParams.get('ref');
-    if (ref === 'main') return json(200, { sha: gh.mainFileSha });
+    if (ref === 'main') return json(200, { sha: gh.mainSha[file] ?? gitBlobSha(fs.readFileSync(file.slice(GAME.length), 'utf8')) });
     const h = gh.history.find((x) => x.sha === ref);
     return h ? json(200, { sha: h.fileSha }) : json(404, {});
   }
-  if (p === R + '/commits') return json(200, gh.history.map((x) => ({ sha: x.sha })));
-  if (p === R + '/git/refs' && method === 'POST') return json(gh.refStatus, gh.refStatus < 300 ? {} : { message: 'Resource not accessible' });
-  if (p.startsWith(R + '/git/commits/') && method === 'GET') return json(200, { sha: p.split('/').pop(), tree: { sha: 'basetree' } });
-  if (p === R + '/git/trees' && method === 'POST') return json(201, { sha: 'newtree' });
-  if (p === R + '/git/commits' && method === 'POST') return json(201, { sha: 'newcommit' });
-  if (p.startsWith(R + '/git/refs/heads/') && method === 'PATCH') return json(200, {});
-  if (p === R + '/pulls' && method === 'POST') return json(201, { number: 501, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/501' });
+  if (rest === '/commits') return json(200, gh.history.map((x) => ({ sha: x.sha })));
+  if (rest === '/git/refs' && method === 'POST') return json(gh.refStatus, gh.refStatus < 300 ? {} : { message: 'Resource not accessible' });
+  if (rest.startsWith('/git/commits/') && method === 'GET') return json(200, { sha: rest.split('/').pop(), tree: { sha: 'basetree' } });
+  if (rest === '/git/trees' && method === 'POST') return json(201, { sha: 'newtree' });
+  if (rest === '/git/commits' && method === 'POST') return json(201, { sha: 'newcommit' });
+  if (rest.startsWith('/git/refs/heads/') && method === 'PATCH') return json(200, {});
+  if (repo === UP && rest === '/pulls' && method === 'POST') {
+    const n = gh.nextPr++;
+    const [owner, ref] = body.head.includes(':') ? body.head.split(':') : ['itio-co', body.head];
+    gh.prs[n] = { number: n, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/' + n, node_id: 'PR_' + n, state: 'open', merged: false, draft: !!body.draft, user: { login: gh.user.login }, head: { ref, sha: 'head' + n, repo: { full_name: owner === 'itio-co' ? UP : owner + '/Kido-Game-Hub' } } };
+    return json(201, gh.prs[n]);
+  }
   return json(404, { message: 'mock: no route ' + method + ' ' + p });
 };
 
@@ -97,11 +127,11 @@ const call = async (who, sub, payload, e = env, method = payload === undefined ?
 const loginRes = await worker.fetch(new Request('https://games.itio.space/never/api/god/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) }), env);
 assert.equal(loginRes.status, 200);
 const cookie = loginRes.headers.get('set-cookie').split(';')[0];
-const save = { eventId: 'case-01', yaml: EDITED, note: 'ทดสอบ' };
+const save = { key: KEY, yaml: EDITED, note: 'ทดสอบ', prDraft: true };
 /** start + GitHub round trip + finish, as the browser does it */
 async function roundTrip(who, payload) {
   const s = await call(who, '/start', payload);
-  assert.equal(s.status, 200, JSON.stringify(s.body));
+  if (s.status !== 200) return s;
   const au = new URL(s.body.url);
   assert.equal(au.origin + au.pathname, 'https://github.com/login/oauth/authorize');
   assert.equal(au.searchParams.get('scope'), 'public_repo');
@@ -109,92 +139,152 @@ async function roundTrip(who, payload) {
   assert.equal(au.searchParams.get('code_challenge_method'), 'S256');
   return call(who, '/finish', { ...payload, code: 'test-only-code-123', state: au.searchParams.get('state') });
 }
+const posts = (suffix) => calls.filter((c) => c.method === 'POST' && c.path.endsWith(suffix));
 
 try {
-  // the generated editor data is typed TypeScript, and the Worker regenerates it exactly like the build script
+  // the generated editor data is typed TypeScript (case files + world texts), and the Worker regenerates it like the build script
   const gen = fs.readFileSync('worker/editor-data.generated.ts', 'utf8');
   assert.match(gen, /export type EditorData = /); assert.match(gen, /\nconst data: EditorData = \{/); assert.match(gen, /export default data;\n$/);
   assert.ok(!fs.existsSync('worker/editor-data.generated.js'), 'the old .js module is gone');
   const all = buildEditorEvents();
   assert.equal(all.events['case-01'].caseYamlSha, BASE_SHA);
+  assert.equal(all.events['case-01'].caseFile, KEY); assert.equal(all.events['case-02'].caseFile, KEY2);
+  assert.equal(all.world.find((w) => w.path === 'shots/case-01.yaml').yaml, WSRC);
+  const saveTs = fs.readFileSync('src/modules/flow-editor/save.ts', 'utf8');
+  assert.ok(saveTs.includes(JSON.stringify(GENERATED_HEADER).slice(1, 80)), 'save.ts and the build script share one header');
 
   // gate: no session, player, cross-origin
   assert.equal((await call(null, '/status')).status, 401);
   assert.equal((await call('player', '/status')).status, 403);
   assert.equal((await call('god', '/start', save, env, 'POST', 'https://evil.example')).status, 403, 'cross-origin POST 403');
   const st = await call('god', '/status');
-  assert.deepEqual({ ...st.body, ok: undefined }, { ok: undefined, configured: true, linked: false, login: null, canLink: true, repo: 'itio-co/Kido-Game-Hub', scope: 'public_repo' });
+  assert.deepEqual({ ...st.body, ok: undefined }, { ok: undefined, configured: true, linked: false, login: null, canLink: true, canEdit: true, repo: UP, scope: 'public_repo' });
   assert.equal((await call('god', '/status', undefined, base)).body.configured, false, 'no OAuth app configured');
 
   // server-side validation happens before anything else
-  const bad = await call('god', '/start', { eventId: 'case-01', yaml: 'case: [unclosed\n' });
+  const bad = await call('god', '/start', { key: KEY, yaml: 'case: [unclosed\n' });
   assert.equal(bad.status, 422); assert.equal(bad.body.error, 'yaml-parse');
-  const invalid = await call('god', '/start', { eventId: 'case-01', yaml: EDITED.replace(/schema:\s*\S+/, 'schema: nes-case/9.9') });
+  const invalid = await call('god', '/start', { key: KEY, yaml: EDITED.replace(/schema:\s*\S+/, 'schema: nes-case/9.9') });
   assert.equal(invalid.status, 422); assert.equal(invalid.body.error, 'invalid');
-  assert.equal((await call('god', '/start', { eventId: 'case-01', yaml: EDITED.replace(/(id:\s*)case-01/, '$1case-02') })).status, 422, 'case.id must stay');
-  assert.equal((await call('god', '/start', { eventId: 'case-02', yaml: EDITED })).status, 400, 'case-02 is not editable');
-  assert.equal((await call('god', '/start', { eventId: 'case-01', yaml: SRC })).body.error, 'no-changes');
+  assert.equal((await call('god', '/start', { key: KEY, yaml: EDITED.replace(/(id:\s*)case-01/, '$1case-02') })).status, 422, 'case.id must stay');
+  assert.equal((await call('god', '/start', { key: 'src/lib/groups.ts', yaml: EDITED })).body.error, 'unsupported-file', 'only case + world files');
+  assert.equal((await call('god', '/start', { key: KEY, yaml: SRC })).body.error, 'no-changes');
   assert.equal((await call('god', '/start', save, base)).status, 503, 'OAuth app not configured -> 503');
   assert.equal((await call('cookie', '/start', save)).body.error, 'no-player', 'the password session has no GitHub account to author a PR');
+  // every case is editable (Case 02 too), and world/*.yaml, under the same permission; the older eventId body still works
+  assert.equal((await call('god', '/start', { key: KEY2, yaml: EDITED2 })).status, 200, 'Case 02 is editable');
+  assert.equal((await call('god', '/start', { eventId: 'case-01', yaml: EDITED })).status, 200, 'eventId = that case file');
+  assert.equal((await call('god', '/start', { key: WKEY, yaml: WEDITED })).status, 200, 'world file is editable');
+  const wbad = await call('god', '/start', { key: WKEY, yaml: WBAD });
+  assert.equal(wbad.status, 422); assert.equal(wbad.body.error, 'invalid', 'world validator runs on world edits');
   assert.equal(calls.length, 0, 'nothing reached GitHub so far');
+
+  // server drafts, per God per file (follow the God to another device)
+  assert.equal((await call('god', '/draft', { key: KEY, yaml: EDITED, base: 'main' })).status, 200);
+  assert.equal((await call('god', '/draft', { key: WKEY, yaml: WEDITED, base: 'main' })).status, 200);
+  let fi = await call('god', '/file?key=' + encodeURIComponent(KEY));
+  assert.equal(fi.body.draft.yaml, EDITED); assert.equal(fi.body.draft.base, 'main'); assert.equal(fi.body.pr, null);
+  assert.equal((await call('god2', '/file?key=' + encodeURIComponent(KEY))).body.draft, null, "another God never sees this God's draft");
+  assert.equal((await call('cookie', '/draft', { key: KEY, yaml: EDITED })).body.error, 'no-player');
+  assert.equal((await call('god', '/draft', { key: 'x.yaml', yaml: EDITED })).status, 400);
+  assert.equal((await call('god', '/draft/delete', { key: WKEY })).status, 200);
+  assert.equal((await call('god', '/file?key=' + encodeURIComponent(WKEY))).body.draft, null);
+  assert.equal(calls.length, 0);
+
   // invalid YAML is also rejected at /finish (the browser could change it during the round trip)
   {
     const s = await call('god', '/start', save);
     const state = new URL(s.body.url).searchParams.get('state');
-    const f = await call('god', '/finish', { eventId: 'case-01', yaml: 'case: [unclosed\n', code: 'test-only-code-123', state });
+    const f = await call('god', '/finish', { key: KEY, yaml: 'case: [unclosed\n', code: 'test-only-code-123', state });
     assert.equal(f.status, 422); assert.equal(calls.length, 0);
     assert.equal((await call('god', '/finish', { ...save, code: 'test-only-code-123', state: 'f'.repeat(48) })).body.error, 'bad-state');
   }
 
-  // first save: links the God's GitHub account and opens a PR authored by it
+  // first save: links the God's GitHub account and opens a draft PR authored by it (the God chose draft)
   calls.length = 0;
   const r1 = await roundTrip('god', save);
   assert.equal(r1.status, 200, JSON.stringify(r1.body));
-  assert.equal(r1.body.added, false); assert.equal(r1.body.login, 'God-One'); assert.equal(r1.body.pr.number, 501);
+  assert.equal(r1.body.added, false); assert.equal(r1.body.login, 'God-One'); assert.equal(r1.body.pr.number, 501); assert.equal(r1.body.forked, false);
+  assert.equal(r1.body.draft, true); assert.equal(r1.body.teamSync, false, 'GITHUB_TEAM_SYNC off: no team sync');
   assert.match(r1.body.branch, /^flow-editor\/case-01-god-one-\d{8}-\d{6}$/);
   assert.equal(r1.body.mainChanged, false);
-  const mk = calls.find((c) => c.method === 'POST' && c.path.endsWith('/git/refs'));
-  assert.equal(mk.body.sha, 'mainsha', 'new branch from main');
-  const tree = calls.find((c) => c.method === 'POST' && c.path.endsWith('/git/trees'));
+  assert.equal(posts('/git/refs')[0].body.sha, 'mainsha', 'new branch from main');
+  const tree = posts('/git/trees')[0];
   assert.equal(tree.body.base_tree, 'basetree');
   assert.deepEqual(tree.body.tree.map((x) => x.path), [FILE, GENFILE], 'one commit with the case file and the regenerated editor data');
   assert.equal(tree.body.tree[0].content, EDITED);
   const expected = structuredClone(all);
   expected.events['case-01'] = { ...expected.events['case-01'], caseDoc: parse(EDITED, { uniqueKeys: true }), caseYaml: EDITED, caseYamlSha: gitBlobSha(EDITED) };
   assert.equal(tree.body.tree[1].content, renderEvents(expected), 'the Worker writes the same .ts the build script would');
-  const pr = calls.find((c) => c.method === 'POST' && c.path.endsWith('/pulls'));
-  assert.equal(pr.body.head, r1.body.branch); assert.equal(pr.body.base, 'main'); assert.match(pr.body.body, /@God-One/); assert.match(pr.body.body, /ทดสอบ/);
-  assert.ok(calls.filter((c) => c.host === 'api.github.com').every((c) => c.auth === 'Bearer ' + USER_TOKEN));
+  const pr = posts('/pulls')[0];
+  assert.equal(pr.body.head, r1.body.branch); assert.equal(pr.body.base, 'main'); assert.equal(pr.body.draft, true);
+  assert.match(pr.body.body, /@God-One/); assert.match(pr.body.body, /ทดสอบ/);
   const st2 = await call('god', '/status');
   assert.equal(st2.body.linked, true); assert.equal(st2.body.login, 'God-One');
-
-  // second save: the God's open editor PR gets a new commit; another God's PR is never touched
-  gh.pulls = [
-    { number: 600, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/600', user: { login: 'other-god' }, head: { ref: 'flow-editor/case-01-other-god-20261216-000000', repo: { full_name: 'itio-co/Kido-Game-Hub' } } },
-    { number: 501, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/501', user: { login: 'God-One' }, head: { ref: r1.body.branch, repo: { full_name: 'itio-co/Kido-Game-Hub' } } },
-  ];
+  // the saved draft is gone; the PR is remembered and read back from public GitHub (no token) for the chooser
   calls.length = 0;
-  const r2 = await roundTrip('god', { ...save, yaml: EDITED.replace('แก้ไขจาก editor', 'แก้ครั้งที่สอง') });
+  fi = await call('god', '/file?key=' + encodeURIComponent(KEY));
+  assert.equal(fi.body.draft, null); assert.equal(fi.body.pr.number, 501); assert.equal(fi.body.pr.state, 'open'); assert.equal(fi.body.pr.draft, true);
+  assert.equal(fi.body.prYaml, 'raw-from-branch', 'the PR text comes from the branch head');
+  assert.ok(calls.every((c) => c.auth === null), 'the chooser read uses no token');
+  assert.ok(calls.some((c) => c.host === 'raw.githubusercontent.com' && c.path === '/' + UP + '/head501/' + FILE));
+
+  // second save (God now picks ready): a commit on the God's PR, which is switched to ready; another God's PR is never touched
+  gh.pulls = [{ number: 600, html_url: 'https://github.com/itio-co/Kido-Game-Hub/pull/600', user: { login: 'other-god' }, head: { ref: 'flow-editor/case-01-other-god-20261216-000000', repo: { full_name: UP } } }];
+  calls.length = 0;
+  const r2 = await roundTrip('god', { ...save, yaml: EDITED.replace('แก้ไขจาก editor', 'แก้ครั้งที่สอง'), prDraft: false });
   assert.equal(r2.status, 200, JSON.stringify(r2.body));
   assert.equal(r2.body.added, true); assert.equal(r2.body.pr.number, 501); assert.equal(r2.body.branch, r1.body.branch);
-  assert.equal(calls.some((c) => c.method === 'POST' && (c.path.endsWith('/pulls') || c.path.endsWith('/git/refs'))), false, 'no new branch or PR');
-  const moved = calls.filter((c) => c.method === 'PATCH');
-  assert.deepEqual(moved.map((c) => c.path), ['/repos/itio-co/Kido-Game-Hub/git/refs/heads/' + r1.body.branch]);
-  assert.equal(calls.some((c) => c.path.includes('other-god')), false, "another God's branch is never read or written");
-  const cm = calls.find((c) => c.method === 'POST' && c.path.endsWith('/git/commits'));
-  assert.deepEqual(cm.body.parents, ['branchhead'], 'commit on top of the PR branch');
+  assert.equal(r2.body.draft, false); assert.equal(r2.body.draftChanged, true);
+  assert.equal(posts('/pulls').length + posts('/git/refs').length, 0, 'no new branch or PR');
+  assert.deepEqual(calls.filter((c) => c.method === 'PATCH').map((c) => c.path), ['/repos/itio-co/Kido-Game-Hub/git/refs/heads/' + r1.body.branch]);
+  assert.equal(calls.some((c) => c.path.includes('other-god') || c.path.endsWith('/pulls/600')), false, "another God's PR is never read or written");
+  assert.deepEqual(posts('/git/commits')[0].body.parents, ['branchhead'], 'commit on top of the PR branch');
+  const gq = posts('/graphql')[0];
+  assert.match(gq.body.query, /markPullRequestReadyForReview/); assert.equal(gq.body.variables.id, 'PR_501');
 
-  // main changed case01.yaml since the editor's version: still saves, branching from the commit with that version (real conflict in the PR)
-  gh.pulls = []; gh.mainFileSha = 'changed-on-main'; gh.history = [{ sha: 'c3', fileSha: 'changed-on-main' }, { sha: 'c2', fileSha: BASE_SHA }];
+  // PR closed without merge: the save asks first (reopen / new)
+  gh.prs[501].state = 'closed';
+  calls.length = 0;
+  const ask = await roundTrip('god', save);
+  assert.equal(ask.status, 409); assert.equal(ask.body.error, 'pr-closed-choose'); assert.equal(ask.body.pr.number, 501);
+  assert.equal(calls.some((c) => c.method !== 'GET' && c.host === 'api.github.com'), false, 'nothing written before the God chooses');
+  const ro = await roundTrip('god', { ...save, closedPr: 'reopen' });
+  assert.equal(ro.status, 200, JSON.stringify(ro.body)); assert.equal(ro.body.reopened, true); assert.equal(ro.body.added, true); assert.equal(ro.body.pr.number, 501);
+  assert.deepEqual(calls.find((c) => c.method === 'PATCH' && c.path.endsWith('/pulls/501')).body, { state: 'open' });
+  gh.prs[501].state = 'closed';
+  calls.length = 0;
+  const nw1 = await roundTrip('god', { ...save, closedPr: 'new', prDraft: false });
+  assert.equal(nw1.status, 200); assert.equal(nw1.body.added, false); assert.equal(nw1.body.pr.number, 502); assert.equal(posts('/git/refs').length, 1, 'a new branch');
+  assert.equal(posts('/pulls')[0].body.draft, false, 'ready for review, as chosen');
+
+  // PR merged: the next save starts a new branch from main. Main changed case01.yaml meanwhile: branch from the commit with the
+  // editor's version (real conflict in the PR), or from main with a warning when that version is not in recent history.
+  Object.assign(gh.prs[502], { state: 'closed', merged: true });
+  gh.mainSha[FILE] = 'changed-on-main'; gh.history = [{ sha: 'c3', fileSha: 'changed-on-main' }, { sha: 'c2', fileSha: BASE_SHA }];
   calls.length = 0;
   const r3 = await roundTrip('god', save);
-  assert.equal(r3.status, 200); assert.equal(r3.body.mainChanged, true); assert.equal(r3.body.baseFound, true);
-  assert.equal(calls.find((c) => c.method === 'POST' && c.path.endsWith('/git/refs')).body.sha, 'c2');
-  assert.match(calls.find((c) => c.method === 'POST' && c.path.endsWith('/pulls')).body.body, /conflict/);
+  assert.equal(r3.status, 200, JSON.stringify(r3.body)); assert.equal(r3.body.added, false); assert.equal(r3.body.mainChanged, true); assert.equal(r3.body.baseFound, true);
+  assert.equal(posts('/git/refs')[0].body.sha, 'c2');
+  assert.match(posts('/pulls')[0].body.body, /conflict/);
+  Object.assign(gh.prs[r3.body.pr.number], { state: 'closed', merged: true });
   gh.history = [];
   const r4 = await roundTrip('god', save);
   assert.equal(r4.status, 200); assert.equal(r4.body.baseFound, false, 'version not in history: branch from main with a warning');
-  gh.mainFileSha = BASE_SHA;
+  delete gh.mainSha[FILE];
+
+  // a world file: its own PR (branch per file), both files in one commit, the generated data regenerated for every case
+  calls.length = 0;
+  const w1 = await roundTrip('god', { key: WKEY, yaml: WEDITED, prDraft: true });
+  assert.equal(w1.status, 200, JSON.stringify(w1.body)); assert.equal(w1.body.added, false);
+  assert.match(w1.body.branch, /^flow-editor\/world-shots-case-01-god-one-\d{8}-\d{6}$/);
+  const wt = posts('/git/trees')[0];
+  assert.deepEqual(wt.body.tree.map((x) => x.path), [GAME + WKEY, GENFILE]);
+  const wexp = structuredClone(all);
+  const wdoc = parse(WEDITED, { uniqueKeys: true });
+  for (const ev of Object.values(wexp.events)) ev.worldFiles = ev.worldFiles.map((f) => (f.path === 'shots/case-01.yaml' ? { path: f.path, doc: wdoc } : f));
+  wexp.world = wexp.world.map((w) => (w.path === 'shots/case-01.yaml' ? { path: w.path, yaml: WEDITED, sha: gitBlobSha(WEDITED) } : w));
+  assert.equal(wt.body.tree[1].content, renderEvents(wexp), 'world edit: same .ts as the build script');
 
   // errors
   gh.user = { id: 9999, login: 'someone-else' };
@@ -204,11 +294,28 @@ try {
   const sc = await roundTrip('god2', save);
   assert.equal(sc.status, 403); assert.equal(sc.body.error, 'github-scope');
   gh.scope = 'public_repo'; gh.refStatus = 403;
-  const nw = await roundTrip('god2', save);
-  assert.equal(nw.status, 502); assert.equal(nw.body.error, 'github-no-write'); assert.equal(nw.body.login, 'god-two');
+  const nwr = await roundTrip('god2', save);
+  assert.equal(nwr.status, 502); assert.equal(nwr.body.error, 'github-no-write'); assert.equal(nwr.body.login, 'god-two');
   gh.refStatus = 201;
+
+  // no push access: fork into the God's account and open the PR from the fork
+  gh.push = false; gh.pulls = [];
+  calls.length = 0;
+  const fk = await roundTrip('god2', { ...save, prDraft: false });
+  assert.equal(fk.status, 200, JSON.stringify(fk.body)); assert.equal(fk.body.forked, true); assert.equal(fk.body.headRepo, 'god-two/Kido-Game-Hub');
+  assert.equal(posts('/repos/itio-co/Kido-Game-Hub/forks').length, 1);
+  assert.equal(posts('/git/refs')[0].path, '/repos/god-two/Kido-Game-Hub/git/refs', 'branch in the fork');
+  assert.equal(posts('/git/trees')[0].path, '/repos/god-two/Kido-Game-Hub/git/trees');
+  const fpr = posts('/pulls')[0];
+  assert.equal(fpr.path, '/repos/itio-co/Kido-Game-Hub/pulls'); assert.equal(fpr.body.head, 'god-two:' + fk.body.branch); assert.match(fpr.body.body, /fork/);
+  // the next save by that God goes into the same fork PR
+  calls.length = 0;
+  const fk2 = await roundTrip('god2', { ...save, yaml: EDITED.replace('แก้ไขจาก editor', 'แก้จาก fork'), prDraft: false });
+  assert.equal(fk2.status, 200); assert.equal(fk2.body.added, true); assert.equal(fk2.body.pr.number, fk.body.pr.number);
+  assert.equal(posts('/forks').length, 0); assert.ok(calls.some((c) => c.method === 'PATCH' && c.path === '/repos/god-two/Kido-Game-Hub/git/refs/heads/' + fk.body.branch));
+  gh.push = true;
   // link only (no yaml)
-  const ln = await roundTrip('god2', { eventId: 'case-01' });
+  const ln = await roundTrip('god2', { key: KEY });
   assert.equal(ln.status, 200); assert.equal(ln.body.linked, true);
 
   // God without feature:flow-editor -> 403, nothing sent
@@ -218,6 +325,7 @@ try {
   try {
     calls.length = 0;
     assert.equal((await call('god', '/start', save)).status, 403, 'God without the flag 403');
+    assert.equal((await call('god', '/draft', { key: KEY, yaml: EDITED })).status, 403);
     assert.equal(calls.length, 0);
   } finally { Date.now = realNow; }
   console.log('flowEditorSave: all checks passed');

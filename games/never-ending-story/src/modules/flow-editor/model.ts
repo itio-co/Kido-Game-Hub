@@ -6,7 +6,7 @@
 import { coverage, indexWorld, regenList, viewFile, canonOf, type CoverageRow, type RegenItem, type WorldIndex, type WorldFile, type Node, type Entry } from '../world/index.ts';
 import type { CaseDoc, Step, Page, Hotspot, Text, Scene } from '../case-flow/index.ts';
 
-export type EditorData = { caseDoc: CaseDoc; caseYaml?: string; worldFiles: WorldFile[] };
+export type EditorData = { caseFile?: string; caseDoc: CaseDoc; caseYaml?: string; worldFiles: WorldFile[] };
 export type FileFlags = { regen: boolean; legacy: boolean; canonical: boolean; reasons: string[]; refs: string[] };
 export type Placement = { character: string; name: string; sprite: string | null; x: number; y: number; scale: number; z: number; variant?: string };
 export type Frame = {
