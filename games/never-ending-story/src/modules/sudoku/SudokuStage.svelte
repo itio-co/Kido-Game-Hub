@@ -10,6 +10,7 @@
   import { acceptHint, erase, highlights, hintsLeft, input, newRun, runFacts, select, showHint, tick, togglePencil, undo, valueCounts, type Run } from './game.ts';
   import { settingsFor, sudokuProfiles, type SudokuSettings } from './profiles.ts';
   import { GAME_ID, finishRun } from './events.ts';
+  import { liveScore } from './ruleSets.ts';
   import { variantById } from './variants.ts';
 
   /** onResult is the seam an event theme uses later; the lab only shows the result. */
@@ -176,6 +177,7 @@
     }, 250);
   });
   onDestroy(() => window.clearInterval(timer));
+  const live = $derived(run ? (phase === 'end' && run.status !== 'won' ? 0 : liveScore(runFacts(run, profileId))) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : settings.timer === 'countDown' ? t('sudoku.timeLeft', { time: formatTime(Math.max(0, settings.timeLimitSec * 1000 - run.elapsedMs)) }) : formatTime(run.elapsedMs));
 
   // ---- first clear page after the result ----
@@ -232,10 +234,10 @@
     <p class="sdk-building" data-testid="sdk-building" aria-live="polite">{t('sudoku.building')}</p>
   {:else if run && hl}
     <div class="sdk-info" data-testid="sdk-info">
-      <b>{t('sudoku.diff.' + run.puzzle.difficulty)} · {t('sudoku.board', { n: run.puzzle.board ?? 1 })}</b>
       <span data-testid="sdk-mistakes" class:warn={run.mistakes > 0}>{settings.mistakesAllowed === 'off' ? t('sudoku.mistakesFree', { n: run.mistakes }) : t('sudoku.mistakes', { n: run.mistakes, max: settings.mistakesAllowed })}</span>
       {#if clock}<span data-testid="sdk-clock" class="sdk-clock">{clock}</span>{/if}
     </div>
+    <div class="sdk-info sdk-info2"><b>{t('sudoku.diff.' + run.puzzle.difficulty)} · {t('sudoku.board', { n: run.puzzle.board ?? 1 })}</b><span data-testid="sdk-score" class="sdk-score">{t('sudoku.score', { n: live })}</span></div>
     <div class="sdk-board-wrap">
       <div class="sdk-board" role="grid" aria-label={t('sudoku.boardLabel')} data-testid="sdk-board" style="--n: {n}">
         {#each run.values as v, c (c)}
@@ -306,6 +308,7 @@
           <p class="sdk-stars" data-testid="sdk-stars" data-stars={result.stars} aria-label={t('sudoku.starsLabel', { n: result.stars })}>
             {#each [1, 2, 3] as k (k)}<span class:on={k <= result.stars}>★</span>{/each}
           </p>
+          <p class="sdk-final" data-testid="sdk-final-score">{t('sudoku.score', { n: result.score })}</p>
           <p class="sdk-meta" data-testid="sdk-result">{t('sudoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed })}</p>
           <div class="sdk-row">
             {#if result.won}<ShareAction payload={{ module: GAME_ID, gameLabel: t('sudoku.title'), stars: result.stars, isLab: true }} />{/if}
@@ -344,9 +347,12 @@
   .sdk-building { margin: auto; color: var(--text-muted); }
   /* right inset (68px) keeps the GOD bubble parked on the right edge off the mistake counter and clock */
   .sdk-info { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 0 68px 0 4px; font-size: var(--fs-sm, 13px); font-variant-numeric: tabular-nums; }
-  .sdk-info b { flex: 1; min-width: 0; font-size: var(--fs, 16px); }
+  .sdk-info b { flex: 1; min-width: 0; font-size: var(--fs, 16px); white-space: nowrap; }
+  .sdk-info2 { min-height: 22px; }
   .sdk-info .warn { color: var(--danger); font-weight: 800; }
   .sdk-clock { font-weight: 800; }
+  .sdk-score { font-weight: 800; color: var(--coin, var(--accent)); white-space: nowrap; }
+  .sdk-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; color: var(--coin, var(--accent)); }
   .sdk-board-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
   .sdk-board {
     width: min(100cqw, 100cqh); aspect-ratio: 1; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);

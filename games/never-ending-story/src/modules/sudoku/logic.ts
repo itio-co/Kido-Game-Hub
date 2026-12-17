@@ -6,14 +6,14 @@
 import { peersOf, unitsOfCell, type Grid, type Variant } from './engine.ts';
 import { bitsOf, candidateMask, popcount } from './solver.ts';
 
-export const TECHNIQUES = ['nakedSingle', 'hiddenSingle', 'lockedCandidates', 'nakedPair', 'hiddenPair', 'nakedTriple', 'hiddenTriple', 'xWing'] as const;
+export const TECHNIQUES = ['nakedSingle', 'hiddenSingle', 'lockedCandidates', 'nakedPair', 'hiddenPair', 'nakedTriple', 'hiddenTriple', 'xWing', 'swordfish', 'xyWing'] as const;
 export type Technique = (typeof TECHNIQUES)[number];
 export type Tier = 'easy' | 'normal' | 'hard';
-/** GDP table: singles = easy, pointing / pairs = normal, triples / X-wing = hard. */
+/** GDP table: singles = easy, pointing / pairs = normal, triples / X-wing = hard; owner answer 5 (2026-12-17): hard may also need Swordfish / XY-wing. */
 export const TIER_OF: Record<Technique, Tier> = {
   nakedSingle: 'easy', hiddenSingle: 'easy',
   lockedCandidates: 'normal', nakedPair: 'normal', hiddenPair: 'normal',
-  nakedTriple: 'hard', hiddenTriple: 'hard', xWing: 'hard',
+  nakedTriple: 'hard', hiddenTriple: 'hard', xWing: 'hard', swordfish: 'hard', xyWing: 'hard',
 };
 const TIER_RANK: Record<Tier, number> = { easy: 0, normal: 1, hard: 2 };
 
@@ -152,12 +152,64 @@ function xWing(v: Variant, s: State): Step | null {
   return null;
 }
 
+/** Swordfish: a digit in 2-3 cells of each of 3 base lines, all inside the same 3 cover lines; it leaves the cover lines elsewhere. */
+function swordfish(v: Variant, s: State): Step | null {
+  const byCell = unitsOfCell(v);
+  for (const [base, cover] of [['row', 'col'], ['col', 'row']] as const) {
+    const baseUnits = v.units.map((u, i) => ({ u, i })).filter((x) => x.u.kind === base);
+    const coverOf = (c: number) => byCell[c].find((i) => v.units[i].kind === cover)!;
+    const baseOf = (c: number) => byCell[c].find((i) => v.units[i].kind === base)!;
+    for (let d = 1; d <= v.size; d++) {
+      const bit = 1 << d;
+      const lines = baseUnits.map((x) => ({ i: x.i, at: x.u.cells.filter((c) => s.c[c] & bit), covers: [] as number[] }))
+        .map((x) => ({ ...x, covers: x.at.map(coverOf) }))
+        .filter((x) => x.at.length >= 2 && x.at.length <= 3);
+      for (const trio of combos(lines, 3)) {
+        const covers = new Set(trio.flatMap((l) => l.covers));
+        if (covers.size !== 3) continue;
+        const bases = new Set(trio.map((l) => l.i));
+        const elim: Step['eliminate'] = [];
+        for (const ci of covers) for (const c of v.units[ci].cells) if (!bases.has(baseOf(c)) && s.c[c] & bit) elim.push({ cell: c, value: d });
+        if (elim.length) return { technique: 'swordfish', eliminate: elim, cells: trio.flatMap((l) => l.at), values: [d] };
+      }
+    }
+  }
+  return null;
+}
+
+/** XY-wing: a pivot {x,y} sees pincers {x,z} and {y,z}; z leaves every cell that sees both pincers. */
+function xyWing(v: Variant, s: State): Step | null {
+  const peers = peersOf(v);
+  const two: number[] = [];
+  for (let i = 0; i < s.g.length; i++) if (!s.g[i] && popcount(s.c[i]) === 2) two.push(i);
+  const isTwo = new Set(two);
+  for (const pivot of two) {
+    const [x, y] = bitsOf(s.c[pivot]);
+    const wings = peers[pivot].filter((c) => isTwo.has(c));
+    const zOf = (c: number, a: number, b: number): number => {
+      const m = s.c[c];
+      if (!(m & (1 << a)) || m & (1 << b)) return 0;
+      return bitsOf(m & ~(1 << a))[0];
+    };
+    for (const [p, q] of combos(wings, 2)) {
+      for (const [a, b] of [[x, y], [y, x]] as const) {
+        const z = zOf(p, a, b);
+        if (!z || z === a || z === b || zOf(q, b, a) !== z) continue;
+        const both = peers[p].filter((c) => c !== q && c !== pivot && !s.g[c] && peers[q].includes(c) && s.c[c] & (1 << z));
+        if (both.length) return { technique: 'xyWing', eliminate: both.map((cell) => ({ cell, value: z })), cells: [pivot, p, q], values: [a, b, z] };
+      }
+    }
+  }
+  return null;
+}
+
 /** Next logical step (easiest technique first), or null when stuck or the board is broken. */
 export function findStep(v: Variant, s: State): Step | null {
   if (s.g.some((x, i) => !x && !s.c[i])) return null;
   return nakedSingle(v, s) ?? hiddenSingle(v, s) ?? lockedCandidates(v, s)
     ?? nakedSubset(v, s, 2, 'nakedPair') ?? hiddenSubset(v, s, 2, 'hiddenPair')
-    ?? nakedSubset(v, s, 3, 'nakedTriple') ?? hiddenSubset(v, s, 3, 'hiddenTriple') ?? xWing(v, s);
+    ?? nakedSubset(v, s, 3, 'nakedTriple') ?? hiddenSubset(v, s, 3, 'hiddenTriple') ?? xWing(v, s)
+    ?? swordfish(v, s) ?? xyWing(v, s);
 }
 
 export function solveLogically(v: Variant, g: readonly number[]): { solved: boolean; grid: Grid; steps: Step[]; hardest: Technique | null } {

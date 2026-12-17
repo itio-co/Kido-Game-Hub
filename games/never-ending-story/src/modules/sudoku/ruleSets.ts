@@ -1,7 +1,8 @@
 /**
  * Rule sets of Sudoku on the generic rules module (GDP section 10.2), per difficulty scope. God tunes them on the Rules page.
  * sudoku:stars gives 0-3 (0 on a loss). sudoku:score gives the base score of the difficulty; the time / mistake / hint
- * deductions are code (rules has no formulas). v1 shows only stars; the score goes with the run_finished event.
+ * deductions are code (rules has no formulas). The owner chose to show the score (2026-12-17): the play HUD and the result
+ * card show it, and it goes with the run_finished event.
  */
 import type { Facts, MetricSpec } from '../rules/engine.ts';
 import { evaluateRuleSet, registerRuleSet } from '../rules/registry.ts';
@@ -16,9 +17,9 @@ export const SUDOKU_METRICS: readonly MetricSpec[] = [
   { id: 'hintsShown', better: 'lower', min: 0, integer: true, label: on('คำใบ้ที่เปิดดู', 'Hints shown'), unit: on('ครั้ง', 'hints') },
 ];
 const SCOPES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
-/** Time for 3 stars per difficulty (provisional: the GDP says "within the level's time" without numbers). */
+/** Time for 3 stars per difficulty (owner-confirmed provisional values: the GDP says "within the level's time" without numbers). */
 export const STAR_TIME_SEC: Record<Difficulty, number> = { easy: 600, normal: 900, hard: 1500 };
-/** Base score per difficulty and the deductions (provisional numbers, hidden in v1). */
+/** Base score per difficulty and the deductions (owner-confirmed formula, shown to players). */
 export const SCORE_BASE: Record<Difficulty, number> = { easy: 1000, normal: 2000, hard: 3000 };
 export const SCORE_COST = { perSec: 1, perMistake: 50, perHint: 100 } as const;
 
@@ -39,7 +40,7 @@ export const sudokuStars = registerRuleSet({
 });
 
 export const sudokuScore = registerRuleSet({
-  id: 'sudoku:score', group: 'sudoku', label: on('ซูโดกุ: คะแนนตั้งต้น (ยังไม่แสดง)', 'Sudoku: base score (not shown yet)'),
+  id: 'sudoku:score', group: 'sudoku', label: on('ซูโดกุ: คะแนนตั้งต้น', 'Sudoku: base score'),
   metrics: SUDOKU_METRICS, outcomes: [0, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000], scopes: SCOPES,
   defaults: (scope) => ({ rules: [{ when: { metric: 'won', op: '==', value: false }, then: 0 }], otherwise: SCORE_BASE[scopeOf(scope)] }),
 });
@@ -48,6 +49,10 @@ const factsScope = (f: Facts): Difficulty => scopeOf(typeof f.difficulty === 'st
 
 export function starsFor(f: Facts): number {
   return Number(evaluateRuleSet('sudoku:stars', f, factsScope(f))) || 0;
+}
+/** Score the run would get if it ended now as a win (the HUD while playing). */
+export function liveScore(f: Facts): number {
+  return scoreFor({ ...f, won: true });
 }
 export function scoreFor(f: Facts): number {
   const base = Number(evaluateRuleSet('sudoku:score', f, factsScope(f))) || 0;

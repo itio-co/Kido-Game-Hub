@@ -43,10 +43,11 @@ export const SUDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
   { id: 'maxHints', type: 'number', label: on('คำใบ้สูงสุดต่อกระดาน (ว่าง = ไม่จำกัด)', 'Hints per board (empty = no limit)'), min: 0, max: 99, integer: true, nullable: true },
 ];
 
-/** GDP table; the switches the GDP does not list (unit highlight, pencil, auto-erase, undo, time limit) are provisional. */
+/** GDP table, with the owner's answers (2026-12-17): the helpers the GDP table does not list (unit highlight, pencil,
+ *  auto-erase, undo) are on in every profile, timeLimitSec 1200, and hints are unlimited (null) in every profile. */
 const BASE: SudokuSettings = {
   mistakesAllowed: '5', countMistake: 'wrongNumber', timer: 'countUp', timeLimitSec: 1200,
-  conflictHighlight: true, sameNumberHighlight: true, unitHighlight: true, pencil: true, autoEraseNotes: true, undo: true, maxHints: 3,
+  conflictHighlight: true, sameNumberHighlight: true, unitHighlight: true, pencil: true, autoEraseNotes: true, undo: true, maxHints: null,
 };
 
 export const sudokuProfiles = registerProfiles<SudokuSettings>({
@@ -55,8 +56,8 @@ export const sudokuProfiles = registerProfiles<SudokuSettings>({
   fallback: 'sudoku-normal',
   profiles: [
     { id: 'sudoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, mistakesAllowed: 'off', maxHints: null } },
-    { id: 'sudoku-normal', label: on('กลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE } },
-    { id: 'sudoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, mistakesAllowed: '3', conflictHighlight: false, maxHints: 1 } },
+    { id: 'sudoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE } },
+    { id: 'sudoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, mistakesAllowed: '3', conflictHighlight: false, maxHints: null } },
   ],
 });
 

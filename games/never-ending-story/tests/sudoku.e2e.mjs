@@ -1,5 +1,6 @@
 // Sudoku lab (GAME-0011): GOD opens it by its #/play route; intro (how-to only), a board with notes and highlights,
-// hint (cancel is free, accept fills and counts), loss at the profile's mistake limit, a 3-star win, resume after reload.
+// hint (cancel is free, accept fills and counts), the score on the HUD and result, loss at the profile's mistake limit,
+// a 3-star win, resume after reload, a hard board.
 // /api is mocked. 390x844 touch. Not in npm test (needs a browser and a static or Vite server):
 //   BASE=http://127.0.0.1:4741/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-sudoku/shots node tests/sudoku.e2e.mjs
 import assert from 'node:assert/strict';
@@ -57,6 +58,7 @@ const open = async () => {
   await page.evaluate(() => { window.location.hash = '#/play/sudoku'; });
   await page.locator('[data-testid="sdk-intro"]').waitFor({ timeout: 20000 });
 };
+const scoreNum = async (id) => Number((await page.locator('[data-testid="' + id + '"]').innerText()).replace(/\D+/g, ''));
 const noOverflow = async (label) => {
   const o = await page.evaluate(() => {
     const s = document.querySelector('[data-testid="sdk-stage"]');
@@ -74,7 +76,8 @@ await open();
 assert.equal(await page.locator('[data-testid="sdk-howto"] li').count(), 3, 'three how-to lines');
 assert.match(await page.locator('[data-testid="sdk-rules"]').innerText(), /ไม่มีแพ้/, 'easy profile: no loss');
 await page.locator('[data-testid="sdk-diff-btn"][data-diff="normal"]').click();
-assert.match(await page.locator('[data-testid="sdk-rules"]').innerText(), /ผิดครบ 5 ครั้งแพ้ · คำใบ้ 3 ครั้ง/, 'normal profile line');
+assert.equal(await page.locator('[data-testid="sdk-diff-btn"][data-diff="normal"]').innerText(), 'ปานกลาง', 'normal shows ปานกลาง');
+assert.match(await page.locator('[data-testid="sdk-rules"]').innerText(), /ผิดครบ 5 ครั้งแพ้ · คำใบ้ไม่จำกัด/, 'normal profile line: unlimited hints');
 await shot('lab-intro');
 
 // 2. a normal board in play: select, notes, a right number, same-number highlight
@@ -97,6 +100,8 @@ assert.equal(await stage.getAttribute('data-mistakes'), '0');
 assert.ok(await page.locator('.sdk-cell.same').count() > 1, 'same-number highlight');
 assert.ok(await page.locator('.sdk-cell.unit').count() >= 20, 'row/col/box highlight');
 await noOverflow('play');
+const hud0 = await scoreNum('sdk-score');
+assert.ok(hud0 > 1500 && hud0 <= 2000, 'normal HUD score starts near 2000: ' + hud0);
 await shot('board-in-play');
 
 // 3. hint: cancel is free, accept fills and counts one
@@ -109,10 +114,14 @@ assert.equal(await cell(target).getAttribute('data-value'), '0', 'not filled yet
 await shot('hint-dialog');
 await page.locator('[data-testid="sdk-hint-cancel"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '0', 'cancel does not count');
+const hudCancel = await scoreNum('sdk-score');
+assert.ok(hud0 - hudCancel < 30, 'cancel costs no score: ' + hud0 + ' -> ' + hudCancel);
 await page.locator('[data-testid="sdk-hint-btn"]').click();
 await page.locator('[data-testid="sdk-hint-accept"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '1', 'accept counts');
 assert.notEqual(await cell(target).getAttribute('data-value'), '0', 'accept fills');
+const hudHint = await scoreNum('sdk-score');
+assert.ok(hudCancel - hudHint >= 99 && hudCancel - hudHint < 130, 'an accepted hint costs 100: ' + hudCancel + ' -> ' + hudHint);
 
 // 4. resume after reload
 await page.reload({ waitUntil: 'domcontentloaded' });
@@ -129,6 +138,7 @@ const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => d !== normal.solution[fr
 for (let i = 0; i < 5; i++) await key(wrong[i]).click();
 await page.locator('[data-testid="sdk-lose"]').waitFor();
 assert.equal(await page.locator('[data-testid="sdk-stars"]').getAttribute('data-stars'), '0', 'loss = 0 stars');
+assert.equal(await scoreNum('sdk-final-score'), 0, 'loss = score 0');
 await shot('loss-screen');
 
 // 6. a 3-star win on easy board 1
@@ -145,7 +155,22 @@ for (let c = 0; c < 81; c++) {
 }
 await page.locator('[data-testid="sdk-win"]').waitFor();
 assert.equal(await page.locator('[data-testid="sdk-stars"]').getAttribute('data-stars'), '3', 'clean fast win = 3 stars');
+const winScore = await scoreNum('sdk-final-score');
+assert.ok(winScore > 900 && winScore <= 1000, 'easy clean win score near 1000: ' + winScore);
 await shot('win-screen');
+// 7. a hard board
+await page.locator('[data-testid="sdk-close"]').click();
+const fc = page.locator('[data-testid="first-clear-continue"], [data-testid="mg-first-clear"] button');
+if (await fc.count()) await fc.first().click();
+await open();
+await page.locator('[data-testid="sdk-diff-btn"][data-diff="hard"]').click();
+await page.locator('[data-testid="sdk-start"]').click();
+await page.locator('[data-testid="sdk-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-difficulty'), 'hard');
+const hardHud = await scoreNum('sdk-score');
+assert.ok(hardHud > 2500 && hardHud <= 3000, 'hard HUD score starts near 3000: ' + hardHud);
+await noOverflow('hard');
+await shot('hard-board');
 assert.deepEqual(errors, [], 'no page errors');
 await browser.close();
 console.log('ok sudoku e2e');

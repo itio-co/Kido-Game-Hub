@@ -2,13 +2,13 @@
 // profiles (code defaults without D1 rows), stars / score rule sets, events and first clear.
 import { CLASSIC, boxVariant, conflicts, gridString, parseGrid, peersOf, variantErrors, type Grid } from '../src/modules/sudoku/engine.ts';
 import { countSolutions, solveRandom } from '../src/modules/sudoku/solver.ts';
-import { mulberry32 } from '../src/modules/sudoku/rng.ts';
-import { TIER_OF, grade, nextHint, solveLogically } from '../src/modules/sudoku/logic.ts';
+import { mixSeed, mulberry32, shuffle } from '../src/modules/sudoku/rng.ts';
+import { TECHNIQUES, TIER_OF, grade, nextHint, solveLogically } from '../src/modules/sudoku/logic.ts';
 import { DIFFICULTIES, TARGETS, generate, boardSeed } from '../src/modules/sudoku/generator.ts';
 import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/sudoku/boards.ts';
 import { acceptHint, erase, hintsLeft, highlights, input, newRun, runFacts, select, showHint, tick, togglePencil, undo, type SudokuSettings } from '../src/modules/sudoku/game.ts';
 import { SUDOKU_PROFILE_FIELDS, sudokuProfiles, settingsFor } from '../src/modules/sudoku/profiles.ts';
-import { STAR_TIME_SEC, scoreFor, starsFor } from '../src/modules/sudoku/ruleSets.ts';
+import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/sudoku/ruleSets.ts';
 import { GAME_ID, finishRun, onSudokuEvent, type SudokuEvent } from '../src/modules/sudoku/events.ts';
 import { setProfileOverrides } from '../src/modules/profile/registry.ts';
 import { setRuleOverrides } from '../src/modules/rules/registry.ts';
@@ -94,6 +94,30 @@ test('logic: singles solve the easy puzzle; tiers follow the GDP table', () => {
   eq(TIER_OF.nakedPair, 'normal', 'pair → normal');
   eq(TIER_OF.nakedTriple, 'hard', 'triple → hard');
   eq(TIER_OF.xWing, 'hard', 'x-wing → hard');
+  eq(TIER_OF.swordfish, 'hard', 'swordfish → hard (owner answer 5)');
+  eq(TIER_OF.xyWing, 'hard', 'xy-wing → hard (owner answer 5)');
+  eq(TECHNIQUES.slice(-2), ['swordfish', 'xyWing'], 'swordfish and xy-wing are the hardest techniques tried');
+});
+
+test('logic: swordfish / xy-wing let harder boards be solved and graded hard; boards beyond them stay ungraded', () => {
+  let harder = 0, beyond = 0;
+  for (let n = 1; n <= 60; n++) {
+    const p = labPuzzle('hard', n);
+    const r = solveLogically(CLASSIC, p.givens);
+    ok(r.solved, 'hard board ' + n + ' solved by the logical solver');
+    eq(grade(CLASSIC, p.givens), 'hard', 'hard board ' + n + ' graded hard');
+    if (r.steps.some((st) => st.technique === 'swordfish' || st.technique === 'xyWing')) harder++;
+  }
+  ok(harder > 0, 'some packed hard boards need swordfish / xy-wing (' + harder + ')');
+  // minimal boards that none of the techniques finish are not graded (rejected by the generator)
+  for (let k = 0; k < 80 && beyond === 0; k++) {
+    const rng = mulberry32(mixSeed(777, k));
+    const sol = solveRandom(CLASSIC, rng)!;
+    const g = sol.slice();
+    for (const c of shuffle(rng, [...g.keys()])) { const keep = g[c]; g[c] = 0; if (countSolutions(CLASSIC, g, 2).count !== 1) g[c] = keep; }
+    if (!solveLogically(CLASSIC, g).solved) { beyond++; eq(grade(CLASSIC, g), null, 'beyond swordfish / xy-wing → no grade'); }
+  }
+  ok(beyond > 0, 'found a board beyond the techniques');
 });
 
 test('generator: every difficulty gives a unique board, in the clue range, graded to its difficulty, same seed = same board', () => {
@@ -170,8 +194,13 @@ test('profiles: code defaults per difficulty work with no stored rows (migration
   eq(EASY_SET.mistakesAllowed, 'off', 'easy never fails');
   eq(EASY_SET.maxHints, null, 'easy unlimited hints');
   eq(EASY_SET.conflictHighlight, true, 'easy conflict highlight');
-  eq([NORMAL.mistakesAllowed, NORMAL.maxHints], ['5', 3], 'normal 5 mistakes / 3 hints');
-  eq([HARD.mistakesAllowed, HARD.maxHints, HARD.conflictHighlight], ['3', 1, false], 'hard 3 / 1 / no conflict highlight');
+  eq([NORMAL.mistakesAllowed, NORMAL.maxHints], ['5', null], 'normal 5 mistakes / unlimited hints (owner answer 4)');
+  eq([HARD.mistakesAllowed, HARD.maxHints, HARD.conflictHighlight], ['3', null, false], 'hard 3 / unlimited hints / no conflict highlight');
+  for (const s of [EASY_SET, NORMAL, HARD]) {
+    eq([s.unitHighlight, s.pencil, s.autoEraseNotes, s.undo, s.timeLimitSec], [true, true, true, true, 1200], 'helpers on, 20 min (owner answer 3)');
+    eq(s.maxHints, null, 'unlimited hints stored as null');
+  }
+  eq(sudokuProfiles.list().find((p) => p.id === 'sudoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'normal profile label ปานกลาง (owner answer 7)');
   ok([EASY_SET, NORMAL, HARD].every((s) => s.timer === 'countUp' && s.countMistake === 'wrongNumber'), 'count-up, wrongNumber');
   const ids = SUDOKU_PROFILE_FIELDS.map((f) => f.id);
   eq(ids, ['mistakesAllowed', 'countMistake', 'timer', 'timeLimitSec', 'conflictHighlight', 'sameNumberHighlight', 'unitHighlight', 'pencil', 'autoEraseNotes', 'undo', 'maxHints'], 'schema fields');
@@ -255,16 +284,18 @@ test('run: win when the board is full and right; time and count-down loss', () =
 
 test('hint flow: show counts hintsShown, cancel is free, accept fills and counts 1, maxHints caps', () => {
   let r = newRun(puzzle, HARD);
-  eq(hintsLeft(r, HARD), 1, 'hard has 1');
-  const s = showHint(r, HARD)!;
+  eq(hintsLeft(r, HARD), Infinity, 'hard unlimited (owner answer 4)');
+  const CAP1: SudokuSettings = { ...HARD, maxHints: 1 };
+  const s = showHint(r, CAP1)!;
   ok(s.hint && s.run.hintsShown === 1, 'shown');
   eq(s.run.hintsUsed, 0, 'showing is not using');
   r = s.run; // cancel = keep the run as it is
   eq(r.values[s.hint.cell], 0, 'not filled');
-  r = acceptHint(r, HARD, s.hint);
+  r = acceptHint(r, CAP1, s.hint);
   eq(r.values[s.hint.cell], puzzle.solution[s.hint.cell], 'accept fills');
   eq([r.hintsUsed, r.mistakes], [1, 0], 'counts one hint, no mistake');
-  eq(showHint(r, HARD), null, 'no hints left');
+  eq(showHint(r, CAP1), null, 'no hints left when the profile caps them');
+  ok(showHint(r, HARD) !== null, 'no cap: hints stay available');
   eq(hintsLeft(newRun(puzzle, EASY_SET), EASY_SET), Infinity, 'easy unlimited');
 });
 
@@ -296,6 +327,13 @@ test('stars and score rule sets: GDP defaults, per difficulty, God override', ()
   ok(scoreFor(base) > scoreFor({ ...base, mistakes: 2, hintsUsed: 1 }), 'penalties lower the score');
   eq(scoreFor({ ...base, won: false }), 0, 'loss → 0');
   ok(scoreFor({ ...base, timeSec: 99_999 }) === 0, 'never below 0');
+  // owner answer 2: base 1000/2000/3000 − 1/s − 50/mistake − 100/hint
+  eq(scoreFor({ ...base, timeSec: 100 }), 900, 'easy 1000 − 100 s');
+  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 2, hintsUsed: 1 }), 1700, 'normal 2000 − 100 − 100 − 100');
+  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 1, hintsUsed: 2 }), 2450, 'hard 3000 − 300 − 50 − 200');
+  eq(scoreFor({ ...base, hintsShown: 5 }), 900, 'shown-then-cancelled hints cost nothing (owner answer 9)');
+  eq(liveScore({ ...base, won: false, timeSec: 50 }), 950, 'HUD score while playing counts as if won');
+  eq(STAR_TIME_SEC, { easy: 600, normal: 900, hard: 1500 }, 'owner answer 1');
   setRuleOverrides({ 'sudoku:stars@easy': { rules: [{ when: { metric: 'won', op: '==', value: true }, then: 1 }], otherwise: 0 } });
   eq(starsFor(base), 1, 'God override applies');
   setRuleOverrides({});
@@ -329,6 +367,7 @@ test('module: lab tag, version 0.1.0, locales match', () => {
   const en = read('../../src/modules/sudoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
   ok(Object.keys(th).every((k) => k.startsWith('sudoku.')), 'prefixed');
+  eq(th['sudoku.diff.normal'], 'ปานกลาง', 'normal shows ปานกลาง (owner answer 7)');
 });
 
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }
