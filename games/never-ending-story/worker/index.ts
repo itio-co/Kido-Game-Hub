@@ -23,6 +23,9 @@ import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { publicSettings } from '../src/modules/settings/server';
 import { publicProfiles } from '../src/modules/profile/server';
+import { publicQuizDecks } from '../src/modules/quiz-dash/server';
+import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
+export { LiveRoomDO } from '../src/modules/rooms/durableObject';
 import { starSpinApi } from '../src/modules/star-spin/server';
 import { canFor } from '../src/lib/policyStore';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
@@ -34,6 +37,7 @@ interface Env extends AuthEnv {
   ASSETS?: Fetcher;
   ASSETS_KV: KVNamespace;
   DB: D1Database;
+  LIVE_ROOMS?: LiveRoomNamespace;
   GOD_ADMIN_PASSWORD?: string;
   GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
@@ -437,6 +441,21 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
   // Profiles God stored (module profile): public read, cached 30 s at the edge.
   if (path === '/profiles' && req.method === 'GET') return publicProfiles(env.DB as unknown as RulesDb);
+  if (path === '/quiz-dash/decks' && req.method === 'GET') return publicQuizDecks(env.DB as unknown as RulesDb);
+  if (path === '/rooms' || path.startsWith('/rooms/')) {
+    const pid = await playerFromToken(env, req);
+    let isGod = false;
+    let nickname = '';
+    if (pid) {
+      const tok = bearer(req);
+      const role = tok ? await playerRoleByTokenHash(env.DB, await sha256Hex(tok), parseAGodIds(env.NES_A_GOD_IDS)) : null;
+      isGod = role === 'god' || role === 'super_god' || role === 'a_god';
+      const pRow = await env.DB.prepare('SELECT nickname FROM players WHERE playerId=?').bind(pid).first<{ nickname: string | null }>().catch(() => null);
+      nickname = pRow?.nickname ?? '';
+    }
+    const out = await roomsApi(req, env, path.slice('/rooms'.length), { playerId: pid, isGod, nickname }, normalizeAppBase(env.APP_BASE));
+    if (out) return out;
+  }
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   // Flow editor save (flow-editor 0.1.2): God edits Case 01 -> validates the YAML -> opens a PR on the case file.

@@ -21,6 +21,7 @@
   import { RulesAdmin } from '../rules';
   import { SettingsAdmin } from '../settings';
   import { ProfileAdmin } from '../profile';
+  import { QuizDecksAdmin } from '../quiz-dash';
   import { WheelAdmin } from '../star-spin';
   import '../../app.css';
   import { version } from '../../../package.json';
@@ -52,8 +53,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'quiz-decks' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'quiz-decks', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -95,7 +96,7 @@
     { id: 'overview', items: ['dashboard'] },
     { id: 'people', items: ['players', 'line', 'invites', 'groups'] },
     { id: 'wishes', items: ['wishes'] },
-    { id: 'content', items: ['games', 'events', 'modules', 'stars'] },
+    { id: 'content', items: ['games', 'events', 'modules', 'stars', 'quiz-decks'] },
     { id: 'design', items: ['gdp'] },
     { id: 'playgrounds', items: ['playgrounds'] },
     { id: 'rewards', items: ['achievements', 'wheels'] },
@@ -104,7 +105,7 @@
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', 'quiz-decks': '❓', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -143,6 +144,7 @@
     rules: 'rules:configure',
     settings: 'settings:configure',
     profiles: 'profile:configure',
+    'quiz-decks': 'minigame:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -315,7 +317,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles' || section === 'wheels') { /* the panels load their own data */ }
+      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles' || section === 'quiz-decks' || section === 'wheels') { /* the panels load their own data */ }
       else if (section === 'wishes' && wishDetailRef) {
         data = { ok: true };
         wishDetail = ((await god<Row>(`wishes/${encodeURIComponent(wishDetailRef)}`)) as Row).wish ?? null;
@@ -758,6 +760,8 @@
         {/if}
       {:else if section === 'profiles'}
         <ProfileAdmin request={god} canWrite={can('profile:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={profilesOwner} />
+      {:else if section === 'quiz-decks'}
+        <QuizDecksAdmin request={god} canWrite={can('minigame:configure')} onFlash={flash} />
       {:else if section === 'wheels'}
         <WheelAdmin request={god} />
       {:else if section === 'wishes' && data}

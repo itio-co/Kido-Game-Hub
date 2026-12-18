@@ -16,6 +16,7 @@ import { rulesGodApi, type RulesDb } from '../rules/server.ts';
 import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { settingsGodApi } from '../settings/server.ts';
 import { profileGodApi } from '../profile/server.ts';
+import { quizDecksGodApi } from '../quiz-dash/server.ts';
 import { wheelGodApi } from '../star-spin/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
@@ -585,7 +586,8 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     // settings 0.1.0: settings:configure + feature:settings-admin (+ rules:configure for rules fields), checked inside.
     ?? await settingsGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
     // profile 0.1.0: profile:configure + feature:profile-admin, checked inside.
-    ?? await profileGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
+    ?? await profileGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
+    ?? await quizDecksGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
   if (rulesOut) return rulesOut;
   // star-spin 0.1.0: God Wheel Editor (/api/god/wheels*).
   const wheelsOut = (path === '/wheels' || path.startsWith('/wheels/'))

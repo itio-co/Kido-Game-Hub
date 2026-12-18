@@ -21,6 +21,7 @@ export type { ShareBoard, BoardRow } from './board';
 export { default as ShareSheet } from './ShareSheet.svelte';
 export { default as LandingView } from './LandingView.svelte';
 export { default as JoinRoom } from './JoinRoom.svelte';
+export { default as QrFrame } from './QrFrame.svelte';
 export { default as BoardView } from './BoardView.svelte';
 export { default as SessionBoard } from './SessionBoard.svelte';
 export { default as GodShares } from './GodShares.svelte';
