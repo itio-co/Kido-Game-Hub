@@ -15,6 +15,7 @@
   import { ItemBox, bagPopPending } from './modules/item-box';
   import { createBackSentinel } from './lib/backStack';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, WALLET_EVENT, walletStacks, type AchievementRowData, type Wallet } from './modules/gamification';
+  import { KIDO_UI_SCREENS_FLAG, PlayerDossierKido, type DossierBagRow } from './modules/kido-ui-bridge';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
   import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
@@ -113,7 +114,7 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements' | 'kido-dossier'>(null);
   /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
   let wallet = $state<Wallet>(readWallet());
@@ -177,6 +178,7 @@
   });
   /** Achievement page: behind `feature:achievements-page` (on for God, off for players), judged for the role this page acts as. */
   const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
+  const kidoUiScreensOn = $derived(can(effective.role, KIDO_UI_SCREENS_FLAG, effective.actions));
   /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
   const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
   /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
@@ -335,6 +337,16 @@
   });
   const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements, collections: case02On ? [{ id: ZODIAC_COLLECTION, items: ZODIAC_STAR_SLUGS, owned: session.storage }] : [] });
   const achCatalog = $derived(buildCatalog(achInput));
+  const dossierBagRows = $derived.by<DossierBagRow[]>(() => {
+    const rows: DossierBagRow[] = [];
+    for (const id of walletBag.ids) {
+      rows.push({ id: `w-${id}`, name: id, kind: 'currency', qty: walletBag.counts[id] ?? 1 });
+    }
+    for (const id of session.storage) {
+      rows.push({ id: `s-${id}`, name: id, kind: 'item', qty: 1 });
+    }
+    return rows;
+  });
   function openAchievements(): void {
     overlay = 'achievements';
     void fetchAchievements().then((rows) => (achievements = rows));
@@ -1205,6 +1217,21 @@
           </svg>
         </button>
       {/if}
+      {#if kidoUiScreensOn}
+        <button
+          type="button"
+          class="hud-icon room-kido-dossier"
+          data-testid="room-kido-dossier-btn"
+          aria-label={t('kidoUi.dossier.button')}
+          title={t('kidoUi.dossier.button')}
+          onclick={() => { overlay = 'kido-dossier'; void fetchWallet().then((w) => (wallet = w)); }}
+        >
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M5 4h10l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
     {/if}
 
     {#if overlay === 'theme' && session.screen === 'player-room'}
@@ -1237,6 +1264,25 @@
       />
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
+    {:else if overlay === 'kido-dossier' && kidoUiScreensOn && session.screen === 'player-room'}
+      <PlayerDossierKido
+        playerName={save.player.name || t('kidoUi.dossier.title')}
+        roleLabel={effective.role ?? 'player'}
+        themeId={parseTheme(save.player.uiTheme)}
+        streakCount={streakView.count}
+        streakBest={streakView.best}
+        stars={wallet.balances?.star ?? 0}
+        solvedCaseIds={save.knowledge.solvedCaseIds}
+        bagRows={dossierBagRows}
+        achievementsEarned={achCatalog.earned}
+        achievementsTotal={achCatalog.total}
+        achievementsEnabled={achievementsOn}
+        onOpenBag={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+        onOpenStreak={openStreak}
+        onOpenTheme={() => (overlay = 'theme')}
+        onOpenAchievements={openAchievements}
+        onClose={() => (overlay = null)}
+      />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
       <StreakPanel view={streakView} {achievements} achievementsSummary={achievementsOn ? achCatalog : null} onOpenAchievements={openAchievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
@@ -1396,6 +1442,13 @@
     left: auto;
     z-index: 5;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 2 * clamp(44px, 18cqi, 64px) + 24px);
+  }
+  /* Kido UI Player Case Dossier button (flag feature:kido-ui-screens): directly above achievements. */
+  .hud-icon.room-kido-dossier {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 3 * clamp(44px, 18cqi, 64px) + 36px);
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }

@@ -60,6 +60,7 @@
 
 | โมดูล | เกม | หมายเหตุ |
 |---|---|---|
+| 1.3.3 | Add `feature:kido-ui-screens` feature flag (God only by default) for real NES screens migrated to Kido UI YAML. |
 | 1.3.2 | 0.12.3 | flag `feature:wish-accepted-actions` ใน `FEATURE_ACTIONS` (God ได้โดยปริยาย ผู้เล่นไม่ได้): พฤติกรรมใหม่ของหน้าคำขอ God (`nes-wish-accepted-actions`) · nes-profile-settings: action `profile:configure` (กลุ่ม config ไม่อยู่ใน god seed เหมือน `settings:configure`) และ flag `feature:profile-admin` (God ได้โดยปริยาย ผู้เล่นไม่ได้) สำหรับโมดูล `profile` 0.1.0 |
 | 1.3.1 | 0.12.2 | flag `feature:flow-editor` ใน `FEATURE_ACTIONS` (God ได้โดยปริยาย ผู้เล่นไม่ได้): เปิด Flow Editor อ่านอย่างเดียวที่ `/never/editor` (โมดูล flow-editor 0.1.0) |
 | 1.2.1 | 0.11.2 | flag `feature:sticker-album` ใน `FEATURE_ACTIONS` (God ได้โดยปริยาย ผู้เล่นไม่ได้): สติกเกอร์ในกล่องเก็บของ/กระเป๋ารวมเป็นสมุดสะสมจัดกลุ่มตามชุด (`item-box` 1.3.0, `list-view` 0.1.0) ปิด flag = ตารางเดิม · flag `feature:back-stack` (`nes-back-navigation-stack`): ปุ่ม Back และปุ่มย้อนกลับของเครื่องย้อนทีละหน้าตามหน้าต่างที่เปิดไว้ (God ได้โดยปริยาย ผู้เล่นยังไม่ได้) ดู `docs/gdd/core.md` §9.9 |

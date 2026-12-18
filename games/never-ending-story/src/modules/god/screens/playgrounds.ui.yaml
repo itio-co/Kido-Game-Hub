@@ -1,0 +1,55 @@
+schema: "kido-ui/0.1"
+id: nes-god-playgrounds
+title: "NES God Playgrounds & Kido UI Runtime"
+density: comfortable
+root:
+  id: god-pg-page
+  ui:component: page
+  children:
+    - id: god-pg-header
+      ui:component: nes-case-header
+      bind: header
+      props:
+        testid: god-pg-kido-header
+    - id: god-pg-stats
+      ui:component: nes-stat-strip
+      bind: stats
+      props:
+        testid: god-pg-kido-stats
+    - id: god-pg-actions
+      ui:component: nes-action-bar
+      bind: quickActions
+      props:
+        testid: god-pg-kido-actions
+    - id: god-pg-panel
+      ui:component: panel
+      props:
+        title: "Playgrounds Registry"
+        subtitle: "หน้าทดลองและเครื่องมือสำหรับ God ที่ลงทะเบียนใน playgroundsRegistry.ts"
+      children:
+        - id: god-pg-cards
+          ui:component: nes-evidence-card
+          bind: playgroundCards
+          props:
+            emptyText: "ยังไม่มี Playground"
+            testid: god-pg-kido-cards
+    - id: god-pg-table-panel
+      ui:component: panel
+      props:
+        title: "URLs & Targets"
+        subtitle: "สรุปเส้นทางและโหมดการเปิดของแต่ละ Playground"
+      children:
+        - id: god-pg-table
+          ui:component: table
+          bind: playgroundRows
+          props:
+            rowKey: id
+            columns:
+              - key: name
+                label: "ชื่อ"
+              - key: badge
+                label: "ป้าย"
+              - key: href
+                label: "เส้นทาง"
+              - key: target
+                label: "การเปิด"
