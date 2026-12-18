@@ -78,6 +78,25 @@ export function shouldConfirmLeave(
   return isLeaveDestination(dest);
 }
 
+/**
+ * Back stack to keep once `screen` is a hub screen (the player left the case,
+ * or is about to). Walk `history` only until the current screen or the first
+ * in-game screen (a room, a cutscene, the ending comic) and drop the rest.
+ *
+ * An empty stack under the event list becomes `[player-room]`: that list is
+ * opened from the player room, so Back returns home instead of re-entering
+ * the run that was just abandoned (Wish #17, nes-cutscene-exit-backstack).
+ */
+export function historyForHub<T extends string>(screen: string, history: readonly T[]): T[] {
+  const kept: T[] = [];
+  for (const item of history) {
+    if (item === screen || isEventRunScreen(item)) break;
+    kept.push(item);
+  }
+  if (kept.length === 0 && screen === 'event-select') return ['player-room' as T];
+  return kept;
+}
+
 /** If a mid-event save landed on a hub screen, pick the scene to snap back to. */
 export function resumeEventScreen(
   state: EventLeaveState & { history?: string[] },
