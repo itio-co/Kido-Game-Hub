@@ -1,0 +1,104 @@
+schema: kido-ui/0.1
+id: nes-game-shop-craft
+title: NES Game — Market & Crafting Bench
+description: Village market & crafting table with coin/resource badges, recipe ledger, and craft order controls.
+density: comfortable
+root:
+  id: shop-page
+  ui:component: page
+  props:
+    title: Old Town Market & Crafting Bench
+    subtitle: Never Ending Story · Combine gathered herbs, ink, and charms
+    badge: Workbench Lv.2
+  children:
+    - id: shop-resource-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: res-coins
+          ui:component: badge
+          props:
+            label: "Coins: 46"
+            variant: warning
+        - id: res-herbs
+          ui:component: badge
+          props:
+            label: "Dried Jasmine: 5"
+            variant: success
+        - id: res-wax
+          ui:component: badge
+          props:
+            label: "Beeswax Seals: 3"
+            variant: info
+    - id: shop-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: recipes-panel
+          ui:component: panel
+          props:
+            title: Available Recipes & Goods
+            colSpan: 7
+          children:
+            - id: recipes-table
+              ui:component: table
+              bind: recipes
+              props:
+                rowKey: id
+                selectedBind: craft.recipeId
+                columns:
+                  - key: name
+                    label: Item
+                  - key: ingredients
+                    label: Materials
+                  - key: cost
+                    label: Coins
+                  - key: stock
+                    label: Status
+        - id: craft-form-panel
+          ui:component: panel
+          props:
+            title: Craft Order
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: craft-field-recipe
+              ui:component: form-field
+              props:
+                label: Selected Recipe
+              children:
+                - id: craft-select-recipe
+                  ui:component: select
+                  bind: craft.recipeId
+                  props:
+                    options:
+                      - label: Jasmine Tea Satchel
+                        value: rec-tea
+                      - label: Wax-Sealed Hint Letter
+                        value: rec-letter
+                      - label: Firefly Glass Charm
+                        value: rec-charm
+            - id: craft-field-note
+              ui:component: form-field
+              props:
+                label: Gift Inscription (Optional)
+              children:
+                - id: craft-input-note
+                  ui:component: text-input
+                  bind: craft.inscription
+                  props:
+                    placeholder: Write a short dedication...
+            - id: craft-toggle-wrap
+              ui:component: toggle
+              bind: craft.giftWrap
+              props:
+                label: Wrap with silk ribbon (+2 Coins)
+            - id: craft-btn
+              ui:component: button
+              props:
+                label: Craft Item Now
+                variant: primary
+                action: craftItem

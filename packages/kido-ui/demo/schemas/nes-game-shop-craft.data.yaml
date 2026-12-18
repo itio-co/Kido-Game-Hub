@@ -1,0 +1,20 @@
+recipes:
+  - id: rec-tea
+    name: Jasmine Tea Satchel
+    ingredients: 2x Dried Jasmine
+    cost: 6
+    stock: Ready
+  - id: rec-letter
+    name: Wax-Sealed Hint Letter
+    ingredients: 1x Beeswax Seal + Parchment
+    cost: 10
+    stock: Ready
+  - id: rec-charm
+    name: Firefly Glass Charm
+    ingredients: 1x Lantern Shard + Brass Wire
+    cost: 24
+    stock: Need Shard
+craft:
+  recipeId: rec-tea
+  inscription: For Grandma Mali's afternoon tea
+  giftWrap: true

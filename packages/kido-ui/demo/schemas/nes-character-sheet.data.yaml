@@ -1,0 +1,20 @@
+quests:
+  - id: q-01
+    title: The Seventh Drawer
+    location: Study Room
+    progress: "3 / 4 clues"
+    status: Active
+  - id: q-02
+    title: Recipe of the Jasmine Tea
+    location: Old Kitchen
+    progress: "2 / 2 clues"
+    status: Ready to Turn In
+  - id: q-03
+    title: Clockmaker's Lost Key
+    location: Veranda
+    progress: "1 / 3 clues"
+    status: Active
+loadout:
+  companion: som-o
+  brassMagnifier: true
+  autoPinClues: true

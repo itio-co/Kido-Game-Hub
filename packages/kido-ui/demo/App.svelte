@@ -12,50 +12,29 @@
     type KidoEngineSnapshot,
     type KidoRendererEngine,
   } from "@itio/kido-ui";
-  import { KidoRenderer, KidoCodeEditor } from "@itio/kido-ui/svelte";
-  import { parseDocument } from "yaml";
-  import { stringify as stringifyYaml } from "yaml";
-  import adminUiYaml from "./schemas/admin-user-profile.ui.yaml?raw";
-  import adminDataYaml from "./schemas/admin-user-profile.data.yaml?raw";
-  import adminSchemaYaml from "./schemas/admin-user-profile.schema.yaml?raw";
-  import nesUiYaml from "./schemas/nes-inspector.ui.yaml?raw";
-  import nesDataYaml from "./schemas/nes-inspector.data.yaml?raw";
-  import nesSchemaYaml from "./schemas/nes-inspector.schema.yaml?raw";
+  import { KidoRenderer, KidoCodeEditor, KidoUiEditor } from "@itio/kido-ui/svelte";
+  import { parseDocument, stringify as stringifyYaml } from "yaml";
+  import {
+    DEMO_SCENARIOS,
+    SCENARIO_CATEGORIES,
+    getScenarioById,
+    resolveInitialScenarioId,
+  } from "./scenarios.js";
 
-  type PilotId = "admin" | "nes";
+  type AppMode = "showcase" | "editor";
   type StyleId = "tailwind" | "css-vars";
   type ThemeId = "kido-default" | "nes-parchment";
   type ViewId = "ui" | "ui-schema" | "data" | "schema" | "split";
   type CodeTab = "ui-schema" | "data" | "schema";
   type CodeFormat = "yaml" | "json";
 
-  interface PilotFiles {
-    base: string;
-    ui: string;
-    data: string;
-    schema: string;
-  }
-
-  const PILOTS: Record<PilotId, PilotFiles> = {
-    admin: { base: "admin-user-profile", ui: adminUiYaml, data: adminDataYaml, schema: adminSchemaYaml },
-    nes: { base: "nes-inspector", ui: nesUiYaml, data: nesDataYaml, schema: nesSchemaYaml },
-  };
-
   const VIEWS: ViewId[] = ["ui", "ui-schema", "data", "schema", "split"];
 
-  function readInitialParams(): {
-    pilot: PilotId;
-    style: StyleId;
-    theme: ThemeId;
-    density: KidoDensity;
-    view: ViewId;
-    codeTab: CodeTab;
-  } {
+  function readInitialParams() {
     const params = new URLSearchParams(window.location.search);
-    const pilot: PilotId = params.get("pilot") === "nes" ? "nes" : "admin";
-    const defaultStyle: StyleId = pilot === "nes" ? "css-vars" : "tailwind";
-    const defaultTheme: ThemeId = pilot === "nes" ? "nes-parchment" : "kido-default";
-    const defaultDensity: KidoDensity = pilot === "nes" ? "comfortable" : "compact";
+    const mode: AppMode = params.get("mode") === "editor" ? "editor" : "showcase";
+    const scenarioId = resolveInitialScenarioId(params);
+    const sc = getScenarioById(scenarioId);
 
     const styleParam = params.get("style");
     const themeParam = params.get("theme");
@@ -64,18 +43,20 @@
     const tabParam = params.get("tab") as CodeTab | null;
 
     return {
-      pilot,
-      style: styleParam === "tailwind" || styleParam === "css-vars" ? styleParam : defaultStyle,
-      theme: themeParam === "kido-default" || themeParam === "nes-parchment" ? themeParam : defaultTheme,
-      density: densityParam === "compact" || densityParam === "comfortable" ? densityParam : defaultDensity,
+      mode,
+      scenarioId,
+      style: (styleParam === "tailwind" || styleParam === "css-vars" ? styleParam : sc.defaultStyle) as StyleId,
+      theme: (themeParam === "kido-default" || themeParam === "nes-parchment" ? themeParam : sc.defaultTheme) as ThemeId,
+      density: (densityParam === "compact" || densityParam === "comfortable" ? densityParam : sc.defaultDensity) as KidoDensity,
       view: viewParam && VIEWS.includes(viewParam) ? viewParam : "ui",
-      codeTab: tabParam === "ui-schema" || tabParam === "schema" ? tabParam : "data",
+      codeTab: (tabParam === "ui-schema" || tabParam === "schema" ? tabParam : "data") as CodeTab,
     };
   }
 
   const initial = readInitialParams();
 
-  let pilot = $state<PilotId>(initial.pilot);
+  let mode = $state<AppMode>(initial.mode);
+  let scenarioId = $state<string>(initial.scenarioId);
   let styleId = $state<StyleId>(initial.style);
   let themeId = $state<ThemeId>(initial.theme);
   let density = $state<KidoDensity>(initial.density);
@@ -83,11 +64,12 @@
   let splitTab = $state<CodeTab>(initial.codeTab);
   let format = $state<CodeFormat>("yaml");
   let copied = $state<string>("");
-  /** Unparsed text while the user edits Data in Monaco (null = show engine Data). */
   let dataDraft = $state<string | null>(null);
   let dataParseError = $state<string>("");
   let monacoMarkers = $state<number>(0);
   let lastAction = $state<string>("Ready");
+
+  const activeScenario = $derived(getScenarioById(scenarioId));
 
   function getStyleAdapter(id: StyleId) {
     return id === "tailwind" ? tailwindStyleAdapter : cssVarsStyleAdapter;
@@ -106,67 +88,56 @@
         eng.setValue("profile.email", String(row.email ?? ""));
         eng.setValue("profile.role", String(row.role ?? "viewer"));
         eng.setValue("profile.mfaRequired", Boolean(row.mfa));
-        eng.setValue("statusMessage", `Loaded ${String(row.name ?? "")} (${String(row.role ?? "")}) into Profile Editor.`);
+        eng.setValue("statusMessage", `Loaded ${String(row.name ?? "")} (${String(row.role ?? "")})`);
       }
     } else if (event.type === "saveProfile") {
       const name = String(eng.getValue("profile.name") ?? "");
-      eng.setValue("statusMessage", `Saved profile changes for ${name}.`);
-    } else if (event.type === "inspectItem" && event.payload && typeof event.payload === "object") {
-      const row = (event.payload as { row?: Record<string, unknown> }).row;
-      if (row) {
-        eng.setValue(
-          "statusBanner",
-          `Inspecting "${String(row.item ?? "")}" from ${String(row.room ?? "")} [${String(row.status ?? "")}].`
-        );
-      }
-    } else if (event.type === "applyCaseSettings") {
-      const chapter = String(eng.getValue("caseSettings.chapter") ?? "");
-      eng.setValue("statusBanner", `Applied NES case settings for ${chapter}.`);
+      eng.setValue("statusMessage", `Saved profile for ${name} at ${new Date().toLocaleTimeString()}`);
+    } else if (event.type === "resetProfile") {
+      eng.setData(activeScenario.data);
+      eng.setValue("statusMessage", "Reset Data to initial file.");
     }
   }
 
-  function pilotDocument(id: PilotId) {
-    const f = PILOTS[id];
-    return { uiSchema: f.ui, data: f.data, dataSchema: f.schema };
-  }
-
+  const initialScenario = getScenarioById(initial.scenarioId);
   const engine = createKidoRendererEngine({
-    document: pilotDocument(initial.pilot),
+    uiSchema: initialScenario.ui,
+    data: initialScenario.data,
+    dataSchema: initialScenario.schema,
     styleAdapter: getStyleAdapter(initial.style),
     theme: getTheme(initial.theme),
     density: initial.density,
     onAction: handleEngineAction,
   });
 
-  let liveSnapshot = $state<KidoEngineSnapshot | null>(null);
-  $effect(() => {
-    liveSnapshot = engine.getSnapshot();
-    return engine.subscribe((next) => {
-      liveSnapshot = next;
-    });
-  });
-  const snapshot = $derived(liveSnapshot ?? engine.getSnapshot());
-  const errors = $derived(snapshot.errors);
-  const valid = $derived(snapshot.valid);
+  let snapshot = $state<KidoEngineSnapshot>(engine.getSnapshot());
 
-  function switchPilot(nextPilot: PilotId) {
-    pilot = nextPilot;
-    if (nextPilot === "admin") {
-      styleId = "tailwind";
-      themeId = "kido-default";
-      density = "compact";
-      engine.setStyleAdapter(tailwindStyleAdapter);
-      engine.setTheme(kidoDefaultTheme);
-      engine.setDocument(pilotDocument("admin"), "compact");
-    } else {
-      styleId = "css-vars";
-      themeId = "nes-parchment";
-      density = "comfortable";
-      engine.setStyleAdapter(cssVarsStyleAdapter);
-      engine.setTheme(nesTheme);
-      engine.setDocument(pilotDocument("nes"), "comfortable");
-    }
-    lastAction = `Switched to ${nextPilot === "admin" ? "Pilot 1: Kido Admin" : "Pilot 2: NES UI"}`;
+  $effect(() => {
+    const unsub = engine.subscribe((next) => {
+      snapshot = next;
+    });
+    return unsub;
+  });
+
+  const errors = $derived(snapshot.validationErrors);
+  const valid = $derived(errors.length === 0);
+  const monacoTheme = $derived<"kido-dark" | "nes-parchment">(
+    themeId === "nes-parchment" ? "nes-parchment" : "kido-dark"
+  );
+  const dataSchemaObject = $derived(parseKidoDataSchema(activeScenario.schema));
+
+  function switchScenario(nextId: string) {
+    const sc = getScenarioById(nextId);
+    scenarioId = sc.id;
+    styleId = sc.defaultStyle;
+    themeId = sc.defaultTheme;
+    density = sc.defaultDensity;
+    dataDraft = null;
+    dataParseError = "";
+    engine.setStyleAdapter(getStyleAdapter(styleId));
+    engine.setTheme(getTheme(themeId));
+    engine.setDocument({ uiSchema: sc.ui, data: sc.data, dataSchema: sc.schema }, density);
+    lastAction = `Scenario → ${sc.id}`;
   }
 
   function switchStyle(next: StyleId) {
@@ -184,27 +155,28 @@
     engine.setDensity(next);
   }
 
-  const files = $derived(PILOTS[pilot]);
-  const dataSchemaObject = $derived(parseKidoDataSchema(files.schema) as unknown as Record<string, unknown>);
-  const monacoTheme = $derived(themeId === "nes-parchment" ? "nes-parchment" : "kido-dark");
-
   function codeFor(tab: CodeTab): string {
-    if (tab === "data") {
-      if (dataDraft !== null) return dataDraft;
-      const data = snapshot.data;
-      return format === "json" ? JSON.stringify(data, null, 2) : stringifyYaml(data, { lineWidth: 120 });
+    if (tab === "data" && dataDraft !== null) return dataDraft;
+    if (tab === "ui-schema") {
+      return format === "json"
+        ? JSON.stringify(parseKidoData(activeScenario.ui), null, 2) + "\n"
+        : activeScenario.ui;
     }
-    const src = tab === "ui-schema" ? files.ui : files.schema;
-    if (format === "yaml") return src.trimEnd();
-    const obj = tab === "ui-schema" ? parseKidoData(src) : parseKidoDataSchema(src);
-    return JSON.stringify(obj, null, 2);
+    if (tab === "data") {
+      return format === "json"
+        ? JSON.stringify(snapshot.state, null, 2) + "\n"
+        : stringifyYaml(snapshot.state, { indent: 2 });
+    }
+    return format === "json"
+      ? JSON.stringify(parseKidoData(activeScenario.schema), null, 2) + "\n"
+      : activeScenario.schema;
   }
 
   function fileNameFor(tab: CodeTab): string {
-    const ext = format === "yaml" ? "yaml" : "json";
-    if (tab === "ui-schema") return `${files.base}.ui.${ext}`;
-    if (tab === "data") return `${files.base}.data.${ext} (live)`;
-    return `${files.base}.schema.${ext}`;
+    const ext = format === "json" ? "json" : "yaml";
+    if (tab === "ui-schema") return `${activeScenario.id}.ui.${ext}`;
+    if (tab === "data") return `${activeScenario.id}.data.${ext} (live)`;
+    return `${activeScenario.id}.schema.${ext}`;
   }
 
   async function copyCode(tab: CodeTab) {
@@ -248,14 +220,6 @@
     dataParseError = "";
   }
 
-  $effect(() => {
-    void pilot;
-    void activeCodeTab;
-    dataDraft = null;
-    dataParseError = "";
-  });
-
-  /** Which code tab a non-split view shows. */
   const fullCodeTab = $derived<CodeTab | null>(
     view === "ui-schema" || view === "data" || view === "schema" ? view : null
   );
@@ -333,26 +297,45 @@
     <div class="toolbar-brand">
       <span class="brand-dot"></span>
       <strong>Kido UI</strong>
-      <span class="brand-sub">Renderer Engine · Svelte 5 Adapter</span>
+      <span class="brand-sub">{mode === "editor" ? "Self-Hosted UI Editor" : "Renderer Engine"}</span>
     </div>
 
     <div class="toolbar-controls">
-      <div class="control-group" role="group" aria-label="Pilot Screen">
-        <span class="group-label">Pilot</span>
-        <button type="button" class:active={pilot === "admin"} onclick={() => switchPilot("admin")}>1. Kido Admin</button>
-        <button type="button" class:active={pilot === "nes"} onclick={() => switchPilot("nes")}>2. NES UI</button>
+      <div class="control-group" role="group" aria-label="App Mode">
+        <span class="group-label">Mode</span>
+        <button type="button" data-mode-btn="showcase" class:active={mode === "showcase"} onclick={() => (mode = "showcase")}>Showcase</button>
+        <button type="button" data-mode-btn="editor" class:active={mode === "editor"} onclick={() => (mode = "editor")}>UI Editor</button>
+      </div>
+
+      <div class="control-group" role="group" aria-label="Scenario">
+        <span class="group-label">Scenario ({DEMO_SCENARIOS.length})</span>
+        <select
+          class="scenario-select"
+          aria-label="Select UI Scenario"
+          data-testid="scenario-select"
+          value={scenarioId}
+          onchange={(e) => switchScenario((e.currentTarget as HTMLSelectElement).value)}
+        >
+          {#each SCENARIO_CATEGORIES as cat (cat)}
+            <optgroup label={cat}>
+              {#each DEMO_SCENARIOS.filter((s) => s.category === cat) as sc (sc.id)}
+                <option value={sc.id}>{sc.label}</option>
+              {/each}
+            </optgroup>
+          {/each}
+        </select>
       </div>
 
       <div class="control-group" role="group" aria-label="Style Adapter">
-        <span class="group-label">Style Adapter</span>
-        <button type="button" class:active={styleId === "tailwind"} onclick={() => switchStyle("tailwind")}>Tailwind CSS</button>
-        <button type="button" class:active={styleId === "css-vars"} onclick={() => switchStyle("css-vars")}>CSS Variables</button>
+        <span class="group-label">Style</span>
+        <button type="button" class:active={styleId === "tailwind"} onclick={() => switchStyle("tailwind")}>Tailwind</button>
+        <button type="button" class:active={styleId === "css-vars"} onclick={() => switchStyle("css-vars")}>CSS Vars</button>
       </div>
 
       <div class="control-group" role="group" aria-label="Theme">
         <span class="group-label">Theme</span>
-        <button type="button" class:active={themeId === "kido-default"} onclick={() => switchTheme("kido-default")}>Kido Default</button>
-        <button type="button" class:active={themeId === "nes-parchment"} onclick={() => switchTheme("nes-parchment")}>NES Theme</button>
+        <button type="button" class:active={themeId === "kido-default"} onclick={() => switchTheme("kido-default")}>Kido</button>
+        <button type="button" class:active={themeId === "nes-parchment"} onclick={() => switchTheme("nes-parchment")}>NES</button>
       </div>
 
       <div class="control-group" role="group" aria-label="Density">
@@ -361,35 +344,50 @@
         <button type="button" class:active={density === "comfortable"} onclick={() => switchDensity("comfortable")}>Comfortable</button>
       </div>
 
-      <div class="control-group" role="group" aria-label="View">
-        <span class="group-label">View</span>
-        <button type="button" class:active={view === "ui"} onclick={() => (view = "ui")}>
-          UI {@render validationBadge()}
-        </button>
-        <button type="button" class:active={view === "ui-schema"} onclick={() => (view = "ui-schema")}>UI Schema</button>
-        <button type="button" class:active={view === "data"} onclick={() => (view = "data")}>Data</button>
-        <button type="button" class:active={view === "schema"} onclick={() => (view = "schema")}>Schema</button>
-        <button type="button" class:active={view === "split"} onclick={() => (view = "split")}>Split</button>
-      </div>
+      {#if mode === "showcase"}
+        <div class="control-group" role="group" aria-label="View">
+          <span class="group-label">View</span>
+          <button type="button" class:active={view === "ui"} onclick={() => (view = "ui")}>
+            UI {@render validationBadge()}
+          </button>
+          <button type="button" class:active={view === "ui-schema"} onclick={() => (view = "ui-schema")}>UI Schema</button>
+          <button type="button" class:active={view === "data"} onclick={() => (view = "data")}>Data</button>
+          <button type="button" class:active={view === "schema"} onclick={() => (view = "schema")}>Schema</button>
+          <button type="button" class:active={view === "split"} onclick={() => (view = "split")}>Split</button>
+        </div>
+      {/if}
     </div>
   </header>
 
-  <main class="showcase-canvas" class:split={view === "split"}>
-    {#if showUi}
-      <div class="ui-pane">
-        <KidoRenderer {engine} />
-      </div>
-    {/if}
-    {#if activeCodeTab}
-      <div class="code-wrap">
-        {@render codePane(activeCodeTab)}
-      </div>
-    {/if}
-  </main>
+  {#if mode === "editor"}
+    <main class="editor-main">
+      <KidoUiEditor
+        uiSchema={activeScenario.ui}
+        data={activeScenario.data}
+        dataSchema={activeScenario.schema}
+        styleAdapter={getStyleAdapter(styleId)}
+        theme={getTheme(themeId)}
+        {density}
+      />
+    </main>
+  {:else}
+    <main class="showcase-canvas" class:split={view === "split"}>
+      {#if showUi}
+        <div class="ui-pane">
+          <KidoRenderer {engine} />
+        </div>
+      {/if}
+      {#if activeCodeTab}
+        <div class="code-wrap">
+          {@render codePane(activeCodeTab)}
+        </div>
+      {/if}
+    </main>
+  {/if}
 
   <footer class="showcase-footer">
-    <span>Engine: <code>KidoRendererEngine</code> (pure TS, framework-agnostic) · Layers: <code>UI Schema</code> + <code>Data</code> + <code>Schema</code></span>
-    <span>Active Adapter: <code>{styleId}</code> · Theme: <code>{themeId}</code> · Density: <code>{density}</code> · View: <code>{view}</code></span>
+    <span>Engine: <code>KidoRendererEngine</code> · Mode: <code>{mode}</code> · Scenario: <code>{activeScenario.id}</code></span>
+    <span>Adapter: <code>{styleId}</code> · Theme: <code>{themeId}</code> · Density: <code>{density}</code></span>
     <span>Last Event: <code>{lastAction}</code></span>
   </footer>
 </div>
@@ -632,4 +630,24 @@
     color: #e2e8f0;
     font-family: ui-monospace, SFMono-Regular, monospace;
   }
+
+  .scenario-select {
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.5rem;
+    max-width: 260px;
+    cursor: pointer;
+  }
+
+  .editor-main {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+  }
 </style>
+

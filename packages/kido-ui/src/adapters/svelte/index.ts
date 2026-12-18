@@ -2,8 +2,10 @@ import type { KidoAdapterRenderContext, KidoFrameworkAdapter, KidoResolvedNode }
 import KidoRenderer from "./KidoRenderer.svelte";
 import KidoNode from "./KidoNode.svelte";
 import KidoCodeEditor from "./KidoCodeEditor.svelte";
+import KidoDockLayout from "./KidoDockLayout.svelte";
+import KidoUiEditor from "../../editor/KidoUiEditor.svelte";
 
-export { KidoRenderer, KidoNode, KidoCodeEditor };
+export { KidoRenderer, KidoNode, KidoCodeEditor, KidoDockLayout, KidoUiEditor };
 
 /**
  * Svelte 5 Framework Adapter descriptor implementing KidoFrameworkAdapter.

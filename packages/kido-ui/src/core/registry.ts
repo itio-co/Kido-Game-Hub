@@ -128,6 +128,16 @@ export const BUILTIN_KIDO_COMPONENTS: readonly KidoComponentDefinition[] = [
     slots: ["root"],
     defaultProps: { language: "yaml", readOnly: true, height: "100%", theme: "kido-dark" },
   },
+  {
+    // 4-zone VS Code Workbench Shell (left / main / right / bottom) with resizable splitters and movable panels.
+    type: "dock-layout",
+    displayName: "Dock Layout",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: true,
+    slots: ["root", "left", "main", "right", "bottom"],
+    defaultProps: { leftPx: 260, rightPx: 320, bottomPx: 250 },
+  },
 ];
 
 /**

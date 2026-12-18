@@ -1,0 +1,31 @@
+schema: kido-data/0.1
+$id: hr-employee-onboarding
+title: HR Employee Onboarding Data Schema
+type: object
+required: [activeTab, employee, access, equipment]
+properties:
+  activeTab:
+    type: string
+    enum: [personal, access, equipment]
+  employee:
+    type: object
+    required: [fullName, email, workMode]
+    properties:
+      fullName: { type: string, minLength: 2 }
+      email: { type: string, format: email }
+      workMode: { type: string, enum: [onsite, hybrid, remote] }
+  access:
+    type: object
+    required: [department]
+    properties:
+      department: { type: string, enum: [engineering, design, operations] }
+      githubOrg: { type: boolean }
+      tailscaleVpn: { type: boolean }
+  equipment:
+    type: object
+    required: [laptop]
+    properties:
+      laptop: { type: string, enum: [mbp-16, x1-linux, win-dev] }
+      externalMonitor: { type: boolean }
+      needsCourier: { type: boolean }
+      shippingAddress: { type: string }

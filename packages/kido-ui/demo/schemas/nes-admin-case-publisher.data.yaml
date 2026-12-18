@@ -1,0 +1,19 @@
+modules:
+  - id: case-01-clock
+    version: 1.4.0
+    visibility: All Players
+    status: Live
+  - id: case-02-seventh-drawer
+    version: 0.9.3
+    visibility: Beta + God
+    status: Staged
+  - id: lab-crossword-duel
+    version: 0.2.1
+    visibility: God Only
+    status: In Dev
+flags:
+  case02Public: false
+  labGodOnly: true
+  kidoUiInspector: true
+release:
+  version: v0.9.4

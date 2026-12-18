@@ -1,0 +1,151 @@
+schema: kido-ui/0.1
+id: erp-purchase-order
+title: ERP — Purchase Order & Approval
+description: Vendor PO header form, line-items ledger, and conditional approval reason via dependsOn.
+density: compact
+root:
+  id: po-page
+  ui:component: page
+  props:
+    title: Purchase Order #PO-2026-0842
+    subtitle: ERP Procurement · Multi-line order with conditional executive approval
+    badge: Pending Review
+  children:
+    - id: po-summary-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: po-badges
+          ui:component: stack
+          props:
+            direction: horizontal
+            align: center
+          children:
+            - id: po-badge-total
+              ui:component: badge
+              props:
+                label: "Total: $14,850.00"
+                variant: warning
+            - id: po-badge-budget
+              ui:component: badge
+              props:
+                label: "Cost Center: ENG-INFRA"
+                variant: info
+            - id: po-badge-sla
+              ui:component: badge
+              props:
+                label: "Net 30 Terms"
+                variant: default
+        - id: po-btn-export
+          ui:component: button
+          props:
+            label: Export PDF
+            variant: secondary
+            size: sm
+            action: exportPo
+    - id: po-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: po-lines-panel
+          ui:component: panel
+          props:
+            title: Line Items
+            subtitle: Equipment and service deliverables for this PO
+            colSpan: 7
+          children:
+            - id: po-lines-table
+              ui:component: table
+              bind: lineItems
+              props:
+                rowKey: sku
+                columns:
+                  - key: sku
+                    label: SKU
+                  - key: item
+                    label: Description
+                  - key: qty
+                    label: Qty
+                  - key: unitPrice
+                    label: Unit ($)
+                  - key: subtotal
+                    label: Subtotal ($)
+            - id: po-note-text
+              ui:component: text
+              bind: statusMessage
+              props:
+                variant: muted
+        - id: po-approval-panel
+          ui:component: panel
+          props:
+            title: Vendor & Approval Controls
+            subtitle: Orders flagged expedited or rejected require a written reason
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: po-field-vendor
+              ui:component: form-field
+              props:
+                label: Vendor Name
+              children:
+                - id: po-input-vendor
+                  ui:component: text-input
+                  bind: order.vendor
+                  props:
+                    placeholder: Vendor legal name
+            - id: po-field-decision
+              ui:component: form-field
+              props:
+                label: Approval Decision
+                hint: Selecting "Reject" or enabling Expedite reveals the Justification field.
+              children:
+                - id: po-select-decision
+                  ui:component: select
+                  bind: order.decision
+                  props:
+                    options:
+                      - label: Pending Review
+                        value: pending
+                      - label: Approve PO
+                        value: approve
+                      - label: Reject PO
+                        value: reject
+            - id: po-toggle-expedite
+              ui:component: toggle
+              bind: order.expedited
+              props:
+                label: Expedite shipping (+$450 rush fee)
+            - id: po-field-reason
+              ui:component: form-field
+              props:
+                label: Approval / Rejection Justification
+                hint: Required for rejected or expedited purchase orders
+              dependsOn:
+                match: any
+                visibleWhen:
+                  - path: order.decision
+                    equals: reject
+                  - path: order.expedited
+                    truthy: true
+              children:
+                - id: po-input-reason
+                  ui:component: text-input
+                  bind: order.reason
+                  props:
+                    placeholder: Explain budget or timeline justification...
+            - id: po-actions
+              ui:component: stack
+              props:
+                direction: horizontal
+                justify: end
+              children:
+                - id: po-btn-submit
+                  ui:component: button
+                  props:
+                    label: Submit Decision
+                    variant: primary
+                    action: submitApproval

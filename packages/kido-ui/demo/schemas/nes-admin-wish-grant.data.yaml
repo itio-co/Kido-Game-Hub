@@ -1,0 +1,21 @@
+wishes:
+  - wishId: wish-0148
+    player: Grandma Mali
+    summary: Add larger font toggle in Case 02 notebook
+    kind: User Story
+    status: Open
+  - wishId: wish-0149
+    player: Somchai
+    summary: Let Som-O cat sit on the study desk
+    kind: GDP
+    status: Triaged
+  - wishId: wish-0150
+    player: Nida
+    summary: Fix clue pin overlap on narrow phones
+    kind: Bug
+    status: Open
+review:
+  wishId: wish-0148
+  decision: granted
+  rewardNote: Added Large & Extra Large text options in Player Settings!
+  awardBonusCoins: true

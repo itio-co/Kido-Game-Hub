@@ -1,0 +1,28 @@
+schema: kido-data/0.1
+$id: nes-admin-player-inspector
+title: NES Admin Player Debugger Schema
+type: object
+required: [player, inventory, override]
+properties:
+  player:
+    type: object
+    required: [id, chapter]
+    properties:
+      id: { type: string, minLength: 4 }
+      chapter: { type: string, enum: [ch-01, ch-02, sandbox] }
+  inventory:
+    type: array
+    items:
+      type: object
+      required: [itemId, name, qty, source]
+      properties:
+        itemId: { type: string }
+        name: { type: string }
+        qty: { type: number, minimum: 0 }
+        source: { type: string }
+  override:
+    type: object
+    required: [enabled]
+    properties:
+      enabled: { type: boolean }
+      reason: { type: string }

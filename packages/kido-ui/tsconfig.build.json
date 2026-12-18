@@ -11,11 +11,14 @@
     "src/core/**/*.ts",
     "src/adapters/style/**/*.ts",
     "src/themes/**/*.ts",
+    "src/editor/editorEngine.ts",
+    "src/editor/index.ts",
     "src/index.ts"
   ],
   "exclude": [
     "tests",
     "demo",
-    "src/adapters/svelte"
+    "src/adapters/svelte",
+    "src/editor/svelte.ts"
   ]
 }

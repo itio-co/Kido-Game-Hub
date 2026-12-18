@@ -39,7 +39,9 @@ export type KidoComponentType =
   | "badge"
   | "table"
   | "form-field"
-  | "tabs";
+  | "tabs"
+  | "code-editor"
+  | "dock-layout";
 
 export interface KidoDependsOnCondition {
   /** Dot-separated path into the engine state object (e.g. "profile.role"). */

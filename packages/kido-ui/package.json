@@ -16,7 +16,8 @@
     "dist",
     "src/adapters/svelte",
     "src/adapters/style/kido-vars.css",
-    "README.md"
+    "README.md",
+    "src/editor"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -42,7 +43,12 @@
       "svelte": "./src/adapters/svelte/index.ts",
       "import": "./src/adapters/svelte/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./editor": {
+      "svelte": "./src/editor/svelte.ts",
+      "types": "./dist/editor/index.d.ts",
+      "import": "./dist/editor/index.js"
+    }
   },
   "scripts": {
     "dev": "vite",
