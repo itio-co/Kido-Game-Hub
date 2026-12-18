@@ -17,6 +17,7 @@ const GAMES = [
   { id: 'knot-untangle', pre: 'ku' },
   { id: 'color-paths', pre: 'cp' },
   { id: 'squirrel-go-nuts', pre: 'sq' },
+  { id: 'sudoku', pre: 'sdk', start: 'sdk-start' },
 ];
 const seed = JSON.stringify({
   version: 1,
@@ -68,13 +69,13 @@ for (const [width, height] of [[412, 915], [360, 800]]) {
         assert.match(rcHow, /เรือรับได้ 3 ชิ้น/, 'later levels name boat capacity');
         assert.match(rcHow, /น้ำหนักรวม[^\n]*ไม่เกิน 4/, 'later levels name the weight cap');
       }
-      const r = await page.evaluate((pre) => {
+      const r = await page.evaluate(({ pre, start }) => {
         const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
         const card = document.querySelector(`[data-testid="${pre}-intro"]`);
-        const btn = document.querySelector('[data-testid="' + pre + '-accept"]');
+        const btn = document.querySelector('[data-testid="' + (start ?? pre + '-accept') + '"]');
         const h2 = document.querySelector('[data-testid="game-status-title"]');
         return { card: box(card), howto: box(card.querySelector('[data-testid="' + pre + '-howto"]')), btn: box(btn), title: h2 ? box(h2) : null, float: box(document.querySelector('[data-testid="god-float"]')), sw: document.documentElement.scrollWidth, vw: innerWidth };
-      }, g.pre);
+      }, { pre: g.pre, start: g.start });
       const where = `${g.id} ${width}x${height} float y=${y}`;
       const mid = (r.card.l + r.card.r) / 2;
       assert.ok(Math.abs(mid - r.vw / 2) <= 12, `${where}: intro card is not centered ${JSON.stringify(r)}`);
