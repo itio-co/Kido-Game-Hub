@@ -7,6 +7,7 @@
   import { EDITOR_FLAG, canOpenEditor, pickEditorEvent, type EditorEvents } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
   import FieldEditor from './FieldEditor.svelte';
+  import { contextForFile } from './formSchema.ts';
   import { openDoc, docText, setAt, deleteAt, addItem, moveItem, valueAt, pathForKey, findIdPath, edgesFrom, suggestions, type YDoc, type YPath, type FieldOps } from './yamlEdit.ts';
   import { parseYaml, validateCase } from '../case-flow/index.ts';
   import { indexWorld, validateWorld } from '../world/index.ts';
@@ -286,6 +287,8 @@
   };
   const draftJs = $derived.by(() => { void rev; return ydoc ? ydoc.toJS() : null; });
   const sugg = $derived(suggestions(draftJs));
+  /** screen / file context of the open file, picks the form schema (case, world, game, cutscene, app) */
+  const formContext = $derived(contextForFile(editKey, draftJs));
   const selPath = $derived<YPath | null>(!draftJs ? null : isWorld ? (selected?.startsWith('w:') ? findIdPath(draftJs, selected.slice(2)) : null) ?? [] : selected ? pathForKey(selected, draftJs) : null);
   const selValue = $derived.by(() => { void rev; return ydoc && selPath ? valueAt(ydoc, selPath) : null; });
   const selStep = $derived(!isWorld && selPath && selPath.length === 2 && selPath[0] === 'steps' ? String((selValue as { id?: unknown } | null)?.id ?? '') : '');
@@ -524,11 +527,11 @@
             {:else if !selPath}<p class="fe-muted">เลือกฉาก จุดกด step ลูกศร หรือบท แล้วแก้ช่องที่นี่ หรือ <button class="fe-linkbtn" data-testid="fe-whole" onclick={() => select('case')}>แก้ทุกช่องของไฟล์</button>{selected ? ' (รายการนี้คำนวณจากข้อมูลอื่น แก้ตรงไม่ได้)' : ''}</p>
             {:else}
               <h3 class="fe-fh">{selPath.length ? selPath.join(' › ') : 'ทั้งไฟล์ ' + label(editKey)}</h3>
-              {#key selPath.join('.')}<FieldEditor value={selValue} path={selPath} name={String(selPath.at(-1) ?? '')} openDepth={selPath.length ? 2 : 1} {sugg} {ops} />{/key}
+              {#key selPath.join('.')}<FieldEditor value={selValue} path={selPath} name={String(selPath.at(-1) ?? '')} openDepth={selPath.length ? 2 : 1} {sugg} {ops} context={formContext} />{/key}
               {#if selStep}
                 <h3 class="fe-fh">ลูกศรออกจาก step «{selStep}» (edges)</h3>
                 {#each edgesFrom(draftJs, selStep) as i (i)}
-                  <div class="fe-edge" data-testid={'fe-edge-' + i}><FieldEditor value={valueAt(ydoc!, ['edges', i])} path={['edges', i]} name="edge" {sugg} {ops} /><button onclick={() => ops.del(['edges', i])}>ลบลูกศร</button></div>
+                  <div class="fe-edge" data-testid={'fe-edge-' + i}><FieldEditor value={valueAt(ydoc!, ['edges', i])} path={['edges', i]} name="edge" {sugg} {ops} context={formContext} /><button onclick={() => ops.del(['edges', i])}>ลบลูกศร</button></div>
                 {/each}
                 <button data-testid="fe-edge-add" onclick={() => ops.add(['edges'], { from: selStep, to: '', when: '' })}>+ ลูกศรใหม่จาก step นี้</button>
               {/if}

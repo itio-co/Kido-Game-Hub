@@ -68,3 +68,71 @@ assert.equal((parse(docText(doc, SRC1)) as any).edges.length, js.edges.length);
 assert.deepEqual(blankLike({ id: 'x', n: 2, t: { th: 'a' }, l: [1] }), { id: '', n: 0, t: { th: '' }, l: [] });
 assert.equal(valueAt(doc, [...hp, 'x']), 12.5);
 console.log('flowEditorFields: all checks passed');
+// 7. form schema layer (JSON Form style): screen contexts, path resolution, enums, defaults, suggestions migrated
+import { SCREEN_CONTEXTS, FORM_SCHEMAS, contextForFile, schemaForPath, missingFields, defaultFor, newItemFor, CASE_FRAME_KINDS, CASE_ACTION_TYPES } from '../src/modules/flow-editor/formSchema.ts';
+assert.deepEqual(SCREEN_CONTEXTS, ['case', 'world', 'game', 'cutscene', 'app'], 'five screen / file contexts');
+for (const c of SCREEN_CONTEXTS) assert.equal(FORM_SCHEMAS[c].type, 'object', c + ' has a root object schema');
+const js2 = parse(SRC2) as any;
+assert.equal(contextForFile('src/modules/event-01/case01.yaml', js), 'case');
+assert.equal(contextForFile('src/modules/event-02/case02.yaml', js2), 'case');
+const WSRC = fs.readFileSync(new URL('../src/modules/world/props/wall-clock.yaml', import.meta.url), 'utf8');
+assert.equal(contextForFile('src/modules/world/props/wall-clock.yaml', parse(WSRC)), 'world');
+assert.equal(contextForFile('src/modules/case-flow/minigames/knot-untangle.yaml', parse(fs.readFileSync(new URL('../src/modules/case-flow/minigames/knot-untangle.yaml', import.meta.url), 'utf8'))), 'game');
+assert.equal(contextForFile('x/cut.yaml', { schema: 'nes-cutscene/0.1' }), 'cutscene');
+assert.equal(contextForFile('src/modules/dock/yaml/event.yaml', parse(fs.readFileSync(new URL('../src/modules/dock/yaml/event.yaml', import.meta.url), 'utf8'))), 'app');
+// path resolution
+assert.equal(schemaForPath('case', [])?.type, 'object');
+assert.equal(schemaForPath('case', ['scenes'])?.type, 'array');
+assert.equal(schemaForPath('case', ['scenes', living])?.type, 'object');
+assert.deepEqual(schemaForPath('case', ['scenes', living, 'hotspots', clockIdx, 'kind'])?.enum, ['door', 'object', 'clue']);
+assert.equal(schemaForPath('case', ['scenes', living, 'hotspots', clockIdx, 'x'])?.type, 'number');
+assert.equal(schemaForPath('case', ['scenes', living, 'hotspots', clockIdx, 'to'])?.suggestKey, 'to');
+assert.equal(schemaForPath('case', ['dialogues', dl, 'text', 'th'])?.type, 'text');
+assert.equal(schemaForPath('case', ['steps', opening, 'pages', 0, 'caption', 'en'])?.type, 'text');
+assert.equal(schemaForPath('case', ['edges', 0, 'from'])?.suggestKey, 'from');
+assert.deepEqual(schemaForPath('case', ['case', 'visibility'])?.enum, ['public', 'god-only']);
+assert.equal(schemaForPath('case', ['steps', opening, 'dim'])?.type, 'boolean');
+assert.equal(schemaForPath('case', ['nope']), null, 'unknown key -> null (value-driven fallback)');
+assert.equal(schemaForPath('case', ['@context', 0]), null);
+assert.equal(schemaForPath('case', ['dialogues', dl, 'text'], 'plain string'), null, 'a localized field holding a plain value falls back');
+assert.deepEqual(schemaForPath('world', ['kind'])?.enum, ['character', 'house', 'prop', 'shotset', 'style']);
+assert.equal(schemaForPath('world', ['name', 'th'])?.type, 'text');
+assert.equal(schemaForPath('game', ['lab'])?.type, 'boolean');
+assert.equal(schemaForPath('game', ['inputs', 'theme']), null, 'open maps stay value-driven');
+assert.equal(schemaForPath('cutscene', ['pages', 0, 'lines', 0, 'text', 'th'])?.type, 'text');
+assert.deepEqual(schemaForPath('app', ['panels', 0, 'side'])?.enum, ['left', 'right', 'top', 'bottom']);
+// suggestions() still returns the migrated static lists unchanged
+assert.deepEqual(suggestions(js).kind, CASE_FRAME_KINDS);
+assert.deepEqual(suggestions(js).type, CASE_ACTION_TYPES);
+assert.deepEqual(suggestions(js).when, ['always', 'now', 'afternoon', 'yesterday']);
+// missing known fields + defaults
+const hpSchema = schemaForPath('case', ['scenes', living, 'hotspots', clockIdx], js.scenes[living].hotspots[clockIdx]);
+const miss = missingFields(hpSchema, js.scenes[living].hotspots[clockIdx]).map(([k]) => k);
+assert.ok(!miss.includes('id') && !miss.includes('x'), 'present fields are not offered');
+assert.ok(miss.every((k) => !(k in js.scenes[living].hotspots[clockIdx])));
+assert.deepEqual(defaultFor(schemaForPath('case', ['steps', opening, 'dim'])), false);
+assert.deepEqual(defaultFor(schemaForPath('case', ['scenes', living, 'floor'])), 0);
+assert.deepEqual(defaultFor(schemaForPath('case', ['scenes', living, 'hotspots'])), []);
+assert.deepEqual(newItemFor(schemaForPath('case', ['scenes', living, 'hotspots']), undefined, false), { id: '' });
+assert.deepEqual(newItemFor(schemaForPath('case', ['scenes', living, 'hotspots']), js.scenes[living].hotspots[clockIdx], true), blankLike(js.scenes[living].hotspots[clockIdx]), 'with items, a new one is shaped like the last (as before)');
+// 8. lossless round trip after schema-driven edits: add a missing field with its default, add a new item, keep comments
+const doc3 = openDoc(SRC1);
+const hpNode = js.scenes[living].hotspots[clockIdx];
+const addKey = miss.find((k) => k === 'unlessFlag') ?? miss[0]!;
+setAt(doc3, [...hp, addKey], defaultFor(hpSchema!.properties![addKey]));
+addItem(doc3, ['scenes', living, 'hotspots'], newItemFor(schemaForPath('case', ['scenes', living, 'hotspots']), undefined, false));
+const out3 = docText(doc3, SRC1);
+const back3 = parse(out3) as any;
+assert.equal(back3.scenes[living].hotspots.length, js.scenes[living].hotspots.length + 1);
+assert.deepEqual(back3.scenes[living].hotspots.at(-1), { id: '' });
+assert.equal(back3.scenes[living].hotspots[clockIdx][addKey], defaultFor(hpSchema!.properties![addKey]));
+assert.deepEqual(SRC1.split('\n').filter((l) => /^\s*#/.test(l)).filter((c) => !out3.split('\n').includes(c)), [], 'comments kept after schema edits');
+for (const f of ['src/modules/world/props/wall-clock.yaml', 'src/modules/world/characters/grandma-mali.yaml', 'src/modules/dock/yaml/event.yaml']) {
+  const t = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.equal(docText(openDoc(t), t), t, f + ' round-trips byte for byte');
+}
+// minigame stubs align inline comments with extra spaces, which the serializer normalizes to one space; the data itself is unchanged
+{ const t = fs.readFileSync(new URL('../src/modules/case-flow/minigames/knot-untangle.yaml', import.meta.url), 'utf8'); assert.deepEqual(parse(docText(openDoc(t), t)), parse(t), 'minigame stub keeps its data'); }
+void hpNode;
+console.log('flowEditorFields: form schema checks passed');
+

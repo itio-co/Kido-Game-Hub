@@ -5,6 +5,7 @@
  * Round trip: an unedited case01.yaml / case02.yaml serializes back byte-for-byte (tests/flowEditorFields.test.ts).
  */
 import { parseDocument, isMap, isSeq, isScalar, type Document, type YAMLSeq } from 'yaml';
+import { CASE_ACTION_TYPES, CASE_EVENTS, CASE_FRAME_KINDS, CASE_TIME, CASE_WHEN } from './formSchema.ts';
 
 export type YPath = (string | number)[];
 export type YDoc = Document.Parsed;
@@ -116,10 +117,9 @@ export function suggestions(js: unknown): Record<string, string[]> {
   const out: Record<string, string[]> = {
     from: frames, to: [...frames, ...rooms], scene: frames, enterWhenSolved: frames, onFailBack: frames, steps: frames,
     room: rooms, toRoom: rooms, dialogue: dialogues, enter: dialogues, evidence: clues, doneEvidence: clues, gives: clues, clue: clues,
-    minigame: minigames, toEvent: ['case-02'], when: ['always', 'now', 'afternoon', 'yesterday'], time: ['now', 'afternoon', 'yesterday'],
+    minigame: minigames, toEvent: CASE_EVENTS, when: CASE_WHEN, time: CASE_TIME,
     flag: [...flags], unlessFlag: [...flags],
-    kind: ['door', 'object', 'clue', 'explore', 'dialogue', 'comic', 'inspect', 'input', 'minigame', 'walk', 'card', 'choice', 'end'],
-    type: ['go', 'toast', 'locked', 'floor', 'evidence', 'dialogue', 'lines', 'inspect-note', 'clock', 'calendar', 'minigame', 'box-lock', 'home', 'take-poster', 'show-photo', 'ending-comic', 'egg-fan', 'open-event'],
+    kind: CASE_FRAME_KINDS, type: CASE_ACTION_TYPES,
   };
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
   return out;
