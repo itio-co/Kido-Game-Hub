@@ -36,7 +36,7 @@ export function loadMonaco(): Promise<MonacoModule> {
       const monaco = (await import("monaco-editor/editor/editor.api.js")) as MonacoModule;
       await Promise.all([
         import("monaco-editor/languages/definitions/yaml/register.js"),
-        import("monaco-editor/language/json/monaco.contribution.js"),
+        import("monaco-editor/language/json/monaco.contribution" + ".js"),
       ]);
       const json = await import("monaco-editor/languages/features/json/register.js");
       monaco.json = { jsonDefaults: json.jsonDefaults as never };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { KidoAdapterRenderContext, KidoResolvedNode } from "../../core/index.js";
   import KidoNode from "./KidoNode.svelte";
+import KidoDeviceViewport from "./KidoDeviceViewport.svelte";
 
   interface Props {
     node: KidoResolvedNode;
@@ -328,6 +329,17 @@
           {/if}
         {/each}
       </div>
+    </div>
+  {:else if node.component === "device-viewport"}
+    <div class={slotClass("root")} data-kido-id={node.id} style={colSpanStyle}>
+      <KidoDeviceViewport
+        preset={typeof node.props.preset === "string" ? node.props.preset : "responsive"}
+        showToolbar={node.props.toolbar !== false}
+      >
+        {#each node.children as child (child.id)}
+          <KidoNode node={child} {context} />
+        {/each}
+      </KidoDeviceViewport>
     </div>
   {/if}
 {/if}
