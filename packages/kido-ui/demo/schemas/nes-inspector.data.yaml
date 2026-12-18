@@ -1,0 +1,32 @@
+activeTab: inspector
+selectedItemId: clue-drawer-key
+inventory:
+- id: clue-drawer-key
+  item: Brass Seventh-Drawer Key
+  room: Grandma's Bedroom
+  rarity: Key Item
+  status: Inspected
+- id: clue-photo-1984
+  item: Faded 1984 Family Photo
+  room: Living Room
+  rarity: Memory
+  status: Collected
+- id: clue-recipe-card
+  item: Stir-Fry Secret Note
+  room: Kitchen
+  rarity: Clue
+  status: Unlocked
+- id: clue-brass-coin
+  item: Lucky Coin Stack (×12)
+  room: Hallway
+  rarity: Collectible
+  status: Collected
+caseSettings:
+  chapter: 'Case 02: The Seventh Drawer'
+  protagonist: Grandma Mali
+  difficulty: cozy
+  hintLevel: gentle
+  godMode: true
+  godDebugNote: 'Trigger flashback sequence after drawer #7 unlock'
+  soundEnabled: true
+statusBanner: NES UI consumes @itio/kido-ui directly — same components & YAML engine, zero duplicated logic.

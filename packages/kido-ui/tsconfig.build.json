@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "include": [
+    "src/core/**/*.ts",
+    "src/adapters/style/**/*.ts",
+    "src/themes/**/*.ts",
+    "src/index.ts"
+  ],
+  "exclude": [
+    "tests",
+    "demo",
+    "src/adapters/svelte"
+  ]
+}

@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@source "../src/adapters/style/tailwind.ts";
+@import "@itio/kido-ui/style/kido-vars.css";
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: "Inter", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+}
