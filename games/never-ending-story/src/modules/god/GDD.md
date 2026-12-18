@@ -155,3 +155,4 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 
 ## การแยก deployment space
 ใช้ APP_BASE จาก Worker เพื่อแยกข้อมูลในเบราว์เซอร์ของแต่ละ space โดยไม่แก้ข้อมูล production; God ใช้ชื่อและ path ของ cookie แยกตาม base และต้องตั้ง secret แยกกัน
+| 2.24.4 | 2026-12-19 | FEATURE-0005 Corporate Connect: add Corporate Tenants admin section (`#/tenants`, `/api/god/tenants*`) gated by `tenant:manage` + `feature:corporate-connect`. |

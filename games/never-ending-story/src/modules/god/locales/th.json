@@ -821,5 +821,9 @@
   "god.playgrounds.kidoUi.desc": "เดโม Kido UI: UI Schema แบบ YAML, Style Adapter ของ Tailwind CSS และ CSS Variables, Code View ด้วย Monaco Editor",
   "god.nav.quiz-decks": "ชุดคำถามศึกตอบไว",
   "god.lab.game.quiz-dash": "ศึกตอบไว",
-  "god.nav.wheels": "ตั้งชุดวงล้อ"
+  "god.nav.wheels": "ตั้งชุดวงล้อ",
+  "god.nav.tenants": "องค์กร (Corporate)",
+  "god.action.tenant:manage": "จัดการ tenant องค์กร (ระงับ เลิกใช้ จำนวนที่นั่ง)",
+  "god.action.tenant:audit": "ดูบันทึกความปลอดภัยของ tenant องค์กร",
+  "god.action.feature:corporate-connect": "Flag: เชื่อมองค์กร (Corporate Connect)"
 }

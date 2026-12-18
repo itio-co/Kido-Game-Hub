@@ -80,3 +80,4 @@ core >=0.7.1, minigame-core ^1.7.3
 ## แหล่งที่มาภายนอก
 ตัวสร้าง QR ในโมดูลนี้ใช้ไลบรารี uqr 0.1.3 (สัญญาอนุญาต MIT ผู้เขียน Nayuki และ Anthony Fu)
 รูปพรีวิว OG ใช้ฟอนต์ Itim (SIL Open Font License 1.1 ไฟล์สัญญาอนุญาตอยู่ที่ `src/fonts/OFL.txt`) สร้างแอตลาสด้วยสคริปต์ `scripts/build-og-atlas.py` พื้นหลังมาจากแผงล่างของ `public/img/ending-05.jpg` (ศิลป์ของเกม ฉากหลานกับย่าดีใจด้วยกัน) บีบอัดเป็นภาพ 128 สีด้วยสคริปต์ `scripts/build-og-bg.py`
+| 1.3.3 | 2026-12-19 | FEATURE-0005 Corporate Connect: support `visibility = 'tenant'` + `tenant_id` on shares, enforce 404 for non-members on all share/room/board endpoints, filter org boards to active members using `org_nickname`, and prevent landing/OG leaks. |

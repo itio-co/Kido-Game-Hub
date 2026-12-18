@@ -23,6 +23,7 @@
   import { ProfileAdmin } from '../profile';
   import { QuizDecksAdmin } from '../quiz-dash';
   import { WheelAdmin } from '../star-spin';
+  import { CorporateAdmin } from '../corporate-connect';
   import '../../app.css';
   import { version } from '../../../package.json';
   import { buildInfo } from '../../lib/buildInfo';
@@ -53,8 +54,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'quiz-decks' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'quiz-decks', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'quiz-decks' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels' | 'tenants';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'quiz-decks', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels', 'tenants'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -101,11 +102,11 @@
     { id: 'playgrounds', items: ['playgrounds'] },
     { id: 'rewards', items: ['achievements', 'wheels'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
-    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings', 'profiles'] },
+    { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings', 'profiles', 'tenants'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', 'quiz-decks': '❓', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', 'quiz-decks': '❓', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡', tenants: '🏢' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -151,12 +152,13 @@
     groups: 'feature:groups',
     playgrounds: 'admin:access',
     wheels: 'admin:access',
+    tenants: 'tenant:manage',
   };
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
   /** Pages behind a feature flag need it as well as their action. */
-  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin' };
+  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin', tenants: 'feature:corporate-connect' };
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!SECTION_FLAG[sec] || can(SECTION_FLAG[sec]!))));
   /** settings 0.1.0: the generic form replaces the Star rules panel when the flag is on (the old panel stays as the fallback until the flag retires). */
   const genericSettings = $derived(can('feature:settings-admin') && can('settings:configure'));
@@ -317,7 +319,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles' || section === 'quiz-decks' || section === 'wheels') { /* the panels load their own data */ }
+      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles' || section === 'quiz-decks' || section === 'wheels' || section === 'tenants') { /* the panels load their own data */ }
       else if (section === 'wishes' && wishDetailRef) {
         data = { ok: true };
         wishDetail = ((await god<Row>(`wishes/${encodeURIComponent(wishDetailRef)}`)) as Row).wish ?? null;
@@ -764,6 +766,8 @@
         <QuizDecksAdmin request={god} canWrite={can('minigame:configure')} onFlash={flash} />
       {:else if section === 'wheels'}
         <WheelAdmin request={god} />
+      {:else if section === 'tenants'}
+        <CorporateAdmin />
       {:else if section === 'wishes' && data}
         <h2>{t('god.wishes.title')}</h2>
         <div class="wish-filter" data-testid="god-wishes-filters">

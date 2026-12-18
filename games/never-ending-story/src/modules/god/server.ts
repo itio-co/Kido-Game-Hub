@@ -18,6 +18,7 @@ import { settingsGodApi } from '../settings/server.ts';
 import { profileGodApi } from '../profile/server.ts';
 import { quizDecksGodApi } from '../quiz-dash/server.ts';
 import { wheelGodApi } from '../star-spin/server.ts';
+import { corporateGodApi, type CorpEnv } from '../corporate-connect/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
 import editorData from '../../../worker/editor-data.generated.ts';
@@ -599,6 +600,25 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
       })()
     : null;
   if (wheelsOut) return wheelsOut;
+  // corporate-connect 0.1.0: God Tenant Overview (/api/god/tenants*).
+  const tenantsOut = (path === '/tenants' || path.startsWith('/tenants/'))
+    ? await (async () => {
+        const flagOk = await canFor(env.DB, who, 'feature:corporate-connect');
+        if (!flagOk) return fail(403, 'forbidden');
+        const [canManage, canAudit] = await Promise.all([
+          canFor(env.DB, who, 'tenant:manage'),
+          canFor(env.DB, who, 'tenant:audit'),
+        ]);
+        const actor = who.playerId ? `${who.role}:${who.playerId.slice(0, 8)}` : `${who.role}:${who.via}`;
+        return corporateGodApi(req, env as unknown as CorpEnv, path, {
+          actorId: actor,
+          actorRole: who.role,
+          canManage,
+          canAudit,
+        });
+      })()
+    : null;
+  if (tenantsOut) return tenantsOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

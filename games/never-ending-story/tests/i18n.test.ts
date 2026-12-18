@@ -100,6 +100,7 @@ const OWNER: Record<string, string> = {
   stars: 'star-rules',
   cfg: 'settings',
   prf: 'profile',
+  corp: 'corporate-connect',
 };
 
 function ownerFromSource(source: string): string {

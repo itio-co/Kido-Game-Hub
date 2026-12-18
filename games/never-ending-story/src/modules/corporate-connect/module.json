@@ -1,0 +1,27 @@
+{
+  "id": "corporate-connect",
+  "name": "Corporate Connect",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "FEATURE-0005 Corporate Connect (seed_rev 5): Option B isolated nes-corporate D1 with TenantScopedDb wrapper, per-tenant AES-256-GCM DEK envelope encryption & HMAC-SHA-256 blind-index (crypto-agile PQC-ready), 6-digit Email OTP primary tenant creation & multi-org binding (10m TTL, 180d re-verify, per-org nickname, PDPA consent/export/delete), optional repeatable DNS TXT (_nes-verify.<domain>) admin takeover with no domain lock + audit + email notice, org-scoped shares/runs/leaderboards returning 404 to non-members, Cloudflare Email Service + self-host adapter interfaces, and HSTS.",
+  "entry": "src/modules/corporate-connect/index.ts",
+  "publicEntries": [
+    "src/modules/corporate-connect/index.ts",
+    "src/modules/corporate-connect/adapters.ts",
+    "src/modules/corporate-connect/crypto.ts",
+    "src/modules/corporate-connect/tenantDb.ts",
+    "src/modules/corporate-connect/server.ts",
+    "src/modules/corporate-connect/client.ts",
+    "src/modules/corporate-connect/CorporateConnectPanel.svelte",
+    "src/modules/corporate-connect/CorporateAdmin.svelte"
+  ],
+  "dependsOn": {
+    "core": ">=0.9.3",
+    "policy": "^1.3.0",
+    "share": "^1.3.1"
+  },
+  "tags": {
+    "gdp": "FEATURE-0005"
+  },
+  "gdd": "src/modules/corporate-connect/GDD.md"
+}

@@ -179,6 +179,8 @@
   const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
   /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
   const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
+  /** feature:corporate-connect (corporate-connect 0.1.0): Corporate Connect panel in Settings. God only for now. */
+  const corporateConnectOn = $derived(can(effective.role, 'feature:corporate-connect', effective.actions));
   /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
   const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
   /** feature:sticker-album (item-box 1.3.0): stickers go into one album slot, grouped by collection, with a grid/list view. God only for now. */
@@ -1325,6 +1327,7 @@
       metronome={barMetro}
       detail={barDetail}
       menu={settingsMenu}
+      showCorporate={corporateConnectOn}
     />
 {/snippet}
 

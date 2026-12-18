@@ -16,12 +16,19 @@ type ShareStmt = {
 };
 type ShareDb = { prepare(q: string): ShareStmt };
 
+export type TenantShareGate = {
+  checkMember(playerId: string | null, tenantId: string): Promise<boolean>;
+  memberNicknames(tenantId: string): Promise<Map<string, string>>;
+  onTenantShareCreated?(tenantId: string, playerId: string, shareCode: string, roomCode: string | null): Promise<void>;
+};
+
 export type ShareEnv = {
   DB: ShareDb;
   ASSETS_KV?: unknown;
   APP_BASE?: string;
   GOD_ADMIN_PASSWORD?: string;
   STREAK_TOKEN_KEY?: string;
+  tenantGate?: TenantShareGate;
 };
 
 const json = (data: unknown, status = 200, extra?: HeadersInit) =>
@@ -74,7 +81,20 @@ type ShareRow = {
   stats_json: string;
   created_at: number;
   room_code: string | null;
+  visibility?: string | null;
+  tenant_id?: string | null;
 };
+
+async function requireTenantShareAccess(env: ShareEnv, req: Request, row: ShareRow): Promise<{ ok: true; pid: string | null } | { ok: false }> {
+  if (row.visibility !== 'tenant' || !row.tenant_id) {
+    return { ok: true, pid: await playerFromToken(env, req) };
+  }
+  if (!env.tenantGate) return { ok: false };
+  const pid = await playerFromToken(env, req);
+  if (!pid) return { ok: false };
+  const allowed = await env.tenantGate.checkMember(pid, row.tenant_id);
+  return allowed ? { ok: true, pid } : { ok: false };
+}
 
 async function loadShare(env: ShareEnv, raw: string): Promise<ShareRow | null> {
   const room = normalizeRoomCode(raw);
@@ -173,6 +193,20 @@ async function createShare(req: Request, env: ShareEnv): Promise<Response> {
     if (parent.depth >= DEPTH_CAP) return err(400, 'depth cap');
   }
 
+  let visibility: 'link' | 'public' | 'tenant' = b.visibility === 'public' ? 'public' : b.visibility === 'tenant' ? 'tenant' : 'link';
+  let tenantId: string | null = typeof b.tenantId === 'string' && b.tenantId.trim() ? b.tenantId.trim() : null;
+  if (parent?.visibility === 'tenant' && parent.tenant_id) {
+    visibility = 'tenant';
+    tenantId = parent.tenant_id;
+  }
+  if (visibility === 'tenant') {
+    if (!tenantId || !env.tenantGate || !(await env.tenantGate.checkMember(pid, tenantId))) {
+      return err(404, 'not found');
+    }
+  } else {
+    tenantId = null;
+  }
+
   const stats: ShareStats = { score: run.score, timeMs: run.timeMs };
   if (b.stats && typeof b.stats === 'object') {
     const s = b.stats as Record<string, unknown>;
@@ -192,19 +226,29 @@ async function createShare(req: Request, env: ShareEnv): Promise<Response> {
   const root = parent ? parent.root_share_code : code;
   const depth = parent ? parent.depth + 1 : 0;
   try {
-    await env.DB.prepare(
-      `INSERT INTO shares (code, player_id, session_id, parent_share_code, root_share_code, depth, module, module_version, setting_json, stats_json, created_at, room_code)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(code, pid, sessionId, parent?.code ?? null, root, depth, setting.module, setting.moduleVersion, JSON.stringify(setting), JSON.stringify(stats), now, roomCode).run();
+    if (visibility === 'tenant' && tenantId) {
+      await env.DB.prepare(
+        `INSERT INTO shares (code, player_id, session_id, parent_share_code, root_share_code, depth, module, module_version, setting_json, stats_json, created_at, room_code, visibility, tenant_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(code, pid, sessionId, parent?.code ?? null, root, depth, setting.module, setting.moduleVersion, JSON.stringify(setting), JSON.stringify(stats), now, roomCode, visibility, tenantId).run();
+      await env.tenantGate?.onTenantShareCreated?.(tenantId, pid, code, roomCode);
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO shares (code, player_id, session_id, parent_share_code, root_share_code, depth, module, module_version, setting_json, stats_json, created_at, room_code)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(code, pid, sessionId, parent?.code ?? null, root, depth, setting.module, setting.moduleVersion, JSON.stringify(setting), JSON.stringify(stats), now, roomCode).run();
+    }
   } catch {
     return err(409, 'code clash');
   }
-  return json({ ok: true, code, roomCode, urlPath: `/r/${roomCode}`, sharePath: `/s/${code}`, root, depth });
+  return json({ ok: true, code, roomCode, urlPath: `/r/${roomCode}`, sharePath: `/s/${code}`, root, depth, visibility, ...(tenantId ? { tenantId } : {}) });
 }
 
 async function getShare(req: Request, env: ShareEnv, code: string): Promise<Response> {
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
+  const gate = await requireTenantShareAccess(env, req, row);
+  if (!gate.ok) return err(404, 'not found');
   const nonce = isCrawlerUa(req.headers.get('user-agent')) ? undefined : await issueNonce(env, code, Date.now());
   return json(await publicShare(env, row, nonce));
 }
@@ -213,6 +257,8 @@ async function visitShare(req: Request, env: ShareEnv, code: string): Promise<Re
   if (isCrawlerUa(req.headers.get('user-agent'))) return json({ ok: true, counted: false, reason: 'crawler' });
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
+  const gate = await requireTenantShareAccess(env, req, row);
+  if (!gate.ok) return err(404, 'not found');
   const b = await body(req);
   const now = Date.now();
   if (!(await consumeNonce(env, String(b.nonce ?? ''), code, now))) return err(400, 'bad nonce');
@@ -237,9 +283,11 @@ async function maybeFirstTouch(env: ShareEnv, playerId: string, code: string): P
 }
 
 async function playShare(req: Request, env: ShareEnv, code: string): Promise<Response> {
-  const pid = await playerFromToken(env, req);
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
+  const gate = await requireTenantShareAccess(env, req, row);
+  if (!gate.ok) return err(404, 'not found');
+  const pid = gate.pid;
   const now = Date.now();
   const shareCode = row.code;
   await env.DB.prepare(
@@ -258,10 +306,12 @@ async function playShare(req: Request, env: ShareEnv, code: string): Promise<Res
 }
 
 async function finishShare(req: Request, env: ShareEnv, code: string): Promise<Response> {
-  const pid = await playerFromToken(env, req);
-  if (!pid) return err(401, 'unauthorized');
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
+  const gate = await requireTenantShareAccess(env, req, row);
+  if (!gate.ok) return err(404, 'not found');
+  const pid = gate.pid;
+  if (!pid) return err(401, 'unauthorized');
   const b = await body(req);
   const sessionId = String(b.sessionId ?? '');
   if (!ID_RE.test(sessionId)) return err(400, 'bad sessionId');
@@ -276,8 +326,12 @@ async function finishShare(req: Request, env: ShareEnv, code: string): Promise<R
 async function getBoard(req: Request, env: ShareEnv, code: string): Promise<Response> {
   const row = await loadShare(env, code);
   if (!row) return err(404, 'not found');
-  const me = await playerFromToken(env, req);
-  const board = await shareBoard(env.DB, row.code, me);
+  const gate = await requireTenantShareAccess(env, req, row);
+  if (!gate.ok) return err(404, 'not found');
+  const memberNicks = row.visibility === 'tenant' && row.tenant_id && env.tenantGate
+    ? await env.tenantGate.memberNicknames(row.tenant_id)
+    : undefined;
+  const board = await shareBoard(env.DB, row.code, gate.pid, memberNicks);
   if (!board) return err(404, 'not found');
   return json({ ok: true, ...board });
 }
@@ -289,6 +343,7 @@ export function ogInputFrom(name: string, hide: boolean, stats: ShareStats, sett
 export async function shareOgResponse(env: ShareEnv, code: string): Promise<Response> {
   const row = await loadShare(env, code);
   if (!row) return new Response('Not found', { status: 404 });
+  if (row.visibility === 'tenant') return new Response('Not found', { status: 404 });
   const setting = settingOf(row);
   if (!setting) return new Response('Not found', { status: 404 });
   const player = await env.DB.prepare('SELECT nickname, share_hide_name FROM players WHERE playerId=?').bind(row.player_id).first<{ nickname: string | null; share_hide_name: number | null }>();
@@ -305,6 +360,8 @@ export async function shareOgResponse(env: ShareEnv, code: string): Promise<Resp
 export async function shareLandingHtml(baseHtml: string, env: ShareEnv, req: Request, code: string, base: string): Promise<string> {
   const row = await loadShare(env, code);
   if (!row) return baseHtml;
+  // Tenant-scoped rooms never leak org name, player name, or stats in landing HTML (FEATURE-0005 §6.2).
+  if (row.visibility === 'tenant') return baseHtml;
   const setting = settingOf(row);
   if (!setting) return baseHtml;
   const player = await env.DB.prepare('SELECT nickname, share_hide_name FROM players WHERE playerId=?').bind(row.player_id).first<{ nickname: string | null; share_hide_name: number | null }>();
