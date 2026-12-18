@@ -37,6 +37,7 @@ preview:
 	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run preview
 
 check:
+	$(MAKE) -C "$(ROOT)" build-packages
 	cd "$(ROOT)" && $(NPM) run check
 	$(MAKE) -C "$(ROOT)" check-modules
 
