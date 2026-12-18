@@ -374,21 +374,45 @@
     else if (!key.startsWith('w:') && tab !== 'flow') tab = 'flow';
     expandTo(key); open = new Set(open);
     if (from !== 'canvas') focus++;
+    if (from !== 'canvas') mpane = 'insp'; // mobile: a pick in the tree or inspector opens the details pane
     const u = new URL(location.href);
     u.searchParams.set('tab', tab); u.searchParams.set('sel', key); u.searchParams.delete('zoom');
     history.replaceState(null, '', u);
     queueMicrotask(() => document.querySelector('.fe-left [data-key="' + CSS.escape(key) + '"]')?.scrollIntoView({ block: 'nearest' }));
+  }
+  // nes-flow-editor-mobile: below 1000px the panes are shown one at a time; this picks which one (desktop ignores it).
+  type MPane = 'tree' | 'view' | 'insp';
+  let mpane = $state<MPane>('view');
+  const hasTree = $derived(tab === 'flow' || tab === 'world');
+  const shownPane = $derived<MPane>(mpane === 'tree' && !hasTree ? 'view' : mpane);
+  const viewLabel = $derived(tab === 'flow' ? 'ผืนผ้าใบ' : tab === 'world' ? 'ภาพ' : tab === 'map' ? 'แผนที่' : 'ตาราง');
+  const inspLabel = $derived(editing && canSave && editMode === 'fields' ? 'แก้ไข' : 'รายละเอียด');
+  // nes-flow-editor-mobile: phones have no wheel; two-finger pinch zooms the canvas around the fingers' midpoint
+  function pinch(node: HTMLElement) {
+    const pts = new Map<number, { x: number; y: number }>();
+    let last: { d: number; x: number; y: number } | null = null;
+    const target = () => node.querySelector<HTMLElement>('.fe-canvas') ?? node;
+    const mid = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const down = (e: PointerEvent) => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) last = mid(); };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size !== 2 || !last) return;
+      const m = mid();
+      if (last.d > 0 && m.d > 0) target().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, clientX: m.x, clientY: m.y, deltaY: -Math.log(m.d / last.d) / 0.0025 }));
+      target().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: last.x - m.x, deltaY: last.y - m.y }));
+      last = m;
+    };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = pts.size === 2 ? mid() : null; };
+    node.addEventListener('pointerdown', down, true); node.addEventListener('pointermove', move, true);
+    node.addEventListener('pointerup', up, true); node.addEventListener('pointercancel', up, true);
+    return { destroy() { node.removeEventListener('pointerdown', down, true); node.removeEventListener('pointermove', move, true); node.removeEventListener('pointerup', up, true); node.removeEventListener('pointercancel', up, true); } };
   }
   function toggle(key: string) { if (open.has(key)) open.delete(key); else open.add(key); open = new Set(open); }
   function setTab(t: Tab) { tab = t; const u = new URL(location.href); u.searchParams.set('tab', t); history.replaceState(null, '', u); }
   const stats = $derived(model ? model.frames.length + ' ฉาก · ' + model.sections.length + ' กลุ่ม · ' + model.edges.length + ' ลูกศร · ต้อง regen ' + model.regen.length : '');
 </script>
 
-<div class="fe-desktop-only" data-testid="fe-desktop-only">
-  <b>NES Flow Editor</b>
-  <p>ใช้ได้บนคอมพิวเตอร์เท่านั้น</p>
-  <p>กรุณาเปิดหน้านี้บนจอที่กว้างอย่างน้อย 1000px</p>
-</div>
 {#if gate !== 'ok' || !model}
   <div class="fe-gate">
     <h1>NES Flow Editor</h1>
@@ -487,14 +511,19 @@
         </div>
       </div>
     {/if}
-    <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'}>
+    <div class="fe-mpanes" role="tablist" aria-label="ส่วนที่แสดง" data-testid="fe-mpanes">
+      {#if hasTree}<button role="tab" aria-selected={shownPane === 'tree'} class:fe-on={shownPane === 'tree'} data-testid="fe-mpane-tree" onclick={() => (mpane = 'tree')}>{tab === 'flow' ? 'ต้นไม้' : 'คลังโลก'}</button>{/if}
+      <button role="tab" aria-selected={shownPane === 'view'} class:fe-on={shownPane === 'view'} data-testid="fe-mpane-view" onclick={() => (mpane = 'view')}>{viewLabel}</button>
+      <button role="tab" aria-selected={shownPane === 'insp'} class:fe-on={shownPane === 'insp'} data-testid="fe-mpane-insp" onclick={() => (mpane = 'insp')}>{inspLabel}</button>
+    </div>
+    <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'} data-mpane={shownPane}>
       {#if tab === 'flow' || tab === 'world'}
         <aside class="fe-left">
           <div class="fe-ph">{tab === 'flow' ? 'Component Tree · คดี' : 'คลังโลก (world library)'}</div>
           <Tree nodes={tree} {selected} {open} onselect={(k) => select(k)} ontoggle={toggle} />
         </aside>
       {/if}
-      <main class="fe-centre">
+      <main class="fe-centre" use:pinch>
         {#if tab === 'flow'}
           <FlowCanvas {model} {selected} {focus} initialZoom={q.get('zoom') ?? 'fit'} onselect={(k) => select(k, 'canvas')} />
         {:else if tab === 'world'}
@@ -513,9 +542,9 @@
             {:else}<p class="fe-muted">เลือกรายการในคลังโลกทางซ้าย</p>{/if}
           </div>
         {:else if tab === 'map'}
-          <MapView {model} {selected} onselect={(k) => (selected = k)} />
+          <MapView {model} {selected} onselect={(k) => { selected = k; mpane = 'insp'; }} />
         {:else}
-          <CoverageView {model} onselect={(k) => (selected = k)} />
+          <CoverageView {model} onselect={(k) => { selected = k; mpane = 'insp'; }} />
         {/if}
       </main>
       <aside class="fe-right" class:fe-wide={editing && editMode === 'fields'}>
@@ -545,14 +574,8 @@
 {/if}
 
 <style>
-  /* nes-case01-flow: desktop only (owner decision 2026-12-17): narrow screens get a notice instead of the editor */
-  .fe-desktop-only { display: none; }
-  @media (max-width: 999px) {
-    .fe-desktop-only { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 100vh; padding: 24px; box-sizing: border-box; text-align: center; background: var(--fe-canvas); color: var(--fe-ink); font-size: 15px; }
-    .fe-desktop-only b { font-size: 18px; }
-    .fe-desktop-only p { margin: 0; color: var(--fe-ink-2); }
-    .fe-gate, .fe-app { display: none !important; }
-  }
+  /* nes-flow-editor-mobile: the editor opens on every screen width; below 1000px the layout rules are at the end of this block */
+  .fe-mpanes { display: none; }
   .fe-filepick { max-width: 230px; font-size: 12px; }
   .fe-dstate { font-size: 11px; color: var(--fe-ink-2); }
   .fe-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--fe-shadow); }
@@ -611,4 +634,39 @@
   .fe-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
   .fe-grid span { display: block; font-size: 10px; padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fe-muted { color: var(--fe-muted); }
+
+  /* nes-flow-editor-mobile (owner 2026-12-18: usable on any phone size): below 1000px one pane at a time, picked in .fe-mpanes */
+  @media (max-width: 999px) {
+    .fe-gate { margin: 12vh auto; padding: 0 16px; box-sizing: border-box; }
+    .fe-app { height: 100dvh; max-width: 100vw; overflow: hidden; }
+    .fe-top { height: auto; min-height: 40px; flex-wrap: wrap; gap: 4px 8px; padding: 5px 8px; }
+    .fe-top nav { margin-left: 0; }
+    .fe-top nav button { padding: 6px 9px; }
+    .fe-file, .fe-stats { display: none; }
+    .fe-ro { margin-left: auto; font-size: 11px; }
+    .fe-editbar { gap: 6px; padding: 6px 8px; }
+    .fe-filepick { max-width: 100%; min-width: 0; flex: 1 1 150px; }
+    .fe-editbar input { min-width: 0; flex: 1 1 140px; }
+    .fe-editbar button, .fe-editbtn { min-height: 30px; }
+    .fe-edit { height: 50%; min-width: 0; }
+    .fe-edit textarea { width: 100%; box-sizing: border-box; overflow: auto; font-size: 12px; }
+    .fe-mpanes { flex: none; display: flex; gap: 4px; padding: 4px 8px; background: var(--fe-white); border-bottom: 1px solid var(--fe-line); }
+    .fe-mpanes button { flex: 1 1 0; min-width: 0; min-height: 32px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid var(--fe-line); border-radius: 6px; background: var(--fe-white); color: var(--fe-ink); }
+    .fe-mpanes button.fe-on { background: var(--fe-blue); border-color: var(--fe-blue); color: var(--fe-white); font-weight: 600; }
+    .fe-main, .fe-main:has(.fe-wide), .fe-main.fe-noleft { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .fe-left, .fe-centre, .fe-right { grid-area: 1 / 1; min-width: 0; border: 0; }
+    .fe-main[data-mpane='view'] .fe-left, .fe-main[data-mpane='view'] .fe-right,
+    .fe-main[data-mpane='tree'] .fe-centre, .fe-main[data-mpane='tree'] .fe-right,
+    .fe-main[data-mpane='insp'] .fe-left, .fe-main[data-mpane='insp'] .fe-centre { display: none; }
+    .fe-wv { padding: 12px; }
+    .fe-modal { padding: 12px; box-sizing: border-box; }
+    .fe-mbox { width: 100%; max-width: 440px; max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 14px; min-width: 0; }
+  }
+  @media (max-width: 359px) {
+    .fe-logo { width: 100%; }
+    .fe-top nav button { padding: 6px 8px; }
+  }
+  @media (max-width: 420px) {
+    .fe-choice { grid-template-columns: 1fr; }
+  }
 </style>

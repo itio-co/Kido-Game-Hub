@@ -34,7 +34,13 @@
   }
   $effect(() => {
     if (!host) return;
-    const ro = new ResizeObserver(() => { vw = host!.clientWidth; vh = host!.clientHeight; });
+    // nes-flow-editor-mobile: on phones the canvas pane can start hidden (0x0); fit again when it first gets a size
+    const ro = new ResizeObserver(() => {
+      const w = host!.clientWidth, h = host!.clientHeight;
+      const wasEmpty = vw === 0 || vh === 0;
+      vw = w; vh = h;
+      if (wasEmpty && w > 0 && h > 0) { const r = rectOf(selected); if (r && selected) centreOn(r); else fit(); }
+    });
     ro.observe(host);
     untrack(() => {
       vw = host!.clientWidth; vh = host!.clientHeight;
@@ -212,4 +218,11 @@
   .fe-mms { background: var(--fe-line); border-radius: 1px; }
   .fe-mmf { background: var(--fe-muted); } .fe-mmf.fe-regen { background: var(--fe-red); } .fe-mmf.fe-legacy { background: var(--fe-purple); }
   .fe-mmv { border: 1.5px solid var(--fe-blue); background: var(--fe-blue-a2); }
+  /* nes-flow-editor-mobile: on a phone the zoom bar and the minimap overlap; stack them and drop the mouse hint */
+  @media (max-width: 999px) {
+    .fe-hint { display: none; }
+    .fe-tools { left: 8px; bottom: 8px; transform: none; }
+    .fe-tools button { min-height: 32px; min-width: 32px; }
+    .fe-minimap { right: 8px; bottom: 56px; max-width: calc(100% - 16px); }
+  }
 </style>
