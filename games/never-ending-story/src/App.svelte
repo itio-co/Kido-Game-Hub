@@ -659,6 +659,8 @@
     onBack();
   }
   const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? navBack : undefined);
+  /** Wish #19: the streak sheet and the streak celebration stay portrait-only. No "continue in landscape". */
+  const streakPortraitOnly = $derived((overlay === 'streak' && session.screen === 'player-room') || celebrate !== null);
 
   function finishPlacement(): void {
     placeGrandpaPhoto();
@@ -984,7 +986,7 @@
       </MinigameHost>
     {/key}
   {:else if showingBoard}
-    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} />
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} allowOrientationBypass={!streakPortraitOnly} />
     <LeaderboardView onExit={toPractice} useV2={hasAction(effective.actions, 'feature:leaderboard-v2')} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
   {:else if playingStirfry}
     <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
@@ -1022,7 +1024,7 @@
       {/snippet}
     </MinigameHost>
   {:else}
-    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} allowOrientationBypass={!streakPortraitOnly} />
     <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked} chrome={dockChrome}>
       {#snippet panel(id)}
         {#if id === 'notebook'}

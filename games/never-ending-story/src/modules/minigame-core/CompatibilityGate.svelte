@@ -10,6 +10,7 @@
   import {
     issueAfterBypass,
     orientationAppliesTo,
+    orientationBypassActive,
     orientationOf,
     primaryIssue,
     resolveProfile,
@@ -25,12 +26,18 @@
     profile,
     status,
     onExit,
+    allowOrientationBypass = true,
   }: {
     profile?: CompatibilityProfile;
     /** Shared $state box so the host and the game can pause when `ok` is false. */
     status: CompatStatus;
     /** Same exit path as the game's back button (hub / practice / previous screen). */
     onExit?: () => void;
+    /**
+     * When false, an orientation mismatch cannot be dismissed (portrait-only surfaces such as Streak).
+     * A bypass remembered on another surface is kept and applies again when this turns back on.
+     */
+    allowOrientationBypass?: boolean;
   } = $props();
 
   let scrim = $state<HTMLDivElement | undefined>(undefined);
@@ -60,7 +67,7 @@
   function sync(): void {
     const raw = primaryIssue(profile, env());
     if (raw?.kind !== 'orientation') bypassOrientation = false;
-    apply(issueAfterBypass(raw, bypassOrientation));
+    apply(issueAfterBypass(raw, orientationBypassActive(allowOrientationBypass, bypassOrientation)));
   }
 
   async function tryLock(): Promise<void> {
@@ -77,7 +84,7 @@
   function continueAnyway(event?: Event): void {
     event?.stopPropagation();
     bypassOrientation = true;
-    apply(issueAfterBypass(primaryIssue(profile, env()), true));
+    apply(issueAfterBypass(primaryIssue(profile, env()), orientationBypassActive(allowOrientationBypass, true)));
   }
 
   function exit(event?: Event): void {
@@ -117,6 +124,7 @@
 
   $effect(() => {
     void profile;
+    void allowOrientationBypass;
     void tick();
     if (typeof window !== 'undefined') sync();
   });
@@ -145,6 +153,7 @@
     data-testid="minigame-compat-overlay"
     data-issue={status.issue.kind}
     data-need={status.issue.kind === 'orientation' ? status.issue.need : undefined}
+    data-allow-continue={allowOrientationBypass ? '1' : '0'}
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="minigame-compat-title"
@@ -155,7 +164,7 @@
   >
     {#if status.issue.kind === 'orientation'}
       <div class="icon" aria-hidden="true">
-        <svg viewBox="0 0 128 128" width="128" height="128">
+          <svg viewBox="0 0 128 128">
           <defs>
             <linearGradient id="mg-compat-g" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stop-color="var(--accent)" />
@@ -187,15 +196,17 @@
     {#if status.issue.kind === 'orientation'}
       <p class="hint">{t('minigame.compat.paused')}</p>
       <div class="actions">
-        <button
-          type="button"
-          class="go"
-          data-testid="minigame-compat-continue"
-          onclick={continueAnyway}
-          onkeydown={(e) => e.stopPropagation()}
-        >
-          {status.issue.need === 'landscape' ? t('minigame.compat.continuePortrait') : t('minigame.compat.continueLandscape')}
-        </button>
+        {#if allowOrientationBypass}
+          <button
+            type="button"
+            class="go"
+            data-testid="minigame-compat-continue"
+            onclick={continueAnyway}
+            onkeydown={(e) => e.stopPropagation()}
+          >
+            {status.issue.need === 'landscape' ? t('minigame.compat.continuePortrait') : t('minigame.compat.continueLandscape')}
+          </button>
+        {/if}
         {#if onExit}
           <button type="button" class="ghost" data-testid="minigame-compat-exit" onclick={exit} onkeydown={(e) => e.stopPropagation()}>
             {t('minigame.compat.exit')}
@@ -221,15 +232,29 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* safe center: when the 9:16 frame is short (phone landscape) content starts at the top and scrolls
+       instead of shrinking wrapped Thai lines onto each other. */
+    justify-content: safe center;
+    gap: 0;
     padding: 32px 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     text-align: center;
     color: var(--text);
     box-sizing: border-box;
   }
-  .icon { width: 128px; height: 128px; margin: 0 0 22px; }
-  h2 { margin: 0 0 10px; font-size: calc(var(--fs) + 10px); font-weight: 800; }
-  p { margin: 0; font-size: var(--fs); line-height: 1.45; color: var(--text-muted); max-width: 280px; }
+  .icon { width: 128px; height: 128px; margin: 0 0 22px; flex: 0 0 auto; }
+  .icon svg { display: block; width: 100%; height: 100%; }
+  h2, p, .actions { flex: 0 0 auto; }
+  h2 {
+    margin: 0 0 10px;
+    max-width: 100%;
+    /* 8.2cqi keeps "กรุณาหมุนจอ" on one line inside the narrow 9:16 frame (landscape phone). */
+    font-size: min(calc(var(--fs) + 10px), 8.2cqi);
+    font-weight: 800;
+    line-height: 1.45;
+  }
+  p { margin: 0; font-size: var(--fs); line-height: 1.5; color: var(--text-muted); max-width: min(280px, 100%); }
   .hint { margin-top: 18px; font-size: var(--fs-sm); color: var(--text-muted); }
   .actions {
     margin-top: 22px;
@@ -238,6 +263,16 @@
     align-items: center;
     gap: 10px;
     width: min(100%, 280px);
+  }
+  /* Landscape phone: the art-ratio frame is ~220px wide and ~390px tall, so the title would wrap
+     one character onto the next line and the column would overflow. Shrink the icon and type so
+     the rotate title stays one readable line and the actions stay on screen. */
+  @media (max-height: 520px) {
+    .compat { padding: 16px 12px; }
+    .icon { width: 72px; height: 72px; margin: 0 0 12px; }
+    h2 { margin-bottom: 8px; font-size: min(18px, 7.6cqi); white-space: nowrap; }
+    .hint { margin-top: 12px; }
+    .actions { margin-top: 14px; }
   }
   .go, .ghost {
     border-radius: 10px;
