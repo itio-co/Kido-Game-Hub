@@ -14,7 +14,7 @@ Timed fast-quiz minigame (2–4 choice and true/false questions) with color + sh
 - **Pass-and-Play:** Local multi-player turn-based play on a single device.
 - **Profiles:** 16 fields registered on `profile` 0.1.0 (`quiz-dash-solo`, `quiz-dash-live`, `quiz-dash-family`, `quiz-dash-kids`).
 - **Rules:** `quiz-dash:stars` (0–3 by accuracy) and `quiz-dash:tier` registered on `rules` 0.1.0.
-- **Deck Editor:** God admin page (`#/quiz-decks`) backed by D1 (`031_quiz_dash_decks.sql`) with JSON import/export, validation, audit log, and starter decks in code.
+- **Deck Editor:** God admin page (`#/quiz-decks`) backed by D1 (`032_quiz_dash_decks.sql`) with JSON import/export, validation, audit log, and starter decks in code.
 
 ## Changelog
 | Version | App | Notes |

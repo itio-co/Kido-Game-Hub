@@ -17,6 +17,7 @@ import { starRulesApi, STAR_FLAG } from '../star-rules/server.ts';
 import { settingsGodApi } from '../settings/server.ts';
 import { profileGodApi } from '../profile/server.ts';
 import { quizDecksGodApi } from '../quiz-dash/server.ts';
+import { wheelGodApi } from '../star-spin/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
 import editorData from '../../../worker/editor-data.generated.ts';
@@ -588,6 +589,16 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     ?? await profileGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action))
     ?? await quizDecksGodApi(req, rulesDb, path, who, (action) => canFor(env.DB, who, action));
   if (rulesOut) return rulesOut;
+  // star-spin 0.1.0: God Wheel Editor (/api/god/wheels*).
+  const wheelsOut = (path === '/wheels' || path.startsWith('/wheels/'))
+    ? await (async () => {
+        const blocked = await deny('admin:access');
+        if (blocked) return blocked;
+        const actor = who.playerId ? `${who.role}:${who.playerId.slice(0, 8)}` : `${who.role}:${who.via}`;
+        return wheelGodApi(req, env.DB as unknown as GamDb, path, actor);
+      })()
+    : null;
+  if (wheelsOut) return wheelsOut;
   if (path === '/snapshots' && req.method === 'POST') {
     const blocked = await deny('snapshots:write');
     if (blocked) return blocked;

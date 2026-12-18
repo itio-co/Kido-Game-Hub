@@ -12,7 +12,7 @@
     type KidoEngineSnapshot,
     type KidoRendererEngine,
   } from "@itio/kido-ui";
-  import { KidoRenderer, KidoCodeEditor, KidoUiEditor } from "@itio/kido-ui/svelte";
+  import { KidoRenderer, KidoCodeEditor, KidoDeviceViewport, KidoUiEditor } from "@itio/kido-ui/svelte";
   import { parseDocument, stringify as stringifyYaml } from "yaml";
   import {
     DEMO_SCENARIOS,
@@ -68,6 +68,8 @@
   let dataParseError = $state<string>("");
   let monacoMarkers = $state<number>(0);
   let lastAction = $state<string>("Ready");
+  // kido-ui-device-preview: Device viewport preview of the rendered UI at a target device size.
+  let devicePreview = $state<boolean>(new URLSearchParams(window.location.search).get("device") === "1");
 
   const activeScenario = $derived(getScenarioById(scenarioId));
 
@@ -119,7 +121,7 @@
     return unsub;
   });
 
-  const errors = $derived(snapshot.validationErrors);
+  const errors = $derived(snapshot.errors);
   const valid = $derived(errors.length === 0);
   const monacoTheme = $derived<"kido-dark" | "nes-parchment">(
     themeId === "nes-parchment" ? "nes-parchment" : "kido-dark"
@@ -374,7 +376,25 @@
     <main class="showcase-canvas" class:split={view === "split"}>
       {#if showUi}
         <div class="ui-pane">
-          <KidoRenderer {engine} />
+          <div class="ui-pane-tools">
+            <button
+              type="button"
+              class="device-toggle"
+              class:active={devicePreview}
+              aria-pressed={devicePreview}
+              data-testid="device-preview-toggle"
+              onclick={() => (devicePreview = !devicePreview)}
+            >
+              📱 Device preview
+            </button>
+          </div>
+          {#if devicePreview}
+            <div class="ui-pane-device">
+              <KidoDeviceViewport {engine} />
+            </div>
+          {:else}
+            <KidoRenderer {engine} />
+          {/if}
         </div>
       {/if}
       {#if activeCodeTab}
@@ -508,6 +528,31 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
+  }
+
+  .ui-pane-tools {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 8px;
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+  }
+  .device-toggle {
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.35rem;
+    cursor: pointer;
+  }
+  .device-toggle.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+  .ui-pane-device {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
 
   .code-wrap {

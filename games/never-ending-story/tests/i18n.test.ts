@@ -78,6 +78,7 @@ const OWNER: Record<string, string> = {
   squirrelNuts: 'squirrel-go-nuts',
   sudoku: 'sudoku',
   quizDash: 'quiz-dash',
+  starSpin: 'star-spin',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
@@ -258,6 +259,8 @@ const SCAN_SKIP_FILE = [
   /\/profiles\.ts$/,
   // starter quiz decks carry bilingual {th,en} question content data (GAME-0012 §7)
   /quiz-dash\/decks\.ts$/,
+  // star-spin 0.1.0 starter wheel preset data (contains both titleTh and titleEn)
+  /star-spin\/presets\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,

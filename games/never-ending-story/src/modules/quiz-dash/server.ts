@@ -1,6 +1,6 @@
 /**
  * Quiz Dash deck storage & API (GAME-0012 §7.2).
- * Backed by D1 tables `quiz_dash_decks` and `quiz_dash_deck_audit` (migration 031_quiz_dash_decks.sql).
+ * Backed by D1 tables `quiz_dash_decks` and `quiz_dash_deck_audit` (migration 032_quiz_dash_decks.sql).
  * Gracefully falls back to code `STARTER_DECKS` if the D1 migration has not been applied yet.
  *
  * Public:

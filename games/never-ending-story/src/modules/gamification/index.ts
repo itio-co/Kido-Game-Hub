@@ -115,11 +115,26 @@ export async function fetchAchievements(): Promise<AchievementRowData[]> {
   }
 }
 
-/** Bag view of a wallet: item slugs to show and their stack counts (coins with a zero balance are hidden). */
+/** Currencies hidden from the player bag (1.3.0: streak-coin is dormant; 1.5.0: star is always shown when balance > 0). */
+export const HIDDEN_CURRENCIES: ReadonlySet<string> = new Set(['streak-coin']);
+
+/** Update one currency balance in the client cache and broadcast WALLET_EVENT (after a server-confirmed credit such as Star Spin). */
+export function applyWalletBalance(currency: string, balance: number): Wallet {
+  const cur = readWallet();
+  const nextBalance = Math.max(0, Math.floor(Number(balance) || 0));
+  const balances = { ...cur.balances, [currency]: nextBalance };
+  const at = Date.now();
+  try { appStorage.setItem(WALLET_KEY, JSON.stringify({ playerId: readPlayerId().playerId, balances, at } satisfies Cached)); } catch { /* full */ }
+  try { window.dispatchEvent(new CustomEvent(WALLET_EVENT, { detail: { balances } })); } catch { /* no window */ }
+  return { balances, at, stale: false };
+}
+
+/** Bag view of a wallet: item slugs to show and their stack counts (zero balances and HIDDEN_CURRENCIES are hidden). */
 export function walletStacks(w: Wallet): { ids: string[]; counts: Record<string, number> } {
   const ids: string[] = [];
   const counts: Record<string, number> = {};
   for (const [currency, slug] of Object.entries(CURRENCY_ITEMS)) {
+    if (HIDDEN_CURRENCIES.has(currency)) continue;
     const n = w.balances[currency] ?? 0;
     if (n > 0) { ids.push(slug); counts[slug] = n; }
   }

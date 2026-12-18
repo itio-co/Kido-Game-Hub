@@ -3,9 +3,10 @@ import KidoRenderer from "./KidoRenderer.svelte";
 import KidoNode from "./KidoNode.svelte";
 import KidoCodeEditor from "./KidoCodeEditor.svelte";
 import KidoDockLayout from "./KidoDockLayout.svelte";
+import KidoDeviceViewport from "./KidoDeviceViewport.svelte";
 import KidoUiEditor from "../../editor/KidoUiEditor.svelte";
 
-export { KidoRenderer, KidoNode, KidoCodeEditor, KidoDockLayout, KidoUiEditor };
+export { KidoRenderer, KidoNode, KidoCodeEditor, KidoDockLayout, KidoDeviceViewport, KidoUiEditor };
 
 /**
  * Svelte 5 Framework Adapter descriptor implementing KidoFrameworkAdapter.

@@ -26,6 +26,8 @@ import { publicProfiles } from '../src/modules/profile/server';
 import { publicQuizDecks } from '../src/modules/quiz-dash/server';
 import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
+import { starSpinApi } from '../src/modules/star-spin/server';
+import { canFor } from '../src/lib/policyStore';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
@@ -461,6 +463,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
+  // Star Spin (star-spin 0.1.0): prize spins (God-only lab:view), party wheels & share links.
+  if (path.startsWith('/wheel/')) {
+    const t = bearer(req);
+    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
+    const canLab = me ? await canFor(env.DB, { role: me.role, via: 'token', playerId: me.playerId }, 'lab:view') : false;
+    return starSpinApi(req, env.DB as unknown as GamDb, path.slice('/wheel'.length), { playerId: me?.playerId ?? null, canLab });
+  }
   // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
   if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {

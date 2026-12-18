@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.3.1 |
+| เวอร์ชัน | 1.5.0 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | GDD หลัก `docs/design/never-ending-story-game-spec-v0.4-th.md` · การออกแบบที่อนุมัติแล้ว DESIGN.md / SCHEMA.md (3 ธ.ค. 2569) |
 
@@ -192,3 +192,5 @@ playerAchievements(db, playerId, { [metricKey]: value })  // แถวของ 
 
 ### 14.7 หน้าจอผู้เล่น
 `AchievementList.svelte` (ส่งออกจาก `index.ts`): props `rows` (`AchievementRowData[]` จาก `fetchAchievements()` หรือของที่ส่งเอง) และ `metrics` (กรองตาม `metricKey`) ชื่อแถวมาจากข้อความ `gam.ach.<metricKey>.name` (`{n}` = threshold) ขั้นของ metric ใหม่ต้องเพิ่มข้อความชื่อ/คำอธิบายใน `locales/{th,en}.json`
+
+| 1.5.0 | — | เพิ่มสกุล `star` (ดาวสะสม) ใน server wallet (`achievements.json`, `items.json`), เพิ่ม `creditCurrency` / `creditCurrencyStatements` แบบ idempotent บน `coin_ledger` + `player_wallet` และแสดงดาวในกระเป๋าโดยไม่ผูกกับสวิตช์ปิดเหรียญสตรีค |

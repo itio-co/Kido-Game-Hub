@@ -820,5 +820,6 @@
   "god.playgrounds.empty": "No playgrounds yet",
   "god.playgrounds.kidoUi.desc": "Kido UI demo: YAML UI Schema, Tailwind CSS & CSS Variables Style Adapters, Code View with Monaco Editor",
   "god.nav.quiz-decks": "Quiz Dash Decks",
-  "god.lab.game.quiz-dash": "Quiz Dash"
+  "god.lab.game.quiz-dash": "Quiz Dash",
+  "god.nav.wheels": "Star Spin Wheels"
 }

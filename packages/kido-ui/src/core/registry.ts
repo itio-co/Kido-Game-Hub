@@ -138,6 +138,16 @@ export const BUILTIN_KIDO_COMPONENTS: readonly KidoComponentDefinition[] = [
     slots: ["root", "left", "main", "right", "bottom"],
     defaultProps: { leftPx: 260, rightPx: 320, bottomPx: 250 },
   },
+  {
+    // Chrome DevTools-style device viewport: plain bordered box at a target W×H with preset / size / rotate / zoom toolbar.
+    type: "device-viewport",
+    displayName: "Device Viewport",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root", "toolbar", "canvas", "viewport"],
+    defaultProps: { preset: "responsive", zoom: "fit" },
+  },
 ];
 
 /**

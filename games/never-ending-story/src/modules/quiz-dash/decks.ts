@@ -1,6 +1,6 @@
 /**
  * Quiz Dash deck schema, validation, JSON import/export, and starter decks in code (GAME-0012 §7).
- * Starter decks work offline and even before D1 migration 031_quiz_dash_decks.sql is applied.
+ * Starter decks work offline and even before D1 migration 032_quiz_dash_decks.sql is applied.
  */
 
 export type QuizDifficulty = 'easy' | 'normal' | 'hard';

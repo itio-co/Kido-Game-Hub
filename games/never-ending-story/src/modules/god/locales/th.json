@@ -820,5 +820,6 @@
   "god.playgrounds.empty": "ยังไม่มี Playground",
   "god.playgrounds.kidoUi.desc": "เดโม Kido UI: UI Schema แบบ YAML, Style Adapter ของ Tailwind CSS และ CSS Variables, Code View ด้วย Monaco Editor",
   "god.nav.quiz-decks": "ชุดคำถามศึกตอบไว",
-  "god.lab.game.quiz-dash": "ศึกตอบไว"
+  "god.lab.game.quiz-dash": "ศึกตอบไว",
+  "god.nav.wheels": "ตั้งชุดวงล้อ"
 }

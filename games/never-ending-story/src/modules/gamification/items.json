@@ -20,6 +20,16 @@
       "image": "items/streak-coin.png",
       "description": "ได้จากสตรีค 7 วันติด: ชนะมินิเกมครบ 7 วันติดกันโดยไม่ใช้ถ่าน เก็บไว้แลกของรางวัลได้ในอนาคต",
       "descriptionEn": "Earned by the 7 Streak in a Row achievement: win 7 days in a row without using a battery. Save them for rewards later."
+    },
+    {
+      "id": "c9f3a81e-4b2d-4c7a-9e15-7d2a8f4c1b90",
+      "kind": "coin",
+      "title": "ดาวสะสม",
+      "titleEn": "Collected Star",
+      "slug": "star",
+      "image": "items/star.png",
+      "description": "ดาวสะสมที่ได้จากการหมุนวงล้อลุ้นดาว เก็บไว้ในกระเป๋า (แยกจากดาว 1–3 ดวงต่อรอบของมินิเกม)",
+      "descriptionEn": "Collected stars earned from Star Spin, stored in your server wallet (separate from per-run 1–3 minigame stars)."
     }
   ]
 }
