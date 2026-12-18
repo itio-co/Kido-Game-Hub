@@ -17,12 +17,13 @@
   import CoverageView from './CoverageView.svelte';
   import { version } from './module.json';
 
-  type Tab = 'flow' | 'world' | 'map' | 'coverage';
-  const TABS: { id: Tab; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'world', label: 'World' }, { id: 'map', label: 'Map' }, { id: 'coverage', label: 'Coverage' }];
+  type Tab = 'flow' | 'world' | 'map' | 'coverage' | 'device';
+  const TABS: { id: Tab; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'world', label: 'World' }, { id: 'map', label: 'Map' }, { id: 'coverage', label: 'Coverage' }, { id: 'device', label: 'Device' }];
+  const TAB_IDS = TABS.map((t) => t.id);
   const q = new URLSearchParams(location.search);
   let gate = $state<'checking' | 'loading' | 'ok' | 'login' | 'denied' | 'error' | 'noevent'>('checking');
   let model = $state.raw<EditorModel | null>(null);
-  let tab = $state<Tab>((['flow', 'world', 'map', 'coverage'] as Tab[]).includes(q.get('tab') as Tab) ? (q.get('tab') as Tab) : 'flow');
+  let tab = $state<Tab>(TAB_IDS.includes(q.get('tab') as Tab) ? (q.get('tab') as Tab) : 'flow');
   let selected = $state<string | null>(q.get('sel'));
   // nes-god-event-detail: ?event=<eventId> opens that event; missing = the default (case-02).
   let eventId = $state<string>(q.get('event')?.trim() || 'case-02');
@@ -409,7 +410,7 @@
     return { destroy() { node.removeEventListener('pointerdown', down, true); node.removeEventListener('pointermove', move, true); node.removeEventListener('pointerup', up, true); node.removeEventListener('pointercancel', up, true); } };
   }
   function toggle(key: string) { if (open.has(key)) open.delete(key); else open.add(key); open = new Set(open); }
-  function setTab(t: Tab) { tab = t; const u = new URL(location.href); u.searchParams.set('tab', t); history.replaceState(null, '', u); }
+  function setTab(t: Tab) { tab = t; if (t === 'device') mpane = 'view'; const u = new URL(location.href); u.searchParams.set('tab', t); history.replaceState(null, '', u); }
   const stats = $derived(model ? model.frames.length + ' ฉาก · ' + model.sections.length + ' กลุ่ม · ' + model.edges.length + ' ลูกศร · ต้อง regen ' + model.regen.length : '');
 </script>
 
@@ -511,12 +512,12 @@
         </div>
       </div>
     {/if}
-    <div class="fe-mpanes" role="tablist" aria-label="ส่วนที่แสดง" data-testid="fe-mpanes">
+    {#if tab !== 'device'}<div class="fe-mpanes" role="tablist" aria-label="ส่วนที่แสดง" data-testid="fe-mpanes">
       {#if hasTree}<button role="tab" aria-selected={shownPane === 'tree'} class:fe-on={shownPane === 'tree'} data-testid="fe-mpane-tree" onclick={() => (mpane = 'tree')}>{tab === 'flow' ? 'ต้นไม้' : 'คลังโลก'}</button>{/if}
       <button role="tab" aria-selected={shownPane === 'view'} class:fe-on={shownPane === 'view'} data-testid="fe-mpane-view" onclick={() => (mpane = 'view')}>{viewLabel}</button>
       <button role="tab" aria-selected={shownPane === 'insp'} class:fe-on={shownPane === 'insp'} data-testid="fe-mpane-insp" onclick={() => (mpane = 'insp')}>{inspLabel}</button>
-    </div>
-    <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'} data-mpane={shownPane}>
+    </div>{/if}
+    <div class="fe-main" class:fe-noleft={tab === 'map' || tab === 'coverage'} class:fe-deviceonly={tab === 'device'} data-mpane={shownPane}>
       {#if tab === 'flow' || tab === 'world'}
         <aside class="fe-left">
           <div class="fe-ph">{tab === 'flow' ? 'Component Tree · คดี' : 'คลังโลก (world library)'}</div>
@@ -541,13 +542,16 @@
               {:else if !info.image && !info.sections.some((s) => s.images?.length)}<p class="fe-muted">รายการนี้ไม่มีภาพ ดู property ทางขวา</p>{/if}
             {:else}<p class="fe-muted">เลือกรายการในคลังโลกทางซ้าย</p>{/if}
           </div>
+        {:else if tab === 'device'}
+          {#await import('./DevicePreview.svelte') then M}<M.default caseYaml={draft || baseData?.caseYaml || ''} caseLabel={label(editKey ?? caseFile) || 'case'} />{/await}
+          <!--placeholder--> caseYaml={draft || baseData?.caseYaml || ''} caseLabel={label(editKey ?? caseFile) || 'case'} />
         {:else if tab === 'map'}
           <MapView {model} {selected} onselect={(k) => { selected = k; mpane = 'insp'; }} />
         {:else}
           <CoverageView {model} onselect={(k) => { selected = k; mpane = 'insp'; }} />
         {/if}
       </main>
-      <aside class="fe-right" class:fe-wide={editing && editMode === 'fields'}>
+      {#if tab !== 'device'}<aside class="fe-right" class:fe-wide={editing && editMode === 'fields'}>
         {#if editing && canSave && editMode === 'fields'}
           <div class="fe-ph">แก้ไขแบบช่องกรอก</div>
           <div class="fe-fields" data-testid="fe-fields">
@@ -568,7 +572,7 @@
           </div>
         {/if}
         <div class="fe-ph">Inspector</div><Inspector {info} onselect={(k) => select(k)} />
-      </aside>
+      </aside>{/if}
     </div>
   </div>
 {/if}
@@ -634,6 +638,9 @@
   .fe-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
   .fe-grid span { display: block; font-size: 10px; padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fe-muted { color: var(--fe-muted); }
+  /* kido-ui-device-preview: the Device tab is one full-width preview pane */
+  .fe-main.fe-deviceonly { grid-template-columns: minmax(0, 1fr); }
+  .fe-deviceonly .fe-centre { padding: 0; overflow: hidden; }
 
   /* nes-flow-editor-mobile (owner 2026-12-18: usable on any phone size): below 1000px one pane at a time, picked in .fe-mpanes */
   @media (max-width: 999px) {

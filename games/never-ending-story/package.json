@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "three": "^0.186.1",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@itio/kido-ui": "*"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "^11.0.2",

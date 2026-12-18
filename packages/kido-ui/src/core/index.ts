@@ -6,3 +6,4 @@ export * from "./state.js";
 export * from "./engine.js";
 export * from "./dataSchema.js";
 export * from "./dockLayout.js";
+export * from "./deviceViewport.js";

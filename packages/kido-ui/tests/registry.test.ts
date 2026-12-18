@@ -6,9 +6,9 @@ import {
 } from "../src/core/index.js";
 
 describe("KidoComponentRegistry", () => {
-  it("registers all 14 Phase 1 foundational components plus code-editor and dock-layout", () => {
+  it("registers all 14 Phase 1 foundational components plus code-editor, dock-layout and device-viewport", () => {
     const registry = createDefaultComponentRegistry();
-    expect(registry.list()).toHaveLength(16);
+    expect(registry.list()).toHaveLength(17);
     for (const def of BUILTIN_KIDO_COMPONENTS) {
       expect(registry.has(def.type)).toBe(true);
       expect(registry.get(def.type)?.slots).toContain("root");

@@ -23,6 +23,7 @@
   import KidoRenderer from "../adapters/svelte/KidoRenderer.svelte";
   import KidoCodeEditor from "../adapters/svelte/KidoCodeEditor.svelte";
   import KidoDockLayout from "../adapters/svelte/KidoDockLayout.svelte";
+  import KidoDeviceViewport from "../adapters/svelte/KidoDeviceViewport.svelte";
   import {
     applyInspectorDataToNode,
     buildInspectorDocument,
@@ -243,6 +244,8 @@
 
   // Highlight selected node in Live Preview via data attribute
   let previewHost: HTMLDivElement | undefined = $state();
+  // kido-ui-device-preview: preview the Live Preview inside the shared Device viewport.
+  let devicePreview = $state(false);
   $effect(() => {
     void editorSnap.version;
     const selectedId = editorSnap.selectedNodeId;
@@ -376,6 +379,16 @@
           <button
             type="button"
             class="mini-btn"
+            class:mini-btn-on={devicePreview}
+            aria-pressed={devicePreview}
+            data-testid="editor-device-preview-toggle"
+            onclick={() => (devicePreview = !devicePreview)}
+          >
+            📱 Device
+          </button>
+          <button
+            type="button"
+            class="mini-btn"
             disabled={!editorSnap.canUndo}
             onclick={() => editorEngine.undo()}
           >
@@ -395,8 +408,12 @@
         </div>
       </div>
       <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-      <div class="preview-canvas" bind:this={previewHost} onclick={handlePreviewClick}>
-        <KidoRenderer engine={previewEngine} />
+      <div class="preview-canvas" class:preview-canvas-device={devicePreview} bind:this={previewHost} onclick={handlePreviewClick}>
+        {#if devicePreview}
+          <KidoDeviceViewport engine={previewEngine} />
+        {:else}
+          <KidoRenderer engine={previewEngine} />
+        {/if}
       </div>
     </div>
   {:else if panel.id === "inspector"}
@@ -476,7 +493,7 @@
           language={codeFormat}
           readOnly={false}
           theme={previewThemeId === "nes-parchment" ? "nes-parchment" : "kido-dark"}
-          jsonSchema={codeTarget === "data" && codeFormat === "json" ? editorSnap.dataSchema : undefined}
+          jsonSchema={codeTarget === "data" && codeFormat === "json" ? (editorSnap.dataSchema as Record<string, unknown> | undefined) : undefined}
           height="100%"
           fontSize={12}
           ariaLabel={`Kido UI Editor ${codeTarget} (${codeFormat})`}
@@ -693,6 +710,18 @@
     flex: 1;
     overflow: auto;
     padding: 12px;
+  }
+
+  .preview-canvas-device {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .mini-btn-on {
+    background: var(--kido-bg-accent, #2563eb);
+    border-color: var(--kido-bg-accent, #2563eb);
+    color: #ffffff;
   }
 
   .preview-canvas :global(.kido-preview-selected) {
