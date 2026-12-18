@@ -18,7 +18,7 @@ import { settingsGodApi } from '../settings/server.ts';
 import { profileGodApi } from '../profile/server.ts';
 import { readWorkerSecret } from '../../lib/workerSecret';
 import { eventModules, mergeEvents, stepsFor, type FlowCase } from './eventsCatalog.ts';
-import editorData from '../../../worker/editor-data.generated.js';
+import editorData from '../../../worker/editor-data.generated.ts';
 /**
  * "Game of Dev" admin API under /never/api/god/*.
  * Auth: Worker secret GOD_ADMIN_PASSWORD (SHA-256 hex of the password, or the plain password) -> HMAC-signed session cookie (12h).

@@ -111,7 +111,7 @@ try {
 assert.equal((await get('cookie', '/editor-data', 'POST')).status, 405, 'POST is 405');
 
 // 6. generated Worker data is up to date with the YAML
-assert.ok(isFresh(), 'worker/editor-data.generated.js matches case02.yaml + world (run node scripts/flowEditorData.mjs)');
+assert.ok(isFresh(), 'worker/editor-data.generated.ts matches case02.yaml + world (run node scripts/flowEditorData.mjs)');
 
 // 7. built client has no editor data (the vite build runs the same check)
 {
