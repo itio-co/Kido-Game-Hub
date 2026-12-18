@@ -598,3 +598,80 @@ export async function voidRun(db: GamDb, sessionId: string, actor: Actor, reason
   await db.batch(stmts);
   return { reversed: plan.length };
 }
+
+/** Currencies accepted by creditCurrency (1.5.0: star is always payable, independent of streak_coin's setCoinsPaid switch). */
+const CREDITABLE_CURRENCIES = new Set(['star', 'streak-coin']);
+
+/**
+ * Statements that credit a player's server wallet (append-only gam_audit + gam_events + coin_ledger + player_wallet)
+ * in one atomic db.batch alongside caller writes (e.g. Star Spin). Idempotent via idemKey: duplicate calls insert nothing.
+ * Call ensureDefinitions(db, now) once before the batch (or use creditCurrency() which does both).
+ */
+export async function creditCurrencyStatements(
+  db: GamDb,
+  pid: string,
+  currency: string,
+  amount: number,
+  source: string,
+  idemKey: string,
+  now = Date.now(),
+): Promise<Stmt[]> {
+  if (!CREDITABLE_CURRENCIES.has(currency)) throw new Error(`unknown currency ${currency}`);
+  if (currency === 'streak-coin' && !coinsPaidNow()) return [];
+  const n = Math.floor(Number(amount));
+  if (!Number.isFinite(n) || n <= 0) throw new Error('amount must be a positive integer');
+  const cleanIdem = String(idemKey || '').trim().slice(0, 120);
+  if (!cleanIdem) throw new Error('idemKey required');
+  const reason = (String(source || 'currency-credit').trim() || 'currency-credit').slice(0, 500).padEnd(3, '.');
+  const eventIdem = `currency.credit:${cleanIdem}`;
+  const ledgerIdem = `earn:credit:${cleanIdem}:${currency}`;
+  const payload = JSON.stringify({ currency, amount: n, source: reason, idemKey: cleanIdem });
+  const payloadSha = await sha256Hex(payload);
+  return [
+    db.prepare(
+      `INSERT INTO gam_audit (actor_player_id, actor_via, actor_label, action, target_player_id, reason, before_json, after_json, request_id, created_at)
+       SELECT NULL, 'server', 'server', 'currency-credit', ?, ?, NULL, ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM gam_events WHERE idem_key = ?)`,
+    ).bind(pid, reason, payload, cleanIdem, now, eventIdem),
+    db.prepare(
+      `INSERT INTO gam_events (player_id, origin_player_id, type, idem_key, audit_id, payload_json, payload_sha256, def_version, app_version, actor, created_at)
+       SELECT ?, ?, 'currency.credit', ?, a.id, ?, ?, ?, ?, 'server', ?
+       FROM gam_audit a WHERE a.request_id = ? AND a.action = 'currency-credit' ORDER BY a.id DESC LIMIT 1
+       ON CONFLICT(idem_key) DO NOTHING`,
+    ).bind(pid, pid, eventIdem, payload, payloadSha, GAM_VERSION, GAM_VERSION, now, cleanIdem),
+    db.prepare(
+      `INSERT INTO coin_ledger (player_id, origin_player_id, currency, delta, kind, event_id, balance_after, idem_key, created_at)
+       SELECT ?, ?, ?, ?, 'earn', e.id, COALESCE((SELECT balance FROM player_wallet WHERE player_id=? AND currency=?), 0) + ?, ?, ?
+       FROM gam_events e WHERE e.idem_key = ?
+       ON CONFLICT(idem_key) DO NOTHING`,
+    ).bind(pid, pid, currency, n, pid, currency, n, ledgerIdem, now, eventIdem),
+    walletSync(db, pid, currency, now),
+  ];
+}
+
+/** Ensure definitions exist and credit `amount` of `currency` to `pid` idempotently. Returns the new wallet balance. */
+export async function creditCurrency(
+  db: GamDb,
+  pid: string,
+  currency: string,
+  amount: number,
+  source: string,
+  idemKey: string,
+  now = Date.now(),
+): Promise<{ credited: boolean; balance: number }> {
+  await ensureDefinitions(db, now);
+  const stmts = await creditCurrencyStatements(db, pid, currency, amount, source, idemKey, now);
+  if (!stmts.length) {
+    const row = await db.prepare('SELECT balance FROM player_wallet WHERE player_id=? AND currency=?').bind(pid, currency).first<{ balance: number }>();
+    return { credited: false, balance: Number(row?.balance ?? 0) };
+  }
+  const res = await db.batch(stmts);
+  const ledgerChanges = Number((res[2] as { meta?: { changes?: number } } | undefined)?.meta?.changes ?? 0);
+  const row = await db.prepare('SELECT balance FROM player_wallet WHERE player_id=? AND currency=?').bind(pid, currency).first<{ balance: number }>();
+  return { credited: ledgerChanges > 0, balance: Number(row?.balance ?? 0) };
+}
+
+/** Exported for callers that build their own atomic db.batch containing creditCurrencyStatements. */
+export async function ensureGamDefinitions(db: GamDb, now = Date.now()): Promise<void> {
+  await ensureDefinitions(db, now);
+}

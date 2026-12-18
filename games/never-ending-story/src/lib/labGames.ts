@@ -21,6 +21,7 @@ export const LAB_TITLE_KEYS: Record<string, string> = {
   'squirrel-go-nuts': 'squirrelNuts.title',
   sudoku: 'sudoku.title',
   'color-paths': 'colorPaths.title',
+  'star-spin': 'starSpin.title',
 };
 
 

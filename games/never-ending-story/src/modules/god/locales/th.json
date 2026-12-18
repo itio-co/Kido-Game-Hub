@@ -818,5 +818,6 @@
   "god.playgrounds.intro": "หน้าทดลองและเดโมสำหรับ God เพิ่มรายการใหม่ได้จาก playgroundsRegistry",
   "god.playgrounds.open": "เปิด Playground",
   "god.playgrounds.empty": "ยังไม่มี Playground",
-  "god.playgrounds.kidoUi.desc": "เดโม Kido UI: UI Schema แบบ YAML, Style Adapter ของ Tailwind CSS และ CSS Variables, Code View ด้วย Monaco Editor"
+  "god.playgrounds.kidoUi.desc": "เดโม Kido UI: UI Schema แบบ YAML, Style Adapter ของ Tailwind CSS และ CSS Variables, Code View ด้วย Monaco Editor",
+  "god.nav.wheels": "ตั้งชุดวงล้อ"
 }
