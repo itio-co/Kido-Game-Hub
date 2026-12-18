@@ -1,0 +1,70 @@
+schema: kido-data/0.1
+$id: kido-admin-user-profile
+title: Admin User Directory & Profile — Data Schema
+description: JSON Schema describing the Data bound by admin-user-profile.ui.yaml.
+type: object
+required: [users, profile]
+properties:
+  activeTab:
+    type: string
+    title: Active Tab
+    enum: [profile, security]
+  selectedUserId:
+    type: string
+    title: Selected User Id
+  users:
+    type: array
+    title: Organization Members
+    items:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          title: Name
+          minLength: 1
+        email:
+          type: string
+          title: Email
+          format: email
+        role:
+          type: string
+          enum: [admin, editor, operator, viewer]
+        status:
+          type: string
+          enum: [Active, Invited, Suspended]
+        mfa:
+          type: boolean
+  profile:
+    type: object
+    title: User Profile
+    required: [name, email, role]
+    properties:
+      name:
+        type: string
+        title: Full Name
+        minLength: 2
+        maxLength: 60
+      email:
+        type: string
+        title: Email Address
+        format: email
+      role:
+        type: string
+        title: Access Role
+        enum: [admin, editor, operator, viewer]
+      department:
+        type: string
+      mfaRequired:
+        type: boolean
+      auditAlerts:
+        type: boolean
+      readOnly:
+        type: boolean
+      adminScope:
+        type: string
+        title: Admin Scope
+  statusMessage:
+    type: string

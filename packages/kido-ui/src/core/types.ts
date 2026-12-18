@@ -1,3 +1,5 @@
+import type { KidoDataValidationError } from "./dataSchema.js";
+
 /**
  * Kido UI Core Types — 100% framework- and CSS-agnostic.
  *
@@ -249,7 +251,14 @@ export interface KidoEngineSnapshot {
   styleAdapterId: string;
   styleAdapterName: string;
   tokens: KidoResolvedTokens;
+  /** Live runtime Data (same object as `data`). Kept as "state" for backward compatibility. */
   state: Record<string, unknown>;
+  /** Live runtime Data bound by the UI Schema. */
+  data: Record<string, unknown>;
+  /** Validation errors of live Data against the Data Schema (empty when no Data Schema or valid). */
+  errors: KidoDataValidationError[];
+  /** True when live Data satisfies the Data Schema (or no Data Schema is set). */
+  valid: boolean;
   tree: KidoResolvedNode[];
   actionLog: readonly KidoActionEvent[];
   version: number;

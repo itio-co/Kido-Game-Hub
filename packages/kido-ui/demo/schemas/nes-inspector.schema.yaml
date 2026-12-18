@@ -1,0 +1,60 @@
+schema: kido-data/0.1
+$id: nes-case-inspector
+title: NES Case & Inventory Inspector — Data Schema
+description: JSON Schema describing the Data bound by nes-inspector.ui.yaml.
+type: object
+required: [inventory, caseSettings]
+properties:
+  activeTab:
+    type: string
+    enum: [inspector, audio]
+  selectedItemId:
+    type: string
+  inventory:
+    type: array
+    title: Bag & Clue Ledger
+    items:
+      type: object
+      required: [id, item, room]
+      properties:
+        id:
+          type: string
+        item:
+          type: string
+          minLength: 1
+        room:
+          type: string
+        rarity:
+          type: string
+          enum: [Key Item, Memory, Clue, Collectible]
+        status:
+          type: string
+          enum: [Collected, Inspected, Unlocked]
+  caseSettings:
+    type: object
+    title: Case Configuration
+    required: [chapter, difficulty]
+    properties:
+      chapter:
+        type: string
+        title: Active Chapter
+        minLength: 1
+      protagonist:
+        type: string
+      difficulty:
+        type: string
+        title: Puzzle Pacing
+        enum: [cozy, standard, challenge]
+      hintLevel:
+        type: string
+        title: Hint Cadence
+        enum: [gentle, manual, off]
+      godMode:
+        type: boolean
+      godDebugNote:
+        type: string
+        maxLength: 120
+      soundEnabled:
+        type: boolean
+  statusBanner:
+    type: string

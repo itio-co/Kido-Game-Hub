@@ -23,7 +23,8 @@ packages/kido-ui/
 │   │   ├── registry.ts          # KidoComponentRegistry (14 Phase 1 foundational components)
 │   │   ├── schema.ts            # YAML UI Schema parser & validator (kido-ui/0.1)
 │   │   ├── state.ts             # Headless bind path & dependsOn evaluator
-│   │   └── engine.ts            # KidoRendererEngine (subscribe / getSnapshot / setValue / dispatch)
+│   │   ├── engine.ts            # KidoRendererEngine (subscribe / getSnapshot / setValue / dispatch)
+│   │   └── dataSchema.ts        # Data Schema (JSON Schema subset) parser + live Data validator
 │   ├── adapters/
 │   │   ├── style/
 │   │   │   ├── tailwind.ts      # tailwindStyleAdapter + kidoTailwindPreset + kidoTailwindThemeCss
@@ -38,8 +39,8 @@ packages/kido-ui/
 │       └── nesTheme.ts          # NES warm parchment/wood/gold game theme
 ├── demo/                        # Vite interactive showcase (Pilot 1 Admin + Pilot 2 NES UI)
 │   └── schemas/
-│       ├── admin-user-profile.yaml
-│       └── nes-inspector.yaml
+│       ├── admin-user-profile.{ui,data,schema}.yaml
+│       └── nes-inspector.{ui,data,schema}.yaml
 └── tests/                       # Vitest unit test suite
 ```
 
@@ -107,6 +108,33 @@ func renderKidoNode(_ node: KidoResolvedNode, store: KidoStore) -> some View {
     }
 }
 ```
+
+---
+
+## Separated Layers: UI Schema · Data · Data Schema
+
+Kido UI keeps the three layers separate (JSON-Forms-style trio), so a screen is a full UI — multiple forms, nested forms, tables, tabs, game screens — not just one form:
+
+| Layer | File | Contents |
+|---|---|---|
+| **UI Schema** | `*.ui.yaml` | `schema: kido-ui/0.1` — layout, `ui:component`, `bind`, `dependsOn`, `density` (no inline data) |
+| **Data** | `*.data.yaml` | Initial runtime data bound by `bind` paths |
+| **Schema** (Data Schema) | `*.schema.yaml` | JSON Schema subset (`type`, `properties`, `required`, `enum`, `title`, `description`, `items`, `minimum`/`maximum`, `minLength`/`maxLength`, `format`, …) |
+
+```ts
+const engine = createKidoRendererEngine({
+  document: { uiSchema: uiYaml, data: dataYaml, dataSchema: dataSchemaYaml },
+  // or top-level: uiSchema, data, dataSchema
+  styleAdapter: tailwindStyleAdapter,
+  theme: kidoDefaultTheme,
+});
+const snap = engine.getSnapshot();
+snap.data;    // live Data
+snap.errors;  // KidoDataValidationError[] from validating live Data against the Data Schema
+snap.valid;
+```
+
+Inline `state:` inside a UI Schema still works for backward compatibility; separate `data` overrides it. The showcase (`npm -w @itio/kido-ui run dev`) has a **View** switcher: **UI | UI Schema | Data | Schema | Split** (UI on the left, code tabs on the right), with live Data, YAML/JSON toggle, Copy, and a live validation badge.
 
 ---
 

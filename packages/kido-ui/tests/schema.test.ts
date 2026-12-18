@@ -71,8 +71,8 @@ root:
   });
 
   it("validates both real pilot YAML schemas (Admin Tool + NES Inspector)", () => {
-    const adminPath = path.resolve(import.meta.dirname, "../demo/schemas/admin-user-profile.yaml");
-    const nesPath = path.resolve(import.meta.dirname, "../demo/schemas/nes-inspector.yaml");
+    const adminPath = path.resolve(import.meta.dirname, "../demo/schemas/admin-user-profile.ui.yaml");
+    const nesPath = path.resolve(import.meta.dirname, "../demo/schemas/nes-inspector.ui.yaml");
 
     const adminDoc = parseKidoSchema(readFileSync(adminPath, "utf8"), registry);
     const nesDoc = parseKidoSchema(readFileSync(nesPath, "utf8"), registry);
@@ -81,5 +81,8 @@ root:
     expect(adminDoc.density).toBe("compact");
     expect(nesDoc.id).toBe("nes-case-inspector");
     expect(nesDoc.density).toBe("comfortable");
+    // Split pilots keep UI Schema pure: no inline state.
+    expect(adminDoc.state).toBeUndefined();
+    expect(nesDoc.state).toBeUndefined();
   });
 });

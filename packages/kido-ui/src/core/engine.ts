@@ -18,9 +18,32 @@ import { createDefaultComponentRegistry, KidoComponentRegistry } from "./registr
 import { parseKidoSchema } from "./schema.js";
 import { cloneState, evaluateDependsOn, getByPath, setByPath } from "./state.js";
 import { resolveTokens } from "./tokens.js";
+import {
+  parseKidoData,
+  parseKidoDataSchema,
+  validateKidoData,
+  type KidoDataSchema,
+  type KidoDataValidationError,
+} from "./dataSchema.js";
+
+/** Separated Kido UI trio: UI Schema + Data + Data Schema. */
+export interface KidoDocument {
+  uiSchema: string | KidoSchemaDocument;
+  data?: string | Record<string, unknown>;
+  dataSchema?: string | KidoDataSchema;
+}
 
 export interface KidoRendererEngineOptions {
-  schema: string | KidoSchemaDocument;
+  /** UI Schema (YAML string or parsed document). Optional when `uiSchema` or `document` is given. */
+  schema?: string | KidoSchemaDocument;
+  /** Alias of `schema`: the UI Schema, passed separately from Data and Data Schema. */
+  uiSchema?: string | KidoSchemaDocument;
+  /** Initial Data (YAML/JSON string or object). Overrides inline `state:` in the UI Schema. */
+  data?: string | Record<string, unknown>;
+  /** Data Schema (JSON Schema subset, YAML/JSON string or object) used to validate live Data. */
+  dataSchema?: string | KidoDataSchema;
+  /** Convenience bundle { uiSchema, data, dataSchema }. Individual options win over the bundle. */
+  document?: KidoDocument;
   styleAdapter: KidoStyleAdapter;
   theme: KidoTheme;
   density?: KidoDensity;
@@ -52,17 +75,26 @@ export class KidoRendererEngine {
   private actionLog: KidoActionEvent[] = [];
   private version = 0;
   private snapshot: KidoEngineSnapshot;
+  private dataSchema: KidoDataSchema | undefined;
 
   constructor(options: KidoRendererEngineOptions) {
     this.registry = options.registry ?? createDefaultComponentRegistry();
-    this.schema = parseKidoSchema(options.schema, this.registry);
+    const uiSchemaInput = options.uiSchema ?? options.schema ?? options.document?.uiSchema;
+    if (uiSchemaInput === undefined) {
+      throw new Error("KidoRendererEngine: a UI Schema is required (pass uiSchema, schema, or document.uiSchema)");
+    }
+    this.schema = parseKidoSchema(uiSchemaInput, this.registry);
+    const dsInput = options.dataSchema ?? options.document?.dataSchema;
+    this.dataSchema = dsInput === undefined ? undefined : parseKidoDataSchema(dsInput);
     this.styleAdapter = options.styleAdapter;
     this.theme = options.theme;
     this.density = options.density ?? this.schema.density ?? "comfortable";
     this.onActionCallback = options.onAction;
 
+    const separateData = options.data ?? options.document?.data;
     const mergedState = {
       ...(this.schema.state ? cloneState(this.schema.state) : {}),
+      ...(separateData !== undefined ? cloneState(parseKidoData(separateData)) : {}),
       ...(options.initialState ? cloneState(options.initialState) : {}),
     };
     this.state = mergedState;
@@ -91,6 +123,50 @@ export class KidoRendererEngine {
 
   getState(): Record<string, unknown> {
     return this.state;
+  }
+
+  /** Alias of getState(): the live Data. */
+  getData(): Record<string, unknown> {
+    return this.state;
+  }
+
+  getDataSchema(): KidoDataSchema | undefined {
+    return this.dataSchema;
+  }
+
+  setDataSchema(dataSchema: string | KidoDataSchema | undefined): void {
+    this.dataSchema = dataSchema === undefined ? undefined : parseKidoDataSchema(dataSchema);
+    this.recompute();
+  }
+
+  /** Replace live Data (YAML/JSON string or object). */
+  setData(data: string | Record<string, unknown>): void {
+    this.replaceState(parseKidoData(data));
+  }
+
+  /**
+   * Load a separated Kido UI trio { uiSchema, data, dataSchema }.
+   * Data falls back to inline `state:` in the UI Schema (backward compatible) or the given Data.
+   */
+  setDocument(doc: KidoDocument, overrideDensity?: KidoDensity): void {
+    this.schema = parseKidoSchema(doc.uiSchema, this.registry);
+    this.dataSchema = doc.dataSchema === undefined ? undefined : parseKidoDataSchema(doc.dataSchema);
+    if (overrideDensity) {
+      this.density = overrideDensity;
+    } else if (this.schema.density) {
+      this.density = this.schema.density;
+    }
+    if (doc.data !== undefined) {
+      this.state = cloneState(parseKidoData(doc.data));
+    } else {
+      this.state = this.schema.state ? cloneState(this.schema.state) : {};
+    }
+    this.actionLog = [];
+    this.recompute();
+  }
+
+  validate(): KidoDataValidationError[] {
+    return validateKidoData(this.state, this.dataSchema).errors;
   }
 
   getValue(bindPath: string): unknown {
@@ -175,6 +251,9 @@ export class KidoRendererEngine {
       styleAdapterName: this.styleAdapter.name,
       tokens,
       state: this.state,
+      data: this.state,
+      errors: validateKidoData(this.state, this.dataSchema).errors,
+      valid: validateKidoData(this.state, this.dataSchema).valid,
       tree: [resolvedRoot],
       actionLog: this.actionLog,
       version: this.version,

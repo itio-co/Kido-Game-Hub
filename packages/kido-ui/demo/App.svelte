@@ -5,23 +5,50 @@
     cssVarsStyleAdapter,
     kidoDefaultTheme,
     nesTheme,
+    parseKidoData,
+    parseKidoDataSchema,
     type KidoActionEvent,
     type KidoDensity,
+    type KidoEngineSnapshot,
     type KidoRendererEngine,
   } from "@itio/kido-ui";
   import { KidoRenderer } from "@itio/kido-ui/svelte";
-  import adminSchemaYaml from "./schemas/admin-user-profile.yaml?raw";
-  import nesSchemaYaml from "./schemas/nes-inspector.yaml?raw";
+  import { stringify as stringifyYaml } from "yaml";
+  import adminUiYaml from "./schemas/admin-user-profile.ui.yaml?raw";
+  import adminDataYaml from "./schemas/admin-user-profile.data.yaml?raw";
+  import adminSchemaYaml from "./schemas/admin-user-profile.schema.yaml?raw";
+  import nesUiYaml from "./schemas/nes-inspector.ui.yaml?raw";
+  import nesDataYaml from "./schemas/nes-inspector.data.yaml?raw";
+  import nesSchemaYaml from "./schemas/nes-inspector.schema.yaml?raw";
 
   type PilotId = "admin" | "nes";
   type StyleId = "tailwind" | "css-vars";
   type ThemeId = "kido-default" | "nes-parchment";
+  type ViewId = "ui" | "ui-schema" | "data" | "schema" | "split";
+  type CodeTab = "ui-schema" | "data" | "schema";
+  type CodeFormat = "yaml" | "json";
+
+  interface PilotFiles {
+    base: string;
+    ui: string;
+    data: string;
+    schema: string;
+  }
+
+  const PILOTS: Record<PilotId, PilotFiles> = {
+    admin: { base: "admin-user-profile", ui: adminUiYaml, data: adminDataYaml, schema: adminSchemaYaml },
+    nes: { base: "nes-inspector", ui: nesUiYaml, data: nesDataYaml, schema: nesSchemaYaml },
+  };
+
+  const VIEWS: ViewId[] = ["ui", "ui-schema", "data", "schema", "split"];
 
   function readInitialParams(): {
     pilot: PilotId;
     style: StyleId;
     theme: ThemeId;
     density: KidoDensity;
+    view: ViewId;
+    codeTab: CodeTab;
   } {
     const params = new URLSearchParams(window.location.search);
     const pilot: PilotId = params.get("pilot") === "nes" ? "nes" : "admin";
@@ -32,12 +59,16 @@
     const styleParam = params.get("style");
     const themeParam = params.get("theme");
     const densityParam = params.get("density");
+    const viewParam = params.get("view") as ViewId | null;
+    const tabParam = params.get("tab") as CodeTab | null;
 
     return {
       pilot,
       style: styleParam === "tailwind" || styleParam === "css-vars" ? styleParam : defaultStyle,
       theme: themeParam === "kido-default" || themeParam === "nes-parchment" ? themeParam : defaultTheme,
       density: densityParam === "compact" || densityParam === "comfortable" ? densityParam : defaultDensity,
+      view: viewParam && VIEWS.includes(viewParam) ? viewParam : "ui",
+      codeTab: tabParam === "ui-schema" || tabParam === "schema" ? tabParam : "data",
     };
   }
 
@@ -47,6 +78,10 @@
   let styleId = $state<StyleId>(initial.style);
   let themeId = $state<ThemeId>(initial.theme);
   let density = $state<KidoDensity>(initial.density);
+  let view = $state<ViewId>(initial.view);
+  let splitTab = $state<CodeTab>(initial.codeTab);
+  let format = $state<CodeFormat>("yaml");
+  let copied = $state<string>("");
   let lastAction = $state<string>("Ready");
 
   function getStyleAdapter(id: StyleId) {
@@ -85,13 +120,29 @@
     }
   }
 
+  function pilotDocument(id: PilotId) {
+    const f = PILOTS[id];
+    return { uiSchema: f.ui, data: f.data, dataSchema: f.schema };
+  }
+
   const engine = createKidoRendererEngine({
-    schema: initial.pilot === "nes" ? nesSchemaYaml : adminSchemaYaml,
+    document: pilotDocument(initial.pilot),
     styleAdapter: getStyleAdapter(initial.style),
     theme: getTheme(initial.theme),
     density: initial.density,
     onAction: handleEngineAction,
   });
+
+  let liveSnapshot = $state<KidoEngineSnapshot | null>(null);
+  $effect(() => {
+    liveSnapshot = engine.getSnapshot();
+    return engine.subscribe((next) => {
+      liveSnapshot = next;
+    });
+  });
+  const snapshot = $derived(liveSnapshot ?? engine.getSnapshot());
+  const errors = $derived(snapshot.errors);
+  const valid = $derived(snapshot.valid);
 
   function switchPilot(nextPilot: PilotId) {
     pilot = nextPilot;
@@ -101,14 +152,14 @@
       density = "compact";
       engine.setStyleAdapter(tailwindStyleAdapter);
       engine.setTheme(kidoDefaultTheme);
-      engine.setSchema(adminSchemaYaml, true, "compact");
+      engine.setDocument(pilotDocument("admin"), "compact");
     } else {
       styleId = "css-vars";
       themeId = "nes-parchment";
       density = "comfortable";
       engine.setStyleAdapter(cssVarsStyleAdapter);
       engine.setTheme(nesTheme);
-      engine.setSchema(nesSchemaYaml, true, "comfortable");
+      engine.setDocument(pilotDocument("nes"), "comfortable");
     }
     lastAction = `Switched to ${nextPilot === "admin" ? "Pilot 1: Kido Admin" : "Pilot 2: NES UI"}`;
   }
@@ -127,7 +178,91 @@
     density = next;
     engine.setDensity(next);
   }
+
+  const files = $derived(PILOTS[pilot]);
+
+  function codeFor(tab: CodeTab): string {
+    if (tab === "data") {
+      const data = snapshot.data;
+      return format === "json" ? JSON.stringify(data, null, 2) : stringifyYaml(data, { lineWidth: 120 });
+    }
+    const src = tab === "ui-schema" ? files.ui : files.schema;
+    if (format === "yaml") return src.trimEnd();
+    const obj = tab === "ui-schema" ? parseKidoData(src) : parseKidoDataSchema(src);
+    return JSON.stringify(obj, null, 2);
+  }
+
+  function fileNameFor(tab: CodeTab): string {
+    const ext = format === "yaml" ? "yaml" : "json";
+    if (tab === "ui-schema") return `${files.base}.ui.${ext}`;
+    if (tab === "data") return `${files.base}.data.${ext} (live)`;
+    return `${files.base}.schema.${ext}`;
+  }
+
+  async function copyCode(tab: CodeTab) {
+    try {
+      await navigator.clipboard.writeText(codeFor(tab));
+      copied = tab;
+      setTimeout(() => (copied = ""), 1200);
+    } catch {
+      copied = "";
+    }
+  }
+
+  /** Which code tab a non-split view shows. */
+  const fullCodeTab = $derived<CodeTab | null>(
+    view === "ui-schema" || view === "data" || view === "schema" ? view : null
+  );
+  const showUi = $derived(view === "ui" || view === "split");
+  const activeCodeTab = $derived<CodeTab | null>(view === "split" ? splitTab : fullCodeTab);
 </script>
+
+{#snippet validationBadge()}
+  <span class="validation-badge" class:ok={valid} class:bad={!valid} data-testid="validation-badge">
+    {#if valid}
+      ✓ Data valid
+    {:else}
+      ✕ {errors.length} validation {errors.length === 1 ? "error" : "errors"}
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet codePane(tab: CodeTab)}
+  <section class="code-pane" data-testid={`code-${tab}`}>
+    <div class="code-head">
+      <div class="code-tabs" role="tablist" aria-label="Code View">
+        {#if view === "split"}
+          <button type="button" role="tab" class:active={tab === "ui-schema"} onclick={() => (splitTab = "ui-schema")}>UI Schema</button>
+          <button type="button" role="tab" class:active={tab === "data"} onclick={() => (splitTab = "data")}>Data</button>
+          <button type="button" role="tab" class:active={tab === "schema"} onclick={() => (splitTab = "schema")}>Schema</button>
+        {:else}
+          <span class="code-title">
+            {tab === "ui-schema" ? "UI Schema" : tab === "data" ? "Data (live)" : "Schema (Data Schema)"}
+          </span>
+        {/if}
+      </div>
+      <div class="code-tools">
+        {#if tab === "data"}
+          {@render validationBadge()}
+        {/if}
+        <code class="code-file">{fileNameFor(tab)}</code>
+        <div class="format-toggle" role="group" aria-label="Code format">
+          <button type="button" class:active={format === "yaml"} onclick={() => (format = "yaml")}>YAML</button>
+          <button type="button" class:active={format === "json"} onclick={() => (format = "json")}>JSON</button>
+        </div>
+        <button type="button" class="copy-btn" onclick={() => copyCode(tab)}>{copied === tab ? "Copied!" : "Copy"}</button>
+      </div>
+    </div>
+    {#if tab === "data" && errors.length > 0}
+      <ul class="error-list" data-testid="validation-errors">
+        {#each errors as err, i (i)}
+          <li><code>{err.path || "$"}</code> — {err.message} <span class="kw">({err.keyword})</span></li>
+        {/each}
+      </ul>
+    {/if}
+    <pre class="code-body"><code>{codeFor(tab)}</code></pre>
+  </section>
+{/snippet}
 
 <div class="showcase-shell">
   <header class="showcase-toolbar">
@@ -140,85 +275,57 @@
     <div class="toolbar-controls">
       <div class="control-group" role="group" aria-label="Pilot Screen">
         <span class="group-label">Pilot</span>
-        <button
-          type="button"
-          class:active={pilot === "admin"}
-          onclick={() => switchPilot("admin")}
-        >
-          1. Kido Admin
-        </button>
-        <button
-          type="button"
-          class:active={pilot === "nes"}
-          onclick={() => switchPilot("nes")}
-        >
-          2. NES UI
-        </button>
+        <button type="button" class:active={pilot === "admin"} onclick={() => switchPilot("admin")}>1. Kido Admin</button>
+        <button type="button" class:active={pilot === "nes"} onclick={() => switchPilot("nes")}>2. NES UI</button>
       </div>
 
       <div class="control-group" role="group" aria-label="Style Adapter">
         <span class="group-label">Style Adapter</span>
-        <button
-          type="button"
-          class:active={styleId === "tailwind"}
-          onclick={() => switchStyle("tailwind")}
-        >
-          Tailwind CSS
-        </button>
-        <button
-          type="button"
-          class:active={styleId === "css-vars"}
-          onclick={() => switchStyle("css-vars")}
-        >
-          CSS Variables
-        </button>
+        <button type="button" class:active={styleId === "tailwind"} onclick={() => switchStyle("tailwind")}>Tailwind CSS</button>
+        <button type="button" class:active={styleId === "css-vars"} onclick={() => switchStyle("css-vars")}>CSS Variables</button>
       </div>
 
       <div class="control-group" role="group" aria-label="Theme">
         <span class="group-label">Theme</span>
-        <button
-          type="button"
-          class:active={themeId === "kido-default"}
-          onclick={() => switchTheme("kido-default")}
-        >
-          Kido Default
-        </button>
-        <button
-          type="button"
-          class:active={themeId === "nes-parchment"}
-          onclick={() => switchTheme("nes-parchment")}
-        >
-          NES Theme
-        </button>
+        <button type="button" class:active={themeId === "kido-default"} onclick={() => switchTheme("kido-default")}>Kido Default</button>
+        <button type="button" class:active={themeId === "nes-parchment"} onclick={() => switchTheme("nes-parchment")}>NES Theme</button>
       </div>
 
       <div class="control-group" role="group" aria-label="Density">
         <span class="group-label">Density</span>
-        <button
-          type="button"
-          class:active={density === "compact"}
-          onclick={() => switchDensity("compact")}
-        >
-          Compact
+        <button type="button" class:active={density === "compact"} onclick={() => switchDensity("compact")}>Compact</button>
+        <button type="button" class:active={density === "comfortable"} onclick={() => switchDensity("comfortable")}>Comfortable</button>
+      </div>
+
+      <div class="control-group" role="group" aria-label="View">
+        <span class="group-label">View</span>
+        <button type="button" class:active={view === "ui"} onclick={() => (view = "ui")}>
+          UI {@render validationBadge()}
         </button>
-        <button
-          type="button"
-          class:active={density === "comfortable"}
-          onclick={() => switchDensity("comfortable")}
-        >
-          Comfortable
-        </button>
+        <button type="button" class:active={view === "ui-schema"} onclick={() => (view = "ui-schema")}>UI Schema</button>
+        <button type="button" class:active={view === "data"} onclick={() => (view = "data")}>Data</button>
+        <button type="button" class:active={view === "schema"} onclick={() => (view = "schema")}>Schema</button>
+        <button type="button" class:active={view === "split"} onclick={() => (view = "split")}>Split</button>
       </div>
     </div>
   </header>
 
-  <main class="showcase-canvas">
-    <KidoRenderer {engine} />
+  <main class="showcase-canvas" class:split={view === "split"}>
+    {#if showUi}
+      <div class="ui-pane">
+        <KidoRenderer {engine} />
+      </div>
+    {/if}
+    {#if activeCodeTab}
+      <div class="code-wrap">
+        {@render codePane(activeCodeTab)}
+      </div>
+    {/if}
   </main>
 
   <footer class="showcase-footer">
-    <span>Engine: <code>KidoRendererEngine</code> (pure TS, framework-agnostic)</span>
-    <span>Active Adapter: <code>{styleId}</code> · Theme: <code>{themeId}</code> · Density: <code>{density}</code></span>
+    <span>Engine: <code>KidoRendererEngine</code> (pure TS, framework-agnostic) · Layers: <code>UI Schema</code> + <code>Data</code> + <code>Schema</code></span>
+    <span>Active Adapter: <code>{styleId}</code> · Theme: <code>{themeId}</code> · Density: <code>{density}</code> · View: <code>{view}</code></span>
     <span>Last Event: <code>{lastAction}</code></span>
   </footer>
 </div>
@@ -312,10 +419,123 @@
     font-weight: 600;
   }
 
+  .validation-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.25rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .validation-badge.ok { background: #064e3b; color: #6ee7b7; }
+  .validation-badge.bad { background: #7f1d1d; color: #fca5a5; }
+
   .showcase-canvas {
     flex: 1;
     display: flex;
+    min-height: 0;
+  }
+
+  .ui-pane {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
     flex-direction: column;
+  }
+
+  .code-wrap {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    background: #0b1220;
+  }
+
+  .showcase-canvas.split .ui-pane { flex: 1.35 1 0; }
+  .showcase-canvas.split .code-wrap {
+    flex: 1 1 0;
+    border-left: 1px solid #1e293b;
+  }
+
+  .code-pane {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    color: #e2e8f0;
+  }
+
+  .code-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid #1e293b;
+    background: #0f172a;
+  }
+
+  .code-tabs { display: inline-flex; gap: 0.2rem; align-items: center; }
+  .code-tabs button {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    border-radius: 0.35rem;
+    cursor: pointer;
+  }
+  .code-tabs button.active { background: #1e293b; color: #ffffff; }
+  .code-title { font-size: 0.8rem; font-weight: 700; color: #f8fafc; }
+
+  .code-tools { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .code-file { font-size: 0.7rem; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, monospace; }
+
+  .format-toggle {
+    display: inline-flex;
+    border: 1px solid #334155;
+    border-radius: 0.35rem;
+    overflow: hidden;
+  }
+  .format-toggle button,
+  .copy-btn {
+    border: none;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.22rem 0.5rem;
+    cursor: pointer;
+  }
+  .format-toggle button.active { background: #4f46e5; color: #fff; }
+  .copy-btn { border: 1px solid #334155; border-radius: 0.35rem; }
+
+  .error-list {
+    margin: 0;
+    padding: 0.5rem 1.25rem 0.5rem 2rem;
+    background: #2a0f14;
+    color: #fecaca;
+    font-size: 0.75rem;
+    border-bottom: 1px solid #7f1d1d;
+  }
+  .error-list code { color: #fca5a5; }
+  .kw { color: #f87171; }
+
+  .code-body {
+    flex: 1;
+    margin: 0;
+    padding: 0.85rem 1rem;
+    overflow: auto;
+    max-height: calc(100vh - 150px);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    line-height: 1.5;
+    color: #dbeafe;
+    tab-size: 2;
+    white-space: pre;
   }
 
   .showcase-footer {
