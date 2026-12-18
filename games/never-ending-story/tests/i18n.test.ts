@@ -77,6 +77,7 @@ const OWNER: Record<string, string> = {
   colorPaths: 'color-paths',
   squirrelNuts: 'squirrel-go-nuts',
   sudoku: 'sudoku',
+  starSpin: 'star-spin',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
@@ -255,6 +256,8 @@ const SCAN_SKIP_FILE = [
   /\/ruleSets\.ts$/,
   // profile registrations carry their own {th,en} field and profile labels the same way (profile GDD, first consumer sudoku)
   /\/profiles\.ts$/,
+  // star-spin 0.1.0 starter wheel preset data (contains both titleTh and titleEn)
+  /star-spin\/presets\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,

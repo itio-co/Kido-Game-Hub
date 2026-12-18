@@ -1,0 +1,31 @@
+{
+  "id": "star-spin",
+  "name": "Star Spin",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Lab game from GAME-0013 (วงล้อลุ้นดาว — Star Spin): unified configurable lucky wheel for both server-authoritative Prize spins (weighted RNG, atomic D1 quota/stock/star-wallet ledger with idempotency, optional % display via profile) and Party/Custom picker wheels (custom slices, remove-on-win, offline local fallback + D1 save with share link & QR), plus God Wheel Editor (CRUD, auto-%, live preview, test spin, spin log, audit log). GOD only (tags.isLab).",
+  "entry": "src/modules/star-spin/index.ts",
+  "publicEntries": [
+    "src/modules/star-spin/index.ts",
+    "src/modules/star-spin/lab.ts",
+    "src/modules/star-spin/profiles.ts",
+    "src/modules/star-spin/engine.ts",
+    "src/modules/star-spin/presets.ts",
+    "src/modules/star-spin/server.ts",
+    "src/modules/star-spin/WheelAdmin.svelte"
+  ],
+  "dependsOn": {
+    "minigame-core": "^1.13.2",
+    "profile": "^0.1.0",
+    "settings": "^0.1.1",
+    "gamification": "^1.5.0",
+    "item": "^1.3.0",
+    "share": "^1.3.1",
+    "theme": "^1.3.5"
+  },
+  "tags": {
+    "isLab": true,
+    "gdp": "GAME-0013"
+  },
+  "gdd": "src/modules/star-spin/GDD.md"
+}

@@ -818,5 +818,6 @@
   "god.playgrounds.intro": "God-only demo and experiment pages. Add new entries in playgroundsRegistry.",
   "god.playgrounds.open": "Open playground",
   "god.playgrounds.empty": "No playgrounds yet",
-  "god.playgrounds.kidoUi.desc": "Kido UI demo: YAML UI Schema, Tailwind CSS & CSS Variables Style Adapters, Code View with Monaco Editor"
+  "god.playgrounds.kidoUi.desc": "Kido UI demo: YAML UI Schema, Tailwind CSS & CSS Variables Style Adapters, Code View with Monaco Editor",
+  "god.nav.wheels": "Star Spin Wheels"
 }

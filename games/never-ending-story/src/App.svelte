@@ -14,7 +14,7 @@
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox, bagPopPending } from './modules/item-box';
   import { createBackSentinel } from './lib/backStack';
-  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
+  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, WALLET_EVENT, walletStacks, type AchievementRowData, type Wallet } from './modules/gamification';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
   import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
@@ -116,6 +116,8 @@
   let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements'>(null);
   /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
+  let wallet = $state<Wallet>(readWallet());
+  const walletBag = $derived(walletStacks(wallet));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -852,6 +854,9 @@
         void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
+    const onWallet = () => { wallet = readWallet(); };
+    window.addEventListener(WALLET_EVENT, onWallet);
+    void fetchWallet().then((w) => (wallet = w));
     window.addEventListener(STREAK_EVENT, onStreak);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
@@ -883,7 +888,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('popstate', onBackPop);
-      window.removeEventListener(STREAK_EVENT, onStreak);
+      window.removeEventListener(WALLET_EVENT, onWallet); window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
       setRewardStore(null);
       stopRewards();
@@ -1016,7 +1021,8 @@
         {:else if id === 'bag'}
           <ItemBox
             title={t('bag.title')}
-            ownedIds={session.bag}
+            ownedIds={[...walletBag.ids, ...session.bag]}
+            counts={walletBag.counts}
             freshId={session.bagFreshId}
             emptyText={t('bag.empty')}
             closeLabel={t('bag.close')}
@@ -1175,7 +1181,7 @@
         data-testid="room-bag-btn"
         aria-label={t('hud.bag')}
         title={t('hud.bag')}
-        onclick={() => (overlay = 'room-bag')}
+        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
       >
         <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
           <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -1221,7 +1227,8 @@
     {:else if overlay === 'room-bag' && session.screen === 'player-room'}
       <ItemBox
         title={t('bag.title')}
-        ownedIds={[...session.storage]}
+        ownedIds={[...walletBag.ids, ...session.storage]}
+        counts={walletBag.counts}
         emptyText={t('bag.empty')}
         closeLabel={t('bag.close')}
         testid="room-bag-panel"
