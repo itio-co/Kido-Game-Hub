@@ -27,6 +27,20 @@
       "id": "fd398000ddb740198d25474d340f9d13"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVE_ROOMS",
+        "class_name": "LiveRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["LiveRoomDO"]
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

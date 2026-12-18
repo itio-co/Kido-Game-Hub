@@ -77,6 +77,7 @@ const OWNER: Record<string, string> = {
   colorPaths: 'color-paths',
   squirrelNuts: 'squirrel-go-nuts',
   sudoku: 'sudoku',
+  quizDash: 'quiz-dash',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
@@ -255,6 +256,8 @@ const SCAN_SKIP_FILE = [
   /\/ruleSets\.ts$/,
   // profile registrations carry their own {th,en} field and profile labels the same way (profile GDD, first consumer sudoku)
   /\/profiles\.ts$/,
+  // starter quiz decks carry bilingual {th,en} question content data (GAME-0012 §7)
+  /quiz-dash\/decks\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,

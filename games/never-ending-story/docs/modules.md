@@ -43,6 +43,8 @@ The game ships as one bundle but the code is split into modules under `src/modul
 | `list-view` | shell | shared collection list: titled groups with a count and a user-chosen grid/list view remembered per list on the device (`ListView`, `groupBy`); first consumer is the sticker album |
 | `god` | admin | admin page `/never/god` and `/never/api/god` |
 | `gdp` | admin | Game Design Proposals (GDP-0001 …): design proposals and decisions, separate from module GDDs. Status, type tags, related modules (detail only), GDDs it changes, source wish ids, discussion from the GDP's GitHub pull request (read-only, cached), legacy D1 comments. D1 `gdp_*` tables (migrations `017_gdp.sql`, `019_gdp_type.sql`) seeded from `src/modules/gdp/seeds.generated.ts` (generated from [itio-co/nes-gdp](https://github.com/itio-co/nes-gdp) by `scripts/gdp-sync.sh`); God page `#/gdp`; RBAC `gdp:read` / `gdp:comment` / `gdp:write` |
+| `rooms` | feature | shared real-time live rooms (Cloudflare Durable Objects + WebSocket Hibernation, 6-char codes, reconnect, server scoring) |
+| `quiz-dash` | feature | lab game (GAME-0012): timed fast quiz (Solo, Async Share, Live Rooms, Pass & Play, 16-field profile, rules, God D1 deck editor) |
 | `god-mode` | feature | in-game GOD float: Settings toggle, bubble, Admin/Inspect, redacted page JSON |
 | `character` | character | people already in the story: names, portraits, generation prompts |
 | `cutscene` | cutscene | Cut Scene: prologue, case-01 opening/ending, and room art; people in a frame are character ids |
