@@ -51,7 +51,9 @@
       "/never/s/*",
       "/never/r/*",
       "/never/api/*",
-      "/never/modules.json"
+      "/never/modules.json",
+      "/never/playgrounds",
+      "/never/playgrounds/*"
     ]
   },
   // Observability was enabled on Production in the dashboard (2026-12-04).

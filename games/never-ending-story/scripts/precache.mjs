@@ -138,6 +138,8 @@ export async function generatePrecache(outDir) {
     if (/^editor-[A-Za-z0-9_-]+\.(js|css)$/.test(base) || base === 'editor.html') return false;
     // GOD-only lab games (module tags.isLab): their lab chunk and wasm load on demand, never for players.
     if (!precacheIncludes(base)) return false;
+    // God-only Playgrounds (dist/playgrounds/**, e.g. the Kido UI demo with Monaco) load on demand, never for players.
+    if (path.relative(outDir, file).split(path.sep).join('/').startsWith('playgrounds/')) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
   }).sort();
   const hash = createHash('sha256');
