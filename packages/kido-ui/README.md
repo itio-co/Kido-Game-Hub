@@ -46,70 +46,96 @@ packages/kido-ui/
 
 ---
 
-## Multi-Framework Renderer Engine Contract
+## Multi-Framework Renderer Adapters
 
-`KidoRendererEngine` (`src/core/engine.ts`) owns all schema parsing, state binding, `dependsOn` evaluation, token resolution, and style resolution. Every UI framework adapter is a thin view layer over `snapshot.tree: KidoResolvedNode[]` and `engine.getAdapterContext()`:
+`KidoRendererEngine` (`src/core/engine.ts`) owns all schema parsing, state binding, `dependsOn` evaluation, token resolution, and style resolution with **zero framework imports**. Every UI framework adapter is a thin view layer over `snapshot.tree: KidoResolvedNode[]` and `engine.getAdapterContext()`. All framework peer dependencies (`svelte`, `react`, `vue`) are **optional**.
 
-### 1. Svelte 5 (Included in Milestone 1)
+### 1. Svelte 5 (`@itio/kido-ui/svelte`)
 ```svelte
 <script lang="ts">
-  import type { KidoRendererEngine } from "@itio/kido-ui";
-  let { engine }: { engine: KidoRendererEngine } = $props();
-  let snapshot = $state(engine.getSnapshot());
+  import { createKidoRendererEngine, kidoDefaultTheme, cssVarsStyleAdapter } from "@itio/kido-ui";
+  import { KidoRenderer } from "@itio/kido-ui/svelte";
+  import "@itio/kido-ui/styles/kido-vars.css";
 
-  $effect(() => {
-    snapshot = engine.getSnapshot();
-    return engine.subscribe((next) => (snapshot = next));
+  const engine = createKidoRendererEngine({
+    document: uiYaml,
+    theme: kidoDefaultTheme,
+    styleAdapter: cssVarsStyleAdapter,
   });
 </script>
+
+<KidoRenderer {engine} />
 ```
 
-### 2. React (Planned after standalone repo extraction)
+### 2. React 18 / 19 (`@itio/kido-ui/react`)
+Built on `useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot)` for concurrent and SSR safety:
 ```tsx
-import { useSyncExternalStore } from "react";
-import type { KidoRendererEngine } from "@itio/kido-ui";
+import { createKidoRendererEngine, kidoDefaultTheme, tailwindStyleAdapter } from "@itio/kido-ui";
+import { KidoRenderer, useKidoEngine } from "@itio/kido-ui/react";
 
-export function KidoReactRenderer({ engine }: { engine: KidoRendererEngine }) {
-  const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
-  const ctx = engine.getAdapterContext();
-  return <>{snapshot.tree.map((node) => renderReactNode(node, ctx))}</>;
+const engine = createKidoRendererEngine({
+  document: uiYaml,
+  theme: kidoDefaultTheme,
+  styleAdapter: tailwindStyleAdapter,
+});
+
+export function Screen() {
+  return <KidoRenderer engine={engine} />;
 }
 ```
+Custom component overrides can be passed via `components={{ "custom-card": CustomCard }}`.
 
-### 3. Vue 3 (Planned)
+### 3. Vue 3 (`@itio/kido-ui/vue`)
+Pure TypeScript render-function components (`defineComponent` + `h`) and composable (`useKidoEngine` with `shallowRef` + `onUnmounted`) — no `@vitejs/plugin-vue` required to consume the library:
 ```ts
-import { shallowRef, onUnmounted } from "vue";
-import type { KidoRendererEngine } from "@itio/kido-ui";
+import { defineComponent, h } from "vue";
+import { createKidoRendererEngine, kidoDefaultTheme, cssVarsStyleAdapter } from "@itio/kido-ui";
+import { KidoRenderer } from "@itio/kido-ui/vue";
+import "@itio/kido-ui/styles/kido-vars.css";
 
-export function useKidoEngine(engine: KidoRendererEngine) {
-  const snapshot = shallowRef(engine.getSnapshot());
-  const unsub = engine.subscribe((next) => (snapshot.value = next));
-  onUnmounted(unsub);
-  return { snapshot, ctx: engine.getAdapterContext() };
-}
+const engine = createKidoRendererEngine({
+  document: uiYaml,
+  theme: kidoDefaultTheme,
+  styleAdapter: cssVarsStyleAdapter,
+});
+
+export default defineComponent({
+  setup() {
+    return () => h(KidoRenderer, { engine });
+  },
+});
 ```
 
-### 4. Native SwiftUI Bridge (Planned)
-Because `KidoResolvedNode` is plain JSON-serializable data (`id`, `component`, `visible`, `disabled`, `density`, `variant`, `value`, `props`, `events`, `children`), a SwiftUI `ObservableObject` store can receive snapshots from a JS runtime (JavaScriptCore / WebView / server) and switch on `node.component`:
+### 4. SwiftUI (`packages/kido-ui/swift`)
+Emit the versioned JSON wire contract (`kido-ui-resolved/0.1`) from JS/Server using `serializeResolvedTreeToJson(engine.getSnapshot())`, then decode and render natively in SwiftUI:
+```ts
+import { serializeResolvedTreeToJson } from "@itio/kido-ui/core";
+
+const payloadJson = serializeResolvedTreeToJson(engine.getSnapshot());
+```
 ```swift
-@ViewBuilder
-func renderKidoNode(_ node: KidoResolvedNode, store: KidoStore) -> some View {
-    if node.visible {
-        switch node.component {
-        case "stack":
-            VStack(spacing: node.density == .compact ? 8 : 16) {
-                ForEach(node.children) { child in renderKidoNode(child, store: store) }
+import SwiftUI
+import KidoUI
+
+struct KidoScreen: View {
+    let snapshot: KidoResolvedSnapshot
+
+    var body: some View {
+        KidoRendererView(
+            snapshot: snapshot,
+            onValueChange: { bindPath, value in
+                // Forward value update back to KidoRendererEngine host
+            },
+            onAction: { event in
+                // Handle dispatched component action
             }
-        case "button":
-            Button(node.stringProp("label")) { store.dispatch(nodeId: node.id, action: node.action) }
-                .disabled(node.disabled)
-        // ...other foundational components
-        }
+        )
     }
 }
 ```
 
----
+### Standalone Repository Extraction
+See [`EXTRACTION.md`](./EXTRACTION.md) for the `git subtree split` procedure, package audit checklist, and GitHub Actions CI template to extract `@itio/kido-ui` into `itio-co/kido-ui`.
 
 ## Separated Layers: UI Schema · Data · Data Schema
 
