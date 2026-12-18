@@ -811,5 +811,12 @@
   "god.step.c2studyNight": "ห้องทำงาน (กลางคืน) · รหัสลิ้นชัก 7",
   "god.step.c2completed": "จบคดี 02",
   "god.action.profile:configure": "แก้ เพิ่ม หรือคัดลอกโปรไฟล์การเล่นของเกม",
-  "god.action.feature:profile-admin": "Flag: หน้าโปรไฟล์การเล่น (profile)"
+  "god.action.feature:profile-admin": "Flag: หน้าโปรไฟล์การเล่น (profile)",
+  "god.navGroup.playgrounds": "Playgrounds",
+  "god.nav.playgrounds": "Playgrounds",
+  "god.playgrounds.title": "Playgrounds",
+  "god.playgrounds.intro": "หน้าทดลองและเดโมสำหรับ God เพิ่มรายการใหม่ได้จาก playgroundsRegistry",
+  "god.playgrounds.open": "เปิด Playground",
+  "god.playgrounds.empty": "ยังไม่มี Playground",
+  "god.playgrounds.kidoUi.desc": "เดโม Kido UI: UI Schema แบบ YAML, Style Adapter ของ Tailwind CSS และ CSS Variables, Code View ด้วย Monaco Editor"
 }

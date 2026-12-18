@@ -714,6 +714,16 @@ export default {
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       if (path === '/modules.json') return new Response('Not found', { status: 404 }); // admin-only via /api/god/modules
+      // Playgrounds (nes-admin-playgrounds-menu): static demo pages under /never/playgrounds/<id>/. Static Assets run with
+      // html_handling "none", so map the folder URL (with or without the trailing slash) to its index.html.
+      const playground = /^\/playgrounds\/([a-z0-9-]+)\/?$/.exec(path);
+      if (playground) {
+        if (!path.endsWith('/')) return Response.redirect(`${url.origin}${BASE}${path}/${url.search}`, 301);
+        const res = await asset(req, env, `${path}index.html`, BASE);
+        const headers = new Headers(res.headers);
+        headers.set('x-robots-tag', 'noindex, nofollow');
+        return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+      }
       const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);
       if (sharePage) {
         const code = sharePage[1]!;
@@ -729,6 +739,12 @@ export default {
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       const res = await asset(req, env, path, BASE);
+      // Playground pages (e.g. /never/playgrounds/kido-ui/index.html) keep their own relative ./assets URLs: no <base href> injection.
+      if (path.startsWith('/playgrounds/')) {
+        const headers = new Headers(res.headers);
+        headers.set('x-robots-tag', 'noindex, nofollow');
+        return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+      }
       if (res.status === 200 && res.headers.get('content-type')?.includes('text/html')) {
         const headers = new Headers(res.headers); headers.delete('etag');
         if (path === '/callback') {

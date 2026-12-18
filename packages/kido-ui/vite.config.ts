@@ -7,6 +7,9 @@ const dir = import.meta.dirname;
 
 export default defineConfig({
   root: path.resolve(dir, "demo"),
+  // Relative asset URLs so the built demo (dist-demo/) also works when NES serves it under a subpath
+  // such as /never/playgrounds/kido-ui/ (nes-admin-playgrounds-menu).
+  base: "./",
   plugins: [tailwindcss(), svelte()],
   resolve: {
     alias: {

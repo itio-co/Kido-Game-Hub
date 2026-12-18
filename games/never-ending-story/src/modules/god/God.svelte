@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t, setLocale, getLocale, GOD_LOCALE_KEY, isLocale, detectLocale, type Locale } from '../../lib/i18n';
   import { appBase, appStorage } from '../../lib/deployment';
+  import { PLAYGROUNDS, playgroundHref, playgroundTarget, visiblePlaygrounds } from './playgroundsRegistry';
   import { ApiError, fmtDate, fmtTime, god, hasPlayerSession, preferPasswordSession, short } from './api';
   import { startLineLogin, takeNotice } from '../../lib/lineAuth';
   import { type Role } from '../../lib/roles';
@@ -50,8 +51,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups', 'playgrounds'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -95,13 +96,14 @@
     { id: 'wishes', items: ['wishes'] },
     { id: 'content', items: ['games', 'events', 'modules', 'stars'] },
     { id: 'design', items: ['gdp'] },
+    { id: 'playgrounds', items: ['playgrounds'] },
     { id: 'rewards', items: ['achievements'] },
     { id: 'sharing', items: ['snapshots', 'shares'] },
     { id: 'system', items: ['accounts', 'roles', 'policies', 'rules', 'settings', 'profiles'] },
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -144,6 +146,7 @@
     roles: 'audit:read',
     policies: 'rbac:manage',
     groups: 'feature:groups',
+    playgrounds: 'admin:access',
   };
   const can = (action: string) => !!session?.actions.includes(action);
   const canManageRoles = $derived(can('users:set_role'));
@@ -691,6 +694,20 @@
             {/each}
           </tbody>
         </table>
+      {:else if section === 'playgrounds'}
+        <h2>{t('god.playgrounds.title')}</h2>
+        <p class="note" data-testid="god-playgrounds-intro">{t('god.playgrounds.intro')}</p>
+        <ul class="pg-list" data-testid="god-playgrounds">
+          {#each visiblePlaygrounds(PLAYGROUNDS, true) as pg (pg.id)}
+            <li class="pg-card" data-testid="god-playground-{pg.id}">
+              <div class="pg-head"><b>{pg.name}</b>{#if pg.badge}<span class="tag">{pg.badge}</span>{/if}</div>
+              <p class="meta">{t(pg.descriptionKey)}</p>
+              <a class="evbtn" href={playgroundHref(pg, appBase())} target={playgroundTarget(pg)} rel={playgroundTarget(pg) === '_blank' ? 'noopener' : undefined} data-testid="god-playground-open-{pg.id}">{t('god.playgrounds.open')}{#if playgroundTarget(pg) === '_blank'} ↗{/if}</a>
+            </li>
+          {:else}
+            <li class="empty">{t('god.playgrounds.empty')}</li>
+          {/each}
+        </ul>
       {:else if section === 'shares'}
         <GodShares />
       {:else if section === 'invites'}
@@ -885,6 +902,10 @@
   .evdl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .evdeps { list-style: none; padding: 0; margin: 0; }
   .evdeps li.bad { color: var(--danger); }
+  .pg-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .pg-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+  .pg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pg-card .evbtn { justify-self: start; }
   .evbtn { display: inline-block; padding: 10px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
   .event { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
   .bar { display: grid; grid-template-columns: 170px 1fr 40px; align-items: center; gap: 8px; margin: 4px 0; }
