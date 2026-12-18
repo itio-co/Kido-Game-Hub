@@ -41,7 +41,14 @@ export type KidoComponentType =
   | "form-field"
   | "tabs"
   | "code-editor"
-  | "dock-layout";
+  | "dock-layout"
+  | "device-viewport"
+  | "data-table"
+  | "master-detail"
+  | "stepper"
+  | "modal"
+  | "drawer"
+  | "file-upload";
 
 export interface KidoDependsOnCondition {
   /** Dot-separated path into the engine state object (e.g. "profile.role"). */

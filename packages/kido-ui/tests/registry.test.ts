@@ -8,7 +8,7 @@ import {
 describe("KidoComponentRegistry", () => {
   it("registers all 14 Phase 1 foundational components plus code-editor, dock-layout and device-viewport", () => {
     const registry = createDefaultComponentRegistry();
-    expect(registry.list()).toHaveLength(17);
+    expect(registry.list()).toHaveLength(23);
     for (const def of BUILTIN_KIDO_COMPONENTS) {
       expect(registry.has(def.type)).toBe(true);
       expect(registry.get(def.type)?.slots).toContain("root");
@@ -50,6 +50,22 @@ describe("KidoComponentRegistry", () => {
     expect(def?.supportsChildren).toBe(false);
     expect(def?.defaultProps).toEqual({ language: "yaml", readOnly: true, height: "100%", theme: "kido-dark" });
   });
+  it("registers all 6 Enterprise/ERP components (data-table, master-detail, stepper, modal, drawer, file-upload)", () => {
+    const registry = createDefaultComponentRegistry();
+    for (const type of ["data-table", "master-detail", "stepper", "modal", "drawer", "file-upload"]) {
+      const def = registry.get(type);
+      expect(def, `Expected ${type} to be registered`).toBeDefined();
+      expect(def?.slots).toContain("root");
+    }
+    expect(registry.get("data-table")?.defaultProps).toMatchObject({
+      sortable: true,
+      filterable: true,
+      paginated: true,
+      pageSize: 10,
+      selectable: "none",
+    });
+  });
+
   it("registers the declarative dock-layout 4-zone workbench component", () => {
     const registry = createDefaultComponentRegistry();
     const def = registry.get("dock-layout");

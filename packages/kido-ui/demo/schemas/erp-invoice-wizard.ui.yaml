@@ -1,0 +1,166 @@
+schema: kido-ui/0.1
+id: erp-invoice-wizard
+title: ERP — Invoice & Expense Wizard
+description: Multi-step Stepper wizard with File Upload dropzone, sortable Expense Data Table, and submission Modal.
+density: comfortable
+root:
+  id: iw-page
+  ui:component: page
+  props:
+    title: Invoice Submission Wizard
+    subtitle: Finance ERP · 3-Step Workflow with Receipt Upload & Line-Item Review
+    badge: Draft #INV-2026-412
+  children:
+    - id: iw-status-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: iw-status-text
+          ui:component: text
+          bind: statusMessage
+          props:
+            variant: muted
+        - id: iw-badge-step
+          ui:component: badge
+          bind: wizard.activeStep
+          props:
+            variant: info
+    - id: iw-stepper
+      ui:component: stepper
+      bind: wizard.activeStep
+      props:
+        mode: linear
+        finishLabel: Submit Invoice
+        finishAction: openSubmitModal
+        steps:
+          - id: details
+            label: Invoice Details
+            description: Vendor and cost center metadata
+          - id: receipts
+            label: Attach Receipts
+            description: Upload PDF or image supporting documents
+          - id: review
+            label: Review & Submit
+            description: Verify expense line items before posting
+      children:
+        - id: iw-step-details
+          ui:component: grid
+          props:
+            stepId: details
+            columns: 2
+          children:
+            - id: iw-field-number
+              ui:component: form-field
+              props:
+                label: Invoice Number
+                colSpan: 6
+              children:
+                - id: iw-input-number
+                  ui:component: text-input
+                  bind: invoice.number
+            - id: iw-field-vendor
+              ui:component: form-field
+              props:
+                label: Payee / Vendor
+                colSpan: 6
+              children:
+                - id: iw-input-vendor
+                  ui:component: text-input
+                  bind: invoice.vendor
+            - id: iw-field-costcenter
+              ui:component: form-field
+              props:
+                label: Cost Center
+                colSpan: 6
+              children:
+                - id: iw-select-costcenter
+                  ui:component: select
+                  bind: invoice.costCenter
+                  props:
+                    options:
+                      - label: ENG-INFRA (Engineering)
+                        value: ENG-INFRA
+                      - label: OPS-LOGISTICS (Operations)
+                        value: OPS-LOGISTICS
+                      - label: FIN-CORP (Corporate Finance)
+                        value: FIN-CORP
+            - id: iw-field-currency
+              ui:component: form-field
+              props:
+                label: Currency
+                colSpan: 6
+              children:
+                - id: iw-select-currency
+                  ui:component: select
+                  bind: invoice.currency
+                  props:
+                    options:
+                      - label: THB (Thai Baht)
+                        value: THB
+                      - label: USD (US Dollar)
+                        value: USD
+                      - label: EUR (Euro)
+                        value: EUR
+        - id: iw-step-receipts
+          ui:component: stack
+          props:
+            stepId: receipts
+          children:
+            - id: iw-receipts-heading
+              ui:component: heading
+              props:
+                level: 3
+                text: Supporting Tax Invoices & Receipts
+            - id: iw-receipts-upload
+              ui:component: file-upload
+              bind: invoice.attachments
+              props:
+                accept: ".pdf,.png,.jpg,.jpeg"
+                multiple: true
+                maxSizeBytes: 5242880
+                label: Drop PDF or image receipts here, or click to select
+        - id: iw-step-review
+          ui:component: stack
+          props:
+            stepId: review
+          children:
+            - id: iw-review-heading
+              ui:component: heading
+              props:
+                level: 3
+                text: Expense Line Items Summary
+            - id: iw-review-table
+              ui:component: data-table
+              bind: lineItems
+              props:
+                rowKey: id
+                sortable: true
+                filterable: true
+                paginated: false
+                columns:
+                  - key: id
+                    label: Line
+                  - key: category
+                    label: Category
+                  - key: description
+                    label: Description
+                  - key: amount
+                    label: Amount
+                    align: right
+    - id: iw-submit-modal
+      ui:component: modal
+      bind: ui.submitModalOpen
+      props:
+        title: Submit Invoice to AP Ledger?
+        size: sm
+        confirmLabel: Post to Ledger
+        confirmAction: confirmInvoiceSubmit
+        cancelLabel: Back
+      children:
+        - id: iw-modal-text
+          ui:component: text
+          props:
+            text: Once posted, this invoice enters the Accounts Payable approval queue and cannot be edited without a reversal memo.

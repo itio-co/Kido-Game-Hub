@@ -13,6 +13,8 @@ const SCENARIO_IDS = [
   // Kido UI / Enterprise (6)
   "admin-user-profile",
   "erp-purchase-order",
+  "erp-vendor-directory",
+  "erp-invoice-wizard",
   "saas-billing-settings",
   "hr-employee-onboarding",
   "crm-support-desk",
@@ -31,11 +33,11 @@ const SCENARIO_IDS = [
 
 const schemasDir = path.resolve(import.meta.dirname, "../demo/schemas");
 
-describe("Demo Scenarios (all 14 YAML trios)", () => {
+describe("Demo Scenarios (all 16 YAML trios)", () => {
   const registry = createDefaultComponentRegistry();
 
-  it("includes all 14 scenarios across Kido UI / Enterprise, NES Game, and NES Admin", () => {
-    expect(SCENARIO_IDS).toHaveLength(14);
+  it("includes all 16 scenarios across Kido UI / Enterprise, NES Game, and NES Admin", () => {
+    expect(SCENARIO_IDS).toHaveLength(16);
   });
 
   for (const id of SCENARIO_IDS) {

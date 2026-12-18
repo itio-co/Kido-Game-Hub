@@ -1,0 +1,43 @@
+schema: kido-data/0.1
+$id: erp-vendor-directory
+title: ERP Vendor Directory Data Schema
+type: object
+required: [vendors, selectedVendor, ui]
+properties:
+  statusMessage: { type: string }
+  activeVendorCode: { type: string }
+  selectedVendorCodes:
+    type: array
+    items: { type: string }
+  selectedVendor:
+    type: object
+    required: [code, name, region, status]
+    properties:
+      code: { type: string }
+      name: { type: string }
+      region: { type: string }
+      tier: { type: string }
+      annualSpend: { type: number }
+      status: { type: string, enum: [Verified, Under Review, Hold] }
+      contact: { type: string }
+  ui:
+    type: object
+    properties:
+      auditDrawerOpen: { type: boolean }
+      approveModalOpen: { type: boolean }
+      auditNote: { type: string }
+      isoVerified: { type: boolean }
+      approvalSignoff: { type: string }
+  vendors:
+    type: array
+    items:
+      type: object
+      required: [code, name, region, tier, annualSpend, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        region: { type: string }
+        tier: { type: string }
+        annualSpend: { type: number, minimum: 0 }
+        status: { type: string }
+        contact: { type: string }
