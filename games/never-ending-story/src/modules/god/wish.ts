@@ -5,7 +5,7 @@
  */
 import { bangkokDay, dayLabel } from '../../lib/streak';
 import { redactSnapshot } from './snapshot';
-import type { Principal } from '../../lib/roles';
+import { atLeast, type Principal } from '../../lib/roles';
 
 export const WISH_MAX_TEXT = 2000;
 /** Decoded screenshot cap. The client compresses to about 150 KB; this is the hard server limit. */
@@ -397,7 +397,27 @@ export type CreateOpts = {
   base: string;
   /** Who is sending: a bearer-token player stores playerId + role; a password session stores role only. */
   who: Principal;
+  /**
+   * nes-wish-accepted-actions: when the submitter has `feature:wish-accepted-actions`, an auto-accepted
+   * wish is stored already read (same as POST .../accept).
+   */
+  acceptedActions?: boolean;
 };
+
+/**
+ * nes-god-wish-auto-approve (Wish #20): a wish from a God role is accepted as it is stored.
+ * God roles are the built-in ranks at or above `god` (`atLeast`): `god`, `super_god`, `a_god`, and the
+ * admin password session (it acts as `super_god`). There is no `wishes:accept` action; accepting
+ * someone else's wish is `wishes:moderate`. A non-God who was only granted `wishes:create` still starts at `new`.
+ */
+export function godWishAutoAccept(who: Principal): boolean {
+  return atLeast(who.role, 'god');
+}
+
+/** Same actor string a manual accept records (`password`, or `role:playerId`). */
+export function wishActor(who: Principal): string {
+  return who.via === 'password' ? 'password' : `${who.role}:${who.playerId ?? ''}`;
+}
 
 export async function createWish(opts: CreateOpts, input: WishInput): Promise<WishResult> {
   await ensureWishTable(opts.db);
@@ -409,16 +429,21 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
   }
   const playerId = opts.who.via === 'token' ? opts.who.playerId : null;
   const playerRole = opts.who.role;
+  const auto = godWishAutoAccept(opts.who);
+  const actor = wishActor(opts.who);
+  // With the flag, accepting also marks the wish read. Same rule as setWishStatus(..., 'accept').
+  const readAt = auto && opts.acceptedActions ? input.now : null;
   // Hand out the next running number first (one atomic statement), then store it on the new row.
   const seq = await opts.db.prepare('UPDATE god_wish_seq SET last_no = last_no + 1 WHERE id=1 RETURNING last_no').first<{ last_no: number }>();
   await opts.db.prepare(
     `INSERT INTO god_wishes (id, wish_no, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent,
-       player_id, player_role, inspect_url, inspect_exp, state_json, shot_mime, shot_b64, shot_bytes, read_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
+       player_id, player_role, inspect_url, inspect_exp, state_json, shot_mime, shot_b64, shot_bytes, read_at, status, decided_at, decided_by)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).bind(
     input.id, seq?.last_no ?? null, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.route, input.screen, input.title,
     input.appVersion, input.modulesJson, input.userAgent, playerId, playerRole, link?.url ?? null, link?.expiresAt ?? null, input.stateJson,
     input.shots[0]?.mime ?? null, input.shots[0]?.b64 ?? null, input.shots[0]?.bytes ?? 0,
+    readAt, auto ? 'accepted' : 'new', auto ? input.now : null, auto ? actor : null,
   ).run();
   try {
     for (let i = 1; i < input.shots.length; i++) {
@@ -426,10 +451,13 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
       await opts.db.prepare('INSERT INTO god_wish_images (wish_id, idx, mime, b64, bytes, created_at) VALUES (?,?,?,?,?,?)').bind(input.id, i, s.mime, s.b64, s.bytes, input.now).run();
     }
   } catch {
-    // Never keep a wish with only some of its images.
+    // Never keep a wish with only some of its images. The accept audit is written only after this succeeds.
     await opts.db.prepare('DELETE FROM god_wish_images WHERE wish_id=?').bind(input.id).run().catch(() => undefined);
     await opts.db.prepare('DELETE FROM god_wishes WHERE id=?').bind(input.id).run().catch(() => undefined);
     return bad(500, 'image-store-failed');
+  }
+  if (auto) {
+    await opts.db.prepare('INSERT INTO god_wish_events (wish_id, action, actor, detail, at) VALUES (?,?,?,?,?)').bind(input.id, 'accept', actor, null, input.now).run();
   }
   const row = await opts.db.prepare(`SELECT ${LIST_COLUMNS} FROM god_wishes WHERE id=?`).bind(input.id).first<Row>();
   return { status: 200, body: { ok: true, wish: wishView(row ?? {}, opts.base) } };

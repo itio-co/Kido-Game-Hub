@@ -55,7 +55,7 @@ sqlite.exec(`CREATE TABLE players (
 )`);
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const TOKENS = { a: 'test-only-author-token', b: 'test-only-other-token' };
-sqlite.prepare('INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,?,?,?,?)').run('wish-author-00001', 'a', sha(TOKENS.a), 1, 1, 'god');
+sqlite.prepare('INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,?,?,?,?)').run('wish-author-00001', 'a', sha(TOKENS.a), 1, 1, 'player');
 sqlite.prepare('INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,?,?,?,?)').run('wish-other-000002', 'b', sha(TOKENS.b), 1, 1, 'a_god');
 for (const f of ['005_wishes.sql', '010_wish_status.sql', '016_wish_images.sql']) sqlite.exec(readFileSync(`worker/migrations/${f}`, 'utf8'));
 seed(sqlite, 'oooooooooooooooo1', 1000);
@@ -87,7 +87,9 @@ const ok = async (res, status = 200) => { assert.equal(res.status, status, `${re
 let listed = await ok(await call('/api/god/wishes'));
 assert.deepEqual(listed.wishes.map((w) => [w.id.slice(-1), w.number]), [['1', 1], ['2', 2], ['3', 3]], 'Worker backfills existing wishes by created time');
 
-// ---- new wishes get max+1
+// ---- new wishes get max+1. The author is a player, so the wish stays new and can still be revised or deleted.
+const grant = await call('/api/god/policies', { method: 'POST', body: { name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] } });
+assert.equal(grant.status, 201, await grant.clone().text());
 const post = async (text) => (await ok(await call('/api/wishes', { method: 'POST', headers: bearer('a'), body: { text } }))).wish;
 const w4 = await post('four');
 const w5 = await post('five');

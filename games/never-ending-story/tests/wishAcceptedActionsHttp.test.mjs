@@ -64,7 +64,10 @@ const bearer = (role) => ({ authorization: 'Bearer ' + TOKENS[role] });
 const call = (path, { method = 'GET', headers = bearer('super_god'), body } = {}) =>
   worker.fetch(req(path, { method, headers: j(headers), body: body === undefined ? undefined : JSON.stringify(body) }), env);
 const ok = async (res, status = 200) => { assert.equal(res.status, status, res.status + ' ' + (await res.clone().text())); return res.json(); };
-const post = async (text) => (await ok(await call('/api/wishes', { method: 'POST', headers: bearer('god'), body: { text } }))).wish.id;
+// These cases exercise a manual accept, so the author is a player (a God wish is already accepted).
+const grantPlayer = await call('/api/god/policies', { method: 'POST', body: { name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] } });
+assert.equal(grantPlayer.status, 201, await grantPlayer.clone().text());
+const post = async (text) => (await ok(await call('/api/wishes', { method: 'POST', headers: bearer('player'), body: { text } }))).wish.id;
 const move = (id, action, role = 'super_god', body = {}) => call('/api/god/wishes/' + id + '/' + action, { method: 'POST', headers: bearer(role), body });
 const get = async (id) => (await ok(await call('/api/god/wishes/' + id))).wish;
 const unreadTotal = async () => (await ok(await call('/api/god/wishes?unread=1'))).total;
