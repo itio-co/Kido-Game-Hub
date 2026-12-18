@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette.ts';
 /**
  * Server (Worker / D1) API for Star Spin (GAME-0013):
  * - Player / Lab API (/api/wheel/*): presets, server-authoritative prize spin (atomic D1 batch + star wallet ledger),
@@ -234,7 +235,7 @@ function normalizeIncomingPreset(raw: Record<string, unknown>, idOverride?: stri
       id: String(obj.id ?? '').trim() || newId(`sl${idx}`),
       ordinal: idx,
       label: String(obj.label ?? '').trim().slice(0, 80),
-      color: String(obj.color ?? '#f6c453').trim().slice(0, 24) || '#f6c453',
+      color: String(obj.color ?? palette.starSpin.slices[0]).trim().slice(0, 24) || palette.starSpin.slices[0],
       icon: String(obj.icon ?? '').trim().slice(0, 12),
       outcomeType: (ownerPlayerId ? 'text' : String(obj.outcomeType ?? 'text')) as OutcomeType,
       outcomeValue: ownerPlayerId ? String(obj.label ?? '').trim().slice(0, 120) : String(obj.outcomeValue ?? '').trim().slice(0, 120),

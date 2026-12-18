@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette.ts';
 /**
  * Pure engine for Star Spin (GAME-0013): weighted RNG, probability calculation, slice arcs,
  * deterministic landing angle physics (visuals separated from outcome), party removal helpers,
@@ -83,11 +84,7 @@ export const MIN_SLICES = 2;
 export const MAX_SLICES = 24;
 export const OUTCOME_TYPES: readonly OutcomeType[] = ['star', 'item', 'streak_coin', 'free_spin', 'nothing', 'text'];
 export const QUOTA_MODES: readonly QuotaMode[] = ['daily', 'perEvent', 'ticket', 'unlimited'];
-export const DEFAULT_SLICE_COLORS: readonly string[] = [
-  '#f6c453', '#f28b66', '#7bc4a4', '#79a8e8',
-  '#d896d4', '#f4a261', '#8ecae6', '#a8d582',
-  '#e76f51', '#b59ce0', '#6bc5d2', '#f7b267',
-];
+export const DEFAULT_SLICE_COLORS: readonly string[] = palette.starSpin.slices;
 
 /** Cryptographically uniform float in [0, 1). */
 export function cryptoRandomUnit(): number {

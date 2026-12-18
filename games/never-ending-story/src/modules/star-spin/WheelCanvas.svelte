@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { palette } from '../theme/palette';
   import { onDestroy } from 'svelte';
   import {
     arcIndexAtRotation,
@@ -112,7 +113,7 @@
 
   function burstConfetti(): void {
     if (prefersReducedMotion()) return;
-    const colors = ['#f6c453', '#f28b66', '#7bc4a4', '#79a8e8', '#d896d4', '#a8d582'];
+    const colors = palette.starSpin.confetti;
     confetti = Array.from({ length: 18 }, (_, i) => ({
       id: Date.now() + i,
       x: 15 + ((i * 37) % 70),
@@ -258,8 +259,8 @@
   <!-- Top Pointer -->
   <div class="ssp-pointer" class:is-kick={pointerKick} aria-hidden="true">
     <svg viewBox="0 0 36 40" width="32" height="36">
-      <path d="M18 38 L4 8 Q18 0 32 8 Z" fill="var(--accent, #d97706)" stroke="#5c3a1a" stroke-width="2.5" stroke-linejoin="round" />
-      <circle cx="18" cy="11" r="4" fill="#fff7e6" />
+      <path d="M18 38 L4 8 Q18 0 32 8 Z" fill="var(--accent)" stroke={palette.starSpin.rimStroke} stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx="18" cy="11" r="4" fill={palette.starSpin.cream} />
     </svg>
   </div>
 
@@ -283,8 +284,8 @@
     onpointerup={onPointerUp}
   >
     <!-- Wooden outer rim -->
-    <circle cx="160" cy="160" r="156" fill="#8b5a2b" stroke="#5c3a1a" stroke-width="4" />
-    <circle cx="160" cy="160" r="147" fill="#c9935b" />
+    <circle cx="160" cy="160" r="156" fill={palette.starSpin.rimOuter} stroke={palette.starSpin.rimStroke} stroke-width="4" />
+    <circle cx="160" cy="160" r="147" fill={palette.starSpin.rimInner} />
 
     <!-- Rotating group -->
     <g transform="rotate({rotationDeg} 160 160)">
@@ -295,8 +296,8 @@
         {@const pegPos = polar(160, 160, 143, arc.startDeg)}
         <path
           d={wedgePath(160, 160, 142, arc.startDeg, arc.endDeg)}
-          fill={arc.slice.color || '#f6c453'}
-          stroke="#fff7e6"
+          fill={arc.slice.color || palette.starSpin.slices[0]}
+          stroke={palette.starSpin.cream}
           stroke-width={isWin ? 3.5 : 2}
           class:ssp-slice-win={isWin}
         />
@@ -324,12 +325,12 @@
           {/if}
         </g>
         <!-- Brass peg on rim -->
-        <circle cx={pegPos.x.toFixed(1)} cy={pegPos.y.toFixed(1)} r="3.6" fill="#fff3c4" stroke="#6b4423" stroke-width="1.2" />
+        <circle cx={pegPos.x.toFixed(1)} cy={pegPos.y.toFixed(1)} r="3.6" fill={palette.starSpin.pegFill} stroke={palette.starSpin.pegStroke} stroke-width="1.2" />
       {/each}
     </g>
 
     <!-- Center wooden hub -->
-    <circle cx="160" cy="160" r="24" fill="#fff7e6" stroke="#8b5a2b" stroke-width="4" />
+    <circle cx="160" cy="160" r="24" fill={palette.starSpin.cream} stroke={palette.starSpin.rimOuter} stroke-width="4" />
     <text x="160" y="161" text-anchor="middle" dominant-baseline="central" font-size="18">⭐</text>
   </svg>
 </div>
@@ -351,7 +352,7 @@
     z-index: 4;
     transform-origin: 50% 25%;
     transition: transform 0.06s ease-out;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+    filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--shade) 25%, transparent));
   }
   .ssp-pointer.is-kick {
     transform: translateX(-50%) rotate(-14deg);
@@ -361,24 +362,24 @@
     height: 100%;
     display: block;
     cursor: grab;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.16));
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--shade) 16%, transparent));
   }
   .ssp-wheel-svg:active {
     cursor: grabbing;
   }
   .ssp-slice-text {
-    fill: #2d1e12;
+    fill: var(--coin-ink);
     font-weight: 700;
     pointer-events: none;
   }
   .ssp-slice-pct {
-    fill: #4b3621;
+    fill: var(--coin-ink);
     font-size: 9.5px;
     font-weight: 600;
     pointer-events: none;
   }
   .ssp-slice-win {
-    filter: brightness(1.12) drop-shadow(0 0 6px rgba(255, 224, 102, 0.9));
+    filter: brightness(1.12) drop-shadow(0 0 6px var(--coin));
   }
   .ssp-confetti {
     position: absolute;

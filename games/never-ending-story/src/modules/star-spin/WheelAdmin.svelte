@@ -495,8 +495,8 @@
     flex-direction: column;
     gap: 12px;
     padding: 14px;
-    background: var(--surface, #fffaf0);
-    color: var(--text, #2b2118);
+    background: var(--surface);
+    color: var(--text);
     border-radius: 14px;
     max-width: 100%;
     overflow-x: hidden;
@@ -506,7 +506,7 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-    border-bottom: 1px solid var(--border, #e5d8c3);
+    border-bottom: 1px solid var(--border);
     padding-bottom: 8px;
   }
   .ssp-admin-hd h2 { margin: 0; font-size: 1.1rem; }
@@ -514,21 +514,21 @@
   .ssp-admin-tabs button {
     padding: 5px 10px;
     border-radius: 8px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface-2, #f5ede0);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     cursor: pointer;
     font-size: 0.85rem;
   }
   .ssp-admin-tabs button.active {
-    background: var(--accent, #d97706);
-    color: var(--accent-ink, #fff);
+    background: var(--accent);
+    color: var(--accent-ink);
     border-color: transparent;
   }
   .ssp-btn-close {
-    border: 1px solid var(--border, #d8c8b0);
+    border: 1px solid var(--border);
     background: transparent;
-    color: var(--text, #2b2118);
+    color: var(--text);
     border-radius: 8px;
     width: 32px;
     height: 32px;
@@ -537,8 +537,8 @@
   .ssp-flash {
     padding: 8px 12px;
     border-radius: 8px;
-    background: var(--surface-2, #fef3c7);
-    border: 1px solid var(--accent, #d97706);
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
     font-size: 0.88rem;
   }
   .ssp-admin-grid {
@@ -557,18 +557,18 @@
     gap: 6px;
     padding: 8px 10px;
     border-radius: 10px;
-    border: 1px solid var(--border, #e5d8c3);
-    background: var(--surface-2, #f8f2e7);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     cursor: pointer;
     text-align: left;
   }
   .ssp-preset-item.selected {
-    border-color: var(--accent, #d97706);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #d97706) 28%, transparent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
   }
   .ssp-preset-name { flex: 1; font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ssp-off { font-size: 0.7rem; padding: 1px 5px; border-radius: 6px; background: #fee2e2; color: #991b1b; }
+  .ssp-off { font-size: 0.7rem; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, var(--danger) 18%, var(--surface)); color: var(--danger); }
   .ssp-editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .ssp-editor-top { display: grid; grid-template-columns: 1fr 220px; gap: 12px; align-items: start; }
   @media (max-width: 720px) {
@@ -579,36 +579,36 @@
   .ssp-meta-form input, .ssp-meta-form select {
     padding: 6px 8px;
     border-radius: 8px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface, #fff);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
   }
   .ssp-meta-form label.ssp-check { flex-direction: row; align-items: center; gap: 6px; align-self: end; padding-bottom: 6px; }
-  .ssp-preview-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-2, #f8f2e7); }
+  .ssp-preview-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-2); }
   .ssp-test-msg { margin: 0; font-size: 0.82rem; font-weight: 600; text-align: center; }
-  .ssp-warn-box { padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 0.82rem; }
-  .ssp-err-box { padding: 8px 10px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-size: 0.82rem; }
+  .ssp-warn-box { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--coin) 22%, var(--surface)); color: var(--text); font-size: 0.82rem; }
+  .ssp-err-box { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 18%, var(--surface)); color: var(--danger); font-size: 0.82rem; }
   .ssp-slices-hd { display: flex; align-items: center; justify-content: space-between; }
   .ssp-slices-hd h3 { margin: 0; font-size: 0.95rem; }
   .ssp-slice-table-wrap { overflow-x: auto; }
   .ssp-slice-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-  .ssp-slice-table th, .ssp-slice-table td { padding: 4px 5px; border-bottom: 1px solid var(--border, #e5d8c3); text-align: left; }
+  .ssp-slice-table th, .ssp-slice-table td { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }
   .ssp-color { width: 30px; height: 28px; padding: 0; border: none; background: transparent; cursor: pointer; }
-  .ssp-icon-in { width: 38px; padding: 4px; text-align: center; border-radius: 6px; border: 1px solid var(--border, #d8c8b0); }
-  .ssp-lbl-in { width: 120px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border, #d8c8b0); }
-  .ssp-val-in { width: 88px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border, #d8c8b0); }
-  .ssp-num-in { width: 56px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border, #d8c8b0); }
-  .ssp-sel { padding: 4px; border-radius: 6px; border: 1px solid var(--border, #d8c8b0); }
+  .ssp-icon-in { width: 38px; padding: 4px; text-align: center; border-radius: 6px; border: 1px solid var(--border); }
+  .ssp-lbl-in { width: 120px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); }
+  .ssp-val-in { width: 88px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); }
+  .ssp-num-in { width: 56px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); }
+  .ssp-sel { padding: 4px; border-radius: 6px; border: 1px solid var(--border); }
   .ssp-pct-cell { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-  .ssp-btn-sm { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border, #d8c8b0); background: var(--surface-2, #f5ede0); color: var(--text, #2b2118); cursor: pointer; font-size: 0.82rem; }
+  .ssp-btn-sm { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 0.82rem; }
   .ssp-btn-del { border: none; background: transparent; cursor: pointer; font-size: 0.95rem; }
   .ssp-editor-ft { display: flex; gap: 8px; justify-content: flex-end; padding-top: 6px; }
-  .ssp-btn-primary { padding: 8px 16px; border-radius: 10px; border: none; background: var(--accent, #d97706); color: var(--accent-ink, #fff); font-weight: 700; cursor: pointer; }
+  .ssp-btn-primary { padding: 8px 16px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
   .ssp-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-  .ssp-btn-danger { padding: 8px 14px; border-radius: 10px; border: 1px solid #ef4444; background: transparent; color: #dc2626; cursor: pointer; }
+  .ssp-btn-danger { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--danger); background: transparent; color: var(--danger); cursor: pointer; }
   .ssp-log-pane { display: flex; flex-direction: column; gap: 10px; }
   .ssp-log-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .ssp-log-filters input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #d8c8b0); }
+  .ssp-log-filters input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); }
   .ssp-total-stars { margin-left: auto; font-weight: 700; }
-  .ssp-empty { color: var(--text-muted, #7a6a58); text-align: center; padding: 20px 0; }
+  .ssp-empty { color: var(--text-muted); text-align: center; padding: 20px 0; }
 </style>
