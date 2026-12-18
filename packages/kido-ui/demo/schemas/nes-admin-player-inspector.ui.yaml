@@ -1,0 +1,100 @@
+schema: kido-ui/0.1
+id: nes-admin-player-inspector
+title: NES Admin — Player & Inventory Debugger
+description: Player lookup, progression flags, inventory overrides, and conditional God override reason via dependsOn.
+density: compact
+root:
+  id: dbg-page
+  ui:component: page
+  props:
+    title: NES Admin — Player & Inventory Debugger
+    subtitle: Inspect save-state progression and apply audited God overrides
+    badge: Audit Logged
+  children:
+    - id: dbg-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: dbg-inv-panel
+          ui:component: panel
+          props:
+            title: Player Inventory & Flags
+            subtitle: Active items in save slot
+            colSpan: 7
+          children:
+            - id: dbg-inv-table
+              ui:component: table
+              bind: inventory
+              props:
+                rowKey: itemId
+                columns:
+                  - key: itemId
+                    label: Item ID
+                  - key: name
+                    label: Name
+                  - key: qty
+                    label: Qty
+                  - key: source
+                    label: Source
+        - id: dbg-override-panel
+          ui:component: panel
+          props:
+            title: Player State & God Override
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: dbg-field-pid
+              ui:component: form-field
+              props:
+                label: Player ID
+              children:
+                - id: dbg-input-pid
+                  ui:component: text-input
+                  bind: player.id
+            - id: dbg-field-chapter
+              ui:component: form-field
+              props:
+                label: Active Chapter
+              children:
+                - id: dbg-select-chapter
+                  ui:component: select
+                  bind: player.chapter
+                  props:
+                    options:
+                      - label: Chapter 1 — The Pendulum Clock
+                        value: ch-01
+                      - label: Chapter 2 — The Seventh Drawer
+                        value: ch-02
+                      - label: Sandbox / God Room
+                        value: sandbox
+            - id: dbg-toggle-override
+              ui:component: toggle
+              bind: override.enabled
+              props:
+                label: Enable God State Override (writes audit log)
+            - id: dbg-field-reason
+              ui:component: form-field
+              props:
+                label: God Override Audit Reason
+                hint: Visible only when God State Override is enabled
+              dependsOn:
+                visibleWhen:
+                  path: override.enabled
+                  truthy: true
+              children:
+                - id: dbg-input-reason
+                  ui:component: text-input
+                  bind: override.reason
+                  props:
+                    placeholder: e.g. Restoring lost key after bug #142
+            - id: dbg-btn-save
+              ui:component: button
+              props:
+                label: Commit Override
+                variant: danger
+                action: commitOverride
+              dependsOn:
+                enabledWhen:
+                  path: override.enabled
+                  truthy: true

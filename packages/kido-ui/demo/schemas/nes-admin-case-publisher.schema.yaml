@@ -1,0 +1,27 @@
+schema: kido-data/0.1
+$id: nes-admin-case-publisher
+title: NES Case Publisher & Feature Flags Schema
+type: object
+required: [modules, flags, release]
+properties:
+  modules:
+    type: array
+    items:
+      type: object
+      required: [id, version, visibility, status]
+      properties:
+        id: { type: string }
+        version: { type: string }
+        visibility: { type: string }
+        status: { type: string }
+  flags:
+    type: object
+    properties:
+      case02Public: { type: boolean }
+      labGodOnly: { type: boolean }
+      kidoUiInspector: { type: boolean }
+  release:
+    type: object
+    required: [version]
+    properties:
+      version: { type: string, minLength: 2 }

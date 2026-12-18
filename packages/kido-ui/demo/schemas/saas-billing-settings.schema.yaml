@@ -1,0 +1,32 @@
+schema: kido-data/0.1
+$id: saas-billing-settings
+title: SaaS Billing Settings Data Schema
+type: object
+required: [activeTab, subscription, invoices]
+properties:
+  activeTab:
+    type: string
+    enum: [plan, invoices]
+  subscription:
+    type: object
+    required: [tier, billingEmail]
+    properties:
+      tier:
+        type: string
+        enum: [starter, pro, enterprise]
+      allowOverage: { type: boolean }
+      budgetAlerts: { type: boolean }
+      taxId: { type: string }
+      billingEmail:
+        type: string
+        format: email
+  invoices:
+    type: array
+    items:
+      type: object
+      required: [id, date, amount, status]
+      properties:
+        id: { type: string }
+        date: { type: string }
+        amount: { type: string }
+        status: { type: string, enum: [Paid, Open, Overdue] }

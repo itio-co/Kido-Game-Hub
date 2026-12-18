@@ -1,0 +1,36 @@
+schema: kido-data/0.1
+$id: erp-purchase-order
+title: ERP Purchase Order Data Schema
+type: object
+required: [order, lineItems]
+properties:
+  order:
+    type: object
+    required: [poNumber, vendor, decision]
+    properties:
+      poNumber:
+        type: string
+        minLength: 3
+      vendor:
+        type: string
+        minLength: 2
+      decision:
+        type: string
+        enum: [pending, approve, reject]
+      expedited:
+        type: boolean
+      reason:
+        type: string
+  lineItems:
+    type: array
+    items:
+      type: object
+      required: [sku, item, qty, unitPrice, subtotal]
+      properties:
+        sku: { type: string }
+        item: { type: string }
+        qty: { type: number, minimum: 1 }
+        unitPrice: { type: number, minimum: 0 }
+        subtotal: { type: number, minimum: 0 }
+  statusMessage:
+    type: string

@@ -1,0 +1,24 @@
+schema: kido-data/0.1
+$id: nes-game-shop-craft
+title: NES Market & Crafting Bench Schema
+type: object
+required: [recipes, craft]
+properties:
+  recipes:
+    type: array
+    items:
+      type: object
+      required: [id, name, ingredients, cost, stock]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        ingredients: { type: string }
+        cost: { type: number, minimum: 0 }
+        stock: { type: string }
+  craft:
+    type: object
+    required: [recipeId]
+    properties:
+      recipeId: { type: string, enum: [rec-tea, rec-letter, rec-charm] }
+      inscription: { type: string }
+      giftWrap: { type: boolean }

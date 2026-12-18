@@ -1,0 +1,24 @@
+schema: kido-data/0.1
+$id: nes-game-settings-audio
+title: NES Player Settings Data Schema
+type: object
+required: [activeTab, audio, display, accessibility]
+properties:
+  activeTab: { type: string, enum: [audio, display, accessibility] }
+  audio:
+    type: object
+    properties:
+      musicEnabled: { type: boolean }
+      sfxEnabled: { type: boolean }
+      mixPreset: { type: string, enum: [speakers, headphones, night] }
+  display:
+    type: object
+    properties:
+      quality: { type: string, enum: [high, balanced, low] }
+      reduceMotion: { type: boolean }
+  accessibility:
+    type: object
+    properties:
+      subtitles: { type: boolean }
+      highContrast: { type: boolean }
+      textSize: { type: string, enum: [md, lg, xl] }

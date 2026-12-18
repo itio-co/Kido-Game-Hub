@@ -6,9 +6,9 @@ import {
 } from "../src/core/index.js";
 
 describe("KidoComponentRegistry", () => {
-  it("registers all 14 Phase 1 foundational components plus code-editor", () => {
+  it("registers all 14 Phase 1 foundational components plus code-editor and dock-layout", () => {
     const registry = createDefaultComponentRegistry();
-    expect(registry.list()).toHaveLength(15);
+    expect(registry.list()).toHaveLength(16);
     for (const def of BUILTIN_KIDO_COMPONENTS) {
       expect(registry.has(def.type)).toBe(true);
       expect(registry.get(def.type)?.slots).toContain("root");
@@ -49,5 +49,13 @@ describe("KidoComponentRegistry", () => {
     expect(def?.supportsBind).toBe(true);
     expect(def?.supportsChildren).toBe(false);
     expect(def?.defaultProps).toEqual({ language: "yaml", readOnly: true, height: "100%", theme: "kido-dark" });
+  });
+  it("registers the declarative dock-layout 4-zone workbench component", () => {
+    const registry = createDefaultComponentRegistry();
+    const def = registry.get("dock-layout");
+    expect(def).toBeDefined();
+    expect(def?.category).toBe("layout");
+    expect(def?.supportsChildren).toBe(true);
+    expect(def?.slots).toEqual(["root", "left", "main", "right", "bottom"]);
   });
 });

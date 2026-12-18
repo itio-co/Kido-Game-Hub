@@ -10,6 +10,7 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   resolve: {
     alias: {
+      "@itio/kido-ui/editor": path.resolve(dir, "src/editor/svelte.ts"),
       "@itio/kido-ui/svelte": path.resolve(dir, "src/adapters/svelte/index.ts"),
       "@itio/kido-ui/style/kido-vars.css": path.resolve(dir, "src/adapters/style/kido-vars.css"),
       "@itio/kido-ui/style": path.resolve(dir, "src/adapters/style/index.ts"),

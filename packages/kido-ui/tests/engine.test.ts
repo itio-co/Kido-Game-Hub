@@ -98,10 +98,11 @@ root:
       path.resolve(import.meta.dirname, "../src/core"),
       path.resolve(import.meta.dirname, "../src/adapters/style"),
       path.resolve(import.meta.dirname, "../src/themes"),
+      path.resolve(import.meta.dirname, "../src/editor"),
     ];
     for (const dir of dirs) {
       for (const file of readdirSync(dir)) {
-        if (!file.endsWith(".ts")) continue;
+        if (!file.endsWith(".ts") || file === "svelte.ts") continue;
         const content = readFileSync(path.join(dir, file), "utf8");
         expect(content).not.toMatch(/monaco/i);
         expect(content).not.toMatch(/from\s+["']svelte/);

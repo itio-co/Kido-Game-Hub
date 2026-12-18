@@ -5,3 +5,4 @@ export * from "./schema.js";
 export * from "./state.js";
 export * from "./engine.js";
 export * from "./dataSchema.js";
+export * from "./dockLayout.js";

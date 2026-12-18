@@ -1,0 +1,6 @@
+dialogue:
+  speaker: Grandma Mali
+  line: "Every drawer in that study holds a winter I almost forgot... Are you sure you looked behind the pendulum clock?"
+player:
+  hasSilverLocket: true
+  trustLevel: 3

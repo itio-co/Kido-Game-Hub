@@ -1,0 +1,112 @@
+schema: kido-ui/0.1
+id: nes-admin-wish-grant
+title: NES Admin — Grant-a-Wish Queue
+description: In-game wish moderation queue with wish IDs, status badges, and grant/reward moderation controls.
+density: compact
+root:
+  id: wish-page
+  ui:component: page
+  props:
+    title: NES Admin — Grant-a-Wish Queue
+    subtitle: Review player wishes, classify stories, and deliver reward notes
+    badge: God Console
+  children:
+    - id: wish-stats-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: wish-badge-open
+          ui:component: badge
+          props:
+            label: "Open Wishes: 3"
+            variant: warning
+        - id: wish-badge-granted
+          ui:component: badge
+          props:
+            label: "Granted This Week: 7"
+            variant: success
+        - id: wish-badge-token
+          ui:component: badge
+          props:
+            label: "Wish Grant API: Ready"
+            variant: info
+    - id: wish-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: wish-queue-panel
+          ui:component: panel
+          props:
+            title: Incoming Player Wishes
+            colSpan: 7
+          children:
+            - id: wish-table
+              ui:component: table
+              bind: wishes
+              props:
+                rowKey: wishId
+                selectedBind: review.wishId
+                columns:
+                  - key: wishId
+                    label: Wish ID
+                  - key: player
+                    label: Player
+                  - key: summary
+                    label: Wish
+                  - key: kind
+                    label: Kind
+                  - key: status
+                    label: Status
+        - id: wish-mod-panel
+          ui:component: panel
+          props:
+            title: Moderation & Grant Action
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: wish-field-id
+              ui:component: form-field
+              props:
+                label: Selected Wish ID
+              children:
+                - id: wish-input-id
+                  ui:component: text-input
+                  bind: review.wishId
+            - id: wish-field-decision
+              ui:component: form-field
+              props:
+                label: Resolution Status
+              children:
+                - id: wish-select-decision
+                  ui:component: select
+                  bind: review.decision
+                  props:
+                    options:
+                      - label: Grant Wish (Notify Player)
+                        value: granted
+                      - label: Queue as Kido Story
+                        value: planned
+                      - label: Decline with Note
+                        value: declined
+            - id: wish-field-note
+              ui:component: form-field
+              props:
+                label: Reply / Reward Note to Player
+              children:
+                - id: wish-input-note
+                  ui:component: text-input
+                  bind: review.rewardNote
+            - id: wish-toggle-coins
+              ui:component: toggle
+              bind: review.awardBonusCoins
+              props:
+                label: Attach +10 Thank-You Coins to grant message
+            - id: wish-btn-submit
+              ui:component: button
+              props:
+                label: Apply Wish Resolution
+                variant: primary
+                action: resolveWish

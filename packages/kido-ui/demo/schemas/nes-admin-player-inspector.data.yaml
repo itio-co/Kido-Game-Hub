@@ -1,0 +1,19 @@
+player:
+  id: 1eebd11c-69af-414b-bec0-af5f3257d79d
+  chapter: ch-02
+inventory:
+  - itemId: brass-key
+    name: Study Brass Key
+    qty: 1
+    source: Room Puzzle
+  - itemId: silver-locket
+    name: Silver Locket
+    qty: 1
+    source: Clock Secret
+  - itemId: jasmine-tea
+    name: Jasmine Tea Satchel
+    qty: 2
+    source: Crafted
+override:
+  enabled: true
+  reason: QA verification for Case 02 clue unlock flow

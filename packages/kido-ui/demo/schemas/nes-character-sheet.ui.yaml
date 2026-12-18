@@ -1,0 +1,99 @@
+schema: kido-ui/0.1
+id: nes-character-sheet
+title: NES Game — Character Sheet & Quest Log
+description: Game UI showing character attributes, active quest ledger, and equip loadout toggles in NES Parchment theme.
+density: comfortable
+root:
+  id: char-page
+  ui:component: page
+  props:
+    title: Detective Mali — Field Journal & Loadout
+    subtitle: Never Ending Story · Character Attributes, Active Quests & Gear
+    badge: Chapter 2 · Level 4
+  children:
+    - id: char-stats-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: stat-intuition
+          ui:component: badge
+          props:
+            label: "Intuition: 14"
+            variant: primary
+        - id: stat-memory
+          ui:component: badge
+          props:
+            label: "Memory: 12"
+            variant: success
+        - id: stat-coins
+          ui:component: badge
+          props:
+            label: "Gold Coins: 38"
+            variant: warning
+    - id: char-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: quest-ledger-panel
+          ui:component: panel
+          props:
+            title: Active Quest Ledger
+            subtitle: Track clues and unresolved mysteries in Grandma's house
+            colSpan: 7
+          children:
+            - id: quest-table
+              ui:component: table
+              bind: quests
+              props:
+                rowKey: id
+                columns:
+                  - key: title
+                    label: Quest
+                  - key: location
+                    label: Room
+                  - key: progress
+                    label: Progress
+                  - key: status
+                    label: Status
+        - id: loadout-panel
+          ui:component: panel
+          props:
+            title: Pocket Loadout & Companions
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: field-companion
+              ui:component: form-field
+              props:
+                label: Active Companion
+              children:
+                - id: select-companion
+                  ui:component: select
+                  bind: loadout.companion
+                  props:
+                    options:
+                      - label: Som-O (Ginger Cat)
+                        value: som-o
+                      - label: Kido Firefly Lantern
+                        value: lantern
+                      - label: Solo Investigation
+                        value: solo
+            - id: toggle-magnifier
+              ui:component: toggle
+              bind: loadout.brassMagnifier
+              props:
+                label: Equip Brass Magnifier (+2 Clue Hint)
+            - id: toggle-notebook
+              ui:component: toggle
+              bind: loadout.autoPinClues
+              props:
+                label: Auto-pin discovered clues to Wall Board
+            - id: btn-save-loadout
+              ui:component: button
+              props:
+                label: Confirm Loadout
+                variant: primary
+                action: saveLoadout

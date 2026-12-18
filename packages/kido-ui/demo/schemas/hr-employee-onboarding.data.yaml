@@ -1,0 +1,14 @@
+activeTab: personal
+employee:
+  fullName: Nattapong Rattanakul
+  email: nattapong@itio.co
+  workMode: hybrid
+access:
+  department: engineering
+  githubOrg: true
+  tailscaleVpn: true
+equipment:
+  laptop: mbp-16
+  externalMonitor: true
+  needsCourier: true
+  shippingAddress: 88/12 Sukhumvit Soi 49, Watthana, Bangkok 10110

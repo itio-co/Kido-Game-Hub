@@ -1,0 +1,136 @@
+schema: kido-ui/0.1
+id: saas-billing-settings
+title: SaaS — Billing & Subscription Settings
+description: Tabbed billing console with plan badges, usage toggles, and conditional Enterprise invoice fields.
+density: compact
+root:
+  id: billing-page
+  ui:component: page
+  props:
+    title: Billing & Subscription
+    subtitle: SaaS Workspace Plan · Seat quotas, overage guardrails, and invoicing
+    badge: Enterprise Tier
+  children:
+    - id: billing-badges
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: badge-plan
+          ui:component: badge
+          props:
+            label: "Plan: Enterprise Annual"
+            variant: primary
+        - id: badge-seats
+          ui:component: badge
+          props:
+            label: "Seats: 42 / 50"
+            variant: success
+        - id: badge-renewal
+          ui:component: badge
+          props:
+            label: "Renews: Jan 1, 2027"
+            variant: info
+    - id: billing-tabs
+      ui:component: tabs
+      bind: activeTab
+      props:
+        tabs:
+          - id: plan
+            label: Plan & Usage
+          - id: invoices
+            label: Invoices & Tax
+      children:
+        - id: tab-plan-stack
+          ui:component: stack
+          props:
+            tabId: plan
+          children:
+            - id: billing-plan-panel
+              ui:component: panel
+              props:
+                title: Subscription Configuration
+                subtitle: Switch to Enterprise to configure custom PO & Tax ID invoicing
+              children:
+                - id: field-tier
+                  ui:component: form-field
+                  props:
+                    label: Plan Tier
+                  children:
+                    - id: select-tier
+                      ui:component: select
+                      bind: subscription.tier
+                      props:
+                        options:
+                          - label: Starter ($19/mo)
+                            value: starter
+                          - label: Pro ($79/mo)
+                            value: pro
+                          - label: Enterprise (Custom)
+                            value: enterprise
+                - id: toggle-overage
+                  ui:component: toggle
+                  bind: subscription.allowOverage
+                  props:
+                    label: Allow metered API overage beyond included quota
+                - id: toggle-alerts
+                  ui:component: toggle
+                  bind: subscription.budgetAlerts
+                  props:
+                    label: Send 80% / 100% spend alerts to billing email
+                - id: enterprise-invoice-panel
+                  ui:component: panel
+                  props:
+                    title: Enterprise Invoice Details
+                    subtitle: Shown only when subscription.tier == "enterprise"
+                    variant: outlined
+                  dependsOn:
+                    visibleWhen:
+                      path: subscription.tier
+                      equals: enterprise
+                  children:
+                    - id: field-tax-id
+                      ui:component: form-field
+                      props:
+                        label: Company Tax ID / VAT
+                      children:
+                        - id: input-tax-id
+                          ui:component: text-input
+                          bind: subscription.taxId
+                          props:
+                            placeholder: TH-0105564001234
+                    - id: field-billing-email
+                      ui:component: form-field
+                      props:
+                        label: Accounts Payable Email
+                      children:
+                        - id: input-billing-email
+                          ui:component: text-input
+                          bind: subscription.billingEmail
+                          props:
+                            inputType: email
+        - id: tab-invoices-stack
+          ui:component: stack
+          props:
+            tabId: invoices
+          children:
+            - id: invoices-panel
+              ui:component: panel
+              props:
+                title: Recent Invoices
+              children:
+                - id: invoices-table
+                  ui:component: table
+                  bind: invoices
+                  props:
+                    rowKey: id
+                    columns:
+                      - key: id
+                        label: Invoice #
+                      - key: date
+                        label: Date
+                      - key: amount
+                        label: Amount
+                      - key: status
+                        label: Status

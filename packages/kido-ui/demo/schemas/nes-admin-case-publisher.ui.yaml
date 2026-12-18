@@ -1,0 +1,75 @@
+schema: kido-ui/0.1
+id: nes-admin-case-publisher
+title: NES Admin — Case Release & Feature Flags
+description: Trunk-based module versions table, God-only vs Player feature-flag toggles, and release readiness checklist.
+density: compact
+root:
+  id: pub-page
+  ui:component: page
+  props:
+    title: NES Admin — Case Publisher & Feature Flags
+    subtitle: Trunk-based module rollout · God-only previews vs Player production flags
+    badge: Worker · nes-game
+  children:
+    - id: pub-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: pub-modules-panel
+          ui:component: panel
+          props:
+            title: Registered Game Modules
+            subtitle: Each module ships behind a flag before opening to all players
+            colSpan: 7
+          children:
+            - id: pub-modules-table
+              ui:component: table
+              bind: modules
+              props:
+                rowKey: id
+                columns:
+                  - key: id
+                    label: Module ID
+                  - key: version
+                    label: Version
+                  - key: visibility
+                    label: Audience
+                  - key: status
+                    label: State
+        - id: pub-flags-panel
+          ui:component: panel
+          props:
+            title: Feature Flag & Release Gate
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: flag-case02
+              ui:component: toggle
+              bind: flags.case02Public
+              props:
+                label: Case 02 (Seventh Drawer) — Public for Players
+            - id: flag-lab
+              ui:component: toggle
+              bind: flags.labGodOnly
+              props:
+                label: Lab Minigames — God-Only Gate
+            - id: flag-kido-ui
+              ui:component: toggle
+              bind: flags.kidoUiInspector
+              props:
+                label: Enable Kido UI Admin Inspector
+            - id: pub-field-tag
+              ui:component: form-field
+              props:
+                label: Target Release Version
+              children:
+                - id: pub-input-tag
+                  ui:component: text-input
+                  bind: release.version
+            - id: pub-btn-check
+              ui:component: button
+              props:
+                label: Run Live-Check Preflight
+                variant: primary
+                action: runPreflight

@@ -1,0 +1,23 @@
+order:
+  poNumber: PO-2026-0842
+  vendor: Siam Cloud Hardware Co., Ltd.
+  decision: pending
+  expedited: true
+  reason: Urgent Q4 cluster rack replacement before peak holiday traffic
+lineItems:
+  - sku: HW-SRV-4U
+    item: Compute Node 4U Chassis
+    qty: 2
+    unitPrice: 4800
+    subtotal: 9600
+  - sku: NET-SFP-25G
+    item: 25G SFP28 Transceiver Pack
+    qty: 10
+    unitPrice: 225
+    subtotal: 2250
+  - sku: SVC-INST-01
+    item: On-Site Rack & Cabling Service
+    qty: 1
+    unitPrice: 3000
+    subtotal: 3000
+statusMessage: Total $14,850.00 exceeds $10,000 threshold — VP Finance sign-off required.

@@ -1,0 +1,114 @@
+schema: kido-ui/0.1
+id: ops-kpi-dashboard
+title: Analytics — KPI & Operations Dashboard
+description: Non-form observability dashboard with summary metric panels, region filter, and live service table.
+density: compact
+root:
+  id: ops-page
+  ui:component: page
+  props:
+    title: Edge & Worker Operations Dashboard
+    subtitle: Real-time Cloudflare Worker telemetry · Non-form Kido UI layout
+    badge: All Regions Healthy
+  children:
+    - id: ops-filter-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: ops-region-select
+          ui:component: select
+          bind: filters.region
+          props:
+            options:
+              - label: Global (All PoPs)
+                value: global
+              - label: APAC (BKK / SIN / NRT)
+                value: apac
+              - label: Europe (FRA / LHR)
+                value: eu
+        - id: ops-toggle-live
+          ui:component: toggle
+          bind: filters.liveStream
+          props:
+            label: Live 5s auto-refresh
+    - id: ops-kpi-grid
+      ui:component: grid
+      props:
+        columns: 3
+      children:
+        - id: kpi-requests
+          ui:component: panel
+          props:
+            title: Requests / Min
+            subtitle: "+12.4% vs 7-day avg"
+            variant: elevated
+          children:
+            - id: kpi-requests-val
+              ui:component: heading
+              props:
+                text: "48,920 rpm"
+                level: 1
+            - id: kpi-requests-badge
+              ui:component: badge
+              props:
+                label: "99.98% 2xx"
+                variant: success
+        - id: kpi-latency
+          ui:component: panel
+          props:
+            title: P95 Edge Latency
+            subtitle: Bangkok & Singapore PoPs
+            variant: elevated
+          children:
+            - id: kpi-latency-val
+              ui:component: heading
+              props:
+                text: "18.4 ms"
+                level: 1
+            - id: kpi-latency-badge
+              ui:component: badge
+              props:
+                label: "SLO < 50ms"
+                variant: info
+        - id: kpi-errors
+          ui:component: panel
+          props:
+            title: Worker Exceptions
+            subtitle: Last 60 minutes
+            variant: elevated
+          children:
+            - id: kpi-errors-val
+              ui:component: heading
+              props:
+                text: "3 events"
+                level: 1
+            - id: kpi-errors-badge
+              ui:component: badge
+              props:
+                label: "0.0001% rate"
+                variant: warning
+    - id: ops-services-panel
+      ui:component: panel
+      props:
+        title: Active Worker Deployments
+        subtitle: Production services across games.itio.space and api.itio.space
+      children:
+        - id: ops-services-table
+          ui:component: table
+          bind: services
+          props:
+            rowKey: service
+            columns:
+              - key: service
+                label: Worker
+              - key: region
+                label: Primary PoP
+              - key: p95
+                label: P95
+              - key: uptime
+                label: Uptime
+              - key: status
+                label: Health

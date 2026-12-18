@@ -1,0 +1,25 @@
+schema: kido-data/0.1
+$id: nes-admin-wish-grant
+title: NES Admin Grant-a-Wish Schema
+type: object
+required: [wishes, review]
+properties:
+  wishes:
+    type: array
+    items:
+      type: object
+      required: [wishId, player, summary, kind, status]
+      properties:
+        wishId: { type: string }
+        player: { type: string }
+        summary: { type: string }
+        kind: { type: string }
+        status: { type: string }
+  review:
+    type: object
+    required: [wishId, decision]
+    properties:
+      wishId: { type: string, minLength: 1 }
+      decision: { type: string, enum: [granted, planned, declined] }
+      rewardNote: { type: string }
+      awardBonusCoins: { type: boolean }

@@ -1,0 +1,142 @@
+schema: kido-ui/0.1
+id: hr-employee-onboarding
+title: HR — Multi-Section Employee Onboarding
+description: Complex multi-tabbed onboarding flow covering Personal Info, Access & Role, and Equipment Checklist.
+density: comfortable
+root:
+  id: hr-page
+  ui:component: page
+  props:
+    title: New Hire Onboarding
+    subtitle: HR & IT Provisioning · Complex multi-section form rendered from Kido UI
+    badge: Start Date · Jan 5
+  children:
+    - id: hr-tabs
+      ui:component: tabs
+      bind: activeTab
+      props:
+        tabs:
+          - id: personal
+            label: 1. Personal Info
+          - id: access
+            label: 2. Access & Role
+          - id: equipment
+            label: 3. Equipment
+      children:
+        - id: hr-tab-personal
+          ui:component: panel
+          props:
+            tabId: personal
+            title: Employee Identity
+            subtitle: Core HR profile and work location
+          children:
+            - id: hr-field-name
+              ui:component: form-field
+              props:
+                label: Full Legal Name
+              children:
+                - id: hr-input-name
+                  ui:component: text-input
+                  bind: employee.fullName
+            - id: hr-field-email
+              ui:component: form-field
+              props:
+                label: Work Email
+              children:
+                - id: hr-input-email
+                  ui:component: text-input
+                  bind: employee.email
+                  props:
+                    inputType: email
+            - id: hr-field-workmode
+              ui:component: form-field
+              props:
+                label: Work Arrangement
+              children:
+                - id: hr-select-workmode
+                  ui:component: select
+                  bind: employee.workMode
+                  props:
+                    options:
+                      - label: Bangkok HQ (On-site)
+                        value: onsite
+                      - label: Hybrid (2 days/wk)
+                        value: hybrid
+                      - label: Fully Remote
+                        value: remote
+        - id: hr-tab-access
+          ui:component: panel
+          props:
+            tabId: access
+            title: Systems & Repository Access
+          children:
+            - id: hr-field-dept
+              ui:component: form-field
+              props:
+                label: Department
+              children:
+                - id: hr-select-dept
+                  ui:component: select
+                  bind: access.department
+                  props:
+                    options:
+                      - label: Engineering
+                        value: engineering
+                      - label: Design
+                        value: design
+                      - label: Operations
+                        value: operations
+            - id: hr-toggle-github
+              ui:component: toggle
+              bind: access.githubOrg
+              props:
+                label: Invite to GitHub Organization (itio-co)
+            - id: hr-toggle-vpn
+              ui:component: toggle
+              bind: access.tailscaleVpn
+              props:
+                label: Provision Tailscale VPN & staging SSH access
+        - id: hr-tab-equipment
+          ui:component: panel
+          props:
+            tabId: equipment
+            title: IT Equipment Checklist
+          children:
+            - id: hr-field-laptop
+              ui:component: form-field
+              props:
+                label: Primary Workstation
+              children:
+                - id: hr-select-laptop
+                  ui:component: select
+                  bind: equipment.laptop
+                  props:
+                    options:
+                      - label: MacBook Pro 16" M4
+                        value: mbp-16
+                      - label: ThinkPad X1 Carbon (Linux)
+                        value: x1-linux
+                      - label: Windows Dev Workstation
+                        value: win-dev
+            - id: hr-toggle-monitor
+              ui:component: toggle
+              bind: equipment.externalMonitor
+              props:
+                label: Ship 27" 4K USB-C Monitor
+            - id: hr-toggle-shipping
+              ui:component: toggle
+              bind: equipment.needsCourier
+              props:
+                label: Courier delivery to home address
+            - id: hr-field-address
+              ui:component: form-field
+              props:
+                label: Delivery Address
+              dependsOn:
+                visibleWhen:
+                  path: equipment.needsCourier
+                  truthy: true
+              children:
+                - id: hr-input-address
+                  ui:component: text-input
+                  bind: equipment.shippingAddress
