@@ -25,7 +25,7 @@
 </script>
 
 <div
-  class="kido-renderer-root"
+  class="kido-renderer-root @container"
   data-kido-schema={snapshot.schemaId}
   data-kido-theme={snapshot.theme.id}
   data-kido-style-adapter={snapshot.styleAdapterId}
@@ -41,5 +41,6 @@
   .kido-renderer-root {
     width: 100%;
     height: 100%;
+    container: kido-renderer / inline-size;
   }
 </style>

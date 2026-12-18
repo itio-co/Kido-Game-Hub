@@ -103,8 +103,9 @@ root:
       for (const file of readdirSync(dir)) {
         if (!file.endsWith(".ts")) continue;
         const content = readFileSync(path.join(dir, file), "utf8");
-        expect(content).not.toMatch(/froms+["']svelte/);
-        expect(content).not.toMatch(/$state|$derived|$effect|$props/);
+        expect(content).not.toMatch(/monaco/i);
+        expect(content).not.toMatch(/from\s+["']svelte/);
+        expect(content).not.toMatch(/\$state|\$derived|\$effect|\$props/);
       }
     }
   });

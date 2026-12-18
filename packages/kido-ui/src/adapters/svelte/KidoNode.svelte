@@ -92,9 +92,13 @@
     });
   }
 
-  const colSpanStyle = $derived(
-    typeof node.props.colSpan === "number" ? `grid-column: span ${node.props.colSpan} / span ${node.props.colSpan};` : undefined
-  );
+  const colSpanStyle = $derived.by(() => {
+    const parts = Object.entries(node.styleVars ?? {}).map(([k, v]) => `${k}: ${v}`);
+    if (typeof node.props.colSpan === "number") {
+      parts.push(`grid-column: span ${node.props.colSpan} / span ${node.props.colSpan}`);
+    }
+    return parts.length > 0 ? parts.join("; ") + ";" : undefined;
+  });
 </script>
 
 {#if node.visible}

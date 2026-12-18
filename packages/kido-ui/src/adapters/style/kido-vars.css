@@ -127,7 +127,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 900px) {
+@container kido-renderer (min-width: 880px) {
   .kido-grid--cols-2 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .kido-grid--cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kido-grid--cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -358,6 +358,7 @@
 }
 
 .kido-table__th {
+  white-space: nowrap;
   padding: var(--kido-comp-table-cell-padding-y) var(--kido-comp-table-cell-padding-x);
   font-size: var(--kido-comp-font-size-label);
   font-weight: 700;

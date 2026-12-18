@@ -101,7 +101,7 @@ export class KidoRendererEngine {
     this.snapshot = this.computeSnapshot();
   }
 
-  /** Compatible with React useSyncExternalStore, Svelte 5 $effect, Vue watch, and SwiftUI bridges. */
+  /** Compatible with React useSyncExternalStore, Svelte 5 effects, Vue watch, and SwiftUI bridges. */
   getSnapshot = (): KidoEngineSnapshot => {
     return this.snapshot;
   };

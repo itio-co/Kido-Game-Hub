@@ -12,7 +12,8 @@
     type KidoEngineSnapshot,
     type KidoRendererEngine,
   } from "@itio/kido-ui";
-  import { KidoRenderer } from "@itio/kido-ui/svelte";
+  import { KidoRenderer, KidoCodeEditor } from "@itio/kido-ui/svelte";
+  import { parseDocument } from "yaml";
   import { stringify as stringifyYaml } from "yaml";
   import adminUiYaml from "./schemas/admin-user-profile.ui.yaml?raw";
   import adminDataYaml from "./schemas/admin-user-profile.data.yaml?raw";
@@ -82,6 +83,10 @@
   let splitTab = $state<CodeTab>(initial.codeTab);
   let format = $state<CodeFormat>("yaml");
   let copied = $state<string>("");
+  /** Unparsed text while the user edits Data in Monaco (null = show engine Data). */
+  let dataDraft = $state<string | null>(null);
+  let dataParseError = $state<string>("");
+  let monacoMarkers = $state<number>(0);
   let lastAction = $state<string>("Ready");
 
   function getStyleAdapter(id: StyleId) {
@@ -180,9 +185,12 @@
   }
 
   const files = $derived(PILOTS[pilot]);
+  const dataSchemaObject = $derived(parseKidoDataSchema(files.schema) as unknown as Record<string, unknown>);
+  const monacoTheme = $derived(themeId === "nes-parchment" ? "nes-parchment" : "kido-dark");
 
   function codeFor(tab: CodeTab): string {
     if (tab === "data") {
+      if (dataDraft !== null) return dataDraft;
       const data = snapshot.data;
       return format === "json" ? JSON.stringify(data, null, 2) : stringifyYaml(data, { lineWidth: 120 });
     }
@@ -208,6 +216,44 @@
       copied = "";
     }
   }
+
+  function handleDataEdit(text: string) {
+    dataDraft = text;
+    let parsed: unknown;
+    try {
+      if (format === "json") {
+        parsed = JSON.parse(text);
+      } else {
+        const doc = parseDocument(text);
+        if (doc.errors.length > 0) throw new Error(doc.errors[0].message.split("\n")[0]);
+        parsed = doc.toJS();
+      }
+    } catch (err) {
+      dataParseError = `${format.toUpperCase()} parse error: ${err instanceof Error ? err.message : String(err)}`;
+      return;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      dataParseError = "Data must be a mapping/object at the top level";
+      return;
+    }
+    dataParseError = "";
+    dataDraft = null;
+    engine.setData(parsed as Record<string, unknown>);
+    lastAction = "Edited Data in Monaco";
+  }
+
+  function switchFormat(next: CodeFormat) {
+    format = next;
+    dataDraft = null;
+    dataParseError = "";
+  }
+
+  $effect(() => {
+    void pilot;
+    void activeCodeTab;
+    dataDraft = null;
+    dataParseError = "";
+  });
 
   /** Which code tab a non-split view shows. */
   const fullCodeTab = $derived<CodeTab | null>(
@@ -245,10 +291,11 @@
         {#if tab === "data"}
           {@render validationBadge()}
         {/if}
+        <span class="mode-chip" data-testid="edit-mode">{tab === "data" ? "✎ Editable" : "🔒 Read-only"}</span>
         <code class="code-file">{fileNameFor(tab)}</code>
         <div class="format-toggle" role="group" aria-label="Code format">
-          <button type="button" class:active={format === "yaml"} onclick={() => (format = "yaml")}>YAML</button>
-          <button type="button" class:active={format === "json"} onclick={() => (format = "json")}>JSON</button>
+          <button type="button" class:active={format === "yaml"} onclick={() => switchFormat("yaml")}>YAML</button>
+          <button type="button" class:active={format === "json"} onclick={() => switchFormat("json")}>JSON</button>
         </div>
         <button type="button" class="copy-btn" onclick={() => copyCode(tab)}>{copied === tab ? "Copied!" : "Copy"}</button>
       </div>
@@ -260,7 +307,24 @@
         {/each}
       </ul>
     {/if}
-    <pre class="code-body"><code>{codeFor(tab)}</code></pre>
+    {#if tab === "data" && dataParseError}
+      <div class="parse-error" data-testid="parse-error">{dataParseError} — preview keeps the last valid Data</div>
+    {/if}
+    {#if tab === "data" && format === "json" && monacoMarkers > 0}
+      <div class="parse-error monaco-markers" data-testid="monaco-markers">Monaco JSON schema: {monacoMarkers} problem{monacoMarkers === 1 ? "" : "s"}</div>
+    {/if}
+    <div class="code-editor-host">
+      <KidoCodeEditor
+        value={codeFor(tab)}
+        language={format}
+        readOnly={tab !== "data"}
+        jsonSchema={tab === "data" ? dataSchemaObject : undefined}
+        theme={monacoTheme}
+        ariaLabel={`Kido UI ${tab} code`}
+        onChange={tab === "data" ? handleDataEdit : undefined}
+        onMarkers={(m) => (monacoMarkers = tab === "data" && format === "json" ? m.filter((x) => x.severity >= 4).length : 0)}
+      />
+    </div>
   </section>
 {/snippet}
 
@@ -332,7 +396,8 @@
 
 <style>
   .showcase-shell {
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     background: #0f172a;
@@ -441,6 +506,8 @@
   .ui-pane {
     flex: 1 1 0;
     min-width: 0;
+    min-height: 0;
+    overflow: auto;
     display: flex;
     flex-direction: column;
   }
@@ -452,9 +519,9 @@
     background: #0b1220;
   }
 
-  .showcase-canvas.split .ui-pane { flex: 1.35 1 0; }
+  .showcase-canvas.split .ui-pane { flex: 1 1 60%; }
   .showcase-canvas.split .code-wrap {
-    flex: 1 1 0;
+    flex: 1 1 40%;
     border-left: 1px solid #1e293b;
   }
 
@@ -491,8 +558,9 @@
   .code-tabs button.active { background: #1e293b; color: #ffffff; }
   .code-title { font-size: 0.8rem; font-weight: 700; color: #f8fafc; }
 
-  .code-tools { display: inline-flex; align-items: center; gap: 0.45rem; }
-  .code-file { font-size: 0.7rem; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, monospace; }
+  .code-tools { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.45rem; max-width: 100%; }
+  .showcase-canvas.split .code-file { display: none; }
+  .code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, monospace; }
 
   .format-toggle {
     display: inline-flex;
@@ -524,19 +592,29 @@
   .error-list code { color: #fca5a5; }
   .kw { color: #f87171; }
 
-  .code-body {
+  .code-editor-host {
     flex: 1;
-    margin: 0;
-    padding: 0.85rem 1rem;
-    overflow: auto;
-    max-height: calc(100vh - 150px);
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.74rem;
-    line-height: 1.5;
-    color: #dbeafe;
-    tab-size: 2;
-    white-space: pre;
+    min-height: 0;
+    position: relative;
   }
+  .mode-chip {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .parse-error {
+    padding: 0.4rem 0.9rem;
+    background: #3b2a05;
+    color: #fde68a;
+    font-size: 0.74rem;
+    border-bottom: 1px solid #92400e;
+  }
+  .monaco-markers { background: #2a0f14; color: #fecaca; border-bottom-color: #7f1d1d; }
+
 
   .showcase-footer {
     display: flex;

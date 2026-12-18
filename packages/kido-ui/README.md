@@ -153,3 +153,22 @@ npm -w @itio/kido-ui run build
 # Start interactive showcase locally (http://localhost:5179)
 npm -w @itio/kido-ui run dev
 ```
+
+## `code-editor` component (Monaco Editor)
+
+`code-editor` is registered in `KidoComponentRegistry` (props: `language: "yaml" | "json"`, `readOnly`, `height`, `schema`, `theme`) and rendered by the Svelte 5 adapter as `KidoCodeEditor.svelte`:
+
+```svelte
+<script lang="ts">
+  import { KidoCodeEditor } from "@itio/kido-ui/svelte";
+  let text = $state("role: admin");
+</script>
+
+<KidoCodeEditor bind:value={text} language="json" jsonSchema={dataSchema} theme="nes-parchment" readOnly={false} />
+```
+
+- Monaco (`monaco-editor`) plus its editor/JSON workers are **lazy-loaded** with dynamic `import()` on mount; the UI-only view never downloads Monaco. A plain-text fallback shows while it loads, and the editor is disposed on unmount.
+- Only the editor core, the YAML tokenizer and the JSON language service are loaded.
+- When `language="json"` and `jsonSchema` is set, Monaco JSON diagnostics give VS Code-style squiggles and schema validation.
+- Themes: `kido-dark`, `kido-light` (Kido Default) and `nes-parchment` (NES Theme).
+- Grids respond to the **renderer container width** (container queries), so Split View and device-sized previews stack columns when the pane is narrow.

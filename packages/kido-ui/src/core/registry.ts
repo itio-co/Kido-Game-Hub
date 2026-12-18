@@ -118,6 +118,16 @@ export const BUILTIN_KIDO_COMPONENTS: readonly KidoComponentDefinition[] = [
     supportsBind: true,
     slots: ["root", "list", "tab", "tabActive", "panel"],
   },
+  {
+    // Code viewer/editor (rendered by a lazy-loaded code editor in each framework adapter). Used by Code View and Kido UI Editor.
+    type: "code-editor",
+    displayName: "Code Editor",
+    category: "input",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root"],
+    defaultProps: { language: "yaml", readOnly: true, height: "100%", theme: "kido-dark" },
+  },
 ];
 
 /**

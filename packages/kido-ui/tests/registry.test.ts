@@ -6,9 +6,9 @@ import {
 } from "../src/core/index.js";
 
 describe("KidoComponentRegistry", () => {
-  it("registers all 14 Phase 1 foundational components", () => {
+  it("registers all 14 Phase 1 foundational components plus code-editor", () => {
     const registry = createDefaultComponentRegistry();
-    expect(registry.list()).toHaveLength(14);
+    expect(registry.list()).toHaveLength(15);
     for (const def of BUILTIN_KIDO_COMPONENTS) {
       expect(registry.has(def.type)).toBe(true);
       expect(registry.get(def.type)?.slots).toContain("root");
@@ -41,5 +41,13 @@ describe("KidoComponentRegistry", () => {
   it("throws when requesting an unknown component in subset()", () => {
     const empty = new KidoComponentRegistry([]);
     expect(() => empty.subset(["non-existent"])).toThrow(/unknown component type/i);
+  });
+  it("registers the reusable code-editor component with Code View / Editor defaults", () => {
+    const registry = createDefaultComponentRegistry();
+    const def = registry.get("code-editor");
+    expect(def).toBeDefined();
+    expect(def?.supportsBind).toBe(true);
+    expect(def?.supportsChildren).toBe(false);
+    expect(def?.defaultProps).toEqual({ language: "yaml", readOnly: true, height: "100%", theme: "kido-dark" });
   });
 });

@@ -183,10 +183,10 @@ export const tailwindStyleAdapter: KidoStyleAdapter = {
           cols === 1
             ? "grid-cols-1"
             : cols === 3
-              ? "grid-cols-1 md:grid-cols-3"
+              ? "grid-cols-1 @min-[880px]:grid-cols-3"
               : cols === 4
-                ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-                : "grid-cols-1 lg:grid-cols-12";
+                ? "grid-cols-1 @min-[880px]:grid-cols-4"
+                : "grid-cols-1 @min-[880px]:grid-cols-12";
         return {
           className: cx("grid", colCls, isCompact ? "gap-3" : "gap-5"),
         };
