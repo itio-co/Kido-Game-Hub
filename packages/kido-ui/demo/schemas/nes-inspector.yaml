@@ -1,0 +1,222 @@
+schema: kido-ui/0.1
+id: nes-case-inspector
+title: Never Ending Story — Case & Inventory Inspector
+description: Pilot 2 — NES UI screen depending on Kido UI components, styled with CSS Variables Adapter + NES Parchment Theme.
+density: comfortable
+state:
+  activeTab: inspector
+  selectedItemId: clue-drawer-key
+  inventory:
+    - id: clue-drawer-key
+      item: Brass Seventh-Drawer Key
+      room: Grandma's Bedroom
+      rarity: Key Item
+      status: Inspected
+    - id: clue-photo-1984
+      item: Faded 1984 Family Photo
+      room: Living Room
+      rarity: Memory
+      status: Collected
+    - id: clue-recipe-card
+      item: Stir-Fry Secret Note
+      room: Kitchen
+      rarity: Clue
+      status: Unlocked
+    - id: clue-brass-coin
+      item: Lucky Coin Stack (×12)
+      room: Hallway
+      rarity: Collectible
+      status: Collected
+  caseSettings:
+    chapter: "Case 02: The Seventh Drawer"
+    protagonist: "Grandma Mali"
+    difficulty: cozy
+    hintLevel: gentle
+    godMode: true
+    godDebugNote: "Trigger flashback sequence after drawer #7 unlock"
+    soundEnabled: true
+  statusBanner: "NES UI consumes @itio/kido-ui directly — same components & YAML engine, zero duplicated logic."
+root:
+  id: nes-page
+  ui:component: page
+  props:
+    title: "Never Ending Story — Case & Inventory Inspector"
+    subtitle: "Pilot 2 · NES UI depending on Kido UI (CSS Variables Adapter + NES Parchment Theme)"
+    badge: "NES · Case 02"
+  children:
+    - id: nes-top-badges
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: nes-badge-group
+          ui:component: stack
+          props:
+            direction: horizontal
+            align: center
+          children:
+            - id: nes-badge-coins
+              ui:component: badge
+              props:
+                label: "Coins: 12"
+                variant: warning
+            - id: nes-badge-progress
+              ui:component: badge
+              props:
+                label: "Clues Found: 4 / 6"
+                variant: success
+            - id: nes-badge-theme
+              ui:component: badge
+              props:
+                label: "NES Parchment Theme"
+                variant: primary
+        - id: nes-btn-preview-scene
+          ui:component: button
+          props:
+            label: "Jump to Room Scene"
+            variant: primary
+            action: jumpToRoom
+    - id: nes-main-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: nes-inventory-panel
+          ui:component: panel
+          props:
+            title: "Bag & Clue Ledger"
+            subtitle: "Select an item to inspect its room origin and state"
+            colSpan: 7
+          children:
+            - id: nes-inventory-table
+              ui:component: table
+              bind: inventory
+              props:
+                rowKey: id
+                selectedBind: selectedItemId
+                action: inspectItem
+                columns:
+                  - key: item
+                    label: Item / Clue
+                  - key: room
+                    label: Room
+                  - key: rarity
+                    label: Category
+                  - key: status
+                    label: State
+            - id: nes-status-banner
+              ui:component: text
+              bind: statusBanner
+              props:
+                variant: muted
+        - id: nes-settings-panel
+          ui:component: panel
+          props:
+            title: "Case Configuration"
+            subtitle: "Shared Kido UI form components skinned for NES"
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: nes-tabs
+              ui:component: tabs
+              bind: activeTab
+              props:
+                tabs:
+                  - id: inspector
+                    label: Case Details
+                  - id: audio
+                    label: Comfort & Audio
+              children:
+                - id: nes-tab-inspector
+                  ui:component: stack
+                  props:
+                    tabId: inspector
+                  children:
+                    - id: nes-field-chapter
+                      ui:component: form-field
+                      props:
+                        label: Active Chapter
+                      children:
+                        - id: nes-input-chapter
+                          ui:component: text-input
+                          bind: caseSettings.chapter
+                    - id: nes-field-difficulty
+                      ui:component: form-field
+                      props:
+                        label: Puzzle Pacing
+                      children:
+                        - id: nes-select-difficulty
+                          ui:component: select
+                          bind: caseSettings.difficulty
+                          props:
+                            options:
+                              - label: Cozy Story Mode
+                                value: cozy
+                              - label: Standard Mystery
+                                value: standard
+                              - label: Detective Challenge
+                                value: challenge
+                    - id: nes-toggle-god
+                      ui:component: toggle
+                      bind: caseSettings.godMode
+                      props:
+                        label: God Mode Debug Controls
+                    - id: nes-field-god-note
+                      ui:component: form-field
+                      props:
+                        label: God Trigger Note (God-only)
+                        hint: Shown only while God Mode is enabled via dependsOn.
+                      dependsOn:
+                        visibleWhen:
+                          path: caseSettings.godMode
+                          truthy: true
+                      children:
+                        - id: nes-input-god-note
+                          ui:component: text-input
+                          bind: caseSettings.godDebugNote
+                - id: nes-tab-audio
+                  ui:component: stack
+                  props:
+                    tabId: audio
+                  children:
+                    - id: nes-toggle-sound
+                      ui:component: toggle
+                      bind: caseSettings.soundEnabled
+                      props:
+                        label: Enable Ambient Room Audio
+                    - id: nes-field-hints
+                      ui:component: form-field
+                      props:
+                        label: Hint Cadence
+                      children:
+                        - id: nes-select-hints
+                          ui:component: select
+                          bind: caseSettings.hintLevel
+                          props:
+                            options:
+                              - label: Gentle Nudges
+                                value: gentle
+                              - label: On Request Only
+                                value: manual
+                              - label: Off
+                                value: off
+            - id: nes-actions
+              ui:component: stack
+              props:
+                direction: horizontal
+                justify: end
+              children:
+                - id: nes-btn-export
+                  ui:component: button
+                  props:
+                    label: Reset Clue State
+                    variant: secondary
+                    action: resetClues
+                - id: nes-btn-apply
+                  ui:component: button
+                  props:
+                    label: Apply to Case
+                    variant: primary
+                    action: applyCaseSettings

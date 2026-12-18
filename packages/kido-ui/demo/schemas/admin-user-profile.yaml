@@ -1,0 +1,260 @@
+schema: kido-ui/0.1
+id: kido-admin-user-profile
+title: Kido Admin — User Directory & Profile
+description: Pilot 1 — Standard Admin Tool rendered from YAML UI Schema with compact density and Tailwind CSS Adapter.
+density: compact
+state:
+  activeTab: profile
+  selectedUserId: usr-001
+  users:
+    - id: usr-001
+      name: Sanguansak P.
+      email: sanguansak@itio.co
+      role: admin
+      status: Active
+      mfa: true
+    - id: usr-002
+      name: Mali Petchmeesri
+      email: mali@itio.co
+      role: editor
+      status: Active
+      mfa: true
+    - id: usr-003
+      name: Kido Bot
+      email: kido@itio.co
+      role: operator
+      status: Active
+      mfa: false
+    - id: usr-004
+      name: Somchai K.
+      email: somchai@itio.co
+      role: viewer
+      status: Invited
+      mfa: false
+  profile:
+    name: Sanguansak P.
+    email: sanguansak@itio.co
+    role: admin
+    department: Platform & Games
+    mfaRequired: true
+    auditAlerts: true
+    readOnly: false
+    adminScope: Full Organization Access
+  statusMessage: Ready — select any row to inspect or edit profile details.
+root:
+  id: admin-page
+  ui:component: page
+  props:
+    title: User Directory & Access Control
+    subtitle: "Pilot 1 · Kido UI Admin Tool (schema: kido-ui/0.1)"
+    badge: Workspace Admin
+  children:
+    - id: admin-summary-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: admin-badges
+          ui:component: stack
+          props:
+            direction: horizontal
+            align: center
+          children:
+            - id: badge-total-users
+              ui:component: badge
+              props:
+                label: 4 Active Seats
+                variant: primary
+            - id: badge-mfa-coverage
+              ui:component: badge
+              props:
+                label: MFA Enforced (Admins)
+                variant: success
+            - id: badge-schema-version
+              ui:component: badge
+              props:
+                label: YAML Schema v0.1
+                variant: info
+        - id: btn-invite-user
+          ui:component: button
+          props:
+            label: + Invite Member
+            variant: primary
+            size: sm
+            action: inviteUser
+    - id: admin-main-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: users-table-panel
+          ui:component: panel
+          props:
+            title: Organization Members
+            subtitle: Click a member row to load their profile into the editor
+            colSpan: 7
+          children:
+            - id: users-table
+              ui:component: table
+              bind: users
+              props:
+                rowKey: id
+                selectedBind: selectedUserId
+                action: selectUser
+                columns:
+                  - key: name
+                    label: Name
+                  - key: email
+                    label: Email
+                  - key: role
+                    label: Role
+                  - key: status
+                    label: Status
+                  - key: mfa
+                    label: MFA
+            - id: admin-status-text
+              ui:component: text
+              bind: statusMessage
+              props:
+                variant: muted
+        - id: profile-editor-panel
+          ui:component: panel
+          props:
+            title: User Profile Editor
+            subtitle: Live two-way bind + dependsOn rules
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: profile-tabs
+              ui:component: tabs
+              bind: activeTab
+              props:
+                tabs:
+                  - id: profile
+                    label: Profile
+                  - id: security
+                    label: Security & Policy
+              children:
+                - id: tab-profile-body
+                  ui:component: stack
+                  props:
+                    tabId: profile
+                  children:
+                    - id: field-name
+                      ui:component: form-field
+                      props:
+                        label: Full Name
+                      children:
+                        - id: input-name
+                          ui:component: text-input
+                          bind: profile.name
+                          props:
+                            placeholder: Enter full name
+                          dependsOn:
+                            enabledWhen:
+                              path: profile.readOnly
+                              falsy: true
+                    - id: field-email
+                      ui:component: form-field
+                      props:
+                        label: Email Address
+                      children:
+                        - id: input-email
+                          ui:component: text-input
+                          bind: profile.email
+                          props:
+                            inputType: email
+                            placeholder: name@itio.co
+                          dependsOn:
+                            enabledWhen:
+                              path: profile.readOnly
+                              falsy: true
+                    - id: field-role
+                      ui:component: form-field
+                      props:
+                        label: Access Role
+                        hint: Switching role to "Admin" reveals the Admin Scope field via dependsOn.
+                      children:
+                        - id: select-role
+                          ui:component: select
+                          bind: profile.role
+                          props:
+                            options:
+                              - label: Admin
+                                value: admin
+                              - label: Editor
+                                value: editor
+                              - label: Operator
+                                value: operator
+                              - label: Viewer
+                                value: viewer
+                          dependsOn:
+                            enabledWhen:
+                              path: profile.readOnly
+                              falsy: true
+                    - id: field-admin-scope
+                      ui:component: form-field
+                      props:
+                        label: Admin Scope (Admin-only)
+                        hint: Visible only when profile.role == "admin"
+                      dependsOn:
+                        visibleWhen:
+                          path: profile.role
+                          equals: admin
+                      children:
+                        - id: input-admin-scope
+                          ui:component: text-input
+                          bind: profile.adminScope
+                          dependsOn:
+                            enabledWhen:
+                              path: profile.readOnly
+                              falsy: true
+                    - id: toggle-readonly
+                      ui:component: toggle
+                      bind: profile.readOnly
+                      props:
+                        label: Lock profile (read-only mode)
+                - id: tab-security-body
+                  ui:component: stack
+                  props:
+                    tabId: security
+                  children:
+                    - id: toggle-mfa
+                      ui:component: toggle
+                      bind: profile.mfaRequired
+                      props:
+                        label: Require Hardware / TOTP MFA
+                    - id: toggle-audit
+                      ui:component: toggle
+                      bind: profile.auditAlerts
+                      props:
+                        label: Send login anomaly alerts
+                    - id: security-note
+                      ui:component: text
+                      props:
+                        text: Policy updates apply immediately to active sessions across Kido Game Hub.
+                        variant: muted
+            - id: profile-actions
+              ui:component: stack
+              props:
+                direction: horizontal
+                justify: end
+              children:
+                - id: btn-reset-profile
+                  ui:component: button
+                  props:
+                    label: Reset
+                    variant: secondary
+                    action: resetProfile
+                - id: btn-save-profile
+                  ui:component: button
+                  props:
+                    label: Save Changes
+                    variant: primary
+                    action: saveProfile
+                  dependsOn:
+                    enabledWhen:
+                      path: profile.readOnly
+                      falsy: true

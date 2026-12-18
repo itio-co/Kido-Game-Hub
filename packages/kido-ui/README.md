@@ -1,0 +1,127 @@
+# @itio/kido-ui
+
+**Kido UI** is a decoupled, framework- and CSS-agnostic UI design system built around:
+
+1. **YAML UI Schema (`schema: kido-ui/0.1`)** — declarative screens using `ui:component`, `id`, `bind`, `props`, `children`, `dependsOn`, and `density`.
+2. **4-Layer Design Tokens** — Primitive → Semantic → Component → Theme/Density overrides, emitted as `--kido-*` CSS custom properties.
+3. **Pure TypeScript `KidoRendererEngine`** — 100% framework-agnostic core that resolves the schema, evaluates `dependsOn`, binds state, and resolves styles into a framework-neutral **Resolved Render Tree (`KidoResolvedNode[]`)**.
+4. **Pluggable Style / CSS Framework Adapters (`KidoStyleAdapter`)** — swap **Tailwind CSS** (`tailwindStyleAdapter`) and **CSS Variables** (`cssVarsStyleAdapter`) in real time without changing any component or schema.
+5. **Pluggable JS / Native Framework Adapters (`KidoFrameworkAdapter<TNode>`)** — Milestone 1 ships the **Svelte 5** adapter; React, Vue, and native targets like **SwiftUI** can bind directly to `KidoRendererEngine` with zero Svelte leakage in core.
+
+> **Relationship to NES UI:** **NES UI** depends on `@itio/kido-ui` as a library dependency, consuming Kido UI components with `nesTheme` (aligned with `games/never-ending-story/src/modules/theme/themes.css`) and zero duplicated base component logic.
+
+---
+
+## Package Structure
+
+```
+packages/kido-ui/
+├── src/
+│   ├── core/                    # 100% pure TypeScript (zero Svelte/React/CSS-framework imports)
+│   │   ├── types.ts             # Schema, Token, StyleAdapter, ResolvedNode, FrameworkAdapter types
+│   │   ├── tokens.ts            # 4-layer token resolver + --kido-* CSS custom property emitter
+│   │   ├── registry.ts          # KidoComponentRegistry (14 Phase 1 foundational components)
+│   │   ├── schema.ts            # YAML UI Schema parser & validator (kido-ui/0.1)
+│   │   ├── state.ts             # Headless bind path & dependsOn evaluator
+│   │   └── engine.ts            # KidoRendererEngine (subscribe / getSnapshot / setValue / dispatch)
+│   ├── adapters/
+│   │   ├── style/
+│   │   │   ├── tailwind.ts      # tailwindStyleAdapter + kidoTailwindPreset + kidoTailwindThemeCss
+│   │   │   ├── cssVars.ts       # cssVarsStyleAdapter (semantic kido-* classes)
+│   │   │   └── kido-vars.css    # --kido-* backed semantic stylesheet
+│   │   └── svelte/              # Milestone 1 framework adapter (Svelte 5)
+│   │       ├── KidoRenderer.svelte
+│   │       ├── KidoNode.svelte
+│   │       └── index.ts
+│   └── themes/
+│       ├── kidoDefault.ts       # Clean enterprise/admin theme
+│       └── nesTheme.ts          # NES warm parchment/wood/gold game theme
+├── demo/                        # Vite interactive showcase (Pilot 1 Admin + Pilot 2 NES UI)
+│   └── schemas/
+│       ├── admin-user-profile.yaml
+│       └── nes-inspector.yaml
+└── tests/                       # Vitest unit test suite
+```
+
+---
+
+## Multi-Framework Renderer Engine Contract
+
+`KidoRendererEngine` (`src/core/engine.ts`) owns all schema parsing, state binding, `dependsOn` evaluation, token resolution, and style resolution. Every UI framework adapter is a thin view layer over `snapshot.tree: KidoResolvedNode[]` and `engine.getAdapterContext()`:
+
+### 1. Svelte 5 (Included in Milestone 1)
+```svelte
+<script lang="ts">
+  import type { KidoRendererEngine } from "@itio/kido-ui";
+  let { engine }: { engine: KidoRendererEngine } = $props();
+  let snapshot = $state(engine.getSnapshot());
+
+  $effect(() => {
+    snapshot = engine.getSnapshot();
+    return engine.subscribe((next) => (snapshot = next));
+  });
+</script>
+```
+
+### 2. React (Planned after standalone repo extraction)
+```tsx
+import { useSyncExternalStore } from "react";
+import type { KidoRendererEngine } from "@itio/kido-ui";
+
+export function KidoReactRenderer({ engine }: { engine: KidoRendererEngine }) {
+  const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
+  const ctx = engine.getAdapterContext();
+  return <>{snapshot.tree.map((node) => renderReactNode(node, ctx))}</>;
+}
+```
+
+### 3. Vue 3 (Planned)
+```ts
+import { shallowRef, onUnmounted } from "vue";
+import type { KidoRendererEngine } from "@itio/kido-ui";
+
+export function useKidoEngine(engine: KidoRendererEngine) {
+  const snapshot = shallowRef(engine.getSnapshot());
+  const unsub = engine.subscribe((next) => (snapshot.value = next));
+  onUnmounted(unsub);
+  return { snapshot, ctx: engine.getAdapterContext() };
+}
+```
+
+### 4. Native SwiftUI Bridge (Planned)
+Because `KidoResolvedNode` is plain JSON-serializable data (`id`, `component`, `visible`, `disabled`, `density`, `variant`, `value`, `props`, `events`, `children`), a SwiftUI `ObservableObject` store can receive snapshots from a JS runtime (JavaScriptCore / WebView / server) and switch on `node.component`:
+```swift
+@ViewBuilder
+func renderKidoNode(_ node: KidoResolvedNode, store: KidoStore) -> some View {
+    if node.visible {
+        switch node.component {
+        case "stack":
+            VStack(spacing: node.density == .compact ? 8 : 16) {
+                ForEach(node.children) { child in renderKidoNode(child, store: store) }
+            }
+        case "button":
+            Button(node.stringProp("label")) { store.dispatch(nodeId: node.id, action: node.action) }
+                .disabled(node.disabled)
+        // ...other foundational components
+        }
+    }
+}
+```
+
+---
+
+## Development & Verification
+
+```bash
+# Run unit tests
+npm -w @itio/kido-ui run test
+
+# Typecheck core + style adapters + themes
+npm -w @itio/kido-ui run typecheck
+
+# Build library + Vite demo showcase
+npm -w @itio/kido-ui run build
+
+# Start interactive showcase locally (http://localhost:5179)
+npm -w @itio/kido-ui run dev
+```

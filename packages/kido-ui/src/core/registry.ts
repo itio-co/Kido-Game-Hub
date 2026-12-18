@@ -1,0 +1,177 @@
+import type { KidoComponentDefinition } from "./types.js";
+
+export const BUILTIN_KIDO_COMPONENTS: readonly KidoComponentDefinition[] = [
+  {
+    type: "page",
+    displayName: "Page",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root", "header", "title", "subtitle", "body"],
+  },
+  {
+    type: "panel",
+    displayName: "Panel",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root", "header", "title", "subtitle", "body"],
+  },
+  {
+    type: "stack",
+    displayName: "Stack",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root"],
+    defaultProps: { direction: "vertical", align: "stretch", justify: "start" },
+  },
+  {
+    type: "grid",
+    displayName: "Grid",
+    category: "layout",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root"],
+    defaultProps: { columns: 2 },
+  },
+  {
+    type: "heading",
+    displayName: "Heading",
+    category: "typography",
+    supportsChildren: false,
+    supportsBind: false,
+    slots: ["root"],
+    defaultProps: { level: 2 },
+  },
+  {
+    type: "text",
+    displayName: "Text",
+    category: "typography",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root"],
+  },
+  {
+    type: "button",
+    displayName: "Button",
+    category: "action",
+    supportsChildren: false,
+    supportsBind: false,
+    slots: ["root"],
+    defaultProps: { variant: "primary", size: "md" },
+  },
+  {
+    type: "text-input",
+    displayName: "Text Input",
+    category: "input",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root", "input"],
+  },
+  {
+    type: "select",
+    displayName: "Select",
+    category: "input",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root", "input"],
+  },
+  {
+    type: "toggle",
+    displayName: "Toggle",
+    category: "input",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root", "track", "thumb", "label"],
+  },
+  {
+    type: "badge",
+    displayName: "Badge",
+    category: "feedback",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root"],
+    defaultProps: { variant: "default" },
+  },
+  {
+    type: "table",
+    displayName: "Table",
+    category: "data",
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ["root", "table", "thead", "th", "tbody", "tr", "trSelected", "td", "empty"],
+  },
+  {
+    type: "form-field",
+    displayName: "Form Field",
+    category: "input",
+    supportsChildren: true,
+    supportsBind: false,
+    slots: ["root", "label", "hint", "control"],
+  },
+  {
+    type: "tabs",
+    displayName: "Tabs",
+    category: "navigation",
+    supportsChildren: true,
+    supportsBind: true,
+    slots: ["root", "list", "tab", "tabActive", "panel"],
+  },
+];
+
+/**
+ * Typed registry for Kido UI components.
+ * Apps (such as NES UI) can register domain-specific components or consume
+ * a curated subset of built-in Kido UI components without duplicating logic.
+ */
+export class KidoComponentRegistry {
+  private readonly components = new Map<string, KidoComponentDefinition>();
+
+  constructor(initial: readonly KidoComponentDefinition[] = BUILTIN_KIDO_COMPONENTS) {
+    for (const def of initial) {
+      this.register(def);
+    }
+  }
+
+  register(definition: KidoComponentDefinition): this {
+    if (!definition.type || typeof definition.type !== "string") {
+      throw new Error("KidoComponentRegistry: component definition must have a non-empty type");
+    }
+    this.components.set(definition.type, definition);
+    return this;
+  }
+
+  unregister(type: string): boolean {
+    return this.components.delete(type);
+  }
+
+  get(type: string): KidoComponentDefinition | undefined {
+    return this.components.get(type);
+  }
+
+  has(type: string): boolean {
+    return this.components.has(type);
+  }
+
+  list(): KidoComponentDefinition[] {
+    return Array.from(this.components.values());
+  }
+
+  /** Create a scoped registry containing only a subset of component types (e.g. for NES UI). */
+  subset(types: readonly string[]): KidoComponentRegistry {
+    const picked: KidoComponentDefinition[] = [];
+    for (const type of types) {
+      const def = this.components.get(type);
+      if (!def) {
+        throw new Error(`KidoComponentRegistry.subset: unknown component type "${type}"`);
+      }
+      picked.push(def);
+    }
+    return new KidoComponentRegistry(picked);
+  }
+}
+
+export function createDefaultComponentRegistry(): KidoComponentRegistry {
+  return new KidoComponentRegistry(BUILTIN_KIDO_COMPONENTS);
+}
