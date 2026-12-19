@@ -9,6 +9,18 @@ root:
   props:
     className: wd-kido-page
   children:
+    - id: wish-detail-subject
+      ui:component: heading
+      bind: detailSubject
+      props:
+        level: 2
+        className: wd-subject
+        testid: wish-detail-subject
+      dependsOn:
+        visibleWhen:
+          path: showDetailSubject
+          equals: true
+
     - id: wish-detail-body-text
       ui:component: text
       bind: text
@@ -17,8 +29,8 @@ root:
         testid: wish-detail-text
       dependsOn:
         visibleWhen:
-          path: editing
-          equals: false
+          path: showDetailText
+          equals: true
 
     - id: wish-detail-edit-panel
       ui:component: stack
@@ -30,6 +42,17 @@ root:
           path: editing
           equals: true
       children:
+        - id: wish-detail-edit-title
+          ui:component: nes-textarea
+          bind: editTitle
+          props:
+            wrapperClass: wz-field
+            testid: wish-edit-title
+            singleLine: true
+            bare: true
+            showCount: true
+            maxLength: 60
+            action: setEditTitle
         - id: wish-detail-edit-textarea
           ui:component: nes-textarea
           bind: editField

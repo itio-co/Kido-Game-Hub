@@ -44,6 +44,7 @@ assert.ok(store.map.has(s.WISH_DRAFT_KEY), 'the draft is written to storage');
 
 const back = s.loadWishDraft(NOW + 1000, store);
 assert.equal(back.text, 'ปุ่มเล็กไป');
+assert.equal(back.title, '');
 assert.equal(back.shots.length, 1);
 assert.equal(back.shots[0].src, 'data:image/jpeg;base64,AAA');
 assert.deepEqual(back.shots[0].pins.map((p) => [p.x, p.y, p.comment]), [[0.25, 0.5, 'ใหญ่ขึ้น']], 'the empty open pin is not restored');
@@ -76,6 +77,7 @@ for (const bad of ['not json', '{}', '{"v":2}', '{"v":1,"savedAt":1}', 'null', '
 store.map.set(s.WISH_DRAFT_KEY, JSON.stringify({ v: 1, savedAt: NOW, draft: { text: 'kept', index: 9, step: 'nope', shots: [{ id: 'x', src: 'javascript:alert(1)' }, 5, { id: 'ok', src: 'data:image/png;base64,AA', pins: [{ id: 'p', x: 'a', y: 1, comment: 'c' }], strokes: [{ id: 's', points: [[0, 0], 'x', [1, 1]] }] }] } }));
 const partial = s.loadWishDraft(NOW, store);
 assert.equal(partial.text, 'kept');
+assert.equal(partial.title, '', 'a draft saved before titles existed loads with an empty title');
 assert.equal(partial.shots.length, 1, 'only valid image shots survive');
 assert.equal(partial.shots[0].pins.length, 0, 'a bad pin is skipped');
 assert.deepEqual(partial.shots[0].strokes[0].points, [[0, 0], [1, 1]], 'bad stroke points are skipped');

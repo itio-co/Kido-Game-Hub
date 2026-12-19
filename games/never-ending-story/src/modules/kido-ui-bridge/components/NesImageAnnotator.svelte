@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { KidoAdapterRenderContext, KidoResolvedNode } from '@itio/kido-ui';
+  import { containedImageBox, pointInBox } from '../annotatorPointer';
 
   export interface AnnotatorPin {
     id: string;
@@ -108,36 +109,15 @@
     return stroke.points.map(([x, y]) => x + ',' + y).join(' ');
   }
 
-  function containedBox(
-    frame: { left: number; top: number; width: number; height: number },
-    nat: { width: number; height: number }
-  ) {
-    if (frame.width <= 0 || frame.height <= 0 || nat.width <= 0 || nat.height <= 0) return frame;
-    const fRatio = frame.width / frame.height;
-    const nRatio = nat.width / nat.height;
-    if (nRatio > fRatio) {
-      const h = frame.width / nRatio;
-      return { left: frame.left, top: frame.top + (frame.height - h) / 2, width: frame.width, height: h };
-    }
-    const w = frame.height * nRatio;
-    return { left: frame.left + (frame.width - w) / 2, top: frame.top, width: w, height: frame.height };
-  }
-
-  function pinFromPoint(
-    box: { left: number; top: number; width: number; height: number },
-    cx: number,
-    cy: number
-  ): { x: number; y: number } | null {
-    if (box.width <= 0 || box.height <= 0) return null;
-    const x = (cx - box.left) / box.width;
-    const y = (cy - box.top) / box.height;
-    if (x < 0 || x > 1 || y < 0 || y > 1) return null;
-    return { x, y };
-  }
-
   function imageBox() {
-    const frame = imgEl!.getBoundingClientRect();
-    return containedBox(frame, { width: imgEl!.naturalWidth, height: imgEl!.naturalHeight });
+    if (!imgEl) return null;
+    const frame = imgEl.getBoundingClientRect();
+    return containedImageBox(frame, { width: imgEl.naturalWidth, height: imgEl.naturalHeight });
+  }
+
+  function atPointer(clientX: number, clientY: number): { x: number; y: number } | null {
+    const box = imageBox();
+    return box ? pointInBox(box, clientX, clientY) : null;
   }
 
   function fitComment(): void {
@@ -163,38 +143,40 @@
 
   function onPtrDown(event: PointerEvent): void {
     if (event.button !== 0 || data.disabled) return;
-    if ((event.target as HTMLElement | null)?.closest('[data-pin]')) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-pin], button, textarea, input, a')) return;
+    if (event.cancelable) event.preventDefault();
     ptr = { x: event.clientX, y: event.clientY, id: event.pointerId };
     dragged = false;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    if (data.tool === 'pen' && imgEl && shot) {
-      const at = pinFromPoint(imageBox(), event.clientX, event.clientY);
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      /* the pointer can already be gone on a cancelled touch */
+    }
+    if (data.tool === 'pen' && shot) {
+      const at = atPointer(event.clientX, event.clientY);
       live = at ? [[at.x, at.y]] : null;
     }
   }
 
   function onPtrMove(event: PointerEvent): void {
     if (!ptr || event.pointerId !== ptr.id) return;
-    if (live && imgEl) {
-      const box = imageBox();
-      if (box.width > 0 && box.height > 0) {
-        const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-        const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-        live = [...live, [x, y]];
-      }
+    if (live) {
+      const at = atPointer(event.clientX, event.clientY);
+      if (at) live = [...live, [at.x, at.y]];
       return;
     }
     if (Math.hypot(event.clientX - ptr.x, event.clientY - ptr.y) >= SWIPE_SLOP_PX) dragged = true;
   }
 
-  function onPtrUp(event: PointerEvent): void {
+  function finishPtr(event: PointerEvent): void {
     if (!ptr || event.pointerId !== ptr.id) return;
     const start = ptr;
+    const points = live;
     ptr = null;
+    live = null;
     if (data.tool === 'pen') {
-      const points = live;
-      live = null;
-      if (points && points.length > 0) dispatch('addStroke', points.map(([x, y]) => [x, y]));
+      if (points && points.length > 0) dispatch('addStroke', points.map(([x, y]) => [x, y] as [number, number]));
       return;
     }
     const dx = event.clientX - start.x;
@@ -206,8 +188,8 @@
     if (dragged) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('[data-pin]')) return;
-    if (!imgEl || !shot) return;
-    const at = pinFromPoint(imageBox(), event.clientX, event.clientY);
+    if (!shot) return;
+    const at = atPointer(event.clientX, event.clientY);
     if (at) dispatch('addPin', at);
   }
 </script>
@@ -274,8 +256,8 @@
       aria-label={data.labels?.shotAlt ?? 'Photo'}
       onpointerdown={onPtrDown}
       onpointermove={onPtrMove}
-      onpointerup={onPtrUp}
-      onpointercancel={() => { ptr = null; live = null; }}
+      onpointerup={finishPtr}
+      onpointercancel={finishPtr}
     >
       <div class="wz-stage">
         <img bind:this={imgEl} src={shot.src} alt={shot.alt} data-testid="wish-thumb" draggable="false" />
@@ -402,7 +384,7 @@
   .wz-carousel {
     position: relative;
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 180px;
     min-width: 0;
     width: 100%;
     display: grid;
@@ -412,6 +394,7 @@
     border: 1px solid color-mix(in srgb, var(--foam) 28%, transparent);
     overflow: hidden;
     touch-action: none;
+    overscroll-behavior: contain;
     user-select: none;
     container-type: size;
   }
@@ -425,13 +408,14 @@
     -webkit-user-drag: none;
     user-select: none;
     display: block;
-    max-width: 100cqw;
-    max-height: 100cqh;
+    max-width: min(100%, 100cqw);
+    max-height: min(100%, 100cqh);
     width: auto;
     height: auto;
     object-fit: contain;
     border-radius: 14px;
-    pointer-events: none;
+    pointer-events: auto;
+    touch-action: none;
   }
   .wz-ink {
     position: absolute;

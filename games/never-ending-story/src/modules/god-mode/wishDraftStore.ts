@@ -3,6 +3,7 @@
  * Pure over a Storage-like object (tests pass a fake). Holds the wish text, photos, pins and pen strokes,
  * never a token. Cleared when the wish is sent or the player discards it.
  */
+import { WISH_MAX_TITLE } from './wish';
 import { draftHasContent, type WishDraft, type WishShot, type WishStroke } from './wishDraft';
 
 export const WISH_DRAFT_KEY = 'nesg.wishDraft.v1';
@@ -99,7 +100,14 @@ export function loadWishDraft(now = Date.now(), storage: DraftStorage | null = d
     });
     const index = shots.length === 0 ? 0 : Math.min(shots.length - 1, Math.max(0, isNum(raw.index) ? raw.index : 0));
     const step = raw.step === 'tag' || raw.step === 'review' ? raw.step : 'write';
-    const draft: WishDraft = { shots, index, text: typeof raw.text === 'string' ? raw.text : '', selectedPinId: null, step };
+    const draft: WishDraft = {
+      shots,
+      index,
+      title: typeof raw.title === 'string' ? raw.title.slice(0, WISH_MAX_TITLE) : '',
+      text: typeof raw.text === 'string' ? raw.text : '',
+      selectedPinId: null,
+      step,
+    };
     return draftHasContent(draft) ? draft : null;
   } catch {
     return null;

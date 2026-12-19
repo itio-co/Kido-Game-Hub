@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS god_wishes (
   created_iso  TEXT NOT NULL,
   day_bkk      TEXT NOT NULL,
   text         TEXT NOT NULL,
+  wish_title   TEXT,
   route        TEXT,
   screen       TEXT,
   title        TEXT,

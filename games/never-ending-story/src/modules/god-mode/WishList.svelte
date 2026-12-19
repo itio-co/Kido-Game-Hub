@@ -12,6 +12,8 @@
     fetchWishShotUrl,
     resendWish,
     stampText,
+    wishCopy,
+    WISH_MAX_TITLE,
     type WishPage,
     type WishRow,
   } from './wish';
@@ -36,6 +38,7 @@
   let folded = $state({ yours: false, comeTrue: false });
   /** Pull-back of an own, still undecided wish: editing its text, confirming a delete, or waiting on the server. */
   let editing = $state(false);
+  let titleDraft = $state('');
   let draft = $state('');
   let confirmDelete = $state(false);
   let busy = $state(false);
@@ -99,7 +102,9 @@
   }
 
   function startEdit(w: WishRow): void {
-    draft = w.text;
+    const copy = wishCopy(w.wishTitle, w.text);
+    titleDraft = copy.title;
+    draft = copy.description;
     editing = true;
     confirmDelete = false;
     changeError = '';
@@ -112,7 +117,7 @@
   async function sendAgain(w: WishRow): Promise<void> {
     busy = true;
     changeError = '';
-    const r = await resendWish(w.id, draft, fetch, headers());
+    const r = await resendWish(w.id, draft, titleDraft, fetch, headers());
     busy = false;
     if (!r.ok) { changeError = t(failureKey(r.failure)); return; }
     await load(1);
@@ -138,10 +143,11 @@
   }
 
   function toCardItem(w: WishRow) {
+    const copy = wishCopy(w.wishTitle, w.text);
     return {
       id: w.id,
       number: w.number,
-      text: w.text,
+      text: copy.title || copy.description,
       createdAt: w.createdAt,
       stamp: stampText(w.createdAt),
       statusLabel: t('god.wishes.status.' + w.status),
@@ -238,11 +244,15 @@
   const detailData = $derived.by(() => {
     const w = open;
     const pullable = w ? canPullBack(w, me) : false;
+    const copy = wishCopy(w?.wishTitle, w?.text ?? '');
     const screenText = w && (w.title || w.screen)
       ? (w.title || w.screen) + (w.appVersion ? ' · v' + w.appVersion : '')
       : '';
     return {
-      text: w?.text ?? '',
+      text: copy.description,
+      detailSubject: copy.title,
+      showDetailSubject: !editing && copy.title.length > 0,
+      showDetailText: !editing && copy.description.length > 0,
       editing,
       showDeleteConfirm: pullable && confirmDelete,
       showPullBackActions: pullable && !confirmDelete && !editing,
@@ -254,8 +264,17 @@
       storyMeta: w?.storyId ? t('god.wishes.story', { id: w.storyId }) : '',
       hasVersionMeta: Boolean(w?.releasedVersion),
       versionMeta: w?.releasedVersion ? t('god.wishes.version', { v: w.releasedVersion }) : '',
+      editTitle: {
+        value: titleDraft,
+        label: t('god.wish.wishTitle'),
+        placeholder: t('god.wish.wishTitlePlaceholder'),
+        maxLength: WISH_MAX_TITLE,
+        disabled: busy,
+        ariaLabel: t('god.wish.wishTitle'),
+      },
       editField: {
         value: draft,
+        label: t('god.wish.description'),
         rows: 6,
         maxLength: 2000,
         disabled: busy,
@@ -267,7 +286,7 @@
           label: busy ? t('god.wish.sending') : t('god.wish.resend'),
           variant: 'primary',
           action: 'resendWish',
-          disabled: busy || !draft.trim(),
+          disabled: busy || (!draft.trim() && !titleDraft.trim()),
           testid: 'wish-edit-send',
         },
         {
@@ -323,6 +342,9 @@
   function handleDetailAction(event: KidoActionEvent): void {
     const w = open;
     switch (event.type) {
+      case 'setEditTitle':
+        if (typeof event.payload === 'string') titleDraft = event.payload.replace(/[\r\n]/g, ' ').slice(0, WISH_MAX_TITLE);
+        break;
       case 'setEditText':
         if (typeof event.payload === 'string') draft = event.payload;
         break;
@@ -357,6 +379,9 @@
     dataSchema: wishDetailSchemaYaml,
     data: {
       text: '',
+      detailSubject: '',
+      showDetailSubject: false,
+      showDetailText: false,
       editing: false,
       showDeleteConfirm: false,
       showPullBackActions: false,
@@ -364,6 +389,7 @@
       hasScreenMeta: false,
       hasStoryMeta: false,
       hasVersionMeta: false,
+      editTitle: {},
       editField: {},
       editActions: [],
       deleteConfirmActions: [],
@@ -506,10 +532,16 @@
     color: var(--danger);
     font-weight: 700;
   }
-  .list :global(.wd-body) {
+  .list :global(.wd-body),
+  .list :global(.wd-subject) {
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
+  }
+  .list :global(.wd-subject) {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
   }
   .meta-row {
     display: flex;
