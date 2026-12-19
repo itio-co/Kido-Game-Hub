@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.12.14",
+      "date": "2026-12-19",
+      "title": {
+        "en": "Wish fixes: room item icons fit their slots, Make a Wish UI fixes with separate title, game admin star rules and quick questions, standalone game modules load again",
+        "th": "แก้ตาม Wish: ไอคอนไอเทมในห้องผู้เล่นพอดีช่องวาง แก้ Make a Wish UI พร้อมแยกหัวข้อ ย้ายเงื่อนไขดาวและคำถามตอบไวเข้าหน้า admin ของเกม และโมดูลเกมแบบ standalone โหลดได้แล้ว"
+      },
+      "body": {
+        "en": "Wish #22 (item@1.3.1): item icons in the player room bag now fit inside their placement slots. Wish #23 (god-mode@1.15.0, kido-ui-bridge@0.1.2, god@2.26.0): Make a Wish UI fixes (no double border, pins and pen drawing work on pictures, summary padding) and a separate title of up to 60 characters plus a description. Wish #24 (god@2.26.0, star-rules@0.1.2, settings@0.1.2, quiz-dash@0.1.1): the star rules and quick questions menus move into each game's own admin page. Wish #26: standalone game modules (Sudoku and 14 other minigames) no longer fail with 404 on split chunks, and they share the host's Svelte runtime through the same import map.",
+        "th": "Wish #22 (item@1.3.1): ปรับไอคอนไอเทมในกระเป๋าห้องผู้เล่นให้พอดีกับกรอบช่องวาง Wish #23 (god-mode@1.15.0, kido-ui-bridge@0.1.2, god@2.26.0): แก้ Make a Wish UI (กรอบซ้อน, ปักหมุดและวาดปากกาบนรูป, padding หน้าสรุป) และแยกหัวข้อสูงสุด 60 ตัวอักษรกับรายละเอียด Wish #24 (god@2.26.0, star-rules@0.1.2, settings@0.1.2, quiz-dash@0.1.1): ย้ายเมนูเงื่อนไขดาวและคำถามตอบไวเข้าหน้า admin ของแต่ละเกม Wish #26: แก้ปัญหาโมดูลเกม standalone (เช่น Sudoku และอีก 14 มินิเกม) โหลด chunk 404 และแยก Svelte runtime ให้ใช้ import map เดียวกัน"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.12.14"
+    },
+    {
       "version": "0.12.13",
       "date": "2026-12-19",
       "title": {

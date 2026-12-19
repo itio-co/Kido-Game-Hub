@@ -17,7 +17,13 @@
   type Audit = { at: number; actor: string; key: string; action: 'set' | 'reset' };
   type Game = ReturnType<typeof registeredStarGames>[number];
   type Draft = { gameId: string; scope: string; custom: boolean; metrics: Record<string, { three: string | number | null; two: string | number | null }>; flags: string[] };
-  let { request, canWrite = false, onFlash, errorCode }: { request: Request; canWrite?: boolean; onFlash: (msg: string) => void; errorCode: (e: unknown) => string | null } = $props();
+  let { request, canWrite = false, onFlash, errorCode, gameId = null, embedded = false }: {
+    request: Request; canWrite?: boolean; onFlash: (msg: string) => void; errorCode: (e: unknown) => string | null;
+    /** When set, only this game's card is shown (the game's own admin page). Null lists every registered game. */
+    gameId?: string | null;
+    /** Hide the page title when a parent tab already names this panel. */
+    embedded?: boolean;
+  } = $props();
 
   const locale = getLocale();
   let stored = $state<Record<string, RuleSet>>({});
@@ -28,7 +34,8 @@
   let formErr = $state('');
   let busy = $state(false);
 
-  const games = $derived(registeredStarGames().sort((a, b) => (a.gameId === 'hints' ? -1 : b.gameId === 'hints' ? 1 : a.gameId.localeCompare(b.gameId))));
+  const games = $derived(registeredStarGames().filter((g) => !gameId || g.gameId === gameId).sort((a, b) => (a.gameId === 'hints' ? -1 : b.gameId === 'hints' ? 1 : a.gameId.localeCompare(b.gameId))));
+  const shownAudit = $derived(gameId ? audit.filter((a) => a.key === starId(gameId) || a.key.startsWith(`${starId(gameId)}@`)) : audit);
   const game = (id: string): Game => registeredStarGames().find((g) => g.gameId === id)!;
   const name = (g: Game) => labelOf(g.def.label, locale, g.gameId);
   const isSet = (g: Game) => Object.keys(stored).some((k) => k === starId(g.gameId) || k.startsWith(`${starId(g.gameId)}@`));
@@ -105,12 +112,13 @@
   }
 </script>
 
-<section class="srp" data-testid="god-star-rules">
-  <h2>{t('stars.title')}</h2>
+<section class="srp" data-testid="god-star-rules" data-scope={gameId ?? 'all'}>
+  {#if !embedded}<h2>{t('stars.title')}</h2>{/if}
   <p class="srp-note">{t('stars.intro')}</p>
   {#if loadErr}<p class="srp-err" role="alert">{loadErr}</p>{/if}
   {#if !loaded && !loadErr}<p class="srp-note">{t('stars.loading')}</p>{/if}
 
+  {#if loaded && gameId && !games.length}<p class="srp-note" data-testid="star-missing">{t('stars.missing')}</p>{/if}
   {#each games as g (g.gameId)}
     <article class="srp-card" data-testid="star-game" data-game={g.gameId} data-changed={String(isSet(g))}>
       <header>
@@ -124,9 +132,9 @@
     </article>
   {/each}
 
-  {#if audit.length}
+  {#if shownAudit.length}
     <details class="srp-audit"><summary>{t('stars.audit')}</summary>
-      <ul>{#each audit as a (a.at + a.key)}<li data-testid="star-audit-row"><code>{a.key.replace('stars:', '')}</code> · {t(`stars.audit.${a.action}`)} · {a.actor} · {fmt(a.at)}</li>{/each}</ul>
+      <ul>{#each shownAudit as a (a.at + a.key)}<li data-testid="star-audit-row"><code>{a.key.replace('stars:', '')}</code> · {t(`stars.audit.${a.action}`)} · {a.actor} · {fmt(a.at)}</li>{/each}</ul>
     </details>
   {/if}
   <p class="srp-note">{t('stars.appliesNew')}</p>

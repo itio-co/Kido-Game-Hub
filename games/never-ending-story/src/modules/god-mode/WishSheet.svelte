@@ -6,14 +6,13 @@
   import { installDialogKeyboard, readVisibleFrame, VISIBLE_FRAME_EVENT, type FrameHost } from '../minigame-core/dialogKeyboard';
   import { createNesKidoEngine, NesKidoRenderer } from '../kido-ui-bridge';
   import type { InspectPage } from './inspect';
-  import { sendWish, stampText, wishPayload, wishProblem, WISH_MAX_IMAGES, WISH_MAX_TEXT, type WishFailure, type WishSent } from './wish';
+  import { sendWish, stampText, wishPayload, wishProblem, WISH_MAX_IMAGES, WISH_MAX_TEXT, WISH_MAX_TITLE, type WishFailure, type WishSent } from './wish';
   import {
     addPin,
     addStroke,
     appendShot,
     canAddShot,
     clearMarks,
-    composeWishText,
     confirmPin,
     currentShot,
     draftHasContent,
@@ -26,9 +25,11 @@
     selectPin,
     selectShot,
     setDraftText,
+    setDraftTitle,
     setPinComment,
     settlePin,
     strokesOf,
+    submissionOf,
     swipeShot,
     wishMedia,
     type WishDraft,
@@ -66,7 +67,8 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const shot = $derived(currentShot(draft));
-  const body = $derived(composeWishText(draft.text, draft.shots));
+  const submitted = $derived(submissionOf(draft));
+  const body = $derived(submitted.text);
   const problem = $derived(wishProblem(body));
   const activePin = $derived((shot?.pins.find((p) => p.id === draft.selectedPinId) ?? null) as WishPin | null);
   const pinNo = $derived(activePin ? pinNumber(draft, activePin.id) : 0);
@@ -175,7 +177,7 @@
     failure = null;
     const color = inkColor();
     const images = await Promise.all(draft.shots.map((s) => flattenInk(s.src, strokesOf(s), color)));
-    const payload = wishPayload(page, body, images);
+    const payload = wishPayload(page, body, images, submitted.wishTitle);
     payload.state = { ...payload.state, wishMedia: wishMedia(draft) };
     const result = await sendWish(payload, fetch, playerAuthHeaders());
     sending = false;
@@ -252,16 +254,27 @@
     hasShots: draft.shots.length > 0,
     hasDraft,
     hasFailure: Boolean(failure),
+    hasReviewSubject: draft.title.trim().length > 0,
+    hasReviewText: draft.text.trim().length > 0,
     sentTitle: t('god.wish.sentTitle'),
     sentBody: sent ? t('god.wish.sentBody', { at: stampText(sent.createdAt) }) : '',
     sentCode: sent ? (sent.number != null ? '#' + sent.number : sent.id.slice(0, 8)) : '',
     attachLabel: draft.shots.length > 0
       ? t('god.wish.attachCount', { n: draft.shots.length, max: WISH_MAX_IMAGES })
       : t('god.wish.attach'),
+    reviewSubject: draft.title.trim(),
     reviewText: draft.text.trim(),
     failureText: failure ? t('god.wish.err.' + failure) : '',
+    titleField: {
+      value: draft.title,
+      label: t('god.wish.wishTitle'),
+      placeholder: t('god.wish.wishTitlePlaceholder'),
+      maxLength: WISH_MAX_TITLE,
+      disabled: sending,
+    },
     textField: {
       value: draft.text,
+      label: t('god.wish.description'),
       placeholder: t('god.wish.placeholder'),
       rows: 4,
       maxLength: WISH_MAX_TEXT,
@@ -276,6 +289,7 @@
       draftDiscard: t('god.wish.draftDiscard'),
       tagTitle: t('god.wish.tagTitle'),
       reviewTitle: t('god.wish.reviewTitle'),
+      reviewSubject: t('god.wish.reviewSubject'),
       reviewText: t('god.wish.reviewText'),
       reviewPhotos: t('god.wish.reviewPhotos'),
       reviewEdit: t('god.wish.reviewEdit'),
@@ -284,6 +298,9 @@
 
   function handleComposerAction(event: KidoActionEvent): void {
     switch (event.type) {
+      case 'setDraftTitle':
+        if (typeof event.payload === 'string') onDraft(setDraftTitle(draft, event.payload));
+        break;
       case 'setDraftText':
         if (typeof event.payload === 'string') onDraft(setDraftText(draft, event.payload));
         break;
@@ -365,6 +382,9 @@
       hasShots: false,
       hasDraft: false,
       hasFailure: false,
+      hasReviewSubject: false,
+      hasReviewText: false,
+      titleField: {},
       textField: {},
       annotator: { shots: [], currentIndex: 0, selectedPinId: null, tool: 'pin', marked: false },
       labels: {},
@@ -408,7 +428,7 @@
       </ol>
     {/if}
 
-    <div class="wz-kido-host">
+    <div class="wz-kido-host" class:wz-kido-tag={!sent && step === 'tag'}>
       <NesKidoRenderer engine={composerEngine} testid="wish-composer-kido" />
     </div>
 
@@ -546,6 +566,10 @@
     display: flex;
     flex-direction: column;
   }
+  .wz-kido-tag {
+    overflow: hidden;
+    touch-action: none;
+  }
   .wz-kido-host :global(.nkb-shell),
   .wz-kido-host :global(.nkb-theme),
   .wz-kido-host :global(.wz-kido-page),
@@ -556,12 +580,24 @@
     flex-direction: column;
     min-height: 0;
   }
+  .wz-kido-host :global(.nkb-theme .kido-page.wz-kido-page) {
+    padding: 0;
+    gap: 0;
+    min-height: 0;
+    background: transparent;
+  }
   .wz-kido-host :global(.wz-body) {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    padding: 4px 2px 8px;
+    box-sizing: border-box;
+  }
+  .wz-kido-host :global(.wz-review) {
+    gap: 12px;
+    overflow-y: auto;
   }
   .wz-kido-host :global(.wz-body-tag) {
     height: 100%;
@@ -629,17 +665,29 @@
     border-radius: 14px;
     background: var(--surface-2);
     border: 1px solid color-mix(in srgb, var(--foam) 30%, transparent);
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+  }
+  .wz-kido-host :global(.wz-card.kido-panel > .kido-panel__body) {
+    padding: 0;
+    gap: 8px;
   }
   .wz-kido-host :global(.wz-card-head) {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 6px;
   }
   .wz-kido-host :global(.wz-card-head h3) {
     margin: 0;
     font-size: 14px;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
     color: var(--text);
   }
   .wz-kido-host :global(.wz-review-text) {

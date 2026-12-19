@@ -61,6 +61,20 @@ Vite builds the application as a multi-entry release. God displays the generated
 module registry and GDDs. Neither the registry nor a separate chunk is an
 independently deployable module. There is intentionally no `deploy-module` target.
 
+`scripts/buildModules.mjs` (the end of `npm run build`) additionally writes one
+lazy file per incremental module at `dist/modules/<id>/<content-hash>.js`.
+Svelte stays external and is resolved by the import map injected into `index.html`,
+`god.html`, and `editor.html`. The host bundle uses that same runtime, so a lazy
+module's component runs inside the host's Svelte (one copy, DOM helpers already
+initialized). `modules/runtime/` is precached with the shell; `modules/<id>/` is not.
+That file must be self-contained: Rolldown's default code splitting emits sibling
+chunks (`minigame-core-*.js`, `registry-*.js`, `settings-*.js`, `lab-*.js`) which
+this publisher does not copy, so the browser 404s them and `#/play/<id>` never
+opens. The module build turns code splitting off, refuses any extra `.js` next to
+`mod.js`, and fails if a published file under `dist/modules/` imports a relative
+`.js` that is not on disk. The cache schema changes when that shape changes, so an
+old cached entry is not reused.
+
 Cloudflare serves the current app through `nes-game` with KV and D1. See
 [deploy-cloudflare.md](deploy-cloudflare.md) for the current protocol. The existing
 `scripts/cloudflare/mk.mjs` contains a machine-specific path; it must be made

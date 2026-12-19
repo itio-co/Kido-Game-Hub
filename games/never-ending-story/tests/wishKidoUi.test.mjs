@@ -43,13 +43,17 @@ const composerBaseData = {
   hasShots: false,
   hasDraft: false,
   hasFailure: false,
+  hasReviewSubject: false,
+  hasReviewText: false,
   sentTitle: 'Sent',
   sentBody: '',
   sentCode: '',
   attachLabel: 'Attach photo',
+  reviewSubject: '',
   reviewText: '',
   failureText: '',
-  textField: { value: '', placeholder: 'Write your wish', rows: 4, maxLength: 2000, disabled: false },
+  titleField: { value: '', label: 'Title', placeholder: 'Short title', maxLength: 60, disabled: false },
+  textField: { value: '', label: 'Description', placeholder: 'Write your wish', rows: 4, maxLength: 2000, disabled: false },
   annotator: { shots: [], currentIndex: 0, selectedPinId: null, tool: 'pin', marked: false, labels: {} },
   labels: {
     attachCapture: 'Capture',
@@ -59,7 +63,8 @@ const composerBaseData = {
     draftDiscard: 'Discard',
     tagTitle: 'Tag photos',
     reviewTitle: 'Review',
-    reviewText: 'Your wish',
+    reviewSubject: 'Title',
+    reviewText: 'Description',
     reviewPhotos: 'Photos',
     reviewEdit: 'Edit',
   },
@@ -91,7 +96,7 @@ assert.equal(findNode(snap.tree, 'wish-tag-step').visible, true);
 assert.equal(findNode(snap.tree, 'wish-annotator').component, 'nes-image-annotator');
 
 // Transition to review and sent states
-composerEngine.setData({ ...composerBaseData, activeStep: 'review', hasShots: true, reviewText: 'bigger button' });
+composerEngine.setData({ ...composerBaseData, activeStep: 'review', hasShots: true, hasReviewSubject: true, reviewSubject: 'Bigger button', hasReviewText: true, reviewText: 'bigger button' });
 snap = composerEngine.getSnapshot();
 assert.equal(findNode(snap.tree, 'wish-review-step').visible, true);
 assert.equal(findNode(snap.tree, 'wish-review-photos-card').visible, true);
@@ -145,6 +150,9 @@ const detailActions = [];
 
 const detailBaseData = {
   text: 'Make buttons bigger',
+  detailSubject: '',
+  showDetailSubject: false,
+  showDetailText: true,
   editing: false,
   showDeleteConfirm: false,
   showPullBackActions: true,
@@ -179,7 +187,7 @@ assert.equal(findNode(snap.tree, 'wish-detail-edit-panel').visible, false);
 assert.equal(findNode(snap.tree, 'wish-detail-pullback-actions').visible, true);
 assert.equal(findNode(snap.tree, 'wish-detail-lightbox').component, 'nes-image-lightbox');
 
-detailEngine.setData({ ...detailBaseData, editing: true, showPullBackActions: false });
+detailEngine.setData({ ...detailBaseData, editing: true, showPullBackActions: false, showDetailText: false, showDetailSubject: false });
 snap = detailEngine.getSnapshot();
 assert.equal(findNode(snap.tree, 'wish-detail-body-text').visible, false);
 assert.equal(findNode(snap.tree, 'wish-detail-edit-panel').visible, true);

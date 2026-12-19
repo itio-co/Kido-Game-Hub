@@ -9,6 +9,9 @@ required:
   - hasShots
   - hasDraft
   - hasFailure
+  - hasReviewSubject
+  - hasReviewText
+  - titleField
   - textField
   - annotator
   - labels
@@ -43,6 +46,12 @@ properties:
   sentCode:
     type: string
   attachLabel:
+    type: string
+  hasReviewSubject:
+    type: boolean
+  hasReviewText:
+    type: boolean
+  reviewSubject:
     type: string
   reviewText:
     type: string

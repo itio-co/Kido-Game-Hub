@@ -22,4 +22,5 @@ Bridges `@itio/kido-ui` and `@itio/kido-ui/svelte` into Never Ending Story so re
 
 | Version | Notes |
 |---|---|
+| `0.1.2` | Make a Wish (`nes-make-a-wish-ui-fixes`): `nes-textarea` draws one border on the shell when `bare` is set, with an optional character count and a single-line input. `nes-image-annotator` keeps pointer events on the screenshot so a tap places a pin and a drag with the pen draws. |
 | `0.1.0` | Initial NES Kido UI bridge, 4 NES domain components, `createNesKidoEngine`, `NesKidoRenderer`, and real Player Case Dossier screen behind `feature:kido-ui-screens`. |
