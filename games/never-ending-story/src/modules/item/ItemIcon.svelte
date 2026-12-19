@@ -35,7 +35,8 @@
 <style>
   .item-icon {
     width: 100%;
-    min-width: 72px;
+    min-width: 0;
+    max-width: 100%;
     padding: 8px 6px 6px;
     border-radius: 16px;
     border: 3px solid var(--cyan);
@@ -47,16 +48,26 @@
     gap: 4px;
     cursor: pointer;
   }
+  /* Placement square. Taken out of the image's intrinsic size so a portrait
+     kind icon (zodiac star, star disc) cannot grow the slot past the cell. */
   .glyph {
     width: 100%;
     aspect-ratio: 1;
+    min-width: 0;
+    min-height: 0;
+    flex: none;
+    position: relative;
+    overflow: hidden;
     display: grid;
     place-items: center;
   }
   .item-icon img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+    object-position: center;
     pointer-events: none;
   }
   .fallback {
