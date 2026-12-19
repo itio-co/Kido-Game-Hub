@@ -38,6 +38,13 @@ export interface KidoNodePatch {
   dependsOn?: KidoDependsOnRule | null;
 }
 
+export type KidoDropPosition = "before" | "after" | "inside";
+
+export interface KidoEditorEngineOptions {
+  /** Maximum number of snapshots kept in the undo/redo history stack (default: 50). */
+  maxHistory?: number;
+}
+
 export interface KidoEditorSnapshot {
   version: number;
   uiSchema: KidoSchemaDocument;
@@ -48,6 +55,8 @@ export interface KidoEditorSnapshot {
   validationErrors: KidoDataValidationError[];
   canUndo: boolean;
   canRedo: boolean;
+  historyIndex: number;
+  historyLength: number;
 }
 
 export type KidoEditorListener = (snapshot: KidoEditorSnapshot) => void;
@@ -638,23 +647,168 @@ export function applyInspectorDataToNode(
   };
 }
 
+/**
+ * Resolve either a node id ("panel-1") or a slash-delimited path ("page-root/panel-1")
+ * to an existing node id in the tree.
+ */
+export function resolveNodeId(root: KidoSchemaNode, pathOrId: string): string | undefined {
+  if (!pathOrId) return undefined;
+  if (findNodeById(root, pathOrId)) return pathOrId;
+  if (pathOrId.includes("/")) {
+    const segments = pathOrId.split("/").filter(Boolean);
+    const tail = segments[segments.length - 1];
+    if (tail && findNodeById(root, tail)) return tail;
+  }
+  return undefined;
+}
+
+/**
+ * Returns true if candidateId is a strict descendant of ancestor.
+ */
+export function isDescendantNode(ancestor: KidoSchemaNode, candidateId: string): boolean {
+  for (const child of ancestor.children ?? []) {
+    if (child.id === candidateId || isDescendantNode(child, candidateId)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Pure cycle-safe guard for drag-and-drop node moves.
+ * Rejects dropping root, dropping onto self, dropping into a descendant,
+ * dropping before/after root, or dropping inside a non-container leaf component.
+ */
+export function canDropNode(
+  root: KidoSchemaNode,
+  sourcePath: string,
+  targetPath: string,
+  position: KidoDropPosition,
+  registry?: KidoComponentRegistry
+): boolean {
+  const sourceId = resolveNodeId(root, sourcePath);
+  const targetId = resolveNodeId(root, targetPath);
+  if (!sourceId || !targetId) return false;
+  if (sourceId === root.id) return false;
+  if (sourceId === targetId) return false;
+
+  const sourceNode = findNodeById(root, sourceId);
+  const targetNode = findNodeById(root, targetId);
+  if (!sourceNode || !targetNode) return false;
+
+  if (isDescendantNode(sourceNode, targetId)) return false;
+
+  if ((position === "before" || position === "after") && targetId === root.id) {
+    return false;
+  }
+
+  if (position === "inside" && registry) {
+    const targetDef = registry.get(targetNode["ui:component"]);
+    if (targetDef && !targetDef.supportsChildren) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Pure guard for palette component insertion at a target path and drop position.
+ */
+export function canInsertComponent(
+  root: KidoSchemaNode,
+  componentType: string,
+  targetPath: string,
+  position: KidoDropPosition,
+  registry: KidoComponentRegistry
+): boolean {
+  if (!registry.has(componentType)) return false;
+  const targetId = resolveNodeId(root, targetPath);
+  if (!targetId) return false;
+  if ((position === "before" || position === "after") && targetId === root.id) {
+    return false;
+  }
+  return true;
+}
+
+function removeNodeFromTree(
+  root: KidoSchemaNode,
+  nodeId: string
+): { tree: KidoSchemaNode; removed: KidoSchemaNode | null } {
+  let removed: KidoSchemaNode | null = null;
+  const walk = (node: KidoSchemaNode): KidoSchemaNode => {
+    if (!node.children || node.children.length === 0) return node;
+    const nextChildren: KidoSchemaNode[] = [];
+    for (const child of node.children) {
+      if (child.id === nodeId) {
+        removed = child;
+      } else {
+        nextChildren.push(walk(child));
+      }
+    }
+    return nextChildren.length > 0 ? { ...node, children: nextChildren } : { ...node, children: undefined };
+  };
+  return { tree: walk(root), removed };
+}
+
+function insertNodeRelativeToTarget(
+  root: KidoSchemaNode,
+  nodeToInsert: KidoSchemaNode,
+  targetId: string,
+  position: KidoDropPosition
+): KidoSchemaNode | null {
+  if (position === "inside") {
+    let inserted = false;
+    const nextRoot = mapTree(root, (n) => {
+      if (n.id !== targetId) return n;
+      inserted = true;
+      return { ...n, children: [...(n.children ?? []), nodeToInsert] };
+    });
+    return inserted ? nextRoot : null;
+  }
+
+  const parentInfo = findParentNode(root, targetId);
+  if (!parentInfo) return null;
+  const insertIdx = position === "before" ? parentInfo.index : parentInfo.index + 1;
+  return mapTree(root, (n) => {
+    if (n.id !== parentInfo.parent.id) return n;
+    const list = [...(n.children ?? [])];
+    list.splice(insertIdx, 0, nodeToInsert);
+    return { ...n, children: list };
+  });
+}
+
+function cloneHistoryEntry(entry: EditorHistoryEntry): EditorHistoryEntry {
+  return {
+    uiSchema: cloneDocument(entry.uiSchema),
+    data: cloneState(entry.data),
+    dataSchema: entry.dataSchema
+      ? (cloneState(entry.dataSchema as Record<string, unknown>) as KidoDataSchema)
+      : undefined,
+    selectedNodeId: entry.selectedNodeId,
+  };
+}
+
 export class KidoEditorEngine {
   private uiSchema: KidoSchemaDocument;
   private data: Record<string, unknown>;
   private dataSchema: KidoDataSchema | undefined;
   private selectedNodeId: string;
   private readonly registry: KidoComponentRegistry;
+  private readonly maxHistory: number;
   private readonly listeners = new Set<KidoEditorListener>();
-  private undoStack: EditorHistoryEntry[] = [];
-  private redoStack: EditorHistoryEntry[] = [];
+  private history: EditorHistoryEntry[] = [];
+  private _historyIndex = 0;
   private version = 0;
   private snapshot: KidoEditorSnapshot;
 
   constructor(
     document: KidoDocument,
-    registry: KidoComponentRegistry = createDefaultComponentRegistry()
+    registry: KidoComponentRegistry = createDefaultComponentRegistry(),
+    options: KidoEditorEngineOptions = {}
   ) {
     this.registry = registry;
+    this.maxHistory = Math.max(1, Math.floor(options.maxHistory ?? 50));
     this.uiSchema = parseKidoSchema(document.uiSchema, this.registry);
     this.dataSchema =
       document.dataSchema === undefined ? undefined : parseKidoDataSchema(document.dataSchema);
@@ -665,7 +819,25 @@ export class KidoEditorEngine {
           ? cloneState(this.uiSchema.state)
           : {};
     this.selectedNodeId = this.uiSchema.root.id;
+    this.history = [this.captureHistory()];
+    this._historyIndex = 0;
     this.snapshot = this.computeSnapshot();
+  }
+
+  get canUndo(): boolean {
+    return this._historyIndex > 0;
+  }
+
+  get canRedo(): boolean {
+    return this._historyIndex < this.history.length - 1;
+  }
+
+  get historyIndex(): number {
+    return this._historyIndex;
+  }
+
+  get historyLength(): number {
+    return this.history.length;
   }
 
   getRegistry(): KidoComponentRegistry {
@@ -694,29 +866,47 @@ export class KidoEditorEngine {
           ? cloneState(this.uiSchema.state)
           : {};
     this.selectedNodeId = this.uiSchema.root.id;
-    this.undoStack = [];
-    this.redoStack = [];
+    this.history = [this.captureHistory()];
+    this._historyIndex = 0;
     this.recompute();
   }
 
   selectNode(nodeId: string): boolean {
-    if (!findNodeById(this.uiSchema.root, nodeId)) return false;
-    if (this.selectedNodeId === nodeId) return true;
-    this.selectedNodeId = nodeId;
+    const resolvedId = resolveNodeId(this.uiSchema.root, nodeId);
+    if (!resolvedId) return false;
+    if (this.selectedNodeId === resolvedId) return true;
+    this.selectedNodeId = resolvedId;
     this.recompute();
     return true;
   }
 
-  addChildNode(parentId: string, componentType: string): KidoSchemaNode | null {
+  /**
+   * Insert a new component from the Component Palette relative to targetPath.
+   * For position === "inside", if target does not support children, inserts right after
+   * target inside its parent (matching addChildNode ergonomics).
+   */
+  insertComponentFromPalette(
+    componentType: string,
+    targetPath: string,
+    position: KidoDropPosition = "inside"
+  ): KidoSchemaNode | null {
     if (!this.registry.has(componentType)) return null;
-    const target = findNodeById(this.uiSchema.root, parentId);
+    const targetId = resolveNodeId(this.uiSchema.root, targetPath);
+    if (!targetId) return null;
+    const target = findNodeById(this.uiSchema.root, targetId);
     if (!target) return null;
 
-    const targetDef = this.registry.get(target["ui:component"]);
-    let actualParentId = parentId;
-    if (targetDef && !targetDef.supportsChildren) {
-      const parentInfo = findParentNode(this.uiSchema.root, parentId);
-      actualParentId = parentInfo ? parentInfo.parent.id : this.uiSchema.root.id;
+    let effectiveTargetId = targetId;
+    let effectivePosition: KidoDropPosition = position;
+
+    if (position === "inside") {
+      const targetDef = this.registry.get(target["ui:component"]);
+      if (targetDef && !targetDef.supportsChildren) {
+        if (targetId === this.uiSchema.root.id) return null;
+        effectivePosition = "after";
+      }
+    } else if (targetId === this.uiSchema.root.id) {
+      return null;
     }
 
     const newNode: KidoSchemaNode = {
@@ -725,23 +915,31 @@ export class KidoEditorEngine {
       props: buildStarterProps(componentType, this.registry),
     };
 
-    this.pushHistory();
-    const nextRoot = mapTree(this.uiSchema.root, (n) => {
-      if (n.id !== actualParentId) return n;
-      return { ...n, children: [...(n.children ?? []), newNode] };
-    });
+    const nextRoot = insertNodeRelativeToTarget(
+      this.uiSchema.root,
+      newNode,
+      effectiveTargetId,
+      effectivePosition
+    );
+    if (!nextRoot) return null;
+
     this.uiSchema = { ...this.uiSchema, root: nextRoot };
     this.selectedNodeId = newNode.id;
+    this.commitHistory();
     this.recompute();
     return newNode;
   }
 
-  deleteNode(nodeId: string): boolean {
-    if (nodeId === this.uiSchema.root.id) return false;
+  addChildNode(parentId: string, componentType: string): KidoSchemaNode | null {
+    return this.insertComponentFromPalette(componentType, parentId, "inside");
+  }
+
+  deleteNode(path: string): boolean {
+    const nodeId = resolveNodeId(this.uiSchema.root, path);
+    if (!nodeId || nodeId === this.uiSchema.root.id) return false;
     const parentInfo = findParentNode(this.uiSchema.root, nodeId);
     if (!parentInfo) return false;
 
-    this.pushHistory();
     const nextRoot = mapTree(this.uiSchema.root, (n) => {
       if (n.id !== parentInfo.parent.id) return n;
       const filtered = (n.children ?? []).filter((c) => c.id !== nodeId);
@@ -751,12 +949,14 @@ export class KidoEditorEngine {
     if (this.selectedNodeId === nodeId || !findNodeById(nextRoot, this.selectedNodeId)) {
       this.selectedNodeId = parentInfo.parent.id;
     }
+    this.commitHistory();
     this.recompute();
     return true;
   }
 
-  duplicateNode(nodeId: string): KidoSchemaNode | null {
-    if (nodeId === this.uiSchema.root.id) return null;
+  duplicateNode(path: string): KidoSchemaNode | null {
+    const nodeId = resolveNodeId(this.uiSchema.root, path);
+    if (!nodeId || nodeId === this.uiSchema.root.id) return null;
     const parentInfo = findParentNode(this.uiSchema.root, nodeId);
     if (!parentInfo) return null;
     const original = parentInfo.parent.children?.[parentInfo.index];
@@ -765,7 +965,6 @@ export class KidoEditorEngine {
     const usedIds = collectNodeIds(this.uiSchema.root);
     const cloned = cloneWithFreshIds(original, usedIds);
 
-    this.pushHistory();
     const nextRoot = mapTree(this.uiSchema.root, (n) => {
       if (n.id !== parentInfo.parent.id) return n;
       const list = [...(n.children ?? [])];
@@ -774,19 +973,34 @@ export class KidoEditorEngine {
     });
     this.uiSchema = { ...this.uiSchema, root: nextRoot };
     this.selectedNodeId = cloned.id;
+    this.commitHistory();
     this.recompute();
     return cloned;
   }
 
-  moveNode(nodeId: string, direction: "up" | "down"): boolean {
-    if (nodeId === this.uiSchema.root.id) return false;
+  moveNode(nodeId: string, direction: "up" | "down"): boolean;
+  moveNode(sourcePath: string, targetPath: string, position: KidoDropPosition): boolean;
+  moveNode(
+    sourcePath: string,
+    targetPathOrDirection: string,
+    position?: KidoDropPosition
+  ): boolean {
+    if (position === undefined && (targetPathOrDirection === "up" || targetPathOrDirection === "down")) {
+      return this.moveNodeByDirection(sourcePath, targetPathOrDirection);
+    }
+    if (!position) return false;
+    return this.moveNodeToTarget(sourcePath, targetPathOrDirection, position);
+  }
+
+  private moveNodeByDirection(path: string, direction: "up" | "down"): boolean {
+    const nodeId = resolveNodeId(this.uiSchema.root, path);
+    if (!nodeId || nodeId === this.uiSchema.root.id) return false;
     const parentInfo = findParentNode(this.uiSchema.root, nodeId);
     if (!parentInfo) return false;
     const siblings = parentInfo.parent.children ?? [];
     const targetIdx = direction === "up" ? parentInfo.index - 1 : parentInfo.index + 1;
     if (targetIdx < 0 || targetIdx >= siblings.length) return false;
 
-    this.pushHistory();
     const nextRoot = mapTree(this.uiSchema.root, (n) => {
       if (n.id !== parentInfo.parent.id) return n;
       const list = [...(n.children ?? [])];
@@ -795,15 +1009,44 @@ export class KidoEditorEngine {
       return { ...n, children: list };
     });
     this.uiSchema = { ...this.uiSchema, root: nextRoot };
+    this.commitHistory();
+    this.recompute();
+    return true;
+  }
+
+  private moveNodeToTarget(
+    sourcePath: string,
+    targetPath: string,
+    position: KidoDropPosition
+  ): boolean {
+    if (!canDropNode(this.uiSchema.root, sourcePath, targetPath, position, this.registry)) {
+      return false;
+    }
+    const sourceId = resolveNodeId(this.uiSchema.root, sourcePath)!;
+    const targetId = resolveNodeId(this.uiSchema.root, targetPath)!;
+
+    const beforeJson = JSON.stringify(this.uiSchema.root);
+    const { tree: withoutSource, removed } = removeNodeFromTree(this.uiSchema.root, sourceId);
+    if (!removed) return false;
+
+    const nextRoot = insertNodeRelativeToTarget(withoutSource, removed, targetId, position);
+    if (!nextRoot) return false;
+    if (JSON.stringify(nextRoot) === beforeJson) return false;
+
+    this.uiSchema = { ...this.uiSchema, root: nextRoot };
+    this.selectedNodeId = sourceId;
+    this.commitHistory();
     this.recompute();
     return true;
   }
 
   updateNodeField(nodeId: string, patch: KidoNodePatch): boolean {
-    const existing = findNodeById(this.uiSchema.root, nodeId);
+    const resolvedId = resolveNodeId(this.uiSchema.root, nodeId);
+    if (!resolvedId) return false;
+    const existing = findNodeById(this.uiSchema.root, resolvedId);
     if (!existing) return false;
 
-    if (patch.id !== undefined && patch.id !== nodeId) {
+    if (patch.id !== undefined && patch.id !== resolvedId) {
       const trimmed = patch.id.trim();
       if (!trimmed) return false;
       const used = collectNodeIds(this.uiSchema.root);
@@ -814,10 +1057,9 @@ export class KidoEditorEngine {
       return false;
     }
 
-    this.pushHistory();
-    const nextId = patch.id?.trim() || nodeId;
+    const nextId = patch.id?.trim() || resolvedId;
     const nextRoot = mapTree(this.uiSchema.root, (n) => {
-      if (n.id !== nodeId) return n;
+      if (n.id !== resolvedId) return n;
       const updated: KidoSchemaNode = { ...n, id: nextId };
       if (patch["ui:component"] !== undefined) {
         updated["ui:component"] = patch["ui:component"];
@@ -858,9 +1100,10 @@ export class KidoEditorEngine {
     });
 
     this.uiSchema = { ...this.uiSchema, root: nextRoot };
-    if (this.selectedNodeId === nodeId) {
+    if (this.selectedNodeId === resolvedId) {
       this.selectedNodeId = nextId;
     }
+    this.commitHistory();
     this.recompute();
     return true;
   }
@@ -896,11 +1139,11 @@ export class KidoEditorEngine {
     try {
       if (target === "uiSchema") {
         const validated = parseKidoSchema(parsed as KidoSchemaDocument, this.registry);
-        this.pushHistory();
         this.uiSchema = validated;
         if (!findNodeById(this.uiSchema.root, this.selectedNodeId)) {
           this.selectedNodeId = this.uiSchema.root.id;
         }
+        this.commitHistory();
         this.recompute();
         return { ok: true };
       }
@@ -908,15 +1151,15 @@ export class KidoEditorEngine {
         if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
           return { ok: false, error: "Data must be a mapping/object at the top level" };
         }
-        this.pushHistory();
         this.data = cloneState(parsed as Record<string, unknown>);
+        this.commitHistory();
         this.recompute();
         return { ok: true };
       }
       if (target === "dataSchema") {
         const validated = parseKidoDataSchema(parsed as KidoDataSchema);
-        this.pushHistory();
         this.dataSchema = validated;
+        this.commitHistory();
         this.recompute();
         return { ok: true };
       }
@@ -937,15 +1180,13 @@ export class KidoEditorEngine {
         : target === "data"
           ? this.data
           : (this.dataSchema ?? {});
-    return format === "json"
-      ? JSON.stringify(value, null, 2) + "\n"
-      : stringifyYaml(value, { indent: 2 });
+    return format === "json" ? JSON.stringify(value, null, 2) : stringifyYaml(value);
   }
 
   undo(): boolean {
-    const prev = this.undoStack.pop();
-    if (!prev) return false;
-    this.redoStack.push(this.captureHistory());
+    if (this._historyIndex <= 0) return false;
+    this._historyIndex -= 1;
+    const prev = cloneHistoryEntry(this.history[this._historyIndex]);
     this.uiSchema = prev.uiSchema;
     this.data = prev.data;
     this.dataSchema = prev.dataSchema;
@@ -955,9 +1196,9 @@ export class KidoEditorEngine {
   }
 
   redo(): boolean {
-    const next = this.redoStack.pop();
-    if (!next) return false;
-    this.undoStack.push(this.captureHistory());
+    if (this._historyIndex >= this.history.length - 1) return false;
+    this._historyIndex += 1;
+    const next = cloneHistoryEntry(this.history[this._historyIndex]);
     this.uiSchema = next.uiSchema;
     this.data = next.data;
     this.dataSchema = next.dataSchema;
@@ -970,17 +1211,20 @@ export class KidoEditorEngine {
     return {
       uiSchema: cloneDocument(this.uiSchema),
       data: cloneState(this.data),
-      dataSchema: this.dataSchema ? cloneState(this.dataSchema as Record<string, unknown>) as KidoDataSchema : undefined,
+      dataSchema: this.dataSchema
+        ? (cloneState(this.dataSchema as Record<string, unknown>) as KidoDataSchema)
+        : undefined,
       selectedNodeId: this.selectedNodeId,
     };
   }
 
-  private pushHistory(): void {
-    this.undoStack.push(this.captureHistory());
-    if (this.undoStack.length > 40) {
-      this.undoStack.shift();
+  private commitHistory(): void {
+    this.history = this.history.slice(0, this._historyIndex + 1);
+    this.history.push(this.captureHistory());
+    if (this.history.length > this.maxHistory) {
+      this.history.shift();
     }
-    this.redoStack = [];
+    this._historyIndex = this.history.length - 1;
   }
 
   private recompute(): void {
@@ -1002,15 +1246,20 @@ export class KidoEditorEngine {
       selectedNodeId: selectedNode.id,
       selectedNode,
       validationErrors,
-      canUndo: this.undoStack.length > 0,
-      canRedo: this.redoStack.length > 0,
+      canUndo: this._historyIndex > 0,
+      canRedo: this._historyIndex < this.history.length - 1,
+      historyIndex: this._historyIndex,
+      historyLength: this.history.length,
     };
   }
 }
 
 export function createKidoEditorEngine(
   document: KidoDocument,
-  registry?: KidoComponentRegistry
+  registry?: KidoComponentRegistry,
+  options?: KidoEditorEngineOptions
 ): KidoEditorEngine {
-  return new KidoEditorEngine(document, registry);
+  return new KidoEditorEngine(document, registry, options);
 }
+
+export * from "./bundle.js";
