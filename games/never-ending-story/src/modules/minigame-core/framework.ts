@@ -21,6 +21,7 @@ export {
   compatibilityIssues,
   isCompatible,
   issueAfterBypass,
+  orientationBypassActive,
   orientationAppliesTo,
   orientationOf,
   primaryIssue,

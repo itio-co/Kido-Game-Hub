@@ -79,6 +79,15 @@ export function issueAfterBypass(
   return issue;
 }
 
+/**
+ * A remembered "continue in this orientation" applies only on surfaces that allow it.
+ * Portrait-only screens (the streak sheet and the streak celebration) pass `allowContinue: false`,
+ * so a bypass chosen on the hub does not open those screens in landscape.
+ */
+export function orientationBypassActive(allowContinue: boolean, bypassed: boolean): boolean {
+  return allowContinue && bypassed;
+}
+
 export function resolveProfile(profile?: CompatibilityProfile | null): ResolvedProfile {
   const orientation = profile?.orientation ?? 'any';
   return {
