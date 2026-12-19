@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Module | `quiz-dash` |
-| Version | `0.1.0` |
+| Version | `0.1.1` |
 | Kind | `feature` (`tags.isLab: true`) |
 | Spec | GAME-0012 |
 
@@ -14,9 +14,10 @@ Timed fast-quiz minigame (2–4 choice and true/false questions) with color + sh
 - **Pass-and-Play:** Local multi-player turn-based play on a single device.
 - **Profiles:** 16 fields registered on `profile` 0.1.0 (`quiz-dash-solo`, `quiz-dash-live`, `quiz-dash-family`, `quiz-dash-kids`).
 - **Rules:** `quiz-dash:stars` (0–3 by accuracy) and `quiz-dash:tier` registered on `rules` 0.1.0.
-- **Deck Editor:** God admin page (`#/quiz-decks`) backed by D1 (`032_quiz_dash_decks.sql`) with JSON import/export, validation, audit log, and starter decks in code.
+- **Deck Editor:** on the Quiz Dash game admin page (`#/games/quiz-dash/decks`, `minigame:configure`). `#/quiz-decks` redirects there. Backed by D1 (`032_quiz_dash_decks.sql`) with JSON import/export, validation, audit log, and starter decks in code. The admin client reads the JSON body `god()` returns.
 
 ## Changelog
 | Version | App | Notes |
 |---|---|---|
+| 0.1.1 | 0.12.13 | Deck editor lives on the Quiz Dash admin page (`#/games/quiz-dash/decks`). The client accepts the God API body (`{ ok, decks, audit, deck }`) that `god()` returns, and a nested `data` wrapper. Narrow screens stack the Thai/English answer fields. |
 | 0.1.0 | 0.12.3 | Initial v1 implementation of GAME-0012: Solo, Async Share, Live Rooms, Pass-and-Play, 16-field Profiles, Rules, Starter Decks, and God Deck Editor. |

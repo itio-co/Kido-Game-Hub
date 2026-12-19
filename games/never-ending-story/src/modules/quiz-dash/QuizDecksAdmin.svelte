@@ -13,7 +13,9 @@
   } from './decks.ts';
   import type { QuizDeckAuditEntry } from './server.ts';
 
-  type GodRequest = (path: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; data: Record<string, unknown> }>;
+  /** `god()` returns the JSON body (`{ ok, decks, audit, deck }`) and throws on failure. A wrapper that nests `data` is accepted too. */
+  type GodBody = Record<string, unknown>;
+  type GodRequest = (path: string, init?: RequestInit) => Promise<GodBody>;
 
   let {
     request,
@@ -38,13 +40,34 @@
 
   const validationErrors = $derived(validateDeck(draft));
 
+  function unwrap(res: GodBody): GodBody {
+    const inner = res.data;
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) return inner as GodBody;
+    return res;
+  }
+  async function call(path: string, init?: RequestInit): Promise<GodBody | null> {
+    try {
+      const res = await request(path, init);
+      if (res.ok === false) {
+        const body = unwrap(res);
+        onFlash?.(String(body.error ?? 'error'), true);
+        return null;
+      }
+      return unwrap(res);
+    } catch (e) {
+      const code = e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : 'error';
+      onFlash?.(code, true);
+      return null;
+    }
+  }
+
   async function loadDecks() {
     loading = true;
     try {
-      const res = await request('/quiz-decks');
-      if (res.ok && Array.isArray(res.data.decks)) {
-        decks = res.data.decks as QuizDeck[];
-        audit = Array.isArray(res.data.audit) ? (res.data.audit as QuizDeckAuditEntry[]) : [];
+      const body = await call('/quiz-decks');
+      if (body && Array.isArray(body.decks)) {
+        decks = body.decks as QuizDeck[];
+        audit = Array.isArray(body.audit) ? (body.audit as QuizDeckAuditEntry[]) : [];
         const match = decks.find((d) => d.id === selectedId) ?? decks[0];
         if (match) selectDeck(match);
       }
@@ -143,15 +166,13 @@
     if (!canWrite || validationErrors.length > 0) return;
     saving = true;
     try {
-      const res = await request(`/quiz-decks/${encodeURIComponent(draft.id)}`, {
+      const body = await call(`/quiz-decks/${encodeURIComponent(draft.id)}`, {
         method: 'PUT',
         body: JSON.stringify({ deck: draft, hidden: draft.hidden === true }),
       });
-      if (res.ok) {
+      if (body) {
         onFlash?.(t('quizDash.admin.saved'));
         await loadDecks();
-      } else {
-        onFlash?.(String(res.data.error ?? 'save_failed'), true);
       }
     } finally {
       saving = false;
@@ -160,40 +181,34 @@
 
   async function duplicateDeck(deck: QuizDeck) {
     if (!canWrite) return;
-    const res = await request(`/quiz-decks/${encodeURIComponent(deck.id)}/duplicate`, { method: 'POST', body: '{}' });
-    if (res.ok) {
+    const body = await call(`/quiz-decks/${encodeURIComponent(deck.id)}/duplicate`, { method: 'POST', body: '{}' });
+    if (body) {
       onFlash?.(t('quizDash.admin.duplicated'));
-      const created = res.data.deck as QuizDeck | undefined;
+      const created = body.deck as QuizDeck | undefined;
       if (created?.id) selectedId = created.id;
       await loadDecks();
-    } else {
-      onFlash?.(String(res.data.error ?? 'duplicate_failed'), true);
     }
   }
 
   async function toggleHidden(deck: QuizDeck) {
     if (!canWrite) return;
     const nextHidden = !deck.hidden;
-    const res = await request(`/quiz-decks/${encodeURIComponent(deck.id)}/hidden`, {
+    const body = await call(`/quiz-decks/${encodeURIComponent(deck.id)}/hidden`, {
       method: 'PATCH',
       body: JSON.stringify({ hidden: nextHidden }),
     });
-    if (res.ok) {
+    if (body) {
       onFlash?.(nextHidden ? t('quizDash.admin.hiddenToast') : t('quizDash.admin.shownToast'));
       await loadDecks();
-    } else {
-      onFlash?.(String(res.data.error ?? 'toggle_failed'), true);
     }
   }
 
   async function deleteOrReset(deck: QuizDeck) {
     if (!canWrite) return;
-    const res = await request(`/quiz-decks/${encodeURIComponent(deck.id)}`, { method: 'DELETE' });
-    if (res.ok) {
+    const body = await call(`/quiz-decks/${encodeURIComponent(deck.id)}`, { method: 'DELETE' });
+    if (body) {
       onFlash?.(deck.isStarter ? t('quizDash.admin.resetToast') : t('quizDash.admin.deletedToast'));
       await loadDecks();
-    } else {
-      onFlash?.(String(res.data.error ?? 'delete_failed'), true);
     }
   }
 
@@ -440,7 +455,7 @@
 </div>
 
 <style>
-  .qd-admin { display: flex; flex-direction: column; gap: 1rem; color: var(--text); }
+  .qd-admin { display: flex; flex-direction: column; gap: 1rem; color: var(--text); min-width: 0; }
   .qd-admin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
   .qd-admin-head h2 { margin: 0; font-size: 1.25rem; }
   .qd-admin-intro { margin: 0.25rem 0 0; opacity: 0.8; font-size: 0.9rem; }
@@ -470,6 +485,10 @@
   .qd-q-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
   .qd-ans-list { display: flex; flex-direction: column; gap: 0.4rem; }
   .qd-ans-row { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0.45rem; align-items: center; }
+  @media (max-width: 520px) {
+    .qd-ans-row { grid-template-columns: auto minmax(0, 1fr); }
+    .qd-ans-row input:last-of-type { grid-column: 2; }
+  }
   .qd-footer-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
   .qd-btn {
     padding: 0.48rem 0.85rem; border-radius: 9px; border: 1px solid var(--line);

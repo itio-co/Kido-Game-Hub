@@ -14,10 +14,14 @@
 
   type Row = Record<string, any>;
   type Audit = { at: number; actor: string; key: string; action: 'set' | 'reset' };
-  let { owner, request, canWrite = false, onFlash, errorCode, onClose, embedded = false }: {
+  let { owner, request, canWrite = false, onFlash, errorCode, onClose, embedded = false, group = null, showClose = true }: {
     owner: string; request: SettingsRequest; canWrite?: boolean; onFlash: (msg: string) => void;
     errorCode: (e: unknown) => string | null; onClose: () => void; /** true: no scrim, used inside the God admin page. */
     embedded?: boolean;
+    /** When set, only schemas in this group are listed (a game admin tab for star rules passes `stars`). */
+    group?: string | null;
+    /** Hide close when this sheet is the whole tab rather than a layer over a directory. */
+    showClose?: boolean;
   } = $props();
 
   const locale = getLocale();
@@ -31,7 +35,7 @@
   let formErr = $state('');
   let busy = $state(false);
 
-  const defs = $derived(listSettingsFor(owner).sort((a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.id.localeCompare(b.id)));
+  const defs = $derived(listSettingsFor(owner).filter((d) => !group || (d.group || 'general') === group).sort((a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.id.localeCompare(b.id)));
   const defOf = (key: string) => listSettingsFor(owner).find((d) => defsKey(d.ns, d.id) === key)!;
   const name = (d: SettingsDef<any>) => textOf(d.label, locale, d.id, tr);
   const title = $derived(owner === SHARED_OWNER ? t('cfg.shared') : (defs[0] ? name(defs[0]) : owner));
@@ -103,10 +107,10 @@
   }
 </script>
 
-<section class="stg stg-owner" class:stg-embed={embedded} data-testid="god-game-settings" data-owner={owner}>
+<section class="stg stg-owner" class:stg-embed={embedded} data-testid="god-game-settings" data-owner={owner} data-group={group ?? ''}>
   <header class="stg-shead">
     <h2>{t('cfg.gameTitle', { name: title })}</h2>
-    <button type="button" class="stg-close" aria-label={t('cfg.close')} data-testid="stg-owner-close" onclick={() => { if (!busy) onClose(); }}>✕</button>
+    {#if showClose}<button type="button" class="stg-close" aria-label={t('cfg.close')} data-testid="stg-owner-close" onclick={() => { if (!busy) onClose(); }}>✕</button>{/if}
   </header>
   {#if loadErr}<p class="stg-err" role="alert">{loadErr}</p>{/if}
   {#if !loaded && !loadErr}<p class="stg-note">{t('cfg.loading')}</p>{/if}

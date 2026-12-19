@@ -17,11 +17,11 @@
   import { InviteAdmin } from '../invite';
   import { GdpPanel } from '../gdp';
   import { AchievementAdmin } from '../gamification';
-  import { StarRulesPanel } from '../star-rules';
+  import { StarRulesPanel, registeredStarGames } from '../star-rules';
   import { RulesAdmin } from '../rules';
-  import { SettingsAdmin } from '../settings';
+  import { GameSettingsSheet, SettingsAdmin } from '../settings';
   import { ProfileAdmin } from '../profile';
-  import { QuizDecksAdmin } from '../quiz-dash';
+  import { legacyAdminHash } from './legacyNav';
   import { WheelAdmin } from '../star-spin';
   import { CorporateAdmin } from '../corporate-connect';
   import { KIDO_UI_SCREENS_FLAG } from '../kido-ui-bridge';
@@ -56,8 +56,8 @@
 
 
   type Row = Record<string, any>;
-  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'stars' | 'rules' | 'settings' | 'profiles' | 'quiz-decks' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels' | 'tenants';
-  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'stars', 'rules', 'settings', 'profiles', 'quiz-decks', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels', 'tenants'];
+  type Section = 'dashboard' | 'players' | 'line' | 'games' | 'events' | 'modules' | 'snapshots' | 'shares' | 'invites' | 'wishes' | 'gdp' | 'achievements' | 'rules' | 'settings' | 'profiles' | 'accounts' | 'roles' | 'policies' | 'groups' | 'playgrounds' | 'wheels' | 'tenants';
+  const ALL_SECTIONS: Section[] = ['dashboard', 'players', 'line', 'games', 'events', 'modules', 'snapshots', 'shares', 'invites', 'wishes', 'gdp', 'achievements', 'rules', 'settings', 'profiles', 'accounts', 'roles', 'policies', 'groups', 'playgrounds', 'wheels', 'tenants'];
   const DIFFS = ['easy', 'medium', 'hard'];
 
   let authed = $state<boolean | null>(null);
@@ -85,6 +85,11 @@
   }
   const deep = /\/god\/(.+)$/.exec(location.pathname);
   if (deep && !snapshotId && !location.hash) history.replaceState(null, '', `${location.pathname.slice(0, location.pathname.indexOf('/god/'))}/god#/${deep[1]}`);
+  // Wish #24: #/stars and #/quiz-decks used to be top-level menus. Send those bookmarks to the game admin page.
+  {
+    const next = legacyAdminHash(location.hash);
+    if (next && next !== location.hash) history.replaceState(null, '', `${location.pathname}${location.search}${next}`);
+  }
   let route = $state(location.hash);
   let drawer = $state(false);
   /** Desktop layout (sidebar + tables) from 900px; below that the phone layout (bottom tabs + drawer + cards). */
@@ -99,7 +104,7 @@
     { id: 'overview', items: ['dashboard'] },
     { id: 'people', items: ['players', 'line', 'invites', 'groups'] },
     { id: 'wishes', items: ['wishes'] },
-    { id: 'content', items: ['games', 'events', 'modules', 'stars', 'quiz-decks'] },
+    { id: 'content', items: ['games', 'events', 'modules'] },
     { id: 'design', items: ['gdp'] },
     { id: 'playgrounds', items: ['playgrounds'] },
     { id: 'rewards', items: ['achievements', 'wheels'] },
@@ -108,7 +113,7 @@
   ];
   /** Phone bottom tabs; every other section (GDP too: a 5th tab would overflow 360px) is under "More" (the drawer). */
   const TABS: Section[] = ['dashboard', 'players', 'wishes', 'games'];
-  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', stars: '☆', rules: '⚙', settings: '⚒', profiles: '▤', 'quiz-decks': '❓', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡', tenants: '🏢' };
+  const NAV_ICON: Record<Section, string> = { dashboard: '◎', players: '☺', line: '⛓', wishes: '✦', gdp: '✎', achievements: '★', rules: '⚙', settings: '⚒', profiles: '▤', games: '▶', events: '⚑', modules: '▦', snapshots: '⎘', shares: '⤴', invites: '✉', accounts: '⚙', roles: '⚖', policies: '☑', groups: '⛭', playgrounds: '🧪', wheels: '🎡', tenants: '🏢' };
   let data = $state<Row | null>(null);
   let loadError = $state('');
   let boardGame = $state('cross');
@@ -144,11 +149,9 @@
     wishes: 'wishes:read',
     gdp: 'gdp:read',
     achievements: 'achievements:read',
-    stars: 'minigame:configure',
     rules: 'rules:configure',
     settings: 'settings:configure',
     profiles: 'profile:configure',
-    'quiz-decks': 'minigame:configure',
     accounts: 'accounts:manage',
     roles: 'audit:read',
     policies: 'rbac:manage',
@@ -161,10 +164,15 @@
   const canManageRoles = $derived(can('users:set_role'));
   const canMerge = $derived(can('users:merge'));
   /** Pages behind a feature flag need it as well as their action. */
-  const SECTION_FLAG: Partial<Record<Section, string>> = { stars: 'feature:rules-admin', rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin', tenants: 'feature:corporate-connect' };
+  const SECTION_FLAG: Partial<Record<Section, string>> = { rules: 'feature:rules-admin', settings: 'feature:settings-admin', profiles: 'feature:profile-admin', tenants: 'feature:corporate-connect' };
   const navSections = $derived<Section[]>(ALL_SECTIONS.filter((sec) => can(SECTION_ACTION[sec]) && (!SECTION_FLAG[sec] || can(SECTION_FLAG[sec]!))));
   /** settings 0.1.0: the generic form replaces the Star rules panel when the flag is on (the old panel stays as the fallback until the flag retires). */
   const genericSettings = $derived(can('feature:settings-admin') && can('settings:configure'));
+  /** Star rules on a game's admin page: same gate the old `#/stars` menu used. */
+  const canStars = $derived(can('minigame:configure') && can('feature:rules-admin'));
+  const canWriteStars = $derived(can('minigame:configure') && (!genericSettings || can('rules:configure')));
+  /** Quiz Dash decks on that game's admin page: same gate the old `#/quiz-decks` menu used. */
+  const canDecks = $derived(can('minigame:configure'));
   const section = $derived<Section>(navSections.includes(parts[0] as Section) ? (parts[0] as Section) : (navSections[0] ?? 'dashboard'));
   const playerId = $derived(section === 'players' && parts[1] ? decodeURIComponent(parts[1]) : null);
   const gdpId = $derived(section === 'gdp' && parts[1] ? decodeURIComponent(parts[1]) : null);
@@ -205,6 +213,23 @@
     if (name !== k) return name;
     const title = t(`${g}.title`);
     return title !== `${g}.title` ? title : g;
+  };
+  const gamePane = $derived((section === 'games' || section === 'modules') && parts[2] ? decodeURIComponent(parts[2]) : null);
+  const adminGameName = (id: string) => {
+    const k = `god.lab.game.${id}`;
+    const name = t(k);
+    return name !== k ? name : gameName(id);
+  };
+  /** Games whose admin page holds star rules or the Quiz Dash deck editor. `hints` is the shared rule, not a module. */
+  const adminGameIds = $derived.by(() => {
+    const ids = new Set<string>(['quiz-dash']);
+    for (const g of registeredStarGames()) if (g.gameId !== 'hints') ids.add(g.gameId);
+    return [...ids].sort((a, b) => adminGameName(a).localeCompare(adminGameName(b), getLocale()));
+  });
+  const adminHref = (id: string) => {
+    if (id === 'quiz-dash' && canDecks) return '#/games/quiz-dash/decks';
+    if (canStars && registeredStarGames().some((g) => g.gameId === id)) return `#/games/${encodeURIComponent(id)}/stars`;
+    return `#/games/${encodeURIComponent(id)}`;
   };
   const diffName = (d: string) => (d === 'normal' ? t('god.games.normal') : t(`challenge.diff.${d}`));
   function flash(msg: string) { toast = msg; setTimeout(() => (toast = ''), 2500); }
@@ -329,7 +354,7 @@
       else if (section === 'shares' || section === 'invites') data = { ok: true };
       else if (section === 'gdp') { /* GdpPanel loads its own data */ }
       else if (section === 'achievements') { /* AchievementAdmin loads its own data */ }
-      else if (section === 'stars' || section === 'rules' || section === 'settings' || section === 'profiles' || section === 'quiz-decks' || section === 'wheels' || section === 'tenants') { /* the panels load their own data */ }
+      else if (section === 'rules' || section === 'settings' || section === 'profiles' || section === 'wheels' || section === 'tenants') { /* the panels load their own data */ }
       else if (section === 'wishes' && wishDetailRef) {
         data = { ok: true };
         wishDetail = ((await god<Row>(`wishes/${encodeURIComponent(wishDetailRef)}`)) as Row).wish ?? null;
@@ -434,7 +459,12 @@
   });
 
   onMount(() => {
-    const onHash = () => { route = location.hash; drawer = false; };
+    const onHash = () => {
+      const next = legacyAdminHash(location.hash);
+      if (next && next !== location.hash) history.replaceState(null, '', `${location.pathname}${location.search}${next}`);
+      route = location.hash;
+      drawer = false;
+    };
     addEventListener('hashchange', onHash);
     const mq = matchMedia(WIDE_QUERY);
     const onMq = () => { wide = mq.matches; if (wide) drawer = false; };
@@ -579,11 +609,42 @@
         <p class="note">{t('god.dash.note', { at: fmtDate(data.now) })}</p>
       {:else if section === 'players' || section === 'line' || section === 'accounts' || section === 'roles' || section === 'policies' || section === 'groups'}
         <UserAdminPanel {section} {playerId} {wide} {canManageRoles} canToggleBeta={true} {canMerge} canLink={can('feature:github-link')} isSuper={session?.role === 'super_god' || session?.role === 'a_god' || session?.via === 'password'} {githubCallback} onCallbackDone={() => (githubCallback = null)} onFlash={flash} onAuthError={() => { authed = false; session = null; }} />
+      {:else if section === 'games' && subId === 'hints'}
+        <a href="#/games" class="gback" data-testid="mod-back">‹ {t('god.nav.games')}</a>
+        <h2>{t('god.games.sharedStars')}</h2>
+        <p class="note">{t('god.games.sharedStarsNote')}</p>
+        {#if canStars}
+          {#if genericSettings}
+            <GameSettingsSheet owner="shared" group="stars" embedded showClose={false} request={god} canWrite={canWriteStars} onFlash={flash} errorCode={gdpErrorCode} onClose={() => {}} />
+          {:else}
+            <StarRulesPanel request={god} gameId="hints" embedded canWrite={canWriteStars} onFlash={flash} errorCode={gdpErrorCode} />
+          {/if}
+        {:else}
+          <p data-testid="god-stars-denied">{t('god.games.noAccess')}</p>
+        {/if}
       {:else if subId && section !== 'modules'}
-        {#key subId}<GodModule id={subId} onError={(e) => (loadError = errText(e))} />{/key}
+        {#key subId}<GodModule id={subId} pane={gamePane} {canStars} {canWriteStars} genericStars={genericSettings} {canDecks} onFlash={flash} errorCode={gdpErrorCode} onError={(e) => (loadError = errText(e))} />{/key}
       {:else if section === 'games' && data}
+        <h2>{t('god.games.adminTitle')}</h2>
+        <p class="note" data-testid="god-game-admin-intro">{t('god.games.adminIntro')}</p>
+        <ul class="pg-list" data-testid="god-game-admin">
+          {#if canStars}
+            <li class="pg-card" data-testid="god-game-admin-hints">
+              <div class="pg-head"><b>{t('god.games.sharedStars')}</b></div>
+              <p class="note">{t('god.games.sharedStarsNote')}</p>
+              <a class="evbtn" href="#/games/hints" data-testid="god-game-admin-open-hints">{t('god.games.openAdmin')}</a>
+            </li>
+          {/if}
+          {#each adminGameIds as id (id)}
+            <li class="pg-card" data-testid="god-game-admin-{id}">
+              <div class="pg-head"><b>{adminGameName(id)}</b><code>{id}</code></div>
+              <p class="note">{id === 'quiz-dash' ? (canDecks ? t('god.page.decks') : t('god.page.overview')) : canStars ? t('god.page.stars') : t('god.page.overview')}</p>
+              <a class="evbtn" href={adminHref(id)} data-testid="god-game-admin-open-{id}">{t('god.games.openAdmin')}</a>
+            </li>
+          {/each}
+        </ul>
         <table class="wide"><thead><tr><th>{t('god.col.game')}</th>{#each DIFFS as d (d)}<th>{diffName(d)}<br /><small>{t('god.games.cell')}</small></th>{/each}</tr></thead>
-          <tbody>{#each data.games as g (g)}<tr><td><a href="#/games/{GAME_MODULE[g] ?? g}">{gameName(g)}</a></td>
+          <tbody>{#each data.games ?? [] as g (g)}<tr><td><a href="#/games/{GAME_MODULE[g] ?? g}">{gameName(g)}</a></td>
             {#if g === 'stirfry'}{#each ['easy', 'normal', 'hard'] as d (d)}{@const s = statFor(g, d)}<td>{#if s}{d === 'normal' ? `${t('god.games.normal')}: ` : ''}{s.runs} · {s.players} · <b>{s.best}</b> · {fmtTime(s.fastest)}{:else}–{/if}</td>{/each}
             {:else}{#each DIFFS as d (d)}{@const s = statFor(g, d)}<td>{#if s}{s.runs} · {s.players} · <b>{s.best}</b> · {fmtTime(s.fastest)}{:else}–{/if}</td>{/each}{/if}
           </tr>{/each}</tbody></table>
@@ -692,7 +753,7 @@
             {#if !shown.length}<p class="note">{t('god.mod.none')}</p>{/if}
             <p class="note">{t('god.mod.rollbackNote')}</p>
           </div>
-          {#if subId}<div class="mdetail">{#key subId}<GodModule id={subId} back="modules" onError={(e) => (loadError = errText(e))} />{/key}</div>{/if}
+          {#if subId}<div class="mdetail">{#key subId}<GodModule id={subId} back="modules" pane={gamePane} {canStars} {canWriteStars} genericStars={genericSettings} {canDecks} onFlash={flash} errorCode={gdpErrorCode} onError={(e) => (loadError = errText(e))} />{/key}</div>{/if}
         </div>
       {:else if section === 'snapshots' && data}
         <h2>{t('god.snap.list')}</h2>
@@ -749,12 +810,6 @@
         <GdpPanel request={god} {gdpId} canComment={can('gdp:comment')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'achievements'}
         <AchievementAdmin request={god} canWrite={can('achievements:write')} onFlash={flash} errorCode={gdpErrorCode} />
-      {:else if section === 'stars'}
-        {#if genericSettings}
-          <SettingsAdmin request={god} group="stars" title={t('stars.title')} intro={t('stars.intro')} canWrite={can('minigame:configure') && can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
-        {:else}
-          <StarRulesPanel request={god} canWrite={can('minigame:configure')} onFlash={flash} errorCode={gdpErrorCode} />
-        {/if}
       {:else if section === 'rules'}
         <RulesAdmin request={god} canWrite={can('rules:configure')} onFlash={flash} errorCode={gdpErrorCode} />
       {:else if section === 'settings'}
@@ -791,8 +846,6 @@
         {/if}
       {:else if section === 'profiles'}
         <ProfileAdmin request={god} canWrite={can('profile:configure')} onFlash={flash} errorCode={gdpErrorCode} initialOwner={profilesOwner} />
-      {:else if section === 'quiz-decks'}
-        <QuizDecksAdmin request={god} canWrite={can('minigame:configure')} onFlash={flash} />
       {:else if section === 'wheels'}
         <WheelAdmin request={god} />
       {:else if section === 'tenants'}
