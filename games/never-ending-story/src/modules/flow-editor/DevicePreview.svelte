@@ -19,10 +19,10 @@
   type Trio = { ui: string; data?: string; schema?: string };
   type Scenario = Trio & { id: string; label: string; category: string };
 
-  // Bundled Kido UI scenarios (packages/kido-ui/demo/schemas/<id>.{ui,data,schema}.yaml), loaded lazily per chunk.
-  const uiFiles = import.meta.glob('../../../../../packages/kido-ui/demo/schemas/*.ui.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
-  const dataFiles = import.meta.glob('../../../../../packages/kido-ui/demo/schemas/*.data.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
-  const schemaFiles = import.meta.glob('../../../../../packages/kido-ui/demo/schemas/*.schema.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+  // Bundled Kido UI scenarios (playgrounds/kido-ui/schemas/<id>.{ui,data,schema}.yaml), loaded lazily per chunk.
+  const uiFiles = import.meta.glob('../../../playgrounds/kido-ui/schemas/*.ui.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+  const dataFiles = import.meta.glob('../../../playgrounds/kido-ui/schemas/*.data.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+  const schemaFiles = import.meta.glob('../../../playgrounds/kido-ui/schemas/*.schema.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 
   const CATEGORY_ORDER = ['NES Game', 'NES Admin', 'Kido UI / Enterprise'];
   function categoryOf(id: string): string {

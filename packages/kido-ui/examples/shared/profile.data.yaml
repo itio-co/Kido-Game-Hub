@@ -1,8 +1,0 @@
-profile:
-  name: Sanguansak P.
-  email: sanguansak@example.com
-  role: admin
-  adminScope: Full Organization Access
-  notifications: true
-  locked: false
-statusMessage: Ready — edit the form, then press Save Profile.

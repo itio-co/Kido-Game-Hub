@@ -1,15 +1,14 @@
-// Playgrounds (nes-admin-playgrounds-menu): build the standalone packages/kido-ui demo (base './') and copy it into
-// dist/playgrounds/kido-ui/, so NES serves it at <app base>/playgrounds/kido-ui/. kido-ui itself stays decoupled:
-// it knows nothing about NES; this plugin only runs its existing build:demo script and copies dist-demo/.
-import { execFileSync } from 'node:child_process';
+// Playgrounds (nes-admin-playgrounds-menu): build the standalone Kido UI Playground in playgrounds/kido-ui/ (base './',
+// importing @itio/kido-ui from npm since nes-use-kido-ui-npm) into dist/playgrounds/kido-ui/, so NES serves it at
+// <app base>/playgrounds/kido-ui/.
+import { build } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const gameDir = path.resolve(import.meta.dirname, '..');
-const repoRoot = path.resolve(gameDir, '../..');
 
-/** Playground id -> package whose dist-demo/ is copied to dist/playgrounds/<id>/. Add future demos here. */
-export const PLAYGROUND_BUILDS = [{ id: 'kido-ui', pkg: 'packages/kido-ui', workspace: '@itio/kido-ui' }];
+/** Playground id -> folder (relative to the game dir) holding its vite.config.ts. Add future playgrounds here. */
+export const PLAYGROUND_BUILDS = [{ id: 'kido-ui', dir: 'playgrounds/kido-ui' }];
 
 export function playgroundsPlugin() {
   let outDir = '';
@@ -20,17 +19,14 @@ export function playgroundsPlugin() {
       outDir = path.resolve(config.root, config.build.outDir);
       isBuild = config.command === 'build';
     },
-    closeBundle() {
+    async closeBundle() {
       if (!isBuild) return;
       for (const pg of PLAYGROUND_BUILDS) {
-        const pkgDir = path.join(repoRoot, pg.pkg);
-        if (!fs.existsSync(path.join(pkgDir, 'package.json'))) continue; // package not in this checkout
-        execFileSync('npm', ['run', 'build:demo', '-w', pg.workspace], { cwd: repoRoot, stdio: 'inherit' });
-        const from = path.join(pkgDir, 'dist-demo');
-        if (!fs.existsSync(path.join(from, 'index.html'))) this.error('playground ' + pg.id + ': missing ' + from + '/index.html');
+        const pgDir = path.join(gameDir, pg.dir);
+        if (!fs.existsSync(path.join(pgDir, 'index.html'))) this.error('playground ' + pg.id + ': missing ' + pg.dir + '/index.html');
         const to = path.join(outDir, 'playgrounds', pg.id);
-        fs.rmSync(to, { recursive: true, force: true });
-        fs.cpSync(from, to, { recursive: true });
+        await build({ configFile: path.join(pgDir, 'vite.config.ts'), root: pgDir, logLevel: 'warn', build: { outDir: to, emptyOutDir: true } });
+        if (!fs.existsSync(path.join(to, 'index.html'))) this.error('playground ' + pg.id + ': missing ' + to + '/index.html');
       }
     },
     // Dev / preview servers run at the site root: map /playgrounds/<id>[/] to its index.html like the Worker does.
