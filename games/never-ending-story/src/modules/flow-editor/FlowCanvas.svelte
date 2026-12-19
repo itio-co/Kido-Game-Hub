@@ -1,14 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { FRAME_W, FRAME_H, type EditorModel, type FlowEdge, type Frame } from './model.ts';
-  import { assetSrc } from './assets.ts';
+  import { assetSrc, assetUrl } from './assets.ts';
 
   let { model, selected, focus = 0, onselect, initialZoom = 'fit' }: { model: EditorModel; selected: string | null; focus?: number; onselect: (key: string) => void; initialZoom?: string } = $props();
 
   let host: HTMLDivElement | undefined = $state();
   let z = $state(1), tx = $state(0), ty = $state(0);
   let vw = $state(1000), vh = $state(700);
-  const COLORS: Record<string, string> = { next: 'var(--fe-ink-2)', page: 'var(--fe-muted)', win: 'var(--fe-green)', fail: 'var(--fe-red)', cond: 'var(--fe-blue)', loop: 'var(--fe-red)', door: 'var(--fe-brown)', walk: 'var(--fe-violet)' };
+  const COLORS: Record<string, string> = { next: 'var(--fe-ink-2)', page: 'var(--fe-muted)', win: 'var(--fe-green)', fail: 'var(--fe-red)', cond: 'var(--fe-blue)', loop: 'var(--fe-red)', door: 'var(--fe-brown)', walk: 'var(--fe-violet)', event: 'var(--fe-blue)', time: 'var(--fe-violet)' };
 
   function fit() {
     if (!host) return;
@@ -34,7 +34,13 @@
   }
   $effect(() => {
     if (!host) return;
-    const ro = new ResizeObserver(() => { vw = host!.clientWidth; vh = host!.clientHeight; });
+    // nes-flow-editor-mobile: on phones the canvas pane can start hidden (0x0); fit again when it first gets a size
+    const ro = new ResizeObserver(() => {
+      const w = host!.clientWidth, h = host!.clientHeight;
+      const wasEmpty = vw === 0 || vh === 0;
+      vw = w; vh = h;
+      if (wasEmpty && w > 0 && h > 0) { const r = rectOf(selected); if (r && selected) centreOn(r); else fit(); }
+    });
     ro.observe(host);
     untrack(() => {
       vw = host!.clientWidth; vh = host!.clientHeight;
@@ -95,7 +101,7 @@
   }
   const paths = $derived(model.edges.map((e) => ({ e, p: route(e) })));
   const selFrame = $derived(frameOf(selected));
-  const KIND_TH: Record<string, string> = { comic: 'การ์ตูน', dialogue: 'บทสนทนา', inspect: 'ดูของ', minigame: 'มินิเกม', input: 'ใส่รหัส', card: 'การ์ด', end: 'จบ', choice: 'เลือก', walk: 'เดิน', explore: 'สำรวจห้อง' };
+  const KIND_TH: Record<string, string> = { comic: 'การ์ตูน', dialogue: 'บทสนทนา', inspect: 'ดูของ', minigame: 'มินิเกม', input: 'ใส่รหัส', card: 'การ์ด', end: 'จบ', choice: 'เลือก', walk: 'เดิน', explore: 'สำรวจห้อง', 'event-link': 'ลิงก์ไปอีเวนต์' };
   const showObjects = (f: Frame) => z >= 0.9 || selFrame?.id === f.id;
 
   // minimap
@@ -128,6 +134,7 @@
         <button class="fe-ft" data-sel onclick={() => onselect('f:' + f.id)}><b>{f.id}</b> · {f.title} <span class="fe-kind">{KIND_TH[f.kind] ?? f.kind}</span></button>
         <button class="fe-body" data-sel onclick={() => onselect('f:' + f.id)} aria-label={f.id}>
           {#if f.file}<img use:assetSrc={f.file} alt="" loading="lazy" draggable="false" />
+          {:else if f.kind === 'event-link'}<span class="fe-mini fe-eventlink"><span class="fe-mg">🔗</span><b>{f.title}</b><a href={assetUrl('editor') + '?event=' + encodeURIComponent(f.eventLink ?? '')} data-testid="fe-event-link">เปิด Flow Editor ของ {f.eventLink}</a></span>
           {:else if f.kind === 'minigame'}<span class="fe-mini"><span class="fe-mg">🎮</span><b>{f.title}</b><small>{model.doc.steps.find((s) => s.id === f.stepId)?.minigame}</small><small>เล่นในโมดูลมินิเกม ไม่มีภาพฉาก</small></span>
           {:else}<span class="fe-mini fe-noimg"><b>{f.imageName ?? 'ไม่มีภาพ'}</b><small>ภาพเปลี่ยนตามรอบ</small></span>{/if}
         </button>
@@ -211,4 +218,11 @@
   .fe-mms { background: var(--fe-line); border-radius: 1px; }
   .fe-mmf { background: var(--fe-muted); } .fe-mmf.fe-regen { background: var(--fe-red); } .fe-mmf.fe-legacy { background: var(--fe-purple); }
   .fe-mmv { border: 1.5px solid var(--fe-blue); background: var(--fe-blue-a2); }
+  /* nes-flow-editor-mobile: on a phone the zoom bar and the minimap overlap; stack them and drop the mouse hint */
+  @media (max-width: 999px) {
+    .fe-hint { display: none; }
+    .fe-tools { left: 8px; bottom: 8px; transform: none; }
+    .fe-tools button { min-height: 32px; min-width: 32px; }
+    .fe-minimap { right: 8px; bottom: 56px; max-width: calc(100% - 16px); }
+  }
 </style>

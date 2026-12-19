@@ -1,0 +1,24 @@
+filters:
+  region: apac
+  liveStream: true
+services:
+  - service: nes-game-prod
+    region: BKK
+    p95: 16ms
+    uptime: "99.99%"
+    status: Healthy
+  - service: kido-auth-edge
+    region: SIN
+    p95: 19ms
+    uptime: "99.98%"
+    status: Healthy
+  - service: ppms-api-worker
+    region: BKK
+    p95: 22ms
+    uptime: "99.95%"
+    status: Healthy
+  - service: media-r2-proxy
+    region: NRT
+    p95: 28ms
+    uptime: "100.0%"
+    status: Healthy

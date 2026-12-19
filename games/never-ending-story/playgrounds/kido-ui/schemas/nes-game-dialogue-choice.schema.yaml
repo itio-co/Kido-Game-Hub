@@ -1,0 +1,18 @@
+schema: kido-data/0.1
+$id: nes-game-dialogue-choice
+title: NES Story Dialogue Data Schema
+type: object
+required: [dialogue, player]
+properties:
+  dialogue:
+    type: object
+    required: [speaker, line]
+    properties:
+      speaker: { type: string }
+      line: { type: string }
+  player:
+    type: object
+    required: [hasSilverLocket]
+    properties:
+      hasSilverLocket: { type: boolean }
+      trustLevel: { type: number, minimum: 0 }

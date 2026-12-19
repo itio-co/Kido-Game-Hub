@@ -8,6 +8,7 @@
   import type { LineStatus } from '../lib/lineAuth';
   import LogoutControl from './LogoutControl.svelte';
   import { InviteCard } from '../modules/invite';
+  import { CorporateConnectPanel } from '../modules/corporate-connect';
   import ReleaseNotesPanel from './ReleaseNotesPanel.svelte';
   import { readHideName, syncHideName } from '../modules/share';
   import type { TextSize } from '../lib/types';
@@ -40,6 +41,7 @@
     metronome = null,
     detail = null,
     menu = false,
+    showCorporate = false,
   }: {
     textSize: TextSize;
     soundEnabled: boolean;
@@ -64,6 +66,8 @@
     detail?: string | null;
     /** feature:settings-menu: categories (list, then a detail page) instead of one long sheet. */
     menu?: boolean;
+    /** feature:corporate-connect: show Corporate Connect panel inside Account. */
+    showCorporate?: boolean;
   } = $props();
 
   const sizes = $derived<{ id: TextSize; label: string }[]>([
@@ -222,6 +226,10 @@
   <LogoutControl />
 
   <InviteCard />
+
+  {#if showCorporate}
+    <CorporateConnectPanel />
+  {/if}
 {/snippet}
 
 {#snippet shareBlock()}

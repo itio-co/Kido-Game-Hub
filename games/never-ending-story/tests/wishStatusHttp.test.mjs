@@ -98,9 +98,11 @@ const tok = sa.newServiceToken(new Uint8Array(32));
 assert.ok(tok.startsWith('nessa_'));
 assert.equal(await sa.tokenHash(tok), sha(tok), 'stored hash is SHA-256 hex');
 
-// ---- seed: three wishes (admin session)
+// ---- seed: three wishes from a player who may create wishes. A God submitter would already be accepted.
+const grant = await call('/api/god/policies', { method: 'POST', body: { name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] } });
+assert.equal(grant.status, 201, await grant.clone().text());
 const ids = [];
-for (const text of ['one', 'two', 'three']) ids.push((await ok(await call('/api/wishes', { method: 'POST', body: { text } }))).wish.id);
+for (const text of ['one', 'two', 'three']) ids.push((await ok(await call('/api/wishes', { method: 'POST', headers: bearer('player'), body: { text } }))).wish.id);
 let listed = await ok(await call('/api/god/wishes'));
 assert.ok(listed.wishes.every((w) => w.status === 'new'), 'existing/new rows are new');
 
@@ -109,10 +111,8 @@ assert.equal((await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST', h
 let w = (await ok(await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST', headers: bearer('god') }))).wish;
 assert.equal(w.status, 'accepted');
 assert.match(w.decidedBy, /^god:/);
-w = (await ok(await call(`/api/god/wishes/${ids[0]}/reject`, { method: 'POST' }))).wish;
-assert.equal(w.status, 'rejected');
-assert.equal(w.decidedBy, 'password');
-await ok(await call(`/api/god/wishes/${ids[0]}/accept`, { method: 'POST' }));
+// nes-wish-accepted-actions: with the flag (on for God by default) an accepted wish can no longer be rejected.
+assert.equal((await call(`/api/god/wishes/${ids[0]}/reject`, { method: 'POST' })).status, 409, 'accepted wish cannot be rejected');
 await ok(await call(`/api/god/wishes/${ids[1]}/reject`, { method: 'POST' }));
 assert.equal((await call(`/api/god/wishes/${ids[2]}/progress`, { method: 'POST', headers: bearer('god'), body: { storyId: 'x-story' } })).status, 403, 'a god cannot set progress');
 
@@ -162,7 +162,7 @@ w = (await ok(await call(`/api/god/wishes/${ids[0]}/released`, { method: 'POST',
 assert.equal(w.status, 'released');
 assert.equal(w.releasedVersion, '0.8.1');
 const audit = sqlite.prepare('SELECT action, actor FROM god_wish_events WHERE wish_id=? ORDER BY id').all(ids[0]).map((r) => `${r.action}:${r.actor.split(':')[0]}`);
-assert.deepEqual(audit, ['accept:god', 'reject:password', 'accept:password', 'progress:service', 'released:service']);
+assert.deepEqual(audit, ['accept:god', 'progress:service', 'released:service']);
 assert.ok(sqlite.prepare('SELECT last_used_at FROM service_accounts WHERE id=?').get(made.account.id).last_used_at > 0);
 
 // scope enforcement: read-only account

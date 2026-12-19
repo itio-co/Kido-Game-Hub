@@ -1,0 +1,12 @@
+activeTab: audio
+audio:
+  musicEnabled: true
+  sfxEnabled: true
+  mixPreset: headphones
+display:
+  quality: balanced
+  reduceMotion: false
+accessibility:
+  subtitles: true
+  highContrast: false
+  textSize: lg

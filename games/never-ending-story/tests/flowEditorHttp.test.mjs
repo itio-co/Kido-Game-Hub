@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { rolldown } from 'rolldown';
-import { isFresh, buildEditorData } from '../scripts/flowEditorData.mjs';
+import { isFresh, buildEditorData, buildEditorEvents } from '../scripts/flowEditorData.mjs';
 import { editorDataNeedles, findEditorDataLeaks } from '../scripts/checkEditorBundle.mjs';
 
 const bundle = await rolldown({ input: 'worker/index.ts' });
@@ -75,11 +75,13 @@ for (const who of ['god', 'super_god', 'cookie']) {
   const r = await get(who);
   assert.equal(r.status, 200, who + ' with the flag gets 200');
   assert.equal(r.body.ok, true);
-  assert.ok(r.body.data && r.body.data.caseDoc && Array.isArray(r.body.data.worldFiles), who + ': data shape { caseDoc, worldFiles[] }');
+  assert.ok(r.body.data && r.body.data.defaultEvent === 'case-02' && r.body.data.events && r.body.data.events['case-02'], who + ': data shape { defaultEvent, events: { [eventId]: { caseDoc, worldFiles[] } } }');
+  r.body.data = r.body.data.events['case-02'];
   assert.equal(r.body.data.caseDoc.case.id, 'case-02');
   assert.ok(r.body.data.caseDoc.chapters.length === 6, 'case chapters included');
   assert.ok(r.body.data.worldFiles.length > 5 && r.body.data.worldFiles.every((f) => typeof f.path === 'string' && f.doc), 'world files included');
   assert.deepEqual(r.body.data, JSON.parse(JSON.stringify(buildEditorData())), who + ': the data is the compiled YAML');
+  assert.deepEqual((await get(who)).body.data, JSON.parse(JSON.stringify(buildEditorEvents())), who + ': full keyed payload is the compiled events');
   assert.equal(r.headers.get('cache-control'), 'no-store');
   assert.match(r.headers.get('content-type') ?? '', /application\/json/);
   assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow');
@@ -109,7 +111,7 @@ try {
 assert.equal((await get('cookie', '/editor-data', 'POST')).status, 405, 'POST is 405');
 
 // 6. generated Worker data is up to date with the YAML
-assert.ok(isFresh(), 'worker/editor-data.generated.js matches case02.yaml + world (run node scripts/flowEditorData.mjs)');
+assert.ok(isFresh(), 'worker/editor-data.generated.ts matches case02.yaml + world (run node scripts/flowEditorData.mjs)');
 
 // 7. built client has no editor data (the vite build runs the same check)
 {

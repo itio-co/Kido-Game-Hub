@@ -1,5 +1,5 @@
 import { hasFile, hasId, kindOf, viewFile, type WorldIndex } from '../world/index.ts';
-import { CASE_SCHEMA, HOTSPOT_KINDS, LONG_LINE_CHARS, SCENE_KINDS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
+import { CASE_SCHEMAS, ACTION_TYPES, TIME_SLOTS, HOTSPOT_KINDS, LONG_LINE_CHARS, SCENE_KINDS, STEP_KINDS, type CaseDoc, type Issue, type Line, type Page } from './schema.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -32,7 +32,8 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
 
   if (!isObj(doc)) { err('', 'document must be a mapping'); return out; }
   checkContext(doc, err);
-  if (doc.schema !== CASE_SCHEMA) err('schema', `expected "${CASE_SCHEMA}"`);
+  if (!(CASE_SCHEMAS as readonly unknown[]).includes(doc.schema)) err('schema', 'expected one of ' + CASE_SCHEMAS.join(', '));
+  const v2 = doc.schema === 'nes-case/0.2';
   if (!isObj(doc.case) || !isStr(doc.case.id)) err('case.id', 'missing case id');
   else checkText(doc.case.title, 'case.title');
 
@@ -80,6 +81,20 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
   const chapters = list('chapters');
   const sceneIds = ids(scenes, 'scenes');
   // hotspots belong to the frame that shows them (a scene, a step or a page), never to a room
+  // 0.2 sections, filled in below; declared here so hotspot actions can refer to dialogues and minigames
+  const dialogues = list('dialogues');
+  const dialogueIds = ids(dialogues, 'dialogues');
+  const sceneIdsEarly = new Set(list('scenes').map((x) => String(x.id)));
+  const checkAction = (a: unknown, at: string): void => {
+    if (a == null || !v2) return;
+    if (!isObj(a)) { err(at, 'action must be a mapping'); return; }
+    if (!(ACTION_TYPES as readonly unknown[]).includes(a.type)) { err(at + '.type', 'action type must be one of ' + ACTION_TYPES.join(', ')); return; }
+    if (a.type === 'go' && a.scene !== undefined && (!isStr(a.scene) || !sceneIdsEarly.has(a.scene))) err(at + '.scene', 'go leads to unknown scene "' + String(a.scene) + '"');
+    if (a.type === 'dialogue' && (!isStr(a.dialogue) || !dialogueIds.has(a.dialogue))) err(at + '.dialogue', 'unknown dialogue "' + String(a.dialogue) + '"');
+    if (a.type === 'minigame' && (!isStr(a.minigame) || !mgIds.has(a.minigame))) err(at + '.minigame', 'unknown minigame "' + String(a.minigame) + '"');
+    if (a.type === 'evidence' && (!isStr(a.evidence) || !clueIds.has(a.evidence))) err(at + '.evidence', 'unknown clue "' + String(a.evidence) + '"');
+    if (a.type === 'open-event' && !isStr(a.event)) err(at + '.event', 'open-event needs an event id');
+  };
   const checkHotspots = (v: unknown, at: string): void => {
     if (v == null) return;
     if (!Array.isArray(v)) { err(at + '.hotspots', 'must be a list'); return; }
@@ -96,6 +111,12 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
         if (typeof n !== 'number' || n < 0 || n > 100) err(hp + '.' + ax, 'must be a percent between 0 and 100');
       }
       if (h.kind === 'door' && (!isStr(h.to) || !roomIds.has(h.to))) err(hp + '.to', 'door leads to unknown room "' + String(h.to) + '"');
+      if (v2) {
+        if (h.when !== undefined && h.when !== 'always' && !(TIME_SLOTS as readonly unknown[]).includes(h.when)) err(hp + '.when', 'when must be always, ' + TIME_SLOTS.join(', '));
+        if (h.doneEvidence != null && (!isStr(h.doneEvidence) || !clueIds.has(h.doneEvidence))) err(hp + '.doneEvidence', 'unknown clue "' + String(h.doneEvidence) + '"');
+        if (h.toEvent !== undefined && !isStr(h.toEvent)) err(hp + '.toEvent', 'toEvent must be an event id');
+        checkAction(h.action, hp + '.action');
+      }
     });
   };
 
@@ -110,19 +131,32 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
     if (r.view !== undefined) err(rp + '.view', 'a room has no picture; the picture of its free-roam screen is scenes[].view');
   });
   // scenes: free-roam screens, one picture each
+  // 0.1: one scene per room. 0.2: a room may have several frames, one per (screen, time slot, floor).
   const roomOfScene = new Map<string, string>();
+  const roomsWithScene = new Set<string>();
   scenes.forEach((sc) => {
     const at = 'scenes.' + String(sc.id);
     if (!(SCENE_KINDS as readonly unknown[]).includes(sc.kind)) err(at + '.kind', 'kind must be one of ' + SCENE_KINDS.join(', '));
     if (!isStr(sc.room) || !roomIds.has(sc.room)) err(at + '.room', 'unknown room "' + String(sc.room) + '"');
-    else if (roomOfScene.has(sc.room)) err(at + '.room', 'room ' + sc.room + ' already has scene ' + roomOfScene.get(sc.room));
-    else roomOfScene.set(sc.room, String(sc.id));
+    else {
+      roomsWithScene.add(sc.room);
+      const key = v2 ? [sc.room, isStr(sc.screen) ? sc.screen : '', isStr(sc.time) ? sc.time : '', sc.floor ?? ''].join('|') : sc.room;
+      if (roomOfScene.has(key)) err(at + '.room', v2 ? 'room ' + sc.room + ' already has scene ' + roomOfScene.get(key) + ' for the same screen, time slot and floor' : 'room ' + sc.room + ' already has scene ' + roomOfScene.get(sc.room));
+      else roomOfScene.set(key, String(sc.id));
+    }
+    if (sc.time !== undefined && !(TIME_SLOTS as readonly unknown[]).includes(sc.time)) err(at + '.time', 'time must be one of ' + TIME_SLOTS.join(', '));
+    if (sc.time !== undefined && !v2) err(at + '.time', 'time needs schema nes-case/0.2');
+    if (sc.title !== undefined) checkText(sc.title, at + '.title');
     const room = rooms.find((r) => r.id === sc.room);
     if (!isStr(sc.view)) err(at + '.view', 'missing view (the picture of this scene)');
-    else if (room && isStr(room.place) && !sc.view.startsWith(room.place + '/')) err(at + '.view', 'view ' + sc.view + ' does not belong to the room place ' + String(room.place));
+    else if (room && isStr(room.place) && !sc.view.startsWith(room.place + '/')) {
+      // 0.2: a close-up frame may use a character portrait or prop picture from the world library
+      const k = world && hasId(world, sc.view) ? kindOf(world, sc.view) : undefined;
+      if (!(v2 && k === 'view' && /^(character|prop)\//.test(sc.view))) err(at + '.view', 'view ' + sc.view + ' does not belong to the room place ' + String(room.place));
+    }
     checkHotspots(sc.hotspots, at);
   });
-  rooms.forEach((r) => { if (!r.locked && isStr(r.id) && !roomOfScene.has(r.id) && scenes.length) warn('rooms.' + r.id, 'room has no explore scene and is not locked: a door to it shows nothing'); });
+  rooms.forEach((r) => { if (!r.locked && isStr(r.id) && !roomsWithScene.has(r.id) && scenes.length) warn('rooms.' + r.id, 'room has no explore scene and is not locked: a door to it shows nothing'); });
 
   // reference helpers
   const ref = (v: unknown, set: Set<string>, path: string, what: string) => { if (!isStr(v) || !set.has(v)) err(path, `unknown ${what} "${String(v)}"`); };
@@ -244,6 +278,39 @@ export function validateCase(doc: unknown, world?: WorldIndex): Issue[] {
     const chOrder = chapters.flatMap((c) => (Array.isArray(c.steps) ? (c.steps as unknown[]).map(String) : [])).filter((x) => placed.has(x));
     if (order.join() !== chOrder.join()) warn('chapters', 'chapters do not list the steps in the order of steps[]');
   } else if (steps.length) warn('chapters', 'no chapters: the flow editor shows every step in one section');
+
+  // 0.2: dialogues, goals, time slots
+  dialogues.forEach((dl) => {
+    const dp = 'dialogues.' + String(dl.id);
+    if (characters.length && (!isStr(dl.who) || !charIds.has(dl.who))) err(dp + '.who', 'unknown speaker "' + String(dl.who) + '"');
+    checkText(dl.text, dp + '.text');
+    if (dl.choices !== undefined) {
+      if (!Array.isArray(dl.choices)) err(dp + '.choices', 'must be a list');
+      else (dl.choices as unknown[]).forEach((c, i) => {
+        if (!isObj(c)) { err(dp + '.choices[' + i + ']', 'must be a mapping'); return; }
+        const cp = dp + '.choices.' + String(c.id ?? i);
+        checkText(c.label, cp + '.label');
+        if (c.next !== undefined) ref(c.next, dialogueIds, cp + '.next', 'dialogue');
+        checkAction(c.action, cp + '.action');
+      });
+    }
+  });
+  scenes.forEach((sc) => { for (const k of ['enter', 'enterWhenSolved'] as const) if (sc[k] !== undefined) ref(sc[k], dialogueIds, 'scenes.' + String(sc.id) + '.' + k, 'dialogue'); });
+  const goals = list('goals');
+  ids(goals, 'goals');
+  goals.forEach((g) => {
+    const gp = 'goals.' + String(g.id);
+    checkText(g.title, gp + '.title');
+    if (Array.isArray(g.doneWhen)) g.doneWhen.forEach((t, i) => token(t, gp + '.doneWhen[' + i + ']'));
+  });
+  const slots = list('timeSlots');
+  ids(slots, 'timeSlots');
+  slots.forEach((t) => {
+    const tp = 'timeSlots.' + String(t.id);
+    if (!(TIME_SLOTS as readonly unknown[]).includes(t.id)) err(tp, 'time slot must be one of ' + TIME_SLOTS.join(', '));
+    checkText(t.title, tp + '.title');
+    if (Array.isArray(t.unlockBy)) t.unlockBy.forEach((c, i) => token(c, tp + '.unlockBy[' + i + ']'));
+  });
 
   // deduction and twist
   if (isObj(doc.deduction)) {

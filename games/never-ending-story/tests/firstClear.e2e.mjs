@@ -198,6 +198,21 @@ let afterWin;
   await shot(page, '04-jigsaw-first-clear-page-412.png');
   await page.locator('[data-testid="first-clear-continue"]').click();
   await page.locator('[data-testid="first-clear-page"]').waitFor({ state: 'detached', timeout: 8000 });
+  await page.locator('.photo img').waitFor({ state: 'visible', timeout: 8000 });
+  const trayPhoto = await page.evaluate(() => {
+    const img = document.querySelector('.photo img');
+    const rect = img?.getBoundingClientRect();
+    const stage = document.querySelector('.stage');
+    return {
+      src: img?.getAttribute('src') ?? '',
+      nat: img?.naturalWidth ?? 0,
+      h: Math.round(rect?.height ?? 0),
+      opacity: stage ? getComputedStyle(stage).opacity : '',
+    };
+  });
+  assert.match(trayPhoto.src, /living-shelf-tray/, 'first-clear Continue lands on the map-piece tray');
+  assert.ok(trayPhoto.nat > 0 && trayPhoto.h > 200, `tray photo is visible (${trayPhoto.nat}x${trayPhoto.h})`);
+  assert.equal(trayPhoto.opacity, '1', 'stage is not left transparent');
   afterWin = await readSave(page);
   assert.deepEqual(afterWin.flow.achievements, ['first-clear:jig'], 'one achievement, for the cleared game only');
   assert.deepEqual(afterWin.flow.played, [], 'entering the puzzle no longer unlocks; only the clear does');

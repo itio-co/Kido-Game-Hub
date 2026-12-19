@@ -1,0 +1,193 @@
+# Shots (compositions) of Case 01 (story nes-case01-flow): one world view (background plate) plus the characters baked into the Case 01 picture.
+# legacyImage is the baked picture the shot replaces; character placements are approximate (percent of the plate) until sprites exist, so sprite is null.
+# Scene frames of case01.yaml point at these shots (scenes[].shot); comic pages point at the illustration shots.
+"@context": ../context.yaml
+schema: nes-world/0.1
+id: shot/case-01
+kind: shotset
+name:
+  th: ช็อตคดี 01
+  en: Case 01 shots
+shots:
+  - id: shot/case-01/house-map-1f
+    kind: shot
+    name: house-map-1f
+    view: place/grandma-house/plan-1f
+    legacyImage: public/img/house-map.jpg
+    characters: []
+  - id: shot/case-01/house-map-2f
+    kind: shot
+    name: house-map-2f
+    view: place/grandma-house/plan-2f
+    legacyImage: public/img/house-map-2f.jpg
+    characters: []
+  - id: shot/case-01/living-now
+    kind: shot
+    name: living-now
+    view: place/grandma-house/living/now/wide
+    legacyImage: public/img/living-wide.jpg
+    characters:
+      - character: character/uncle-mek
+        sprite: null
+        x: 18
+        y: 50
+        scale: 1
+        z: 1
+      - character: character/grandma-mali
+        sprite: null
+        x: 61
+        y: 50
+        scale: 1
+        z: 2
+    props:
+      - prop: prop/wall-clock
+      - prop: prop/calendar-grandma
+      - prop: prop/star-box
+  - id: shot/case-01/living-afternoon
+    kind: shot
+    name: living-afternoon
+    view: place/grandma-house/living/afternoon/wide
+    legacyImage: public/img/living-wide-afternoon.jpg
+    characters:
+      - character: character/aunt-rin
+        sprite: null
+        x: 27
+        y: 44
+        scale: 1
+        z: 1
+    props:
+      - prop: prop/family-album
+      - prop: prop/flower-vase
+  - id: shot/case-01/living-yesterday
+    kind: shot
+    name: living-yesterday
+    view: place/grandma-house/living/yesterday/wide
+    legacyImage: public/img/living-wide-yesterday.jpg
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 27
+        y: 39
+        scale: 1
+        z: 1
+    props:
+      - prop: prop/family-album
+  - id: shot/case-01/kitchen-now
+    kind: shot
+    name: kitchen-now
+    view: place/grandma-house/kitchen/now/wide
+    legacyImage: public/img/kitchen-wide.jpg
+    characters: []
+    props:
+      - prop: prop/wet-cloth
+      - prop: prop/flower-vase
+  - id: shot/case-01/kitchen-past
+    kind: shot
+    name: kitchen-past
+    view: place/grandma-house/kitchen/past/wide
+    legacyImage: public/img/kitchen-wide-past.jpg
+    characters: []
+    notes: Used by the afternoon and yesterday frames of the kitchen.
+  - id: shot/case-01/study
+    kind: shot
+    name: study
+    view: place/grandma-house/study/day/wide
+    legacyImage: public/img/study-wide.jpg
+    characters: []
+    props:
+      - prop: prop/star-box
+  - id: shot/case-01/table
+    kind: shot
+    name: table
+    view: place/grandma-house/living/now/table
+    legacyImage: public/img/living-table.jpg
+    characters: []
+    props:
+      - prop: prop/rin-note
+  - id: shot/case-01/tray
+    kind: shot
+    name: tray
+    view: place/grandma-house/living/now/shelf-tray
+    legacyImage: public/img/living-shelf-tray.jpg
+    characters: []
+  - id: shot/case-01/grandma
+    kind: shot
+    name: grandma
+    view: character/grandma-mali/elder/portrait
+    legacyImage: public/img/living-grandma.jpg
+    characters:
+      - character: character/grandma-mali
+        sprite: null
+        x: 50
+        y: 45
+        scale: 1
+        z: 1
+  - id: shot/case-01/uncle
+    kind: shot
+    name: uncle
+    view: character/uncle-mek/case01/portrait
+    legacyImage: public/img/uncle-mek.jpg
+    characters:
+      - character: character/uncle-mek
+        sprite: null
+        x: 50
+        y: 45
+        scale: 1
+        z: 1
+  - id: shot/case-01/star-box
+    kind: shot
+    name: star-box
+    view: place/grandma-house/study/day/box
+    legacyImage: public/img/study-box.jpg
+    characters: []
+    props:
+      - prop: prop/star-box
+  - id: shot/case-01/album
+    kind: shot
+    name: album
+    view: prop/postcard/default/in-album
+    legacyImage: public/img/album-found.jpg
+    characters: []
+    props:
+      - prop: prop/family-album
+      - prop: prop/postcard
+  - id: shot/case-01/opening-p1
+    kind: shot
+    name: opening-p1
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/cutscene-01-p1.jpg
+  - id: shot/case-01/opening-p2
+    kind: shot
+    name: opening-p2
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/cutscene-01-p2.jpg
+  - id: shot/case-01/opening-p3
+    kind: shot
+    name: opening-p3
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/cutscene-01-p3.jpg
+  - id: shot/case-01/ending-p1
+    kind: shot
+    name: ending-p1
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/ending-01.jpg
+  - id: shot/case-01/ending-p2
+    kind: shot
+    name: ending-p2
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/ending-02.jpg
+  - id: shot/case-01/ending-p3
+    kind: shot
+    name: ending-p3
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/ending-03.jpg
+  - id: shot/case-01/ending-p4
+    kind: shot
+    name: ending-p4
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/ending-04.jpg
+  - id: shot/case-01/ending-p5
+    kind: shot
+    name: ending-p5
+    view: place/grandma-house/exterior/case01/cutscene
+    legacyImage: public/img/ending-05.jpg

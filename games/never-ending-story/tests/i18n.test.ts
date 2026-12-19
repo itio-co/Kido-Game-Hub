@@ -76,6 +76,9 @@ const OWNER: Record<string, string> = {
   knotUntangle: 'knot-untangle',
   colorPaths: 'color-paths',
   squirrelNuts: 'squirrel-go-nuts',
+  sudoku: 'sudoku',
+  quizDash: 'quiz-dash',
+  starSpin: 'star-spin',
   piano: 'piano',
   typing: 'typing',
   typist: 'typist',
@@ -96,6 +99,9 @@ const OWNER: Record<string, string> = {
   rules: 'rules',
   stars: 'star-rules',
   cfg: 'settings',
+  prf: 'profile',
+  corp: 'corporate-connect',
+  kidoUi: 'kido-ui-bridge',
 };
 
 function ownerFromSource(source: string): string {
@@ -251,6 +257,12 @@ const SCAN_SKIP_FILE = [
   /gdp\/seeds\.generated\.ts$/,
   // rule registrations carry their own {th,en} labels so a new game needs no locale change (docs: rules / star-rules GDD §8)
   /\/ruleSets\.ts$/,
+  // profile registrations carry their own {th,en} field and profile labels the same way (profile GDD, first consumer sudoku)
+  /\/profiles\.ts$/,
+  // starter quiz decks carry bilingual {th,en} question content data (GAME-0012 §7)
+  /quiz-dash\/decks\.ts$/,
+  // star-spin 0.1.0 starter wheel preset data (contains both titleTh and titleEn)
+  /star-spin\/presets\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   /rules\/describe\.ts$/,

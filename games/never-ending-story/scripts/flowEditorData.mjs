@@ -1,10 +1,11 @@
 // Build-time compile of the flow editor data: case02.yaml + the world library (YAML-LD) become one JSON module.
-// The data is God-only, so it is written ONLY into the Worker bundle (worker/editor-data.generated.js, imported by
+// The data is God-only, so it is written ONLY into the Worker bundle (worker/editor-data.generated.ts, imported by
 // src/modules/flow-editor/server.ts and served by GET /api/god/editor-data after the God check). It is never a
 // virtual module of the client build and never a file under dist / Static Assets.
-//   node scripts/flowEditorData.mjs            regenerate worker/editor-data.generated.js
+//   node scripts/flowEditorData.mjs            regenerate worker/editor-data.generated.ts
 //   node scripts/flowEditorData.mjs --check    exit 1 when the generated file is stale
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -12,31 +13,80 @@ import { splitAssets } from '../src/modules/world/publish.ts';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const WORLD = path.join(ROOT, 'src/modules/world');
-const CASES = [path.join(ROOT, 'src/modules/event-02/case02.yaml')];
+const CASES = [path.join(ROOT, 'src/modules/event-02/case02.yaml'), path.join(ROOT, 'src/modules/event-01/case01.yaml')];
 const WORLD_DIRS = ['styles', 'characters', 'places', 'props', 'shots'];
-export const GENERATED = path.join(ROOT, 'worker/editor-data.generated.js');
+export const GENERATED = path.join(ROOT, 'worker/editor-data.generated.ts');
 
 const read = (f) => parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''), { uniqueKeys: true });
 
-/**
- * { caseDoc, worldFiles: [{ path, doc }], privateAssets: [file] }; worldFiles has the shape loadWorld() returns.
- * privateAssets (world 0.1.1 publish split) are the God-only pictures: the editor loads them through
- * GET /api/god/asset/<file>, and the Worker serves only keys on this list.
- */
-export function buildEditorData() {
+/** git hash-object of a text file (sha1 of "blob <bytes>\\0<content>"). */
+export function gitBlobSha(text) {
+  const buf = Buffer.from(text, 'utf8');
+  return createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + buf.length + '\0'), buf])).digest('hex');
+}
+
+/** One event's data: { caseDoc, worldFiles: [{ path, doc }] } in the same shape loadWorld() returns. */
+export function buildEditorData(caseFile = CASES[0]) {
   const worldFiles = [];
   for (const dir of WORLD_DIRS) {
     const d = path.join(WORLD, dir);
     if (!fs.existsSync(d)) continue;
     for (const name of fs.readdirSync(d).filter((f) => f.endsWith('.yaml')).sort()) worldFiles.push({ path: dir + '/' + name, doc: read(path.join(d, name)) });
   }
-  return { caseDoc: read(CASES[0]), worldFiles, privateAssets: splitAssets(worldFiles).private };
+  // caseYaml: the source text, so the editor can show and edit the file as written; caseYamlSha: its git blob sha,
+  // so a save can tell whether main changed the file since this build (nes-case01-flow).
+  const caseYaml = fs.readFileSync(caseFile, 'utf8').replace(/^\uFEFF/, '');
+  // caseFile: the file's path inside games/never-ending-story, the key the editor saves it under.
+  return { caseFile: path.relative(ROOT, caseFile).split(path.sep).join('/'), caseDoc: read(caseFile), caseYaml, caseYamlSha: gitBlobSha(caseYaml), worldFiles };
 }
 
+/** God-only pictures of the world publish split (sorted, each once). */
+export function privateAssetList() {
+  return splitAssets(buildEditorData().worldFiles).private;
+}
+
+export const DEFAULT_EVENT = 'case-02';
+/** nes-god-event-detail: all editor events keyed by eventId, so /never/editor?event=<eventId> can pick one.
+ * { defaultEvent, events: { [eventId]: { caseDoc, worldFiles } } }. Add a case by adding its YAML to CASES. */
+export function buildEditorEvents() {
+  const events = {};
+  for (const file of CASES) {
+    const one = buildEditorData(file);
+    const id = one.caseDoc?.case?.id;
+    if (typeof id !== 'string' || !id) throw new Error(`editor data: ${path.relative(ROOT, file)} has no case.id`);
+    if (events[id]) throw new Error(`editor data: duplicate case.id ${id}`);
+    events[id] = one;
+  }
+  if (!events[DEFAULT_EVENT]) throw new Error(`editor data: default event ${DEFAULT_EVENT} is missing`);
+  // privateAssets (top level, shared by every event): God-only pictures of the world publish split.
+  return { defaultEvent: DEFAULT_EVENT, events, world: buildWorldTexts(), privateAssets: privateAssetList() };
+}
+
+/** world/<dir>/*.yaml as written (path, text, git blob sha): the editor edits and saves these files too (nes-case01-flow). */
+export function buildWorldTexts() {
+  const out = [];
+  for (const dir of WORLD_DIRS) {
+    const d = path.join(WORLD, dir);
+    if (!fs.existsSync(d)) continue;
+    for (const name of fs.readdirSync(d).filter((f) => f.endsWith('.yaml')).sort()) {
+      const yaml = fs.readFileSync(path.join(d, name), 'utf8').replace(/^\uFEFF/, '');
+      out.push({ path: dir + '/' + name, yaml, sha: gitBlobSha(yaml) });
+    }
+  }
+  return out;
+}
+
+/** The generated Worker module (TypeScript, typed). The save endpoint (src/modules/flow-editor/save.ts) writes the same text. */
+export const GENERATED_HEADER = '// GENERATED by scripts/flowEditorData.mjs from the case files in CASES and src/modules/world/**. Do not edit.\n'
+  + '// God-only flow editor data, bundled into the Worker script (never into Static Assets).\n'
+  + 'export type EditorEventData = { caseFile: string; caseDoc: unknown; caseYaml: string; caseYamlSha: string; worldFiles: { path: string; doc: unknown }[] };\n'
+  + 'export type EditorWorldText = { path: string; yaml: string; sha: string };\n'
+  + 'export type EditorData = { defaultEvent: string; events: Record<string, EditorEventData>; world: EditorWorldText[]; privateAssets: string[] };\n';
+export function renderEvents(events) {
+  return GENERATED_HEADER + 'const data: EditorData = ' + JSON.stringify(events) + ';\nexport default data;\n';
+}
 export function renderGenerated() {
-  return '// GENERATED by scripts/flowEditorData.mjs from src/modules/event-02/case02.yaml and src/modules/world/**. Do not edit.\n'
-    + '// God-only flow editor data, bundled into the Worker script (never into Static Assets).\n'
-    + 'export default ' + JSON.stringify(buildEditorData()) + ';\n';
+  return renderEvents(buildEditorEvents());
 }
 
 /** Writes the generated module when its content changed. Returns true when it wrote. */
@@ -63,9 +113,9 @@ export function flowEditorDataPlugin() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   if (process.argv[2] === '--check') {
-    if (!isFresh()) { console.error('worker/editor-data.generated.js is stale: run node scripts/flowEditorData.mjs'); process.exit(1); }
+    if (!isFresh()) { console.error('worker/editor-data.generated.ts is stale: run node scripts/flowEditorData.mjs'); process.exit(1); }
     console.log('editor data: generated Worker module is up to date');
   } else {
-    console.log(writeGenerated() ? 'editor data: wrote worker/editor-data.generated.js' : 'editor data: unchanged');
+    console.log(writeGenerated() ? 'editor data: wrote worker/editor-data.generated.ts' : 'editor data: unchanged');
   }
 }

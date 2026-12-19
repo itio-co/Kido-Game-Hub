@@ -43,6 +43,7 @@ import type { NavContext } from '../../lib/types';
 import { replayEventRun } from './replay';
 import { t, getLocale } from '../../lib/i18n';
 import { localizedField } from '../../lib/localized';
+import { storyField, storyList } from './storyText';
 import { flowDifficulty } from '../../lib/flowDifficulty';
 import { practiceGroup, type PracticeFilter } from './types';
 import {
@@ -74,6 +75,7 @@ import {
 } from './caseState';
 import { tapFanEgg } from '../../lib/eggs';
 import { endingIdFor, primaryEventId } from './story';
+import { resetShellScroll } from './scrollShell';
 import { playModeFromContext, type PlayMode } from '../minigame-core/framework';
 import { bestKey, readBest, recordBest, type WinResult } from '../minigame-core/result';
 import { reportWin } from '../minigame-core/report';
@@ -81,6 +83,7 @@ import { cleanAchievements, hasFirstClear, withFirstClear, type AchievementGrant
 import { cardListed, cardUnlocked as cardIsUnlocked, isGodOnlyLab, lockKind } from './practiceUnlock';
 import { isLabGame } from '../../lib/labGames';
 import {
+  historyForHub,
   isEventRunActive,
   isEventRunScreen,
   restoreEventScroll,
@@ -198,9 +201,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let repaired = $state<CaseViolation[]>([]);
   let leaveConfirm = $state(false);
   let leaveDest = $state<ScreenId>('event-select');
-  let leaveReplace = false;
   let leaveRunEnter = true;
-  let leaveFromBack = false;
   let allowLeave = false;
   let completionLeave = false;
   let savedScroll: ScrollShot[] = [];
@@ -272,6 +273,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     const proceed = winProceed;
     winResult = null;
     winProceed = null;
+    // Let the portaled win dialog unmount before the next scene mounts.
+    // Destroying that node in the same turn as the scene swap left the
+    // destination blank on iOS (map-piece tray, Uncle Mek).
+    await wait(0);
     if (proceed) await proceed();
   }
 
@@ -366,13 +371,24 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (isEventRunActive({ context, practice, practiceRun, caseDone }) && !isEventRunScreen(screen)) {
       screen = resumeEventScreen({ context, practice, practiceRun, caseDone, screen, history });
     }
+    // A save written before the leave cleared the stack can sit on the event
+    // list with the abandoned run still in history. Drop that run now.
+    let hubHistoryCleaned = false;
+    if (context === 'hub') {
+      const cleaned = historyForHub(screen, history);
+      const same = cleaned.length === history.length && cleaned.every((item, i) => item === history[i]);
+      if (!same) {
+        history = cleaned;
+        hubHistoryCleaned = true;
+      }
+    }
     bag = report.bag;
     storage = [...(saved?.storage ?? [])];
     tripLoot = [...(saved?.tripLoot ?? [])];
     clearedPuzzles = [...(saved?.clearedPuzzles ?? [])];
     // The button reads the jigsaw evidence, not the saved flag. Write the flag when a real
     // win predates it, and clear a true flag that has no such evidence (visits and other clues do not count).
-    if (report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
+    if (hubHistoryCleaned || report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
     if (screen === 'jigsaw') jig = startJigsaw(difficulty);
     if (screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
     if (isPuzzleScreen(screen)) {
@@ -384,7 +400,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   const scene = $derived(flow?.scenes.find((item) => item.screen === screen) ?? null);
   const status = $derived(registry?.screens.find((item) => item.screen === screen)?.status ?? 'demo');
-  const title = $derived(localizedField(registry?.screens.find((item) => item.screen === screen), 'title', getLocale()) || t('event.myRoom'));
+  const title = $derived(locField(registry?.screens.find((item) => item.screen === screen), 'title') || t('event.myRoom'));
 
   function persist(): void {
     onSave({
@@ -443,15 +459,13 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
   }
 
-  function requestLeave(dest: ScreenId, opts?: { replace?: boolean; runEnter?: boolean; fromBack?: boolean }): boolean {
+  function requestLeave(dest: ScreenId, opts?: { runEnter?: boolean }): boolean {
     if (allowLeave || completionLeave) return false;
     if (!shouldConfirmLeave(eventLeaveState(), dest, { isCompletion: completionLeave })) return false;
     resumeScreen = screen;
     savedScroll = typeof document !== 'undefined' ? snapshotEventScroll(document) : [];
     leaveDest = dest;
-    leaveReplace = opts?.replace ?? false;
     leaveRunEnter = opts?.runEnter ?? true;
-    leaveFromBack = opts?.fromBack ?? false;
     leaveConfirm = true;
     return true;
   }
@@ -472,21 +486,16 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   async function confirmLeave(): Promise<void> {
     const dest = leaveDest;
-    const fromBack = leaveFromBack;
-    const replace = leaveReplace;
     const runEnter = leaveRunEnter;
     leaveConfirm = false;
     resetEventRun();
     clearEventGuard();
     allowLeave = true;
+    // The run is over. Keep only the hub prefix (event list → player room).
+    // replace so go() does not push the cutscene or ending we are leaving.
+    history = historyForHub(dest, history);
     try {
-      if (fromBack) {
-        const prev = history[history.length - 1];
-        if (prev === dest) history = history.slice(0, -1);
-        await go(dest, true, dest !== 'uncle' && runEnter);
-      } else {
-        await go(dest, replace, runEnter);
-      }
+      await go(dest, true, dest !== 'uncle' && runEnter);
     } finally {
       allowLeave = false;
     }
@@ -497,7 +506,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (screen === 'cutscene' || screen === 'ending-comic') return;
     const prev = history[history.length - 1];
     if (!prev) return;
-    requestLeave(prev, { fromBack: true });
+    requestLeave(prev);
   }
 
   function bindLeaveGuard(): () => void {
@@ -513,7 +522,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         void stepBack();
         return;
       }
-      requestLeave('event-select', { replace: true, runEnter: false });
+      requestLeave('event-select', { runEnter: false });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -673,7 +682,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   function gameTitle(game: string): string {
     const card = flow?.practice.find((item) => item.game === game);
-    return (card ? localizedField(card, 'title', getLocale()) : '') || game;
+    return (card ? locField(card, 'title') : '') || game;
   }
 
   function progressStage(): CaseStage {
@@ -691,10 +700,10 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (!found) return;
     talkSlug = slug;
     talk = {
-      who: found.who,
-      text: resolveText(found.text),
+      who: locField(found, 'who'),
+      text: locField(found, 'text'),
       choices: found.choices.map((choice) => ({
-        title: resolveText(choice.title),
+        title: locField(choice, 'title'),
         run: () => {
           talk = null;
           talkSlug = null;
@@ -708,14 +717,12 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     persist();
   }
 
-  function resolveText(value: string): string {
-    if (!value) return value;
-    if (value.includes('.') && !value.includes(' ')) return t(value);
-    return value;
+  function locField(entity: unknown, field: string): string {
+    return storyField(entity, field, getLocale(), t);
   }
 
-  function locField(entity: unknown, field: string): string {
-    return resolveText(localizedField(entity, field, getLocale()));
+  function locList(entity: unknown, field: string): string[] {
+    return storyList(entity, field, getLocale(), t);
   }
 
 
@@ -776,9 +783,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (leaveConfirm) { cancelLeave(); return; }
     if (talk) { talk = null; return; }
     if (overlay) { overlay = null; return; }
+    // A hub screen must not walk back into a case the player already left.
+    if (context === 'hub') history = historyForHub(screen, history);
     const prev = history[history.length - 1];
     if (!prev) { showToast(t('event.alreadyHere')); return; }
-    if (requestLeave(prev, { fromBack: true })) return;
+    if (requestLeave(prev)) return;
     history = history.slice(0, -1);
     if (prev === 'player-room' || prev === 'level-map') endPractice();
     if (prev === 'player-room' || prev === 'event-select') {
@@ -802,7 +811,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         guard += 1;
       }
     }
-    if (requestLeave(next, { replace, runEnter })) return;
+    if (requestLeave(next, { runEnter })) return;
     if (next === 'house-map' && !allowHouseMapTravel(mapIsUnlocked())) {
       showToast(t('toast.mapLocked'));
       return;
@@ -812,49 +821,53 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (useFade) {
       fading = true;
       await wait(300);
-    } else {
-      fading = false;
     }
-    if (!replace && next !== screen) history = [...history, screen];
-    if (next === 'crossword' && next !== screen) {
-      const diff = (practice || practiceRun || context === 'practice')
-        ? practiceDifficulty(lvN)
-        : flowDifficulty(difficulty);
-      cross = startCross(diff, Date.now());
-    }
-    screen = next;
-    if (next === 'study') mapFloor = 2;
-    else if (next === 'living-room' || next === 'kitchen' || next === 'kitchen-close') mapFloor = 1;
-    selected = null;
-    overlay = null;
-    talk = null;
-    if (next === 'player-room' || next === 'event-select') {
-      context = 'hub';
-      practice = false;
-      practiceRun = false;
-    } else if (
-      practiceRun
-      || next === 'practice'
-      || next === 'level-map'
-      || (context === 'practice' && (next === 'crossword' || next === 'jigsaw' || next === 'slide'))
-    ) {
-      // Practice-corner stack always wins over EVENT_CASE_SCREENS (crossword etc.).
-      context = 'practice';
-      practiceRun = true;
-      if (next === 'crossword' || next === 'jigsaw' || next === 'slide') {
-        practice = true;
+    try {
+      if (!replace && next !== screen) history = [...history, screen];
+      if (next === 'crossword' && next !== screen) {
+        const diff = (practice || practiceRun || context === 'practice')
+          ? practiceDifficulty(lvN)
+          : flowDifficulty(difficulty);
+        cross = startCross(diff, Date.now());
       }
-    } else if (next === 'cutscene' || next === 'difficulty' || next === 'ending-comic' || EVENT_CASE_SCREENS.has(next)) {
-      context = 'event';
-      practice = false;
-      practiceRun = false;
+      screen = next;
+      if (next === 'study') mapFloor = 2;
+      else if (next === 'living-room' || next === 'kitchen' || next === 'kitchen-close') mapFloor = 1;
+      selected = null;
+      overlay = null;
+      talk = null;
+      if (next === 'player-room' || next === 'event-select') {
+        context = 'hub';
+        practice = false;
+        practiceRun = false;
+      } else if (
+        practiceRun
+        || next === 'practice'
+        || next === 'level-map'
+        || (context === 'practice' && (next === 'crossword' || next === 'jigsaw' || next === 'slide'))
+      ) {
+        // Practice-corner stack always wins over EVENT_CASE_SCREENS (crossword etc.).
+        context = 'practice';
+        practiceRun = true;
+        if (next === 'crossword' || next === 'jigsaw' || next === 'slide') {
+          practice = true;
+        }
+      } else if (next === 'cutscene' || next === 'difficulty' || next === 'ending-comic' || EVENT_CASE_SCREENS.has(next)) {
+        context = 'event';
+        practice = false;
+        practiceRun = false;
+      }
+      if (runEnter) enter(next);
+      persist();
+      armEventGuard();
+      if (isPuzzleScreen(next)) announceMinigameHud();
+      await wait(30);
+    } finally {
+      // A throw after the veil goes up must not leave the scene invisible.
+      fading = false;
+      // Continue focuses a button inside the win dialog; iOS scrolls the frame to reveal it.
+      if (typeof document !== 'undefined') resetShellScroll();
     }
-    if (runEnter) enter(next);
-    persist();
-    armEventGuard();
-    if (isPuzzleScreen(next)) announceMinigameHud();
-    await wait(30);
-    fading = false;
   }
 
   async function perform(action: FlowAction): Promise<void> {
@@ -868,11 +881,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       return;
     }
     if (action.type === 'toast') {
-      showToast(action.text);
+      showToast(locField(action, 'text'));
       return;
     }
     if (action.type === 'locked') {
-      showToast(action.text, true);
+      showToast(locField(action, 'text'), true);
       return;
     }
     if (action.type === 'open-event') {
@@ -885,13 +898,14 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'evidence') {
       const message = takeEvidence(action.evidence);
-      openLines(action.who, [action.text]);
+      openLines(locField(action, 'who'), [locField(action, 'text')]);
       if (message) announceBottom(message);
       return;
     }
     if (action.type === 'inspect-note') {
       const message = action.evidence ? takeEvidence(action.evidence) : null;
-      note = { front: action.front, back: action.back, side: 'front' };
+      const back = locField(action, 'back');
+      note = { front: locField(action, 'front'), back: back || undefined, side: 'front' };
       if (message) announceBottom(message);
       return;
     }
@@ -901,7 +915,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
     if (action.type === 'lines') {
       const message = action.evidence ? takeEvidence(action.evidence) : null;
-      openLines(action.who, action.lines);
+      openLines(locField(action, 'who'), locList(action, 'lines'));
       if (message) announceBottom(message);
       return;
     }
@@ -1469,7 +1483,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     prevPage() {
       if (page <= 0) {
         const prev = history[history.length - 1] ?? 'event-select';
-        requestLeave(prev, { fromBack: !!history[history.length - 1] });
+        requestLeave(prev);
         return;
       }
       page -= 1;
@@ -1684,13 +1698,13 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const found = flow?.slots.find((item) => item.slot === next);
       if (!found) return;
       if (!slotUnlocked(found.unlockBy, evidence)) {
-        showPowerHint(found.hint ?? t('time.slotLocked'));
+        showPowerHint(locField(found, 'hint') || t('time.slotLocked'));
         return;
       }
       overlay = null;
       slot = next;
       if (screen !== 'living-room') void go('living-room', true, false);
-      showToast(`⏳ ${found.title}`);
+      showToast(`⏳ ${locField(found, 'title')}`);
     },
     openDayTravel() {
       if (!flow?.calendarTravel) {

@@ -1,0 +1,20 @@
+activeTab: plan
+subscription:
+  tier: enterprise
+  allowOverage: true
+  budgetAlerts: true
+  taxId: TH-0105564001234
+  billingEmail: finance@itio.co
+invoices:
+  - id: INV-2026-12
+    date: "2026-12-01"
+    amount: "$1,250.00"
+    status: Paid
+  - id: INV-2026-11
+    date: "2026-11-01"
+    amount: "$1,250.00"
+    status: Paid
+  - id: INV-2026-10
+    date: "2026-10-01"
+    amount: "$1,180.00"
+    status: Paid

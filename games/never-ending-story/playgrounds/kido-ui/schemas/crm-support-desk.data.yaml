@@ -1,0 +1,22 @@
+selectedTicketId: SUP-9041
+tickets:
+  - id: SUP-9041
+    customer: ThaiMart Logistics
+    subject: Webhook retries timing out on checkout
+    priority: P1
+    status: Escalated
+  - id: SUP-9038
+    customer: BlueWave Studio
+    subject: SSO SAML certificate rotation help
+    priority: P2
+    status: In Progress
+  - id: SUP-9035
+    customer: Kaset Smart Farm
+    subject: Export CSV date format question
+    priority: P3
+    status: Waiting
+triage:
+  priority: P1
+  assignee: Pimchanok S.
+  escalateToEng: true
+  incidentNote: "#inc-2026-1218 — elevated 504 rate on ap-southeast edge"

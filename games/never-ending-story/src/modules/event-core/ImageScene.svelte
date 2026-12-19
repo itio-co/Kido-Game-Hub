@@ -1,6 +1,8 @@
 <script lang="ts">
   import { imageUrl } from '../../lib/imageUrl';
+  import { getLocale, t } from '../../lib/i18n';
   import type { FlowScene, FlowSpot } from './types';
+  import { storyField } from './storyText';
 
   let {
     scene,
@@ -93,7 +95,7 @@
           aria-pressed={item.floor === floor}
           data-testid={'map-floor-' + item.floor}
           onclick={() => onFloor?.(item.floor)}
-        >{item.title}</button>
+        >{storyField(item, 'title', getLocale(), t)}</button>
       {/each}
     </div>
   {/if}

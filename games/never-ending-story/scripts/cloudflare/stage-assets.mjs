@@ -34,6 +34,18 @@ ${base}/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
+${base}/modules/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+${base}/modules/manifest.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
+${base}/modules/published-games.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
 ${base}/sw.js
   ! Cache-Control
   Cache-Control: no-cache

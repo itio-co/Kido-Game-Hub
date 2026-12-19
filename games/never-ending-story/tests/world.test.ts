@@ -20,7 +20,7 @@ const st = worldStats(w);
 
 // --- the shipped library
 ok(!hasErrors(issues), 'world library has no errors: ' + JSON.stringify(issues.filter((i) => i.level === 'error').slice(0, 5)));
-ok(issues.every((i) => i.level === 'warning' && /no gen prompt|floor-plan camera|no cameraId/.test(i.message)), 'the only warnings are "no gen prompt" and missing floor-plan cameras');
+ok(issues.every((i) => i.level === 'warning' && /no gen prompt|floor-plan camera|no cameraId|plate is not a room view/.test(i.message)), 'the only warnings are "no gen prompt" and missing floor-plan cameras');
 ok(issues.filter((i) => /floor-plan camera/.test(i.message)).length === 3, 'three room views have no floor-plan camera yet (two exterior views, the player room)');
 ok(issues.filter((i) => /no gen prompt/.test(i.message)).length > 0 && issues.filter((i) => /no gen prompt/.test(i.message)).length <= st.byStatus.missing, 'there is one no-prompt warning per entity that has pictures without prompts');
 ok(files.length >= 30 && st.characters === 7 && st.houses === 2 && st.rooms === 8 && st.props === 22 && st.styles === 1, 'expected library size: ' + JSON.stringify({ n: files.length, ...st, missing: undefined }));
@@ -105,7 +105,8 @@ mut((f) => { delete doc(f, 'props/star-disc.yaml').generation; delete doc(f, 'pr
   ok(w.entries.get('character/grandma-mali/elder-bun')?.node.canon === false && w.entries.get('character/player/case02')?.node.needsRegen === true, 'off-canon variants are flagged');
   ok(/girl/.test(String(w.entries.get('character/player')?.node.visual?.summary)), 'the player is described as a girl');
   ok(![...w.entries.values()].some((e) => e.kind === 'variant' && e.chain.some((c) => c.kind === 'room') && e.node.state && 'occupants' in e.node.state), 'room variants have no occupants');
-  ok([...w.entries.values()].filter((e) => e.kind === 'shot').length === 13, 'thirteen Case 02 shots');
+  ok([...w.entries.values()].filter((e) => e.kind === 'shot' && e.id.startsWith('shot/case-02/')).length === 13, 'thirteen Case 02 shots');
+  ok([...w.entries.values()].filter((e) => e.kind === 'shot' && e.id.startsWith('shot/case-01/')).length === 22, 'twenty-two Case 01 shots (nes-case01-flow)');
   const shot = w.entries.get('shot/case-02/grandma-ask')!.node as any;
   ok(typeof shot.view === 'string' && shot.characters.length === 2 && shot.characters.every((c: any) => typeof c.x === 'number' && typeof c.z === 'number'), 'a shot names its plate view and character placements');
   const rows = coverage(w);

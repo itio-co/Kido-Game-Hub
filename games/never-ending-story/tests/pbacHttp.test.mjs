@@ -290,7 +290,10 @@ try {
   assert.equal((await post('/github/link', 'otherGod', { code: 'abcdefgh1234', state })).body.error, 'bad-state', 'another player cannot use my state');
   r = await post('/github/start', 'god', {});
   const state2 = new URL(r.body.url).searchParams.get('state');
-  assert.equal(sqlite.prepare('SELECT count(*) n FROM github_link_pending').get().n, 1, 'a new start replaces the pending one (and the failed try consumed the other)');
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM github_link_pending').get().n, 1, 'the failed try by another player consumed the first state');
+  // round 5: a new start keeps the player's other pending state, so two tabs can each finish their own save
+  r = await post('/github/start', 'god', {});
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM github_link_pending').get().n, 2, 'round 5: a new start keeps the other pending state (two tabs)');
   r = await post('/github/link', 'god', { code: 'abcdefgh1234', state: state2 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.login, 'octo-test');

@@ -38,4 +38,6 @@
   .fe-legend { width: 100%; font-size: 12px; color: var(--fe-ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .fe-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 8px; }
   .fe-lowk { margin-left: 12px; }
+  /* nes-flow-editor-mobile: 36vw is tiny on a phone */
+  @media (max-width: 999px) { .fe-map { gap: 14px; padding: 12px; } figure { max-width: 100%; box-sizing: border-box; } .fe-plan { width: min(100%, calc(100vw - 48px)); } }
 </style>

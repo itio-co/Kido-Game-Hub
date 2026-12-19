@@ -1,0 +1,31 @@
+{
+  "id": "quiz-dash",
+  "name": "Quiz Dash",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Lab game from GAME-0012 (Quiz Dash / ศึกตอบไว): timed 2-4 choice & true/false quiz game supporting Solo/Practice (offline + async challenge share links), Live Rooms (shared rooms module on Cloudflare Durable Objects + WebSocket Hibernation, God hosts, join by 6-char code / QR / link), and Pass-and-Play (multi-player on one device). Uses profile 0.1.0 (16 fields, 4 default profiles: quiz-dash-solo/live/family/kids), rules 0.1.0 (quiz-dash:stars 0-3 by accuracy, quiz-dash:tier), minigame-core (StartCountdown, LabDialog, first-clear:quiz-dash), share (async challenges & QR), and a God Deck Editor in D1 with starter code decks fallback. Theme-ready and Lab-only (tags.isLab).",
+  "entry": "src/modules/quiz-dash/index.ts",
+  "publicEntries": [
+    "src/modules/quiz-dash/index.ts",
+    "src/modules/quiz-dash/lab.ts",
+    "src/modules/quiz-dash/profiles.ts",
+    "src/modules/quiz-dash/ruleSets.ts",
+    "src/modules/quiz-dash/decks.ts",
+    "src/modules/quiz-dash/server.ts",
+    "src/modules/quiz-dash/share.ts",
+    "src/modules/quiz-dash/QuizDecksAdmin.svelte"
+  ],
+  "dependsOn": {
+    "minigame-core": "^1.13.2",
+    "profile": "^0.1.0",
+    "rules": "^0.1.0",
+    "settings": "^0.1.1",
+    "share": "^1.3.0",
+    "rooms": "^0.1.0"
+  },
+  "tags": {
+    "isLab": true,
+    "gdp": "GAME-0012"
+  },
+  "gdd": "src/modules/quiz-dash/GDD.md"
+}

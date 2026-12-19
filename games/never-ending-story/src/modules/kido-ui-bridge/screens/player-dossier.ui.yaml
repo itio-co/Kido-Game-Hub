@@ -1,0 +1,82 @@
+schema: "kido-ui/0.1"
+id: nes-player-dossier
+title: "NES Player Case Dossier"
+density: comfortable
+root:
+  id: dossier-page
+  ui:component: page
+  children:
+    - id: dossier-header
+      ui:component: nes-case-header
+      bind: header
+      props:
+        testid: kido-dossier-header
+    - id: dossier-stats
+      ui:component: nes-stat-strip
+      bind: stats
+      props:
+        testid: kido-dossier-stats
+    - id: dossier-tabs
+      ui:component: tabs
+      bind: activeTab
+      props:
+        action: tabChange
+        tabs:
+          - id: overview
+            label: "ภาพรวม"
+          - id: cases
+            label: "คดี"
+          - id: bag
+            label: "กระเป๋า"
+      children:
+        - id: tab-overview-panel
+          ui:component: panel
+          props:
+            tabId: overview
+            title: "สถานะนักสืบ"
+            subtitle: "ข้อมูลสดจากเซฟและกระเป๋าของผู้เล่น"
+          children:
+            - id: overview-summary
+              ui:component: text
+              bind: summaryText
+            - id: overview-actions
+              ui:component: nes-action-bar
+              bind: quickActions
+              props:
+                testid: kido-dossier-actions
+        - id: tab-cases-panel
+          ui:component: panel
+          props:
+            tabId: cases
+            title: "แฟ้มคดี"
+            subtitle: "สถานะการคลี่คลายคดีในโลก Never Ending Story"
+          children:
+            - id: cases-cards
+              ui:component: nes-evidence-card
+              bind: caseCards
+              props:
+                action: inspectCase
+                emptyText: "ยังไม่มีข้อมูลคดี"
+                testid: kido-dossier-cases
+            - id: cases-note
+              ui:component: text
+              bind: selectedCaseNote
+        - id: tab-bag-panel
+          ui:component: panel
+          props:
+            tabId: bag
+            title: "สิ่งของและสกุลเงิน"
+            subtitle: "รายการที่เก็บไว้ในห้องและกระเป๋า"
+          children:
+            - id: bag-table
+              ui:component: table
+              bind: bagRows
+              props:
+                rowKey: id
+                columns:
+                  - key: name
+                    label: "รายการ"
+                  - key: kind
+                    label: "ประเภท"
+                  - key: qty
+                    label: "จำนวน"

@@ -1,0 +1,26 @@
+schema: kido-data/0.1
+$id: crm-support-desk
+title: CRM Support Ticket Triage Schema
+type: object
+required: [tickets, triage]
+properties:
+  selectedTicketId: { type: string }
+  tickets:
+    type: array
+    items:
+      type: object
+      required: [id, customer, subject, priority, status]
+      properties:
+        id: { type: string }
+        customer: { type: string }
+        subject: { type: string }
+        priority: { type: string, enum: [P1, P2, P3] }
+        status: { type: string }
+  triage:
+    type: object
+    required: [priority, assignee]
+    properties:
+      priority: { type: string, enum: [P1, P2, P3] }
+      assignee: { type: string, minLength: 1 }
+      escalateToEng: { type: boolean }
+      incidentNote: { type: string }

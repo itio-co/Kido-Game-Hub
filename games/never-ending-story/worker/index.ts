@@ -8,6 +8,7 @@
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
 import { flowEditorDataApi, flowEditorAssetApi, type EditorAssetsBucket } from '../src/modules/flow-editor/server';
+import { flowEditorSaveApi } from '../src/modules/flow-editor/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
@@ -21,6 +22,15 @@ import { beginLineSignup, completeLineSignup, confirmMerge, extraTokenPlayer, li
 import { booksApi } from '../src/modules/books/server';
 import { publicRules, type RulesDb } from '../src/modules/rules/server';
 import { publicSettings } from '../src/modules/settings/server';
+import { publicProfiles } from '../src/modules/profile/server';
+import { publicQuizDecks } from '../src/modules/quiz-dash/server';
+import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
+export { LiveRoomDO } from '../src/modules/rooms/durableObject';
+import { starSpinApi } from '../src/modules/star-spin/server';
+import { corporateConnectApi, checkActiveTenantMember, getTenantMemberNicknames, recordTenantShareLink, type CorpEnv, type CorpSecretStore } from '../src/modules/corporate-connect/server';
+import type { CloudflareSendEmailBinding } from '../src/modules/corporate-connect/adapters';
+import type { CorpD1Database } from '../src/modules/corporate-connect/tenantDb';
+import { canFor } from '../src/lib/policyStore';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
@@ -32,6 +42,15 @@ interface Env extends AuthEnv {
   DB: D1Database;
   /** Private R2 bucket nes-editor-assets (God-only pictures, filled at release by scripts/publishAssets.mjs). Missing -> 503. */
   EDITOR_ASSETS?: EditorAssetsBucket;
+  /** Optional separate nes-corporate D1 database (FEATURE-0005 Option B). Absent = graceful 503 on /api/org/*. */
+  CORP_DB?: D1Database;
+  NES_CORP_KEK_V1?: string;
+  NES_CORP_KEK_V1_STORE?: CorpSecretStore;
+  EMAIL_SEND?: CloudflareSendEmailBinding;
+  SEND_EMAIL?: CloudflareSendEmailBinding;
+  CORP_EMAIL_FROM?: string;
+  LIVE_ROOMS?: LiveRoomNamespace;
+
   GOD_ADMIN_PASSWORD?: string;
   GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
   APP_BASE?: string;
@@ -421,6 +440,83 @@ function publicBoardRow(r: {
   };
 }
 
+const HSTS_HEADER = 'max-age=31536000; includeSubDomains';
+
+/** Apply Data-in-Transit security headers (FEATURE-0005 §9.1: HSTS + nosniff). */
+function withSecurityHeaders(res: Response): Response {
+  const headers = new Headers(res.headers);
+  if (!headers.has('strict-transport-security')) headers.set('strict-transport-security', HSTS_HEADER);
+  if (!headers.has('x-content-type-options')) headers.set('x-content-type-options', 'nosniff');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+function corpEnvOf(env: Env): CorpEnv {
+  return {
+    DB: env.DB as unknown as CorpD1Database,
+    CORP_DB: env.CORP_DB as unknown as CorpD1Database | undefined,
+    NES_CORP_KEK_V1: env.NES_CORP_KEK_V1,
+    NES_CORP_KEK_V1_STORE: env.NES_CORP_KEK_V1_STORE,
+    EMAIL_SEND: env.EMAIL_SEND,
+    SEND_EMAIL: env.SEND_EMAIL,
+    CORP_EMAIL_FROM: env.CORP_EMAIL_FROM,
+  };
+}
+
+function shareEnvWithTenantGate(env: Env) {
+  const cEnv = corpEnvOf(env);
+  return {
+    ...env,
+    tenantGate: {
+      async checkMember(playerId: string | null, tenantId: string): Promise<boolean> {
+        const res = await checkActiveTenantMember(cEnv, playerId, tenantId);
+        return res.ok;
+      },
+      async memberNicknames(tenantId: string): Promise<Map<string, string>> {
+        return getTenantMemberNicknames(cEnv, tenantId);
+      },
+      async onTenantShareCreated(tenantId: string, playerId: string, shareCode: string, roomCode: string | null): Promise<void> {
+        await recordTenantShareLink(cEnv, tenantId, playerId, shareCode, roomCode);
+      },
+    },
+  };
+}
+
+async function hasRunsTenantColumn(db: D1Database): Promise<boolean> {
+  try {
+    const info = await db.prepare('PRAGMA table_info(runs)').all<{ name: string }>();
+    return (info.results ?? []).some((c) => c.name === 'tenant_id');
+  } catch {
+    return false;
+  }
+}
+
+async function resolveRunTenantScope(env: Env, shareCodeRaw: unknown, challengerSessionId: string | null): Promise<string | null> {
+  const code = typeof shareCodeRaw === 'string' ? shareCodeRaw.trim() : '';
+  if (code) {
+    try {
+      const s = await env.DB
+        .prepare("SELECT visibility, tenant_id FROM shares WHERE (code = ? OR room_code = ?) AND visibility = 'tenant' AND tenant_id IS NOT NULL")
+        .bind(code, code.toUpperCase())
+        .first<{ visibility: string; tenant_id: string }>();
+      if (s?.tenant_id) return s.tenant_id;
+    } catch {
+      /* migration 032 not applied yet */
+    }
+  }
+  if (challengerSessionId) {
+    try {
+      const s = await env.DB
+        .prepare("SELECT visibility, tenant_id FROM shares WHERE session_id = ? AND visibility = 'tenant' AND tenant_id IS NOT NULL LIMIT 1")
+        .bind(challengerSessionId)
+        .first<{ visibility: string; tenant_id: string }>();
+      if (s?.tenant_id) return s.tenant_id;
+    } catch {
+      /* migration 032 not applied yet */
+    }
+  }
+  return null;
+}
+
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   // Liveness probe for the client circuit breaker. No auth, no D1, never cached.
   if (path === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -433,13 +529,39 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
   if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  // Profiles God stored (module profile): public read, cached 30 s at the edge.
+  if (path === '/profiles' && req.method === 'GET') return publicProfiles(env.DB as unknown as RulesDb);
+  if (path === '/quiz-dash/decks' && req.method === 'GET') return publicQuizDecks(env.DB as unknown as RulesDb);
+  if (path === '/rooms' || path.startsWith('/rooms/')) {
+    const pid = await playerFromToken(env, req);
+    let isGod = false;
+    let nickname = '';
+    if (pid) {
+      const tok = bearer(req);
+      const role = tok ? await playerRoleByTokenHash(env.DB, await sha256Hex(tok), parseAGodIds(env.NES_A_GOD_IDS)) : null;
+      isGod = role === 'god' || role === 'super_god' || role === 'a_god';
+      const pRow = await env.DB.prepare('SELECT nickname FROM players WHERE playerId=?').bind(pid).first<{ nickname: string | null }>().catch(() => null);
+      nickname = pRow?.nickname ?? '';
+    }
+    const out = await roomsApi(req, env, path.slice('/rooms'.length), { playerId: pid, isGod, nickname }, normalizeAppBase(env.APP_BASE));
+    if (out) return out;
+  }
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
   // God-only pictures (flow-editor 0.1.1): unpublished / editor-only files from the private R2 bucket EDITOR_ASSETS.
   if (path.startsWith('/god/asset/')) return flowEditorAssetApi(req, env, path.slice('/god/asset/'.length));
+  // Flow editor save (flow-editor 0.1.2): God edits Case 01 -> validates the YAML -> opens a PR on the case file.
+  if (path === '/god/editor-pr' || path.startsWith('/god/editor-pr/')) return flowEditorSaveApi(req, env, path.slice('/god/editor-pr'.length));
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
+  // Star Spin (star-spin 0.1.0): prize spins (God-only lab:view), party wheels & share links.
+  if (path.startsWith('/wheel/')) {
+    const t = bearer(req);
+    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
+    const canLab = me ? await canFor(env.DB, { role: me.role, via: 'token', playerId: me.playerId }, 'lab:view') : false;
+    return starSpinApi(req, env.DB as unknown as GamDb, path.slice('/wheel'.length), { playerId: me?.playerId ?? null, canLab });
+  }
   // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
   if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
@@ -543,6 +665,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       }
       verified = 1;
     }
+    const runTenantId = await resolveRunTenantScope(env, b.shareCode ?? b.roomCode, run.challengerSessionId || null);
+    if (runTenantId) {
+      const memberCheck = await checkActiveTenantMember(corpEnvOf(env), verified ? pid : null, runTenantId);
+      if (!memberCheck.ok) return err(404, 'not found');
+    }
     const nick = cleanNick(run.nickname);
     const ruleset = rulesetFor(run) ?? legacyRuleset(run.game);
     // A finished verified run with a score is a win for the daily streak, once per session.
@@ -557,12 +684,19 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
          nickname=CASE WHEN players.nickname='' THEN excluded.nickname ELSE players.nickname END`,
     ).bind(pid, nick, now, now, verified).run();
     // Idempotent by sessionId; a later verified submit upgrades an earlier unverified copy.
-    const res = await env.DB.prepare(
-      `INSERT INTO runs (sessionId,playerId,nickname,game,difficulty,seed,score,timeMs,version,ruleset,ts,challenger_session,integrity_ok,verified,created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)
-       ON CONFLICT(sessionId) DO UPDATE SET verified=1 WHERE excluded.verified=1 AND runs.playerId=excluded.playerId`,
-    ).bind(run.sessionId, pid, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
-      run.challengerSessionId || null, verified, now).run();
+    const res = runTenantId
+      ? await env.DB.prepare(
+          `INSERT INTO runs (sessionId,playerId,nickname,game,difficulty,seed,score,timeMs,version,ruleset,ts,challenger_session,integrity_ok,verified,created_at,tenant_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)
+           ON CONFLICT(sessionId) DO UPDATE SET verified=1 WHERE excluded.verified=1 AND runs.playerId=excluded.playerId`,
+        ).bind(run.sessionId, pid, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
+          run.challengerSessionId || null, verified, now, runTenantId).run()
+      : await env.DB.prepare(
+          `INSERT INTO runs (sessionId,playerId,nickname,game,difficulty,seed,score,timeMs,version,ruleset,ts,challenger_session,integrity_ok,verified,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)
+           ON CONFLICT(sessionId) DO UPDATE SET verified=1 WHERE excluded.verified=1 AND runs.playerId=excluded.playerId`,
+        ).bind(run.sessionId, pid, nick, run.game, run.difficulty, run.seed, run.score, run.timeMs, run.version, ruleset, run.timestampMs || now,
+          run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
     const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
@@ -580,6 +714,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (!ruleset) return err(400, 'unsupported ruleset');
     const limit = Math.min(100, Math.max(1, Number(u.searchParams.get('limit')) || 20));
     const live = await liveRunFilter(env.DB as unknown as GamDb);
+    const tenantExclude = (await hasRunsTenantColumn(env.DB)) ? ' AND r.tenant_id IS NULL' : '';
     const rulesetClause = across ? '' : ' AND r.ruleset=?';
     const rankOrder = across ? 'x.score DESC' : 'x.score DESC, x.timeMs ASC';
     const listOrder = across ? 'score DESC, playerId ASC' : 'score DESC, timeMs ASC';
@@ -589,7 +724,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
          x.ruleset, x.version, x.game, x.difficulty, ${picJoin.select} AS picture_url,
          RANK() OVER (ORDER BY ${rankOrder}) AS rank
        FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.playerId ORDER BY r.score DESC, r.timeMs ASC) AS rn
-             FROM runs r WHERE r.game=? AND r.difficulty=?${rulesetClause} AND r.verified=1${live}) x
+             FROM runs r WHERE r.game=? AND r.difficulty=?${rulesetClause} AND r.verified=1${tenantExclude}${live}) x
        LEFT JOIN players p ON p.playerId=x.playerId
        ${picJoin.join}
        WHERE x.rn=1
@@ -611,7 +746,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ ok: true, game, difficulty: diff, ruleset, rows, ...(me !== undefined ? { me } : {}) });
   }
 
-  const share = await shareApi(req, env, path);
+  const orgRes = await corporateConnectApi(req, corpEnvOf(env), path);
+  if (orgRes) return orgRes;
+
+  const share = await shareApi(req, shareEnvWithTenantGate(env), path);
   if (share) return share;
 
   return err(404, 'no such endpoint');
@@ -685,6 +823,9 @@ export default {
     console.log(out.ok ? `github-team-sync ${out.state}${out.state === 'ready' ? ` applied=${out.applied} failed=${out.failed}` : ''}` : `github-team-sync failed ${out.error}`);
   },
   async fetch(req: Request, env: Env): Promise<Response> {
+    return withSecurityHeaders(await this.handleFetch(req, env));
+  },
+  async handleFetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     let BASE: string;
     try { BASE = normalizeAppBase(env.APP_BASE); } catch { return err(500, 'invalid deployment base'); }
@@ -701,7 +842,7 @@ export default {
       // Admin SPA: /never/god and deep links /never/god/<section>/<id>. Relative asset URLs are rewritten to absolute /never/ paths.
       // Flow editor (God-only, read-only case/world viewer): /never/editor, same headers and base rewrite as /god.
       if (path === '/god' || path.startsWith('/god/') || path === '/editor' || path === '/editor/') {
-        const res = await asset(req, env, path.startsWith('/editor') ? '/editor.html' : '/god.html', BASE);
+        const res = await asset(req, env, path.startsWith('/editor') || path === '/god/github/editor' ? '/editor.html' : '/god.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         headers.set('x-frame-options', 'DENY');
@@ -712,10 +853,20 @@ export default {
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       if (path === '/modules.json') return new Response('Not found', { status: 404 }); // admin-only via /api/god/modules
+      // Playgrounds (nes-admin-playgrounds-menu): static demo pages under /never/playgrounds/<id>/. Static Assets run with
+      // html_handling "none", so map the folder URL (with or without the trailing slash) to its index.html.
+      const playground = /^\/playgrounds\/([a-z0-9-]+)\/?$/.exec(path);
+      if (playground) {
+        if (!path.endsWith('/')) return Response.redirect(`${url.origin}${BASE}${path}/${url.search}`, 301);
+        const res = await asset(req, env, `${path}index.html`, BASE);
+        const headers = new Headers(res.headers);
+        headers.set('x-robots-tag', 'noindex, nofollow');
+        return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+      }
       const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);
       if (sharePage) {
         const code = sharePage[1]!;
-        if (sharePage[2]) return shareOgResponse(env, code);
+        if (sharePage[2]) return shareOgResponse(shareEnvWithTenantGate(env), code);
         const res = await asset(req, env, '/index.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('cache-control', 'no-store');
@@ -723,10 +874,16 @@ export default {
         headers.delete('etag');
         if (res.status !== 200) return new Response(res.body, { status: res.status, headers });
         let html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
-        html = await shareLandingHtml(html, env, req, code, BASE);
+        html = await shareLandingHtml(html, shareEnvWithTenantGate(env), req, code, BASE);
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       const res = await asset(req, env, path, BASE);
+      // Playground pages (e.g. /never/playgrounds/kido-ui/index.html) keep their own relative ./assets URLs: no <base href> injection.
+      if (path.startsWith('/playgrounds/')) {
+        const headers = new Headers(res.headers);
+        headers.set('x-robots-tag', 'noindex, nofollow');
+        return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+      }
       if (res.status === 200 && res.headers.get('content-type')?.includes('text/html')) {
         const headers = new Headers(res.headers); headers.delete('etag');
         if (path === '/callback') {

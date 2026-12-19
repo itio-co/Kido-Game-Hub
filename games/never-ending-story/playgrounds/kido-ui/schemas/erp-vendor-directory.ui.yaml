@@ -1,0 +1,196 @@
+schema: kido-ui/0.1
+id: erp-vendor-directory
+title: ERP — Vendor Directory & Master-Detail
+description: Interactive sortable/paginated Data Table, responsive Master-Detail inspector, Audit Drawer, and Approval Modal.
+density: compact
+root:
+  id: vd-page
+  ui:component: page
+  props:
+    title: Enterprise Vendor Directory
+    subtitle: Procurement ERP · Data Table, Master-Detail, Slide-over Drawer & Approval Modal
+    badge: Q4 Active Ledger
+  children:
+    - id: vd-toolbar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+        justify: between
+      children:
+        - id: vd-status
+          ui:component: text
+          bind: statusMessage
+          props:
+            variant: muted
+        - id: vd-actions
+          ui:component: stack
+          props:
+            direction: horizontal
+            align: center
+          children:
+            - id: vd-btn-drawer
+              ui:component: button
+              props:
+                label: Open Audit Drawer
+                variant: secondary
+                size: sm
+                action: openAuditDrawer
+            - id: vd-btn-modal
+              ui:component: button
+              props:
+                label: Approve Selected
+                variant: primary
+                size: sm
+                action: openApproveModal
+    - id: vd-table-panel
+      ui:component: panel
+      props:
+        title: Approved Vendors Ledger
+        subtitle: Search, sort columns, select multiple rows, and paginate through supplier accounts
+      children:
+        - id: vd-data-table
+          ui:component: data-table
+          bind: vendors
+          props:
+            rowKey: code
+            sortable: true
+            filterable: true
+            paginated: true
+            pageSize: 4
+            selectable: multi
+            selectedBind: selectedVendorCodes
+            searchPlaceholder: Search by vendor, region, or tier...
+            columns:
+              - key: code
+                label: Code
+              - key: name
+                label: Vendor Name
+              - key: region
+                label: Region
+              - key: tier
+                label: Tier
+              - key: annualSpend
+                label: Annual Spend ($)
+                align: right
+              - key: status
+                label: Status
+    - id: vd-master-detail
+      ui:component: master-detail
+      bind: vendors
+      props:
+        itemKey: code
+        titleKey: name
+        subtitleKey: region
+        badgeKey: tier
+        masterTitle: Vendor Accounts
+        splitRatio: 0.34
+        searchable: true
+        selectedBind: activeVendorCode
+        selectedItemBind: selectedVendor
+      children:
+        - id: vd-detail-grid
+          ui:component: grid
+          props:
+            columns: 2
+          children:
+            - id: vd-field-name
+              ui:component: form-field
+              props:
+                label: Legal Entity Name
+                colSpan: 6
+              children:
+                - id: vd-input-name
+                  ui:component: text-input
+                  bind: selectedVendor.name
+            - id: vd-field-contact
+              ui:component: form-field
+              props:
+                label: Account Contact
+                colSpan: 6
+              children:
+                - id: vd-input-contact
+                  ui:component: text-input
+                  bind: selectedVendor.contact
+            - id: vd-field-region
+              ui:component: form-field
+              props:
+                label: Operating Region
+                colSpan: 6
+              children:
+                - id: vd-input-region
+                  ui:component: text-input
+                  bind: selectedVendor.region
+            - id: vd-field-status
+              ui:component: form-field
+              props:
+                label: Compliance Status
+                colSpan: 6
+              children:
+                - id: vd-select-status
+                  ui:component: select
+                  bind: selectedVendor.status
+                  props:
+                    options:
+                      - label: Verified
+                        value: Verified
+                      - label: Under Review
+                        value: Under Review
+                      - label: Hold
+                        value: Hold
+    - id: vd-audit-drawer
+      ui:component: drawer
+      bind: ui.auditDrawerOpen
+      props:
+        title: Vendor Compliance Audit
+        placement: right
+        size: md
+        confirmLabel: Save Audit Note
+        confirmAction: saveAuditNote
+        cancelLabel: Close
+      children:
+        - id: vd-drawer-info
+          ui:component: text
+          props:
+            text: Review tax certificates, SLA adherence, and payment term overrides for the active supplier.
+            variant: muted
+        - id: vd-drawer-field-note
+          ui:component: form-field
+          props:
+            label: Auditor Notes
+          children:
+            - id: vd-drawer-input-note
+              ui:component: text-input
+              bind: ui.auditNote
+              props:
+                placeholder: Enter Q4 compliance review remarks...
+        - id: vd-drawer-toggle-iso
+          ui:component: toggle
+          bind: ui.isoVerified
+          props:
+            label: ISO 27001 Certificate Verified
+    - id: vd-approve-modal
+      ui:component: modal
+      bind: ui.approveModalOpen
+      props:
+        title: Confirm Tier Upgrade Approval
+        size: md
+        confirmLabel: Confirm Approval
+        confirmAction: confirmVendorApproval
+        cancelLabel: Cancel
+      children:
+        - id: vd-modal-desc
+          ui:component: text
+          props:
+            text: Approving this change elevates the selected vendor(s) to Preferred Tier with Net 45 settlement terms.
+            variant: default
+        - id: vd-modal-reason-field
+          ui:component: form-field
+          props:
+            label: Approver Sign-off
+          children:
+            - id: vd-modal-reason-input
+              ui:component: text-input
+              bind: ui.approvalSignoff
+              props:
+                placeholder: Your name or approval ticket ID

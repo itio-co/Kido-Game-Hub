@@ -28,4 +28,5 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
+| 0.1.1 | schema nes-case/0.2 (ยังรับ 0.1 ได้): ห้องหนึ่งมีหลายฉากได้ แยกตามหน้าจอ ช่วงเวลา (scenes[].time: now / afternoon / yesterday) และชั้น · ฉากมี title screen floor shot enter · จุดกดมี when doneEvidence flag unlessFlag toEvent (ลิงก์ไปอีเวนต์อื่น) และ action แบบ Case 01 · ส่วนใหม่ timeSlots[] dialogues[] goals[] · ฉาก close-up ใช้ภาพตัวละครหรือสิ่งของได้ (nes-case01-flow) |
 | 0.1.0 | รุ่นแรก: reader, validator, md generator, case02.yaml (ลิงก์ไปคลัง `world` ด้วย id) · `chapters[]` (ทุกขั้นอยู่ในบทเดียวตามลำดับ) · `scenes[]` ฉากสำรวจห้อง (ภาพ + จุดกด) · จุดกดผูกกับฉาก (scene / step / page) ห้องมีจุดกดหรือภาพไม่ได้ |

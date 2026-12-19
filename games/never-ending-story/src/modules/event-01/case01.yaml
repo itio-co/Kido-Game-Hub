@@ -1,0 +1,1625 @@
+# nes-case/0.2: Case 01 «เยี่ยมบ้านคุณย่า · อัลบั้มครอบครัวที่หายไป» as structured data (story nes-case01-flow).
+# Source of truth for Case 01 going forward. The flow editor reads it; the game still plays public/data/case-flow.json until Case 01 switches to this file.
+# Written from public/data/case-flow.json (event-01@1.1.5, event-core) + src/locales/{th,en}.json; texts copied verbatim. "source" keeps the case-flow.json slug.
+# Layout (owner, 2026-12-16): by room, one frame per room with its hotspots; a separate frame per time slot (now / afternoon / yesterday) where the room has time images;
+# the opening comic (3 pages) and ending comic (5 pages) are steps; the 3 minigames are minigame steps; house-map spots that open Case 02 link to ?event=case-02.
+# Case 01 is free-roam, so the step edges only show where the minigames sit between the opening and the ending.
+# New in 0.2: timeSlots[], dialogues[], goals[], calendarTravel; scenes[] may repeat a room (one per time slot / close-up screen) and carry time, floor, screen, title.
+'@context':
+- ../world/context.yaml
+- room:
+    '@type': '@id'
+  toRoom:
+    '@type': '@id'
+  to:
+    '@type': '@id'
+  from:
+    '@type': '@id'
+  who:
+    '@type': '@id'
+  revealedBy:
+    '@type': '@id'
+  reveals:
+    '@type': '@id'
+  solvedBy:
+    '@type': '@id'
+  foundAt:
+    '@type': '@id'
+  playedAtStep:
+    '@type': '@id'
+  onFailBack:
+    '@type': '@id'
+  minigame:
+    '@type': '@id'
+  goto:
+    '@type': '@id'
+  set:
+    '@type': '@id'
+  sets:
+    '@type': '@id'
+  scene:
+    '@type': '@id'
+  dialogue:
+    '@type': '@id'
+  next:
+    '@type': '@id'
+  toEvent:
+    '@type': '@id'
+schema: nes-case/0.2
+case:
+  id: case-01
+  event: event-01
+  title:
+    th: คดี 01 อัลบั้มครอบครัวที่หายไป
+    en: Case 01
+  visibility: public
+  coordinates: percent of the picture of the scene or step that owns the hotspot (Case 01 images are 720x1280; house map 864x1152)
+  assets: public/img/
+  runtimeSource: public/data/case-flow.json (the game still plays this until Case 01 switches to this file)
+  houseMapFloors:
+  - floor: 1
+    view: place/grandma-house/plan-1f
+  - floor: 2
+    view: place/grandma-house/plan-2f
+characters:
+- id: me
+  ref: character/player
+- id: mom
+  ref: character/mom
+- id: grandma
+  ref: character/grandma-mali
+- id: mek
+  ref: character/uncle-mek
+- id: rin
+  ref: character/aunt-rin
+- id: poster
+  name:
+    th: โปสเตอร์
+    en: Poster
+- id: floor-plan
+  name:
+    th: แผนผัง
+    en: Floor plan
+- id: rewind
+  name:
+    th: ย้อนเวลา
+    en: Time rewind
+- id: narrator
+  name:
+    th: คำบรรยาย
+    en: Narration
+questions:
+- id: who
+  prompt:
+    th: 1. ใครย้ายอัลบั้ม?
+    en: 1. Who moved the album?
+  answer:
+    th: น้าริน
+    en: Aunt Rin
+  mode: portrait
+  evidence:
+  - clue:E01
+  - clue:E03
+  hint:
+    th: ลองอ่านกระดาษบนโต๊ะอีกทีสิจ๊ะ ใครเป็นคนเขียนไว้นะ
+    en: Try reading the paper on the table again. Who wrote it?
+  options:
+  - value: grandma
+    label:
+      th: ย่ามะลิ
+      en: Grandma Mali
+  - value: mek
+    label:
+      th: ลุงเมฆ
+      en: Uncle Mek
+  - value: rin
+    label:
+      th: น้าริน
+      en: Aunt Rin
+  source: flow/question/who
+- id: why
+  prompt:
+    th: 2. ย้ายทำไม?
+    en: 2. Why was it moved?
+  answer:
+    th: น้ำหกบนโต๊ะ
+    en: Water spilled on the table
+  mode: chips
+  evidence:
+  - clue:E02
+  - clue:E06
+  hint:
+    th: ผ้าในครัวยังเปียก และแจกันถูกเติมน้ำใหม่ ลองย้อนเวลาดูว่าเกิดอะไรขึ้น
+    en: The kitchen cloth is still wet and the vase has been refilled. Try rewinding time to see what happened.
+  options:
+  - value: water
+    label:
+      th: น้ำหกบนโต๊ะ
+      en: Water spilled on the table
+  - value: hide
+    label:
+      th: แอบซ่อนไว้
+      en: Hidden away
+  - value: look
+    label:
+      th: หยิบไปดูรูป
+      en: Taken to look at the photos
+  source: flow/question/why
+- id: where
+  prompt:
+    th: 3. เก็บไว้ที่ไหน? (แตะบนแผนผัง)
+    en: 3. Where was it put? (tap the floor plan)
+  answer:
+    th: ห้องทำงานชั้น 2 (ใต้หน้าต่าง)
+    en: Study on floor 2 (under the window)
+  mode: map
+  evidence:
+  - clue:E04
+  hint:
+    th: รูปเก่า ๆ บ้านนี้เขาเก็บไว้ที่เดียวกันมาตลอดแหละ ลองต่อแผนที่ที่หล่นกระจายอยู่ดูสิ
+    en: This house has always kept old photos in the same place. Try assembling the map pieces that are scattered around.
+  options:
+  - value: living
+    label:
+      th: ห้องนั่งเล่น
+      en: Living room
+  - value: study
+    label:
+      th: ห้องทำงานชั้น 2 (ใต้หน้าต่าง)
+      en: Study on floor 2 (under the window)
+  - value: kitchen
+    label:
+      th: ครัว
+      en: Kitchen
+  source: flow/question/where
+timeSlots:
+- id: yesterday
+  part: day
+  title:
+    th: เมื่อวานเย็น (21 ต.ค.)
+    en: Yesterday evening (21 Oct)
+  unlockBy:
+  - clue:E02
+- id: afternoon
+  part: hour
+  title:
+    th: บ่ายนี้ 14:00
+    en: This afternoon, 2:00 p.m.
+  unlockBy:
+  - clue:E01
+  - clue:E06
+- id: now
+  part: hour
+  title:
+    th: ตอนนี้ 17:00
+    en: Now, 5:00 p.m.
+calendarTravel: false
+clues:
+- id: E01
+  title:
+    th: ข้อความของน้าริน
+    en: Aunt Rin's note
+  text:
+    th: 'ข้อความของน้าริน: "ขอย้ายเก็บก่อน — ริน / เก็บตามผังเดิมนะ โต๊ะยังเปียกอยู่"'
+    en: 'Aunt Rin''s note: "I had to move it for now — Rin / Please put it back by the usual plan. The table is still wet."'
+- id: E02
+  title:
+    th: โต๊ะที่เปียก
+    en: The wet table
+  text:
+    th: โต๊ะที่เปียก (น้ำจากแจกันหก)
+    en: The wet table (water from the vase spilled)
+- id: E03
+  title:
+    th: กล่องมีรูปดาว
+    en: A box with a star
+  text:
+    th: 'ลุงเมฆ: กล่องมีรูปดาว'
+    en: 'Uncle Mek: a box with a star on it'
+- id: E04
+  title:
+    th: แผนผังที่เก็บภาพ
+    en: The photo storage plan
+  text:
+    th: 'แผนผังบ้าน: ภาพถ่ายเก็บใต้หน้าต่างห้องทำงานชั้น 2'
+    en: 'House plan: photos are kept under the study window on floor 2'
+- id: E06
+  title:
+    th: ผ้าเปียกและแจกันเติมน้ำใหม่
+    en: A wet cloth and a refilled vase
+  text:
+    th: ผ้าในครัวยังเปียก และแจกันถูกเติมน้ำใหม่ — มีคนเช็ดน้ำหกแล้วจัดแจกันใหม่
+    en: The kitchen cloth is still wet and the vase has been refilled — someone wiped up the spill and set the vase again.
+minigames:
+- id: crossword
+  module: crossword
+  title:
+    th: ครอสเวิร์ดของลุงเมฆ
+    en: Crossword
+  playedAtStep: crossword
+  outputs:
+    won:
+      type: boolean
+  source: flow/minigame/crossword
+- id: jigsaw
+  module: jigsaw
+  title:
+    th: จิ๊กซอว์แผนผังบ้าน
+    en: Jigsaw
+  playedAtStep: jigsaw
+  outputs:
+    won:
+      type: boolean
+  source: flow/minigame/jigsaw
+  produces:
+  - clue:E04
+- id: slide
+  module: slide
+  title:
+    th: ตัวล็อกเลื่อนบล็อก
+    en: Sliding block
+  playedAtStep: slide
+  outputs:
+    won:
+      type: boolean
+  source: flow/minigame/slide
+rooms:
+- id: house-map
+  place: place/grandma-house
+- id: living
+  place: place/grandma-house/living
+- id: kitchen
+  place: place/grandma-house/kitchen
+- id: study
+  place: place/grandma-house/study
+- id: grandma
+  place: place/grandma-house/grandma-bedroom
+  locked:
+    message:
+      th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+      en: Grandma's bedroom is locked. You can't go in yet.
+- id: mek
+  place: place/grandma-house/mek-bedroom
+  locked:
+    message:
+      th: ห้องนอนลุงเมฆกับป้า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+      en: Uncle Mek and Auntie's bedroom is locked. You can't go in yet.
+scenes:
+- id: house-map-1f
+  kind: explore
+  room: house-map
+  view: place/grandma-house/plan-1f
+  title:
+    th: แผนผังบ้านย่า
+    en: House map
+  screen: house-map
+  floor: 1
+  source: flow/scene/house-map
+  hotspots:
+  - id: living
+    kind: door
+    x: 38.7
+    y: 48.4
+    label:
+      th: ห้องนั่งเล่น (จุดเริ่ม)
+      en: Living room
+    to: living
+    action:
+      type: go
+      scene: living-now
+    source: flow/house-map/living
+  - id: kitchen
+    kind: door
+    x: 76.7
+    y: 60.8
+    label:
+      th: ครัว
+      en: Kitchen
+    to: kitchen
+    action:
+      type: go
+      scene: kitchen-now
+    source: flow/house-map/kitchen
+  - id: grandma-room
+    kind: object
+    x: 29.6
+    y: 79.9
+    label:
+      th: ห้องนอนย่า (ล็อก)
+      en: Grandma's bedroom (locked)
+    action:
+      type: locked
+      text:
+        th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+        en: Grandma's bedroom is locked. You can't go in yet.
+    source: flow/house-map/grandma-room
+  - id: stairs-up
+    kind: object
+    x: 38.0
+    y: 27.3
+    label:
+      th: บันไดขึ้นชั้น 2
+      en: Stairs up
+    action:
+      type: floor
+      floor: 2
+    source: flow/house-map/stairs-up
+  shot: shot/case-01/house-map-1f
+- id: house-map-2f
+  kind: explore
+  room: house-map
+  view: place/grandma-house/plan-2f
+  title:
+    th: แผนผังบ้านย่า
+    en: House map
+  screen: house-map
+  floor: 2
+  source: flow/scene/house-map
+  hotspots:
+  - id: study
+    kind: door
+    x: 76.7
+    y: 60.8
+    label:
+      th: ห้องทำงาน (ชั้น 2)
+      en: Study (upstairs)
+    to: study
+    action:
+      type: go
+      scene: study
+    source: flow/house-map/study
+  - id: mek-room
+    kind: object
+    x: 51.3
+    y: 79.9
+    label:
+      th: ห้องนอนลุงเมฆกับป้า (ล็อก)
+      en: Uncle Mek and Auntie's bedroom (locked)
+    unlessFlag: feature:case-02
+    action:
+      type: locked
+      text:
+        th: ห้องนอนลุงเมฆกับป้า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+        en: Uncle Mek and Auntie's bedroom is locked. You can't go in yet.
+    source: flow/house-map/mek-room
+  - id: case02-mek
+    kind: object
+    x: 51.3
+    y: 79.9
+    label:
+      th: ห้องนอนลุงเมฆ (คดี 02)
+      en: Uncle Mek's room (Case 02)
+    toEvent: case-02
+    flag: feature:case-02
+    action:
+      type: open-event
+      event: case-02
+    source: flow/house-map/case02-mek
+  - id: case02-deck
+    kind: object
+    x: 20.5
+    y: 22.0
+    label:
+      th: ระเบียงชั้น 2 (คดี 02)
+      en: 2F deck (Case 02)
+    toEvent: case-02
+    flag: feature:case-02
+    action:
+      type: open-event
+      event: case-02
+    source: flow/house-map/case02-deck
+  - id: stairs-down
+    kind: object
+    x: 38.0
+    y: 27.3
+    label:
+      th: บันไดลงชั้น 1
+      en: Stairs down
+    action:
+      type: floor
+      floor: 1
+    source: flow/house-map/stairs-down
+  shot: shot/case-01/house-map-2f
+- id: living-now
+  kind: explore
+  room: living
+  view: place/grandma-house/living/now/wide
+  title:
+    th: ห้องนั่งเล่น
+    en: Living room
+  screen: living-room
+  time: now
+  source: flow/scene/living-room
+  hotspots:
+  - id: clock
+    kind: object
+    x: 13
+    y: 12.5
+    label:
+      th: นาฬิกา
+      en: Clock
+    action:
+      type: clock
+    source: flow/living-room/clock
+  - id: calendar
+    kind: object
+    x: 80
+    y: 27
+    label:
+      th: ปฏิทินของย่า
+      en: Grandma calendar
+    action:
+      type: calendar
+    source: flow/living-room/calendar
+  - id: tray
+    kind: object
+    x: 41
+    y: 37
+    label:
+      th: ถาดชิ้นแผนผัง
+      en: Map tray
+    when: now
+    doneEvidence: E04
+    action:
+      type: go
+      scene: tray
+    source: flow/living-room/tray
+  - id: kitchen-door
+    kind: door
+    x: 12
+    y: 25.3
+    label:
+      th: ประตูไปครัว
+      en: Door to the kitchen
+    to: kitchen
+    action:
+      type: go
+      scene: kitchen-now
+    source: flow/living-room/kitchen-door
+  - id: grandma-door
+    kind: object
+    x: 92
+    y: 33.8
+    label:
+      th: ประตูห้องนอนย่า
+      en: Door to Grandma's bedroom
+    when: now
+    action:
+      type: locked
+      text:
+        th: ห้องนอนของย่า ล็อกไว้อยู่ ยังเข้าไม่ได้นะ
+        en: Grandma's bedroom is locked. You can't go in yet.
+    source: flow/living-room/grandma-door
+  - id: star-box
+    kind: object
+    x: 85.3
+    y: 70.5
+    label:
+      th: กล่องรูปดาว (ข้างโซฟา)
+      en: Star box by the sofa
+    when: now
+    action:
+      type: toast
+      text:
+        th: สัญลักษณ์ตรงแล้ว แต่ตำแหน่งนี้ตรงกับผังเก็บภาพถ่ายหรือยัง?
+        en: The symbol is right, but does this spot match the photo storage plan?
+    source: flow/living-room/star-box
+  - id: table
+    kind: object
+    x: 42
+    y: 71.1
+    label:
+      th: โต๊ะกลาง
+      en: Coffee table
+    when: now
+    doneEvidence: E01
+    action:
+      type: go
+      scene: table
+    source: flow/living-room/table
+  - id: mek
+    kind: object
+    x: 17.8
+    y: 49.6
+    label:
+      th: ลุงเมฆ
+      en: Uncle Mek
+    when: now
+    doneEvidence: E03
+    action:
+      type: go
+      scene: uncle
+    source: flow/living-room/mek
+  - id: grandma
+    kind: object
+    x: 61.4
+    y: 50.1
+    label:
+      th: ย่ามะลิ
+      en: Grandma Mali
+    when: now
+    action:
+      type: go
+      scene: grandma
+    source: flow/living-room/grandma
+  - id: fan
+    kind: object
+    x: 91.5
+    y: 57.5
+    label:
+      th: พัดลมตั้งโต๊ะ
+      en: Desk fan
+    action:
+      type: egg-fan
+    source: flow/living-room/fan
+  shot: shot/case-01/living-now
+- id: living-afternoon
+  kind: explore
+  room: living
+  view: place/grandma-house/living/afternoon/wide
+  title:
+    th: ห้องนั่งเล่น
+    en: Living room
+  screen: living-room
+  time: afternoon
+  source: flow/scene/living-room
+  hotspots:
+  - id: clock
+    kind: object
+    x: 13
+    y: 12.5
+    label:
+      th: นาฬิกา
+      en: Clock
+    action:
+      type: clock
+    source: flow/living-room/clock
+  - id: calendar
+    kind: object
+    x: 80
+    y: 27
+    label:
+      th: ปฏิทินของย่า
+      en: Grandma calendar
+    action:
+      type: calendar
+    source: flow/living-room/calendar
+  - id: kitchen-door
+    kind: door
+    x: 12
+    y: 25.3
+    label:
+      th: ประตูไปครัว
+      en: Door to the kitchen
+    to: kitchen
+    action:
+      type: go
+      scene: kitchen-now
+    source: flow/living-room/kitchen-door
+  - id: star-box-past
+    kind: object
+    x: 84.3
+    y: 70.5
+    label:
+      th: กล่องรูปดาว (ข้างโซฟา)
+      en: Star box (beside the sofa)
+    when: afternoon
+    action:
+      type: toast
+      text:
+        th: กล่องนี้อยู่ที่เดิมทุกช่วงเวลา
+        en: This box stays in the same place at every time of day.
+    source: flow/living-room/star-box-past
+  - id: rin
+    kind: clue
+    x: 27
+    y: 44.2
+    label:
+      th: น้าริน (บ่ายนี้)
+      en: Aunt Rin this afternoon
+    when: afternoon
+    doneEvidence: E02
+    action:
+      type: lines
+      who: rin
+      whoLabel:
+        th: น้าริน
+        en: Aunt Rin
+      lines:
+      - th: แย่จัง แจกันล้ม น้ำหกเต็มโต๊ะเลย ต้องรีบเช็ดก่อน
+      - th: ของบนโต๊ะต้องยกออกไปก่อน เดี๋ยวเปียกหมด
+      evidence: E02
+    source: flow/living-room/rin
+  - id: fallen-vase
+    kind: clue
+    x: 38.5
+    y: 68
+    label:
+      th: แจกันล้ม
+      en: The vase fell over
+    when: afternoon
+    doneEvidence: E02
+    action:
+      type: evidence
+      evidence: E02
+      who: rewind
+      whoLabel:
+        th: 'ย้อนเวลา: บ่ายนี้'
+        en: 'Time rewind: this afternoon'
+      text:
+        th: แจกันล้ม น้ำหกนองโต๊ะ — น้ารินกำลังเช็ดอยู่ และอัลบั้มวางอยู่ข้าง ๆ เกือบเปียก!
+        en: The vase fell over and water flooded the table — Aunt Rin is wiping it up, and the album is sitting next to it, almost wet!
+    source: flow/living-room/fallen-vase
+  - id: album-then
+    kind: object
+    x: 58
+    y: 69.5
+    label:
+      th: อัลบั้ม (บ่ายนี้)
+      en: The album (this afternoon)
+    when: afternoon
+    action:
+      type: lines
+      who: rewind
+      whoLabel:
+        th: 'ย้อนเวลา: บ่ายนี้'
+        en: 'Time rewind: this afternoon'
+      lines:
+      - th: บ่ายนี้อัลบั้มยังอยู่บนโต๊ะ แต่ตอนนี้หายไป ใครยกไปตอนเช็ดน้ำนะ?
+    source: flow/living-room/album-then
+  - id: tray-afternoon
+    kind: object
+    x: 47
+    y: 37
+    label:
+      th: ถาดชิ้นแผนผัง
+      en: Floor-plan piece tray
+    when: afternoon
+    action:
+      type: toast
+      text:
+        th: ชิ้นแผนผังยังอยู่ในถาด
+        en: The floor-plan pieces are still in the tray
+    source: flow/living-room/tray-afternoon
+  - id: fan
+    kind: object
+    x: 91.5
+    y: 57.5
+    label:
+      th: พัดลมตั้งโต๊ะ
+      en: Desk fan
+    action:
+      type: egg-fan
+    source: flow/living-room/fan
+  shot: shot/case-01/living-afternoon
+- id: living-yesterday
+  kind: explore
+  room: living
+  view: place/grandma-house/living/yesterday/wide
+  title:
+    th: ห้องนั่งเล่น
+    en: Living room
+  screen: living-room
+  time: yesterday
+  source: flow/scene/living-room
+  hotspots:
+  - id: clock
+    kind: object
+    x: 13
+    y: 12.5
+    label:
+      th: นาฬิกา
+      en: Clock
+    action:
+      type: clock
+    source: flow/living-room/clock
+  - id: calendar
+    kind: object
+    x: 80
+    y: 27
+    label:
+      th: ปฏิทินของย่า
+      en: Grandma calendar
+    action:
+      type: calendar
+    source: flow/living-room/calendar
+  - id: kitchen-door
+    kind: door
+    x: 12
+    y: 25.3
+    label:
+      th: ประตูไปครัว
+      en: Door to the kitchen
+    to: kitchen
+    action:
+      type: go
+      scene: kitchen-now
+    source: flow/living-room/kitchen-door
+  - id: star-box-yesterday
+    kind: object
+    x: 84.3
+    y: 70.5
+    label:
+      th: กล่องรูปดาว (ข้างโซฟา)
+      en: Star box (beside the sofa)
+    when: yesterday
+    action:
+      type: toast
+      text:
+        th: กล่องนี้อยู่ที่เดิมทุกช่วงเวลา
+        en: This box stays in the same place at every time of day.
+    source: flow/living-room/star-box-yesterday
+  - id: grandma-yesterday
+    kind: object
+    x: 26.7
+    y: 39
+    label:
+      th: ย่ามะลิ (เมื่อวาน)
+      en: Grandma Mali (yesterday)
+    when: yesterday
+    action:
+      type: lines
+      who: grandma
+      whoLabel:
+        th: ย่ามะลิ
+        en: Grandma Mali
+      lines:
+      - th: พรุ่งนี้หลานจะมา ย่าจะหยิบอัลบั้มเล่มนี้ลงไปเปิดให้ดูตอนเช้า
+      - th: รูปเก่า ๆ บ้านเรามีที่เก็บประจำนะ แต่เล่มนี้ย่าชอบไว้ใกล้ตัว
+    source: flow/living-room/grandma-yesterday
+  - id: album-shelf
+    kind: object
+    x: 43
+    y: 30
+    label:
+      th: อัลบั้มบนชั้น
+      en: The album on the shelf
+    when: yesterday
+    action:
+      type: lines
+      who: rewind
+      whoLabel:
+        th: 'ย้อนเวลา: เมื่อวาน'
+        en: 'Time rewind: yesterday'
+      lines:
+      - th: อัลบั้มปกดอกไม้ตั้งอยู่บนชั้นบน ใกล้มือย่า
+    source: flow/living-room/album-shelf
+  - id: tray-yesterday
+    kind: object
+    x: 42.5
+    y: 37.5
+    label:
+      th: ถาดชิ้นแผนผัง
+      en: Floor-plan piece tray
+    when: yesterday
+    action:
+      type: toast
+      text:
+        th: ชิ้นแผนผังยังเรียงอยู่ในถาดครบ
+        en: All the floor-plan pieces are still arranged in the tray
+    source: flow/living-room/tray-yesterday
+  - id: fan
+    kind: object
+    x: 91.5
+    y: 57.5
+    label:
+      th: พัดลมตั้งโต๊ะ
+      en: Desk fan
+    action:
+      type: egg-fan
+    source: flow/living-room/fan
+  shot: shot/case-01/living-yesterday
+- id: study
+  kind: explore
+  room: study
+  view: place/grandma-house/study/day/wide
+  title:
+    th: ห้องทำงาน (ชั้น 2)
+    en: Study (upstairs)
+  screen: study
+  source: flow/scene/study
+  hotspots:
+  - id: leaf-box
+    kind: object
+    x: 66.5
+    y: 64
+    label:
+      th: กล่องรูปใบไม้
+      en: Leaf box
+    action:
+      type: toast
+      text:
+        th: อยู่ในโซนที่หาแล้ว ลองเทียบสัญลักษณ์กับสิ่งที่ลุงเมฆเห็นอีกครั้ง
+        en: You're in an area you've already searched. Try matching the symbol with what Uncle Mek saw again.
+    source: flow/study/leaf-box
+  - id: star-box
+    kind: object
+    x: 50.8
+    y: 63
+    label:
+      th: กล่องรูปดาว (ใต้หน้าต่าง)
+      en: Star box under the window
+    action:
+      type: go
+      scene: star-box
+    source: flow/study/star-box
+  shot: shot/case-01/study
+- id: kitchen-now
+  kind: explore
+  room: kitchen
+  view: place/grandma-house/kitchen/now/wide
+  title:
+    th: ครัว
+    en: Kitchen
+  screen: kitchen
+  time: now
+  source: flow/scene/kitchen
+  hotspots:
+  - id: cloth
+    kind: clue
+    x: 68.5
+    y: 40.5
+    label:
+      th: ผ้าเปียกบนราว
+      en: Wet cloth
+    when: now
+    doneEvidence: E06
+    action:
+      type: evidence
+      evidence: E06
+      who: narrator
+      whoLabel:
+        th: ผ้าเปียก
+        en: Wet cloth
+      text:
+        th: ผ้าที่ใช้เช็ดโต๊ะยังเปียก — มีคนเช็ดน้ำหกไปไม่นาน
+        en: The cloth used to wipe the table is still wet — someone cleaned up a spill not long ago.
+    source: flow/kitchen/cloth
+  - id: vase
+    kind: clue
+    x: 57
+    y: 50
+    label:
+      th: แจกันเติมน้ำใหม่
+      en: Refilled vase
+    when: now
+    doneEvidence: E06
+    action:
+      type: evidence
+      evidence: E06
+      who: narrator
+      whoLabel:
+        th: แจกันเติมน้ำใหม่
+        en: The refilled vase
+      text:
+        th: แจกันถูกเติมน้ำใหม่ แถวฐานยังมีรอยน้ำ — มีคนจัดใหม่หลังน้ำหก
+        en: The vase has been refilled and the base is still damp — someone set it again after the spill.
+    source: flow/kitchen/vase
+  shot: shot/case-01/kitchen-now
+- id: kitchen-afternoon
+  kind: explore
+  room: kitchen
+  view: place/grandma-house/kitchen/past/wide
+  title:
+    th: ครัว
+    en: Kitchen
+  screen: kitchen
+  time: afternoon
+  source: flow/scene/kitchen
+  hotspots: []
+  shot: shot/case-01/kitchen-past
+- id: kitchen-yesterday
+  kind: explore
+  room: kitchen
+  view: place/grandma-house/kitchen/past/wide
+  title:
+    th: ครัว
+    en: Kitchen
+  screen: kitchen
+  time: yesterday
+  source: flow/scene/kitchen
+  hotspots: []
+  shot: shot/case-01/kitchen-past
+- id: table
+  kind: explore
+  room: living
+  view: place/grandma-house/living/now/table
+  title:
+    th: โต๊ะกลาง
+    en: Coffee table
+  screen: table
+  source: flow/scene/table
+  hotspots:
+  - id: note
+    kind: clue
+    x: 35
+    y: 31.3
+    label:
+      th: ข้อความของน้าริน
+      en: Aunt Rin's note
+    doneEvidence: E01
+    action:
+      type: inspect-note
+      evidence: E01
+      front:
+        th: 'ขอย้ายเก็บก่อน
+
+          เก็บตามผังเดิมนะ
+
+          โต๊ะยังเปียกอยู่
+
+
+          — ริน'
+        en: 'I had to move it for now.
+
+          Please put it back by the usual plan.
+
+          The table is still wet.
+
+
+          — Rin'
+    source: flow/table/note
+  shot: shot/case-01/table
+- id: tray
+  kind: explore
+  room: living
+  view: place/grandma-house/living/now/shelf-tray
+  title:
+    th: ถาดชิ้นแผนผัง
+    en: Map-piece tray
+  screen: tray
+  source: flow/scene/tray
+  hotspots:
+  - id: jigsaw
+    kind: object
+    x: 58.7
+    y: 65.5
+    label:
+      th: ต่อจิ๊กซอว์แผนผังบ้าน
+      en: House-map jigsaw
+    doneEvidence: E04
+    action:
+      type: minigame
+      minigame: jigsaw
+    source: flow/tray/jigsaw
+  shot: shot/case-01/tray
+- id: grandma
+  kind: explore
+  room: living
+  view: character/grandma-mali/elder/portrait
+  title:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  screen: grandma
+  source: flow/scene/grandma
+  enter: grandma-open
+  enterWhenSolved: grandma-win
+  hotspots:
+  - id: talk
+    kind: object
+    x: 50
+    y: 42
+    label:
+      th: คุยกับย่า
+      en: Talk
+    action:
+      type: dialogue
+      dialogue: grandma-open
+    source: flow/grandma/talk
+  shot: shot/case-01/grandma
+- id: uncle
+  kind: explore
+  room: living
+  view: character/uncle-mek/case01/portrait
+  title:
+    th: ลุงเมฆ
+    en: Uncle Mek
+  screen: uncle
+  source: flow/scene/uncle
+  enter: mek-open
+  hotspots:
+  - id: talk
+    kind: object
+    x: 50
+    y: 40
+    label:
+      th: คุยกับลุงเมฆ
+      en: Talk
+    action:
+      type: dialogue
+      dialogue: mek-open
+    source: flow/uncle/talk
+  shot: shot/case-01/uncle
+- id: star-box
+  kind: explore
+  room: study
+  view: place/grandma-house/study/day/box
+  title:
+    th: กล่องรูปดาว
+    en: Star box
+  screen: star-box
+  source: flow/scene/star-box
+  hotspots:
+  - id: sticker
+    kind: object
+    x: 46.5
+    y: 70
+    label:
+      th: สติกเกอร์รูปดาว
+      en: Star sticker
+    action:
+      type: toast
+      text:
+        th: กล่องสีน้ำเงินติดรูปดาว
+        en: A blue box with a star on it
+    source: flow/star-box/sticker
+  - id: lock
+    kind: object
+    x: 52.6
+    y: 44.8
+    label:
+      th: ตัวล็อก
+      en: Lock
+    action:
+      type: box-lock
+    source: flow/star-box/lock
+  shot: shot/case-01/star-box
+- id: album
+  kind: explore
+  room: study
+  view: prop/postcard/default/in-album
+  title:
+    th: พบอัลบั้มแล้ว
+    en: Album found
+  screen: album
+  source: flow/scene/album
+  enter: album-open
+  hotspots:
+  - id: portrait
+    kind: object
+    x: 37.8
+    y: 44.5
+    label:
+      th: รูปปู่ตอนหนุ่ม
+      en: Grandfather's photo
+    action:
+      type: dialogue
+      dialogue: album-portrait
+    source: flow/album/portrait
+  - id: postcard
+    kind: object
+    x: 80
+    y: 45
+    label:
+      th: โปสเตอร์
+      en: Poster
+    action:
+      type: dialogue
+      dialogue: album-card
+    source: flow/album/postcard
+  shot: shot/case-01/album
+dialogues:
+- id: grandma-open
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: หลานมาแล้วเหรอจ๊ะ ย่าหาอัลบั้มรูปครอบครัวไม่เจอ ในนั้นมีรูปปู่ตอนหนุ่ม ๆ ด้วยนะ
+    en: You're here, dear! Grandma can't find the family album. It has a photo of Grandpa when he was young, you know.
+  source: flow/dialogue/grandma-open
+  choices:
+  - id: ask
+    label:
+      th: ถามเรื่องอัลบั้ม
+      en: Asking about the album
+    next: grandma-ask
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: grandma-ask
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: เมื่อเช้าย่ายังเห็นวางอยู่บนโต๊ะกลางเลย แต่บ่ายนี้น้ารินเข้ามาเก็บกวาดนะ
+    en: This morning Grandma still saw it on the coffee table, but this afternoon Aunt Rin came in to tidy up.
+  source: flow/dialogue/grandma-ask
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: grandma-win
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: นี่ไงรูปปู่ ขอบใจนะหลาน มานั่งดูด้วยกันมา ย่าจะเล่าให้ฟัง
+    en: There is Grandpa's photo — thank you. Sit with me; I will tell you a story
+  source: flow/dialogue/grandma-win
+  choices:
+  - id: listen
+    label:
+      th: นั่งฟังย่าเล่า
+      en: Listen to Grandma
+    action:
+      type: ending-comic
+- id: mek-open
+  who: mek
+  speaker:
+    th: ลุงเมฆ
+    en: Uncle Mek
+  text:
+    th: หนูมาได้ยังไงเนี่ย? ลุงกำลังเติมครอสเวิร์ดอยู่เลย ช่วยลุงหน่อยได้ไหม?
+    en: How did you get here? Uncle is filling in a crossword. Want to help?
+  source: flow/dialogue/mek-open
+  choices:
+  - id: help
+    label:
+      th: ช่วยเติมครอสเวิร์ด
+      en: Help finish the crossword
+    action:
+      type: minigame
+      minigame: crossword
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: mek-thanks
+  who: mek
+  speaker:
+    th: ลุงเมฆ
+    en: Uncle Mek
+  text:
+    th: ครบแล้ว! ขอบใจมากนะ รินเอาอัลบั้มใส่กล่องที่ติดรูปดาว ลุงเห็นตอนเธอยกผ่านโต๊ะ แต่ไม่ได้มองว่าเอาไปวางที่ไหน
+    en: All done! Thank you so much. Rin put the album in the box with the star. Uncle saw her carry it past the table, but he didn't see where she put it down.
+  source: flow/dialogue/mek-thanks
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: album-open
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: เจอแล้ว! หน้าปกดอกไม้เล่มนี้เอง
+    en: Found it! This is the one with the flower cover.
+  source: flow/dialogue/album-open
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: album-portrait
+  who: me
+  speaker:
+    th: หนู
+    en: Me
+  text:
+    th: ได้รูปปู่และโปสเตอร์แล้ว รีบเอาไปให้ย่าดูสิ!
+    en: You have Grandpa's photo and the poster — show Grandma!
+  source: flow/dialogue/album-portrait
+  choices:
+  - id: go
+    label:
+      th: ไปหาคุณย่า
+      en: Go to Grandma
+    action:
+      type: go
+      scene: grandma
+- id: album-rin
+  who: rin
+  speaker:
+    th: ริน
+    en: Rin
+  text:
+    th: หาเจอแล้วใช่ไหม? เมื่อกี้น้ำหกบนโต๊ะ ฉันเลยรีบยกอัลบั้มใส่กล่อง แล้วทิ้งข้อความไว้
+    en: You found it, didn't you? Water just spilled on the table, so I quickly put the album in a box and left a note.
+  source: flow/dialogue/album-rin
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: album-card
+  who: poster
+  speaker:
+    th: โปสเตอร์
+    en: Poster
+  text:
+    th: ภาพที่เหลือฝากไว้ที่ห้องสมุดวันวาน — ลิ้นชักหมายเลข 7
+    en: The rest of the pictures are at the Library of Yesterday — drawer number 7.
+  source: flow/dialogue/album-card
+  choices:
+  - id: keep
+    label:
+      th: เก็บรูปไว้ในกระเป๋า
+      en: Keep the photo in the bag
+    action:
+      type: take-poster
+- id: deduce-ok
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: เก่งมากหลาน! กุญแจอยู่ในกระเป๋าแล้ว เอาไปเปิดกล่องรูปดาวใต้หน้าต่างในห้องทำงานชั้น 2 นะ
+    en: Well done, dear! The key is in your bag. Use it to open the star box under the window in the study on floor 2.
+  source: flow/dialogue/deduce-ok
+  choices:
+  - id: go
+    label:
+      th: ขึ้นไปห้องทำงานชั้น 2
+      en: Go up to the study on floor 2
+    action:
+      type: go
+      scene: study
+- id: map-clue
+  who: floor-plan
+  speaker:
+    th: แผนผัง
+    en: Floor plan
+  text:
+    th: หมวด “ภาพถ่ายและจดหมาย” อยู่ใต้หน้าต่างห้องทำงานชั้น 2 ส่วนข้างโซฟาในห้องนั่งเล่นเป็นของเล่น
+    en: The “photos and letters” section is under the study window on floor 2. The area beside the sofa in the living room is for toys.
+  source: flow/dialogue/map-clue
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: grandma-need-poster
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: เจออัลบั้มแล้วสินะ รูปปู่ในกระเป๋าเอามาให้ย่าดูหน่อยนะ
+    en: You found the album. Show me the photo in your bag
+  source: flow/dialogue/grandma-need-poster
+  choices:
+  - id: show
+    label:
+      th: ให้ย่าดูรูป
+      en: Show Grandma the photo
+    action:
+      type: show-photo
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+- id: grandma-has-key
+  who: grandma
+  speaker:
+    th: ย่ามะลิ
+    en: Grandma Mali
+  text:
+    th: สรุปคดีได้แล้วนะ กุญแจกล่องรูปดาวอยู่ในกระเป๋า เอาไปเปิดกล่องใต้หน้าต่างในห้องทำงานสิ
+    en: The case is solved. The star-box key is in your bag — use it on the box under the study window
+  source: flow/dialogue/grandma-has-key
+  choices:
+  - id: close
+    label:
+      th: ปิด
+      en: Close
+goals:
+- id: table
+  title:
+    th: ตรวจโต๊ะกลาง
+    en: Check the coffee table
+  room:
+    th: ห้องนั่งเล่น
+    en: Living room
+  object:
+    th: โต๊ะกลาง
+    en: Coffee table
+  screen: living-room
+  doneWhen:
+  - clue:E01
+  - clue:E02
+  source: flow/goal/table
+- id: tray
+  title:
+    th: ต่อแผนผัง
+    en: Assemble the floor plan
+  room:
+    th: ห้องนั่งเล่น
+    en: Living room
+  object:
+    th: ถาดชิ้นแผนผัง
+    en: Floor-plan piece tray
+  screen: living-room
+  doneWhen:
+  - clue:E04
+  source: flow/goal/tray
+- id: mek
+  title:
+    th: คุยกับลุงเมฆ
+    en: Talk to Uncle Mek
+  room:
+    th: ห้องนั่งเล่น
+    en: Living room
+  object:
+    th: ลุงเมฆ
+    en: Uncle Mek
+  screen: living-room
+  doneWhen:
+  - clue:E03
+  source: flow/goal/mek
+- id: deduce
+  title:
+    th: สรุปคดี
+    en: Solve the case
+  room:
+    th: สมุดคดี
+    en: Case notebook
+  object:
+    th: ปุ่มสมุดคดี
+    en: Case notebook button
+  doneWhen:
+  - flag:deduced
+  source: flow/goal/deduce
+- id: box
+  title:
+    th: เปิดกล่องรูปดาว
+    en: Open the star box
+  room:
+    th: ห้องทำงาน ชั้น 2
+    en: Study, floor 2
+  object:
+    th: กล่องรูปดาว
+    en: Star box
+  screen: study
+  doneWhen:
+  - flag:solved
+  source: flow/goal/box
+- id: home
+  title:
+    th: กลับบ้าน
+    en: Go home
+  room:
+    th: บ้านของฉัน
+    en: My house
+  object:
+    th: ช่องวางของ
+    en: Storage slot
+  screen: player-room
+  source: flow/goal/home
+steps:
+- id: opening
+  title:
+    th: การ์ตูนเปิด
+    en: Opening comic
+  room: null
+  kind: comic
+  pages:
+  - id: p1
+    image: cutscene-01-p1.jpg
+    hud:
+      th: ย่าโทรมา
+      en: Grandma calls
+    caption:
+      th: คืนวันศุกร์ คุณย่ามะลิโทรมาหาแม่
+      en: Friday night, Grandma Mali calls Mom.
+    lines:
+    - who: mom
+      text:
+        th: ได้ค่ะคุณแม่ พรุ่งนี้พวกเราจะไปเยี่ยมนะคะ
+        en: Yes, Mom. We'll go visit her tomorrow.
+    - who: me
+      text:
+        th: เย้! ไปหาคุณย่า!
+        en: Yay! Let's go see Grandma!
+    source: flow/cutscene/case-01/p1
+    shot: shot/case-01/opening-p1
+  - id: p2
+    image: cutscene-01-p2.jpg
+    hud:
+      th: ถึงบ้านย่า
+      en: Arriving at Grandma's
+    caption:
+      th: เช้าวันเสาร์ ครอบครัวมาถึงบ้านของคุณย่า
+      en: Saturday morning, the family arrives at Grandma's house.
+    lines:
+    - who: grandma
+      text:
+        th: มาแล้วเหรอจ๊ะหลาน ย่าคิดถึงจังเลย
+        en: You're here, dear! Grandma has missed you so much.
+    source: flow/cutscene/case-01/p2
+    shot: shot/case-01/opening-p2
+  - id: p3
+    image: cutscene-01-p3.jpg
+    hud:
+      th: อัลบั้มหาย
+      en: The album is missing
+    caption:
+      th: แต่ย่าดูไม่สบายใจ…
+      en: But Grandma looks uneasy…
+    lines:
+    - who: grandma
+      text:
+        th: อัลบั้มหายจากชั้นจ้ะ มีรูปปู่ตอนหนุ่มด้วย
+        en: The family photo album is missing from the shelf. It has a photo of Grandpa when he was young, too.
+    - who: me
+      text:
+        th: ไม่ห่วงนะย่า หนูช่วยหาให้!
+        en: Don't worry, Grandma. I'll help look for it!
+    source: flow/cutscene/case-01/p3
+    shot: shot/case-01/opening-p3
+- id: crossword
+  title:
+    th: ครอสเวิร์ดของลุงเมฆ
+    en: Uncle Mek's crossword
+  room: living
+  kind: minigame
+  minigame: crossword
+  gives:
+  - clue:E03
+- id: jigsaw
+  title:
+    th: จิ๊กซอว์แผนผังบ้าน
+    en: House-map jigsaw
+  room: living
+  kind: minigame
+  minigame: jigsaw
+  gives:
+  - clue:E04
+- id: slide
+  title:
+    th: ตัวล็อกเลื่อนบล็อกของกล่องรูปดาว
+    en: Star-box sliding lock
+  room: study
+  kind: minigame
+  minigame: slide
+- id: ending
+  title:
+    th: การ์ตูนตอนจบ
+    en: Ending comic
+  room: null
+  kind: comic
+  pages:
+  - id: ending-p1
+    image: ending-01.jpg
+    hud:
+      th: ตอนจบ 1
+      en: Ending 1
+    caption:
+      th: หลานถืออัลบั้มกับโปสเตอร์ไปหาคุณย่า
+      en: You bring the album and poster to Grandma
+    lines:
+    - who: me
+      text:
+        th: ย่า ๆ เจอแล้ว! มีโปสเตอร์แปลก ๆ ด้วย
+        en: Grandma! I found it — and a weird poster too!
+    - who: grandma
+      text:
+        th: เอ้า เอาสิจ๊ะ มานั่งตรงนี้
+        en: Come sit here, child
+    source: flow/cutscene/case-01-ending/p1
+    shot: shot/case-01/ending-p1
+  - id: ending-p2
+    image: ending-02.jpg
+    hud:
+      th: ตอนจบ 2
+      en: Ending 2
+    caption:
+      th: ย่าเปิดดูรูปปู่ตอนหนุ่มอย่างดีใจ
+      en: Grandma looks at young Grandpa's photo
+    lines:
+    - who: grandma
+      text:
+        th: นี่ไง… ปู่ตอนยังหนุ่ม
+        en: There he is… Grandpa when he was young
+    - who: me
+      text:
+        th: ปู่หล่อจัง!
+        en: He looks so cool!
+    source: flow/cutscene/case-01-ending/p2
+    shot: shot/case-01/ending-p2
+  - id: ending-p3
+    image: ending-03.jpg
+    hud:
+      th: ตอนจบ 3
+      en: Ending 3
+    caption:
+      th: ย่าเล่าเรื่องวันนั้นอย่างอบอุ่น
+      en: She tells a warm story about that day
+    lines:
+    - who: grandma
+      text:
+        th: ตอนนั้นปู่เพิ่งซื้อจักรยานใหม่ ย่ายังจำกลิ่นน้ำมันได้เลย
+        en: He had just bought a new bicycle. I still remember the oil smell
+    source: flow/cutscene/case-01-ending/p3
+    shot: shot/case-01/ending-p3
+  - id: ending-p4
+    image: ending-04.jpg
+    hud:
+      th: ตอนจบ 4
+      en: Ending 4
+    caption:
+      th: ทั้งคู่หัวเราะกับทรงผมปู่สมัยก่อน
+      en: You both laugh at Grandpa's old haircut
+    lines:
+    - who: grandma
+      text:
+        th: แต่ทรงผมปู่… ย่าห้ามไว้แล้วนะว่าอย่าตัดแบบนั้น
+        en: But that haircut… I told him not to!
+    - who: me
+      text:
+        th: ฮ่า ๆ ปู่หน้าเหมือนลูกไก่!
+        en: Haha he looks like a fluffy chick!
+    source: flow/cutscene/case-01-ending/p4
+    shot: shot/case-01/ending-p4
+  - id: ending-p5
+    image: ending-05.jpg
+    hud:
+      th: ตอนจบ 5
+      en: Ending 5
+    caption:
+      th: คดีอัลบั้มจบแล้ว — แต่ปมห้องสมุดวันวานเพิ่งเริ่ม
+      en: The album case ends — the Yesterday Library hook begins
+    lines:
+    - who: grandma
+      text:
+        th: โปสเตอร์ใบนี้… ห้องสมุดวันวาน ลิ้นชักหมายเลข 7
+        en: This poster… Yesterday Library, drawer 7
+    - who: me
+      text:
+        th: งั้นตอนหน้าเราไปที่นั่นกัน!
+        en: Then next time we go there!
+    source: flow/cutscene/case-01-ending/p5
+    shot: shot/case-01/ending-p5
+- id: done
+  title:
+    th: จบคดี
+    en: Case complete
+  room: null
+  kind: end
+chapters:
+- id: ch1-opening
+  title:
+    th: เปิดเรื่อง (การ์ตูน)
+    en: Opening comic
+  steps:
+  - opening
+- id: ch2-minigames
+  title:
+    th: มินิเกม
+    en: Minigames
+  steps:
+  - crossword
+  - jigsaw
+  - slide
+- id: ch3-ending
+  title:
+    th: ตอนจบ (การ์ตูน)
+    en: Ending comic
+  steps:
+  - ending
+  - done
+edges:
+- from: opening
+  to: crossword
+  when: 'tap «ช่วยเติมครอสเวิร์ด» in Uncle Mek dialogue (free-roam: any order)'
+- from: opening
+  to: jigsaw
+  when: 'tap the jigsaw spot on the floor-plan tray (free-roam: any order)'
+- from: crossword
+  to: slide
+  when: crossword won; later the star-box lock opens the slide once the key is in the bag
+- from: jigsaw
+  to: slide
+  when: jigsaw won (E04); later the star-box lock opens the slide once the key is in the bag
+- from: slide
+  to: ending
+  when: 'slide won: album found, photo shown to Grandma, «นั่งฟังย่าเล่า»'
+- from: ending
+  to: done
+  when: last ending page tapped

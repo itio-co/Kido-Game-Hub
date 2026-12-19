@@ -1,0 +1,37 @@
+activeTab: profile
+selectedUserId: usr-001
+users:
+- id: usr-001
+  name: Sanguansak P.
+  email: sanguansak@itio.co
+  role: admin
+  status: Active
+  mfa: true
+- id: usr-002
+  name: Mali Petchmeesri
+  email: mali@itio.co
+  role: editor
+  status: Active
+  mfa: true
+- id: usr-003
+  name: Kido Bot
+  email: kido@itio.co
+  role: operator
+  status: Active
+  mfa: false
+- id: usr-004
+  name: Somchai K.
+  email: somchai@itio.co
+  role: viewer
+  status: Invited
+  mfa: false
+profile:
+  name: Sanguansak P.
+  email: sanguansak@itio.co
+  role: admin
+  department: Platform & Games
+  mfaRequired: true
+  auditAlerts: true
+  readOnly: false
+  adminScope: Full Organization Access
+statusMessage: Ready — select any row to inspect or edit profile details.

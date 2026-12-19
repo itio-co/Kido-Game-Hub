@@ -14,7 +14,9 @@
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox, bagPopPending } from './modules/item-box';
   import { createBackSentinel } from './lib/backStack';
-  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, readAchievements, unlocksOf, type AchievementRowData } from './modules/gamification';
+  import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, WALLET_EVENT, walletStacks, type AchievementRowData, type Wallet } from './modules/gamification';
+  import { KIDO_UI_SCREENS_FLAG, PlayerDossierKido, type DossierBagRow } from './modules/kido-ui-bridge';
+  import { readPlayerId } from './lib/playerId';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
   import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
@@ -46,10 +48,7 @@
   import { awardFromResult, setRewardStore } from './modules/item';
   import './modules/item/discover';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
-  import { StirFryGame } from './modules/stirfry';
-  import { PianoGame } from './modules/piano';
-  import { TypingGame } from './modules/typing';
-  import { TypistGame } from './modules/typist';
+  import { loadGameComponent } from './lib/moduleLoader';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { InviteGate } from './modules/invite';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
@@ -113,9 +112,11 @@
   });
   let error = $state<string | null>(null);
   let linePending = $state(pendingMerge());
-  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements'>(null);
+  let overlay = $state<null | 'calendar' | 'settings' | 'decor' | 'photo' | 'streak' | 'join-room' | 'theme' | 'room-bag' | 'achievements' | 'kido-dossier'>(null);
   /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
+  let wallet = $state<Wallet>(readWallet());
+  const walletBag = $derived(walletStacks(wallet));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
   const streakView = $derived(streak?.view ?? viewOf(emptyRecord(), bangkokDay(Date.now())));
@@ -175,8 +176,11 @@
   });
   /** Achievement page: behind `feature:achievements-page` (on for God, off for players), judged for the role this page acts as. */
   const achievementsOn = $derived(can(effective.role, ACHIEVEMENTS_PAGE_FLAG, effective.actions));
+  const kidoUiScreensOn = $derived(can(effective.role, KIDO_UI_SCREENS_FLAG, effective.actions));
   /** feature:settings-menu (ui-controls 0.1.0): the categorised Settings menu. God only for now; «view as player» shows the old sheet. */
   const settingsMenu = $derived(can(effective.role, 'feature:settings-menu', effective.actions));
+  /** feature:corporate-connect (corporate-connect 0.1.0): Corporate Connect panel in Settings. God only for now. */
+  const corporateConnectOn = $derived(can(effective.role, 'feature:corporate-connect', effective.actions));
   /** feature:first-run-login: sign-in landing (LINE or start fresh) on the first-run / logged-out screen. God only for now. */
   const firstRunLogin = $derived(can(effective.role, 'feature:first-run-login', effective.actions));
   /** feature:sticker-album (item-box 1.3.0): stickers go into one album slot, grouped by collection, with a grid/list view. God only for now. */
@@ -333,6 +337,16 @@
   });
   const achInput = $derived({ rows: achievements, metricValues: { streak_in_a_row: streakView.clean ?? 0 }, games: achGames, firstClears: session.achievements, collections: case02On ? [{ id: ZODIAC_COLLECTION, items: ZODIAC_STAR_SLUGS, owned: session.storage }] : [] });
   const achCatalog = $derived(buildCatalog(achInput));
+  const dossierBagRows = $derived.by<DossierBagRow[]>(() => {
+    const rows: DossierBagRow[] = [];
+    for (const id of walletBag.ids) {
+      rows.push({ id: `w-${id}`, name: id, kind: 'currency', qty: walletBag.counts[id] ?? 1 });
+    }
+    for (const id of session.storage) {
+      rows.push({ id: `s-${id}`, name: id, kind: 'item', qty: 1 });
+    }
+    return rows;
+  });
   function openAchievements(): void {
     overlay = 'achievements';
     void fetchAchievements().then((rows) => (achievements = rows));
@@ -387,6 +401,32 @@
   /** The practice list shows lab cards while the role has lab:view and the GOD float shows (local toggle on, not signed out). No Lab button: the list is the only door. */
   const labListed = $derived(labAllowed && floatPrefs.on && !stayOut);
   $effect(() => session.setLabAccess(labListed));
+
+  type ExitGameComponent = Component<{ onExit: () => void }>;
+  let HubGameView = $state<{ id: string; Comp: ExitGameComponent } | null>(null);
+  const hubGameRouteId = $derived(
+    playingStirfry ? 'stirfry' : playingPiano ? 'piano' : playingTypist ? 'typist' : playingTyping ? 'typing' : null,
+  );
+  $effect(() => {
+    const id = hubGameRouteId;
+    if (!id) {
+      HubGameView = null;
+      return;
+    }
+    let cancelled = false;
+    const loader =
+      id === 'stirfry'
+        ? () => loadGameComponent<{ onExit: () => void }>('stirfry', 'StirFryGame', () => import('./modules/stirfry'))
+        : id === 'piano'
+          ? () => loadGameComponent<{ onExit: () => void }>('piano', 'PianoGame', () => import('./modules/piano'))
+          : id === 'typist'
+            ? () => loadGameComponent<{ onExit: () => void }>('typist', 'TypistGame', () => import('./modules/typist'))
+            : () => loadGameComponent<{ onExit: () => void }>('typing', 'TypingGame', () => import('./modules/typing'));
+    void loader().then((Comp) => {
+      if (!cancelled) HubGameView = { id, Comp };
+    });
+    return () => { cancelled = true; };
+  });
 
   let LabView = $state<Component<{ onClose: () => void }> | null>(null);
   $effect(() => {
@@ -644,6 +684,8 @@
     onBack();
   }
   const sceneExit = $derived(placingPhoto || overlay || session.screen !== 'player-room' ? navBack : undefined);
+  /** Wish #19: the streak sheet and the streak celebration stay portrait-only. No "continue in landscape". */
+  const streakPortraitOnly = $derived((overlay === 'streak' && session.screen === 'player-room') || celebrate !== null);
 
   function finishPlacement(): void {
     placeGrandpaPhoto();
@@ -852,6 +894,9 @@
         void fetchAchievements().then((rows) => (achievements = rows));
       }
     };
+    const onWallet = () => { wallet = readWallet(); };
+    window.addEventListener(WALLET_EVENT, onWallet);
+    void fetchWallet().then((w) => (wallet = w));
     window.addEventListener(STREAK_EVENT, onStreak);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
@@ -883,7 +928,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('popstate', onBackPop);
-      window.removeEventListener(STREAK_EVENT, onStreak);
+      window.removeEventListener(WALLET_EVENT, onWallet); window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
       setRewardStore(null);
       stopRewards();
@@ -899,6 +944,9 @@
       title={appBarTitle}
       onBack={appBarBack}
       onSettings={showPrologue ? undefined : () => { void openSettings(); }}
+      showHint={showAppHint}
+      hintLabel={appHintLabel}
+      onHint={onAppHint}
     >
       {#snippet afterTitle()}
         <VersionBadge inline onUnlock={onVersionUnlock} />
@@ -906,9 +954,6 @@
     </GameStatusBar>
     <GamePlayHeader
       timer={barTimer}
-      showHint={showAppHint}
-      hintLabel={appHintLabel}
-      onHint={onAppHint}
       meta={barMeta}
     />
   {/if}
@@ -966,30 +1011,15 @@
       </MinigameHost>
     {/key}
   {:else if showingBoard}
-    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} />
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} allowOrientationBypass={!streakPortraitOnly} />
     <LeaderboardView onExit={toPractice} useV2={hasAction(effective.actions, 'feature:leaderboard-v2')} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
-  {:else if playingStirfry}
-    <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
+  {:else if hubGameRouteId}
+    <MinigameHost game={hubGameRouteId} label={gameLabel(hubGameRouteId)} onExit={toPractice}>
       {#snippet children()}
-        <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingPiano}
-    <MinigameHost game="piano" label={gameLabel('piano')} onExit={toPractice}>
-      {#snippet children()}
-        <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingTypist}
-    <MinigameHost game="typist" label={gameLabel('typist')} onExit={toPractice}>
-      {#snippet children()}
-        <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingTyping}
-    <MinigameHost game="typing" label={gameLabel('typing')} onExit={toPractice}>
-      {#snippet children()}
-        <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+        {#if HubGameView && HubGameView.id === hubGameRouteId}
+          {@const ActiveHubGame = HubGameView.Comp}
+          <ActiveHubGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+        {/if}
       {/snippet}
     </MinigameHost>
   {:else if playingLab}
@@ -1004,7 +1034,7 @@
       {/snippet}
     </MinigameHost>
   {:else}
-    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} />
+    <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={sceneExit} allowOrientationBypass={!streakPortraitOnly} />
     <DockLayout enabled={dockWide} prefs={dockPrefs} mapLocked={!session.mapUnlocked} chrome={dockChrome}>
       {#snippet panel(id)}
         {#if id === 'notebook'}
@@ -1016,7 +1046,8 @@
         {:else if id === 'bag'}
           <ItemBox
             title={t('bag.title')}
-            ownedIds={session.bag}
+            ownedIds={[...walletBag.ids, ...session.bag]}
+            counts={walletBag.counts}
             freshId={session.bagFreshId}
             emptyText={t('bag.empty')}
             closeLabel={t('bag.close')}
@@ -1175,7 +1206,7 @@
         data-testid="room-bag-btn"
         aria-label={t('hud.bag')}
         title={t('hud.bag')}
-        onclick={() => (overlay = 'room-bag')}
+        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
       >
         <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
           <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -1196,6 +1227,21 @@
             <path d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
             <path d="M7.5 6H4.6v1.4A3 3 0 0 0 7.8 10.4M16.5 6h2.9v1.4a3 3 0 0 1-3.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M12 13.8V17M8.6 20h6.8M9.8 17h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
+      {#if kidoUiScreensOn}
+        <button
+          type="button"
+          class="hud-icon room-kido-dossier"
+          data-testid="room-kido-dossier-btn"
+          aria-label={t('kidoUi.dossier.button')}
+          title={t('kidoUi.dossier.button')}
+          onclick={() => { overlay = 'kido-dossier'; void fetchWallet().then((w) => (wallet = w)); }}
+        >
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M5 4h10l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </button>
       {/if}
@@ -1221,7 +1267,8 @@
     {:else if overlay === 'room-bag' && session.screen === 'player-room'}
       <ItemBox
         title={t('bag.title')}
-        ownedIds={[...session.storage]}
+        ownedIds={[...walletBag.ids, ...session.storage]}
+        counts={walletBag.counts}
         emptyText={t('bag.empty')}
         closeLabel={t('bag.close')}
         testid="room-bag-panel"
@@ -1230,6 +1277,25 @@
       />
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
+    {:else if overlay === 'kido-dossier' && kidoUiScreensOn && session.screen === 'player-room'}
+      <PlayerDossierKido
+        playerName={readPlayerId().nickname || t('kidoUi.dossier.title')}
+        roleLabel={effective.role ?? 'player'}
+        themeId={parseTheme(save.player.uiTheme)}
+        streakCount={streakView.count}
+        streakBest={streakView.best}
+        stars={wallet.balances?.star ?? 0}
+        solvedCaseIds={save.knowledge.solvedCaseIds}
+        bagRows={dossierBagRows}
+        achievementsEarned={achCatalog.earned}
+        achievementsTotal={achCatalog.total}
+        achievementsEnabled={achievementsOn}
+        onOpenBag={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+        onOpenStreak={openStreak}
+        onOpenTheme={() => (overlay = 'theme')}
+        onOpenAchievements={openAchievements}
+        onClose={() => (overlay = null)}
+      />
     {:else if overlay === 'streak' && session.screen === 'player-room'}
 
       <StreakPanel view={streakView} {achievements} achievementsSummary={achievementsOn ? achCatalog : null} onOpenAchievements={openAchievements} synced={!!streak && !streak.pending && !offlineState.offline} onClose={() => (overlay = null)} />
@@ -1318,6 +1384,7 @@
       metronome={barMetro}
       detail={barDetail}
       menu={settingsMenu}
+      showCorporate={corporateConnectOn}
     />
 {/snippet}
 
@@ -1389,6 +1456,13 @@
     left: auto;
     z-index: 5;
     bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 2 * clamp(44px, 18cqi, 64px) + 24px);
+  }
+  /* Kido UI Player Case Dossier button (flag feature:kido-ui-screens): directly above achievements. */
+  .hud-icon.room-kido-dossier {
+    right: 12px;
+    left: auto;
+    z-index: 5;
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 3 * clamp(44px, 18cqi, 64px) + 36px);
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }

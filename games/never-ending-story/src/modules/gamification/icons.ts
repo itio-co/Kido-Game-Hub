@@ -68,6 +68,11 @@ const GLYPHS: Record<string, string> = {
     `<path ${F} stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M24 21c6 0 10 5 9 11-1 5-5 8-9 8s-8-3-9-8c-1-6 3-11 9-11z"/>` +
     `<path ${F} stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12.5 21c0-5 5-8 11.5-8s11.5 3 11.5 8z"/>` +
     `<path ${S} d="M24 13c0-2 1-4 3-5"/>`,
+  'first-clear:sudoku':
+    `<rect ${S} x="8" y="8" width="32" height="32" rx="2"/>` +
+    `<path ${S} d="M18.7 8v32M29.3 8v32M8 18.7h32M8 29.3h32"/>` +
+    `<path stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M8 24h32M24 8v32"/>` +
+    `<circle ${F} cx="13.3" cy="13.3" r="2.1"/>`,
   'first-clear:cross':
     `<rect ${S} x="8" y="8" width="32" height="32" rx="3"/><path ${S} d="M8 19h32M8 29h32M19 8v32M29 8v32"/>` +
     `<path ${F} d="M19 8h10v11H19zM8 29h11v11H8zM29 29h11v11H29z"/>`,

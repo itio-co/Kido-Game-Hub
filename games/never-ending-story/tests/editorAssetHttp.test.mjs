@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { rolldown } from 'rolldown';
-import { buildEditorData } from '../scripts/flowEditorData.mjs';
+import { privateAssetList } from '../scripts/flowEditorData.mjs';
 
 const bundle = await rolldown({ input: 'worker/index.ts' });
 const { output } = await bundle.generate({ format: 'esm' });
@@ -39,7 +39,7 @@ const db = {
 };
 const kv = { async getWithMetadata() { return { value: null, metadata: null }; }, async get() { return null; }, async put() {}, async delete() {} };
 
-const PRIVATE = buildEditorData().privateAssets;
+const PRIVATE = privateAssetList();
 assert.ok(PRIVATE.length >= 1 && PRIVATE.every((f) => !f.startsWith('public/') || f), 'private list is not empty');
 const KEY = PRIVATE[0];
 const BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);

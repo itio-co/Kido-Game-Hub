@@ -963,3 +963,90 @@ INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, cr
 INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('infra:write', 'infra', 'write', 'itio-co/nes-infra', 'infra-write', CAST(strftime('%s','now') AS INTEGER) * 1000);
 INSERT OR IGNORE INTO rbac_groups (id, domain, level, repo, github_team_slug, created_at) VALUES ('infra:admin', 'infra', 'admin', 'itio-co/nes-infra', 'infra-admin', CAST(strftime('%s','now') AS INTEGER) * 1000);
 
+
+-- profile 0.1.0 (nes-profile-settings): profiles get their own D1 tables (owner decision Q5).
+-- Apply at release. Additive and idempotent (CREATE ... IF NOT EXISTS). Nothing is stored in god_meta.
+CREATE TABLE IF NOT EXISTS profiles (
+  ns          TEXT NOT NULL,
+  id          TEXT NOT NULL,
+  profile_id  TEXT NOT NULL,
+  label       TEXT,
+  when_json   TEXT,                          -- JSON array of conditions, each { key: value }
+  values_json TEXT NOT NULL,                 -- JSON object of field values ({} = only the hidden flag is stored)
+  hidden      INTEGER NOT NULL DEFAULT 0,    -- 1 = default profile hidden by God
+  is_added    INTEGER NOT NULL DEFAULT 0,    -- 1 = profile added by God (not a code default)
+  updated_at  INTEGER NOT NULL,
+  updated_by  TEXT,
+  PRIMARY KEY (ns, id, profile_id)
+);
+CREATE TABLE IF NOT EXISTS profile_audit (
+  seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+  id         TEXT NOT NULL UNIQUE,
+  at         INTEGER NOT NULL,
+  actor      TEXT NOT NULL,                  -- role + 8 id characters, never a token
+  key        TEXT NOT NULL,                  -- ns:id:profileId
+  action     TEXT NOT NULL,                  -- set | reset | remove | hide | restore | revert
+  prev_json  TEXT,                           -- previous state { label?, when?, values, hidden? }; NULL = did not exist
+  next_json  TEXT,                           -- new state; NULL = removed / back to code
+  revert_of  TEXT
+);
+
+-- flow-editor (story nes-case01-flow): per-God unsaved drafts (per file) and ONE editor PR per God (all files). No GitHub token is stored.
+-- src/modules/flow-editor/store.ts also creates these lazily (CREATE TABLE IF NOT EXISTS), so applying this file is optional.
+CREATE TABLE IF NOT EXISTS flow_editor_drafts (
+  player_id TEXT NOT NULL,
+  file TEXT NOT NULL,          -- path inside games/never-ending-story, e.g. src/modules/event-01/case01.yaml
+  event_id TEXT,               -- the case for case files, NULL for world files
+  yaml TEXT NOT NULL,
+  base TEXT NOT NULL,          -- main | pr | draft: where the draft started
+  base_sha TEXT,               -- head commit of the God's PR when the draft started from that PR (round 5)
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, file)
+);
+CREATE TABLE IF NOT EXISTS flow_editor_prs (
+  player_id TEXT NOT NULL PRIMARY KEY,
+  login TEXT NOT NULL,         -- GitHub login that authored the PR
+  number INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  head_repo TEXT NOT NULL,     -- itio-co/Kido-Game-Hub, or the God's fork
+  branch TEXT NOT NULL,
+  state TEXT NOT NULL,         -- open | closed | merged (last known)
+  draft INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+-- the text of the last commit the editor made to each file of that PR
+CREATE TABLE IF NOT EXISTS flow_editor_pr_files (
+  player_id TEXT NOT NULL,
+  file TEXT NOT NULL,
+  yaml TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, file)
+);
+
+-- round 5: one save at a time per God (lease; a crashed save frees it after 90 s)
+CREATE TABLE IF NOT EXISTS flow_editor_locks (
+  player_id TEXT NOT NULL PRIMARY KEY,
+  token TEXT NOT NULL,
+  until INTEGER NOT NULL
+);
+
+-- Quiz Dash decks & audit log (GAME-0012 §7.2, module quiz-dash 0.1.0).
+-- Starter decks stay in code so the game works before this migration is applied.
+CREATE TABLE IF NOT EXISTS quiz_dash_decks (
+  id TEXT PRIMARY KEY,
+  deck_json TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quiz_dash_deck_audit (
+  id TEXT PRIMARY KEY,
+  at INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  deck_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  prev_json TEXT,
+  next_json TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quiz_dash_deck_audit_at ON quiz_dash_deck_audit (at DESC);

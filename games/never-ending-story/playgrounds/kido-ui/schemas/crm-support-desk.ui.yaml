@@ -1,0 +1,116 @@
+schema: kido-ui/0.1
+id: crm-support-desk
+title: CRM — Support Ticket Triage Desk
+description: Ticket queue table, SLA badges, and escalation controls with conditional engineering handoff.
+density: compact
+root:
+  id: crm-page
+  ui:component: page
+  props:
+    title: Support Ticket Triage Desk
+    subtitle: Customer Operations · Live SLA queue & Tier-2 escalation
+    badge: 3 Open Tickets
+  children:
+    - id: crm-top-badges
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: crm-badge-p1
+          ui:component: badge
+          props:
+            label: "P1 Critical: 1"
+            variant: danger
+        - id: crm-badge-sla
+          ui:component: badge
+          props:
+            label: "Median First Reply: 6m"
+            variant: success
+        - id: crm-badge-queue
+          ui:component: badge
+          props:
+            label: "On-Call: Tier-2 APAC"
+            variant: info
+    - id: crm-grid
+      ui:component: grid
+      props:
+        columns: 2
+      children:
+        - id: crm-queue-panel
+          ui:component: panel
+          props:
+            title: Incoming Ticket Queue
+            colSpan: 7
+          children:
+            - id: crm-tickets-table
+              ui:component: table
+              bind: tickets
+              props:
+                rowKey: id
+                selectedBind: selectedTicketId
+                columns:
+                  - key: id
+                    label: Ticket
+                  - key: customer
+                    label: Customer
+                  - key: subject
+                    label: Subject
+                  - key: priority
+                    label: Priority
+                  - key: status
+                    label: Status
+        - id: crm-triage-panel
+          ui:component: panel
+          props:
+            title: Escalation & Assignment
+            variant: elevated
+            colSpan: 5
+          children:
+            - id: crm-field-priority
+              ui:component: form-field
+              props:
+                label: Priority Level
+              children:
+                - id: crm-select-priority
+                  ui:component: select
+                  bind: triage.priority
+                  props:
+                    options:
+                      - label: P1 — Critical Outage
+                        value: P1
+                      - label: P2 — Degraded
+                        value: P2
+                      - label: P3 — Normal
+                        value: P3
+            - id: crm-field-assignee
+              ui:component: form-field
+              props:
+                label: Assigned Agent
+              children:
+                - id: crm-input-assignee
+                  ui:component: text-input
+                  bind: triage.assignee
+            - id: crm-toggle-escalate
+              ui:component: toggle
+              bind: triage.escalateToEng
+              props:
+                label: Escalate to On-Call Engineering
+            - id: crm-field-incident
+              ui:component: form-field
+              props:
+                label: Incident Channel / Pager Note
+              dependsOn:
+                visibleWhen:
+                  path: triage.escalateToEng
+                  truthy: true
+              children:
+                - id: crm-input-incident
+                  ui:component: text-input
+                  bind: triage.incidentNote
+            - id: crm-btn-apply
+              ui:component: button
+              props:
+                label: Update Ticket
+                variant: primary
+                action: updateTicket

@@ -288,7 +288,7 @@ const randomToken = (bytes: number) => [...crypto.getRandomValues(new Uint8Array
 /** One-time OAuth state + PKCE verifier for `playerId` (10 minutes). Only the hash of `state` is stored. */
 export async function createLinkPending(db: GroupDb, playerId: string, nowMs: number = Date.now()): Promise<{ state: string; verifier: string }> {
   await ensureGroupTables(db, nowMs);
-  await db.prepare('DELETE FROM github_link_pending WHERE expires_at < ? OR player_id=?').bind(nowMs, playerId).run();
+  await db.prepare('DELETE FROM github_link_pending WHERE expires_at < ?').bind(nowMs).run(); // round 5: keep the player's other pending states, so two tabs can each finish their own save
   const state = randomToken(24);
   const verifier = randomToken(32);
   await db.prepare('INSERT INTO github_link_pending (state_hash, player_id, verifier, created_at, expires_at) VALUES (?,?,?,?,?)')

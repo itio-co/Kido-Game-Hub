@@ -69,6 +69,7 @@ core >=0.7.1, minigame-core ^1.7.3
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.3.1 | 0.12.3 | Export `QrFrame` from public entry `src/modules/share/index.ts` for reuse by `quiz-dash` / `rooms` |
 | 1.3.0 | 0.11.0 | `findShareReferrer` ให้ประตูเชิญรู้ว่าลิงก์ชาเลนจ์/แชร์ใช้ได้ และลงผู้ชวนตอนสมัคร · แชร์ผลมาตรฐานทุกเกม: `openResultShare` สร้างข้อความตั้งต้น (ชื่อเกม ดาว คะแนนหรือเวลา ธีมคดี) แนบ `?invite=` ในลิงก์ ใช้ Web Share API เมื่อมี และมีทางเลือกคัดลอกลิงก์กับแชร์ LINE เกมแล็บแชร์ได้แต่ลิงก์ไม่พาเข้าแล็บ (`playHash` เป็น `#/`) ปุ่มใหม่อยู่หลัง `feature:share-every-game` ปุ่มแชร์เดิมของเปียโน พิมพ์ดีด คำคม ผัด และแข่งขันใช้ได้เหมือนเดิม เกมกำหนดข้อความหรือรูปเองได้ด้วย `registerShareCopy` |
 | 1.2.1 | 0.8.0 | ไดอะล็อกเข้าห้องแข่งขันใช้โทเคนธีม (`--sheet`, `--ink`, `--line`, `--paper`, `--accent`) จึงเปลี่ยนสีตามธีมจอคู่ในบ้าน บ้านย่า และสมุดคดี แทนสีฟ้าเดิม |
 | 1.2.0 | 0.7.8 | ปรับรูป OG ให้เนื้อหาอยู่กลางโซนปลอดภัย (1200×630, คอลัมน์กลาง 504 พิกเซล) รองรับครอป 1.91:1, 1:1 และ 4:5 ของ Facebook / LINE / X พื้นหลังเป็นฉากตอนจบที่หลานกับย่าดีใจด้วยกัน คะแนนใหญ่และคำท้าอยู่ครึ่งล่างไม่ทับใบหน้า ใช้ฟอนต์ไทย ชื่อและคำอธิบายชวนให้มาเล่น ใส่เมตา `og:image:width/height/type` · หน้าเข้าห้องแข่งขัน: ไดอะล็อกใส่รหัสเลื่อนหนีคีย์บอร์ดบนจอ (ตัวช่วย `installDialogKeyboard` ของ minigame-core 1.7.3) |
@@ -79,3 +80,4 @@ core >=0.7.1, minigame-core ^1.7.3
 ## แหล่งที่มาภายนอก
 ตัวสร้าง QR ในโมดูลนี้ใช้ไลบรารี uqr 0.1.3 (สัญญาอนุญาต MIT ผู้เขียน Nayuki และ Anthony Fu)
 รูปพรีวิว OG ใช้ฟอนต์ Itim (SIL Open Font License 1.1 ไฟล์สัญญาอนุญาตอยู่ที่ `src/fonts/OFL.txt`) สร้างแอตลาสด้วยสคริปต์ `scripts/build-og-atlas.py` พื้นหลังมาจากแผงล่างของ `public/img/ending-05.jpg` (ศิลป์ของเกม ฉากหลานกับย่าดีใจด้วยกัน) บีบอัดเป็นภาพ 128 สีด้วยสคริปต์ `scripts/build-og-bg.py`
+| 1.3.3 | 2026-12-19 | FEATURE-0005 Corporate Connect: support `visibility = 'tenant'` + `tenant_id` on shares, enforce 404 for non-members on all share/room/board endpoints, filter org boards to active members using `org_nickname`, and prevent landing/OG leaks. |

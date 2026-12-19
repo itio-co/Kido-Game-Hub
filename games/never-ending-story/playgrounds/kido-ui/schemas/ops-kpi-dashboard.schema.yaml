@@ -1,0 +1,23 @@
+schema: kido-data/0.1
+$id: ops-kpi-dashboard
+title: Operations KPI Dashboard Schema
+type: object
+required: [filters, services]
+properties:
+  filters:
+    type: object
+    required: [region, liveStream]
+    properties:
+      region: { type: string, enum: [global, apac, eu] }
+      liveStream: { type: boolean }
+  services:
+    type: array
+    items:
+      type: object
+      required: [service, region, p95, uptime, status]
+      properties:
+        service: { type: string }
+        region: { type: string }
+        p95: { type: string }
+        uptime: { type: string }
+        status: { type: string }

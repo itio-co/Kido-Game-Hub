@@ -1,0 +1,24 @@
+schema: kido-data/0.1
+$id: nes-character-sheet
+title: NES Character Sheet Data Schema
+type: object
+required: [quests, loadout]
+properties:
+  quests:
+    type: array
+    items:
+      type: object
+      required: [id, title, location, progress, status]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        location: { type: string }
+        progress: { type: string }
+        status: { type: string }
+  loadout:
+    type: object
+    required: [companion]
+    properties:
+      companion: { type: string, enum: [som-o, lantern, solo] }
+      brassMagnifier: { type: boolean }
+      autoPinClues: { type: boolean }

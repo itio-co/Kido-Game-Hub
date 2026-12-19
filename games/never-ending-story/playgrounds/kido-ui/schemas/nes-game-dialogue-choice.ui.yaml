@@ -1,0 +1,82 @@
+schema: kido-ui/0.1
+id: nes-game-dialogue-choice
+title: NES Game — Story Dialogue & Choices
+description: Interactive NPC dialogue panel with clue badges and conditional secret choice unlocked via dependsOn.
+density: comfortable
+root:
+  id: dlg-page
+  ui:component: page
+  props:
+    title: Grandma Mali's Veranda — Evening Conversation
+    subtitle: Never Ending Story · Dialogue & Branching Choices
+    badge: Scene · Veranda Dusk
+  children:
+    - id: dlg-clues-bar
+      ui:component: stack
+      props:
+        direction: horizontal
+        align: center
+      children:
+        - id: dlg-badge-speaker
+          ui:component: badge
+          props:
+            label: "Speaker: Grandma Mali"
+            variant: primary
+        - id: dlg-badge-mood
+          ui:component: badge
+          props:
+            label: "Mood: Warm & Reminiscent"
+            variant: success
+        - id: dlg-badge-clue
+          ui:component: badge
+          props:
+            label: "Key Clue: Silver Locket"
+            variant: warning
+    - id: dlg-speaker-panel
+      ui:component: panel
+      props:
+        title: Grandma Mali
+        subtitle: "Sips warm jasmine tea beside the wooden bookshelf"
+        variant: elevated
+      children:
+        - id: dlg-speech-text
+          ui:component: text
+          bind: dialogue.line
+        - id: dlg-toggle-locket
+          ui:component: toggle
+          bind: player.hasSilverLocket
+          props:
+            label: Player holds the Silver Locket clue (unlocks Secret Choice)
+    - id: dlg-choices-panel
+      ui:component: panel
+      props:
+        title: Your Response
+        subtitle: Choose how to continue the conversation
+      children:
+        - id: dlg-choice-stack
+          ui:component: stack
+          props:
+            direction: vertical
+          children:
+            - id: dlg-choice-1
+              ui:component: button
+              props:
+                label: "1. Ask about the locked seventh drawer in the study"
+                variant: secondary
+                action: chooseAskDrawer
+            - id: dlg-choice-2
+              ui:component: button
+              props:
+                label: "2. Offer to help sort the old postcards from Chiang Mai"
+                variant: secondary
+                action: chooseSortPostcards
+            - id: dlg-choice-secret
+              ui:component: button
+              props:
+                label: "★ [Secret] Show the Silver Locket found behind the clock"
+                variant: primary
+                action: chooseSecretLocket
+              dependsOn:
+                visibleWhen:
+                  path: player.hasSilverLocket
+                  truthy: true

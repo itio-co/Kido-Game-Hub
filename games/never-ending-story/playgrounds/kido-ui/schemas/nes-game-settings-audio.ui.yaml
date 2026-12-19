@@ -1,0 +1,116 @@
+schema: kido-ui/0.1
+id: nes-game-settings-audio
+title: NES Game — Player Settings & Audio
+description: Tabbed player preferences for Audio, Display, and Accessibility in NES Parchment theme.
+density: comfortable
+root:
+  id: settings-page
+  ui:component: page
+  props:
+    title: Game Settings & Accessibility
+    subtitle: Never Ending Story · Audio mix, display scale & reading comfort
+    badge: Profile Synced
+  children:
+    - id: settings-tabs
+      ui:component: tabs
+      bind: activeTab
+      props:
+        tabs:
+          - id: audio
+            label: Audio & Music
+          - id: display
+            label: Display
+          - id: accessibility
+            label: Accessibility
+      children:
+        - id: tab-audio
+          ui:component: panel
+          props:
+            tabId: audio
+            title: Soundscape & Voice
+          children:
+            - id: audio-toggle-bgm
+              ui:component: toggle
+              bind: audio.musicEnabled
+              props:
+                label: Background Acoustic Music
+            - id: audio-toggle-sfx
+              ui:component: toggle
+              bind: audio.sfxEnabled
+              props:
+                label: Room Ambience & Footsteps SFX
+            - id: audio-field-preset
+              ui:component: form-field
+              props:
+                label: Audio Output Mix
+              children:
+                - id: audio-select-preset
+                  ui:component: select
+                  bind: audio.mixPreset
+                  props:
+                    options:
+                      - label: Cozy Speakers
+                        value: speakers
+                      - label: Headphones (Binaural)
+                        value: headphones
+                      - label: Night Mode (Soft)
+                        value: night
+        - id: tab-display
+          ui:component: panel
+          props:
+            tabId: display
+            title: Visual Presentation
+          children:
+            - id: display-field-quality
+              ui:component: form-field
+              props:
+                label: 3D Room Render Quality
+              children:
+                - id: display-select-quality
+                  ui:component: select
+                  bind: display.quality
+                  props:
+                    options:
+                      - label: High (Desktop)
+                        value: high
+                      - label: Balanced (Tablet / Phone)
+                        value: balanced
+                      - label: Battery Saver
+                        value: low
+            - id: display-toggle-fps
+              ui:component: toggle
+              bind: display.reduceMotion
+              props:
+                label: Reduce camera pan & parallax motion
+        - id: tab-a11y
+          ui:component: panel
+          props:
+            tabId: accessibility
+            title: Reading & Comfort
+          children:
+            - id: a11y-toggle-subtitles
+              ui:component: toggle
+              bind: accessibility.subtitles
+              props:
+                label: Always show dialogue subtitles
+            - id: a11y-toggle-contrast
+              ui:component: toggle
+              bind: accessibility.highContrast
+              props:
+                label: High-contrast parchment text & focus outlines
+            - id: a11y-field-textsize
+              ui:component: form-field
+              props:
+                label: Story Text Size
+              children:
+                - id: a11y-select-textsize
+                  ui:component: select
+                  bind: accessibility.textSize
+                  props:
+                    options:
+                      - label: Standard
+                        value: md
+                      - label: Large (Recommended for Tablet)
+                        value: lg
+                      - label: Extra Large
+                        value: xl

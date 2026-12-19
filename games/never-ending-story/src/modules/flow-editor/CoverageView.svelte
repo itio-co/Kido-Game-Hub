@@ -44,4 +44,6 @@
   td b { font-weight: 600; } td span { color: var(--fe-ink-2); font-size: 10px; } td em { font-style: normal; font-size: 10px; }
   .fe-canonical { background: var(--fe-green-bg); color: var(--fe-green-ink); } .fe-present { background: var(--fe-info-bg); color: var(--fe-info-ink); } .fe-legacy { background: var(--fe-purple-bg); color: var(--fe-purple-ink); } .fe-off-canon { background: var(--fe-red-bg); color: var(--fe-red-ink); } .fe-missing { background: var(--fe-soft); color: var(--fe-muted); }
   .fe-link { background: none; border: 0; padding: 0; color: var(--fe-link); cursor: pointer; font: inherit; font-weight: 600; }
+  /* nes-flow-editor-mobile */
+  @media (max-width: 999px) { .fe-cov { padding: 10px 8px 30px; } }
 </style>

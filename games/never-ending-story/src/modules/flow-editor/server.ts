@@ -1,8 +1,8 @@
 // flow-editor server entry (Worker only): GET /api/god/editor-data returns the compiled case + world data to a God
-// with admin:access and feature:flow-editor. The data is generated into worker/editor-data.generated.js at build time,
+// with admin:access and feature:flow-editor. The data is generated into worker/editor-data.generated.ts at build time,
 // so it lives in the Worker script and never in Static Assets or the client bundle.
 import { requirePolicy, type GodEnv } from '../god/server';
-import data from '../../../worker/editor-data.generated.js';
+import data from '../../../worker/editor-data.generated.ts';
 import { EDITOR_FLAG } from './gate.ts';
 import { PRIVATE_KEY } from '../world/publish.ts';
 import { PRIVATE_ALIASES } from '../world/aliases.ts';
@@ -73,3 +73,4 @@ export async function flowEditorAssetApi(req: Request, env: EditorAssetEnv, rawF
   if (obj.httpEtag) headers.set('etag', obj.httpEtag);
   return new Response(req.method === 'HEAD' ? null : obj.body, { status: 200, headers });
 }
+export { flowEditorSaveApi } from './save.ts';
