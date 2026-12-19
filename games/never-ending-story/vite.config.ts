@@ -61,6 +61,19 @@ function modulesPlugin(): Plugin {
   };
 }
 
+/** One Svelte for the host and for dist/modules/<id>/*.js. The import map in each HTML file resolves these. */
+function externalSveltePlugin(): Plugin {
+  return {
+    name: 'nes-external-svelte',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === 'svelte' || id.startsWith('svelte/')) return { id, external: true };
+      return null;
+    },
+  };
+}
+
 function precachePlugin(): Plugin {
   let outDir = '';
   return {
@@ -80,7 +93,7 @@ function precachePlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), assetManifestPlugin(), playgroundsPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin(), publishedAssetsPlugin()],
+  plugins: [externalSveltePlugin(), svelte(), assetManifestPlugin(), playgroundsPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin(), publishedAssetsPlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
