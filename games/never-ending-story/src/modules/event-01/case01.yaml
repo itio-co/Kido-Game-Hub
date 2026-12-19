@@ -1440,16 +1440,16 @@ steps:
       th: อัลบั้มหาย
       en: The album is missing
     caption:
-      th: แต่คุณย่าดูไม่สบายใจเลย…
+      th: แต่ย่าดูไม่สบายใจ…
       en: But Grandma looks uneasy…
     lines:
     - who: grandma
       text:
-        th: อัลบั้มรูปครอบครัวหายไปจากชั้นจ้ะ ในนั้นมีรูปปู่ตอนหนุ่ม ๆ ด้วย
+        th: อัลบั้มหายจากชั้นจ้ะ มีรูปปู่ตอนหนุ่มด้วย
         en: The family photo album is missing from the shelf. It has a photo of Grandpa when he was young, too.
     - who: me
       text:
-        th: ไม่ต้องห่วงนะย่า หนูจะช่วยตามหาเอง!
+        th: ไม่ห่วงนะย่า หนูช่วยหาให้!
         en: Don't worry, Grandma. I'll help look for it!
     source: flow/cutscene/case-01/p3
     shot: shot/case-01/opening-p3
