@@ -137,6 +137,28 @@ struct KidoScreen: View {
 ### Standalone Repository Extraction
 See [`EXTRACTION.md`](./EXTRACTION.md) for the `git subtree split` procedure, package audit checklist, and GitHub Actions CI template to extract `@itio/kido-ui` into `itio-co/kido-ui`.
 
+## Framework Examples (Svelte 5 · React · Vue 3)
+
+`examples/` contains a separate, runnable Vite example per framework. All three render the **exact same**
+shared Kido UI scenario in `examples/shared/` (`profile.ui.yaml` + `profile.data.yaml` + `profile.schema.yaml`),
+with two-way form binding, `dependsOn` rules, live Data Schema validation status, a style adapter toggle
+(**CSS Variables** / **Tailwind CSS**), a live Data preview, and an action log.
+
+| Example | Path | Imports | Dev server |
+| --- | --- | --- | --- |
+| Svelte 5 | [`examples/svelte/`](./examples/svelte/) | `@itio/kido-ui`, `@itio/kido-ui/svelte` | http://localhost:5181 |
+| React 18/19 | [`examples/react/`](./examples/react/) | `@itio/kido-ui`, `@itio/kido-ui/react` | http://localhost:5182 |
+| Vue 3 | [`examples/vue/`](./examples/vue/) | `@itio/kido-ui`, `@itio/kido-ui/vue` (pure-TS `defineComponent` + `h`) | http://localhost:5183 |
+
+Run any example from the repository root after `npm install` (the example `vite.config.ts` aliases
+`@itio/kido-ui` to this package's source, so no library build is required):
+
+```bash
+npm run dev   --prefix packages/kido-ui/examples/svelte   # or: react / vue
+npm run build --prefix packages/kido-ui/examples/react
+npm run preview --prefix packages/kido-ui/examples/vue
+```
+
 ## Separated Layers: UI Schema · Data · Data Schema
 
 Kido UI keeps the three layers separate (JSON-Forms-style trio), so a screen is a full UI — multiple forms, nested forms, tables, tabs, game screens — not just one form:

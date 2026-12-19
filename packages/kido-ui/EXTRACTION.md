@@ -13,6 +13,7 @@ All items below are enforced continuously by `packages/kido-ui/tests/boundary.te
 - [x] **Clean `exports` map:** `. `, `./core`, `./svelte`, `./react`, `./vue`, `./style`, `./style/kido-vars.css`, `./styles/*`, `./themes`, `./editor`, `./package.json`.
 - [x] **Optional framework peerDependencies:** `svelte`, `react`, and `vue` are declared in `peerDependencies` with `optional: true` in `peerDependenciesMeta`.
 - [x] **Swift Package included:** `swift/Package.swift` is self-contained under `swift/` and can be referenced directly via Swift Package Manager once extracted.
+- [x] **Framework examples included:** `examples/shared`, `examples/svelte`, `examples/react`, and `examples/vue` only reference files inside `packages/kido-ui/` and move with the split.
 - [x] **Independent scripts:** `npm test`, `npm run typecheck`, `npm run build`, and `npm run build:demo` all run solely inside `packages/kido-ui`.
 
 ---

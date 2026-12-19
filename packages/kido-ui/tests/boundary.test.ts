@@ -23,7 +23,7 @@ const IMPORT_RE = /(?:import|export)\s+(?:type\s+)?(?:[^"'()]*?from\s+)?["']([^"
 
 describe("Standalone repo-extraction & architecture boundaries", () => {
   it("has ZERO relative imports escaping packages/kido-ui/", () => {
-    const dirs = ["src", "demo", "tests"].map((d) => join(PKG_ROOT, d));
+    const dirs = ["src", "demo", "tests", "examples"].map((d) => join(PKG_ROOT, d));
     const violations: string[] = [];
 
     for (const dir of dirs) {
