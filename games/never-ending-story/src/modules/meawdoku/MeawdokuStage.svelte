@@ -1,4 +1,5 @@
 <script lang="ts">
+  import plaTuUrl from './assets/platu-opt-2-clean.webp';
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -663,19 +664,7 @@
 {/snippet}
 
 {#snippet plaTu(dim: boolean, flipping: boolean)}
-  <svg class="mwd-mack" class:gone={dim} class:flip={flipping} viewBox="0 0 76 40" aria-hidden="true">
-    <path class="back" d="M8 31c-1-6 4-10 9-11 2-6 10-9 20-8 16 1 24 7 25 14 1 9-10 14-22 14-8 0-16-1-20-6-2 2-6 3-12-3z"/>
-    <path class="tail" d="M56 13 74 3 63 16 74 29 56 21c-1 2-3 2 0-8z"/>
-    <path class="belly" d="M24 22c4 8 16 10 28 7 3-1 5-3 5-3-8 4-18 5-26 2-5-2-8-4-7-6z"/>
-    <path class="fin" d="M34 8c2-6 10-6 12 1-4 1-8 1-12-1z"/>
-    <path class="fin" d="M22 18c-5 3-4 8 1 8 2-3 2-6-1-8z"/>
-    <path class="stripe" d="M30 12c4 2 8-1 14 1"/>
-    <path class="stripe" d="M28 16c5 2 9-1 16 1"/>
-    <path class="stripe" d="M30 20c4 2 8-1 13 1"/>
-    <path class="gill" d="M18 18c2 3 1 6-1 8"/>
-    <circle class="eye" cx="12" cy="26" r="2.2"/>
-    <circle class="catch" cx="11.3" cy="25.3" r="0.75"/>
-  </svg>
+  <img class="mwd-mack" class:gone={dim} class:flip={flipping} src={plaTuUrl} alt="" />
 {/snippet}
 
 {#snippet markX(draw: boolean, out: boolean, ghost: boolean)}
@@ -740,17 +729,9 @@
   .mwd-clock, .mwd-score { font-weight: 800; white-space: nowrap; }
   .mwd-score, .mwd-final { color: var(--coin, var(--accent)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
-  .mwd-fish { display: flex; gap: 4px; }
-  .mwd-mack { width: 44px; height: 24px; overflow: visible; }
-  .mwd-mack .back, .mwd-mack .tail { fill: var(--mwd-platu); stroke: var(--mwd-eye); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-  .mwd-mack .tail { fill: var(--mwd-platu-deep); }
-  .mwd-mack .belly { fill: var(--mwd-platu-belly); stroke: none; }
-  .mwd-mack .fin { fill: var(--mwd-platu-deep); stroke: var(--mwd-eye); stroke-width: 1.15; stroke-linejoin: round; }
-  .mwd-mack .stripe { fill: none; stroke: var(--mwd-platu-stripe); stroke-width: 1.35; stroke-linecap: round; }
-  .mwd-mack .gill { fill: none; stroke: var(--mwd-eye); stroke-width: 1.1; stroke-linecap: round; opacity: 0.75; }
-  .mwd-mack .eye { fill: var(--mwd-eye); stroke: none; }
-  .mwd-mack .catch { fill: var(--mwd-catch); stroke: none; }
-  .mwd-mack.gone { opacity: 0.28; }
+  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .mwd-mack { width: 32px; height: 32px; object-fit: contain; display: block; }
+  .mwd-mack.gone { opacity: 0.28; filter: grayscale(1); }
   .mwd-mack.flip { animation: mwd-flip 400ms ease; }
   .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
   .mwd-strip { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; }
