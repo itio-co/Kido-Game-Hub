@@ -11,10 +11,30 @@
   import { GROUP_ICON, depsBad, groupOf, usedBy } from './modulesView';
   import { listSettingsFor } from '../settings/registry.ts';
   import '../settings/discover.ts';
+  import { starGame, StarRulesPanel } from '../star-rules';
+  import { GameSettingsSheet } from '../settings';
+  import { QuizDecksAdmin } from '../quiz-dash';
 
   type Row = Record<string, any>;
   /** `back` picks the back link: the Modules list or the Games page (both open this sub-page). */
-  let { id, onError, back = 'games' }: { id: string; onError: (e: unknown) => void; back?: 'games' | 'modules' } = $props();
+  let {
+    id, onError, back = 'games', pane = null,
+    canStars = false, canWriteStars = false, genericStars = false, canDecks = false,
+    onFlash = () => {}, errorCode = () => 'network',
+  }: {
+    id: string; onError: (e: unknown) => void; back?: 'games' | 'modules';
+    /** Hash segment after the module id: `stars` or `decks` opens that admin tab. */
+    pane?: string | null;
+    /** Star rules tab: `minigame:configure` and `feature:rules-admin`. */
+    canStars?: boolean;
+    canWriteStars?: boolean;
+    /** `feature:settings-admin` + `settings:configure`: edit stars with the generic settings form. */
+    genericStars?: boolean;
+    /** Quiz Dash decks tab: `minigame:configure`. */
+    canDecks?: boolean;
+    onFlash?: (msg: string) => void;
+    errorCode?: (e: unknown) => string | null;
+  } = $props();
 
   /** Module id -> server "game" key (challenge games use short keys; packs use their leaderboardId). */
   const GAME_KEY: Record<string, string> = { crossword: 'cross', jigsaw: 'jig', slide: 'slide' };
@@ -23,7 +43,22 @@
   let reg = $state<Row | null>(null);
   let stats = $state<Row[]>([]);
   let byRuleset = $state<Row[]>([]);
-  let tab = $state<'overview' | 'versions' | 'board' | 'gdd' | 'gallery'>('overview');
+  type Tab = 'overview' | 'versions' | 'board' | 'gdd' | 'gallery' | 'stars' | 'decks';
+  let tab = $state<Tab>('overview');
+  const showStars = $derived(canStars && !!starGame(id));
+  const showDecks = $derived(canDecks && id === 'quiz-dash');
+  const tabLabel = (k: string) => (k === 'versions' ? t('god.mod.versions') : k === 'stars' ? t('god.page.stars') : k === 'decks' ? t('god.page.decks') : t(`god.page.${k}`));
+  function selectTab(k: Tab) {
+    tab = k;
+    if (typeof location === 'undefined') return;
+    const base = back === 'modules' ? 'modules' : 'games';
+    const next = k === 'overview' ? `#/${base}/${encodeURIComponent(id)}` : `#/${base}/${encodeURIComponent(id)}/${k}`;
+    if (location.hash !== next) location.hash = next;
+  }
+  $effect(() => {
+    if (pane === 'stars' && showStars) tab = 'stars';
+    else if (pane === 'decks' && showDecks) tab = 'decks';
+  });
   /** Run waiting for the delete confirm sheet, with its rank on the board. */
   let ask = $state<{ r: Row; rank: number } | null>(null);
   let deleting = $state(false);
@@ -114,9 +149,9 @@
     </div>
   </section>
   <div class="tabs seg" role="tablist">
-    {#each ['overview', 'versions', 'board', 'gallery', 'gdd'] as k (k)}
-      {#if (k !== 'board' || gameKey) && (k !== 'gallery' || galleryKind)}
-        <button type="button" role="tab" class:on={tab === k} aria-selected={tab === k} data-testid="mod-tab-{k}" onclick={() => (tab = k as typeof tab)}>{k === 'versions' ? t('god.mod.versions') : t(`god.page.${k}`)}</button>
+    {#each ['overview', 'versions', 'board', 'gallery', 'gdd', 'stars', 'decks'] as k (k)}
+      {#if (k !== 'board' || gameKey) && (k !== 'gallery' || galleryKind) && (k !== 'stars' || showStars) && (k !== 'decks' || showDecks)}
+        <button type="button" role="tab" class:on={tab === k} aria-selected={tab === k} data-testid="mod-tab-{k}" onclick={() => selectTab(k as Tab)}>{tabLabel(k)}</button>
       {/if}
     {/each}
   </div>
@@ -214,6 +249,14 @@
         </article>
       {/each}
     </div>
+  {:else if tab === 'stars' && showStars}
+    {#if genericStars}
+      <GameSettingsSheet owner={id} group="stars" embedded showClose={false} request={god} canWrite={canWriteStars} {onFlash} {errorCode} onClose={() => {}} />
+    {:else}
+      <StarRulesPanel request={god} gameId={id} embedded canWrite={canWriteStars} {onFlash} {errorCode} />
+    {/if}
+  {:else if tab === 'decks' && showDecks}
+    <QuizDecksAdmin request={god} canWrite={canDecks} {onFlash} />
   {:else if tab === 'gdd'}
     {#if mod.gddMarkdown}
       <p class="note"><code>{mod.gdd}</code></p>
@@ -293,8 +336,8 @@
   .mtag.ok { color: var(--success); }
   .mtag.bad { color: var(--danger); }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tabs.seg { display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-  .tabs.seg button { flex: 1; border: 0; background: transparent; color: var(--text-muted); padding: 8px 4px; border-radius: 9px; font-weight: 700; }
+  .tabs.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .tabs.seg button { flex: 1 1 6.5rem; min-height: 40px; border: 0; background: transparent; color: var(--text-muted); padding: 8px 6px; border-radius: 9px; font-weight: 700; }
   .tabs.seg button.on { background: var(--cyan); color: var(--accent-ink); }
   h3 { display: flex; align-items: center; gap: 8px; }
   h3 small { font-weight: 400; color: var(--text-muted); font-size: 0.8em; margin-left: auto; }

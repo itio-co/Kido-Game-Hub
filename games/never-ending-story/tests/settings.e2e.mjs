@@ -1,9 +1,9 @@
 // God settings (module settings) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
 // main entry is the God admin page (#/settings/<id>, and a link on the module page); the play screen and the practice-list cards have no per-game gear; the per-game
-// sheet lists that game's settings together (general + star rules). #/settings is a thin index. Star rules lists shared
-// first then per-game links, still the generic form. A river save writes the rule set the game then follows (5 trips = 3
+// sheet lists that game's settings together (general + star rules). #/settings is a thin index. Star rules are not a top-level menu:
+// the Games list links each game, and that game's admin tab edits only its star rule with the generic form. A river save writes the rule set the game then follows (5 trips = 3
 // stars). Connecting Star follows its lab settings. Hard mode: after «ตรวจ», wrong lines flash red, no outline. Without
-// the flag: old Star rules panel, no Game settings page, no in-game gear, no practice-list settings button.
+// the flag: old Star rules panel on the game admin page, no Game settings page, no in-game gear, no practice-list settings button.
 // Not in `npm test` (needs a browser and a static or Vite server). Example:
 //   BASE=http://127.0.0.1:4431/ SHOTS=/workspace/nes-settings-module/after node tests/settings.e2e.mjs
 import assert from 'node:assert/strict';
@@ -45,6 +45,8 @@ function store(actions) {
     if (path === 'god/me') return json(route, { ok: true, role: 'super_god', via: 'password', actions });
     if (path === 'god/dashboard') return json(route, { ok: true, counts: { players: 1, runs: 0, active24: 0, active7: 0, new7: 0 }, recentRuns: [], recentWins: [], recentPlayers: [], unreadWishes: 0, byGame: [] });
     if (path.startsWith('god/wishes')) return json(route, { ok: true, wishes: [], total: 0 });
+    if (path === 'god/modules') return json(route, moduleRegistry());
+    if (path === 'god/games' || path.startsWith('god/games/')) return json(route, { ok: true, games: ['cross', 'jig', 'slide', 'stirfry'], stats: [], byRuleset: [], rows: [] });
     if (path === 'god/star-rules' && r.method() === 'GET') return json(route, { ok: true, rules, audit: [] });
     if (path === 'god/settings' && r.method() === 'GET') return json(route, { ok: true, settings, rules, audit });
     const m = /^god\/settings\/([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(path);
@@ -69,6 +71,11 @@ function store(actions) {
     return json(route, { ok: true });
   };
   return { handler, rules, settings, log };
+}
+
+function moduleRegistry() {
+  const one = (id, name) => ({ id, name, kind: 'feature', version: '0.1.0', description: name, dependsOn: [], hash: 'abc', size: 2048, files: 3, tags: { isLab: true }, history: [] });
+  return { ok: true, registry: { appVersion: '0.12.13', generatedAt: '2026-12-19T00:00:00.000Z', modules: ['river-crossing', 'connecting-star', 'lantern-shadow', 'color-paths', 'squirrel-go-nuts', 'quiz-dash'].map((id) => one(id, id)) } };
 }
 
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=swiftshader'] });
@@ -130,17 +137,32 @@ for (const vp of VIEWPORTS) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  // ---- Star rules page: shared first, then per-game links; generic form inside the game sheet
-  await openSection(page, vp, 'stars');
-  await page.locator('[data-testid="god-settings"][data-group="stars"]').waitFor({ timeout: 10000 });
-  assert.equal(await page.locator('[data-testid="god-star-rules"]').count(), 0, `${vp.name}: old panel not shown with the flag`);
-  const starOwners = await page.locator('[data-testid="stg-owner"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-owner')));
-  assert.equal(starOwners[0], 'shared', `${vp.name}: shared/common is first on Star rules (${starOwners})`);
-  for (const g of ['connecting-star', 'lantern-shadow', 'river-crossing']) assert.ok(starOwners.includes(g), `${vp.name}: ${g} listed (${starOwners})`);
-  await noOverflow(page, `${vp.name} star index`);
+  // ---- Star rules are on each game's admin page. The games list links the shared rule and every game. No top-level menu.
+  await page.goto(new URL('god.html#/dashboard', BASE).href, { waitUntil: 'domcontentloaded' });
+  if (vp.mobile) {
+    await page.locator('[data-testid="god-tabs"]').waitFor({ timeout: 20000 });
+    await page.locator('[data-testid="god-tab-more"]').click();
+    await page.locator('[data-testid="god-drawer"]').waitFor();
+  } else {
+    await page.locator('[data-testid="god-nav-dashboard"]').first().waitFor({ timeout: 20000 });
+  }
+  assert.equal(await page.locator('[data-testid="god-nav-stars"]').count(), 0, `${vp.name}: no Star rules in the menu`);
+  assert.equal(await page.locator('[data-testid="god-nav-quiz-decks"]').count(), 0, `${vp.name}: no Quiz decks in the menu`);
+  await page.goto(new URL('god.html#/stars', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => location.hash === '#/games');
+  await page.locator('[data-testid="god-game-admin"]').waitFor({ timeout: 10000 });
+  const adminIds = await page.locator('[data-testid^="god-game-admin-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  assert.ok(adminIds.includes('god-game-admin-hints'), `${vp.name}: shared star rule is on the games list (${adminIds})`);
+  for (const g of ['connecting-star', 'lantern-shadow', 'river-crossing', 'quiz-dash']) assert.ok(adminIds.includes(`god-game-admin-${g}`), `${vp.name}: ${g} listed (${adminIds})`);
+  await noOverflow(page, `${vp.name} game admin list`);
   await shot(page, '1-star-rules-index');
-  await ownerBtn(page, 'river-crossing').click();
-  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"]').waitFor();
+  await page.goto(new URL('god.html#/quiz-decks', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => location.hash === '#/games/quiz-dash/decks');
+  await page.locator('[data-testid="quiz-decks-admin"]').waitFor({ timeout: 15000 });
+  await page.locator('[data-testid="mod-tab-decks"]').waitFor();
+  await page.goto(new URL('god.html#/games/river-crossing/stars', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"][data-group="stars"]').waitFor({ timeout: 15000 });
+  assert.equal(await page.locator('[data-testid="god-star-rules"]').count(), 0, `${vp.name}: old panel not shown with the flag`);
   const keys = await page.locator('[data-testid="stg-def"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
   assert.ok(keys.includes('stars:river-crossing'), `${vp.name}: river star rule on its sheet (${keys})`);
   const riverLines = await card(page, 'stars:river-crossing').locator('[data-testid="stg-current"] li').allInnerTexts();
@@ -204,9 +226,8 @@ for (const vp of VIEWPORTS) {
     assert.equal(await page.locator('[data-testid="rc-stars"] .on').count(), expectStars, `${vp.name}: ${label}`);
   };
   await playRiver(3, 'custom rule: 5 trips = 3 stars');
-  await openSection(page, vp, 'stars');
-  await ownerBtn(page, 'river-crossing').click();
-  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"]').waitFor();
+  await page.goto(new URL('god.html#/games/river-crossing/stars', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="god-game-settings"][data-owner="river-crossing"]').waitFor({ timeout: 15000 });
   await card(page, 'stars:river-crossing').locator('[data-testid="stg-edit"]').click();
   await page.locator('[data-testid="stg-reset"]').click();
   await page.locator('[data-testid="stg-sheet"]').waitFor({ state: 'detached' });
@@ -300,9 +321,11 @@ for (const vp of VIEWPORTS) {
   const nf = store(WRITE.filter((a) => a !== 'feature:settings-admin'));
   const nfCtx = await newCtx(vp, nf);
   const nfPage = await nfCtx.newPage();
-  await openSection(nfPage, vp, 'stars');
+  await nfPage.goto(new URL('god.html#/games/river-crossing/stars', BASE).href, { waitUntil: 'domcontentloaded' });
   await nfPage.locator('[data-testid="god-star-rules"]').waitFor({ timeout: 10000 });
+  assert.equal(await nfPage.locator('[data-testid="god-star-rules"]').getAttribute('data-scope'), 'river-crossing');
   assert.equal(await nfPage.locator('[data-testid="god-settings"]').count(), 0, `${vp.name}: flag off = old panel`);
+  assert.equal(await nfPage.locator('[data-testid="god-game-settings"]').count(), 0, `${vp.name}: flag off does not use the generic form`);
   await openSection(nfPage, vp, 'settings', false);
   await openApp(nfPage);
   await nfPage.evaluate(() => { window.location.hash = '#/play/connecting-star'; });
