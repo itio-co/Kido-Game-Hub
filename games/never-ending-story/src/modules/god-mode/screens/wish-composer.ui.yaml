@@ -50,6 +50,18 @@ root:
           path: activeStep
           equals: write
       children:
+        - id: wish-subject-input
+          ui:component: nes-textarea
+          bind: titleField
+          props:
+            wrapperTestid: wish-subject
+            wrapperClass: wz-field
+            testid: wish-subject-input
+            singleLine: true
+            bare: true
+            showCount: true
+            maxLength: 60
+            action: setDraftTitle
         - id: wish-text-input
           ui:component: nes-textarea
           bind: textField
@@ -57,6 +69,7 @@ root:
             wrapperTestid: wish-note
             wrapperClass: wz-paper
             testid: wish-text
+            bare: true
             rows: 4
             maxLength: 2000
             action: setDraftText
@@ -187,10 +200,52 @@ root:
           props:
             level: 2
             className: wz-h2
+        - id: wish-review-subject-card
+          ui:component: panel
+          props:
+            className: wz-card
+          dependsOn:
+            visibleWhen:
+              path: hasReviewSubject
+              equals: true
+          children:
+            - id: wish-review-subject-head
+              ui:component: stack
+              props:
+                direction: horizontal
+                className: wz-card-head
+              children:
+                - id: wish-review-subject-title
+                  ui:component: heading
+                  bind: labels.reviewSubject
+                  props:
+                    level: 3
+                - id: wish-review-edit-subject
+                  ui:component: button
+                  bind: labels.reviewEdit
+                  props:
+                    variant: ghost
+                    className: wz-link
+                    testid: wish-review-edit-subject
+                    action: editWrite
+                  dependsOn:
+                    enabledWhen:
+                      path: notSending
+                      equals: true
+            - id: wish-review-subject-body
+              ui:component: text
+              bind: reviewSubject
+              props:
+                className: wz-review-text
+                testid: wish-review-subject
         - id: wish-review-text-card
           ui:component: panel
           props:
             className: wz-card
+          dependsOn:
+            visibleWhen:
+              path: hasReviewText
+              equals: true
           children:
             - id: wish-review-text-head
               ui:component: stack

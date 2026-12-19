@@ -1,5 +1,5 @@
 /** Draft state for the Make-a-Wish request page: shots, pins and details. */
-import { WISH_MAX_IMAGES, type WishRow } from './wish';
+import { WISH_MAX_IMAGES, WISH_MAX_TITLE, type WishRow } from './wish';
 
 export const WISH_SWIPE_SLOP_PX = 24;
 
@@ -9,7 +9,16 @@ export type WishStroke = { id: string; points: [number, number][] };
 export type WishShot = { id: string; src: string; pins: WishPin[]; strokes?: WishStroke[] };
 /** Wizard step: write the wish, tag spots on the photos, review before sending. */
 export type WishStep = 'write' | 'tag' | 'review';
-export type WishDraft = { shots: WishShot[]; index: number; text: string; selectedPinId: string | null; step?: WishStep };
+export type WishDraft = {
+  shots: WishShot[];
+  index: number;
+  /** Short wish title, at most WISH_MAX_TITLE characters. */
+  title: string;
+  /** Longer description. Pin notes are appended when the wish is sent. */
+  text: string;
+  selectedPinId: string | null;
+  step?: WishStep;
+};
 
 export type ContentBox = { left: number; top: number; width: number; height: number };
 
@@ -18,7 +27,18 @@ function nid(prefix: string): string {
 }
 
 export function emptyDraft(): WishDraft {
-  return { shots: [], index: 0, text: '', selectedPinId: null, step: 'write' };
+  return { shots: [], index: 0, title: '', text: '', selectedPinId: null, step: 'write' };
+}
+
+/** A title the player can send: non-empty and within the 60-character cap. */
+export function wishTitleOk(title: string): boolean {
+  const n = title.trim().length;
+  return n > 0 && n <= WISH_MAX_TITLE;
+}
+
+/** Keep a single line and the character cap. */
+export function setDraftTitle(draft: WishDraft, title: string): WishDraft {
+  return { ...draft, title: title.replace(/[\r\n]/g, ' ').slice(0, WISH_MAX_TITLE) };
 }
 
 /** True while the wish can take another image (the Worker allows WISH_MAX_IMAGES). */
@@ -156,6 +176,16 @@ export function setDraftText(draft: WishDraft, text: string): WishDraft {
   return { ...draft, text };
 }
 
+/**
+ * What the server stores. `text` is the description plus pin notes.
+ * When the description is empty, the title fills `text` so older readers that only show that column still see the wish.
+ */
+export function submissionOf(draft: WishDraft): { wishTitle: string; text: string } {
+  const wishTitle = draft.title.trim().slice(0, WISH_MAX_TITLE);
+  const text = composeWishText(draft.text, draft.shots) || wishTitle;
+  return { wishTitle, text };
+}
+
 export function composeWishText(text: string, shots: WishShot[]): string {
   const parts: string[] = [];
   const body = text.trim();
@@ -250,7 +280,7 @@ export function clearMarks(draft: WishDraft): WishDraft {
 
 /** True when there is anything worth keeping as a draft. */
 export function draftHasContent(draft: WishDraft): boolean {
-  return draft.text.trim().length > 0 || draft.shots.length > 0;
+  return draft.title.trim().length > 0 || draft.text.trim().length > 0 || draft.shots.length > 0;
 }
 
 export type PinDock = { side: 'left' | 'right'; align: 'above' | 'below' };

@@ -38,6 +38,8 @@ const numbers = (db) => Object.fromEntries(db.prepare('SELECT id, wish_no FROM g
 assert.deepEqual(numbers(old), { a: 1, c: 2, b: 3, d: 4 }, 'backfill by created time, insertion order on ties');
 assert.equal(old.prepare('SELECT last_no FROM god_wish_seq WHERE id=1').get().last_no, 4);
 assert.throws(() => old.exec(readFileSync('worker/migrations/028_wish_number.sql', 'utf8')), /duplicate column/, 'migration is a one-time ALTER');
+old.exec(readFileSync('worker/migrations/034_wish_title.sql', 'utf8'));
+assert.throws(() => old.exec(readFileSync('worker/migrations/034_wish_title.sql', 'utf8')), /duplicate column/, 'title migration is a one-time ALTER');
 
 // fresh schema.sql already has the column and the counter table
 const fresh = new DatabaseSync(':memory:');

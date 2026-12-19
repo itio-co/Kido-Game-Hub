@@ -1,5 +1,5 @@
 /** Wizard flow of the Make-a-wish page: write (+ photos) → tag spots on photos → review and send. */
-import { pinOffset, removePin, settlePin, type WishDraft, type WishStep } from './wishDraft';
+import { pinOffset, removePin, settlePin, wishTitleOk, type WishDraft, type WishStep } from './wishDraft';
 
 export const WISH_STEPS: readonly WishStep[] = ['write', 'tag', 'review'];
 
@@ -16,11 +16,11 @@ export function stepOf(draft: WishDraft): WishStep {
   return step === 'tag' && !hasPhotos(draft) ? 'write' : step;
 }
 
-/** Step 1 asks for the wish text; nothing else blocks Next (a photo is optional, pins are optional). */
+/** Step 1 asks for a short title. The description and photos are optional, and pins are optional. */
 export function canGoNext(draft: WishDraft): boolean {
   const step = stepOf(draft);
   if (step === 'review') return false;
-  if (step === 'write') return draft.text.trim().length > 0;
+  if (step === 'write') return wishTitleOk(draft.title);
   return true;
 }
 

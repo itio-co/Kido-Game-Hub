@@ -2,6 +2,8 @@ type: object
 required:
   - text
   - editing
+  - showDetailSubject
+  - showDetailText
   - showDeleteConfirm
   - showPullBackActions
   - hasChangeError
@@ -17,6 +19,12 @@ required:
 properties:
   text:
     type: string
+  detailSubject:
+    type: string
+  showDetailSubject:
+    type: boolean
+  showDetailText:
+    type: boolean
   editing:
     type: boolean
   showDeleteConfirm:
@@ -39,6 +47,8 @@ properties:
     type: boolean
   versionMeta:
     type: string
+  editTitle:
+    type: object
   editField:
     type: object
   editActions:

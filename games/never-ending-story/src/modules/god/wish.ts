@@ -8,6 +8,8 @@ import { redactSnapshot } from './snapshot';
 import { atLeast, type Principal } from '../../lib/roles';
 
 export const WISH_MAX_TEXT = 2000;
+/** Player-written wish title. Separate from `title`, which is the screen name from the inspect snapshot. */
+export const WISH_MAX_TITLE = 60;
 /** Decoded screenshot cap. The client compresses to about 150 KB; this is the hard server limit. */
 export const WISH_MAX_SHOT_BYTES = 400_000;
 export const WISH_MAX_STATE_BYTES = 200_000;
@@ -32,6 +34,7 @@ export const WISH_TABLE_SQL = `CREATE TABLE IF NOT EXISTS god_wishes (
   created_iso  TEXT NOT NULL,
   day_bkk      TEXT NOT NULL,
   text         TEXT NOT NULL,
+  wish_title   TEXT,
   route        TEXT,
   screen       TEXT,
   title        TEXT,
@@ -140,6 +143,7 @@ export async function ensureWishTable(db: WishDb): Promise<void> {
   await db.prepare(WISH_EVENTS_SQL).run();
   await db.prepare(WISH_IMAGES_SQL).run();
   if (!have.has('wish_no')) await db.prepare('ALTER TABLE god_wishes ADD COLUMN wish_no INTEGER').run();
+  if (!have.has('wish_title')) await db.prepare('ALTER TABLE god_wishes ADD COLUMN wish_title TEXT').run();
   await db.prepare(WISH_NO_BACKFILL_SQL).run();
   await db.prepare(WISH_NO_INDEX_SQL).run();
   await db.prepare(WISH_SEQ_SQL).run();
@@ -217,10 +221,21 @@ export function readShots(b: Record<string, unknown>): WishImage[] | WishResult 
 
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max) : '');
 
+/** Empty or omitted becomes ''. A non-string is rejected. Longer than the cap is rejected, not truncated. */
+export function readWishTitle(raw: unknown): string | WishResult {
+  if (raw == null || raw === '') return '';
+  if (typeof raw !== 'string') return bad(400, 'bad-title');
+  const title = raw.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[\r\n]+/g, ' ').trim();
+  if (title.length > WISH_MAX_TITLE) return bad(413, 'title-too-long', { max: WISH_MAX_TITLE });
+  return title;
+}
+
 export type WishInput = {
   id: string;
   now: number;
   text: string;
+  /** null clears a stored title. undefined means the payload did not include one (a revise keeps the old title). */
+  wishTitle: string | null | undefined;
   route: string;
   screen: string;
   title: string;
@@ -237,7 +252,16 @@ export type WishInput = {
 export function parseWish(input: unknown, userAgent: string, now: number): WishInput | WishResult {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return bad(400, 'bad-json');
   const b = input as Record<string, unknown>;
-  const text = typeof b.text === 'string' ? b.text.replace(/\r\n/g, '\n').trim() : '';
+  const hasWishTitle = Object.prototype.hasOwnProperty.call(b, 'wishTitle');
+  let wishTitle: string | null | undefined;
+  if (!hasWishTitle) wishTitle = undefined;
+  else {
+    const read = readWishTitle(b.wishTitle);
+    if (typeof read !== 'string') return read;
+    wishTitle = read || null;
+  }
+  let text = typeof b.text === 'string' ? b.text.replace(/\r\n/g, '\n').trim() : '';
+  if (!text && wishTitle) text = wishTitle;
   if (!text) return bad(400, 'empty-text');
   if (text.length > WISH_MAX_TEXT) return bad(413, 'text-too-long');
   const shots = readShots(b);
@@ -256,6 +280,7 @@ export function parseWish(input: unknown, userAgent: string, now: number): WishI
     id: wishId(),
     now,
     text,
+    wishTitle,
     route: clip(b.route ?? doc.page?.route, 200),
     screen: clip(doc.page?.screen, 80),
     title: clip(doc.page?.title, 120),
@@ -281,7 +306,7 @@ export function wishRef(ref: string): { column: 'id' | 'wish_no'; value: string 
   const m = NO_RE.exec(ref);
   return m ? { column: 'wish_no', value: Number(m[1]) } : null;
 }
-const LIST_COLUMNS = 'id, wish_no, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at, (SELECT count(*) FROM god_wish_images g WHERE g.wish_id = god_wishes.id) AS extra_images';
+const LIST_COLUMNS = 'id, wish_no, created_at, created_iso, day_bkk, text, wish_title, route, screen, title, app_version, modules_json, user_agent, player_id, player_role, inspect_url, inspect_exp, shot_mime, shot_bytes, read_at, status, story_id, released_version, decided_at, decided_by, progress_at, released_at, (SELECT count(*) FROM god_wish_images g WHERE g.wish_id = god_wishes.id) AS extra_images';
 
 /** Image list of a wish: index 0 is the primary screenshot (`shot_*`), the rest come from `god_wish_images`. Never the bytes. */
 function imagesView(row: Row, base: string): { count: number; images: { index: number; url: string }[] } {
@@ -305,6 +330,7 @@ export function wishView(row: Row, base: string): Row {
     createdMs: row.created_at,
     dayBangkok: row.day_bkk,
     text: row.text,
+    wishTitle: row.wish_title || null,
     route: row.route || null,
     screen: row.screen || null,
     title: row.title || null,
@@ -343,7 +369,7 @@ export function serviceWishView(row: Row, base: string): Row {
   const id = String(row.id);
   const media = imagesView(row, base);
   return {
-    id, number: wishNo(row), createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, title: row.title || null, screen: row.screen || null,
+    id, number: wishNo(row), createdAt: row.created_iso, dayBangkok: row.day_bkk, text: row.text, wishTitle: row.wish_title || null, title: row.title || null, screen: row.screen || null,
     appVersion: row.app_version || null,
     screenshotUrl: Number(row.shot_bytes ?? 0) > 0 ? `${base}/wishes/${id}/screenshot` : null,
     imageCount: media.count,
@@ -436,11 +462,11 @@ export async function createWish(opts: CreateOpts, input: WishInput): Promise<Wi
   // Hand out the next running number first (one atomic statement), then store it on the new row.
   const seq = await opts.db.prepare('UPDATE god_wish_seq SET last_no = last_no + 1 WHERE id=1 RETURNING last_no').first<{ last_no: number }>();
   await opts.db.prepare(
-    `INSERT INTO god_wishes (id, wish_no, created_at, created_iso, day_bkk, text, route, screen, title, app_version, modules_json, user_agent,
+    `INSERT INTO god_wishes (id, wish_no, created_at, created_iso, day_bkk, text, wish_title, route, screen, title, app_version, modules_json, user_agent,
        player_id, player_role, inspect_url, inspect_exp, state_json, shot_mime, shot_b64, shot_bytes, read_at, status, decided_at, decided_by)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).bind(
-    input.id, seq?.last_no ?? null, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.route, input.screen, input.title,
+    input.id, seq?.last_no ?? null, input.now, new Date(input.now).toISOString(), wishDay(input.now), input.text, input.wishTitle || null, input.route, input.screen, input.title,
     input.appVersion, input.modulesJson, input.userAgent, playerId, playerRole, link?.url ?? null, link?.expiresAt ?? null, input.stateJson,
     input.shots[0]?.mime ?? null, input.shots[0]?.b64 ?? null, input.shots[0]?.bytes ?? 0,
     readAt, auto ? 'accepted' : 'new', auto ? input.now : null, auto ? actor : null,
@@ -497,9 +523,11 @@ export async function reviseWish(db: WishDb, id: string, who: Principal, input: 
   if (!('id' in parsed)) return parsed;
   const b = input as Record<string, unknown>;
   const replaceImages = b.screenshots != null || b.screenshot != null;
+  const titleSql = parsed.wishTitle !== undefined ? ', wish_title=?' : '';
+  const titleArg = parsed.wishTitle !== undefined ? [parsed.wishTitle] : [];
   const res = await db.prepare(
-    "UPDATE god_wishes SET text=?, created_at=?, created_iso=?, day_bkk=?, read_at=NULL WHERE id=? AND player_id=? AND COALESCE(status,'new')='new'",
-  ).bind(parsed.text, now, new Date(now).toISOString(), wishDay(now), id, who.playerId).run();
+    `UPDATE god_wishes SET text=?${titleSql}, created_at=?, created_iso=?, day_bkk=?, read_at=NULL WHERE id=? AND player_id=? AND COALESCE(status,'new')='new'`,
+  ).bind(parsed.text, ...titleArg, now, new Date(now).toISOString(), wishDay(now), id, who.playerId).run();
   if (!(res.meta.changes ?? 0)) return bad(409, 'not-pending');
   if (replaceImages) {
     await db.prepare('UPDATE god_wishes SET shot_mime=?, shot_b64=?, shot_bytes=? WHERE id=?')
