@@ -1,0 +1,879 @@
+<script lang="ts">
+  import plaTuUrl from './assets/platu-opt-2-clean.webp';
+  import { onDestroy, onMount } from 'svelte';
+  import { appStorage } from '../../lib/deployment';
+  import { getLocale, t } from '../../lib/i18n';
+  import { FirstClearPage, LabDialog, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { labPuzzle, tutorialPuzzle } from './boards.ts';
+  import { colOf, rowOf } from './engine.ts';
+  import { finishRun } from './events.ts';
+  import {
+    TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, livesLeft, newRun, placeCat, runFacts,
+    select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
+  } from './game.ts';
+  import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
+  import { dur, motionOn } from './motion.ts';
+  import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
+  import { liveScore } from './ruleSets.ts';
+  import {
+    buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
+    playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
+  } from './sfx.ts';
+
+  let { onExit, onResult }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void } = $props();
+
+  const PREFS_KEY = 'nes.meawdoku.lab.v1';
+  const RUN_KEY = 'nes.meawdoku.run.v1';
+  const CUSHION = ['var(--mwd-c0)', 'var(--mwd-c1)', 'var(--mwd-c2)', 'var(--mwd-c3)', 'var(--mwd-c4)', 'var(--mwd-c5)', 'var(--mwd-c6)', 'var(--mwd-c7)', 'var(--mwd-c8)', 'var(--mwd-c9)'];
+  const RULE_CARDS = [
+    { id: 'region', label: 'meawdoku.rule.region', dark: [0, 1, 2, 3, 6] },
+    { id: 'line', label: 'meawdoku.rule.line', dark: [1, 3, 5, 7] },
+    { id: 'touch', label: 'meawdoku.rule.touch', dark: [0, 1, 2, 3, 5, 6, 7, 8] },
+  ] as const;
+  const ruleCell = (i: number) => ({ x: 2 + (i % 3) * 12, y: 2 + Math.floor(i / 3) * 12 });
+  type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number> };
+  type Saved = { run: Run; profile: string; pick: string };
+  type Phase = 'intro' | 'building' | 'play' | 'end';
+  type Fx = { id: number; kind: 'xin' | 'xout' | 'drag' | 'cat' | 'bad' | 'clear' | 'auto' | 'undo'; cells: number[]; focus: number };
+
+  function readJson<T>(key: string): T | null {
+    try { const s = appStorage.getItem(key); return s ? (JSON.parse(s) as T) : null; } catch { return null; }
+  }
+  function writeJson(key: string, v: unknown): void {
+    try { if (v === null) appStorage.removeItem(key); else appStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
+  }
+
+  const stored = readJson<Prefs>(PREFS_KEY);
+  let difficulty = $state<Difficulty>(stored && DIFFICULTIES.includes(stored.difficulty) ? stored.difficulty : 'easy');
+  let pick = $state(stored?.profile ?? '');
+  let boards = $state<Record<Difficulty, number>>({ easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) });
+  let saved = $state<Saved | null>(readJson<Saved>(RUN_KEY));
+  $effect(() => { writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+
+  let phase = $state<Phase>('intro');
+  let run = $state<Run | null>(null);
+  let profileId = $state('');
+  let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
+  let hint = $state<HintStep | null>(null);
+  let msg = $state('');
+  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean } | null>(null);
+  let fx = $state<Fx | null>(null);
+  let sfxReady = $state(false);
+  let boardEl = $state<HTMLDivElement | null>(null);
+  let fxId = 0;
+  let endTimer = 0;
+  let arm: { cell: number; at: number; timer: number } | null = null;
+  let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run } | null = null;
+
+  const preview = $derived(settingsFor(difficulty, pick || null));
+  const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
+  const n = $derived(run?.puzzle.size ?? SIZE[difficulty]);
+  const hl = $derived(run ? highlights(run, settings) : null);
+  const left = $derived(run ? hintsLeft(run, settings) : 0);
+  const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
+  const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
+  const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
+  const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
+  const still = $derived(!motionOn(settings.animations));
+  const hear = (): boolean => sfxEnabled(settings.sound);
+
+  function textOf(l: unknown, fallback: string): string {
+    if (typeof l === 'string') return l;
+    if (l && typeof l === 'object') { const o = l as { th?: string; en?: string }; return (getLocale() === 'en' ? o.en : o.th) || o.th || o.en || fallback; }
+    return fallback;
+  }
+  function rulesLine(s: MeawdokuSettings, d: Difficulty): string {
+    const lives = s.lives === 'off' ? t('meawdoku.rule.noLose') : t('meawdoku.rule.lives', { n: s.lives });
+    const hints = s.maxHints === null ? t('meawdoku.rule.hintsUnlimited') : s.maxHints === 0 ? t('meawdoku.rule.hintsNone') : t('meawdoku.rule.hints', { n: s.maxHints });
+    return `${t('meawdoku.board', { n: boards[d] })} · ${t('meawdoku.size', { n: SIZE[d] })} · ${lives} · ${hints}`;
+  }
+  function warm(): void {
+    preloadSfx();
+    sfxReady = sfxPrepared();
+  }
+  function wake(): void { resumeSfx(); warm(); }
+
+  function flash(kind: Fx['kind'], cells: number[], focus = cells[0] ?? -1, ms = 160): void {
+    const id = ++fxId;
+    fx = { id, kind, cells, focus };
+    window.setTimeout(() => { if (fx?.id === id) fx = null; }, still ? 0 : ms);
+  }
+  function changed(prev: number[], next: number[]): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < next.length; i++) if (next[i] !== prev[i]) out.push(i);
+    return out;
+  }
+  function commit(next: Run): void {
+    if (!run || next === run) return;
+    const prev = run.marks;
+    const cells = changed(prev, next.marks);
+    const was = run.status;
+    const gainedCat = cells.filter((i) => next.marks[i] === 2);
+    const lostLife = next.mistakes > run.mistakes;
+    run = next;
+    if (lostLife) {
+      const focus = cells[0] ?? next.selected;
+      const shake = conflictOf(next, focus);
+      flash('bad', shake, focus, 400);
+      playCatBad(hear());
+      playLoseLife(hear());
+      buzz(settings.haptics, 25);
+    } else if (gainedCat.length) {
+      flash('cat', gainedCat, gainedCat[0], 350);
+      playCatOk(hear());
+      buzz(settings.haptics, 10);
+    } else if (cells.some((i) => next.marks[i] === 0 && prev[i] === 1)) {
+      flash('xout', cells.filter((i) => next.marks[i] === 0), cells[0], 100);
+      playRemoveX(hear());
+    } else if (cells.some((i) => next.marks[i] === 1)) {
+      flash('xin', cells.filter((i) => next.marks[i] === 1), cells[0], 120);
+      playPlaceX(hear());
+    }
+    if (was === 'play' && next.status !== 'play') finish();
+  }
+  function conflictOf(r: Run, cell: number): number[] {
+    if (cell < 0) return [];
+    const size = r.puzzle.size;
+    const row = Math.floor(cell / size);
+    const col = cell % size;
+    const rg = r.puzzle.regions[cell];
+    const out = [cell];
+    for (let i = 0; i < r.marks.length; i++) {
+      if (r.marks[i] !== 2) continue;
+      const rr = Math.floor(i / size);
+      const cc = i % size;
+      if (rr === row || cc === col || r.puzzle.regions[i] === rg || (Math.abs(rr - row) <= 1 && Math.abs(cc - col) <= 1)) out.push(i);
+    }
+    return out;
+  }
+
+  function begin(d: Difficulty, board: number, tutorial = false): void {
+    difficulty = d;
+    phase = 'building';
+    hint = null; msg = ''; result = null; fx = null;
+    warm();
+    window.setTimeout(() => {
+      const p = tutorial ? { ...tutorialPuzzle(), board: 0, tutorial: true } : { ...labPuzzle(d, board), tutorial: false };
+      const chosen = settingsFor(d, pick || null);
+      profileId = chosen.id;
+      settings = chosen.values;
+      run = newRun(p);
+      phase = 'play';
+      last = performance.now();
+    }, 20);
+  }
+  function start(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty]); }
+  function lesson(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty], true); }
+  function resume(): void {
+    if (!saved) return;
+    wake(); playTap(hear());
+    const s = saved;
+    run = s.run; pick = s.pick; difficulty = s.run.puzzle.difficulty;
+    const chosen = settingsFor(difficulty, s.profile);
+    profileId = chosen.id; settings = chosen.values;
+    hint = null; msg = ''; result = null;
+    phase = 'play';
+    last = performance.now();
+  }
+  function finish(): void {
+    if (!run) return;
+    hint = null;
+    const tutorial = !!run.puzzle.tutorial;
+    if (!tutorial) {
+      const facts = runFacts(run, profileId, settings);
+      const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
+      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false };
+      onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
+    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true };
+    writeJson(RUN_KEY, null); saved = null;
+    if (run.status === 'won') playWin(hear()); else playLose(hear());
+    const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
+    if (wait <= 0) phase = 'end';
+    else endTimer = window.setTimeout(() => { phase = 'end'; }, wait);
+  }
+  function nextBoard(): void {
+    const d = run?.puzzle.difficulty ?? difficulty;
+    if (run?.puzzle.tutorial) { begin(d, boards[d], true); return; }
+    boards = { ...boards, [d]: (run?.puzzle.board ?? boards[d]) + 1 };
+    begin(d, boards[d]);
+  }
+  function replay(): void {
+    if (!run) return;
+    if (run.puzzle.tutorial) begin(run.puzzle.difficulty, 0, true);
+    else begin(run.puzzle.difficulty, run.puzzle.board ?? boards[run.puzzle.difficulty]);
+  }
+
+  $effect(() => {
+    if (phase === 'play' && run && run.status === 'play') {
+      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
+      writeJson(RUN_KEY, s); saved = s;
+    }
+  });
+
+  function cellAt(x: number, y: number): number | null {
+    const b = boardEl?.getBoundingClientRect();
+    if (!b || !run) return null;
+    if (x < b.left || y < b.top || x >= b.right || y >= b.bottom) return null;
+    const size = run.puzzle.size;
+    const c = Math.min(size - 1, Math.max(0, Math.floor(((x - b.left) / b.width) * size)));
+    const r = Math.min(size - 1, Math.max(0, Math.floor(((y - b.top) / b.height) * size)));
+    return r * size + c;
+  }
+  function clearArm(): void {
+    if (!arm) return;
+    window.clearTimeout(arm.timer);
+    arm = null;
+  }
+  function down(e: PointerEvent): void {
+    if (!run || phase !== 'play' || run.status !== 'play' || hint) return;
+    wake();
+    e.preventDefault();
+    const cell = cellAt(e.clientX, e.clientY);
+    if (cell == null) return;
+    if (settings.controls === 'hamdoku' && arm && arm.cell === cell && performance.now() - arm.at < TAP_MS) {
+      clearArm();
+      run = select(run, cell);
+      commit(placeCat(run, settings, cell));
+      return;
+    }
+    clearArm();
+    boardEl?.setPointerCapture(e.pointerId);
+    drag = { pointer: e.pointerId, cells: [cell], erase: run.marks[cell] === 1, moved: false, origin: run };
+  }
+  function move(e: PointerEvent): void {
+    if (!drag || !run || e.pointerId !== drag.pointer) return;
+    const cell = cellAt(e.clientX, e.clientY);
+    if (cell == null || drag.cells.includes(cell)) return;
+    drag.moved = true;
+    clearArm();
+    drag.cells.push(cell);
+    const next = dragX(drag.origin, drag.cells, drag.erase);
+    if (next !== drag.origin) {
+      run = next;
+      flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell, 80);
+      if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
+    }
+  }
+  function up(e: PointerEvent): void {
+    if (!drag || e.pointerId !== drag.pointer || !run) return;
+    const d = drag;
+    drag = null;
+    if (d.moved) return;
+    const cell = d.cells[0];
+    if (settings.controls === 'modeToggle') {
+      run = select(run, cell);
+      if (run.marks[cell] === 2) return;
+      if (run.mode === 'cat') commit(placeCat(run, settings, cell));
+      else commit(toggleX(run));
+      return;
+    }
+    if (run.marks[cell] === 2) { run = select(run, cell); return; }
+    if (arm && arm.cell === cell) {
+      clearArm();
+      run = select(run, cell);
+      commit(placeCat(run, settings, cell));
+      return;
+    }
+    clearArm();
+    run = select(run, cell);
+    arm = { cell, at: performance.now(), timer: window.setTimeout(() => { arm = null; if (run && run.status === 'play') commit(toggleX(select(run, cell))); }, TAP_MS) };
+  }
+
+  function back(): void {
+    if (!run) return;
+    const next = undo(run, settings);
+    if (next === run) return;
+    const cells = changed(run.marks, next.marks);
+    run = next;
+    flash('undo', cells, cells[0] ?? -1, 150);
+    playUndo(hear());
+  }
+  function wipe(): void {
+    if (!run) return;
+    const next = clearX(run);
+    if (next === run) return;
+    const cells = changed(run.marks, next.marks);
+    run = next;
+    flash('clear', cells, -1, 150);
+    playClearX(hear());
+  }
+  function fill(): void {
+    if (!run) return;
+    const next = autoX(run);
+    if (next === run) return;
+    const cells = changed(run.marks, next.marks);
+    run = next;
+    flash('auto', cells, cells[0] ?? -1, 60 * Math.min(cells.length, 8));
+    cells.forEach((_, i) => playDragX(hear(), i));
+  }
+  function askHint(): void {
+    if (!run || hint) return;
+    const got = showHint(run, settings);
+    if (!got) { msg = t('meawdoku.msg.noHints'); return; }
+    run = got.run; hint = got.hint; msg = '';
+    playHintOpen(hear());
+  }
+  function cancelHint(): void { hint = null; playHintCancel(hear()); }
+  function takeHint(): void {
+    if (!run || !hint) return;
+    const h = hint;
+    hint = null;
+    commit(acceptHint(run, settings, h));
+    playHintAccept(hear());
+  }
+  function flipMode(): void {
+    if (!run) return;
+    run = setMode(run, run.mode === 'x' ? 'cat' : 'x');
+    playTap(hear());
+  }
+  function onKey(e: KeyboardEvent): void {
+    if (phase !== 'play' || !run || hint || help || run.status !== 'play') return;
+    const size = run.puzzle.size;
+    if ((e.key === 'z' || e.key === 'Z') && !e.metaKey && !e.ctrlKey && !e.altKey) { back(); e.preventDefault(); return; }
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'Backspace') {
+      if (run.selected < 0) run = select(run, 0);
+      if (e.key === ' ') commit(toggleX(run));
+      else if (e.key === 'Enter') commit(placeCat(run, settings));
+      else commit(erase(run));
+      e.preventDefault();
+      return;
+    }
+    if (!e.key.startsWith('Arrow')) return;
+    const cur = run.selected < 0 ? 0 : run.selected;
+    const r = rowOf(size, cur);
+    const c = colOf(size, cur);
+    const [dr, dc] = e.key === 'ArrowUp' ? [-1, 0] : e.key === 'ArrowDown' ? [1, 0] : e.key === 'ArrowLeft' ? [0, -1] : [0, 1];
+    run = select(run, ((r + dr + size) % size) * size + ((c + dc + size) % size));
+    e.preventDefault();
+  }
+  const hintText = (h: HintStep) => (getLocale() === 'en' ? h.messageEn : h.messageTh);
+  function hintFocus(i: number): boolean {
+    const board = run;
+    if (!hint || !board) return true;
+    const size = board.puzzle.size;
+    if (hint.targetCells.includes(i)) return true;
+    if (hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i])) return true;
+    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (hint.highlightCols.includes((i % size) + 1)) return true;
+    return hint.badges.some((b) => b.r * size + b.c === i);
+  }
+  function edge(i: number, dr: number, dc: number): boolean {
+    if (!hint || !run) return false;
+    const size = run.puzzle.size;
+    const rg = run.puzzle.regions[i];
+    if (!hint.highlightRegions.some((h) => h.regionId === rg)) return false;
+    const r = Math.floor(i / size) + dr;
+    const c = (i % size) + dc;
+    if (r < 0 || c < 0 || r >= size || c >= size) return true;
+    return run.puzzle.regions[r * size + c] !== rg;
+  }
+  const badgeAt = (i: number) => {
+    if (!hint || !run) return null;
+    const size = run.puzzle.size;
+    return hint.badges.find((b) => b.r * size + b.c === i) ?? null;
+  };
+
+  let last = 0;
+  let timer = 0;
+  onMount(() => {
+    warm();
+    timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = now - last; last = now;
+      if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible') {
+        const next = tick(run, dt);
+        if (next !== run) run = next;
+      }
+    }, 250);
+  });
+  onDestroy(() => { window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
+
+  let help = $state(false);
+  let clearPage = $state(false);
+  let afterClear = $state<(() => void) | null>(null);
+  function afterWin(action: () => void): void {
+    if (result?.tutorial || !peekFirstClearPage()) { action(); return; }
+    afterClear = action;
+    clearPage = true;
+  }
+  function finishClear(): void {
+    takeFirstClearPage();
+    clearPage = false;
+    const action = afterClear;
+    afterClear = null;
+    action?.();
+  }
+  const label = (c: number) => run ? t('meawdoku.cellLabel', { r: rowOf(run.puzzle.size, c) + 1, c: colOf(run.puzzle.size, c) + 1 }) : '';
+  function hintLane(i: number): boolean {
+    const board = run;
+    if (!hint || !board) return false;
+    const size = board.puzzle.size;
+    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (hint.highlightCols.includes((i % size) + 1)) return true;
+    return hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i]);
+  }
+  function mood(i: number): string {
+    if (!run) return 'normal';
+    if (run.status === 'won') return 'happy';
+    if (run.status === 'lost') return 'sad';
+    if (fx?.kind === 'cat' && fx.cells.includes(i)) return 'happy';
+    if (fx?.kind === 'bad' && fx.focus === i) return 'startled';
+    return 'normal';
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls}>
+  {#if phase === 'intro'}
+    <LabDialog testid="mg-howto-intro">
+      <section class="mwd-card" data-testid="mwd-intro">
+        <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
+        {@render ruleCards(false)}
+        <ul class="mwd-howto" data-testid="mwd-howto">
+          <li>{t('meawdoku.ctrl.tap')}</li>
+          <li>{t('meawdoku.ctrl.double')}</li>
+          <li>{t('meawdoku.ctrl.drag')}</li>
+          <li>{t('meawdoku.tip.life')}</li>
+          <li>{t('meawdoku.tip.mode')}</li>
+        </ul>
+        <div class="mwd-field">
+          <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
+          <div class="mwd-seg" role="radiogroup" aria-labelledby="mwd-diff-label" data-testid="mwd-diff">
+            {#each DIFFICULTIES as d (d)}
+              <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}>{t('meawdoku.diff.' + d)}</button>
+            {/each}
+          </div>
+        </div>
+        <label class="mwd-field">{t('meawdoku.profileLabel')}
+          <select bind:value={pick} data-testid="mwd-profile">
+            <option value="">{t('meawdoku.profileAuto')}</option>
+            {#each profileChoices as p (p.id)}<option value={p.id}>{textOf(p.label, p.id)}</option>{/each}
+          </select>
+        </label>
+        <p class="mwd-rulesum" data-testid="mwd-rules">{rulesLine(preview.values, difficulty)}</p>
+        <div class="mwd-row">
+          {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
+          <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
+          <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={lesson}>{t('meawdoku.tutorial')}</button>
+        </div>
+        <button type="button" class="mwd-primary" data-testid="mwd-start" onclick={start}>{t('meawdoku.start')}</button>
+      </section>
+    </LabDialog>
+  {:else if phase === 'building'}
+    <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
+  {:else if run}
+    <div class="mwd-top" data-testid="mwd-info">
+      <b class="mwd-badge">{run.puzzle.tutorial ? t('meawdoku.tutorial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
+      <span class="mwd-boardno">{run.puzzle.tutorial ? t('meawdoku.tutorialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
+      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
+      {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
+    </div>
+    <div class="mwd-pills">
+      <span class="mwd-pill" data-testid="mwd-placed"><span class="mwd-countcat">{@render catFace('normal')}</span><b>{placed}/{n}</b></span>
+      {#if settings.lives === 'off'}
+        <span class="mwd-pill" data-testid="mwd-lives" data-left="off">{t('meawdoku.livesOff', { n: run.mistakes })}</span>
+      {:else}
+        <span class="mwd-pill mwd-fish" data-testid="mwd-lives" data-left={fish} aria-label={t('meawdoku.lives')}>
+          {#each Array.from({ length: Number(settings.lives) }, (_, i) => i) as i (i)}
+            {@render plaTu(i >= (fish ?? 0), fx?.kind === 'bad' && i === run.mistakes - 1)}
+          {/each}
+        </span>
+      {/if}
+    </div>
+    {@render ruleCards(true)}
+    {#if hint}
+      <section class="mwd-hint" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
+        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
+      </section>
+    {/if}
+    <div class="mwd-tray">
+      <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+        {#each run.marks as mark, i (i)}
+          {@const reg = run.puzzle.regions[i]}
+          {@const c = i % run.puzzle.size}
+          {@const r = Math.floor(i / run.puzzle.size)}
+          <div
+            class="mwd-cell p{reg}"
+            class:bR={settings.showRegionBorders && c < run.puzzle.size - 1 && run.puzzle.regions[i + 1] !== reg}
+            class:bB={settings.showRegionBorders && r < run.puzzle.size - 1 && run.puzzle.regions[i + run.puzzle.size] !== reg}
+            class:area={hl?.area.has(i)}
+            class:around={hl?.around.has(i)}
+            class:sel={run.selected === i}
+            class:dim={!!hint && !hintFocus(i)}
+            class:pt={edge(i, -1, 0)}
+            class:pr={edge(i, 0, 1)}
+            class:pb={edge(i, 1, 0)}
+            class:pl={edge(i, 0, -1)}
+            class:hintlane={hintLane(i)}
+            class:hinted={!!hint && hint.targetCells.includes(i)}
+            class:pop={fx?.kind === 'cat' && fx.cells.includes(i)}
+            class:bad={fx?.kind === 'bad' && fx.cells.includes(i)}
+            role="gridcell"
+            aria-label={label(i)}
+            data-testid="mwd-cell"
+            data-cell={i}
+            data-mark={mark}
+            data-region={reg}
+            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'drag' ? 80 : fx?.kind === 'auto' ? 60 : 0)}ms"
+          >
+            {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
+              {@render catFace(mood(i))}
+            {:else if mark === 1}
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
+            {:else if hint?.action === 'place_cat' && hint.targetCells.includes(i)}
+              <span class="mwd-ghost">{@render catFace('happy')}</span>
+            {:else if hint?.action === 'mark_x' && hint.targetCells.includes(i)}
+              {@render markX(false, false, true)}
+            {/if}
+            {#if badgeAt(i)}
+              <span class="mwd-tag" class:area={badgeAt(i)?.kind === 'area'}>{badgeAt(i)?.text}</span>
+            {/if}
+          </div>
+        {/each}
+        {#if run.status === 'won' && !still}<div class="mwd-spark" aria-hidden="true"></div>{/if}
+      </div>
+    </div>
+    <p class="mwd-msg" data-testid="mwd-msg" aria-live="polite">{msg}</p>
+    {#if phase === 'play' && run.status === 'play'}
+      {#if hint}
+        <div class="mwd-row">
+          <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
+          <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
+        </div>
+      {:else}
+        <div class="mwd-tools" data-testid="mwd-tools">
+          {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
+          {#if settings.maxHints !== 0}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
+          <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
+          {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
+          {#if settings.controls === 'modeToggle'}
+            <button type="button" class="mwd-tool" class:on={run.mode === 'cat'} aria-pressed={run.mode === 'cat'} data-testid="mwd-mode" onclick={flipMode}>{run.mode === 'cat' ? t('meawdoku.modeCat') : t('meawdoku.modeX')}</button>
+          {/if}
+        </div>
+      {/if}
+    {:else if phase === 'end' && result}
+      <LabDialog testid="mg-lab-win">
+        <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
+          <div class="mwd-hello" aria-hidden="true">{@render catFace(result.won ? 'happy' : 'sad')}</div>
+          <p class="mwd-say">{result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
+          {#if !result.tutorial}
+            <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+              {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
+            </p>
+            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
+            <p class="mwd-meta" data-testid="mwd-result">{settings.lives === 'off' ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed }) : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })}</p>
+          {/if}
+          <div class="mwd-row">
+            <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
+            {#if !result.tutorial}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{result.won ? t('meawdoku.next') : t('meawdoku.newBoard')}</button>{/if}
+          </div>
+          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(onExit)}>{t('meawdoku.close')}</button>
+        </section>
+      </LabDialog>
+    {/if}
+  {/if}
+</div>
+{#if help}
+  <LabDialog testid="mwd-help">
+    <section class="mwd-card mwd-help" data-testid="mwd-help-card">
+      <h2 class="mwd-say">{t('meawdoku.howtoTitle')}</h2>
+      {@render ruleCards(false)}
+      <p class="mwd-kicker">{t('meawdoku.controls')}</p>
+      <ul class="mwd-ctrls">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="var(--mwd-eye)"/></svg><span>{t('meawdoku.ctrl.tap')}</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3" fill="var(--mwd-eye)"/><circle cx="16" cy="12" r="3" fill="var(--mwd-stripe)"/></svg><span>{t('meawdoku.ctrl.double')}</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-1 8-6 14-8" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round"/><path d="M15 6l4 2-3 3" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{t('meawdoku.ctrl.drag')}</span></li>
+      </ul>
+      <ul class="mwd-howto" data-testid="mwd-help-tips">
+        <li>{t('meawdoku.tip.life')}</li>
+        <li>{t('meawdoku.tip.mode')}</li>
+      </ul>
+      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson(); }}>{t('meawdoku.tryLesson')}</button>
+      <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
+    </section>
+  </LabDialog>
+{/if}
+{#if clearPage}
+  <FirstClearPage gameLabel={t('meawdoku.title')} onContinue={finishClear} />
+{/if}
+
+{#snippet catFace(kind: string)}
+  <svg class="mwd-cat {kind}" viewBox="0 0 64 64" aria-hidden="true">
+    <g class="ear-l">
+      <path class="fur" d="M15 32c-2-10 1-20 10-21 6 0 9 8 7 16-3 2-12 6-17 5z"/>
+      <path class="inner" d="M18 28c-1-6 2-12 7-12 3 1 5 5 4 10-2 1-8 3-11 2z"/>
+    </g>
+    <g class="ear-r">
+      <path class="fur" d="M49 32c2-10-1-20-10-21-6 0-9 8-7 16 3 2 12 6 17 5z"/>
+      <path class="inner" d="M46 28c1-6-2-12-7-12-3 1-5 5-4 10 2 1 8 3 11 2z"/>
+    </g>
+    <ellipse class="fur paw" cx="24" cy="56" rx="6.2" ry="3.4"/>
+    <ellipse class="fur paw" cx="40" cy="56" rx="6.2" ry="3.4"/>
+    <ellipse class="fur head" cx="32" cy="38" rx="23" ry="19"/>
+    <ellipse class="warm" cx="32" cy="44" rx="15" ry="9"/>
+    <ellipse class="hi" cx="24" cy="31" rx="7" ry="4"/>
+    <path class="stripe soft" d="M24 24c2 4 1 8-1 11"/>
+    <path class="stripe" d="M32 21c1 5 0 9 0 13"/>
+    <path class="stripe soft" d="M40 24c-2 4-1 8 1 11"/>
+    <ellipse class="blush" cx="17" cy="43" rx="4.4" ry="2.6"/>
+    <ellipse class="blush" cx="47" cy="43" rx="4.4" ry="2.6"/>
+    <path class="whisker" d="M8 40h10M8 45h10M56 40H46M56 45H46"/>
+    <g class="face face-normal">
+      <ellipse class="ink" cx="23" cy="39" rx="4" ry="4.6"/>
+      <ellipse class="ink" cx="41" cy="39" rx="4" ry="4.6"/>
+      <circle class="catch" cx="21.4" cy="37.4" r="1.45"/>
+      <circle class="catch" cx="24.3" cy="40.4" r="0.55"/>
+      <circle class="catch" cx="39.4" cy="37.4" r="1.45"/>
+      <circle class="catch" cx="42.3" cy="40.4" r="0.55"/>
+      <path class="nose" d="M32 42.2 29.8 45.2q2.2 1.3 4.4 0z"/>
+      <path class="line" d="M26.2 47.2q3 3.2 5.8-.6 2.8 3.8 5.8.6"/>
+    </g>
+    <g class="face face-happy">
+      <path class="line joy" d="M18.6 40q4.4-6 8.8 0"/>
+      <path class="line joy" d="M36.6 40q4.4-6 8.8 0"/>
+      <ellipse class="blush" cx="17" cy="44" rx="5" ry="2.8"/>
+      <ellipse class="blush" cx="47" cy="44" rx="5" ry="2.8"/>
+      <path class="nose" d="M32 42.4 29.8 45.3q2.2 1.2 4.4 0z"/>
+      <path class="smile" d="M27 46.4q5 5.4 10 0-5 2.2-10 0z"/>
+      <path class="spark" d="m50 16 1.1 2.8 2.9.5-2.3 1.8.8 2.8L50 22.4 47.5 24l.8-2.8-2.3-1.8 2.9-.5z"/>
+    </g>
+    <g class="face face-startled">
+      <ellipse class="eye-o" cx="23" cy="38.5" rx="4.6" ry="5"/>
+      <ellipse class="eye-o" cx="41" cy="38.5" rx="4.6" ry="5"/>
+      <circle class="ink" cx="23.6" cy="39.2" r="1.7"/>
+      <circle class="ink" cx="41.6" cy="39.2" r="1.7"/>
+      <circle class="catch" cx="22.2" cy="37.2" r="1"/>
+      <circle class="catch" cx="40.2" cy="37.2" r="1"/>
+      <path class="sweat" d="M12 30c-1.6 3 .2 6 3.2 6 2.2 0 3.4-2.2 2.4-5-1.2-2.2-4-3.2-5.6-1z"/>
+      <path class="line" d="m48 28 3 3-3 3 3 3"/>
+      <ellipse class="smile" cx="32" cy="47.2" rx="2.1" ry="2.4"/>
+    </g>
+    <g class="face face-sad">
+      <path class="line" d="M18 34q4-3 8 1M38 35q4-4 8 1"/>
+      <ellipse class="ink" cx="23" cy="40.5" rx="3.6" ry="3.2"/>
+      <ellipse class="ink" cx="41" cy="40.5" rx="3.6" ry="3.2"/>
+      <path class="catch tear" d="M18.2 43.2c.2 2.4 2.2 3.6 2.2 3.6s1.6-2 1.2-3.8"/>
+      <circle class="catch" cx="21.8" cy="39.4" r="1"/>
+      <circle class="catch" cx="39.8" cy="39.4" r="1"/>
+      <path class="nose" d="M32 43.2 30 45.6q2 1 4 0z"/>
+      <path class="line" d="M27.5 49.2q4.5-2.8 9 0"/>
+    </g>
+  </svg>
+{/snippet}
+
+{#snippet ruleIcon(dark: readonly number[])}
+  <svg class="mwd-ricon" viewBox="0 0 36 36" aria-hidden="true">
+    {#each [0, 1, 2, 3, 4, 5, 6, 7, 8] as i (i)}
+      {@const box = ruleCell(i)}
+      {#if dark.includes(i)}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-eye)"/>
+        <path d={`M${box.x + 2.5} ${box.y + 2.5}l5 5M${box.x + 7.5} ${box.y + 2.5}l-5 5`} stroke="var(--mwd-catch)" stroke-width="1.35" stroke-linecap="round"/>
+      {:else if i !== 4}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-tile)"/>
+      {:else}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-fur)"/>
+        <g class="mini" transform={`translate(${box.x + 0.4} ${box.y - 0.2})`}>
+          <path class="fur" d="M1.7 3.5C1.3 1.6 2.4.7 3.4 1.2 4 1.6 3.9 2.8 3.3 3.4z"/>
+          <path class="fur" d="M7.5 3.5C7.9 1.6 6.8.7 5.8 1.2 5.2 1.6 5.3 2.8 5.9 3.4z"/>
+          <ellipse class="fur" cx="4.6" cy="5.7" rx="3.5" ry="3"/>
+          <ellipse class="ink" cx="3.3" cy="5.5" rx=".72" ry=".85"/>
+          <ellipse class="ink" cx="5.9" cy="5.5" rx=".72" ry=".85"/>
+          <circle class="catch" cx="3.05" cy="5.2" r=".28"/>
+          <circle class="catch" cx="5.65" cy="5.2" r=".28"/>
+          <path class="nose" d="M4.6 6.3 4.15 6.9h.9z"/>
+        </g>
+      {/if}
+    {/each}
+  </svg>
+{/snippet}
+
+{#snippet plaTu(dim: boolean, flipping: boolean)}
+  <img class="mwd-mack" class:gone={dim} class:flip={flipping} src={plaTuUrl} alt="" />
+{/snippet}
+
+{#snippet markX(draw: boolean, out: boolean, ghost: boolean)}
+  <svg class="mwd-x" class:draw class:out class:ghost viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="var(--mwd-eye)" stroke-width="3.4" stroke-linecap="round"/>
+  </svg>
+{/snippet}
+
+{#snippet ruleCards(withInfo: boolean)}
+  <div class="mwd-stripbox">
+    {#if withInfo}
+      <button type="button" class="mwd-ibtn" data-testid="mwd-rules-btn" aria-label={t('meawdoku.rulesBtn')} onclick={() => (help = true)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5.1" r=".9" fill="currentColor"/><path d="M8 7.3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    {/if}
+    <ol class="mwd-strip" data-testid={withInfo ? 'mwd-strip' : 'mwd-intro-rules'}>
+      {#each RULE_CARDS as card (card.id)}
+        <li class="mwd-rule" data-testid="mwd-rule" data-rule={card.id}>
+          {@render ruleIcon(card.dark)}
+          <span>{t(card.label)}</span>
+        </li>
+      {/each}
+    </ol>
+  </div>
+{/snippet}
+
+<style>
+  .mwd {
+    position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 10px; box-sizing: border-box;
+    background: var(--surface); color: var(--text); overflow: hidden;
+  }
+  .mwd-card { margin: auto 8px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-hello { display: flex; justify-content: center; }
+  .mwd-hello .mwd-cat { width: 84px; height: 84px; }
+  .mwd-howto { margin: 0; padding: 6px 10px 6px 22px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border)); font-size: var(--fs-sm, 13px); line-height: 1.45; }
+  .mwd-howto li { margin: 4px 0; }
+  .mwd-field { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  .mwd-field select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; padding: 0 8px; }
+  .mwd-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .mwd-seg button { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-weight: 800; }
+  .mwd-seg button.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .mwd-rulesum, .mwd-msg, .mwd-meta, .mwd-say { margin: 0; }
+  .mwd-rulesum, .mwd-msg, .mwd-meta { font-size: var(--fs-sm, 13px); color: var(--text-muted); text-align: center; }
+  .mwd-say { font-weight: 800; text-align: center; }
+  .mwd-primary, .mwd-ghost, .mwd-tool { min-height: 44px; border-radius: 12px; font: inherit; font-weight: 800; border: 1px solid var(--border); padding: 0 12px; }
+  .mwd-primary { background: var(--accent); color: var(--accent-ink); }
+  .mwd-ghost, .mwd-tool { background: var(--hud); color: var(--text); }
+  .mwd-tool { font-size: var(--fs-sm, 13px); }
+  .mwd-tool.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: 0.45; }
+  button:focus-visible, .mwd-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mwd-row { display: flex; gap: 8px; }
+  .mwd-row > * { flex: 1; }
+  .mwd-building { margin: auto; color: var(--text-muted); }
+  .mwd-top { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mwd-badge { border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 2px 8px; font-size: 11px; }
+  .mwd-boardno { flex: 1; min-width: 0; font-weight: 800; color: var(--mwd-eye); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mwd-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mwd-pill { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border-radius: 999px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); font-weight: 800; color: var(--mwd-eye); }
+  .mwd-countcat { width: 22px; height: 22px; display: grid; }
+  .mwd-countcat :global(.mwd-cat) { width: 22px; height: 22px; }
+  .mwd-clock, .mwd-score { font-weight: 800; white-space: nowrap; }
+  .mwd-score, .mwd-final { color: var(--coin, var(--accent)); }
+  .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
+  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .mwd-mack { width: 32px; height: 32px; object-fit: contain; display: block; }
+  .mwd-mack.gone { opacity: 0.28; filter: grayscale(1); }
+  .mwd-mack.flip { animation: mwd-flip 400ms ease; }
+  .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
+  .mwd-strip { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; }
+  .mwd-rule { margin: 0; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .mwd-rule span { font-size: 10px; font-weight: 800; line-height: 1.15; color: var(--mwd-eye); }
+  .mwd-ricon { width: 34px; height: 34px; flex: none; }
+  .mwd-ricon .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 0.45; stroke-linejoin: round; }
+  .mwd-ricon .ink { fill: var(--mwd-eye); }
+  .mwd-ricon .catch { fill: var(--mwd-catch); }
+  .mwd-ricon .nose { fill: var(--mwd-nose); }
+  .mwd-ibtn { position: absolute; top: -6px; right: -4px; width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--mwd-ink-18); background: var(--mwd-fur); color: var(--mwd-eye); padding: 0; display: grid; place-items: center; }
+  .mwd-ibtn svg { width: 14px; height: 14px; }
+  .mwd-tray { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-12); }
+  .mwd-board {
+    position: relative; width: min(100%, 100%); aspect-ratio: 1; max-height: 100%;
+    display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
+    gap: 3px; border-radius: 10px; background: transparent; touch-action: none; user-select: none;
+  }
+  .mwd-cell {
+    position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
+    background-color: var(--cushion); border-radius: 7px;
+  }
+  .mwd-borders .bR { box-shadow: inset -2px 0 0 var(--mwd-ink-28); }
+  .mwd-borders .bB { box-shadow: inset 0 -2px 0 var(--mwd-ink-28); }
+  .mwd-patterns .p0 { background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--mwd-ink-16) 6px 7px); }
+  .mwd-patterns .p1 { background-image: radial-gradient(circle, var(--mwd-ink-28) 1px, transparent 1.5px); background-size: 8px 8px; }
+  .mwd-patterns .p2 { background-image: repeating-linear-gradient(0deg, transparent 0 5px, var(--mwd-ink-16) 5px 6px); }
+  .mwd-patterns .p3 { background-image: repeating-linear-gradient(90deg, transparent 0 5px, var(--mwd-ink-16) 5px 6px); }
+  .mwd-patterns .p4 { background-image: repeating-linear-gradient(-45deg, transparent 0 7px, var(--mwd-ink-16) 7px 8px); }
+  .mwd-patterns .p5 { background-image: radial-gradient(circle at 30% 30%, var(--mwd-ink-20) 1.2px, transparent 1.6px); background-size: 9px 9px; }
+  .mwd-patterns .p6 { background-image: repeating-linear-gradient(45deg, transparent 0 3px, var(--mwd-ink-12) 3px 4px), repeating-linear-gradient(-45deg, transparent 0 3px, var(--mwd-ink-12) 3px 4px); }
+  .mwd-patterns .p7 { background-image: linear-gradient(var(--mwd-ink-14) 1px, transparent 1px); background-size: 100% 6px; }
+  .mwd-patterns .p8 { background-image: linear-gradient(90deg, var(--mwd-ink-14) 1px, transparent 1px); background-size: 6px 100%; }
+  .mwd-patterns .p9 { background-image: repeating-radial-gradient(circle at 50% 50%, transparent 0 3px, var(--mwd-ink-14) 3px 4px); }
+  .mwd-cell.area { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--foam) 28%, transparent); }
+  .mwd-cell.around { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--mwd-ink) 10%, transparent); }
+  .mwd-cell.sel { box-shadow: inset 0 0 0 3px var(--accent); }
+  .mwd-cell.hintrel { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--success) 28%, transparent); }
+  .mwd-cell.hintlane { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--mwd-spark) 42%, transparent); }
+  .mwd-cell.dim { filter: saturate(0.45) brightness(0.95); opacity: 0.62; }
+  .mwd-cell.pt { --et: 3px; }
+  .mwd-cell.pr { --er: 3px; }
+  .mwd-cell.pb { --eb: 3px; }
+  .mwd-cell.pl { --el: 3px; }
+  .mwd-cell.pt, .mwd-cell.pr, .mwd-cell.pb, .mwd-cell.pl {
+    box-shadow: inset 0 var(--et, 0px) 0 var(--mwd-catch), inset calc(var(--er, 0px) * -1) 0 0 var(--mwd-catch), inset 0 calc(var(--eb, 0px) * -1) 0 var(--mwd-catch), inset var(--el, 0px) 0 0 var(--mwd-catch);
+  }
+  .mwd-tag { position: absolute; top: 1px; left: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; z-index: 2; }
+  .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); animation: mwd-blink 0.9s ease-in-out infinite; }
+  .mwd-ghost { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0.88; }
+  .mwd-x.ghost { opacity: 0.95; filter: drop-shadow(0 0 0.6px var(--mwd-catch)) drop-shadow(0 0 0.6px var(--mwd-catch)); }
+  .mwd-cell.pop { animation: mwd-squash 350ms ease; }
+  .mwd-cell.bad { animation: mwd-shake 400ms ease; }
+  .mwd-x { width: 48%; height: 48%; }
+  .mwd-kicker { margin: 0; font-size: 12px; font-weight: 800; color: var(--mwd-eye); }
+  .mwd-ctrls { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .mwd-ctrls li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+  .mwd-ctrls svg { width: 28px; height: 28px; flex: none; background: var(--mwd-cream); border-radius: 8px; }
+  .mwd-note { margin: 0; font-size: 12px; color: var(--text-muted); text-align: center; }
+  .mwd-help { gap: 8px; }
+  .mwd-help .mwd-ricon { width: 40px; height: 40px; }
+  .mwd-x.draw { animation: mwd-xin 120ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
+  .mwd-x.out { animation: mwd-xout 100ms ease both; }
+  .mwd-cat { width: 84%; height: 84%; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); }
+  .mwd-cat .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .mwd-cat .inner { fill: var(--mwd-ear-pink); stroke: none; }
+  .mwd-cat .warm { fill: var(--mwd-fur-warm); stroke: none; opacity: 0.55; }
+  .mwd-cat .hi { fill: var(--mwd-fur-highlight); stroke: none; opacity: 0.8; }
+  .mwd-cat .stripe { fill: none; stroke: var(--mwd-stripe); stroke-width: 1.8; stroke-linecap: round; }
+  .mwd-cat .stripe.soft { stroke: var(--mwd-stripe-soft); }
+  .mwd-cat .blush { fill: var(--mwd-blush); stroke: none; opacity: 0.92; }
+  .mwd-cat .ink { fill: var(--mwd-eye); stroke: none; }
+  .mwd-cat .catch { fill: var(--mwd-catch); stroke: none; }
+  .mwd-cat .nose { fill: var(--mwd-nose); stroke: none; }
+  .mwd-cat .line { fill: none; stroke: var(--mwd-eye); stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+  .mwd-cat .whisker { fill: none; stroke: var(--mwd-eye); stroke-width: 1.05; stroke-linecap: round; opacity: 0.72; }
+  .mwd-cat .smile { fill: var(--mwd-nose); stroke: var(--mwd-eye); stroke-width: 1.2; }
+  .mwd-cat .spark { fill: var(--mwd-spark); stroke: var(--mwd-eye); stroke-width: 0.6; stroke-linejoin: round; }
+  .mwd-cat .eye-o { fill: var(--mwd-fur-highlight); stroke: var(--mwd-eye); stroke-width: 1.35; }
+  .mwd-cat .sweat { fill: var(--mwd-sweat); stroke: var(--mwd-eye); stroke-width: 1; stroke-linejoin: round; }
+  .mwd-cat .tear { fill: none; stroke: var(--mwd-fish); stroke-width: 1.3; }
+  .mwd-cat .face { display: none; }
+  .mwd-cat.normal .face-normal, .mwd-cat.happy .face-happy, .mwd-cat.startled .face-startled, .mwd-cat.sad .face-sad { display: inline; }
+  .mwd-cat .joy { stroke-width: 2.15; }
+  .mwd-cat .ear-l { transform-origin: 20px 22px; animation: mwd-ear 3.4s ease-in-out infinite; }
+  .mwd-cat .ear-r { transform-origin: 44px 22px; animation: mwd-ear 3.4s ease-in-out 0.45s infinite; }
+  .mwd-cat.sad .ear-l { animation: none; transform: rotate(-16deg); }
+  .mwd-cat.sad .ear-r { animation: none; transform: rotate(16deg); }
+  .mwd-cell.pop .mwd-cat { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
+  .mwd-board.win .mwd-cat { animation: mwd-wave 900ms ease; }
+  .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
+  .mwd-spark { position: absolute; inset: 6%; pointer-events: none; background:
+    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 10% 16% / 12px 12px,
+    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 84% 20% / 14px 14px,
+    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 20% 80% / 12px 12px,
+    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
+    animation: mwd-spark 900ms ease; }
+  .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
+  .mwd-tools .mwd-tool { background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
+  .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
+  .mwd-hint p { margin: 0; line-height: 1.45; }
+  .mwd-end { margin-right: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .mwd-stars .on { color: var(--coin, var(--accent)); }
+  @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes mwd-xout { to { transform: scale(0.4); opacity: 0; } }
+  @keyframes mwd-pop { 0% { transform: translateY(-20%) scale(0.55); } 60% { transform: translateY(0) scale(1.08); } 100% { transform: none; } }
+  @keyframes mwd-squash { 40% { transform: scale(0.96, 0.92); } 100% { transform: none; } }
+  @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
+  @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
+  @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
+  @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
+  @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+  .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
+  }
+</style>

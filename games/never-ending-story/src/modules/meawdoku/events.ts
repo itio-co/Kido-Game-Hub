@@ -1,0 +1,43 @@
+/**
+ * End of a Meawdoku run (GAME-0014 section 12.3): stars and score from the rule sets, meawdoku.run_finished /
+ * meawdoku.first_clear, recordClear('meawdoku', won) through minigame-core (first-clear:meawdoku), and the shared result bus.
+ * A lesson board does not call this.
+ */
+import { recordClear } from '../minigame-core/firstClear.ts';
+import { publishResult } from '../minigame-core/resultEvent.ts';
+import { scoreFor, starsFor } from './ruleSets.ts';
+
+export const GAME_ID = 'meawdoku';
+
+export type RunFacts = {
+  won: boolean; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; hintsShown: number;
+  difficulty: string; size: number; profile: string;
+};
+export type MeawdokuEvent =
+  | { type: 'meawdoku.run_finished'; won: boolean; difficulty: string; size: number; profile: string; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; stars: number; score: number }
+  | { type: 'meawdoku.first_clear'; difficulty: string; profile: string };
+
+const handlers = new Set<(e: MeawdokuEvent) => void>();
+export function onMeawdokuEvent(h: (e: MeawdokuEvent) => void): () => void {
+  handlers.add(h);
+  return () => { handlers.delete(h); };
+}
+function emit(e: MeawdokuEvent): void {
+  for (const h of handlers) { try { h(e); } catch { /* a listener must not break the game */ } }
+}
+
+export function finishRun(f: RunFacts, puzzle?: string): { stars: number; score: number; firstClear: boolean } {
+  const stars = f.won ? starsFor(f) : 0;
+  const score = scoreFor(f);
+  emit({
+    type: 'meawdoku.run_finished', won: f.won, difficulty: f.difficulty, size: f.size, profile: f.profile,
+    timeSec: f.timeSec, mistakes: f.mistakes, livesLeft: f.livesLeft, hintsUsed: f.hintsUsed, stars, score,
+  });
+  const grant = recordClear(GAME_ID, f.won);
+  if (grant) {
+    emit({ type: 'meawdoku.first_clear', difficulty: f.difficulty, profile: f.profile });
+    // The first-clear sticker waits until gamification can grant an item reward. Meawdoku does not hand out a sticker.
+  }
+  publishResult({ game: GAME_ID, won: f.won, stars, hints: f.hintsUsed, ms: f.timeSec * 1000, ...(puzzle ? { puzzle } : {}) });
+  return { stars, score, firstClear: !!grant };
+}

@@ -597,7 +597,7 @@ export async function buildIncrementalModules(options = {}) {
   const indexHtmlPath = path.join(distDir, 'index.html');
 
   // Regenerate sw.js precache (excluding lazy modules/)
-  if (!skipPrecache && fs.existsSync(indexHtmlPath)) {
+  if (!skipPrecache && indexHtmlPath) {
     await generatePrecache(distDir);
   }
 
