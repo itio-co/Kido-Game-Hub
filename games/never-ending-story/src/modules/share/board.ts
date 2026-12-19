@@ -34,7 +34,7 @@ function bestPerPlayer(rows: Linked[]): Linked[] {
   return [...best.values()].sort((a, b) => b.score - a.score || a.timeMs - b.timeMs);
 }
 
-export async function shareBoard(db: Db, code: string, meId: string | null): Promise<ShareBoard | null> {
+export async function shareBoard(db: Db, code: string, meId: string | null, memberNicknames?: Map<string, string>): Promise<ShareBoard | null> {
   const share = await db.prepare('SELECT code, root_share_code FROM shares WHERE code=?').bind(code).first<{ code: string; root_share_code: string }>();
   if (!share) return null;
   const root = share.root_share_code || share.code;
@@ -56,10 +56,12 @@ export async function shareBoard(db: Db, code: string, meId: string | null): Pro
      WHERE s.root_share_code = ? AND c.kind = 'finish'`,
   ).bind(root).all<Linked>();
 
-  const ranked = bestPerPlayer([...(fromShares.results ?? []), ...(fromFinishes.results ?? [])]);
+  const combined = [...(fromShares.results ?? []), ...(fromFinishes.results ?? [])];
+  const filtered = memberNicknames ? combined.filter((r) => memberNicknames.has(r.playerId)) : combined;
+  const ranked = bestPerPlayer(filtered);
   const toRow = (r: Linked, rank: number, me: boolean): BoardRow => ({
     rank,
-    name: displayShareName(r.nickname, r.hide),
+    name: memberNicknames ? (memberNicknames.get(r.playerId) || displayShareName(r.nickname, r.hide)) : displayShareName(r.nickname, r.hide),
     score: r.score,
     timeMs: r.timeMs,
     ...(me ? { me: true } : {}),

@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.25.0 |
+| เวอร์ชัน | 2.25.1 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -108,6 +108,7 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.25.1 | 0.12.10 | FEATURE-0005 Corporate Connect: add Corporate Tenants admin section (`#/tenants`, `/api/god/tenants*`) gated by `tenant:manage` + `feature:corporate-connect`. |
 | 2.25.0 | 0.12.6 | `nes-god-wish-auto-approve` (Wish #20): คำขอที่ส่งโดยบทบาท God (`god`, `super_god`, `a_god`, หรือเซสชันรหัสผ่าน) ถูกเก็บเป็น `accepted` ทันที ไม่เริ่มที่ `new` มี `decided_at`/`decided_by` เป็นผู้ส่ง และแถว `god_wish_events` action `accept` · เมื่อมี flag `feature:wish-accepted-actions` (เปิดให้ God อยู่แล้วตั้งแต่ 0.12.3) จะตั้ง `read_at` ด้วย จึงไม่ถูกนับเป็นยังไม่อ่าน และบอท `wish_grant` เห็นคำขอนี้ได้เลย · ปิด flag แล้วยังรับอัตโนมัติแต่ไม่ตั้ง `read_at` · ผู้ส่งที่ไม่ใช่ God (เช่น `player` / `beta_player` ที่ได้สิทธิ์ `wishes:create`) ยังเริ่มที่ `new` ดึงกลับมาแก้หรือลบได้จนกว่าจะมีคนรับ · ไม่มีสิทธิ์ `wishes:accept` การรับของคนอื่นยังเป็น `wishes:moderate` การถือสิทธิ์นั้นอย่างเดียวไม่ทำให้คำขอของตัวเองถูกรับอัตโนมัติ · ไม่มี migration |
 | 2.24.2 | 0.12.3 | เพิ่มหน้า God «ชุดคำถามศึกตอบไว» (`#/quiz-decks`) สำหรับจัดการชุดคำถาม Quiz Dash ใน D1 (`minigame:configure`) และชื่อเกมแล็บ `god.lab.game.quiz-dash` |
 | 2.24.1 | 0.12.3 | `nes-admin-playgrounds-menu`: เมนู «Playgrounds» ในหน้า God admin (`#/playgrounds`, กลุ่มใหม่ Playgrounds) แสดงเฉพาะผู้ที่เข้าหน้า admin ได้ (`admin:access`) รายการมาจาก registry แบบ config `playgroundsRegistry.ts` (เพิ่ม playground ใหม่ = เพิ่ม object เดียว: id, name, description th/en, href, badge, openInNewTab, godOnly) รายการแรกคือ Kido UI Playground ลิงก์ไป `playgrounds/kido-ui/index.html` ซึ่งเป็นเดโมของ `packages/kido-ui` (build ด้วย `base: ./` ให้ Monaco worker ใช้ path สัมพัทธ์) ที่ build ของ NES คัดลอกไปไว้ที่ `dist/playgrounds/kido-ui/` และไม่ถูก precache โดย service worker; Worker แปลง `/never/playgrounds/<id>` และ `/never/playgrounds/<id>/` เป็น `index.html` ของโฟลเดอร์นั้น |
@@ -156,5 +157,5 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 
 ## การแยก deployment space
 ใช้ APP_BASE จาก Worker เพื่อแยกข้อมูลในเบราว์เซอร์ของแต่ละ space โดยไม่แก้ข้อมูล production; God ใช้ชื่อและ path ของ cookie แยกตาม base และต้องตั้ง secret แยกกัน
-
 - `2.24.4` (`nes-kido-ui-migration`): Migrate `#/playgrounds` to render from `screens/playgrounds.ui.yaml` + `playgrounds.schema.yaml` via `kido-ui-bridge` behind `feature:kido-ui-screens`, with a live Kido UI YAML / Legacy toggle.
+
