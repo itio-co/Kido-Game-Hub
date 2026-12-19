@@ -1,6 +1,6 @@
 // Practice list x Lab games x "Act as another role". /api is mocked; nothing here reaches a real server.
 //  - a normal player: no Lab card, no LAB badge, count «1/15» (Lab games are not counted);
-//  - GOD: the eight GOD-only lab games show with a LAB badge and open and play, count «12/23»;
+//  - GOD: the ten GOD-only lab games show with a LAB badge and open and play, count «14/25»;
 //  - GOD acting as a player (GOD float menu, view-only): the Lab cards are gone, count back to «1/15», the float stays
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
@@ -26,6 +26,9 @@ const LABS = [
   { id: 'color-paths', pre: 'cp', invite: 'cp-intro' },
   { id: 'squirrel-go-nuts', pre: 'sq', invite: 'sq-intro' },
   { id: 'sudoku', pre: 'sdk', invite: 'sdk-intro', start: 'sdk-start' },
+  // quiz-dash and star-spin stages carry no data-phase: play is the solo question (after the countdown) / the wheel with its spin button
+  { id: 'quiz-dash', pre: 'qd', invite: 'qd-intro', start: 'qd-start', playing: '[data-testid="qd-solo-play"]' },
+  { id: 'star-spin', pre: 'ssp', invite: 'ssp-intro', start: 'ssp-start', playing: '[data-testid="star-spin-stage"] [data-testid="ssp-spin-btn"]' },
 ];
 
 const seed = JSON.stringify({
@@ -105,7 +108,7 @@ async function assertLabs(page, label) {
     assert.equal(await card(page, l.id).locator('.gic').innerText() !== '🔒', true, `${label}: ${l.id} is not locked`);
   }
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, `${label}: exactly the lab cards carry LAB`);
-  assert.equal(await count(page), '12/23', `${label}: count includes the lab games and the four hub games`);
+  assert.equal(await count(page), '14/25', `${label}: count includes the lab games and the four hub games`);
 }
 
 for (const [width, height] of [[412, 915], [1280, 800]]) {
@@ -180,13 +183,13 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, `${lab.id}: no LAB badge on the play screen`);
     await tap(page.locator(`[data-testid="${lab.start ?? lab.pre + '-accept'}"]`));
     if (lab.id === 'lantern-shadow') await tap(page.locator('[data-testid="ls-wick"]')); // light the lantern first
-    await page.locator(`[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 15000 });
+    await page.locator(lab.playing ?? `[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 15000 });
     if (lab.id === 'stirfry-grandma' || lab.id === 'connecting-star') await god.shot(`god-play-${lab.id}`);
     await tap(page.locator('[data-testid="game-status-back"]').first());
     await page.locator('.pgrid').waitFor({ timeout: 15000 });
     await assertLabs(page, `god ${width} after ${lab.id}`);
   }
-  console.log(`ok ${width} god: eight lab cards with LAB, each opens and plays, count 12/23`);
+  console.log(`ok ${width} god: ten lab cards with LAB, each opens and plays, count 14/25`);
 
   // 3. GOD acts as a player: view only, float stays, chip shown
   const float = page.locator('[data-testid="god-float"]');

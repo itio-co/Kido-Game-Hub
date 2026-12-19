@@ -1,3 +1,6 @@
+declare const process: { getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
+const { readFileSync } = process.getBuiltinModule('node:fs');
+import { cardListed, cardUnlocked, isGodOnlyLab } from '../src/modules/event-core/practiceUnlock.ts';
 const assert = {
   ok(v: unknown, msg = 'expected truthy') { if (!v) throw new Error(msg); },
   equal<T>(a: T, b: T, msg?: string) { if (a !== b) throw new Error(msg ?? `expected ${JSON.stringify(a)} === ${JSON.stringify(b)}`); },
@@ -249,5 +252,30 @@ const idleRoom = createRoomState({
 assert.equal(evaluateAlarms(idleRoom, 1000 + ROOM_IDLE_CLOSE_MS + 1).changed, true);
 assert.equal(idleRoom.phase, 'closed');
 assert.equal(closeRoom(idleRoom, 'done', 2000, 'not-host').ok, false);
+
+// Practice list card (quiz-dash): GOD-only lab card, same pattern as sudoku.
+{
+  const flow = (() => { try { return JSON.parse(readFileSync(new URL('../public/data/case-flow.json', import.meta.url), 'utf8')); } catch { return JSON.parse(readFileSync(new URL('../../public/data/case-flow.json', import.meta.url), 'utf8')); } })();
+  const cards = flow.practice.filter((g: { game: string }) => g.game === 'quiz-dash');
+  assert.equal(cards.length, 1, 'one quiz-dash card');
+  const card = cards[0];
+  assert.equal(card.slug, 'flow/practice/quiz-dash', 'slug');
+  assert.equal(card.route, '#/play/quiz-dash', 'opens the lab route');
+  assert.equal(card.title, 'ศึกตอบไว', 'Thai title');
+  assert.equal(card.titleEn, 'Quiz Dash', 'English title');
+  assert.equal(card.group, 'words', 'words group');
+  assert.equal(card.caseNo, 'lab', 'lab case');
+  assert.equal(card.future, false, 'playable');
+  assert.equal(card.icon, '❓', 'icon');
+  assert.equal(new Set(flow.practice.map((g: { id: string }) => g.id)).size, flow.practice.length, 'practice ids stay unique');
+  const isLab = (id: string) => id === 'quiz-dash';
+  const player = { played: [], achievements: [] };
+  const god = { played: [], achievements: [], god: true };
+  const menu = { game: card.game, slug: card.slug, future: card.future };
+  assert.ok(isGodOnlyLab('quiz-dash', isLab), 'GOD-only lab');
+  assert.ok(!cardListed(menu, player, isLab) && !cardUnlocked(menu, player, isLab), 'hidden from players');
+  assert.ok(cardListed(menu, god, isLab) && cardUnlocked(menu, god, isLab), 'listed and open for GOD');
+  assert.ok(!cardListed(menu, { ...god, god: false }, isLab), 'hidden when GOD is not active');
+}
 
 console.log('ok quizDash (profiles, rules, decks, solo, pass-and-play, live rooms)');

@@ -1853,6 +1853,34 @@
       "groupEn": "Logic"
     },
     {
+      "id": "a4c0e001-0000-4000-8000-0000000000cb",
+      "kind": "practice-game",
+      "title": "ศึกตอบไว",
+      "slug": "flow/practice/quiz-dash",
+      "game": "quiz-dash",
+      "icon": "❓",
+      "group": "words",
+      "caseNo": "lab",
+      "future": false,
+      "route": "#/play/quiz-dash",
+      "titleEn": "Quiz Dash",
+      "groupEn": "Words"
+    },
+    {
+      "id": "a4c0e001-0000-4000-8000-0000000000cc",
+      "kind": "practice-game",
+      "title": "วงล้อลุ้นดาว",
+      "slug": "flow/practice/star-spin",
+      "game": "star-spin",
+      "icon": "🎡",
+      "group": "skill",
+      "caseNo": "lab",
+      "future": false,
+      "route": "#/play/star-spin",
+      "titleEn": "Star Spin",
+      "groupEn": "Skill"
+    },
+    {
       "id": "a4c0e001-0000-4000-8000-000000000079",
       "kind": "practice-game",
       "title": "ครอสเวิร์ด",

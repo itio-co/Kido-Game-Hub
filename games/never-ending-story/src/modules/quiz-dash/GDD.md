@@ -16,6 +16,8 @@ Timed fast-quiz minigame (2–4 choice and true/false questions) with color + sh
 - **Rules:** `quiz-dash:stars` (0–3 by accuracy) and `quiz-dash:tier` registered on `rules` 0.1.0.
 - **Deck Editor:** God admin page (`#/quiz-decks`) backed by D1 (`032_quiz_dash_decks.sql`) with JSON import/export, validation, audit log, and starter decks in code.
 
+Practice entry: the «ศึกตอบไว» card in `public/data/case-flow.json` (`flow/practice/quiz-dash`, words group) opens `#/play/quiz-dash`, only for roles with `lab:view`; normal players do not see the card. The `tags.isLab` tag alone does not put a card on this list.
+
 ## Changelog
 | Version | App | Notes |
 |---|---|---|

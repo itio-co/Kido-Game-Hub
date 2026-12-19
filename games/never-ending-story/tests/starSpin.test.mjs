@@ -335,7 +335,7 @@ function d1(db) {
 
   // Star currency landed in gamification 1.5.0 and stays on the current definitions key.
   const gamMod = JSON.parse(readFileSync('src/modules/gamification/module.json', 'utf8'));
-  assert.equal(gamMod.version, '1.5.1');
+  assert.equal(gamMod.version, '1.5.2');
   const ach = JSON.parse(readFileSync('src/modules/gamification/achievements.json', 'utf8'));
   assert.ok(ach['1.5.0'].currencies.some((c) => c.id === 'star' && c.itemSlug === 'star'));
   assert.ok(ach[gamMod.version].currencies.some((c) => c.id === 'star' && c.itemSlug === 'star'));
@@ -345,6 +345,32 @@ function d1(db) {
   // Verify walletStacks hides streak-coin while showing star
   const gamIdxText = readFileSync('src/modules/gamification/index.ts', 'utf8');
   assert.ok(gamIdxText.includes("new Set(['streak-coin'])"), 'streak-coin hidden in walletStacks');
+}
+
+// Practice list card (star-spin): GOD-only lab card, same pattern as sudoku.
+{
+  const { cardListed, cardUnlocked, isGodOnlyLab } = await load('src/modules/event-core/practiceUnlock.ts');
+  const flow = JSON.parse(readFileSync('public/data/case-flow.json', 'utf8'));
+  const cards = flow.practice.filter((g) => g.game === 'star-spin');
+  assert.equal(cards.length, 1, 'one star-spin card');
+  const card = cards[0];
+  assert.equal(card.slug, 'flow/practice/star-spin', 'slug');
+  assert.equal(card.route, '#/play/star-spin', 'opens the lab route');
+  assert.equal(card.title, 'วงล้อลุ้นดาว', 'Thai title');
+  assert.equal(card.titleEn, 'Star Spin', 'English title');
+  assert.equal(card.group, 'skill', 'skill group');
+  assert.equal(card.caseNo, 'lab', 'lab case');
+  assert.equal(card.future, false, 'playable');
+  assert.equal(card.icon, '🎡', 'icon');
+  assert.equal(new Set(flow.practice.map((g) => g.id)).size, flow.practice.length, 'practice ids stay unique');
+  const isLab = (id) => id === 'star-spin';
+  const player = { played: [], achievements: [] };
+  const god = { played: [], achievements: [], god: true };
+  const menu = { game: card.game, slug: card.slug, future: card.future };
+  assert.ok(isGodOnlyLab('star-spin', isLab), 'GOD-only lab');
+  assert.ok(!cardListed(menu, player, isLab) && !cardUnlocked(menu, player, isLab), 'hidden from players');
+  assert.ok(cardListed(menu, god, isLab) && cardUnlocked(menu, god, isLab), 'listed and open for GOD');
+  assert.ok(!cardListed(menu, { ...god, god: false }, isLab), 'hidden when GOD is not active');
 }
 
 console.log('ok star-spin (engine, profiles, atomic D1 prize spin, star wallet, party share, God editor)');

@@ -73,6 +73,16 @@ const GLYPHS: Record<string, string> = {
     `<path ${S} d="M18.7 8v32M29.3 8v32M8 18.7h32M8 29.3h32"/>` +
     `<path stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M8 24h32M24 8v32"/>` +
     `<circle ${F} cx="13.3" cy="13.3" r="2.1"/>`,
+  'first-clear:quiz-dash':
+    `<path ${S} d="M9 11a3 3 0 0 1 3-3h24a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H21l-7 6v-6h-2a3 3 0 0 1-3-3z"/>` +
+    `<path ${S} d="M20 17.5a4 4 0 1 1 5.5 3.7c-1.2.5-1.5 1.3-1.5 2.6"/>` +
+    `<circle ${F} cx="24" cy="27" r="1.6"/>` +
+    `<path ${S} d="M33 36l3 3 6-7"/>`,
+  'first-clear:star-spin':
+    `<circle ${S} cx="24" cy="23" r="15"/>` +
+    `<path ${S} d="M24 8v30M9 23h30M13.4 12.4l21.2 21.2M34.6 12.4L13.4 33.6"/>` +
+    `<path ${F} d="M24 17.5l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/>` +
+    `<path ${F} d="M20 4h8l-4 6z"/>`,
   'first-clear:cross':
     `<rect ${S} x="8" y="8" width="32" height="32" rx="3"/><path ${S} d="M8 19h32M8 29h32M19 8v32M29 8v32"/>` +
     `<path ${F} d="M19 8h10v11H19zM8 29h11v11H8zM29 29h11v11H29z"/>`,

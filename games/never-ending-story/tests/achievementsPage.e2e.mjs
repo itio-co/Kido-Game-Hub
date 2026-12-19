@@ -137,7 +137,7 @@ for (const [label, viewport] of [['412x915', { width: 412, height: 915 }], ['128
     assert.ok(!items.some((i) => i.text.includes('เหรียญ') || /×\d/.test(i.text)), 'no coin text on the page');
     const clears = items.filter((i) => i.id.startsWith('first-clear:'));
     const ids = clears.map((i) => i.id);
-    for (const g of ['cross', 'jig', 'slide', 'stirfry', 'piano', 'typing', 'typist', 'connecting-star', 'lantern-shadow', 'river-crossing', 'knot-untangle', 'color-paths', 'squirrel-go-nuts', 'stirfry-grandma', 'sudoku']) {
+    for (const g of ['cross', 'jig', 'slide', 'stirfry', 'piano', 'typing', 'typist', 'connecting-star', 'lantern-shadow', 'river-crossing', 'knot-untangle', 'color-paths', 'squirrel-go-nuts', 'stirfry-grandma', 'sudoku', 'quiz-dash', 'star-spin']) {
       assert.ok(ids.includes(`first-clear:${g}`), `God sees the first clear of ${g} (lab games included)`);
     }
     assert.equal(clears.find((i) => i.id === 'first-clear:jig').state, 'earned');
