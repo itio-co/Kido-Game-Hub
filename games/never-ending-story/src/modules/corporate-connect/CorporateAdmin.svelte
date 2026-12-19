@@ -49,7 +49,7 @@
     addOk = false;
     const displayName = addName.trim();
     const domain = addDomain.trim().toLowerCase();
-    const seatRaw = addSeatLimit.trim();
+    const seatRaw = String(addSeatLimit ?? '').trim();
     if (!displayName) {
       addError = addErrorText('invalid_display_name');
       return;
