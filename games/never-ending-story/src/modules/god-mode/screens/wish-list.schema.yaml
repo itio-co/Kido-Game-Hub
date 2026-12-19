@@ -1,0 +1,25 @@
+type: object
+required:
+  - canMakeWish
+  - viewState
+  - yoursGroup
+  - comeTrueGroup
+  - lightbox
+  - labels
+properties:
+  canMakeWish:
+    type: boolean
+  viewState:
+    type: string
+    enum:
+      - loading
+      - error
+      - ready
+  yoursGroup:
+    type: object
+  comeTrueGroup:
+    type: object
+  lightbox:
+    type: object
+  labels:
+    type: object

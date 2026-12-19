@@ -1,0 +1,130 @@
+schema: kido-ui/0.1
+id: nes-wish-detail
+title: Make a Wish Detail
+description: Player-facing in-game Wish Detail view with pull-back edit, delete confirmation, and fullscreen lightbox.
+density: comfortable
+root:
+  id: wish-detail-page
+  ui:component: page
+  props:
+    className: wd-kido-page
+  children:
+    - id: wish-detail-body-text
+      ui:component: text
+      bind: text
+      props:
+        className: wd-body
+        testid: wish-detail-text
+      dependsOn:
+        visibleWhen:
+          path: editing
+          equals: false
+
+    - id: wish-detail-edit-panel
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wd-edit-box
+      dependsOn:
+        visibleWhen:
+          path: editing
+          equals: true
+      children:
+        - id: wish-detail-edit-textarea
+          ui:component: nes-textarea
+          bind: editField
+          props:
+            testid: wish-edit-text
+            inputClass: wd-edit-input
+            rows: 6
+            maxLength: 2000
+            action: setEditText
+        - id: wish-detail-edit-actions
+          ui:component: nes-action-bar
+          bind: editActions
+          props:
+            testid: wish-edit-actions
+
+    - id: wish-detail-delete-confirm-box
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wd-confirm-box
+      dependsOn:
+        visibleWhen:
+          path: showDeleteConfirm
+          equals: true
+      children:
+        - id: wish-detail-delete-prompt
+          ui:component: text
+          bind: labels.deleteConfirm
+          props:
+            className: wd-meta
+            testid: wish-delete-confirm
+            role: alert
+        - id: wish-detail-delete-actions
+          ui:component: nes-action-bar
+          bind: deleteConfirmActions
+          props:
+            testid: wish-delete-actions
+
+    - id: wish-detail-pullback-actions
+      ui:component: nes-action-bar
+      bind: pullBackActions
+      props:
+        testid: wish-pullback-actions
+      dependsOn:
+        visibleWhen:
+          path: showPullBackActions
+          equals: true
+
+    - id: wish-detail-change-error
+      ui:component: text
+      bind: changeError
+      props:
+        className: wd-err
+        testid: wish-change-error
+        role: alert
+      dependsOn:
+        visibleWhen:
+          path: hasChangeError
+          equals: true
+
+    - id: wish-detail-meta-screen
+      ui:component: text
+      bind: screenMeta
+      props:
+        className: wd-meta
+      dependsOn:
+        visibleWhen:
+          path: hasScreenMeta
+          equals: true
+
+    - id: wish-detail-meta-story
+      ui:component: text
+      bind: storyMeta
+      props:
+        className: wd-meta
+      dependsOn:
+        visibleWhen:
+          path: hasStoryMeta
+          equals: true
+
+    - id: wish-detail-meta-version
+      ui:component: text
+      bind: versionMeta
+      props:
+        className: wd-meta
+        testid: wish-detail-version
+      dependsOn:
+        visibleWhen:
+          path: hasVersionMeta
+          equals: true
+
+    - id: wish-detail-lightbox
+      ui:component: nes-image-lightbox
+      bind: lightbox
+      props:
+        testid: wish-zoom
+        closeTestid: wish-zoom-close
+        closeAction: closeLightbox
