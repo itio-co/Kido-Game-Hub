@@ -11,7 +11,7 @@
   $effect(() => {
     const btn = goBtn;
     if (!btn) return;
-    void tick().then(() => btn.focus());
+    void tick().then(() => btn.focus({ preventScroll: true }));
   });
 </script>
 

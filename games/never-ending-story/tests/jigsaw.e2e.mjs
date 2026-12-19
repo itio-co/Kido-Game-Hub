@@ -230,10 +230,28 @@ for (const diff of DIFFS) {
     const continueBtn = await expectWinDialog(page, { record: true });
     await shot(page, 'easy-win-dialog.png');
     await continueBtn.click();
+    const firstClear = page.locator('[data-testid="first-clear-continue"]');
+    await firstClear.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+    if (await firstClear.count()) await firstClear.click();
     await page.waitForFunction(() => {
       const save = JSON.parse(localStorage.getItem('nesg.player.v1') || '{}');
       return save.flow?.nav?.screen === 'tray' || save.flow?.mapUnlocked === true || (save.flow?.evidence || []).includes('E04');
     }, null, { timeout: 15000 });
+    await page.locator('.photo img').waitFor({ state: 'visible', timeout: 8000 });
+    const tray = await page.evaluate(() => {
+      const img = document.querySelector('.photo img');
+      const stage = document.querySelector('.stage');
+      const rect = img?.getBoundingClientRect();
+      return {
+        src: img?.getAttribute('src') ?? '',
+        nat: img?.naturalWidth ?? 0,
+        h: Math.round(rect?.height ?? 0),
+        opacity: stage ? getComputedStyle(stage).opacity : '',
+      };
+    });
+    assert.match(tray.src, /living-shelf-tray/, 'continue returns to the map-piece tray photo');
+    assert.ok(tray.nat > 0 && tray.h > 200, `tray photo is on screen (${tray.nat}px, h ${tray.h})`);
+    assert.equal(tray.opacity, '1', 'stage stays opaque after the scene swap');
     await page.waitForTimeout(400);
     const map = page.locator('[data-testid="house-map-btn"]');
     await map.waitFor({ state: 'visible', timeout: 8000 });
@@ -273,7 +291,11 @@ for (const diff of DIFFS) {
   await expectWinDialog(page, { record: false });
   assert.equal((await page.locator('[data-testid="minigame-win-best"]').innerText()).trim(), '00:00');
   await page.locator('[data-testid="minigame-win-continue"]').click();
+  const standingClear = page.locator('[data-testid="first-clear-continue"]');
+  await standingClear.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+  if (await standingClear.count()) await standingClear.click();
   await page.locator('[data-testid="house-map-btn"]').waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator('.photo img').waitFor({ state: 'visible', timeout: 8000 });
   await ctx.close();
   console.log('ok standing-best');
 }
