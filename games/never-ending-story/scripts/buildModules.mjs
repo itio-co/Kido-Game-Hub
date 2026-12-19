@@ -8,6 +8,8 @@
  *   with optional ASSETS_KV fallback when NES_MODULE_KV_CACHE=1 + Cloudflare API env vars are present.
  * - Retains prior built chunks (up to MAX_RETAINED per module) for instant per-module rollback.
  * - Emits dist/modules/manifest.json and dist/modules/published-games.json alongside the shared Svelte runtime.
+ * - Each module is ONE JavaScript file. Svelte stays external (host import map). Rolldown must not
+ *   emit sibling chunks: this publisher does not copy them, and the browser 404s the relative imports.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -25,7 +27,12 @@ const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const REPO_ROOT = path.resolve(DEFAULT_ROOT, '../..');
 const require = createRequire(import.meta.url);
 
-export const BUILDER_SCHEMA = 4;
+/**
+ * 3: standalone modules are a single JS file (Rolldown `codeSplitting: false`).
+ * Schema 2 cached entries that statically import unpublished sibling chunks
+ * (`./minigame-core-*.js`, `./registry-*.js`, `./settings-*.js`, `./lab-*.js`).
+ */
+export const BUILDER_SCHEMA = 3;
 export const MAX_RETAINED = 10;
 
 /**
@@ -269,37 +276,37 @@ function cachedChunkPath(cacheDir, moduleId, contentHash) {
 
 // --- Shared Svelte runtime & chunk compilation ---
 
-/** Lab chunks import this runtime through the import map, while the app bundle has its own Svelte. `init_operations()` only runs from that copy's `mount()`, so a lab's first `get_first_child` would call an unset getter. Initialize on first DOM read. */
-function ensureDomOperationsInit() {
-  return {
-    name: 'nes-svelte-dom-init',
-    transform(code, id) {
-      if (!id.replaceAll('\\', '/').includes('internal/client/dom/operations.js')) return null;
-      const next = code
-        .replace(
-          'export function get_first_child(node) {\n\treturn /** @type {TemplateNode | null} */ (first_child_getter.call(node));\n}',
-          'export function get_first_child(node) {\n\tif (first_child_getter === undefined) init_operations();\n\treturn /** @type {TemplateNode | null} */ (first_child_getter.call(node));\n}',
-        )
-        .replace(
-          'export function get_next_sibling(node) {\n\treturn /** @type {TemplateNode | null} */ (next_sibling_getter.call(node));\n}',
-          'export function get_next_sibling(node) {\n\tif (next_sibling_getter === undefined) init_operations();\n\treturn /** @type {TemplateNode | null} */ (next_sibling_getter.call(node));\n}',
-        );
-      if (next === code) this.error(`nes-svelte-dom-init did not patch ${id}`);
-      return next;
-    },
-  };
-}
-
 async function emitSvelteRuntime(distDir) {
   const svelteRoot = path.dirname(require.resolve('svelte/package.json'));
   const outDir = path.join(distDir, 'modules', 'runtime');
-  const input = Object.fromEntries(SVELTE_RUNTIME.map((item) => [item.name, path.join(svelteRoot, item.entry)]));
+  // The host app bundles its own Svelte and calls init_operations() from mount().
+  // A standalone module uses this external copy instead, so firstChild/nextSibling
+  // stay unset and rendering throws "reading 'call'" unless this entry initializes them.
+  const clientBoot = '\0nes-svelte-client-boot';
+  const input = Object.fromEntries(SVELTE_RUNTIME.map((item) => [
+    item.name,
+    item.name === 'client' ? clientBoot : path.join(svelteRoot, item.entry),
+  ]));
   await viteBuild({
     configFile: false,
     root: svelteRoot,
     publicDir: false,
     logLevel: 'warn',
-    plugins: [ensureDomOperationsInit()],
+    plugins: [
+      {
+        name: 'nes-svelte-client-boot',
+        resolveId(id) {
+          if (id === clientBoot) return id;
+          return null;
+        },
+        load(id) {
+          if (id !== clientBoot) return null;
+          const operations = JSON.stringify(path.join(svelteRoot, 'src/internal/client/dom/operations.js'));
+          const client = JSON.stringify(path.join(svelteRoot, 'src/internal/client/index.js'));
+          return `import { init_operations } from ${operations};\ninit_operations();\nexport * from ${client};\n`;
+        },
+      },
+    ],
     build: {
       outDir,
       emptyOutDir: true,
@@ -358,21 +365,77 @@ async function compileModuleChunk(mod, root, tmpDir) {
         formats: ['es'],
         fileName: () => 'mod.js',
       },
-      rollupOptions: {
+      // Vite 8's lib build code-splits by default. Shared modules and
+      // `import.meta.glob` of every lab become sibling `./name-hash.js` files.
+      // Only mod.js is published, so those imports 404 (Wish #26, #/play/sudoku).
+      // `false` inlines dynamic imports into this one file (Rolldown's replacement
+      // for `inlineDynamicImports: true`).
+      rolldownOptions: {
         external: externalSvelte,
-        output: {
-          // Rolldown's lib build emits shared chunks beside mod.js and this writer only keeps mod.js, so those imports 404. Inline them. Svelte stays external and is resolved by the import map. codeSplitting: false inlines that external Svelte and mounts a second runtime, so keep inlineDynamicImports.
-          inlineDynamicImports: true,
-          manualChunks: undefined,
-        },
+        output: { codeSplitting: false },
       },
     },
   });
+  const emittedJs = fs.readdirSync(tmpDir).filter((name) => name.endsWith('.js'));
+  if (emittedJs.length !== 1 || emittedJs[0] !== 'mod.js') {
+    throw new Error(
+      `module "${mod.id}" emitted ${emittedJs.join(', ') || 'no js'}; a standalone module must be a single mod.js ` +
+      `(svelte stays external via the import map). Sibling chunks are not copied to modules/${mod.id}/ and 404 in the browser.`,
+    );
+  }
   const js = await readFile(path.join(tmpDir, 'mod.js'), 'utf8');
   let css = '';
   const cssFile = fs.readdirSync(tmpDir).find((f) => f.endsWith('.css'));
   if (cssFile) css = await readFile(path.join(tmpDir, cssFile), 'utf8');
   return inlineCss(js, css, `nes-mod-${mod.id}`);
+}
+
+/** Relative `./*.js` specifiers (`from`, side-effect `import`, and `import()`). Bare specifiers such as `svelte` are ignored. */
+const RELATIVE_JS_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.\.?\/[^'"\\\s]+?\.js)\1/g;
+
+export function relativeJsSpecifiers(code) {
+  return [...code.matchAll(RELATIVE_JS_RE)].map((match) => match[2]);
+}
+
+function listJsFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listJsFiles(full));
+    else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Published files under dist/modules whose relative `.js` imports do not exist
+ * next to them. That is the #/play/sudoku failure: the entry loads, its sibling chunks 404.
+ */
+export function findDanglingModuleImports(distDir) {
+  const modulesDir = path.join(distDir, 'modules');
+  const problems = [];
+  for (const file of listJsFiles(modulesDir)) {
+    const code = fs.readFileSync(file, 'utf8');
+    const dir = path.dirname(file);
+    for (const spec of relativeJsSpecifiers(code)) {
+      const target = path.resolve(dir, spec);
+      if (!fs.existsSync(target)) {
+        problems.push({
+          file: path.relative(distDir, file).split(path.sep).join('/'),
+          specifier: spec,
+        });
+      }
+    }
+  }
+  return problems;
+}
+
+export function assertNoDanglingModuleImports(distDir) {
+  const problems = findDanglingModuleImports(distDir);
+  if (!problems.length) return;
+  const lines = problems.map((item) => `${item.file} imports ${item.specifier} (missing)`);
+  throw new Error(`standalone module chunks have dangling relative imports:\n${lines.join('\n')}`);
 }
 
 export function injectImportMap(html, imports) {
@@ -523,20 +586,22 @@ export async function buildIncrementalModules(options = {}) {
   const published = buildPublishedGames(root);
   await writeFile(path.join(distDir, 'modules', 'published-games.json'), JSON.stringify(published, null, 2));
 
-  // Inject the shared Svelte import map into every app entry. Bare `svelte` imports in the app and in lab chunks resolve to this one runtime.
-  let indexHtmlPath = '';
-  for (const name of ['index.html', 'god.html', 'editor.html']) {
-    const htmlPath = path.join(distDir, name);
+  // Host and standalone modules share this Svelte. Every HTML entry needs the map
+  // before its module scripts (game, God, flow editor).
+  for (const htmlName of ['index.html', 'god.html', 'editor.html']) {
+    const htmlPath = path.join(distDir, htmlName);
     if (!fs.existsSync(htmlPath)) continue;
-    if (name === 'index.html') indexHtmlPath = htmlPath;
     const html = await readFile(htmlPath, 'utf8');
     await writeFile(htmlPath, injectImportMap(html, runtimeImports));
   }
+  const indexHtmlPath = path.join(distDir, 'index.html');
 
   // Regenerate sw.js precache (excluding lazy modules/)
   if (!skipPrecache && indexHtmlPath) {
     await generatePrecache(distDir);
   }
+
+  assertNoDanglingModuleImports(distDir);
 
   const elapsedMs = Date.now() - startedAt;
   return { manifest, published, stats, elapsedMs, cacheDir };

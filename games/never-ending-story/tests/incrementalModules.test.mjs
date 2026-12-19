@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import {
   buildIncrementalModules,
   computeModuleSourceHash,
+  findDanglingModuleImports,
   listIncrementalModules,
+  relativeJsSpecifiers,
 } from '../scripts/buildModules.mjs';
 import { listModuleHistory, rollbackModule } from '../scripts/rollbackModule.mjs';
 import { classifyChangedFiles, selectModuleTestCommands } from '../scripts/verifyChanged.mjs';
@@ -38,6 +40,26 @@ for (const coreKept of ['crossword', 'jigsaw', 'slide', 'books', 'corporate-conn
 }
 assert.equal(mods.length, 16, `expected 16 incremental modules, got ${mods.length}: ${ids.join(', ')}`);
 
+// Dangling-import scanner (Wish #26): a published chunk that imports ./missing.js must fail
+// even when the real build is clean.
+{
+  const scanRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nes-dangling-'));
+  const modDir = path.join(scanRoot, 'modules', 'sudoku');
+  fs.mkdirSync(modDir, { recursive: true });
+  const entry = path.join(modDir, 'entry.js');
+  fs.writeFileSync(entry, 'import { a } from "./minigame-core-DnAIvBDc.js";\nimport("./lab-missing.js");\nimport { b } from "svelte";\n');
+  fs.writeFileSync(path.join(modDir, 'present.js'), 'export const ok = 1;\n');
+  fs.writeFileSync(path.join(modDir, 'uses-present.js'), 'import { ok } from "./present.js";\nexport { ok };\n');
+  const found = findDanglingModuleImports(scanRoot);
+  assert.deepEqual(
+    found.map((item) => item.specifier).sort(),
+    ['./lab-missing.js', './minigame-core-DnAIvBDc.js'],
+  );
+  assert.equal(found.every((item) => item.file === 'modules/sudoku/entry.js'), true);
+  assert.deepEqual(relativeJsSpecifiers('import { x } from "svelte/internal/client";\n'), []);
+  fs.rmSync(scanRoot, { recursive: true, force: true });
+}
+
 // 2. Content hash determinism (Q4: content hash only)
 const sudokuMod = mods.find((m) => m.id === 'sudoku');
 const h1 = computeModuleSourceHash(sudokuMod, NES_ROOT);
@@ -54,15 +76,28 @@ try {
   fs.writeFileSync(path.join(distDir, 'index.html'), '<!doctype html><html><head><title>NES</title></head><body></body></html>');
 
   // First run: cache miss
+  // Every standalone module, not only sudoku: the same lib build emitted the broken sibling chunks.
   const first = await buildIncrementalModules({
     root: NES_ROOT,
     distDir,
     cacheDir,
-    only: ['sudoku', 'piano'],
+    only: ids,
     skipPrecache: true,
   });
-  assert.deepEqual(first.stats.built.sort(), ['piano', 'sudoku']);
+  assert.deepEqual(first.stats.built.sort(), [...ids].sort());
   assert.deepEqual(first.stats.cached, []);
+  assert.deepEqual(findDanglingModuleImports(distDir), [], 'built modules must not import missing relative .js chunks');
+  for (const id of ids) {
+    const published = fs.readFileSync(path.join(distDir, first.manifest.modules[id].file), 'utf8');
+    assert.deepEqual(relativeJsSpecifiers(published), [], `${id} must be one file (no sibling chunk imports)`);
+    const dirJs = fs.readdirSync(path.dirname(path.join(distDir, first.manifest.modules[id].file))).filter((name) => name.endsWith('.js'));
+    assert.deepEqual(dirJs, [path.basename(first.manifest.modules[id].file)], `${id} published extra js chunks`);
+  }
+  assert.match(
+    fs.readFileSync(path.join(distDir, first.manifest.modules.sudoku.file), 'utf8'),
+    /lab-sudoku/,
+    'sudoku chunk must contain the lab view, not a shell that imports it from a missing chunk',
+  );
   const manifestPath = path.join(distDir, 'modules', 'manifest.json');
   assert.ok(fs.existsSync(manifestPath), 'manifest.json written');
   assert.ok(fs.existsSync(path.join(distDir, 'modules', 'published-games.json')), 'published-games.json written');
@@ -74,12 +109,13 @@ try {
     root: NES_ROOT,
     distDir,
     cacheDir,
-    only: ['sudoku', 'piano'],
+    only: ids,
     skipRuntime: true,
     skipPrecache: true,
   });
   assert.deepEqual(second.stats.built, []);
-  assert.deepEqual(second.stats.cached.sort(), ['piano', 'sudoku']);
+  assert.deepEqual(second.stats.cached.sort(), [...ids].sort());
+  assert.deepEqual(findDanglingModuleImports(distDir), []);
 
   // Simulate an older retained chunk in cache + manifest, then test rollback
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

@@ -36,6 +36,15 @@ assert.equal(wish.readShot(jpegOf(wish.WISH_MAX_SHOT_BYTES + 100)), 'too-large')
 assert.equal(wish.readShot(jpegOf(wish.WISH_MAX_SHOT_BYTES)).bytes, wish.WISH_MAX_SHOT_BYTES);
 assert.equal(wish.parseWish({ text: '   ' }, 'ua', 1).status, 400);
 assert.equal(wish.parseWish({ text: 'x'.repeat(wish.WISH_MAX_TEXT + 1) }, 'ua', 1).status, 413);
+assert.equal(wish.parseWish({ text: 'hello', wishTitle: 'y'.repeat(61) }, 'ua', 1).body.error, 'title-too-long');
+assert.equal(wish.parseWish({ text: 'hello', wishTitle: 12 }, 'ua', 1).body.error, 'bad-title');
+const titled = wish.parseWish({ text: 'the longer note', wishTitle: '  Fix the button  ' }, 'ua', 1);
+assert.equal(titled.wishTitle, 'Fix the button');
+assert.equal(titled.text, 'the longer note');
+const titleOnly = wish.parseWish({ wishTitle: 'Only a title' }, 'ua', 1);
+assert.equal(titleOnly.text, 'Only a title', 'a title-only wish still fills the required text column');
+assert.equal(titleOnly.wishTitle, 'Only a title');
+assert.equal(wish.parseWish({ text: 'legacy wish' }, 'ua', 1).wishTitle, undefined, 'older clients omit the title');
 
 // ---- Worker over SQLite
 const sqlite = new DatabaseSync(':memory:');
@@ -159,6 +168,7 @@ Date.now = realNow;
 const first = await (await get(`/api/god/wishes/${ids[0]}`)).json();
 assert.equal(first.wish.dayBangkok, '2026-11-26');
 assert.equal(first.wish.screen, 'player-room');
+assert.equal(first.wish.wishTitle, null, 'a wish saved without a title stays readable');
 assert.equal(first.wish.appVersion, '0.6.39');
 assert.equal(first.wish.modules['god-mode'], '1.3.0');
 assert.match(first.wish.inspectUrl, /^https:\/\/games\.itio\.space\/never\/god\/snapshot\/[A-Za-z0-9_-]+\?t=/);

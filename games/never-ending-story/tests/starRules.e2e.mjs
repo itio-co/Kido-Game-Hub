@@ -1,5 +1,5 @@
-// God "Star rules" page (modules rules + star-rules) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
-// every registered game is listed with preview text; edit River Crossing (client validation first, then a valid save, audit row);
+// God star rules (modules rules + star-rules) on a phone and on desktop, end to end with /api mocked (no Worker, no D1):
+// the top-level menu is gone; River Crossing's own admin page lists only that game, with preview text; edit it (client validation first, then a valid save, audit row);
 // the next River Crossing result follows the custom rule (5 trips = 3 stars instead of 1); reset goes back to the default;
 // a role without minigame:configure, or without feature:rules-admin, does not get the page in the menu.
 // Not in `npm test` (needs a browser and a static or Vite server). Example:
@@ -40,6 +40,8 @@ function store(actions) {
     if (path === 'god/me') return json(route, { ok: true, role: 'super_god', via: 'password', actions });
     if (path === 'god/dashboard') return json(route, { ok: true, counts: { players: 1, runs: 0, active24: 0, active7: 0, new7: 0 }, recentRuns: [], recentWins: [], recentPlayers: [], unreadWishes: 0, byGame: [] });
     if (path.startsWith('god/wishes')) return json(route, { ok: true, wishes: [], total: 0 });
+    if (path === 'god/modules') return json(route, moduleRegistry());
+    if (path === 'god/games' || path.startsWith('god/games/')) return json(route, { ok: true, games: ['cross', 'jig', 'slide', 'stirfry'], stats: [], byRuleset: [], rows: [] });
     if (path === 'god/star-rules' && r.method() === 'GET') return json(route, { ok: true, rules, audit });
     const m = /^god\/star-rules\/([a-z0-9-]+)$/.exec(path);
     if (m) {
@@ -72,6 +74,11 @@ function store(actions) {
   return { handler, rules, log };
 }
 
+function moduleRegistry() {
+  const one = (id, name) => ({ id, name, kind: 'feature', version: '0.1.0', description: name, dependsOn: [], hash: 'abc', size: 2048, files: 3, tags: { isLab: true }, history: [] });
+  return { ok: true, registry: { appVersion: '0.12.13', generatedAt: '2026-12-19T00:00:00.000Z', modules: [one('river-crossing', 'River Crossing'), one('connecting-star', 'Connecting Star'), one('lantern-shadow', 'Lantern Shadow'), one('quiz-dash', 'Quiz Dash')] } };
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -81,6 +88,7 @@ async function newCtx(vp, st) {
   await ctx.addInitScript((s) => {
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('nesg.player.v1', s);
+    localStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId: 'e2e-star-rules', nickname: 'Tester' }));
     localStorage.setItem('nesg.god.float.v1', JSON.stringify({ on: true, x: 0.92, y: 0.5 }));
     sessionStorage.setItem('seeded', '1');
   }, seed);
@@ -95,14 +103,18 @@ async function openStars(page, vp, expect = true) {
   if (vp.mobile) {
     await page.locator('[data-testid="god-tabs"]').waitFor({ timeout: 20000 });
     await page.locator('[data-testid="god-tab-more"]').click();
-    const item = page.locator('[data-testid="god-drawer"] [data-testid="god-nav-stars"]');
-    if (!expect) { assert.equal(await item.count(), 0, `${vp.name}: no Star rules in the menu`); return; }
-    await item.click();
+    await page.locator('[data-testid="god-drawer"]').waitFor();
   } else {
     await page.locator('[data-testid="god-nav-dashboard"]').first().waitFor({ timeout: 20000 });
-    const item = page.locator('[data-testid="god-nav-stars"]').first();
-    if (!expect) { assert.equal(await page.locator('[data-testid="god-nav-stars"]').count(), 0, `${vp.name}: no Star rules in the menu`); return; }
-    await item.click();
+  }
+  assert.equal(await page.locator('[data-testid="god-nav-stars"]').count(), 0, `${vp.name}: Star rules is not a top-level menu`);
+  assert.equal(await page.locator('[data-testid="god-nav-quiz-decks"]').count(), 0, `${vp.name}: Quiz decks is not a top-level menu`);
+  await page.goto(new URL('god.html#/games/river-crossing/stars', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-testid="mod-tab-overview"]').waitFor({ timeout: 15000 });
+  if (!expect) {
+    assert.equal(await page.locator('[data-testid="mod-tab-stars"]').count(), 0, `${vp.name}: no star tab without permission`);
+    assert.equal(await page.locator('[data-testid="god-star-rules"]').count(), 0, `${vp.name}: no star panel without permission`);
+    return;
   }
   await page.locator('[data-testid="god-star-rules"]').waitFor({ timeout: 10000 });
 }
@@ -116,10 +128,11 @@ for (const vp of VIEWPORTS) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  // ---- the list: every registered game, preview text, nothing changed yet
+  // ---- this game's admin page: only River Crossing, preview text, nothing changed yet
   await openStars(page, vp);
   const games = await page.locator('[data-testid="star-game"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-game')));
-  for (const g of ['hints', 'connecting-star', 'lantern-shadow', 'river-crossing']) assert.ok(games.includes(g), `${vp.name}: ${g} listed (${games.join(',')})`);
+  assert.deepEqual(games, ['river-crossing'], `${vp.name}: scoped to this game (${games.join(',')})`);
+  assert.equal(await page.locator('[data-testid="god-star-rules"]').getAttribute('data-scope'), 'river-crossing');
   assert.equal(await page.locator('[data-testid="star-changed"]').count(), 0, `${vp.name}: nothing changed yet`);
   const riverLines = await card(page, 'river-crossing').locator('[data-testid="star-preview"] li').allInnerTexts();
   assert.match(riverLines[0], /ไม่เกิน 3 เที่ยว = 3 ดาว/, riverLines.join(' | '));
@@ -157,7 +170,7 @@ for (const vp of VIEWPORTS) {
   assert.deepEqual(st.log[0].body.metrics.trips, { three: 5, two: 7, better: 'lower' });
   assert.equal(await card(page, 'river-crossing').locator('[data-testid="star-changed"]').count(), 1, `${vp.name}: marked as changed`);
   assert.match(await card(page, 'river-crossing').locator('[data-testid="star-preview"]').innerText(), /ไม่เกิน 5 เที่ยว = 3 ดาว/);
-  assert.equal(await card(page, 'hints').locator('[data-testid="star-changed"]').count(), 0, `${vp.name}: other games untouched`);
+  assert.equal(await page.locator('[data-testid="star-game"]').count(), 1, `${vp.name}: other games stay on their own pages`);
   assert.equal(await page.locator('[data-testid="star-audit-row"]').count(), 1, `${vp.name}: audit row`);
   await shot(page, '4-star-rules-changed');
   await noOverflow(page, `${vp.name} changed`);
@@ -168,9 +181,9 @@ for (const vp of VIEWPORTS) {
   await page.waitForTimeout(500);
   await page.evaluate(() => { window.location.hash = '#/play/river-crossing'; });
   const play = async (expectStars, label) => {
-    await page.locator('[data-testid="rc-intro"]').waitFor({ timeout: 20000 });
-    await page.locator('[data-testid="rc-accept"]').click();
     const stage = page.locator('[data-testid="rc-stage"]');
+    await page.locator('[data-testid="rc-intro"], [data-testid="rc-stage"]').first().waitFor({ timeout: 20000 });
+    if (await page.locator('[data-testid="rc-intro"]').isVisible()) await page.locator('[data-testid="rc-accept"]').click();
     await stage.waitFor();
     const item = (id) => page.locator(`[data-testid="rc-item"][data-item="${id}"]`);
     const cross = page.locator('[data-testid="rc-cross"]');
