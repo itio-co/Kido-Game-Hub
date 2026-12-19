@@ -821,5 +821,16 @@
   "god.playgrounds.kidoUi.desc": "Kido UI demo: YAML UI Schema, Tailwind CSS & CSS Variables Style Adapters, Code View with Monaco Editor",
   "god.nav.quiz-decks": "Quiz Dash Decks",
   "god.lab.game.quiz-dash": "Quiz Dash",
-  "god.nav.wheels": "Star Spin Wheels"
+  "god.nav.wheels": "Star Spin Wheels",
+  "god.action.feature:kido-ui-screens": "Flag: Real NES screens rendered via Kido UI YAML (God Playgrounds + Player Dossier)",
+  "god.playgrounds.modeKido": "Kido UI YAML",
+  "god.playgrounds.modeLegacy": "Legacy",
+  "god.playgrounds.kidoRuntimeNote": "Rendered from playgrounds.ui.yaml + playgrounds.schema.yaml via kido-ui-bridge",
+  "god.playgrounds.statCount": "Playgrounds",
+  "god.playgrounds.statAdapter": "Style Adapter",
+  "god.playgrounds.statSchema": "Schema Version",
+  "god.playgrounds.openEditor": "Open Kido UI Editor",
+  "god.playgrounds.openFlowEditor": "Open Flow Editor",
+  "god.playgrounds.targetNewTab": "New tab",
+  "god.playgrounds.targetSameTab": "Same tab"
 }

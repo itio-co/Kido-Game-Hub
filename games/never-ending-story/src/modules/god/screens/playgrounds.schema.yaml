@@ -1,0 +1,31 @@
+type: object
+required:
+  - header
+  - stats
+  - quickActions
+  - playgroundCards
+  - playgroundRows
+properties:
+  header:
+    type: object
+    required:
+      - title
+    properties:
+      title:
+        type: string
+      subtitle:
+        type: string
+      badge:
+        type: string
+      progressText:
+        type: string
+      status:
+        type: string
+  stats:
+    type: array
+  quickActions:
+    type: array
+  playgroundCards:
+    type: array
+  playgroundRows:
+    type: array
