@@ -7,7 +7,7 @@
  */
 import { normalizeAppBase } from '../src/lib/deployment';
 import { godApi } from '../src/modules/god/server';
-import { flowEditorDataApi } from '../src/modules/flow-editor/server';
+import { flowEditorDataApi, flowEditorAssetApi, type EditorAssetsBucket } from '../src/modules/flow-editor/server';
 import { flowEditorSaveApi } from '../src/modules/flow-editor/server';
 import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules/challenge/proto';
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
@@ -40,6 +40,8 @@ interface Env extends AuthEnv {
   ASSETS?: Fetcher;
   ASSETS_KV: KVNamespace;
   DB: D1Database;
+  /** Private R2 bucket nes-editor-assets (God-only pictures, filled at release by scripts/publishAssets.mjs). Missing -> 503. */
+  EDITOR_ASSETS?: EditorAssetsBucket;
   /** Optional separate nes-corporate D1 database (FEATURE-0005 Option B). Absent = graceful 503 on /api/org/*. */
   CORP_DB?: D1Database;
   NES_CORP_KEK_V1?: string;
@@ -546,6 +548,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   // Flow editor data (flow-editor 0.1.0): God-only, admin:access + feature:flow-editor, bundled in the Worker.
   if (path === '/god/editor-data') return flowEditorDataApi(req, env);
+  // God-only pictures (flow-editor 0.1.1): unpublished / editor-only files from the private R2 bucket EDITOR_ASSETS.
+  if (path.startsWith('/god/asset/')) return flowEditorAssetApi(req, env, path.slice('/god/asset/'.length));
   // Flow editor save (flow-editor 0.1.2): God edits Case 01 -> validates the YAML -> opens a PR on the case file.
   if (path === '/god/editor-pr' || path.startsWith('/god/editor-pr/')) return flowEditorSaveApi(req, env, path.slice('/god/editor-pr'.length));
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));

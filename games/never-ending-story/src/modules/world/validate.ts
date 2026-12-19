@@ -198,10 +198,29 @@ export function validateWorld(files: WorldFile[], options: { assetExists?: (path
       if (!isStr(p)) { err(where + '.' + key, 'must be a path'); continue; }
       if (options.assetExists && !options.assetExists(p)) err(where + '.' + key, 'file not found: ' + p);
     }
+    if (as.published !== undefined && typeof as.published !== 'boolean') err(where + '.published', 'published must be true or false');
+    if (as.published === true && isStr(as.file) && !as.file.startsWith('public/')) err(where + '.published', 'only a file under public/ can be published (' + as.file + ')');
     if (isStr(as.file)) {
       const prev = used.get(as.file);
       if (prev) err(where + '.file', 'file already listed at ' + prev + ' (list a file once; link to it with "ref")'); else used.set(as.file, where);
     }
+  }
+
+
+  // ---- editor-only floor plans (publish split): the player map images are the house planImages; any other
+  // floor-plan picture (a view whose id ends in /plan-<floor>, e.g. a more detailed plan with cameras) is God-only.
+  const playerPlans = new Set<string>();
+  for (const f of files) {
+    const d = f.doc;
+    const props = isObj(d) && isObj(d.properties) ? d.properties : null;
+    if (props && Array.isArray(props.planImages)) for (const x of props.planImages) if (isStr(x)) playerPlans.add(x);
+  }
+  for (const a of w.assets) {
+    const file = a.asset.file;
+    if (!isStr(file) || isStr(a.asset.ref)) continue;
+    if (!/\/plan-[a-z0-9-]+$/.test(a.ownerId)) continue;
+    if (playerPlans.has(file) || !file.startsWith('public/')) continue;
+    if (a.asset.published !== false) err(a.path + '.published', 'editor-only floor plan ' + file + ' is not a player map image (house planImages); it must be published: false so it stays God-only');
   }
 
   // entities that have pictures but no gen prompt

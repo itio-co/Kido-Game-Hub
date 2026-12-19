@@ -66,7 +66,7 @@
 {#snippet picture(item: AssetRecord, reference = false)}
   <div class="asset-picture" class:turntable={item.imageMode === 'turntable' && !reference} class:render={item.imageMode === 'render' && !reference} class:reference>
     {#if item.imageMode === 'turntable' && !reference}<div class="turntable-frame"><img src={item.image} alt={item.titleEn} loading="lazy" /></div>
-    {:else}<img src={reference && item.model?.ref ? item.model.ref.src : item.image} alt={reference ? `${item.titleEn} original reference` : item.titleEn} loading="lazy" />{/if}
+    {:else}<img src={reference && item.model?.ref ? (item.model.ref.src || item.model.ref.mockup?.src || item.image) : item.image} alt={reference ? `${item.titleEn} original reference` : item.titleEn} loading="lazy" />{/if}
   </div>
 {/snippet}
 

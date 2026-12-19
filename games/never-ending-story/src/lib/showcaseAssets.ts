@@ -31,7 +31,10 @@ export type ShowcaseAsset = {
   variants: ShowcaseVariant[];
   /** Mock-up crop and the camera matched to it (Blender cam.json converted to Y-up). */
   ref?: {
+    /** Public URL of the crop; '' when the crop is God-only (privateFile). */
     src: string;
+    /** God-only crop (world publish split): alias served only by GET /api/god/asset/<alias> (aliases.ts). The private repo path stays out of the client bundle. */
+    privateFile?: string;
     width: number;
     height: number;
     camera: MatchedCamera;
@@ -85,7 +88,8 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
       { id: 'master', label: 'Master', url: assetUrl('models/nightstand-master.glb') },
     ],
     ref: {
-      src: assetUrl('showcase/nightstand-ref.png'),
+      src: '',
+      privateFile: 'ref/nightstand-ref',
       width: 252,
       height: 284,
       /**
@@ -114,7 +118,8 @@ export const SHOWCASE_ASSETS: ShowcaseAsset[] = [
       { id: 'master', label: 'Master', url: assetUrl('models/clock-master.glb') },
     ],
     ref: {
-      src: assetUrl('showcase/clock-ref.png'),
+      src: '',
+      privateFile: 'ref/clock-ref',
       width: 96,
       height: 108,
       // Approximate pose fitted to eight hand-picked rim corners, not a measured camera.

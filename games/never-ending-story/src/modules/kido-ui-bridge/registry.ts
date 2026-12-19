@@ -8,6 +8,17 @@ import {
   type KidoComponentDefinition,
 } from '@itio/kido-ui';
 
+/**
+ * Custom components registered into NES's KidoComponentRegistry.
+ *
+ * Generic candidates ready to promote upstream to @itio/kido-ui later:
+ * - nes-textarea (multiline text input)
+ * - nes-image-lightbox (full-screen image lightbox)
+ *
+ * NES-specific / hybrid components:
+ * - nes-wish-card-list (collapsible repeating wish card group)
+ * - nes-image-annotator (screenshot pin + pen ink annotator + photo strip/review gallery)
+ */
 export const NES_DOMAIN_COMPONENTS: readonly KidoComponentDefinition[] = [
   {
     type: 'nes-case-header',
@@ -44,6 +55,42 @@ export const NES_DOMAIN_COMPONENTS: readonly KidoComponentDefinition[] = [
     supportsBind: true,
     slots: ['root', 'button'],
     defaultProps: { align: 'start' },
+  },
+  {
+    type: 'nes-textarea',
+    displayName: 'Multiline Textarea',
+    category: 'input',
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ['root', 'label', 'input', 'hint'],
+    defaultProps: { rows: 4, maxLength: 2000 },
+  },
+  {
+    type: 'nes-wish-card-list',
+    displayName: 'NES Wish Card List',
+    category: 'data',
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ['root', 'header', 'list', 'card', 'empty'],
+    defaultProps: { collapsible: true, openAction: 'openWish', zoomAction: 'zoomImage', toggleAction: 'toggleGroup' },
+  },
+  {
+    type: 'nes-image-annotator',
+    displayName: 'NES Image Annotator',
+    category: 'input',
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ['root', 'stage', 'toolbar', 'dots', 'pinEditor', 'hint'],
+    defaultProps: { mode: 'annotate', tool: 'pin' },
+  },
+  {
+    type: 'nes-image-lightbox',
+    displayName: 'Image Lightbox',
+    category: 'feedback',
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ['root', 'backdrop', 'image', 'closeButton'],
+    defaultProps: { closeAction: 'closeLightbox' },
   },
 ];
 
