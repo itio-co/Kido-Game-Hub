@@ -101,6 +101,7 @@ const OWNER: Record<string, string> = {
   cfg: 'settings',
   prf: 'profile',
   corp: 'corporate-connect',
+  kidoUi: 'kido-ui-bridge',
 };
 
 function ownerFromSource(source: string): string {

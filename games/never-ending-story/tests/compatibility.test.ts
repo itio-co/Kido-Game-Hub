@@ -4,6 +4,7 @@ import {
   compatibilityIssues,
   isCompatible,
   issueAfterBypass,
+  orientationBypassActive,
   orientationAppliesTo,
   orientationOf,
   primaryIssue,
@@ -124,6 +125,16 @@ await test('issueAfterBypass drops orientation only, until the required orientat
   ok(issueAfterBypass(issue, true) === null, 'bypassed');
   const viewport = primaryIssue({ minViewport: { width: 2000 } }, phonePortrait);
   ok(issueAfterBypass(viewport, true)?.kind === 'viewport', 'other issues remain');
+});
+
+await test('streak portrait gate ignores a remembered landscape bypass', () => {
+  const issue = primaryIssue(SCENE_PORTRAIT_PROFILE, phoneLandscape);
+  ok(issue?.kind === 'orientation' && issue.need === 'portrait', 'landscape phone needs portrait');
+  ok(orientationBypassActive(true, true) === true, 'hub may continue');
+  ok(orientationBypassActive(false, true) === false, 'streak does not continue');
+  ok(orientationBypassActive(false, false) === false, 'no bypass stored');
+  ok(issueAfterBypass(issue, orientationBypassActive(true, true)) === null, 'hub dismisses the gate');
+  ok(issueAfterBypass(issue, orientationBypassActive(false, true))?.kind === 'orientation', 'streak keeps the gate');
 });
 
 await test('defineMinigame registers the profile for the host to look up', () => {

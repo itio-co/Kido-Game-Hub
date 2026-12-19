@@ -10,6 +10,9 @@
   "include": [
     "src/core/**/*.ts",
     "src/adapters/style/**/*.ts",
+    "src/adapters/react/**/*.ts",
+    "src/adapters/react/**/*.tsx",
+    "src/adapters/vue/**/*.ts",
     "src/themes/**/*.ts",
     "src/editor/editorEngine.ts",
     "src/editor/index.ts",

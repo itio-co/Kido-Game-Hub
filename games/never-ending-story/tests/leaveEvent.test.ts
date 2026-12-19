@@ -1,4 +1,5 @@
 import {
+  historyForHub,
   isEventRunActive,
   isLeaveDestination,
   restoreEventScroll,
@@ -73,6 +74,33 @@ test('reload snaps back to the active event screen, even if nav landed on the hu
     'hub screen + history',
   );
   eq(resumeEventScreen({ ...mid, screen: 'event-select', history: [] }), 'living-room', 'fallback');
+});
+
+const RUN = ['player-room', 'event-select', 'living-room', 'study', 'grandma', 'ending-comic'];
+
+test('leaving a cutscene drops the in-game back stack (Wish #17)', () => {
+  eq(historyForHub('event-select', RUN), ['player-room'], 'ending comic exit keeps only the room behind the event list');
+  eq(
+    historyForHub('event-select', ['player-room', 'event-select', 'cutscene', 'difficulty', 'living-room']),
+    ['player-room'],
+    'opening cutscene exit does the same',
+  );
+  eq(historyForHub('event-select', ['player-room', 'event-select']), ['player-room'], 'already-clean list is unchanged');
+  eq(historyForHub('event-select', []), ['player-room'], 'empty stack still has a way home');
+  eq(historyForHub('player-room', RUN), [], 'leaving all the way home keeps nothing to re-enter');
+});
+
+test('Back from the event list does not re-enter a stale run', () => {
+  const stuck = ['player-room', 'event-select', 'living-room', 'study', 'grandma', 'ending-comic'];
+  const healed = historyForHub('event-select', stuck);
+  eq(healed, ['player-room'], 'healed save');
+  eq(historyForHub('player-room', healed), [], 'Back on the player room does not re-enter the run');
+  ok(!healed.includes('study') && !healed.includes('ending-comic') && !healed.includes('cutscene'), 'no in-game screen left to step into');
+});
+
+test('a practice stack is not treated as an abandoned case', () => {
+  eq(historyForHub('level-map', ['player-room', 'practice']), ['player-room', 'practice'], 'practice map');
+  eq(historyForHub('practice', ['player-room']), ['player-room'], 'practice list');
 });
 
 test('scroll snapshot restores the same offsets', () => {

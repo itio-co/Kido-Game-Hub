@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -20,6 +21,9 @@
   "include": [
     "src/core/**/*.ts",
     "src/adapters/style/**/*.ts",
+    "src/adapters/react/**/*.ts",
+    "src/adapters/react/**/*.tsx",
+    "src/adapters/vue/**/*.ts",
     "src/themes/**/*.ts",
     "src/index.ts",
     "tests/**/*.ts"

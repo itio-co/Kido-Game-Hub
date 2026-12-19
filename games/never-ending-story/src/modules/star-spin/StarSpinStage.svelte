@@ -802,8 +802,8 @@
     max-width: 760px;
     margin: 0 auto;
     box-sizing: border-box;
-    background: var(--surface, #fffaf0);
-    color: var(--text, #2b2118);
+    background: var(--surface);
+    color: var(--text);
   }
   .ssp-topbar {
     display: flex;
@@ -814,7 +814,7 @@
   }
   .ssp-mode-tabs {
     display: inline-flex;
-    background: var(--surface-2, #f3e9d8);
+    background: var(--surface-2);
     padding: 3px;
     border-radius: 12px;
     gap: 4px;
@@ -822,7 +822,7 @@
   .ssp-mode-tabs button {
     border: none;
     background: transparent;
-    color: var(--text, #2b2118);
+    color: var(--text);
     padding: 7px 14px;
     border-radius: 9px;
     font-weight: 700;
@@ -830,13 +830,13 @@
     font-size: 0.9rem;
   }
   .ssp-mode-tabs button.active {
-    background: var(--accent, #d97706);
-    color: var(--accent-ink, #fff);
+    background: var(--accent);
+    color: var(--accent-ink);
   }
   .ssp-btn-ghost {
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface-2, #f8f2e7);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     padding: 7px 12px;
     border-radius: 10px;
     cursor: pointer;
@@ -853,14 +853,14 @@
     flex-direction: column;
     gap: 3px;
     font-size: 0.78rem;
-    color: var(--text-muted, #6d5c4c);
+    color: var(--text-muted);
   }
   .ssp-field select {
     padding: 7px 10px;
     border-radius: 10px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface, #fff);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
     font-weight: 600;
     font-size: 0.9rem;
   }
@@ -874,8 +874,8 @@
   .ssp-pill {
     padding: 4px 12px;
     border-radius: 999px;
-    background: var(--surface-2, #f5ede0);
-    border: 1px solid var(--border, #e5d8c3);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     font-size: 0.85rem;
     font-weight: 700;
   }
@@ -886,16 +886,16 @@
     gap: 8px;
     padding: 8px 12px;
     border-radius: 10px;
-    background: var(--surface-2, #fef3c7);
-    border: 1px solid var(--accent, #d97706);
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
     font-size: 0.85rem;
   }
   .ssp-toast {
     text-align: center;
     padding: 7px 12px;
     border-radius: 10px;
-    background: var(--surface-2, #fef3c7);
-    border: 1px solid var(--accent, #d97706);
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
     font-size: 0.85rem;
     font-weight: 600;
   }
@@ -913,12 +913,12 @@
     padding: 13px 28px;
     border-radius: 999px;
     border: none;
-    background: var(--accent, #d97706);
-    color: var(--accent-ink, #fff);
+    background: var(--accent);
+    color: var(--accent-ink);
     font-size: 1.15rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--shade) 16%, transparent);
     transition: transform 0.1s ease;
   }
   .ssp-btn-spin:active:not(:disabled) { transform: scale(0.97); }
@@ -933,9 +933,9 @@
   .ssp-btn-sm {
     padding: 6px 12px;
     border-radius: 9px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface-2, #f5ede0);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     cursor: pointer;
     font-size: 0.84rem;
     font-weight: 600;
@@ -946,8 +946,8 @@
     gap: 6px;
     padding: 5px 10px;
     border-radius: 9px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface-2, #f5ede0);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
@@ -955,10 +955,10 @@
   .ssp-prob-legend {
     padding: 10px 12px;
     border-radius: 12px;
-    background: var(--surface-2, #f8f2e7);
-    border: 1px solid var(--border, #e5d8c3);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
   }
-  .ssp-prob-title { font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; color: var(--text-muted, #6d5c4c); }
+  .ssp-prob-title { font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; color: var(--text-muted); }
   .ssp-prob-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .ssp-prob-chip {
     display: inline-flex;
@@ -966,16 +966,16 @@
     gap: 5px;
     padding: 3px 8px;
     border-radius: 8px;
-    background: var(--surface, #fff);
-    border: 1px solid var(--border, #e5d8c3);
+    background: var(--surface);
+    border: 1px solid var(--border);
     font-size: 0.78rem;
   }
   .ssp-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   .ssp-party-editor, .ssp-history-box {
     padding: 12px;
     border-radius: 12px;
-    background: var(--surface-2, #f8f2e7);
-    border: 1px solid var(--border, #e5d8c3);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -985,32 +985,32 @@
     flex: 1;
     padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid var(--border, #d8c8b0);
-    background: var(--surface, #fff);
-    color: var(--text, #2b2118);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
   }
   .ssp-party-slice-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .ssp-party-slice-list li { display: flex; align-items: center; gap: 6px; }
   .ssp-color { width: 32px; height: 32px; border: none; background: transparent; cursor: pointer; }
   .ssp-btn-del { border: none; background: transparent; cursor: pointer; font-size: 1rem; }
   .ssp-my-wheels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.82rem; }
-  .ssp-mw-chip { display: inline-flex; align-items: center; background: var(--surface, #fff); border: 1px solid var(--border, #d8c8b0); border-radius: 8px; overflow: hidden; }
-  .ssp-mw-pick { border: none; background: transparent; padding: 4px 8px; cursor: pointer; font-weight: 600; color: var(--text, #2b2118); }
-  .ssp-mw-del { border: none; background: transparent; padding: 4px 6px; cursor: pointer; color: #dc2626; font-weight: 700; }
+  .ssp-mw-chip { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .ssp-mw-pick { border: none; background: transparent; padding: 4px 8px; cursor: pointer; font-weight: 600; color: var(--text); }
+  .ssp-mw-del { border: none; background: transparent; padding: 4px 6px; cursor: pointer; color: var(--danger); font-weight: 700; }
   .ssp-history-box h3 { margin: 0; font-size: 0.95rem; }
   .ssp-history-box ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-  .ssp-history-box li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; background: var(--surface, #fff); font-size: 0.85rem; }
-  .ssp-muted { color: var(--text-muted, #6d5c4c); margin: 0; font-size: 0.85rem; }
-  .ssp-howto-card { background: var(--surface, #fffaf0); color: var(--text, #2b2118); border-radius: 16px; padding: 18px; text-align: center; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25); }
+  .ssp-history-box li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; background: var(--surface); font-size: 0.85rem; }
+  .ssp-muted { color: var(--text-muted); margin: 0; font-size: 0.85rem; }
+  .ssp-howto-card { background: var(--surface); color: var(--text); border-radius: 16px; padding: 18px; text-align: center; box-shadow: 0 10px 28px color-mix(in srgb, var(--shade) 25%, transparent); }
   .ssp-howto-title { margin: 0 0 8px; font-size: 1.15rem; }
   .ssp-howto-text { margin: 0 0 14px; font-size: 0.95rem; line-height: 1.5; }
-  .ssp-item-badge { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; border: 2px dashed var(--accent, #d97706); }
+  .ssp-item-badge { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; border: 2px dashed var(--accent); }
   .ssp-howto-actions { display: flex; justify-content: center; }
   .ssp-modal-backdrop {
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(20, 14, 8, 0.56);
+    background: var(--scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1018,8 +1018,8 @@
   }
   .ssp-result-card, .ssp-share-card {
     width: min(92vw, 380px);
-    background: var(--surface, #fffaf0);
-    color: var(--text, #2b2118);
+    background: var(--surface);
+    color: var(--text);
     border-radius: 18px;
     padding: 22px 20px;
     text-align: center;
@@ -1027,20 +1027,20 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 14px 36px color-mix(in srgb, var(--shade) 28%, transparent);
   }
   .ssp-res-icon { font-size: 3rem; line-height: 1; }
   .ssp-res-label { margin: 0; font-size: 1.8rem; line-height: 1.2; }
-  .ssp-res-reward { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--accent, #d97706); }
+  .ssp-res-reward { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--accent); }
   .ssp-res-balance { margin: 0; font-size: 0.95rem; font-weight: 700; }
-  .ssp-res-muted, .ssp-res-note { margin: 0; font-size: 0.85rem; color: var(--text-muted, #6d5c4c); }
+  .ssp-res-muted, .ssp-res-note { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
   .ssp-res-item { width: 100%; }
   .ssp-share-hd { width: 100%; display: flex; align-items: center; justify-content: space-between; }
   .ssp-share-hd h3 { margin: 0; }
-  .ssp-btn-close { border: 1px solid var(--border, #d8c8b0); background: transparent; color: var(--text, #2b2118); border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
-  .ssp-qr-box { padding: 8px; background: #fff; border-radius: 12px; }
+  .ssp-btn-close { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
+  .ssp-qr-box { padding: 8px; background: var(--foam); border-radius: 12px; }
   .ssp-qr-box :global(svg) { width: 170px; height: 170px; display: block; }
-  .ssp-share-url { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border, #d8c8b0); font-size: 0.8rem; box-sizing: border-box; }
+  .ssp-share-url { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.8rem; box-sizing: border-box; }
   .ssp-share-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
   .ssp-god-backdrop { align-items: flex-start; overflow-y: auto; }
   .ssp-god-sheet { width: min(96vw, 960px); max-height: 92vh; overflow-y: auto; border-radius: 16px; }

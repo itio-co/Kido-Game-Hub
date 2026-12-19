@@ -61,6 +61,45 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name), type: 'p
 
 const q = (page, id) => page.locator(`[data-testid="${id}"]`);
 
+/** Wrapped lines of the rotate prompt must not sit on top of each other (Wish #19). */
+async function assertPromptReadable(page) {
+  const report = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="minigame-compat-overlay"]');
+    if (!root) return { ok: false, reason: 'missing overlay' };
+    const nodes = [
+      root.querySelector('h2'),
+      root.querySelector('#minigame-compat-detail'),
+      root.querySelector('.hint'),
+      root.querySelector('[data-testid="minigame-compat-continue"]'),
+      root.querySelector('[data-testid="minigame-compat-exit"]'),
+    ].filter(Boolean);
+    const boxes = nodes.map((el) => {
+      const r = el.getBoundingClientRect();
+      const lines = [...el.getClientRects()].map((line) => ({ top: line.top, bottom: line.bottom, left: line.left, right: line.right }));
+      return { id: el.getAttribute('data-testid') || el.tagName, text: (el.textContent || '').trim(), top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, lines };
+    });
+    const frame = root.getBoundingClientRect();
+    return { ok: true, boxes, frame: { top: frame.top, bottom: frame.bottom, left: frame.left, right: frame.right }, text: root.innerText };
+  });
+  assert.equal(report.ok, true, report.reason ?? 'overlay');
+  for (const box of report.boxes) {
+    assert.ok(box.height >= 8, `${box.id} collapsed (${box.text})`);
+    for (let i = 1; i < box.lines.length; i++) {
+      assert.ok(box.lines[i].top >= box.lines[i - 1].bottom - 1, `${box.id} lines overlap in "${box.text}"`);
+    }
+  }
+  for (let i = 1; i < report.boxes.length; i++) {
+    const prev = report.boxes[i - 1];
+    const cur = report.boxes[i];
+    assert.ok(cur.top >= prev.bottom - 1, `${cur.id} overlaps ${prev.id}`);
+  }
+  const title = report.boxes.find((b) => b.id === 'H2');
+  assert.ok(title && title.text.includes('กรุณาหมุนจอ'), `title was ${title?.text}`);
+  assert.equal(title.lines.length, 1, `rotate title should stay one line, got ${title.lines.length}: ${title.text}`);
+  assert.ok(title.right <= report.frame.right + 1 && title.left >= report.frame.left - 1, `title overflows the frame (${title.left}–${title.right} vs ${report.frame.left}–${report.frame.right})`);
+  assert.ok(report.text.includes('หมุนโทรศัพท์เป็นแนวตั้ง'), 'rotate-to-portrait copy');
+}
+
 /** Installed-PWA display mode plus a stub Screen Orientation API that records lock/unlock. */
 async function stubStandaloneOrientation(page) {
   await page.addInitScript(() => {
@@ -111,7 +150,9 @@ async function orientationCalls(page) {
   assert.ok(text.includes('กรุณาหมุนจอ'), 'Thai rotate title');
   assert.ok(text.includes('หมุนโทรศัพท์เป็นแนวตั้ง'), 'rotate to portrait copy');
   assert.ok((await q(page, 'minigame-compat-continue').innerText()).includes('เล่นต่อแนวนอน'), 'continue in landscape');
+  assert.equal(await overlay.getAttribute('data-allow-continue'), '1', 'hub still offers continue');
   assert.equal(await q(page, 'minigame-compat-exit').count(), 0, 'hub has no exit (already home)');
+  await assertPromptReadable(page);
   await shot(page, '7-hub-landscape-compat-overlay.png');
   await page.setViewportSize(PHONE_PORT);
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
@@ -192,7 +233,7 @@ async function orientationCalls(page) {
   assert.ok(calls.some((c) => c.op === 'lock' && c.type === 'landscape'), `piano locks landscape, got ${JSON.stringify(calls)}`);
   assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, 'piano must not lock portrait');
   await shot(page, '8b-standalone-piano-landscape-lock.png');
-  await q(page, 'piano-exit').click();
+  await q(page, 'game-status-back').click();
   await page.waitForSelector('[data-testid="piano"]', { state: 'detached', timeout: 8000 });
   await page.waitForTimeout(400);
   calls = await orientationCalls(page);
@@ -201,6 +242,53 @@ async function orientationCalls(page) {
   assert.ok(lastAnyAfter > lastLandscapeIdx, `leaving piano locks any (not unlock, which would restore a stale portrait WebAPK), got ${JSON.stringify(calls)}`);
   assert.equal(calls.filter((c) => c.op === 'lock' && c.type === 'portrait').length, 0, 'hub after piano still does not lock portrait');
   await shot(page, '8c-standalone-piano-exit-unlock.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- Wish #19: streak sheet is portrait-only (no continue in landscape)
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_PORT });
+  await q(page, 'streak-btn').waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'streak-btn').click();
+  await q(page, 'streak-panel').waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'portrait streak has no rotate prompt');
+  await shot(page, '19-streak-portrait.png');
+  await page.setViewportSize(PHONE_LAND);
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await overlay.getAttribute('data-need'), 'portrait');
+  assert.equal(await overlay.getAttribute('data-allow-continue'), '0', 'streak refuses continue');
+  assert.equal(await q(page, 'minigame-compat-continue').count(), 0, 'no continue-in-landscape on streak');
+  await q(page, 'minigame-compat-exit').waitFor({ state: 'visible', timeout: 5000 });
+  await assertPromptReadable(page);
+  await shot(page, '19-streak-landscape-no-continue.png');
+  await page.setViewportSize(PHONE_PORT);
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await q(page, 'streak-panel').waitFor({ state: 'visible', timeout: 5000 });
+  await shot(page, '19b-streak-back-to-portrait.png');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- a hub bypass does not let the streak sheet stay in landscape
+{
+  const { ctx, page, errors } = await open({ viewport: PHONE_LAND });
+  const overlay = q(page, 'minigame-compat-overlay');
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  await q(page, 'minigame-compat-continue').click();
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await q(page, 'streak-btn').click();
+  await overlay.waitFor({ state: 'visible', timeout: 8000 });
+  assert.equal(await q(page, 'minigame-compat-continue').count(), 0, 'remembered hub bypass does not open streak in landscape');
+  await assertPromptReadable(page);
+  await shot(page, '19c-streak-ignores-hub-bypass.png');
+  await q(page, 'minigame-compat-exit').click();
+  await q(page, 'streak-panel').waitFor({ state: 'hidden', timeout: 8000 });
+  await overlay.waitFor({ state: 'hidden', timeout: 8000 });
+  await page.locator('[data-testid="game-status-bar"]').waitFor({ state: 'visible', timeout: 5000 });
+  assert.equal(await q(page, 'minigame-compat-overlay').count(), 0, 'hub bypass still holds after closing streak');
+  await shot(page, '19d-hub-bypass-after-streak.png');
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();
 }

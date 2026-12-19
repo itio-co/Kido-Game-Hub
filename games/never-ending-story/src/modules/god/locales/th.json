@@ -825,5 +825,16 @@
   "god.nav.tenants": "องค์กร (Corporate)",
   "god.action.tenant:manage": "จัดการ tenant องค์กร (ระงับ เลิกใช้ จำนวนที่นั่ง)",
   "god.action.tenant:audit": "ดูบันทึกความปลอดภัยของ tenant องค์กร",
-  "god.action.feature:corporate-connect": "Flag: เชื่อมองค์กร (Corporate Connect)"
+  "god.action.feature:corporate-connect": "Flag: เชื่อมองค์กร (Corporate Connect)",
+  "god.action.feature:kido-ui-screens": "Flag: หน้าจริงของ NES ที่รันผ่าน Kido UI YAML (God Playgrounds + แฟ้มนักสืบ)",
+  "god.playgrounds.modeKido": "Kido UI YAML",
+  "god.playgrounds.modeLegacy": "Legacy",
+  "god.playgrounds.kidoRuntimeNote": "เรนเดอร์จาก playgrounds.ui.yaml + playgrounds.schema.yaml ผ่าน kido-ui-bridge",
+  "god.playgrounds.statCount": "จำนวน Playground",
+  "god.playgrounds.statAdapter": "Style Adapter",
+  "god.playgrounds.statSchema": "เวอร์ชัน Schema",
+  "god.playgrounds.openEditor": "เปิด Kido UI Editor",
+  "god.playgrounds.openFlowEditor": "เปิด Flow Editor",
+  "god.playgrounds.targetNewTab": "แท็บใหม่",
+  "god.playgrounds.targetSameTab": "แท็บเดิม"
 }

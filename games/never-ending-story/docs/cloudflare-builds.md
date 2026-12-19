@@ -16,12 +16,13 @@ Story: `nes-cf-builds-secrets`.
 1. Install the [Cloudflare GitHub app](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) on the `itio-co` organization, with access to `itio-co/Kido-Game-Hub`.
 2. Open Worker **`nes-game` only** → Settings → Builds → Connect, pick GitHub and that repo.
 3. Production branch: `main`. Every merge (push) to `main` triggers a Workers Build, and a successful build deploys Worker `nes-game` to production (https://games.itio.space/never/). There is no `release/nes` branch. The release gate is the owner's approval and merge of the release PR into `main`.
-4. Turn **Enable Preview Builds** off. Leave builds on non-production branches off. No githack or preview deploys.
+4. Only `main` builds. Builds on non-production branches are off (the "Deploy non-production branches" trigger, which ran `wrangler versions upload` for every non-main branch, was removed). No preview uploads, no githack or preview deploys.
 5. Root directory: `/` (the monorepo root).
 6. Pin `NODE_VERSION=22` in Builds environment variables (not a runtime secret).
-7. Watch paths
+7. Watch paths. Enter them as plain paths, **without backticks or quotes**: a path wrapped in backticks never matches, so every push is skipped and no build starts (this is what stopped the 0.11.3 merge from building).
    - Include: `games/never-ending-story/*`, `packages/*`, `Makefile`, `package.json`, `package-lock.json`
-   - Exclude: `games/starship/*`
+   - Exclude: `games/starship/*`, `games/never-ending-story/docs/*`
+   - Changes only under `games/never-ending-story/docs/` therefore do not trigger a build.
 8. Build command (dependency install is automatic when a lockfile exists):
 
 ```
@@ -46,6 +47,30 @@ If production still serves the previous version and the Builds list in the dashb
 - Check that the production branch in Settings → Builds is `main` and that Builds is still connected to `itio-co/Kido-Game-Hub`.
 - To start a new build of the current `main`, push a new commit to `main` (for example a small docs-only PR that the owner merges). The new push makes Builds pick up the latest `main`.
 - Fallback: deploy the merge commit from the box with `nes-deploy.sh --sha <merge>`, then run the live check.
+
+### Current build trigger (as configured)
+
+The production trigger for `nes-game` (trigger `9f583491-d90c-4d0b-96c6-5de2acb4f7d9`) is:
+
+| Setting | Value |
+|---|---|
+| `branch_includes` | `main` |
+| `path_includes` | `games/never-ending-story/*`, `packages/*`, `Makefile`, `package.json`, `package-lock.json` |
+| `path_excludes` | `games/starship/*`, `games/never-ending-story/docs/*` |
+| Deploy command | `npx wrangler deploy -c games/never-ending-story/wrangler.jsonc` |
+
+There is no trigger for non-production branches.
+
+### Starting a build by hand through the API
+
+If a merge did not start a build, a build of a chosen commit can be started through the Cloudflare API (needs the Workers CI permission):
+
+```
+POST /accounts/<account_id>/builds/triggers/<trigger_uuid>/builds
+{ "branch": "main", "commit_hash": "<full commit sha>" }
+```
+
+Use the production trigger above and the commit that is on `main`. Then watch `GET /accounts/<account_id>/builds/builds/<build_uuid>` until it finishes, and run the live check. A retry of an old build rebuilds that old build's commit, so do not use retry to pick up a newer commit.
 
 ## Secrets Store (masked card, not chat)
 

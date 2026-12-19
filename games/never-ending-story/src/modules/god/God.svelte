@@ -24,6 +24,8 @@
   import { QuizDecksAdmin } from '../quiz-dash';
   import { WheelAdmin } from '../star-spin';
   import { CorporateAdmin } from '../corporate-connect';
+  import { KIDO_UI_SCREENS_FLAG } from '../kido-ui-bridge';
+  import GodPlaygroundsKido from './GodPlaygroundsKido.svelte';
   import '../../app.css';
   import { version } from '../../../package.json';
   import { buildInfo } from '../../lib/buildInfo';
@@ -113,6 +115,7 @@
   let boardDiff = $state('easy');
   let board = $state<Row[] | null>(null);
   let toast = $state('');
+  let pgViewMode = $state<'kido' | 'legacy'>('kido');
   /** Pending role change shown in the confirmation sheet. */
   let roleBusy = $state(false);
   /** Old registries stored kind "edition". Group them with packs. */
@@ -701,19 +704,36 @@
           </tbody>
         </table>
       {:else if section === 'playgrounds'}
-        <h2>{t('god.playgrounds.title')}</h2>
-        <p class="note" data-testid="god-playgrounds-intro">{t('god.playgrounds.intro')}</p>
-        <ul class="pg-list" data-testid="god-playgrounds">
-          {#each visiblePlaygrounds(PLAYGROUNDS, true) as pg (pg.id)}
-            <li class="pg-card" data-testid="god-playground-{pg.id}">
-              <div class="pg-head"><b>{pg.name}</b>{#if pg.badge}<span class="tag">{pg.badge}</span>{/if}</div>
-              <p class="meta">{t(pg.descriptionKey)}</p>
-              <a class="evbtn" href={playgroundHref(pg, appBase())} target={playgroundTarget(pg)} rel={playgroundTarget(pg) === '_blank' ? 'noopener' : undefined} data-testid="god-playground-open-{pg.id}">{t('god.playgrounds.open')}{#if playgroundTarget(pg) === '_blank'} ↗{/if}</a>
-            </li>
-          {:else}
-            <li class="empty">{t('god.playgrounds.empty')}</li>
-          {/each}
-        </ul>
+        {#if can(KIDO_UI_SCREENS_FLAG)}
+          <div class="pg-mode-bar" data-testid="god-playgrounds-mode-bar">
+            <button type="button" class="chip" class:on={pgViewMode === 'kido'} aria-pressed={pgViewMode === 'kido'} data-testid="god-pg-mode-kido" onclick={() => (pgViewMode = 'kido')}>{t('god.playgrounds.modeKido')}</button>
+            <button type="button" class="chip" class:on={pgViewMode === 'legacy'} aria-pressed={pgViewMode === 'legacy'} data-testid="god-pg-mode-legacy" onclick={() => (pgViewMode = 'legacy')}>{t('god.playgrounds.modeLegacy')}</button>
+          </div>
+        {/if}
+        {#if can(KIDO_UI_SCREENS_FLAG) && pgViewMode === 'kido'}
+          <GodPlaygroundsKido
+            entries={visiblePlaygrounds(PLAYGROUNDS, true)}
+            appBaseUrl={appBase()}
+            canFlowEditor={can('feature:flow-editor')}
+            canModules={can('modules:read')}
+            onNavigateSection={(sec) => { location.hash = `#/${sec}`; }}
+            onOpenUrl={(url, newTab) => { if (newTab) window.open(url, '_blank', 'noopener'); else location.href = url; }}
+          />
+        {:else}
+          <h2>{t('god.playgrounds.title')}</h2>
+          <p class="note" data-testid="god-playgrounds-intro">{t('god.playgrounds.intro')}</p>
+          <ul class="pg-list" data-testid="god-playgrounds">
+            {#each visiblePlaygrounds(PLAYGROUNDS, true) as pg (pg.id)}
+              <li class="pg-card" data-testid="god-playground-{pg.id}">
+                <div class="pg-head"><b>{pg.name}</b>{#if pg.badge}<span class="tag">{pg.badge}</span>{/if}</div>
+                <p class="meta">{t(pg.descriptionKey)}</p>
+                <a class="evbtn" href={playgroundHref(pg, appBase())} target={playgroundTarget(pg)} rel={playgroundTarget(pg) === '_blank' ? 'noopener' : undefined} data-testid="god-playground-open-{pg.id}">{t('god.playgrounds.open')}{#if playgroundTarget(pg) === '_blank'} ↗{/if}</a>
+              </li>
+            {:else}
+              <li class="empty">{t('god.playgrounds.empty')}</li>
+            {/each}
+          </ul>
+        {/if}
       {:else if section === 'shares'}
         <GodShares />
       {:else if section === 'invites'}
@@ -914,6 +934,7 @@
   .evdl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .evdeps { list-style: none; padding: 0; margin: 0; }
   .evdeps li.bad { color: var(--danger); }
+  .pg-mode-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; }
   .pg-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .pg-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; }
   .pg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

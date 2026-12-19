@@ -1,0 +1,40 @@
+/* Shared chrome for the Svelte / React / Vue examples (outside the Kido UI schema). */
+html, body, #app { margin: 0; padding: 0; min-height: 100vh; }
+body {
+  font-family: "Inter", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  background: var(--kido-bg-canvas, #f8fafc);
+  color: var(--kido-text-primary, #0f172a);
+}
+.example-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.example-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+  padding: 0.75rem 1rem; border-bottom: 1px solid #e2e8f0; background: #ffffff;
+}
+.example-toolbar h1 { font-size: 1rem; margin: 0 0.5rem 0 0; }
+.example-toolbar .example-framework {
+  font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px;
+  background: #0f172a; color: #ffffff;
+}
+.example-toolbar .example-group { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+.example-toolbar button {
+  font: inherit; font-size: 0.85rem; padding: 0.35rem 0.75rem; border: 0; background: #ffffff; cursor: pointer;
+}
+.example-toolbar button + button { border-left: 1px solid #cbd5e1; }
+.example-toolbar button[aria-pressed="true"] { background: #2563eb; color: #ffffff; }
+.example-main {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; padding: 1rem;
+}
+@media (max-width: 900px) { .example-main { grid-template-columns: 1fr; } }
+.example-side { display: flex; flex-direction: column; gap: 1rem; }
+.example-card {
+  background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.75rem 1rem;
+}
+.example-card h2 { font-size: 0.85rem; margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; }
+.example-card pre {
+  margin: 0; font-size: 0.75rem; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
+.example-card ol { margin: 0; padding-left: 1.2rem; font-size: 0.8rem; }
+.example-card .example-empty { font-size: 0.8rem; color: #64748b; }
+.example-valid { font-weight: 600; }
+.example-valid[data-valid="true"] { color: #16a34a; }
+.example-valid[data-valid="false"] { color: #dc2626; }

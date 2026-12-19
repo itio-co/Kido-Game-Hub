@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { imageUrl } from '../../lib/imageUrl';
-  import { artPctToPx, placeBubble, type FaceMask } from './bubbleLayout';
+  import { artPctToPx, layoutBubbles, type FaceMask, type Rect } from './bubbleLayout';
   import { swipeDirection } from './swipe';
 
   export type ComicLine = { id: string; who: string; text: string; x: number; y: number; w: number };
@@ -40,34 +40,85 @@
   let artBox: HTMLDivElement | undefined;
   const debugFaces = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debugFaces');
 
-  /** Keep every bubble inside the padded art frame and off every face mask. */
+  const FONT_SCALES = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
+
+  function resetBubble(el: HTMLElement, scale: number): void {
+    el.style.setProperty('--bub-scale', String(scale));
+    el.style.left = '';
+    el.style.top = '';
+    el.style.width = '';
+    el.style.maxWidth = '';
+  }
+
+  function applyBubbles(els: HTMLElement[], placed: Rect[], bounds: Rect): void {
+    els.forEach((el, index) => {
+      const box = placed[index];
+      el.style.width = `${box.w}px`;
+      el.style.maxWidth = `${box.w}px`;
+      el.style.left = `${box.x - bounds.x}px`;
+      el.style.top = `${box.y - bounds.y}px`;
+    });
+  }
+
+  /**
+   * Keep every bubble inside the padded art frame, off face masks, and off
+   * the other bubbles. Long English lines grow wider or the font steps down
+   * until the whole line fits — the tap target covers the comic, so a bubble
+   * cannot scroll.
+   */
   function clampBubbles(): void {
     const node = linesBox;
     const art = artBox;
     if (!node || !art) return;
+    const els = [...node.querySelectorAll<HTMLElement>('.bub')];
+    if (!els.length) return;
     const artR = art.getBoundingClientRect();
     const boundR = node.getBoundingClientRect();
+    if (boundR.width < 8 || boundR.height < 8) return;
     const bounds = { x: boundR.x - artR.x, y: boundR.y - artR.y, w: boundR.width, h: boundR.height };
     const masks = faces.map((face) => artPctToPx(face, artR.width, artR.height));
-    for (const el of node.querySelectorAll<HTMLElement>('.bub')) {
-      el.style.transform = '';
-      el.style.left = '';
-      el.style.top = '';
-      el.style.maxWidth = '';
-      const b = el.getBoundingClientRect();
-      const placed = placeBubble({
-        box: { x: b.x - artR.x, y: b.y - artR.y, w: b.width, h: b.height },
+    const minW = Math.max(72, bounds.w * 0.22);
+
+    for (const scale of FONT_SCALES) {
+      for (const el of els) resetBubble(el, scale);
+      const preferred = els.map((el) => {
+        const b = el.getBoundingClientRect();
+        return { x: b.x - artR.x, y: b.y - artR.y, w: b.width, h: b.height };
+      });
+      const cache = new Map<string, number>();
+      const placed = layoutBubbles({
+        preferred,
         bounds,
         masks,
-        minW: Math.max(72, bounds.w * 0.22),
-        heightAtWidth: (width) => {
+        minW: Math.min(minW, bounds.w),
+        heightAt: (index, width) => {
+          const key = `${index}:${Math.round(width)}`;
+          const hit = cache.get(key);
+          if (hit != null) return hit;
+          const el = els[index];
+          el.style.width = `${width}px`;
           el.style.maxWidth = `${width}px`;
-          return el.getBoundingClientRect().height;
+          const h = el.getBoundingClientRect().height;
+          cache.set(key, h);
+          return h;
         },
       });
-      el.style.maxWidth = `${placed.w}px`;
-      el.style.left = `${placed.x - bounds.x}px`;
-      el.style.top = `${placed.y - bounds.y}px`;
+      if (placed) {
+        applyBubbles(els, placed, bounds);
+        return;
+      }
+    }
+
+    for (const el of els) resetBubble(el, FONT_SCALES[FONT_SCALES.length - 1]);
+    let y = bounds.y;
+    const width = bounds.w;
+    for (const el of els) {
+      el.style.width = `${width}px`;
+      el.style.maxWidth = `${width}px`;
+      const h = el.getBoundingClientRect().height;
+      el.style.left = '0px';
+      el.style.top = `${y - bounds.y}px`;
+      y += h + 4;
     }
   }
 
@@ -81,7 +132,11 @@
     const ro = new ResizeObserver(() => clampBubbles());
     ro.observe(node);
     const id = requestAnimationFrame(() => clampBubbles());
-    return () => { cancelAnimationFrame(id); ro.disconnect(); };
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) clampBubbles();
+    });
+    return () => { cancelled = true; cancelAnimationFrame(id); ro.disconnect(); };
   });
 
   function down(event: PointerEvent): void {
@@ -222,7 +277,9 @@
     pointer-events: none;
     left: min(var(--x), calc(100% - var(--w)));
     top: var(--y);
-    max-width: min(var(--w), 100%);
+    /* Authored width is the box, for both languages. Long lines may still grow in layoutBubbles. */
+    width: min(var(--w), 100%);
+    max-width: 100%;
     background: var(--surface-2);
     color: var(--text);
     border-radius: 16px;
@@ -231,13 +288,15 @@
        the declaration was being dropped (computed padding 0). */
     padding: 10px 12px;
     padding: clamp(8px, calc(10 * 100cqw / 390), 10px) clamp(10px, calc(12 * 100cqw / 390), 12px);
-    font-size: var(--fs);
-    font-size: clamp(12px, calc(var(--fs) * (100cqw / 390px)), var(--fs));
-    line-height: 1.4;
+    --bub-scale: 1;
+    font-size: calc(clamp(12px, var(--fs) * (100cqw / 390px), var(--fs)) * var(--bub-scale));
+    line-height: 1.35;
     text-align: left;
+    min-width: 0;
+    overflow-wrap: break-word;
     box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 64%, transparent);
   }
-  .bub b { display: block; font-size: var(--fs-sm); font-size: clamp(10px, calc(var(--fs-sm) * (100cqw / 390px)), var(--fs-sm)); color: var(--text); }
+  .bub b { display: block; font-size: calc(clamp(10px, var(--fs-sm) * (100cqw / 390px), var(--fs-sm)) * var(--bub-scale, 1)); color: var(--text); }
   .bub .txt { display: block; }
   /* Bottom bar: the dots, the tap hint and the actions; keeps clear of the event's round back button
      at the bottom-right (12px + 64px). */

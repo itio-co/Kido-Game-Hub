@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | admin |
-| เวอร์ชัน | 2.22.0 |
+| เวอร์ชัน | 2.25.1 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | `docs/modules.md` |
 
@@ -85,7 +85,7 @@
 | GET | `/games/:game/board?difficulty=&ruleset=` | กระดาน `ruleset` ว่าง = ทุกรอบ |
 | DELETE | `/runs/:sessionId` | ลบรอบ |
 | GET | `/events` `/modules` | กรวยคดี / registry |
-| POST | `/wishes` (และทางเข้าใช้ในเกม `POST /api/wishes`) | เก็บคำขอ + ภาพหน้าจอ + state ที่กรองความลับแล้ว ต้องมีบทบาท god ขึ้นไป (`requireRole(..., 'god')`) ถ้าส่งด้วย Bearer จะเก็บ playerId และบทบาทด้วย |
+| POST | `/wishes` (และทางเข้าใช้ในเกม `POST /api/wishes`) | เก็บคำขอ + ภาพหน้าจอ + state ที่กรองความลับแล้ว ต้องมี `wishes:create` ถ้าส่งด้วย Bearer จะเก็บ playerId และบทบาทด้วย · `nes-god-wish-auto-approve` (Wish #20): ผู้ส่งที่เป็นบทบาท God (`god` `super_god` `a_god` หรือเซสชันรหัสผ่านซึ่งทำหน้าที่ super_god) ได้สถานะ `accepted` ทันที พร้อม `decided_at`/`decided_by` และแถว `god_wish_events` action `accept` (actor เดียวกับกดรับเอง) ถ้ามี flag `feature:wish-accepted-actions` จะตั้ง `read_at` ด้วย ผู้ส่งที่ไม่ใช่ God ยังเริ่มที่ `new` และดึงกลับมาแก้ได้ |
 | GET | `/wishes?since=&unread=1&status=&unlinked=1&limit=&order=&page=` | รายการคำขอ (เมทาดาทาเท่านั้น) กรองสถานะได้ บัญชีระบบเห็นเฉพาะ accepted/in_progress/released และไม่เห็นข้อมูลผู้เล่น/state |
 | GET | `/wishes/:id` `/wishes/:id/screenshot` `/wishes/:id/images/:n` | รายละเอียด + state / ไฟล์ภาพ (`screenshot` = ภาพที่ 0, `images/:n` = ภาพที่ 1–5) บัญชีระบบได้เมทาดาทาแคบ ไม่มี state วิวของ wish มี `imageCount` กับ `images:[{index,url}]` และ `screenshotUrl` เดิมยังอยู่ |
 | PUT/DELETE | `/wishes/:id` | เจ้าของคำขอแก้ข้อความ (และภาพ) แล้วส่งใหม่ หรือลบ เฉพาะตอน status `new` (สิทธิ์ `wishes:create`) อื่น ๆ ตอบ 403 `not-author` หรือ 409 `not-pending` |
@@ -108,6 +108,8 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 2.25.1 | 0.12.10 | FEATURE-0005 Corporate Connect: add Corporate Tenants admin section (`#/tenants`, `/api/god/tenants*`) gated by `tenant:manage` + `feature:corporate-connect`. |
+| 2.25.0 | 0.12.6 | `nes-god-wish-auto-approve` (Wish #20): คำขอที่ส่งโดยบทบาท God (`god`, `super_god`, `a_god`, หรือเซสชันรหัสผ่าน) ถูกเก็บเป็น `accepted` ทันที ไม่เริ่มที่ `new` มี `decided_at`/`decided_by` เป็นผู้ส่ง และแถว `god_wish_events` action `accept` · เมื่อมี flag `feature:wish-accepted-actions` (เปิดให้ God อยู่แล้วตั้งแต่ 0.12.3) จะตั้ง `read_at` ด้วย จึงไม่ถูกนับเป็นยังไม่อ่าน และบอท `wish_grant` เห็นคำขอนี้ได้เลย · ปิด flag แล้วยังรับอัตโนมัติแต่ไม่ตั้ง `read_at` · ผู้ส่งที่ไม่ใช่ God (เช่น `player` / `beta_player` ที่ได้สิทธิ์ `wishes:create`) ยังเริ่มที่ `new` ดึงกลับมาแก้หรือลบได้จนกว่าจะมีคนรับ · ไม่มีสิทธิ์ `wishes:accept` การรับของคนอื่นยังเป็น `wishes:moderate` การถือสิทธิ์นั้นอย่างเดียวไม่ทำให้คำขอของตัวเองถูกรับอัตโนมัติ · ไม่มี migration |
 | 2.24.2 | 0.12.3 | เพิ่มหน้า God «ชุดคำถามศึกตอบไว» (`#/quiz-decks`) สำหรับจัดการชุดคำถาม Quiz Dash ใน D1 (`minigame:configure`) และชื่อเกมแล็บ `god.lab.game.quiz-dash` |
 | 2.24.1 | 0.12.3 | `nes-admin-playgrounds-menu`: เมนู «Playgrounds» ในหน้า God admin (`#/playgrounds`, กลุ่มใหม่ Playgrounds) แสดงเฉพาะผู้ที่เข้าหน้า admin ได้ (`admin:access`) รายการมาจาก registry แบบ config `playgroundsRegistry.ts` (เพิ่ม playground ใหม่ = เพิ่ม object เดียว: id, name, description th/en, href, badge, openInNewTab, godOnly) รายการแรกคือ Kido UI Playground ลิงก์ไป `playgrounds/kido-ui/index.html` ซึ่งเป็นเดโมของ `packages/kido-ui` (build ด้วย `base: ./` ให้ Monaco worker ใช้ path สัมพัทธ์) ที่ build ของ NES คัดลอกไปไว้ที่ `dist/playgrounds/kido-ui/` และไม่ถูก precache โดย service worker; Worker แปลง `/never/playgrounds/<id>` และ `/never/playgrounds/<id>/` เป็น `index.html` ของโฟลเดอร์นั้น |
 | 2.24.0 | 0.12.3 | `nes-wish-accepted-actions` (flag `feature:wish-accepted-actions`, God เท่านั้น): คำขอที่รับแล้ว (accepted และสถานะหลังจากนั้น รวมถึงยกเลิก) ถือว่าอ่านแล้ว ไม่มีป้ายยังไม่อ่านและปุ่มทำเครื่องหมายว่าอ่านแล้ว และตัวนับยังไม่อ่านไม่นับคำขอเหล่านี้ · รับคำขอแล้วจะตั้ง read_at ให้ · คำขอที่รับแล้วปฏิเสธไม่ได้ (ซ่อนปุ่ม และ API ตอบ 409) · หน้า God มีหน้ารายละเอียดคำขอ `#/wishes/<id>` (แตะข้อความในการ์ด) มีปุ่ม «ยกเลิกคำขอนี้» เฉพาะคำขอที่รับแล้วและยังไม่เริ่มทำ · `POST /wishes/:id/cancel` (wishes:moderate + flag) เปลี่ยน accepted → `cancelled` («ยกเลิก») สถานะใหม่ · แท็บกรอง «ยกเลิก» · ไม่ต้องแก้ D1 (status เป็น TEXT ไม่มี CHECK) · nes-god-event-detail: ความคืบหน้าคดี 02 (run save `nesg.case02.v1`) ซิงก์เป็น `PUT players/me/events/case-02` ลง `player_events` แบบเดียวกับคดี 01 · funnel แยกตามอีเวนต์ คดี 02 ใช้ขั้นตามบทของตัวเอง (`steps` ของแต่ละอีเวนต์ใน `GET /events`) · สถานะและ feature flag ในส่วนโมดูลอ่านจาก `status`/`flags` ใน module.json ของ event เอง (ไม่ใช้ค่าจาก YAML แล้ว) · หน้าอีเวนต์ (`#/events`) แสดงทุกโมดูลชนิด `event` จากทะเบียนโมดูล (modules.json) รวมกับสถิติจาก `player_events` อีเวนต์ที่ยังไม่มีผู้เล่นซิงก์ (คดี 02) จึงขึ้นด้วยค่า 0 · เดิมรายการมาจาก `player_events` อย่างเดียวจึงเห็นแค่คดี 01 · หน้ารายละเอียดอีเวนต์ `#/events/<eventId>` มีส่วนโมดูลของอีเวนต์นั้น (รหัส ชื่อ เวอร์ชัน สถานะ feature flag โมดูลที่ต้องใช้ ลิงก์ GDD) และปุ่ม «เปิด Flow Editor» เฉพาะอีเวนต์ที่มีข้อมูล flow (คดี 02) และผู้ดูมี `feature:flow-editor` · อ่านอย่างเดียว ไม่มีสคีมาใหม่ (`nes-god-event-detail`) · nes-profile-settings: หน้า «โปรไฟล์การเล่น» (`#/profiles`, โมดูล `profile` 0.1.0) ในกลุ่มระบบ แสดงเมื่อมี `profile:configure` และ flag `feature:profile-admin` · ส่งต่อ `/api/god/profiles*` ให้โมดูล profile |
@@ -155,4 +157,5 @@ core >=0.6.39, character, cutscene, share, **user-admin ^1.1.3**, **gdp ^1.0.0**
 
 ## การแยก deployment space
 ใช้ APP_BASE จาก Worker เพื่อแยกข้อมูลในเบราว์เซอร์ของแต่ละ space โดยไม่แก้ข้อมูล production; God ใช้ชื่อและ path ของ cookie แยกตาม base และต้องตั้ง secret แยกกัน
-| 2.24.4 | 2026-12-19 | FEATURE-0005 Corporate Connect: add Corporate Tenants admin section (`#/tenants`, `/api/god/tenants*`) gated by `tenant:manage` + `feature:corporate-connect`. |
+- `2.24.4` (`nes-kido-ui-migration`): Migrate `#/playgrounds` to render from `screens/playgrounds.ui.yaml` + `playgrounds.schema.yaml` via `kido-ui-bridge` behind `feature:kido-ui-screens`, with a live Kido UI YAML / Legacy toggle.
+

@@ -1,0 +1,42 @@
+type: object
+required:
+  - activeTab
+  - header
+  - stats
+  - quickActions
+  - caseCards
+  - bagRows
+properties:
+  activeTab:
+    type: string
+    enum:
+      - overview
+      - cases
+      - bag
+  summaryText:
+    type: string
+  selectedCaseNote:
+    type: string
+  header:
+    type: object
+    required:
+      - title
+    properties:
+      title:
+        type: string
+      subtitle:
+        type: string
+      badge:
+        type: string
+      progressText:
+        type: string
+      status:
+        type: string
+  stats:
+    type: array
+  quickActions:
+    type: array
+  caseCards:
+    type: array
+  bagRows:
+    type: array

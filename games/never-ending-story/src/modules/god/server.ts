@@ -4,7 +4,7 @@ import { actionsFor, canFor, checkerFor, ensurePolicyTables, withGroups } from '
 import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
-import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, ensureWishTable, WISH_ACCEPTED_FLAG, WISH_READ_STATUSES, type WishAction } from './wish';
+import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, ensureWishTable, WISH_ACCEPTED_FLAG, WISH_READ_STATUSES, wishActor, type WishAction } from './wish';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { achievementAdminApi } from '../gamification/adminApi';
@@ -427,7 +427,7 @@ function snapStore(kv: GodKv): SnapshotStore {
 
 
 /** Store a Wish. The caller already passed `requirePolicy(..., 'wishes:create')`. */
-async function postWish(req: Request, env: GodEnv, secret: string, who: Principal): Promise<Response> {
+async function postWish(req: Request, env: GodEnv, secret: string, who: Principal, acceptedActions: boolean): Promise<Response> {
   const origin = new URL(req.url).origin;
   const appBase = normalizeAppBase(env.APP_BASE);
   const base = `${origin}${appBase}/api/god`;
@@ -444,6 +444,7 @@ async function postWish(req: Request, env: GodEnv, secret: string, who: Principa
     db: env.DB,
     base,
     who,
+    acceptedActions,
     inspect: async (document) => {
       const made = await createSnapshot(snapStore(env.ASSETS_KV), secret, document, '7d');
       if ('error' in made) return null;
@@ -476,7 +477,6 @@ async function readWishes(req: Request, env: GodEnv, path: string, acceptedActio
   return fail(404, 'no-such-endpoint');
 }
 
-const actorOf = (who: Principal) => (who.via === 'password' ? 'password' : `${who.role}:${who.playerId ?? ''}`);
 const base = (req: Request, env: GodEnv) => `${new URL(req.url).origin}${normalizeAppBase(env.APP_BASE)}/api/god`;
 
 /**
@@ -534,7 +534,7 @@ async function godWishMove(req: Request, env: GodEnv, id: string, action: WishAc
   if (action === 'progress' || action === 'released') {
     try { input = await req.json(); } catch { return fail(400, 'bad-json'); }
   }
-  const r = await setWishStatus(env.DB, id, action, input, actorOf(who), Date.now(), base(req, env), acceptedActions);
+  const r = await setWishStatus(env.DB, id, action, input, wishActor(who), Date.now(), base(req, env), acceptedActions);
   return json(r.body, r.status);
 }
 
@@ -629,12 +629,12 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     const url = new URL(snapshotPath(normalizeAppBase(env.APP_BASE), made.id, made.token), req.url).href;
     return json({ ok: true, id: made.id, expiresAt: made.expiresAt, url });
   }
+  const acceptedActions = async () => canFor(env.DB, who, WISH_ACCEPTED_FLAG);
   if (path === '/wishes' && req.method === 'POST') {
     const blocked = await deny('wishes:create');
     if (blocked) return blocked;
-    return postWish(req, env, secret, who);
+    return postWish(req, env, secret, who, await acceptedActions());
   }
-  const acceptedActions = async () => canFor(env.DB, who, WISH_ACCEPTED_FLAG);
   if ((path === '/wishes' || path.startsWith('/wishes/')) && req.method === 'GET') {
     const blocked = await deny('wishes:read');
     if (blocked) return blocked;

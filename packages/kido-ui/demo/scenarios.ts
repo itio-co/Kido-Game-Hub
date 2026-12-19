@@ -8,6 +8,14 @@ import erpUi from "./schemas/erp-purchase-order.ui.yaml?raw";
 import erpData from "./schemas/erp-purchase-order.data.yaml?raw";
 import erpSchema from "./schemas/erp-purchase-order.schema.yaml?raw";
 
+import vendorUi from "./schemas/erp-vendor-directory.ui.yaml?raw";
+import vendorData from "./schemas/erp-vendor-directory.data.yaml?raw";
+import vendorSchema from "./schemas/erp-vendor-directory.schema.yaml?raw";
+
+import invoiceWizUi from "./schemas/erp-invoice-wizard.ui.yaml?raw";
+import invoiceWizData from "./schemas/erp-invoice-wizard.data.yaml?raw";
+import invoiceWizSchema from "./schemas/erp-invoice-wizard.schema.yaml?raw";
+
 import saasUi from "./schemas/saas-billing-settings.ui.yaml?raw";
 import saasData from "./schemas/saas-billing-settings.data.yaml?raw";
 import saasSchema from "./schemas/saas-billing-settings.schema.yaml?raw";
@@ -99,6 +107,28 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     ui: erpUi,
     data: erpData,
     schema: erpSchema,
+  },
+  {
+    id: "erp-vendor-directory",
+    label: "ERP — Vendor Directory & Master-Detail",
+    category: "Kido UI / Enterprise",
+    defaultStyle: "tailwind",
+    defaultTheme: "kido-default",
+    defaultDensity: "compact",
+    ui: vendorUi,
+    data: vendorData,
+    schema: vendorSchema,
+  },
+  {
+    id: "erp-invoice-wizard",
+    label: "ERP — Invoice & Expense Wizard",
+    category: "Kido UI / Enterprise",
+    defaultStyle: "tailwind",
+    defaultTheme: "kido-default",
+    defaultDensity: "comfortable",
+    ui: invoiceWizUi,
+    data: invoiceWizData,
+    schema: invoiceWizSchema,
   },
   {
     id: "saas-billing-settings",

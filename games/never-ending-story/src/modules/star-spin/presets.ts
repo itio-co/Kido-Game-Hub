@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette.ts';
 /**
  * Built-in starter wheel presets for Star Spin (GAME-0013 §10).
  * Used as code defaults when D1 has no rows yet, and seeded into the Lab / God UI.
@@ -19,13 +20,13 @@ function slice(
 }
 
 const PRIZE_SLICES = (prefix: string): WheelSlice[] => [
-  slice(`${prefix}-s1`, 0, '+1 ดาว', '#f6c453', '⭐', 'star', '1', 35),
-  slice(`${prefix}-s2`, 1, '+3 ดาว', '#f4a261', '🌟', 'star', '3', 24),
-  slice(`${prefix}-s3`, 2, '+5 ดาว', '#7bc4a4', '✨', 'star', '5', 12),
-  slice(`${prefix}-s4`, 3, '+10 ดาว', '#d896d4', '💫', 'star', '10', 4),
-  slice(`${prefix}-s5`, 4, 'สติกเกอร์', '#79a8e8', '🏷️', 'item', 'fan-sticker', 8),
-  slice(`${prefix}-s6`, 5, 'หมุนฟรี', '#a8d582', '🔄', 'free_spin', '1', 10),
-  slice(`${prefix}-s7`, 6, 'ลองใหม่พรุ่งนี้นะ', '#e9c8a6', '🍀', 'nothing', '', 7),
+  slice(`${prefix}-s1`, 0, '+1 ดาว', palette.starSpin.slices[0], '⭐', 'star', '1', 35),
+  slice(`${prefix}-s2`, 1, '+3 ดาว', palette.starSpin.slices[5], '🌟', 'star', '3', 24),
+  slice(`${prefix}-s3`, 2, '+5 ดาว', palette.starSpin.slices[2], '✨', 'star', '5', 12),
+  slice(`${prefix}-s4`, 3, '+10 ดาว', palette.starSpin.slices[4], '💫', 'star', '10', 4),
+  slice(`${prefix}-s5`, 4, 'สติกเกอร์', palette.starSpin.slices[3], '🏷️', 'item', 'fan-sticker', 8),
+  slice(`${prefix}-s6`, 5, 'หมุนฟรี', palette.starSpin.slices[7], '🔄', 'free_spin', '1', 10),
+  slice(`${prefix}-s7`, 6, 'ลองใหม่พรุ่งนี้นะ', palette.starSpin.sand, '🍀', 'nothing', '', 7),
 ];
 
 const partySlice = (prefix: string, ordinal: number, label: string, color: string, icon: string): WheelSlice =>
@@ -82,11 +83,11 @@ export const BUILTIN_PRESETS: readonly WheelPreset[] = [
     quotaLimit: 0,
     cooldownSec: 0,
     slices: [
-      partySlice('dish', 0, 'ปู่', '#f6c453', '👴'),
-      partySlice('dish', 1, 'ย่ามะลิ', '#f28b66', '👵'),
-      partySlice('dish', 2, 'ลุงเมฆ', '#7bc4a4', '🧔'),
-      partySlice('dish', 3, 'แม่', '#79a8e8', '👩'),
-      partySlice('dish', 4, 'น้องหนู', '#d896d4', '👧'),
+      partySlice('dish', 0, 'ปู่', palette.starSpin.slices[0], '👴'),
+      partySlice('dish', 1, 'ย่ามะลิ', palette.starSpin.slices[1], '👵'),
+      partySlice('dish', 2, 'ลุงเมฆ', palette.starSpin.slices[2], '🧔'),
+      partySlice('dish', 3, 'แม่', palette.starSpin.slices[3], '👩'),
+      partySlice('dish', 4, 'น้องหนู', palette.starSpin.slices[4], '👧'),
     ],
   },
   {
@@ -105,11 +106,11 @@ export const BUILTIN_PRESETS: readonly WheelPreset[] = [
     quotaLimit: 0,
     cooldownSec: 0,
     slices: [
-      partySlice('din', 0, 'ผัดกะเพรา', '#f28b66', '🍳'),
-      partySlice('din', 1, 'ต้มยำ', '#e76f51', '🍲'),
-      partySlice('din', 2, 'ข้าวผัด', '#f6c453', '🍚'),
-      partySlice('din', 3, 'แกงจืด', '#7bc4a4', '🥣'),
-      partySlice('din', 4, 'ส้มตำ', '#a8d582', '🥗'),
+      partySlice('din', 0, 'ผัดกะเพรา', palette.starSpin.slices[1], '🍳'),
+      partySlice('din', 1, 'ต้มยำ', palette.starSpin.slices[8], '🍲'),
+      partySlice('din', 2, 'ข้าวผัด', palette.starSpin.slices[0], '🍚'),
+      partySlice('din', 3, 'แกงจืด', palette.starSpin.slices[2], '🥣'),
+      partySlice('din', 4, 'ส้มตำ', palette.starSpin.slices[7], '🥗'),
     ],
   },
   {
@@ -128,11 +129,11 @@ export const BUILTIN_PRESETS: readonly WheelPreset[] = [
     quotaLimit: 0,
     cooldownSec: 0,
     slices: [
-      partySlice('chr', 0, 'กวาดบ้าน', '#f6c453', '🧹'),
-      partySlice('chr', 1, 'รดน้ำต้นไม้', '#7bc4a4', '🪴'),
-      partySlice('chr', 2, 'พับผ้า', '#79a8e8', '👕'),
-      partySlice('chr', 3, 'ล้างจาน', '#8ecae6', '🍽️'),
-      partySlice('chr', 4, 'เก็บของเล่น', '#d896d4', '🧸'),
+      partySlice('chr', 0, 'กวาดบ้าน', palette.starSpin.slices[0], '🧹'),
+      partySlice('chr', 1, 'รดน้ำต้นไม้', palette.starSpin.slices[2], '🪴'),
+      partySlice('chr', 2, 'พับผ้า', palette.starSpin.slices[3], '👕'),
+      partySlice('chr', 3, 'ล้างจาน', palette.starSpin.slices[6], '🍽️'),
+      partySlice('chr', 4, 'เก็บของเล่น', palette.starSpin.slices[4], '🧸'),
     ],
   },
   {
@@ -151,10 +152,10 @@ export const BUILTIN_PRESETS: readonly WheelPreset[] = [
     quotaLimit: 0,
     cooldownSec: 0,
     slices: [
-      partySlice('msn', 0, 'ร้องเพลง 1 ท่อน', '#f6c453', '🎤'),
-      partySlice('msn', 1, 'ทำท่าสัตว์', '#7bc4a4', '🐾'),
-      partySlice('msn', 2, 'เล่าเรื่องตลก', '#f28b66', '😄'),
-      partySlice('msn', 3, 'วาดรูปดาว', '#d896d4', '⭐'),
+      partySlice('msn', 0, 'ร้องเพลง 1 ท่อน', palette.starSpin.slices[0], '🎤'),
+      partySlice('msn', 1, 'ทำท่าสัตว์', palette.starSpin.slices[2], '🐾'),
+      partySlice('msn', 2, 'เล่าเรื่องตลก', palette.starSpin.slices[1], '😄'),
+      partySlice('msn', 3, 'วาดรูปดาว', palette.starSpin.slices[4], '⭐'),
     ],
   },
 ];

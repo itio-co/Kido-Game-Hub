@@ -101,4 +101,19 @@ export const palette = {
     accent: "#e25d6a",
     black: "#000000",
   },
+  starSpin: {
+    slices: [
+      "#f6c453", "#f28b66", "#7bc4a4", "#79a8e8",
+      "#d896d4", "#f4a261", "#8ecae6", "#a8d582",
+      "#e76f51", "#b59ce0", "#6bc5d2", "#f7b267",
+    ] as const,
+    sand: "#e9c8a6",
+    rimOuter: "#8b5a2b",
+    rimStroke: "#5c3a1a",
+    rimInner: "#c9935b",
+    cream: "#fff7e6",
+    pegFill: "#fff3c4",
+    pegStroke: "#6b4423",
+    confetti: ["#f6c453", "#f28b66", "#7bc4a4", "#79a8e8", "#d896d4", "#a8d582"] as const,
+  },
 } as const;

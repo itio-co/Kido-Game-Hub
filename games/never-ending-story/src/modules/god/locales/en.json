@@ -825,5 +825,16 @@
   "god.nav.tenants": "Corporate Tenants",
   "god.action.tenant:manage": "Manage corporate tenants (suspend, offboard, seat limits)",
   "god.action.tenant:audit": "Read corporate tenant security audit logs",
-  "god.action.feature:corporate-connect": "Flag: Corporate Connect (org binding, DNS claim, org challenges)"
+  "god.action.feature:corporate-connect": "Flag: Corporate Connect (org binding, DNS claim, org challenges)",
+  "god.action.feature:kido-ui-screens": "Flag: Real NES screens rendered via Kido UI YAML (God Playgrounds + Player Dossier)",
+  "god.playgrounds.modeKido": "Kido UI YAML",
+  "god.playgrounds.modeLegacy": "Legacy",
+  "god.playgrounds.kidoRuntimeNote": "Rendered from playgrounds.ui.yaml + playgrounds.schema.yaml via kido-ui-bridge",
+  "god.playgrounds.statCount": "Playgrounds",
+  "god.playgrounds.statAdapter": "Style Adapter",
+  "god.playgrounds.statSchema": "Schema Version",
+  "god.playgrounds.openEditor": "Open Kido UI Editor",
+  "god.playgrounds.openFlowEditor": "Open Flow Editor",
+  "god.playgrounds.targetNewTab": "New tab",
+  "god.playgrounds.targetSameTab": "Same tab"
 }

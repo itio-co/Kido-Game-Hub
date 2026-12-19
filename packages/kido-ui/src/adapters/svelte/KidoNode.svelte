@@ -2,6 +2,12 @@
   import type { KidoAdapterRenderContext, KidoResolvedNode } from "../../core/index.js";
   import KidoNode from "./KidoNode.svelte";
 import KidoDeviceViewport from "./KidoDeviceViewport.svelte";
+  import KidoDataTable from "./KidoDataTable.svelte";
+  import KidoMasterDetail from "./KidoMasterDetail.svelte";
+  import KidoStepper from "./KidoStepper.svelte";
+  import KidoModal from "./KidoModal.svelte";
+  import KidoDrawer from "./KidoDrawer.svelte";
+  import KidoFileUpload from "./KidoFileUpload.svelte";
 
   interface Props {
     node: KidoResolvedNode;
@@ -340,6 +346,32 @@ import KidoDeviceViewport from "./KidoDeviceViewport.svelte";
           <KidoNode node={child} {context} />
         {/each}
       </KidoDeviceViewport>
+    </div>
+
+  {:else if node.component === "data-table"}
+    <div style={colSpanStyle}>
+      <KidoDataTable {node} {context} />
+    </div>
+
+  {:else if node.component === "master-detail"}
+    <div style={colSpanStyle}>
+      <KidoMasterDetail {node} {context} />
+    </div>
+
+  {:else if node.component === "stepper"}
+    <div style={colSpanStyle}>
+      <KidoStepper {node} {context} />
+    </div>
+
+  {:else if node.component === "modal"}
+    <KidoModal {node} {context} />
+
+  {:else if node.component === "drawer"}
+    <KidoDrawer {node} {context} />
+
+  {:else if node.component === "file-upload"}
+    <div style={colSpanStyle}>
+      <KidoFileUpload {node} {context} />
     </div>
   {/if}
 {/if}

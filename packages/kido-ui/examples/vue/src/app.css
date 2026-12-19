@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@source "../../../src/adapters/style/tailwind.ts";
+@import "@itio/kido-ui/style/kido-vars.css";
+@import "../../shared/example.css";
