@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@source "../src/adapters/style/tailwind.ts";
+/* Tailwind adapter class names live in the published @itio/kido-ui sources (nes-use-kido-ui-npm). */
+@source "../../../../node_modules/@itio/kido-ui/src/adapters/style/tailwind.ts";
 @import "@itio/kido-ui/style/kido-vars.css";
 
 html,
