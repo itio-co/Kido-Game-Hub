@@ -4,12 +4,16 @@ import { dataUrlBytes } from './capture';
 import { inspectDocument, redact, type InspectPage } from './inspect';
 
 export const WISH_MAX_TEXT = 2000;
+/** Short wish title. The description stays in `text` (up to WISH_MAX_TEXT). */
+export const WISH_MAX_TITLE = 60;
 /** Same limits as the Worker (src/modules/god/wish.ts); tests/wishImagesHttp.test.mjs keeps them equal. */
 export const WISH_MAX_IMAGES = 6;
 export const WISH_MAX_IMAGES_BYTES = 1_200_000;
 
 export type WishPayload = {
   text: string;
+  /** Short title. Empty when the player did not set one (older clients). */
+  wishTitle: string;
   /** Every image of the wish, the first one is the primary screenshot. Empty when none could be taken. */
   screenshots: string[];
   state: Record<string, unknown>;
@@ -19,19 +23,29 @@ export type WishPayload = {
 
 export type WishSent = { id: string; number: number | null; createdAt: string; dayBangkok: string; inspectUrl: string | null; hasScreenshot: boolean; imageCount: number };
 
-export type WishFailure = 'empty' | 'too-long' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'too-large' | 'too-many-images' | 'network' | 'error';
+export type WishFailure = 'empty' | 'too-long' | 'title-too-long' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'too-large' | 'too-many-images' | 'network' | 'error';
 
-export function wishPayload(page: InspectPage, text: string, screenshots: string[] | string | null): WishPayload {
+export function wishPayload(page: InspectPage, text: string, screenshots: string[] | string | null, wishTitle = ''): WishPayload {
   const state = inspectDocument(page);
   const versions = (state.versions ?? {}) as { app?: unknown };
   return {
     text: text.trim(),
+    wishTitle: wishTitle.trim().slice(0, WISH_MAX_TITLE),
     screenshots: Array.isArray(screenshots) ? screenshots.slice(0, WISH_MAX_IMAGES) : screenshots ? [screenshots] : [],
     // Redacted here and again on the server.
     state: redact(state) as Record<string, unknown>,
     route: page.page.route,
     appVersion: typeof versions.app === 'string' ? versions.app : '',
   };
+}
+
+/** Title and description as the player should read them. An old wish has no title, so the single text field is the description. */
+export function wishCopy(wishTitle: string | null | undefined, text: string): { title: string; description: string } {
+  const title = (wishTitle ?? '').trim();
+  const description = text.trim();
+  if (!title) return { title: '', description };
+  if (description === title) return { title, description: '' };
+  return { title, description };
 }
 
 export function wishProblem(text: string): WishFailure | null {
@@ -49,6 +63,7 @@ export function failureOf(status: number, code: string): WishFailure {
   if (status === 429) return 'rate-limited';
   if (status === 413) return code === 'too-many-images' ? 'too-many-images' : 'too-large';
   if (code === 'empty-text') return 'empty';
+  if (code === 'title-too-long') return 'title-too-long';
   return 'error';
 }
 
@@ -102,6 +117,8 @@ export type WishRow = {
   route: string | null;
   screen: string | null;
   title: string | null;
+  /** Player-written title. Null on wishes saved before the title field existed. */
+  wishTitle: string | null;
   appVersion: string | null;
   playerId: string | null;
   role: string | null;
@@ -137,6 +154,7 @@ function asRow(raw: Record<string, unknown>): WishRow {
     route: typeof raw.route === 'string' ? raw.route : null,
     screen: typeof raw.screen === 'string' ? raw.screen : null,
     title: typeof raw.title === 'string' ? raw.title : null,
+    wishTitle: typeof raw.wishTitle === 'string' ? raw.wishTitle : null,
     appVersion: typeof raw.appVersion === 'string' ? raw.appVersion : null,
     playerId: typeof raw.playerId === 'string' ? raw.playerId : null,
     role: typeof raw.role === 'string' ? raw.role : null,
@@ -241,9 +259,12 @@ export function deleteWish(id: string, fetcher: typeof fetch = fetch, extraHeade
   return changeWish(id, 'DELETE', undefined, fetcher, extraHeaders);
 }
 
-/** Author edits the text of their own wish while God has not decided on it, and sends it again. */
-export function resendWish(id: string, text: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
-  const problem = wishProblem(text);
+/** Author edits the title and description of their own wish while God has not decided on it, and sends it again. */
+export function resendWish(id: string, text: string, wishTitle = '', fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  const title = wishTitle.trim().slice(0, WISH_MAX_TITLE);
+  if (wishTitle.trim().length > WISH_MAX_TITLE) return Promise.resolve({ ok: false as const, failure: 'title-too-long' as WishChangeFailure });
+  const body = text.trim() || title;
+  const problem = wishProblem(body);
   if (problem) return Promise.resolve({ ok: false as const, failure: problem as WishChangeFailure });
-  return changeWish(id, 'PUT', { text: text.trim() }, fetcher, extraHeaders);
+  return changeWish(id, 'PUT', { text: body, wishTitle: title }, fetcher, extraHeaders);
 }

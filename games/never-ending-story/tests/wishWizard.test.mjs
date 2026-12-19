@@ -13,16 +13,21 @@ const d = await load('src/modules/god-mode/wishDraft.ts');
 const w = await load('src/modules/god-mode/wishWizard.ts');
 const states = (draft) => w.stepPips(draft).map((p) => p.state);
 
-// Step 1: the text gates Next; a photo is optional.
+// Step 1: the short title gates Next. A description alone does not, and a photo is optional.
 let draft = d.emptyDraft();
 assert.equal(w.stepOf(draft), 'write');
 assert.equal(w.canGoNext(draft), false, 'empty wish cannot move on');
 assert.equal(w.canGoBack(draft), false);
-assert.equal(w.nextStep(draft), draft, 'Next is a no-op without text');
-draft = d.setDraftText(draft, '   ');
-assert.equal(w.canGoNext(draft), false, 'blank text does not count');
+assert.equal(w.nextStep(draft), draft, 'Next is a no-op without a title');
+draft = d.setDraftTitle(draft, '   ');
+assert.equal(w.canGoNext(draft), false, 'blank title does not count');
 draft = d.setDraftText(draft, 'bigger button');
+assert.equal(w.canGoNext(draft), false, 'a description alone does not move on');
+draft = d.setDraftTitle(draft, 'x'.repeat(80));
+assert.equal(draft.title.length, 60, 'the title is capped at 60 characters');
 assert.equal(w.canGoNext(draft), true);
+assert.equal(w.canGoNext({ ...draft, title: 'y'.repeat(61) }), false, 'a title past the cap cannot move on');
+draft = d.setDraftTitle(draft, 'Bigger button');
 assert.deepEqual(states(draft), ['current', 'skipped', 'todo'], 'no photo: step 2 is skipped');
 
 // No photo: write -> review -> back to write.
@@ -70,6 +75,8 @@ assert.equal(w.stepOf(w.goToStep(review, 'write')), 'write', 'edit shortcuts jum
 
 // The payload text is unchanged by the wizard.
 assert.equal(d.composeWishText(review.text, review.shots), 'bigger button\n\n[1] make it larger');
+assert.deepEqual(d.submissionOf(review), { wishTitle: 'Bigger button', text: 'bigger button\n\n[1] make it larger' });
+assert.deepEqual(d.submissionOf(d.setDraftTitle(d.emptyDraft(), 'Only title')), { wishTitle: 'Only title', text: 'Only title' });
 assert.deepEqual(d.wishMedia(review), { shotCount: 1, pins: [{ shot: 0, n: 1, x: 0.2, y: 0.3, comment: 'make it larger' }], strokes: [] });
 
 // Review numbers run on across photos.

@@ -233,6 +233,13 @@
   };
   const diffName = (d: string) => (d === 'normal' ? t('god.games.normal') : t(`challenge.diff.${d}`));
   function flash(msg: string) { toast = msg; setTimeout(() => (toast = ''), 2500); }
+  function wishHeadline(w: Row): { title: string; body: string } {
+    const title = typeof w.wishTitle === 'string' ? w.wishTitle.trim() : '';
+    const body = typeof w.text === 'string' ? w.text.trim() : '';
+    if (!title) return { title: '', body };
+    if (body === title) return { title, body: '' };
+    return { title, body };
+  }
   function errText(e: unknown): string {
     if (e instanceof ApiError) {
       if (e.status === 401) { authed = false; session = null; return t('god.err.session'); }
@@ -812,6 +819,7 @@
         <h2>{t('god.wishes.detailTitle')}</h2>
         {#if wishDetail}
           {@const w = wishDetail}
+          {@const lines = wishHeadline(w)}
           <article class="pcard wish wish-detail" class:unread={wishIsUnread(w)} data-testid="god-wish-detail" data-status={w.status ?? 'new'}>
             <div class="head">
               {#if w.number != null}<b class="wno" data-testid="god-wish-detail-number">#{w.number}</b>{/if}
@@ -819,7 +827,8 @@
               <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
               {#if wishIsUnread(w)}<span class="tag" data-testid="god-wish-detail-unread">{t('god.wishes.unread')}</span>{/if}
             </div>
-            <p class="text">{w.text}</p>
+            {#if lines.title}<p class="wish-subject" data-testid="god-wish-subject">{lines.title}</p>{/if}
+            {#if lines.body}<p class="text">{lines.body}</p>{/if}
             <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if (w.images?.length ?? 0) > 1}{#each w.images as img (img.index)} · <a href={img.url} target="_blank" rel="noopener">{t('god.wishes.image', { n: img.index + 1 })}</a>{/each}{:else if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
             <div class="wish-actions">
               {#if w.status === 'new' || w.status === 'rejected' || !w.status}
@@ -852,6 +861,7 @@
         </div>
         <ul class="pcards" data-testid="god-wishes">
           {#each data.wishes ?? [] as w (w.id)}
+            {@const lines = wishHeadline(w)}
             <li class="pcard wish" class:unread={wishIsUnread(w)} data-testid="god-wish-row" data-status={w.status ?? 'new'}>
               <div class="head">
                 {#if w.number != null}<b class="wno" data-testid="god-wish-number">#{w.number}</b>{/if}
@@ -859,7 +869,13 @@
                 <span class="meta grow">{@render when(w.createdMs)}{#if w.role} · {t(`god.role.${w.role}`)}{/if}{#if w.playerId} · <code>{short(w.playerId)}</code>{/if}</span>
                 {#if wishIsUnread(w)}<span class="tag" data-testid="wish-unread">{t('god.wishes.unread')}</span>{/if}
               </div>
-              {#if wishAccepted}<p class="text"><a class="wish-open" href="#/wishes/{encodeURIComponent(w.id)}" data-testid="wish-open-detail" aria-label={t('god.wishes.openDetail')}>{w.text}</a></p>{:else}<p class="text">{w.text}</p>{/if}
+              {#if wishAccepted}
+                <p class="text"><a class="wish-open" href="#/wishes/{encodeURIComponent(w.id)}" data-testid="wish-open-detail" aria-label={t('god.wishes.openDetail')}>{lines.title || lines.body}</a></p>
+                {#if lines.title && lines.body}<p class="text">{lines.body}</p>{/if}
+              {:else}
+                {#if lines.title}<p class="wish-subject" data-testid="god-wish-subject">{lines.title}</p>{/if}
+                {#if lines.body}<p class="text">{lines.body}</p>{/if}
+              {/if}
               <p class="meta">{w.title || w.screen || '–'} · v{w.appVersion || '–'} · <code>{short(w.id)}</code>{#if w.storyId} · {t('god.wishes.story', { id: w.storyId })}{/if}{#if w.releasedVersion} · {t('god.wishes.version', { v: w.releasedVersion })}{/if}{#if (w.images?.length ?? 0) > 1}{#each w.images as img (img.index)} · <a href={img.url} target="_blank" rel="noopener" data-testid="wish-image-link">{t('god.wishes.image', { n: img.index + 1 })}</a>{/each}{:else if w.screenshotUrl} · <a href={w.screenshotUrl} target="_blank" rel="noopener">{t('god.wishes.screenshot')}</a>{/if}{#if w.inspectUrl} · <a href={w.inspectUrl} target="_blank" rel="noopener">{t('god.wishes.inspect')}</a>{/if}</p>
               <div class="wish-actions">
                 {#if w.status === 'new' || w.status === 'accepted' || w.status === 'rejected' || !w.status}

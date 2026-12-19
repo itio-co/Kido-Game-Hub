@@ -2,8 +2,8 @@
   "id": "kido-ui-bridge",
   "name": "Kido UI Bridge",
   "kind": "feature",
-  "version": "0.1.1",
-  "description": "0.1.1: NES bridge for @itio/kido-ui. Registers NES domain and generic-candidate components (nes-case-header, nes-stat-strip, nes-evidence-card, nes-action-bar, nes-textarea, nes-wish-card-list, nes-image-annotator, nes-image-lightbox) extending KidoComponentRegistry, provides createNesKidoEngine preconfigured with cssVarsStyleAdapter + nesTheme, renders via NesKidoRenderer with NES theme tokens, and backs Player Case Dossier and Make a Wish screens.",
+  "version": "0.1.2",
+  "description": "0.1.2: Make a Wish textarea keeps a single outer border, and the screenshot annotator receives pin and pen pointers. 0.1.1: NES bridge for @itio/kido-ui. Registers NES domain and generic-candidate components (nes-case-header, nes-stat-strip, nes-evidence-card, nes-action-bar, nes-textarea, nes-wish-card-list, nes-image-annotator, nes-image-lightbox) extending KidoComponentRegistry, provides createNesKidoEngine preconfigured with cssVarsStyleAdapter + nesTheme, renders via NesKidoRenderer with NES theme tokens, and backs Player Case Dossier and Make a Wish screens.",
   "entry": "src/modules/kido-ui-bridge/index.ts",
   "publicEntries": [
     "src/modules/kido-ui-bridge/index.ts",

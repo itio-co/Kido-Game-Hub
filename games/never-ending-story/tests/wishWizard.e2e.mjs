@@ -97,6 +97,10 @@ async function openSheet(page) {
 
 const stepState = async (page, n) => page.locator(`[data-testid="wish-step-${n}"]`).getAttribute('data-state');
 const sheetStep = (page) => page.locator('[data-testid="wish-sheet"]').getAttribute('data-step');
+async function fillWish(page, title, text) {
+  await page.locator('[data-testid="wish-subject-input"]').fill(title);
+  if (text != null) await page.locator('[data-testid="wish-text"]').fill(text);
+}
 
 async function shot(page, size, name) {
   if (!SHOTS) return;
@@ -142,9 +146,12 @@ for (const size of SIZES) {
     assert.equal(await page.locator('[data-testid="wish-steps"] li').count(), 3);
     assert.deepEqual([await stepState(page, 1), await stepState(page, 2), await stepState(page, 3)], ['current', 'skipped', 'todo']);
     assert.equal(await page.locator('[data-testid="wish-back"]').count(), 0, 'no Back on step 1');
-    assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'Next needs text');
+    assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'Next needs a title');
     await shot(page, size, 'step1-blank');
     await ta.fill('อยากให้ปุ่มกลับบ้านใหญ่ขึ้น');
+    assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), true, 'a description alone does not enable Next');
+    await fillWish(page, 'ปุ่มกลับบ้าน', 'อยากให้ปุ่มกลับบ้านใหญ่ขึ้น');
+    assert.equal(await page.locator('[data-testid="wish-subject-input-count"]').innerText(), `${'ปุ่มกลับบ้าน'.length}/60`);
     assert.equal(await page.locator('[data-testid="wish-next"]').isDisabled(), false);
     await noOverflow(page, `${size.name} step1`);
     await page.locator('[data-testid="wish-next"]').click();
@@ -160,6 +167,7 @@ for (const size of SIZES) {
     await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
     assert.equal(seen.wishes.length, 1);
     assert.equal(seen.wishes[0].text, 'อยากให้ปุ่มกลับบ้านใหญ่ขึ้น');
+    assert.equal(seen.wishes[0].wishTitle, 'ปุ่มกลับบ้าน');
     assert.deepEqual(seen.wishes[0].screenshots, []);
     assert.deepEqual(seen.wishes[0].state.wishMedia, { shotCount: 0, pins: [], strokes: [] });
     await page.locator('[data-testid="wish-done"]').click();
@@ -170,7 +178,7 @@ for (const size of SIZES) {
   {
     const { ctx, page, seen } = await open(size);
     await openSheet(page);
-    await page.locator('[data-testid="wish-text"]').fill('ปุ่มนี้เล็กไป');
+    await fillWish(page, 'ปุ่มเล็ก', 'ปุ่มนี้เล็กไป');
     await page.locator('[data-testid="wish-add-image"]').click();
     await page.locator('[data-testid="wish-attach-options"]').waitFor();
     await page.locator('[data-testid="wish-attach-capture"]').click();
@@ -240,6 +248,7 @@ for (const size of SIZES) {
     assert.equal(seen.wishes.length, 1);
     const body = seen.wishes[0];
     assert.equal(body.text, 'ปุ่มนี้เล็กไป\n\n[1] ใหญ่ขึ้น\n\n[2] สีเข้มกว่านี้', 'pin notes are numbered one after another');
+    assert.equal(body.wishTitle, 'ปุ่มเล็ก');
     assert.equal(body.screenshots.length, 1);
     assert.equal(body.screenshots[0], src, 'the tagged image is the one sent');
     assert.equal(body.state.wishMedia.shotCount, 1);
@@ -286,7 +295,7 @@ for (const size of SIZES) {
     const fontPx = await page.locator('[data-testid="wish-text"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(fontPx >= 18, `the wish text is large (${fontPx}px)`);
     await shot(page, size, 'composer-write-captured');
-    await page.locator('[data-testid="wish-text"]').fill('ร่างที่ยังเขียนไม่จบ');
+    await fillWish(page, 'ร่างค้าง', 'ร่างที่ยังเขียนไม่จบ');
     await page.waitForTimeout(700);
     const saved = await page.evaluate(() => localStorage.getItem('nesg.wishDraft.v1'));
     assert.ok(saved && saved.includes('ร่างที่ยังเขียนไม่จบ'), 'the draft is saved to localStorage while writing');
@@ -296,6 +305,7 @@ for (const size of SIZES) {
     await page.locator('[data-testid="wish-list"]').waitFor();
     await page.locator('[data-testid="wish-list-make"]').click();
     await page.locator('[data-testid="wish-sheet"]').waitFor();
+    assert.equal(await page.locator('[data-testid="wish-subject-input"]').inputValue(), 'ร่างค้าง', 'the title is back after leaving');
     assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), 'ร่างที่ยังเขียนไม่จบ', 'the draft is back after leaving');
     assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 1);
     // reload: Make a wish adds a fresh capture to the saved draft
@@ -303,6 +313,7 @@ for (const size of SIZES) {
     await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
     await page.waitForTimeout(600);
     await openCaptured(page);
+    assert.equal(await page.locator('[data-testid="wish-subject-input"]').inputValue(), 'ร่างค้าง', 'the title survives a reload');
     assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), 'ร่างที่ยังเขียนไม่จบ', 'the draft survives a reload');
     assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 2, 'the new capture joins the saved photo');
     await shot(page, size, 'composer-draft-restored');
@@ -319,7 +330,8 @@ for (const size of SIZES) {
     await page.locator('[data-testid="wish-list"]').waitFor();
     await page.locator('[data-testid="wish-list-make"]').click();
     await page.locator('[data-testid="wish-sheet"]').waitFor();
-    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), '', 'the next request starts blank');
+    assert.equal(await page.locator('[data-testid="wish-subject-input"]').inputValue(), '', 'the next request starts blank');
+    assert.equal(await page.locator('[data-testid="wish-text"]').inputValue(), '', 'the next description starts blank');
     assert.equal(await page.locator('[data-testid="wish-photo"]').count(), 0);
     // discard removes the draft
     await page.locator('[data-testid="wish-text"]').fill('ทิ้งแน่');
@@ -335,7 +347,7 @@ for (const size of SIZES) {
   {
     const { ctx, page, seen } = await open(size);
     await openSheet(page);
-    await page.locator('[data-testid="wish-text"]').fill('ปากกากับหมุด');
+    await fillWish(page, 'ปากกา', 'ปากกากับหมุด');
     await page.locator('[data-testid="wish-file"]').setInputFiles([
       { name: 'a.png', mimeType: 'image/png', buffer: gradientPng(640, 960) },
       { name: 'b.png', mimeType: 'image/png', buffer: gradientPng(640, 960) },
@@ -412,6 +424,7 @@ for (const size of SIZES) {
     await page.locator('[data-testid="wish-sent"]').waitFor({ timeout: 5000 });
     const body = seen.wishes[0];
     assert.equal(body.text, 'ปากกากับหมุด\n\n[1] (photo 1) ตรงนี้\n\n[2] (photo 2) อีกรูปอีกที');
+    assert.equal(body.wishTitle, 'ปากกา');
     assert.equal(body.screenshots.length, 2);
     assert.notEqual(body.screenshots[0], original, 'the pen stroke is burned into the sent image');
     assert.match(body.screenshots[0], /^data:image\/jpeg;base64,/);
