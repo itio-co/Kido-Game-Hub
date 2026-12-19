@@ -1,0 +1,272 @@
+schema: kido-ui/0.1
+id: nes-wish-composer
+title: Make a Wish Composer
+description: Player-facing 3-step Make a Wish wizard (Write, Tag, Review, Sent) backed by @itio/kido-ui and NES KidoComponentRegistry.
+density: comfortable
+root:
+  id: wish-composer-page
+  ui:component: page
+  props:
+    className: wz-kido-page
+  children:
+    - id: wish-sent-view
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wz-sent
+      dependsOn:
+        visibleWhen:
+          path: isSent
+          equals: true
+      children:
+        - id: wish-sent-heading
+          ui:component: heading
+          bind: sentTitle
+          props:
+            level: 2
+            className: wz-h2
+        - id: wish-sent-body
+          ui:component: text
+          bind: sentBody
+          props:
+            className: wz-done
+            testid: wish-sent
+            role: status
+        - id: wish-sent-code
+          ui:component: text
+          bind: sentCode
+          props:
+            className: wz-meta-code
+            testid: wish-sent-id
+
+    - id: wish-write-step
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wz-body
+        testid: wish-step-write
+      dependsOn:
+        visibleWhen:
+          path: activeStep
+          equals: write
+      children:
+        - id: wish-text-input
+          ui:component: nes-textarea
+          bind: textField
+          props:
+            wrapperTestid: wish-note
+            wrapperClass: wz-paper
+            testid: wish-text
+            rows: 4
+            maxLength: 2000
+            action: setDraftText
+        - id: wish-attach-btn
+          ui:component: button
+          bind: attachLabel
+          props:
+            variant: secondary
+            className: wz-attach
+            testid: wish-add-image
+            action: toggleAttach
+          dependsOn:
+            enabledWhen:
+              path: canAttach
+              equals: true
+        - id: wish-attach-options
+          ui:component: stack
+          props:
+            direction: horizontal
+            className: wz-attach-options
+            testid: wish-attach-options
+          dependsOn:
+            visibleWhen:
+              path: attachOpen
+              equals: true
+          children:
+            - id: wish-attach-capture-btn
+              ui:component: button
+              bind: labels.attachCapture
+              props:
+                variant: secondary
+                className: wz-chip
+                testid: wish-attach-capture
+                action: pickCapture
+            - id: wish-attach-file-btn
+              ui:component: button
+              bind: labels.attachFile
+              props:
+                variant: secondary
+                className: wz-chip
+                testid: wish-attach-file
+                action: pickFile
+        - id: wish-photo-error
+          ui:component: text
+          bind: labels.photoError
+          props:
+            className: wz-err
+            testid: wish-photo-error
+            role: alert
+          dependsOn:
+            visibleWhen:
+              path: photoError
+              equals: true
+        - id: wish-photo-strip
+          ui:component: nes-image-annotator
+          bind: annotator
+          props:
+            mode: strip
+          dependsOn:
+            visibleWhen:
+              path: hasShots
+              equals: true
+        - id: wish-draft-row
+          ui:component: stack
+          props:
+            direction: horizontal
+            className: wz-draft
+            testid: wish-draft-note
+          dependsOn:
+            visibleWhen:
+              path: hasDraft
+              equals: true
+          children:
+            - id: wish-draft-saved-text
+              ui:component: text
+              bind: labels.draftSaved
+              props:
+                className: wz-draft-label
+            - id: wish-draft-discard-btn
+              ui:component: button
+              bind: labels.draftDiscard
+              props:
+                variant: ghost
+                className: wz-link
+                testid: wish-draft-discard
+                action: discardDraft
+              dependsOn:
+                enabledWhen:
+                  path: notSending
+                  equals: true
+
+    - id: wish-tag-step
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wz-body wz-body-tag
+        testid: wish-step-tag
+      dependsOn:
+        visibleWhen:
+          path: activeStep
+          equals: tag
+      children:
+        - id: wish-tag-lead
+          ui:component: text
+          bind: labels.tagTitle
+          props:
+            className: wz-lead
+        - id: wish-annotator
+          ui:component: nes-image-annotator
+          bind: annotator
+          props:
+            mode: annotate
+
+    - id: wish-review-step
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wz-body wz-review
+        testid: wish-review
+      dependsOn:
+        visibleWhen:
+          path: activeStep
+          equals: review
+      children:
+        - id: wish-review-heading
+          ui:component: heading
+          bind: labels.reviewTitle
+          props:
+            level: 2
+            className: wz-h2
+        - id: wish-review-text-card
+          ui:component: panel
+          props:
+            className: wz-card
+          children:
+            - id: wish-review-text-head
+              ui:component: stack
+              props:
+                direction: horizontal
+                className: wz-card-head
+              children:
+                - id: wish-review-text-title
+                  ui:component: heading
+                  bind: labels.reviewText
+                  props:
+                    level: 3
+                - id: wish-review-edit-text
+                  ui:component: button
+                  bind: labels.reviewEdit
+                  props:
+                    variant: ghost
+                    className: wz-link
+                    testid: wish-review-edit-text
+                    action: editWrite
+                  dependsOn:
+                    enabledWhen:
+                      path: notSending
+                      equals: true
+            - id: wish-review-text-body
+              ui:component: text
+              bind: reviewText
+              props:
+                className: wz-review-text
+                testid: wish-review-text
+        - id: wish-review-photos-card
+          ui:component: panel
+          props:
+            className: wz-card
+          dependsOn:
+            visibleWhen:
+              path: hasShots
+              equals: true
+          children:
+            - id: wish-review-photos-head
+              ui:component: stack
+              props:
+                direction: horizontal
+                className: wz-card-head
+              children:
+                - id: wish-review-photos-title
+                  ui:component: heading
+                  bind: labels.reviewPhotos
+                  props:
+                    level: 3
+                - id: wish-review-edit-photos
+                  ui:component: button
+                  bind: labels.reviewEdit
+                  props:
+                    variant: ghost
+                    className: wz-link
+                    testid: wish-review-edit-photos
+                    action: editTag
+                  dependsOn:
+                    enabledWhen:
+                      path: notSending
+                      equals: true
+            - id: wish-review-media
+              ui:component: nes-image-annotator
+              bind: annotator
+              props:
+                mode: review
+
+    - id: wish-error-banner
+      ui:component: text
+      bind: failureText
+      props:
+        className: wz-err
+        testid: wish-error
+        role: alert
+      dependsOn:
+        visibleWhen:
+          path: hasFailure
+          equals: true

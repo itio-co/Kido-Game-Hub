@@ -1,0 +1,53 @@
+type: object
+required:
+  - text
+  - editing
+  - showDeleteConfirm
+  - showPullBackActions
+  - hasChangeError
+  - hasScreenMeta
+  - hasStoryMeta
+  - hasVersionMeta
+  - editField
+  - editActions
+  - deleteConfirmActions
+  - pullBackActions
+  - lightbox
+  - labels
+properties:
+  text:
+    type: string
+  editing:
+    type: boolean
+  showDeleteConfirm:
+    type: boolean
+  showPullBackActions:
+    type: boolean
+  hasChangeError:
+    type: boolean
+  changeError:
+    type: string
+  hasScreenMeta:
+    type: boolean
+  screenMeta:
+    type: string
+  hasStoryMeta:
+    type: boolean
+  storyMeta:
+    type: string
+  hasVersionMeta:
+    type: boolean
+  versionMeta:
+    type: string
+  editField:
+    type: object
+  editActions:
+    type: array
+  deleteConfirmActions:
+    type: array
+  pullBackActions:
+    type: array
+  lightbox:
+    type: object
+  labels:
+    type: object

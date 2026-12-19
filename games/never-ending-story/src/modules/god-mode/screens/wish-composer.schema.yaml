@@ -1,0 +1,56 @@
+type: object
+required:
+  - isSent
+  - activeStep
+  - notSending
+  - canAttach
+  - attachOpen
+  - photoError
+  - hasShots
+  - hasDraft
+  - hasFailure
+  - textField
+  - annotator
+  - labels
+properties:
+  isSent:
+    type: boolean
+  activeStep:
+    type: string
+    enum:
+      - write
+      - tag
+      - review
+      - sent
+  notSending:
+    type: boolean
+  canAttach:
+    type: boolean
+  attachOpen:
+    type: boolean
+  photoError:
+    type: boolean
+  hasShots:
+    type: boolean
+  hasDraft:
+    type: boolean
+  hasFailure:
+    type: boolean
+  sentTitle:
+    type: string
+  sentBody:
+    type: string
+  sentCode:
+    type: string
+  attachLabel:
+    type: string
+  reviewText:
+    type: string
+  failureText:
+    type: string
+  textField:
+    type: object
+  annotator:
+    type: object
+  labels:
+    type: object

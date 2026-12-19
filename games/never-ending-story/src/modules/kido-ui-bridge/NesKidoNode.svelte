@@ -2,6 +2,10 @@
   import type { KidoAdapterRenderContext, KidoResolvedNode } from '@itio/kido-ui';
   import { KidoNode } from '@itio/kido-ui/svelte';
   import NesKidoNode from './NesKidoNode.svelte';
+  import NesTextarea from './components/NesTextarea.svelte';
+  import NesImageLightbox from './components/NesImageLightbox.svelte';
+  import NesWishCardList from './components/NesWishCardList.svelte';
+  import NesImageAnnotator from './components/NesImageAnnotator.svelte';
   import { hasNesDomainDescendant } from './engine';
 
   interface Props {
@@ -45,8 +49,30 @@
     testid?: string;
   };
 
+  function hasCustomRenderProps(n: KidoResolvedNode): boolean {
+    if (
+      typeof n.props.testid === 'string' ||
+      typeof n.props.role === 'string' ||
+      typeof n.props.className === 'string' ||
+      typeof n.props.ariaLabel === 'string' ||
+      n.props.ariaExpanded !== undefined ||
+      (n.component === 'button' && Boolean(n.bindPath)) ||
+      (n.component === 'heading' && Boolean(n.bindPath))
+    ) {
+      return true;
+    }
+    for (const child of n.children) {
+      if (hasCustomRenderProps(child)) return true;
+    }
+    return false;
+  }
+
   function slotClass(name: string): string {
     return node.slots[name]?.className ?? '';
+  }
+
+  function joinClass(base: string, extra: unknown): string {
+    return typeof extra === 'string' && extra ? (base ? base + ' ' + extra : extra) : base;
   }
 
   function dispatchAction(action: string, payload?: unknown) {
@@ -72,14 +98,14 @@
   }
 
   const colSpanStyle = $derived.by(() => {
-    const parts = Object.entries(node.styleVars ?? {}).map(([k, v]) => `${k}: ${v}`);
+    const parts = Object.entries(node.styleVars ?? {}).map(([k, v]) => k + ': ' + v);
     if (typeof node.props.colSpan === 'number') {
-      parts.push(`grid-column: span ${node.props.colSpan} / span ${node.props.colSpan}`);
+      parts.push('grid-column: span ' + node.props.colSpan + ' / span ' + node.props.colSpan);
     }
     return parts.length > 0 ? parts.join('; ') + ';' : undefined;
   });
 
-  const delegateToBuiltin = $derived(!hasNesDomainDescendant(node));
+  const delegateToBuiltin = $derived(!hasNesDomainDescendant(node) && !hasCustomRenderProps(node));
 
   const headerData = $derived.by(() => {
     const bound = node.value && typeof node.value === 'object' && !Array.isArray(node.value)
@@ -148,12 +174,24 @@
   {#if delegateToBuiltin}
     <KidoNode {node} {context} />
 
+  {:else if node.component === 'nes-textarea'}
+    <NesTextarea {node} {context} {colSpanStyle} />
+
+  {:else if node.component === 'nes-image-lightbox'}
+    <NesImageLightbox {node} {context} {colSpanStyle} />
+
+  {:else if node.component === 'nes-wish-card-list'}
+    <NesWishCardList {node} {context} {colSpanStyle} />
+
+  {:else if node.component === 'nes-image-annotator'}
+    <NesImageAnnotator {node} {context} {colSpanStyle} />
+
   {:else if node.component === 'nes-case-header'}
     <header
       class="nkb-header"
       data-kido-id={node.id}
       data-status={headerData.status}
-      data-testid={typeof node.props.testid === 'string' ? node.props.testid : `nkb-header-${node.id}`}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : 'nkb-header-' + node.id}
       style={colSpanStyle}
     >
       <div class="nkb-header-main">
@@ -186,11 +224,11 @@
     <div
       class="nkb-stats"
       data-kido-id={node.id}
-      data-testid={typeof node.props.testid === 'string' ? node.props.testid : `nkb-stats-${node.id}`}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : 'nkb-stats-' + node.id}
       style={colSpanStyle}
     >
       {#each statItems as item (item.id)}
-        <div class="nkb-stat" data-tone={item.tone ?? 'default'} data-testid={`nkb-stat-${item.id}`}>
+        <div class="nkb-stat" data-tone={item.tone ?? 'default'} data-testid={'nkb-stat-' + item.id}>
           <span class="nkb-stat-label">{item.label}</span>
           <strong class="nkb-stat-value">{item.value}</strong>
           {#if item.hint}
@@ -204,14 +242,14 @@
     <div
       class="nkb-cards"
       data-kido-id={node.id}
-      data-testid={typeof node.props.testid === 'string' ? node.props.testid : `nkb-cards-${node.id}`}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : 'nkb-cards-' + node.id}
       style={colSpanStyle}
     >
-      {#each evidenceItems as item, idx (item.id ?? `${node.id}-${idx}`)}
+      {#each evidenceItems as item, idx (item.id ?? node.id + '-' + idx)}
         <article
           class="nkb-card"
           class:nkb-card-selected={Boolean(item.selected)}
-          data-testid={item.testid ?? `nkb-card-${item.id ?? idx}`}
+          data-testid={item.testid ?? 'nkb-card-' + (item.id ?? idx)}
         >
           <div class="nkb-card-head">
             <div class="nkb-card-titles">
@@ -237,7 +275,7 @@
                 href={item.href}
                 target={item.external ? '_blank' : '_self'}
                 rel={item.external ? 'noopener' : undefined}
-                data-testid={item.id ? `nkb-card-open-${item.id}` : undefined}
+                data-testid={item.id ? 'nkb-card-open-' + item.id : undefined}
               >
                 {item.actionLabel}{#if item.external} ↗{/if}
               </a>
@@ -265,15 +303,15 @@
       class="nkb-actions"
       data-kido-id={node.id}
       data-align={String(node.props.align ?? 'start')}
-      data-testid={typeof node.props.testid === 'string' ? node.props.testid : `nkb-actions-${node.id}`}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : 'nkb-actions-' + node.id}
       style={colSpanStyle}
     >
       {#each actionItems as item (item.id)}
         <button
           type="button"
-          class={`nkb-btn nkb-btn-${item.variant ?? 'secondary'}`}
+          class={'nkb-btn nkb-btn-' + (item.variant ?? 'secondary')}
           disabled={node.disabled || Boolean(item.disabled)}
-          data-testid={item.testid ?? `nkb-action-${item.id}`}
+          data-testid={item.testid ?? 'nkb-action-' + item.id}
           onclick={() => dispatchAction(item.action, item.payload)}
         >
           {item.label}
@@ -282,7 +320,12 @@
     </div>
 
   {:else if node.component === 'page'}
-    <section class={slotClass('root')} data-kido-id={node.id} style={colSpanStyle}>
+    <section
+      class={joinClass(slotClass('root'), node.props.className)}
+      data-kido-id={node.id}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      style={colSpanStyle}
+    >
       {#if node.props.title || node.props.subtitle || node.props.badge}
         <header class={slotClass('header')}>
           <div>
@@ -306,7 +349,12 @@
     </section>
 
   {:else if node.component === 'panel'}
-    <section class={slotClass('root')} data-kido-id={node.id} style={colSpanStyle}>
+    <section
+      class={joinClass(slotClass('root'), node.props.className)}
+      data-kido-id={node.id}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      style={colSpanStyle}
+    >
       {#if node.props.title || node.props.subtitle}
         <div class={slotClass('header')}>
           <div>
@@ -327,11 +375,66 @@
     </section>
 
   {:else if node.component === 'stack' || node.component === 'grid'}
-    <div class={slotClass('root')} data-kido-id={node.id} style={colSpanStyle}>
+    <div
+      class={joinClass(slotClass('root'), node.props.className)}
+      data-kido-id={node.id}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      role={typeof node.props.role === 'string' ? node.props.role : undefined}
+      aria-label={typeof node.props.ariaLabel === 'string' ? node.props.ariaLabel : undefined}
+      style={colSpanStyle}
+    >
       {#each node.children as child (child.id)}
         <NesKidoNode node={child} {context} />
       {/each}
     </div>
+
+  {:else if node.component === 'heading'}
+    {@const level = Number(node.props.level ?? 2)}
+    {@const headingText = node.bindPath && node.value !== undefined ? String(node.value) : String(node.props.text ?? '')}
+    {#if level === 1}
+      <h1
+        class={joinClass(slotClass('root'), node.props.className)}
+        data-kido-id={node.id}
+        data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      >{headingText}</h1>
+    {:else if level === 3}
+      <h3
+        class={joinClass(slotClass('root'), node.props.className)}
+        data-kido-id={node.id}
+        data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      >{headingText}</h3>
+    {:else}
+      <h2
+        class={joinClass(slotClass('root'), node.props.className)}
+        data-kido-id={node.id}
+        data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      >{headingText}</h2>
+    {/if}
+
+  {:else if node.component === 'text'}
+    <p
+      class={joinClass(slotClass('root'), node.props.className)}
+      data-kido-id={node.id}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      role={typeof node.props.role === 'string' ? node.props.role : undefined}
+    >
+      {node.bindPath && node.value !== undefined ? String(node.value) : String(node.props.text ?? '')}
+    </p>
+
+  {:else if node.component === 'button'}
+    {@const btnLabel = node.bindPath && node.value !== undefined ? String(node.value) : String(node.props.label ?? 'Button')}
+    <button
+      type="button"
+      class={joinClass(slotClass('root'), node.props.className)}
+      data-kido-id={node.id}
+      data-testid={typeof node.props.testid === 'string' ? node.props.testid : undefined}
+      aria-label={typeof node.props.ariaLabel === 'string' ? node.props.ariaLabel : undefined}
+      aria-expanded={typeof node.props.ariaExpanded === 'boolean' ? node.props.ariaExpanded : undefined}
+      disabled={node.disabled}
+      onclick={() => dispatchAction(typeof node.props.action === 'string' ? node.props.action : 'click', node.props.payload)}
+    >
+      {btnLabel}
+    </button>
 
   {:else if node.component === 'tabs'}
     {@const tabs = Array.isArray(node.props.tabs)
@@ -346,7 +449,7 @@
             role="tab"
             aria-selected={activeTab === tab.id}
             class={activeTab === tab.id ? slotClass('tabActive') : slotClass('tab')}
-            data-testid={`nkb-tab-${tab.id}`}
+            data-testid={'nkb-tab-' + tab.id}
             onclick={() => handleTabClick(tab.id)}
           >
             {tab.label}
