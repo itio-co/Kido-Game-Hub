@@ -835,20 +835,35 @@
   --mwd-x: #6b3a32;
   --mwd-paper: #f6efe2;
   --mwd-cream: #fff7ea;
+  --mwd-fur: #fff7eb;
+  --mwd-fur-warm: #f6d7b0;
+  --mwd-fur-highlight: #fffdf8;
+  --mwd-stripe: #e8a87c;
+  --mwd-stripe-soft: #f2b880;
+  --mwd-blush: #ff9ebb;
+  --mwd-ear-pink: #ffb3c7;
+  --mwd-nose: #ff8eab;
+  --mwd-eye: #4a3423;
+  --mwd-catch: #fffdf8;
+  --mwd-sweat: #d7eef8;
+  --mwd-cat-shadow: rgba(74, 52, 35, 0.32);
+  --mwd-tile: #f4e6d0;
   --mwd-spark: #ffe08a;
   --mwd-fish: #7eb0d4;
   --mwd-fish-deep: #5e93b8;
   --mwd-fish-ink: #2c4a66;
-  --mwd-c0: #f6c1cf;
-  --mwd-c1: #f7d7a8;
-  --mwd-c2: #f3e38a;
-  --mwd-c3: #c8e6c4;
-  --mwd-c4: #b7e0f2;
-  --mwd-c5: #d4c4f2;
-  --mwd-c6: #f6c9b0;
-  --mwd-c7: #bfe8df;
-  --mwd-c8: #f3c6de;
-  --mwd-c9: #e6d3b8;
+  --mwd-apply: #e8893a;
+  --mwd-apply-ink: #fffdf8;
+  --mwd-c0: #f7b7c8;
+  --mwd-c1: #f8c9a0;
+  --mwd-c2: #f7e39a;
+  --mwd-c3: #b7e4c7;
+  --mwd-c4: #a9d4f5;
+  --mwd-c5: #d4c4f5;
+  --mwd-c6: #f6b5b0;
+  --mwd-c7: #a8e4dc;
+  --mwd-c8: #c5c8f5;
+  --mwd-c9: #d5e8a8;
 }
 
 /* Semantic aliases so existing 0.8.0 rules keep working. */

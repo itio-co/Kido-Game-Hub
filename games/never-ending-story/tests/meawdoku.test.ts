@@ -114,7 +114,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.controls, 'hamdoku', 'hamdoku controls');
     eq(s.autoX, false, 'auto-X off until pressed');
     eq(s.maxHints, null, 'unlimited hints');
-    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [true, true, true, true, true, true, false], 'helpers');
+    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [true, false, false, true, true, true, false], 'helpers');
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');

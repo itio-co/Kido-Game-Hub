@@ -24,6 +24,12 @@
   const PREFS_KEY = 'nes.meawdoku.lab.v1';
   const RUN_KEY = 'nes.meawdoku.run.v1';
   const CUSHION = ['var(--mwd-c0)', 'var(--mwd-c1)', 'var(--mwd-c2)', 'var(--mwd-c3)', 'var(--mwd-c4)', 'var(--mwd-c5)', 'var(--mwd-c6)', 'var(--mwd-c7)', 'var(--mwd-c8)', 'var(--mwd-c9)'];
+  const RULE_CARDS = [
+    { id: 'region', label: 'meawdoku.rule.region', dark: [0, 1, 2, 3, 6] },
+    { id: 'line', label: 'meawdoku.rule.line', dark: [1, 3, 5, 7] },
+    { id: 'touch', label: 'meawdoku.rule.touch', dark: [0, 1, 2, 3, 5, 6, 7, 8] },
+  ] as const;
+  const ruleCell = (i: number) => ({ x: 2 + (i % 3) * 12, y: 2 + Math.floor(i / 3) * 12 });
   type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number> };
   type Saved = { run: Run; profile: string; pick: string };
   type Phase = 'intro' | 'building' | 'play' | 'end';
@@ -66,6 +72,7 @@
   const left = $derived(run ? hintsLeft(run, settings) : 0);
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
+  const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
   const still = $derived(!motionOn(settings.animations));
   const hear = (): boolean => sfxEnabled(settings.sound);
@@ -320,7 +327,7 @@
     playTap(hear());
   }
   function onKey(e: KeyboardEvent): void {
-    if (phase !== 'play' || !run || hint || run.status !== 'play') return;
+    if (phase !== 'play' || !run || hint || help || run.status !== 'play') return;
     const size = run.puzzle.size;
     if ((e.key === 'z' || e.key === 'Z') && !e.metaKey && !e.ctrlKey && !e.altKey) { back(); e.preventDefault(); return; }
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'Backspace') {
@@ -363,6 +370,7 @@
   });
   onDestroy(() => { window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
 
+  let help = $state(false);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -378,6 +386,14 @@
     action?.();
   }
   const label = (c: number) => run ? t('meawdoku.cellLabel', { r: rowOf(run.puzzle.size, c) + 1, c: colOf(run.puzzle.size, c) + 1 }) : '';
+  function hintLane(i: number): boolean {
+    if (!hint || !run) return false;
+    const n = run.puzzle.size;
+    if (hint.unit === 'row' && hint.index != null) return Math.floor(i / n) === hint.index;
+    if (hint.unit === 'col' && hint.index != null) return i % n === hint.index;
+    if (hint.unit === 'region') return run.puzzle.regions[i] === (hint.index ?? run.puzzle.regions[hint.cell]);
+    return hint.cells.includes(i);
+  }
   function mood(i: number): string {
     if (!run) return 'normal';
     if (run.status === 'won') return 'happy';
@@ -395,6 +411,7 @@
     <LabDialog testid="mg-howto-intro">
       <section class="mwd-card" data-testid="mwd-intro">
         <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
+        {@render ruleCards(false)}
         <ul class="mwd-howto" data-testid="mwd-howto">
           {#each howto as line}<li>{line}</li>{/each}
         </ul>
@@ -415,6 +432,7 @@
         <p class="mwd-rulesum" data-testid="mwd-rules">{rulesLine(preview.values, difficulty)}</p>
         <div class="mwd-row">
           {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
+          <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
           <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={lesson}>{t('meawdoku.tutorial')}</button>
         </div>
         <button type="button" class="mwd-primary" data-testid="mwd-start" onclick={start}>{t('meawdoku.start')}</button>
@@ -423,11 +441,18 @@
   {:else if phase === 'building'}
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
-    <div class="mwd-info" data-testid="mwd-info">
+    <div class="mwd-top" data-testid="mwd-info">
+      <b class="mwd-badge">{run.puzzle.tutorial ? t('meawdoku.tutorial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
+      <span class="mwd-boardno">{run.puzzle.tutorial ? t('meawdoku.tutorialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
+      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
+      {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
+    </div>
+    <div class="mwd-pills">
+      <span class="mwd-pill" data-testid="mwd-placed"><span class="mwd-countcat">{@render catFace('normal')}</span><b>{placed}/{n}</b></span>
       {#if settings.lives === 'off'}
-        <span data-testid="mwd-lives" data-left="off">{t('meawdoku.livesOff', { n: run.mistakes })}</span>
+        <span class="mwd-pill" data-testid="mwd-lives" data-left="off">{t('meawdoku.livesOff', { n: run.mistakes })}</span>
       {:else}
-        <span class="mwd-fish" data-testid="mwd-lives" data-left={fish} aria-label={t('meawdoku.lives')}>
+        <span class="mwd-pill mwd-fish" data-testid="mwd-lives" data-left={fish} aria-label={t('meawdoku.lives')}>
           {#each Array.from({ length: Number(settings.lives) }, (_, i) => i) as i (i)}
             <svg class="mwd-mack" class:gone={i >= (fish ?? 0)} class:flip={fx?.kind === 'bad' && i === run.mistakes - 1} viewBox="0 0 48 24" aria-hidden="true">
               <ellipse cx="20" cy="12" rx="13" ry="7" fill="var(--mwd-fish)" stroke="var(--mwd-fish-ink)" stroke-width="1.6"/>
@@ -438,13 +463,8 @@
           {/each}
         </span>
       {/if}
-      {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
-      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
     </div>
-    <div class="mwd-info mwd-info2"><b>{run.puzzle.tutorial ? t('meawdoku.tutorialPlay') : t('meawdoku.diff.' + run.puzzle.difficulty) + ' · ' + t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</b><span>{t('meawdoku.size', { n: run.puzzle.size })}</span></div>
-    <ol class="mwd-strip" data-testid="mwd-strip">
-      <li>{t('meawdoku.rule.row')}</li><li>{t('meawdoku.rule.col')}</li><li>{t('meawdoku.rule.region')}</li><li>{t('meawdoku.rule.touch')}</li>
-    </ol>
+    {@render ruleCards(true)}
     <div class="mwd-tray">
       <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
         {#each run.marks as mark, i (i)}
@@ -458,6 +478,7 @@
             class:area={hl?.area.has(i)}
             class:around={hl?.around.has(i)}
             class:sel={run.selected === i}
+            class:hintlane={hintLane(i)}
             class:hinted={!!hint && (hint.kind === 'cat' ? hint.cell === i : hint.cells.includes(i))}
             class:hintrel={!!hint && hint.kind === 'cat' && hint.cell !== i && hint.cells.includes(i)}
             class:pop={fx?.kind === 'cat' && fx.cells.includes(i)}
@@ -473,7 +494,11 @@
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
             {:else if mark === 1}
-              <span class="mwd-x" class:draw={!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto')} class:out={!!fx && fx.kind === 'xout' && fx.cells.includes(i)} aria-hidden="true"></span>
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), false)}
+            {:else if hint?.kind === 'cat' && hint.cell === i}
+              <span class="mwd-ghost">{@render catFace('happy')}</span>
+            {:else if hint?.kind === 'x' && hint.cells.includes(i)}
+              {@render markX(false, false, true)}
             {/if}
           </div>
         {/each}
@@ -487,7 +512,7 @@
           <p data-testid="mwd-hint-why">{why(hint)}</p>
           <div class="mwd-row">
             <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
-            <button type="button" class="mwd-primary" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
+            <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
           </div>
         </section>
       {:else}
@@ -523,22 +548,139 @@
     {/if}
   {/if}
 </div>
+{#if help}
+  <LabDialog testid="mwd-help">
+    <section class="mwd-card mwd-help" data-testid="mwd-help-card">
+      <h2 class="mwd-say">{t('meawdoku.howtoTitle')}</h2>
+      {@render ruleCards(false)}
+      <p class="mwd-kicker">{t('meawdoku.controls')}</p>
+      <ul class="mwd-ctrls">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="var(--mwd-eye)"/></svg><span>{t('meawdoku.ctrl.tap')}</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3" fill="var(--mwd-eye)"/><circle cx="16" cy="12" r="3" fill="var(--mwd-stripe)"/></svg><span>{t('meawdoku.ctrl.double')}</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-1 8-6 14-8" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round"/><path d="M15 6l4 2-3 3" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{t('meawdoku.ctrl.drag')}</span></li>
+      </ul>
+      <p class="mwd-note">{t('meawdoku.ctrl.note')}</p>
+      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson(); }}>{t('meawdoku.tryLesson')}</button>
+      <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
+    </section>
+  </LabDialog>
+{/if}
 {#if clearPage}
   <FirstClearPage gameLabel={t('meawdoku.title')} onContinue={finishClear} />
 {/if}
 
 {#snippet catFace(kind: string)}
   <svg class="mwd-cat {kind}" viewBox="0 0 64 64" aria-hidden="true">
-    <path class="ear" d="M14 28 10 10l16 10z"/>
-    <path class="ear" d="M50 28 54 10 38 20z"/>
-    <circle class="head" cx="32" cy="36" r="20"/>
-    <ellipse class="eye" cx="24" cy="34" rx="3" ry="3.6"/>
-    <ellipse class="eye" cx="40" cy="34" rx="3" ry="3.6"/>
-    <path class="nose" d="M32 40 30 43h4z"/>
-    <path class="mouth flat" d="M26 46c2 3 10 3 12 0"/>
-    <path class="mouth smile" d="M24 44c2.5 6 13.5 6 16 0"/>
-    <path class="mouth frown" d="M26 50c2-4 10-4 12 0"/>
+    <g class="ear-l">
+      <path class="fur" d="M15 32c-2-10 1-20 10-21 6 0 9 8 7 16-3 2-12 6-17 5z"/>
+      <path class="inner" d="M18 28c-1-6 2-12 7-12 3 1 5 5 4 10-2 1-8 3-11 2z"/>
+    </g>
+    <g class="ear-r">
+      <path class="fur" d="M49 32c2-10-1-20-10-21-6 0-9 8-7 16 3 2 12 6 17 5z"/>
+      <path class="inner" d="M46 28c1-6-2-12-7-12-3 1-5 5-4 10 2 1 8 3 11 2z"/>
+    </g>
+    <ellipse class="fur paw" cx="24" cy="56" rx="6.2" ry="3.4"/>
+    <ellipse class="fur paw" cx="40" cy="56" rx="6.2" ry="3.4"/>
+    <ellipse class="fur head" cx="32" cy="38" rx="23" ry="19"/>
+    <ellipse class="warm" cx="32" cy="44" rx="15" ry="9"/>
+    <ellipse class="hi" cx="24" cy="31" rx="7" ry="4"/>
+    <path class="stripe soft" d="M24 24c2 4 1 8-1 11"/>
+    <path class="stripe" d="M32 21c1 5 0 9 0 13"/>
+    <path class="stripe soft" d="M40 24c-2 4-1 8 1 11"/>
+    <ellipse class="blush" cx="17" cy="43" rx="4.4" ry="2.6"/>
+    <ellipse class="blush" cx="47" cy="43" rx="4.4" ry="2.6"/>
+    <path class="whisker" d="M8 40h10M8 45h10M56 40H46M56 45H46"/>
+    <g class="face face-normal">
+      <ellipse class="ink" cx="23" cy="39" rx="4" ry="4.6"/>
+      <ellipse class="ink" cx="41" cy="39" rx="4" ry="4.6"/>
+      <circle class="catch" cx="21.4" cy="37.4" r="1.45"/>
+      <circle class="catch" cx="24.3" cy="40.4" r="0.55"/>
+      <circle class="catch" cx="39.4" cy="37.4" r="1.45"/>
+      <circle class="catch" cx="42.3" cy="40.4" r="0.55"/>
+      <path class="nose" d="M32 42.2 29.8 45.2q2.2 1.3 4.4 0z"/>
+      <path class="line" d="M26.2 47.2q3 3.2 5.8-.6 2.8 3.8 5.8.6"/>
+    </g>
+    <g class="face face-happy">
+      <path class="line joy" d="M18.6 40q4.4-6 8.8 0"/>
+      <path class="line joy" d="M36.6 40q4.4-6 8.8 0"/>
+      <ellipse class="blush" cx="17" cy="44" rx="5" ry="2.8"/>
+      <ellipse class="blush" cx="47" cy="44" rx="5" ry="2.8"/>
+      <path class="nose" d="M32 42.4 29.8 45.3q2.2 1.2 4.4 0z"/>
+      <path class="smile" d="M27 46.4q5 5.4 10 0-5 2.2-10 0z"/>
+      <path class="spark" d="m50 16 1.1 2.8 2.9.5-2.3 1.8.8 2.8L50 22.4 47.5 24l.8-2.8-2.3-1.8 2.9-.5z"/>
+    </g>
+    <g class="face face-startled">
+      <ellipse class="eye-o" cx="23" cy="38.5" rx="4.6" ry="5"/>
+      <ellipse class="eye-o" cx="41" cy="38.5" rx="4.6" ry="5"/>
+      <circle class="ink" cx="23.6" cy="39.2" r="1.7"/>
+      <circle class="ink" cx="41.6" cy="39.2" r="1.7"/>
+      <circle class="catch" cx="22.2" cy="37.2" r="1"/>
+      <circle class="catch" cx="40.2" cy="37.2" r="1"/>
+      <path class="sweat" d="M12 30c-1.6 3 .2 6 3.2 6 2.2 0 3.4-2.2 2.4-5-1.2-2.2-4-3.2-5.6-1z"/>
+      <path class="line" d="m48 28 3 3-3 3 3 3"/>
+      <ellipse class="smile" cx="32" cy="47.2" rx="2.1" ry="2.4"/>
+    </g>
+    <g class="face face-sad">
+      <path class="line" d="M18 34q4-3 8 1M38 35q4-4 8 1"/>
+      <ellipse class="ink" cx="23" cy="40.5" rx="3.6" ry="3.2"/>
+      <ellipse class="ink" cx="41" cy="40.5" rx="3.6" ry="3.2"/>
+      <path class="catch tear" d="M18.2 43.2c.2 2.4 2.2 3.6 2.2 3.6s1.6-2 1.2-3.8"/>
+      <circle class="catch" cx="21.8" cy="39.4" r="1"/>
+      <circle class="catch" cx="39.8" cy="39.4" r="1"/>
+      <path class="nose" d="M32 43.2 30 45.6q2 1 4 0z"/>
+      <path class="line" d="M27.5 49.2q4.5-2.8 9 0"/>
+    </g>
   </svg>
+{/snippet}
+
+{#snippet ruleIcon(dark: readonly number[])}
+  <svg class="mwd-ricon" viewBox="0 0 36 36" aria-hidden="true">
+    {#each [0, 1, 2, 3, 4, 5, 6, 7, 8] as i (i)}
+      {@const box = ruleCell(i)}
+      {#if dark.includes(i)}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-eye)"/>
+        <path d={`M${box.x + 2.5} ${box.y + 2.5}l5 5M${box.x + 7.5} ${box.y + 2.5}l-5 5`} stroke="var(--mwd-catch)" stroke-width="1.35" stroke-linecap="round"/>
+      {:else if i !== 4}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-tile)"/>
+      {:else}
+        <rect x={box.x} y={box.y} width="10" height="10" rx="2.2" fill="var(--mwd-fur)"/>
+        <g class="mini" transform={`translate(${box.x + 0.4} ${box.y - 0.2})`}>
+          <path class="fur" d="M1.7 3.5C1.3 1.6 2.4.7 3.4 1.2 4 1.6 3.9 2.8 3.3 3.4z"/>
+          <path class="fur" d="M7.5 3.5C7.9 1.6 6.8.7 5.8 1.2 5.2 1.6 5.3 2.8 5.9 3.4z"/>
+          <ellipse class="fur" cx="4.6" cy="5.7" rx="3.5" ry="3"/>
+          <ellipse class="ink" cx="3.3" cy="5.5" rx=".72" ry=".85"/>
+          <ellipse class="ink" cx="5.9" cy="5.5" rx=".72" ry=".85"/>
+          <circle class="catch" cx="3.05" cy="5.2" r=".28"/>
+          <circle class="catch" cx="5.65" cy="5.2" r=".28"/>
+          <path class="nose" d="M4.6 6.3 4.15 6.9h.9z"/>
+        </g>
+      {/if}
+    {/each}
+  </svg>
+{/snippet}
+
+{#snippet markX(draw: boolean, out: boolean, ghost: boolean)}
+  <svg class="mwd-x" class:draw class:out class:ghost viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="var(--mwd-eye)" stroke-width="3.4" stroke-linecap="round"/>
+  </svg>
+{/snippet}
+
+{#snippet ruleCards(withInfo: boolean)}
+  <div class="mwd-stripbox">
+    {#if withInfo}
+      <button type="button" class="mwd-ibtn" data-testid="mwd-rules-btn" aria-label={t('meawdoku.rulesBtn')} onclick={() => (help = true)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5.1" r=".9" fill="currentColor"/><path d="M8 7.3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    {/if}
+    <ol class="mwd-strip" data-testid={withInfo ? 'mwd-strip' : 'mwd-intro-rules'}>
+      {#each RULE_CARDS as card (card.id)}
+        <li class="mwd-rule" data-testid="mwd-rule" data-rule={card.id}>
+          {@render ruleIcon(card.dark)}
+          <span>{t(card.label)}</span>
+        </li>
+      {/each}
+    </ol>
+  </div>
 {/snippet}
 
 <style>
@@ -548,7 +690,7 @@
   }
   .mwd-card { margin: auto 8px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-hello { display: flex; justify-content: center; }
-  .mwd-hello .mwd-cat { width: 72px; height: 72px; }
+  .mwd-hello .mwd-cat { width: 84px; height: 84px; }
   .mwd-howto { margin: 0; padding: 6px 10px 6px 22px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border)); font-size: var(--fs-sm, 13px); line-height: 1.45; }
   .mwd-howto li { margin: 4px 0; }
   .mwd-field { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
@@ -569,9 +711,13 @@
   .mwd-row { display: flex; gap: 8px; }
   .mwd-row > * { flex: 1; }
   .mwd-building { margin: auto; color: var(--text-muted); }
-  .mwd-info { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 68px 0 2px; font-size: var(--fs-sm, 13px); font-variant-numeric: tabular-nums; }
-  .mwd-info b { flex: 1; min-width: 0; }
-  .mwd-info2 { min-height: 22px; }
+  .mwd-top { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mwd-badge { border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 2px 8px; font-size: 11px; }
+  .mwd-boardno { flex: 1; min-width: 0; font-weight: 800; color: var(--mwd-eye); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mwd-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mwd-pill { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border-radius: 999px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); font-weight: 800; color: var(--mwd-eye); }
+  .mwd-countcat { width: 22px; height: 22px; display: grid; }
+  .mwd-countcat :global(.mwd-cat) { width: 22px; height: 22px; }
   .mwd-clock, .mwd-score { font-weight: 800; white-space: nowrap; }
   .mwd-score, .mwd-final { color: var(--coin, var(--accent)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
@@ -579,20 +725,29 @@
   .mwd-mack { width: 28px; height: 16px; }
   .mwd-mack.gone { opacity: 0.25; }
   .mwd-mack.flip { animation: mwd-flip 400ms ease; }
-  .mwd-strip { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; }
-  .mwd-strip li { margin: 0; padding: 4px 6px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: 12px; font-weight: 700; text-align: center; }
-  .mwd-tray { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 18px; background: var(--mwd-wood); box-shadow: inset 0 0 0 3px var(--mwd-wood-edge), 0 8px 18px var(--mwd-ink-16); }
+  .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
+  .mwd-strip { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; }
+  .mwd-rule { margin: 0; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .mwd-rule span { font-size: 10px; font-weight: 800; line-height: 1.15; color: var(--mwd-eye); }
+  .mwd-ricon { width: 34px; height: 34px; flex: none; }
+  .mwd-ricon .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 0.45; stroke-linejoin: round; }
+  .mwd-ricon .ink { fill: var(--mwd-eye); }
+  .mwd-ricon .catch { fill: var(--mwd-catch); }
+  .mwd-ricon .nose { fill: var(--mwd-nose); }
+  .mwd-ibtn { position: absolute; top: -6px; right: -4px; width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--mwd-ink-18); background: var(--mwd-fur); color: var(--mwd-eye); padding: 0; display: grid; place-items: center; }
+  .mwd-ibtn svg { width: 14px; height: 14px; }
+  .mwd-tray { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-12); }
   .mwd-board {
     position: relative; width: min(100%, 100%); aspect-ratio: 1; max-height: 100%;
     display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
-    border-radius: 10px; overflow: hidden; background: var(--mwd-paper); touch-action: none; user-select: none;
+    gap: 3px; border-radius: 10px; background: transparent; touch-action: none; user-select: none;
   }
   .mwd-cell {
     position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
-    background-color: var(--cushion); border-right: 1px solid var(--mwd-ink-18); border-bottom: 1px solid var(--mwd-ink-18);
+    background-color: var(--cushion); border-radius: 7px;
   }
-  .mwd-borders .bR { border-right: 3px solid var(--mwd-ink); }
-  .mwd-borders .bB { border-bottom: 3px solid var(--mwd-ink); }
+  .mwd-borders .bR { box-shadow: inset -2px 0 0 var(--mwd-ink-28); }
+  .mwd-borders .bB { box-shadow: inset 0 -2px 0 var(--mwd-ink-28); }
   .mwd-patterns .p0 { background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--mwd-ink-16) 6px 7px); }
   .mwd-patterns .p1 { background-image: radial-gradient(circle, var(--mwd-ink-28) 1px, transparent 1.5px); background-size: 8px 8px; }
   .mwd-patterns .p2 { background-image: repeating-linear-gradient(0deg, transparent 0 5px, var(--mwd-ink-16) 5px 6px); }
@@ -607,25 +762,47 @@
   .mwd-cell.around { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--mwd-ink) 10%, transparent); }
   .mwd-cell.sel { box-shadow: inset 0 0 0 3px var(--accent); }
   .mwd-cell.hintrel { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--success) 28%, transparent); }
+  .mwd-cell.hintlane { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--mwd-spark) 42%, transparent); }
   .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); animation: mwd-blink 0.9s ease-in-out infinite; }
+  .mwd-ghost { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0.88; }
+  .mwd-x.ghost { opacity: 0.45; }
   .mwd-cell.pop { animation: mwd-squash 350ms ease; }
   .mwd-cell.bad { animation: mwd-shake 400ms ease; }
-  .mwd-x {
-    width: 42%; height: 42%;
-    background: linear-gradient(var(--mwd-x), var(--mwd-x)) center / 100% 3px no-repeat, linear-gradient(var(--mwd-x), var(--mwd-x)) center / 3px 100% no-repeat;
-    transform: rotate(45deg);
-  }
+  .mwd-x { width: 48%; height: 48%; }
+  .mwd-kicker { margin: 0; font-size: 12px; font-weight: 800; color: var(--mwd-eye); }
+  .mwd-ctrls { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .mwd-ctrls li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+  .mwd-ctrls svg { width: 28px; height: 28px; flex: none; background: var(--mwd-cream); border-radius: 8px; }
+  .mwd-note { margin: 0; font-size: 12px; color: var(--text-muted); text-align: center; }
+  .mwd-help { gap: 8px; }
+  .mwd-help .mwd-ricon { width: 40px; height: 40px; }
   .mwd-x.draw { animation: mwd-xin 120ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
   .mwd-x.out { animation: mwd-xout 100ms ease both; }
-  .mwd-cat { width: 78%; height: 78%; overflow: visible; }
-  .mwd-cat .ear, .mwd-cat .head { fill: var(--mwd-cream); stroke: var(--mwd-ink); stroke-width: 2.2; stroke-linejoin: round; }
-  .mwd-cat .eye, .mwd-cat .nose { fill: var(--mwd-ink); }
-  .mwd-cat .mouth { fill: none; stroke: var(--mwd-ink); stroke-width: 2; stroke-linecap: round; }
-  .mwd-cat .smile, .mwd-cat .frown { display: none; }
-  .mwd-cat.happy .flat, .mwd-cat.sad .flat { display: none; }
-  .mwd-cat.happy .smile, .mwd-cat.sad .frown { display: inline; }
-  .mwd-cat.happy .eye { transform: scaleY(0.35); transform-box: fill-box; transform-origin: center; }
-  .mwd-cat.startled .eye { transform: scale(1.35); transform-box: fill-box; transform-origin: center; }
+  .mwd-cat { width: 84%; height: 84%; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); }
+  .mwd-cat .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .mwd-cat .inner { fill: var(--mwd-ear-pink); stroke: none; }
+  .mwd-cat .warm { fill: var(--mwd-fur-warm); stroke: none; opacity: 0.55; }
+  .mwd-cat .hi { fill: var(--mwd-fur-highlight); stroke: none; opacity: 0.8; }
+  .mwd-cat .stripe { fill: none; stroke: var(--mwd-stripe); stroke-width: 1.8; stroke-linecap: round; }
+  .mwd-cat .stripe.soft { stroke: var(--mwd-stripe-soft); }
+  .mwd-cat .blush { fill: var(--mwd-blush); stroke: none; opacity: 0.92; }
+  .mwd-cat .ink { fill: var(--mwd-eye); stroke: none; }
+  .mwd-cat .catch { fill: var(--mwd-catch); stroke: none; }
+  .mwd-cat .nose { fill: var(--mwd-nose); stroke: none; }
+  .mwd-cat .line { fill: none; stroke: var(--mwd-eye); stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+  .mwd-cat .whisker { fill: none; stroke: var(--mwd-eye); stroke-width: 1.05; stroke-linecap: round; opacity: 0.72; }
+  .mwd-cat .smile { fill: var(--mwd-nose); stroke: var(--mwd-eye); stroke-width: 1.2; }
+  .mwd-cat .spark { fill: var(--mwd-spark); stroke: var(--mwd-eye); stroke-width: 0.6; stroke-linejoin: round; }
+  .mwd-cat .eye-o { fill: var(--mwd-fur-highlight); stroke: var(--mwd-eye); stroke-width: 1.35; }
+  .mwd-cat .sweat { fill: var(--mwd-sweat); stroke: var(--mwd-eye); stroke-width: 1; stroke-linejoin: round; }
+  .mwd-cat .tear { fill: none; stroke: var(--mwd-fish); stroke-width: 1.3; }
+  .mwd-cat .face { display: none; }
+  .mwd-cat.normal .face-normal, .mwd-cat.happy .face-happy, .mwd-cat.startled .face-startled, .mwd-cat.sad .face-sad { display: inline; }
+  .mwd-cat .joy { stroke-width: 2.15; }
+  .mwd-cat .ear-l { transform-origin: 20px 22px; animation: mwd-ear 3.4s ease-in-out infinite; }
+  .mwd-cat .ear-r { transform-origin: 44px 22px; animation: mwd-ear 3.4s ease-in-out 0.45s infinite; }
+  .mwd-cat.sad .ear-l { animation: none; transform: rotate(-16deg); }
+  .mwd-cat.sad .ear-r { animation: none; transform: rotate(16deg); }
   .mwd-cell.pop .mwd-cat { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
   .mwd-board.win .mwd-cat { animation: mwd-wave 900ms ease; }
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
@@ -635,23 +812,26 @@
     radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 20% 80% / 12px 12px,
     radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
     animation: mwd-spark 900ms ease; }
-  .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-  .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--success, var(--accent)); background: var(--hud); }
+  .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
+  .mwd-tools .mwd-tool { background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
+  .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
   .mwd-end { margin-right: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .mwd-stars .on { color: var(--coin, var(--accent)); }
-  @keyframes mwd-xin { from { transform: rotate(45deg) scale(0.4); opacity: 0; } to { transform: rotate(45deg) scale(1); opacity: 1; } }
-  @keyframes mwd-xout { to { transform: rotate(45deg) scale(0.4); opacity: 0; } }
+  @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes mwd-xout { to { transform: scale(0.4); opacity: 0; } }
   @keyframes mwd-pop { 0% { transform: translateY(-20%) scale(0.55); } 60% { transform: translateY(0) scale(1.08); } 100% { transform: none; } }
   @keyframes mwd-squash { 40% { transform: scale(0.96, 0.92); } 100% { transform: none; } }
   @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
   @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
   @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
+  @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
-  .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark { animation: none !important; }
+  .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark { animation: none !important; }
+    .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
   }
 </style>

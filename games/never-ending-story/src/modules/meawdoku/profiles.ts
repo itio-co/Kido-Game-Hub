@@ -48,7 +48,7 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
 
 const BASE: MeawdokuSettings = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
-  regionHighlight: true, regionPatterns: true, showRegionBorders: true, undo: true, maxHints: null,
+  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null,
   animations: true, sound: true, haptics: false,
 };
 

@@ -48,7 +48,8 @@ const open = async () => {
 const scoreNum = async (id) => Number((await page.locator('[data-testid="' + id + '"]').innerText()).replace(/\D+/g, ''));
 
 await open();
-assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 4, 'four how-to lines');
+assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons on the intro');
+assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 2, 'controls and sound stay in the how-to');
 assert.match(await page.locator('[data-testid="mwd-howto"]').innerText(), /ตั้งค่า/, 'how-to says sound is enabled in Settings');
 assert.equal(await stage.getAttribute('data-sfx'), 'ready', 'sound buffers preloaded on the intro');
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
@@ -66,7 +67,7 @@ await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
 await page.locator('[data-testid="mwd-start"]').click();
 await page.locator('[data-testid="mwd-board"]').waitFor();
 assert.equal(await stage.getAttribute('data-phase'), 'play');
-assert.equal(await page.locator('[data-testid="mwd-strip"] li').count(), 4, 'four rules on the board');
+assert.equal(await page.locator('[data-testid="mwd-strip"] [data-testid="mwd-rule"]').count(), 3, 'three rule cards above the board');
 await cell(wrong).click();
 await page.waitForTimeout(400);
 assert.equal(await cell(wrong).getAttribute('data-mark'), '1', 'a single tap becomes X');
