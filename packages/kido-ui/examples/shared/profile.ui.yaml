@@ -1,0 +1,173 @@
+schema: kido-ui/0.1
+id: kido-example-profile
+title: Kido UI — Profile Form (shared example)
+description: Shared 3-file scenario rendered identically by the Svelte 5, React 18/19, and Vue 3 examples.
+density: comfortable
+root:
+  id: example-page
+  ui:component: page
+  props:
+    title: Profile Form
+    subtitle: One Kido UI YAML scenario, rendered by Svelte 5, React, and Vue 3
+    badge: kido-ui/0.1
+  children:
+  - id: example-grid
+    ui:component: grid
+    props:
+      columns: 2
+    children:
+    - id: profile-panel
+      ui:component: panel
+      props:
+        title: Edit Profile
+        subtitle: Two-way binding + dependsOn rules
+        colSpan: 7
+      children:
+      - id: field-name
+        ui:component: form-field
+        props:
+          label: Display Name
+        children:
+        - id: input-name
+          ui:component: text-input
+          bind: profile.name
+          props:
+            placeholder: Enter display name
+            action: nameChanged
+          dependsOn:
+            enabledWhen:
+              path: profile.locked
+              falsy: true
+      - id: field-email
+        ui:component: form-field
+        props:
+          label: Email Address
+        children:
+        - id: input-email
+          ui:component: text-input
+          bind: profile.email
+          props:
+            inputType: email
+            placeholder: name@example.com
+          dependsOn:
+            enabledWhen:
+              path: profile.locked
+              falsy: true
+      - id: field-role
+        ui:component: form-field
+        props:
+          label: Role
+          hint: Choosing "Admin" reveals the Admin Scope field via dependsOn.
+        children:
+        - id: select-role
+          ui:component: select
+          bind: profile.role
+          props:
+            action: roleChanged
+            options:
+            - label: Admin
+              value: admin
+            - label: Editor
+              value: editor
+            - label: Viewer
+              value: viewer
+          dependsOn:
+            enabledWhen:
+              path: profile.locked
+              falsy: true
+      - id: field-admin-scope
+        ui:component: form-field
+        props:
+          label: Admin Scope (Admin-only)
+        dependsOn:
+          visibleWhen:
+            path: profile.role
+            equals: admin
+        children:
+        - id: input-admin-scope
+          ui:component: text-input
+          bind: profile.adminScope
+          dependsOn:
+            enabledWhen:
+              path: profile.locked
+              falsy: true
+      - id: toggle-notify
+        ui:component: toggle
+        bind: profile.notifications
+        props:
+          label: Email notifications
+          action: notificationsToggled
+      - id: toggle-locked
+        ui:component: toggle
+        bind: profile.locked
+        props:
+          label: Lock profile (read-only)
+      - id: profile-actions
+        ui:component: stack
+        props:
+          direction: horizontal
+          justify: end
+        children:
+        - id: btn-reset
+          ui:component: button
+          props:
+            label: Reset
+            variant: secondary
+            action: resetProfile
+        - id: btn-save
+          ui:component: button
+          props:
+            label: Save Profile
+            variant: primary
+            action: saveProfile
+          dependsOn:
+            enabledWhen:
+              path: profile.locked
+              falsy: true
+    - id: preview-panel
+      ui:component: panel
+      props:
+        title: Live Preview
+        subtitle: Bound values update as you type
+        variant: elevated
+        colSpan: 5
+      children:
+      - id: preview-name
+        ui:component: text
+        bind: profile.name
+      - id: preview-email
+        ui:component: text
+        bind: profile.email
+      - id: preview-badges
+        ui:component: stack
+        props:
+          direction: horizontal
+        children:
+        - id: badge-role
+          ui:component: badge
+          bind: profile.role
+          props:
+            variant: primary
+        - id: badge-notify-on
+          ui:component: badge
+          props:
+            label: Notifications on
+            variant: success
+          dependsOn:
+            visibleWhen:
+              path: profile.notifications
+              truthy: true
+        - id: badge-notify-off
+          ui:component: badge
+          props:
+            label: Notifications off
+            variant: muted
+          dependsOn:
+            visibleWhen:
+              path: profile.notifications
+              falsy: true
+      - id: preview-status
+        ui:component: text
+        bind: statusMessage
+        props:
+          variant: muted

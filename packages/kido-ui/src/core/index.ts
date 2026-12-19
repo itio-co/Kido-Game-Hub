@@ -10,3 +10,4 @@ export * from "./deviceViewport.js";
 export * from "./dataTable.js";
 export * from "./masterDetail.js";
 export * from "./stepper.js";
+export * from "./serialize.js";
