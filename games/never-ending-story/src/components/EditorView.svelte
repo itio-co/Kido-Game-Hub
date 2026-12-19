@@ -10,6 +10,7 @@
   import CameraPanel from './CameraPanel.svelte';
   import CompareDivider from './CompareDivider.svelte';
   import { SHOWCASE_ASSETS } from '../lib/showcaseAssets';
+  import { godSrc } from '../lib/godAsset.ts';
   import {
     createModelEditor,
     type EditorSnapshot,
@@ -778,7 +779,7 @@
       role="presentation"
     >
       {#if staged && match}
-        <img class="ref" src={match.imageRect.src} alt="Mock-up" style={imgStyle} draggable="false" data-ref-image={match.image} />
+        <img class="ref" use:godSrc={{ file: match.imageRect.privateFile, fallback: match.imageRect.src }} alt="Mock-up" style={imgStyle} draggable="false" data-ref-image={match.image} />
       {/if}
       <canvas bind:this={canvas} style={canvasStyle} aria-label={snap.selectionMode === 'object' ? 'พื้นที่แก้โมเดล แตะเพื่อเลือกทั้งวัตถุ' : 'พื้นที่แก้โมเดล แตะชิ้นส่วนเพื่อเลือก'}></canvas>
       {#if comparing && match}

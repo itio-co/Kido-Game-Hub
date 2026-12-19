@@ -33,7 +33,8 @@ const registryJs = ts.transpileModule(registrySource,{
 const { findAsset } = await import(`data:text/javascript;base64,${Buffer.from(registryJs).toString('base64')}`);
 const registered = findAsset(asset.slug);
 assert.equal(registered.id,asset.id);
-assert.equal(registered.ref.src,'/nested/game/showcase/clock-ref.png');
+assert.equal(registered.ref.src,'','the clock reference crop is God-only');
+assert.equal(registered.ref.privateFile,'ref/clock-ref');
 assert.deepEqual(registered.variants.map(v=>v.id),['lowpoly','master']);
 assert.equal(itemOfSlug(registered.slug),'clock');
 assert.ok(resolveEditorPath(fileURLToPath(new URL('assets-src/',base)),'clock','lowpoly.edits.json').endsWith('/clock/editor/lowpoly.edits.json'));
@@ -43,7 +44,7 @@ console.log('ok - clock registry, subfolder URLs and editor source directory');
 const source = await read(`assets-src/clock/${asset.source.archivedMockup}`);
 assert.equal(crypto.createHash('sha256').update(source).digest('hex'),asset.source.sha256);
 const crop = await read('assets-src/clock/ref/clock-ref.png');
-assert.deepEqual(crop,await read('public/showcase/clock-ref.png'));
+await assert.rejects(read('public/showcase/clock-ref.png'), { code: 'ENOENT' }, 'no public copy of the clock reference');
 assert.equal(crypto.createHash('sha256').update(crop).digest('hex'),asset.ref.cropSha256);
 assert.equal(crop.readUInt32BE(16),registered.ref.width);
 assert.equal(crop.readUInt32BE(20),registered.ref.height);

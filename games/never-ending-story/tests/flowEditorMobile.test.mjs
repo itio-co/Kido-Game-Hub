@@ -25,6 +25,6 @@ ok('mobile single-pane layout with pane switcher');
 assert.ok(/\.fe-mpanes \{ display: none; \}/.test(editor), 'switcher hidden on desktop');
 ok('desktop layout keeps the switcher hidden');
 
-assert.equal(manifest.version, '0.1.6');
+assert.equal(manifest.version, '0.1.7');
 assert.ok(!manifest.description.includes('Desktop only'), 'manifest no longer says desktop only');
 ok('flow-editor 0.1.5');
