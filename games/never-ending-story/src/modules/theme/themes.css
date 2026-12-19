@@ -849,9 +849,13 @@
   --mwd-cat-shadow: rgba(74, 52, 35, 0.32);
   --mwd-tile: #f4e6d0;
   --mwd-spark: #ffe08a;
-  --mwd-fish: #7eb0d4;
-  --mwd-fish-deep: #5e93b8;
-  --mwd-fish-ink: #2c4a66;
+  --mwd-fish: #6e93ad;
+  --mwd-fish-deep: #587c96;
+  --mwd-fish-ink: #4a3423;
+  --mwd-platu: #6e93ad;
+  --mwd-platu-deep: #587c96;
+  --mwd-platu-stripe: #3d6278;
+  --mwd-platu-belly: #f6f1e7;
   --mwd-apply: #e8893a;
   --mwd-apply-ink: #fffdf8;
   --mwd-c0: #f7b7c8;

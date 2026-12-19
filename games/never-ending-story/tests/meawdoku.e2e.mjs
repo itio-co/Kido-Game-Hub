@@ -49,7 +49,7 @@ const scoreNum = async (id) => Number((await page.locator('[data-testid="' + id 
 
 await open();
 assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons on the intro');
-assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 2, 'controls and sound stay in the how-to');
+assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 6, 'each tip is its own bullet');
 assert.match(await page.locator('[data-testid="mwd-howto"]').innerText(), /ตั้งค่า/, 'how-to says sound is enabled in Settings');
 assert.equal(await stage.getAttribute('data-sfx'), 'ready', 'sound buffers preloaded on the intro');
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();

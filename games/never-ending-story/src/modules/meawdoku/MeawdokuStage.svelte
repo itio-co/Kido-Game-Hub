@@ -66,7 +66,6 @@
 
   const preview = $derived(settingsFor(difficulty, pick || null));
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
-  const howto = $derived(t('meawdoku.howto').split('\n').map((s) => s.trim()).filter(Boolean));
   const n = $derived(run?.puzzle.size ?? SIZE[difficulty]);
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
@@ -413,7 +412,12 @@
         <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
         {@render ruleCards(false)}
         <ul class="mwd-howto" data-testid="mwd-howto">
-          {#each howto as line}<li>{line}</li>{/each}
+          <li>{t('meawdoku.ctrl.tap')}</li>
+          <li>{t('meawdoku.ctrl.double')}</li>
+          <li>{t('meawdoku.ctrl.drag')}</li>
+          <li>{t('meawdoku.tip.life')}</li>
+          <li>{t('meawdoku.tip.mode')}</li>
+          <li>{t('meawdoku.tip.sound')}</li>
         </ul>
         <div class="mwd-field">
           <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
@@ -454,12 +458,7 @@
       {:else}
         <span class="mwd-pill mwd-fish" data-testid="mwd-lives" data-left={fish} aria-label={t('meawdoku.lives')}>
           {#each Array.from({ length: Number(settings.lives) }, (_, i) => i) as i (i)}
-            <svg class="mwd-mack" class:gone={i >= (fish ?? 0)} class:flip={fx?.kind === 'bad' && i === run.mistakes - 1} viewBox="0 0 48 24" aria-hidden="true">
-              <ellipse cx="20" cy="12" rx="13" ry="7" fill="var(--mwd-fish)" stroke="var(--mwd-fish-ink)" stroke-width="1.6"/>
-              <path d="M32 12l12-8v16z" fill="var(--mwd-fish-deep)" stroke="var(--mwd-fish-ink)" stroke-width="1.6" stroke-linejoin="round"/>
-              <circle cx="12" cy="10" r="1.3" fill="var(--mwd-fish-ink)"/>
-              <path d="M16 7c3 2 3 6 0 8" fill="none" stroke="var(--mwd-fish-ink)" stroke-width="1.2"/>
-            </svg>
+            {@render plaTu(i >= (fish ?? 0), fx?.kind === 'bad' && i === run.mistakes - 1)}
           {/each}
         </span>
       {/if}
@@ -559,7 +558,11 @@
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3" fill="var(--mwd-eye)"/><circle cx="16" cy="12" r="3" fill="var(--mwd-stripe)"/></svg><span>{t('meawdoku.ctrl.double')}</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-1 8-6 14-8" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round"/><path d="M15 6l4 2-3 3" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{t('meawdoku.ctrl.drag')}</span></li>
       </ul>
-      <p class="mwd-note">{t('meawdoku.ctrl.note')}</p>
+      <ul class="mwd-howto" data-testid="mwd-help-tips">
+        <li>{t('meawdoku.tip.life')}</li>
+        <li>{t('meawdoku.tip.mode')}</li>
+        <li>{t('meawdoku.tip.sound')}</li>
+      </ul>
       <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson(); }}>{t('meawdoku.tryLesson')}</button>
       <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
     </section>
@@ -659,6 +662,22 @@
   </svg>
 {/snippet}
 
+{#snippet plaTu(dim: boolean, flipping: boolean)}
+  <svg class="mwd-mack" class:gone={dim} class:flip={flipping} viewBox="0 0 76 40" aria-hidden="true">
+    <path class="back" d="M8 31c-1-6 4-10 9-11 2-6 10-9 20-8 16 1 24 7 25 14 1 9-10 14-22 14-8 0-16-1-20-6-2 2-6 3-12-3z"/>
+    <path class="tail" d="M56 13 74 3 63 16 74 29 56 21c-1 2-3 2 0-8z"/>
+    <path class="belly" d="M24 22c4 8 16 10 28 7 3-1 5-3 5-3-8 4-18 5-26 2-5-2-8-4-7-6z"/>
+    <path class="fin" d="M34 8c2-6 10-6 12 1-4 1-8 1-12-1z"/>
+    <path class="fin" d="M22 18c-5 3-4 8 1 8 2-3 2-6-1-8z"/>
+    <path class="stripe" d="M30 12c4 2 8-1 14 1"/>
+    <path class="stripe" d="M28 16c5 2 9-1 16 1"/>
+    <path class="stripe" d="M30 20c4 2 8-1 13 1"/>
+    <path class="gill" d="M18 18c2 3 1 6-1 8"/>
+    <circle class="eye" cx="12" cy="26" r="2.2"/>
+    <circle class="catch" cx="11.3" cy="25.3" r="0.75"/>
+  </svg>
+{/snippet}
+
 {#snippet markX(draw: boolean, out: boolean, ghost: boolean)}
   <svg class="mwd-x" class:draw class:out class:ghost viewBox="0 0 24 24" aria-hidden="true">
     <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="var(--mwd-eye)" stroke-width="3.4" stroke-linecap="round"/>
@@ -721,9 +740,17 @@
   .mwd-clock, .mwd-score { font-weight: 800; white-space: nowrap; }
   .mwd-score, .mwd-final { color: var(--coin, var(--accent)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
-  .mwd-fish { display: flex; gap: 2px; }
-  .mwd-mack { width: 28px; height: 16px; }
-  .mwd-mack.gone { opacity: 0.25; }
+  .mwd-fish { display: flex; gap: 4px; }
+  .mwd-mack { width: 44px; height: 24px; overflow: visible; }
+  .mwd-mack .back, .mwd-mack .tail { fill: var(--mwd-platu); stroke: var(--mwd-eye); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .mwd-mack .tail { fill: var(--mwd-platu-deep); }
+  .mwd-mack .belly { fill: var(--mwd-platu-belly); stroke: none; }
+  .mwd-mack .fin { fill: var(--mwd-platu-deep); stroke: var(--mwd-eye); stroke-width: 1.15; stroke-linejoin: round; }
+  .mwd-mack .stripe { fill: none; stroke: var(--mwd-platu-stripe); stroke-width: 1.35; stroke-linecap: round; }
+  .mwd-mack .gill { fill: none; stroke: var(--mwd-eye); stroke-width: 1.1; stroke-linecap: round; opacity: 0.75; }
+  .mwd-mack .eye { fill: var(--mwd-eye); stroke: none; }
+  .mwd-mack .catch { fill: var(--mwd-catch); stroke: none; }
+  .mwd-mack.gone { opacity: 0.28; }
   .mwd-mack.flip { animation: mwd-flip 400ms ease; }
   .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
   .mwd-strip { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; }
