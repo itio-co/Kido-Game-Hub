@@ -77,6 +77,11 @@ function precachePlugin(): Plugin {
   };
 }
 
+/** The app and incremental lab chunks must share one Svelte module. Lab chunks import it through the import map emitted by scripts/buildModules.mjs; bundling a second copy leaves their effects and context unset. */
+function externalSvelte(id: string): boolean {
+  return id === 'svelte' || id.startsWith('svelte/');
+}
+
 export default defineConfig({
   plugins: [svelte(), assetManifestPlugin(), playgroundsPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin()],
   base: './',
@@ -84,6 +89,9 @@ export default defineConfig({
   preview: { host: true, port: 4173 },
   build: {
     chunkSizeWarningLimit: 800,
-    rollupOptions: { input: { main: 'index.html', god: 'god.html', editor: 'editor.html' } },
+    rollupOptions: {
+      external: externalSvelte,
+      input: { main: 'index.html', god: 'god.html', editor: 'editor.html' },
+    },
   },
 });

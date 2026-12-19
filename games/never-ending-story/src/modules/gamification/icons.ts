@@ -73,6 +73,11 @@ const GLYPHS: Record<string, string> = {
     `<path ${S} d="M18.7 8v32M29.3 8v32M8 18.7h32M8 29.3h32"/>` +
     `<path stroke="currentColor" stroke-width="4.2" stroke-linecap="round" d="M8 24h32M24 8v32"/>` +
     `<circle ${F} cx="13.3" cy="13.3" r="2.1"/>`,
+  'first-clear:meawdoku':
+    `<path ${S} d="M15 24 10 11l12 8M33 24l5-13-12 8"/>` +
+    `<circle ${S} cx="24" cy="28" r="13"/>` +
+    `<circle ${F} cx="19" cy="27" r="1.7"/><circle ${F} cx="29" cy="27" r="1.7"/>` +
+    `<path ${S} d="M19.5 33.5c1.8 2.4 7.2 2.4 9 0"/>`,
   'first-clear:cross':
     `<rect ${S} x="8" y="8" width="32" height="32" rx="3"/><path ${S} d="M8 19h32M8 29h32M19 8v32M29 8v32"/>` +
     `<path ${F} d="M19 8h10v11H19zM8 29h11v11H8zM29 29h11v11H29z"/>`,

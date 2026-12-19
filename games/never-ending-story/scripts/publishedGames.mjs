@@ -125,6 +125,15 @@ const KNOWN_PRACTICE_META = {
     caseNo: 'lab',
     order: 120,
   },
+  meawdoku: {
+    id: 'a4c0e001-0000-4000-8000-0000000000cd',
+    title: 'เหมียวดูกุ',
+    titleEn: 'Meawdoku',
+    icon: '🐱',
+    group: 'logic',
+    caseNo: 'lab',
+    order: 125,
+  },
   'quiz-dash': {
     id: 'a4c0e001-0000-4000-8000-0000000000cb',
     title: 'ศึกตอบไว',

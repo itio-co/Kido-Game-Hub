@@ -3,7 +3,7 @@
 | ฟิลด์ | ค่า |
 |---|---|
 | kind | feature |
-| เวอร์ชัน | 1.5.1 |
+| เวอร์ชัน | 1.5.2 |
 | เทมเพลต | `docs/gdd/TEMPLATE.md` |
 | อ้างอิง | GDD หลัก `docs/design/never-ending-story-game-spec-v0.4-th.md` · การออกแบบที่อนุมัติแล้ว DESIGN.md / SCHEMA.md (3 ธ.ค. 2569) |
 
@@ -86,6 +86,7 @@ D1 migration `015a_gam_evidence.sql` (15 ตาราง + ทริกเกอ
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
+| 1.5.2 | 0.13.0 | ไอคอนผ่านครั้งแรกของเหมียวดูกุ (`first-clear:meawdoku`) ใน `icons.ts` ชุดนิยาม `achievements.json` คีย์ `1.5.2` เท่า `1.5.1` (กติกาไม่เปลี่ยน) |
 | 1.5.1 | — | ไอคอนผ่านครั้งแรกของซูโดกุ (`first-clear:sudoku`) ใน `icons.ts` ชุดนิยาม `achievements.json` คีย์ `1.5.1` เท่า `1.5.0` (กติกาไม่เปลี่ยน) |
 | 1.3.2 | 0.11.2 | การ์ดสตรีค (`StreakPanel`) ไม่มีแถบ/ลิงก์ Achievement อีกต่อไป ไม่ว่าจะมี flag `feature:achievements-page` หรือไม่ (คำขอ izCgydvsZK3pWi1Z3_mk9NQE) หน้า Achievement เปิดจากปุ่มในห้องของฉัน |
 | 1.3.1 | 0.11.1 | การ์ดสตรีค (`StreakPanel`) ไม่ลิสต์ขั้นสตรีค 7/14/30/60/90 อีกต่อไป ไม่ว่า flag `feature:achievements-page` จะเปิดหรือปิด ขั้นเหล่านี้อยู่ที่หน้า Achievement เท่านั้น · ลิงก์ไปหน้า Achievement พร้อมจำนวนที่ได้แล้วยังแสดงเมื่อมี flag ถ้าไม่มี flag ก็ซ่อนลิงก์ ไม่ดึงรายการขั้นกลับมาบนการ์ด · ชุดนิยาม `achievements.json` 1.3.1 เท่า 1.3.0 |

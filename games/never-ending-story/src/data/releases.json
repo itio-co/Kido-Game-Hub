@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.0",
+      "date": "2026-12-19",
+      "title": {
+        "en": "Meawdoku, a cat logic puzzle, joins the lab",
+        "th": "เหมียวดูกุ ปริศนาตรรกะน้องแมว เข้าแล็บ"
+      },
+      "body": {
+        "en": "A new lab puzzle, Meawdoku: place one cat in every row, column and coloured cushion, and keep the cats from touching. It is for the team lab only, so players do not see it yet.",
+        "th": "ปริศนาแล็บใหม่ เหมียวดูกุ: วางแมวหนึ่งตัวในทุกแถว ทุกคอลัมน์ และทุกเบาะสี และไม่ให้แมวแตะกัน เป็นเกมในแล็บของทีม ผู้เล่นยังไม่เห็น"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.0"
+    },
+    {
       "version": "0.12.3",
       "date": "2026-12-16",
       "title": {

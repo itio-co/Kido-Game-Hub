@@ -1,0 +1,71 @@
+/**
+ * Play profiles of Meawdoku (GAME-0014 section 7) on the common profile module. Code defaults work with no D1 rows
+ * (migration 029 not applied yet); God edits, copies and hides them on #/profiles. The game picks the profile by
+ * difficulty unless the lab picked one. Board size stays with the difficulty, not in the profile.
+ */
+import { registerProfiles } from '../profile/registry.ts';
+import type { ProfileField } from '../profile/schema.ts';
+import type { Difficulty } from './generator.ts';
+
+export type MeawdokuSettings = {
+  lives: 'off' | '1' | '3' | '5';
+  controls: 'hamdoku' | 'modeToggle';
+  timer: 'countUp' | 'hidden';
+  autoX: boolean;
+  regionHighlight: boolean;
+  regionPatterns: boolean;
+  showRegionBorders: boolean;
+  undo: boolean;
+  /** null = no limit. */
+  maxHints: number | null;
+  animations: boolean;
+  sound: boolean;
+  haptics: boolean;
+};
+
+const on = (th: string, en: string) => ({ th, en });
+export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
+  { id: 'lives', type: 'enum', label: on('ชีวิต (ปลาทู) ก่อนแพ้', 'Lives (mackerel) before a loss'), options: [
+    { value: 'off', label: on('ไม่แพ้', 'Never lose') }, { value: '1', label: on('1 ชีวิต', '1') }, { value: '3', label: on('3 ชีวิต', '3') }, { value: '5', label: on('5 ชีวิต', '5') },
+  ] },
+  { id: 'controls', type: 'enum', label: on('วิธีแตะ', 'Controls'), options: [
+    { value: 'hamdoku', label: on('แตะ = X, แตะสองครั้ง = แมว', 'Tap = X, double tap = cat') },
+    { value: 'modeToggle', label: on('ปุ่มสลับ X / แมว', 'X / cat mode button') },
+  ] },
+  { id: 'timer', type: 'enum', label: on('ตัวจับเวลา', 'Timer'), options: [
+    { value: 'countUp', label: on('นับขึ้น', 'Count up') }, { value: 'hidden', label: on('จับเวลาแต่ไม่แสดง', 'Timed, not shown') },
+  ] },
+  { id: 'autoX', type: 'boolean', label: on('ปุ่ม X อัตโนมัติ (กดเอง ไม่เติมให้)', 'Auto-X button (manual, never fills by itself)') },
+  { id: 'regionHighlight', type: 'boolean', label: on('ไฮไลต์แถว คอลัมน์ พื้นที่ และช่องรอบแมว', 'Highlight the row, column, region and neighbours') },
+  { id: 'regionPatterns', type: 'boolean', label: on('ลายบนเบาะ (ช่วยคนแยกสีลำบาก)', 'Patterns on cushions (colour-blind aid)') },
+  { id: 'showRegionBorders', type: 'boolean', label: on('เส้นขอบพื้นที่หนา', 'Thick region borders') },
+  { id: 'undo', type: 'boolean', label: on('ปุ่มย้อนกลับ', 'Undo') },
+  { id: 'maxHints', type: 'number', label: on('คำใบ้สูงสุดต่อกระดาน (ว่าง = ไม่จำกัด)', 'Hints per board (empty = no limit)'), min: 0, max: 99, integer: true, nullable: true },
+  { id: 'animations', type: 'boolean', label: on('แอนิเมชันเล็กๆ', 'Small animations') },
+  { id: 'sound', type: 'boolean', label: on('เสียงของเกมนี้ (ต้องเปิดเสียงรวมด้วย)', 'Sounds for this game (global sound must be on too)') },
+  { id: 'haptics', type: 'boolean', label: on('สั่นสั้นๆ เมื่อวางแมว', 'Short vibration when a cat is placed') },
+];
+
+const BASE: MeawdokuSettings = {
+  lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
+  regionHighlight: true, regionPatterns: true, showRegionBorders: true, undo: true, maxHints: null,
+  animations: true, sound: true, haptics: false,
+};
+
+export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
+  ns: 'lab', id: 'meawdoku', owner: 'meawdoku', label: on('เหมียวดูกุ', 'Meawdoku'),
+  fields: MEAWDOKU_PROFILE_FIELDS,
+  fallback: 'meawdoku-normal',
+  profiles: [
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE } },
+  ],
+});
+
+/** The profile in force: the lab's pick when it exists and is not hidden, else the one for the difficulty. Never throws. */
+export function settingsFor(difficulty: Difficulty, profileId?: string | null): { id: string; values: MeawdokuSettings } {
+  const picked = profileId ? meawdokuProfiles.get(profileId) : undefined;
+  const p = picked && !picked.hidden ? picked : meawdokuProfiles.select({ difficulty });
+  return { id: p.id, values: p.values as unknown as MeawdokuSettings };
+}

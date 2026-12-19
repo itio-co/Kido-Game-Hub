@@ -25,7 +25,7 @@ const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const REPO_ROOT = path.resolve(DEFAULT_ROOT, '../..');
 const require = createRequire(import.meta.url);
 
-export const BUILDER_SCHEMA = 2;
+export const BUILDER_SCHEMA = 4;
 export const MAX_RETAINED = 10;
 
 /**
@@ -269,6 +269,27 @@ function cachedChunkPath(cacheDir, moduleId, contentHash) {
 
 // --- Shared Svelte runtime & chunk compilation ---
 
+/** Lab chunks import this runtime through the import map, while the app bundle has its own Svelte. `init_operations()` only runs from that copy's `mount()`, so a lab's first `get_first_child` would call an unset getter. Initialize on first DOM read. */
+function ensureDomOperationsInit() {
+  return {
+    name: 'nes-svelte-dom-init',
+    transform(code, id) {
+      if (!id.replaceAll('\\', '/').includes('internal/client/dom/operations.js')) return null;
+      const next = code
+        .replace(
+          'export function get_first_child(node) {\n\treturn /** @type {TemplateNode | null} */ (first_child_getter.call(node));\n}',
+          'export function get_first_child(node) {\n\tif (first_child_getter === undefined) init_operations();\n\treturn /** @type {TemplateNode | null} */ (first_child_getter.call(node));\n}',
+        )
+        .replace(
+          'export function get_next_sibling(node) {\n\treturn /** @type {TemplateNode | null} */ (next_sibling_getter.call(node));\n}',
+          'export function get_next_sibling(node) {\n\tif (next_sibling_getter === undefined) init_operations();\n\treturn /** @type {TemplateNode | null} */ (next_sibling_getter.call(node));\n}',
+        );
+      if (next === code) this.error(`nes-svelte-dom-init did not patch ${id}`);
+      return next;
+    },
+  };
+}
+
 async function emitSvelteRuntime(distDir) {
   const svelteRoot = path.dirname(require.resolve('svelte/package.json'));
   const outDir = path.join(distDir, 'modules', 'runtime');
@@ -278,6 +299,7 @@ async function emitSvelteRuntime(distDir) {
     root: svelteRoot,
     publicDir: false,
     logLevel: 'warn',
+    plugins: [ensureDomOperationsInit()],
     build: {
       outDir,
       emptyOutDir: true,
@@ -338,6 +360,11 @@ async function compileModuleChunk(mod, root, tmpDir) {
       },
       rollupOptions: {
         external: externalSvelte,
+        output: {
+          // Rolldown's lib build emits shared chunks beside mod.js and this writer only keeps mod.js, so those imports 404. Inline them. Svelte stays external and is resolved by the import map. codeSplitting: false inlines that external Svelte and mounts a second runtime, so keep inlineDynamicImports.
+          inlineDynamicImports: true,
+          manualChunks: undefined,
+        },
       },
     },
   });
@@ -496,15 +523,18 @@ export async function buildIncrementalModules(options = {}) {
   const published = buildPublishedGames(root);
   await writeFile(path.join(distDir, 'modules', 'published-games.json'), JSON.stringify(published, null, 2));
 
-  // Inject shared Svelte importmap into dist/index.html
-  const indexHtmlPath = path.join(distDir, 'index.html');
-  if (fs.existsSync(indexHtmlPath)) {
-    const html = await readFile(indexHtmlPath, 'utf8');
-    await writeFile(indexHtmlPath, injectImportMap(html, runtimeImports));
+  // Inject the shared Svelte import map into every app entry. Bare `svelte` imports in the app and in lab chunks resolve to this one runtime.
+  let indexHtmlPath = '';
+  for (const name of ['index.html', 'god.html', 'editor.html']) {
+    const htmlPath = path.join(distDir, name);
+    if (!fs.existsSync(htmlPath)) continue;
+    if (name === 'index.html') indexHtmlPath = htmlPath;
+    const html = await readFile(htmlPath, 'utf8');
+    await writeFile(htmlPath, injectImportMap(html, runtimeImports));
   }
 
   // Regenerate sw.js precache (excluding lazy modules/)
-  if (!skipPrecache && fs.existsSync(indexHtmlPath)) {
+  if (!skipPrecache && indexHtmlPath) {
     await generatePrecache(distDir);
   }
 

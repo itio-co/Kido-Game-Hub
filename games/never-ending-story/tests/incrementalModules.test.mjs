@@ -13,7 +13,7 @@ import { classifyChangedFiles, selectModuleTestCommands } from '../scripts/verif
 
 const NES_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// 1. Module discovery audit (Q2: 10 Lab games + 5 easy older games = 15)
+// 1. Module discovery audit (Q2: 11 Lab games + 5 easy older games = 16)
 const mods = listIncrementalModules(NES_ROOT);
 const ids = mods.map((m) => m.id);
 const expectedLab = [
@@ -21,6 +21,7 @@ const expectedLab = [
   'connecting-star',
   'knot-untangle',
   'lantern-shadow',
+  'meawdoku',
   'quiz-dash',
   'river-crossing',
   'squirrel-go-nuts',
@@ -35,7 +36,7 @@ for (const id of [...expectedLab, ...expectedOlder]) {
 for (const coreKept of ['crossword', 'jigsaw', 'slide', 'books', 'corporate-connect']) {
   assert.ok(!ids.includes(coreKept), `core-coupled module "${coreKept}" must stay in core`);
 }
-assert.equal(mods.length, 15, `expected 15 incremental modules, got ${mods.length}: ${ids.join(', ')}`);
+assert.equal(mods.length, 16, `expected 16 incremental modules, got ${mods.length}: ${ids.join(', ')}`);
 
 // 2. Content hash determinism (Q4: content hash only)
 const sudokuMod = mods.find((m) => m.id === 'sudoku');

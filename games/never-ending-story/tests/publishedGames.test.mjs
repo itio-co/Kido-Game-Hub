@@ -21,7 +21,7 @@ for (const id of HUB_LAB_GAME_IDS) {
   assert.equal(g.route, `#/play/${id}`);
 }
 
-// All 10 GOD-only lab games (including quiz-dash and star-spin!) present and godOnly
+// All GOD-only lab games (including quiz-dash, star-spin and meawdoku) present and godOnly
 const expectedGodLabs = [
   'stirfry-grandma',
   'connecting-star',
@@ -31,6 +31,7 @@ const expectedGodLabs = [
   'color-paths',
   'squirrel-go-nuts',
   'sudoku',
+  'meawdoku',
   'quiz-dash',
   'star-spin',
 ];
