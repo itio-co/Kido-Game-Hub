@@ -14,13 +14,22 @@ function modulesPlugin(): Plugin {
     name: 'nesg-modules',
     // `virtual:nes-module-tags`: { [moduleId]: tags } for modules with tags only (no other manifest fields reach players).
     resolveId(id) {
-      return id === 'virtual:nes-module-tags' ? '\0virtual:nes-module-tags' : null;
+      if (id === 'virtual:nes-module-tags') return '\0virtual:nes-module-tags';
+      if (id === 'virtual:nes-published-games') return '\0virtual:nes-published-games';
+      return null;
     },
     async load(id) {
-      if (id !== '\0virtual:nes-module-tags') return null;
-      // @ts-expect-error module has no types
-      const mod = (await import('./scripts/modules.mjs')) as { moduleTags(): Record<string, Record<string, boolean | string>> };
-      return `export default ${JSON.stringify(mod.moduleTags())};`;
+      if (id === '\0virtual:nes-module-tags') {
+        // @ts-expect-error module has no types
+        const mod = (await import('./scripts/modules.mjs')) as { moduleTags(): Record<string, Record<string, boolean | string>> };
+        return `export default ${JSON.stringify(mod.moduleTags())};`;
+      }
+      if (id === '\0virtual:nes-published-games') {
+        // @ts-expect-error module has no types
+        const pub = (await import('./scripts/publishedGames.mjs')) as { publishedGameCards(): unknown[] };
+        return `export default ${JSON.stringify(pub.publishedGameCards())};`;
+      }
+      return null;
     },
     async buildStart() {
       // @ts-expect-error module has no types
@@ -39,6 +48,12 @@ function modulesPlugin(): Plugin {
         const mod = (await import('./scripts/modules.mjs')) as { buildRegistry(): unknown };
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify(mod.buildRegistry()));
+      });
+      server.middlewares.use('/modules/published-games.json', async (_req, res) => {
+        // @ts-expect-error module has no types
+        const pub = (await import('./scripts/publishedGames.mjs')) as { buildPublishedGames(): unknown };
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(pub.buildPublishedGames()));
       });
     },
   };
