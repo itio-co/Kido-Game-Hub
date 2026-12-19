@@ -48,6 +48,7 @@
 <header class="play" data-testid="game-play-header" bind:this={root}>
   <div class="lead">
     {#if showHint && onHint}
+      <!-- Opt-in for a game whose board is padded below this row. The app hint lives on GameStatusBar. -->
       <button type="button" class="icon hint" data-testid="game-status-hint" aria-label={hintLabel} onclick={onHint}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M9 18h6M10 21h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />

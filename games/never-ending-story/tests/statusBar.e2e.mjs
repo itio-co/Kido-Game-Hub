@@ -1,4 +1,5 @@
-// Shared status bar: back, centered title, wifi, version, settings (gear rightmost). Hint/timer/trophy live in the play header below, with a gap.
+// Shared status bar: back, hint (left cluster), centered title, wifi, version, settings (gear rightmost).
+// Timer/trophy live in the play header below, with a gap. The hint must not cover another button.
 //   BASE=http://127.0.0.1:4192/ CHROME=/usr/bin/google-chrome-stable node tests/statusBar.e2e.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -112,13 +113,14 @@ function flowSave(screen, extra = {}) {
 }
 
 const appScreens = [
-  { id: 'home', wait: '.stage', save: flowSave('player-room', { context: 'hub', history: ['player-room'] }), expectBack: false, expectHint: true },
-  { id: 'room', wait: '.stage', save: flowSave('living-room', { history: ['player-room', 'event-select', 'living-room'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: true },
-  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: false },
-  { id: 'menu', wait: '.pgrid, .boardbtn', save: flowSave('practice', { history: ['player-room'], context: 'practice', evidence: [] }), expectBack: true, expectHint: false },
+  { id: 'home', wait: '.stage', save: flowSave('player-room', { context: 'hub', history: ['player-room'] }), expectBack: false, expectHint: true, expectPlay: false },
+  { id: 'room', wait: '.stage', save: flowSave('living-room', { history: ['player-room', 'event-select', 'living-room'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: true, expectPlay: false },
+  { id: 'case', wait: '[data-testid="case-board"]', save: flowSave('case-board', { history: ['player-room', 'event-select', 'living-room', 'notebook'], context: 'event' }), expectBack: false, expectEventBack: true, expectHint: false, expectPlay: false },
+  { id: 'menu', wait: '.pgrid, .boardbtn', save: flowSave('practice', { history: ['player-room'], context: 'practice', evidence: [] }), expectBack: true, expectHint: false, expectPlay: false },
+  { id: 'puzzle', wait: '[data-testid="crossword-submit"]', save: flowSave('crossword', { history: ['player-room', 'crossword'], context: 'event' }), expectBack: true, expectHint: true, expectPlay: true },
 ];
 
-for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 412, height: 915 }, { width: 360, height: 740 }]) {
   for (const screen of appScreens) {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true });
     const page = await ctx.newPage();
@@ -138,7 +140,7 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
     const title = page.getByTestId('game-status-title');
     await title.waitFor({ timeout: 10000 });
     const play = page.getByTestId('game-play-header');
-    const expectPlay = screen.expectHint;
+    const expectPlay = screen.expectPlay;
     if (expectPlay) await play.waitFor({ timeout: 10000 });
     else assert.equal(await play.count(), 0, `${screen.id}: no empty play header at ${viewport.width}`);
     const gear = page.getByTestId('hud-settings');
@@ -165,7 +167,7 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
       assert.ok(box, `${screen.id}: ${name} visible at ${viewport.width}`);
       boxes[name] = box;
     }
-    const barNames = Object.keys(boxes).filter((n) => n !== 'bar' && n !== 'play' && n !== 'hint');
+    const barNames = Object.keys(boxes).filter((n) => n !== 'bar' && n !== 'play');
     for (let i = 0; i < barNames.length; i++) {
       for (let j = i + 1; j < barNames.length; j++) {
         assert.ok(!overlaps(boxes[barNames[i]], boxes[barNames[j]]), `${screen.id}: ${barNames[i]} overlaps ${barNames[j]} at ${viewport.width}`);
@@ -184,12 +186,38 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 360, height: 740 }
     assert.ok(titleStyle.overflow === 'hidden' || titleStyle.overflowX === 'hidden', `${screen.id}: title overflow is hidden at ${viewport.width}`);
     if (boxes.play) {
       const playBox = boxes.play;
-      if (boxes.hint) {
-        const h = boxes.hint;
-        assert.ok(h.y + 1 >= playBox.y && h.y + h.height <= playBox.y + playBox.height + 4, `${screen.id}: hint stays in the play header at ${viewport.width}`);
-      }
       assert.ok(!overlaps(barBox, playBox), `${screen.id}: play header overlaps the status bar at ${viewport.width}`);
       assert.ok(playBox.y >= barBox.y + barBox.height + 8, `${screen.id}: play header needs a gap under the status bar at ${viewport.width} (gap=${(playBox.y - barBox.y - barBox.height).toFixed(1)})`);
+      if (boxes.hint) assert.ok(!overlaps(boxes.hint, playBox), `${screen.id}: hint overlaps the play header at ${viewport.width}`);
+    }
+    if (boxes.hint && screen.id === 'room' && viewport.width === 390) {
+      assert.ok(boxes.hint.x < 24, `${screen.id}: hint stays in the top-left slot (x=${boxes.hint.x.toFixed(1)}) at 390`);
+      assert.ok(boxes.hint.y < 20, `${screen.id}: hint stays on the status-bar row (y=${boxes.hint.y.toFixed(1)}) at 390`);
+    }
+    if (boxes.hint) {
+      const clashes = await page.evaluate(() => {
+        const hint = document.querySelector('[data-testid="game-status-hint"]');
+        const phone = document.querySelector('.phone');
+        if (!(hint instanceof HTMLElement) || !(phone instanceof HTMLElement)) return ['missing hint'];
+        const hb = hint.getBoundingClientRect();
+        const view = phone.getBoundingClientRect();
+        const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const out = [];
+        for (const node of phone.querySelectorAll('button, [role="button"]')) {
+          if (node === hint) continue;
+          const style = getComputedStyle(node);
+          if (style.pointerEvents === 'none' || style.visibility === 'hidden') continue;
+          const r = node.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) continue;
+          if (r.width * r.height > view.width * view.height * 0.25) continue;
+          if (hit(hb, r)) {
+            const name = node.getAttribute('data-testid') || node.getAttribute('aria-label') || node.getAttribute('class') || node.tagName;
+            out.push(`${name} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+          }
+        }
+        return out;
+      });
+      assert.deepEqual(clashes, [], `${screen.id}: hint overlaps another button at ${viewport.width}: ${clashes.join('; ')}`);
     }
     assert.ok(boxes.gear.x + 1 >= boxes.version.x + boxes.version.width - 2, `${screen.id}: gear is rightmost (right of the version chip) at ${viewport.width}`);
     const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);

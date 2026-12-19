@@ -919,6 +919,9 @@
       title={appBarTitle}
       onBack={appBarBack}
       onSettings={showPrologue ? undefined : () => { void openSettings(); }}
+      showHint={showAppHint}
+      hintLabel={appHintLabel}
+      onHint={onAppHint}
     >
       {#snippet afterTitle()}
         <VersionBadge inline onUnlock={onVersionUnlock} />
@@ -926,9 +929,6 @@
     </GameStatusBar>
     <GamePlayHeader
       timer={barTimer}
-      showHint={showAppHint}
-      hintLabel={appHintLabel}
-      onHint={onAppHint}
       meta={barMeta}
     />
   {/if}
