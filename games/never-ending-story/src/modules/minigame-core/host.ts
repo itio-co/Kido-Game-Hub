@@ -1,10 +1,10 @@
 import type { CompatibilityIssue } from './compatibility';
 
 /** Context a MinigameHost gives the games inside it (and their WinResultDialog). */
-export const HOST_KEY = Symbol('minigame-host');
+export const HOST_KEY = Symbol.for('nes.minigame-host');
 
 /** Reactive compatibility box (a $state object) so games can pause when the profile is not met. */
-export const COMPAT_KEY = Symbol('minigame-compat');
+export const COMPAT_KEY = Symbol.for('nes.minigame-compat');
 
 export type CompatStatus = {
   ok: boolean;
@@ -30,10 +30,10 @@ export type MinigameHostApi = {
 };
 
 /** Context a MinigameHost gives games so they can fill the shared top status bar. */
-export const STATUS_BAR_KEY = Symbol('minigame-status-bar');
+export const STATUS_BAR_KEY = Symbol.for('nes.minigame-status-bar');
 
 /** Optional App-level sound control for the minigame settings sheet. */
-export const MINIGAME_SETTINGS_KEY = Symbol('minigame-settings');
+export const MINIGAME_SETTINGS_KEY = Symbol.for('nes.minigame-settings');
 
 export type MetroControl = {
   on: boolean;

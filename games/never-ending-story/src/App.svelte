@@ -48,10 +48,7 @@
   import { awardFromResult, setRewardStore } from './modules/item';
   import './modules/item/discover';
   import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
-  import { StirFryGame } from './modules/stirfry';
-  import { PianoGame } from './modules/piano';
-  import { TypingGame } from './modules/typing';
-  import { TypistGame } from './modules/typist';
+  import { loadGameComponent } from './lib/moduleLoader';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { InviteGate } from './modules/invite';
   import { JoinRoom, LandingView, ShareSheet, shareCodeFromLocation, shareUrlFor } from './modules/share';
@@ -404,6 +401,32 @@
   /** The practice list shows lab cards while the role has lab:view and the GOD float shows (local toggle on, not signed out). No Lab button: the list is the only door. */
   const labListed = $derived(labAllowed && floatPrefs.on && !stayOut);
   $effect(() => session.setLabAccess(labListed));
+
+  type ExitGameComponent = Component<{ onExit: () => void }>;
+  let HubGameView = $state<{ id: string; Comp: ExitGameComponent } | null>(null);
+  const hubGameRouteId = $derived(
+    playingStirfry ? 'stirfry' : playingPiano ? 'piano' : playingTypist ? 'typist' : playingTyping ? 'typing' : null,
+  );
+  $effect(() => {
+    const id = hubGameRouteId;
+    if (!id) {
+      HubGameView = null;
+      return;
+    }
+    let cancelled = false;
+    const loader =
+      id === 'stirfry'
+        ? () => loadGameComponent<{ onExit: () => void }>('stirfry', 'StirFryGame', () => import('./modules/stirfry'))
+        : id === 'piano'
+          ? () => loadGameComponent<{ onExit: () => void }>('piano', 'PianoGame', () => import('./modules/piano'))
+          : id === 'typist'
+            ? () => loadGameComponent<{ onExit: () => void }>('typist', 'TypistGame', () => import('./modules/typist'))
+            : () => loadGameComponent<{ onExit: () => void }>('typing', 'TypingGame', () => import('./modules/typing'));
+    void loader().then((Comp) => {
+      if (!cancelled) HubGameView = { id, Comp };
+    });
+    return () => { cancelled = true; };
+  });
 
   let LabView = $state<Component<{ onClose: () => void }> | null>(null);
   $effect(() => {
@@ -990,28 +1013,13 @@
   {:else if showingBoard}
     <CompatibilityGate profile={SCENE_PORTRAIT_PROFILE} status={sceneCompat} onExit={toPractice} allowOrientationBypass={!streakPortraitOnly} />
     <LeaderboardView onExit={toPractice} useV2={hasAction(effective.actions, 'feature:leaderboard-v2')} onPlay={(game) => (window.location.hash = game === 'stirfry' ? '#/play/stirfry' : `#/challenge/${game}`)} />
-  {:else if playingStirfry}
-    <MinigameHost game="stirfry" label={gameLabel('stirfry')} onExit={toPractice}>
+  {:else if hubGameRouteId}
+    <MinigameHost game={hubGameRouteId} label={gameLabel(hubGameRouteId)} onExit={toPractice}>
       {#snippet children()}
-        <StirFryGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingPiano}
-    <MinigameHost game="piano" label={gameLabel('piano')} onExit={toPractice}>
-      {#snippet children()}
-        <PianoGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingTypist}
-    <MinigameHost game="typist" label={gameLabel('typist')} onExit={toPractice}>
-      {#snippet children()}
-        <TypistGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
-      {/snippet}
-    </MinigameHost>
-  {:else if playingTyping}
-    <MinigameHost game="typing" label={gameLabel('typing')} onExit={toPractice}>
-      {#snippet children()}
-        <TypingGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+        {#if HubGameView && HubGameView.id === hubGameRouteId}
+          {@const ActiveHubGame = HubGameView.Comp}
+          <ActiveHubGame onExit={() => { window.location.hash = ''; route = ''; void session.go('practice'); }} />
+        {/if}
       {/snippet}
     </MinigameHost>
   {:else if playingLab}

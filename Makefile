@@ -5,7 +5,7 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GAME := games/never-ending-story
 NPM ?= npm
 
-.PHONY: help install dev preview check check-modules storybook build-storybook test test-game test-shared build build-packages build-web build-worker verify
+.PHONY: help install dev preview check check-modules storybook build-storybook test test-game test-shared build build-packages build-web build-worker verify verify-changed module-rollback
 help:
 	@printf '%s\n' \
 	  'make install        Install locked npm workspace dependencies (npm ci)' \
@@ -18,6 +18,8 @@ help:
 	  'make build-web      Build game + God together (not independent modules)' \
 	  'make build-worker   Bundle the Worker without deploying it' \
 	  'make verify         Run checks, tests and complete local build in order' \
+	  'make verify-changed Fast verify for module-only changes (falls back to full verify)' \
+	  'make module-rollback MODULE=<id> [HASH=<hash>] Roll back one module in dist/modules/manifest.json' \
 	  'make preview        Preview the previously built static site' \
 	  'Independent module release is a future design; see game docs/build.md.'
 
@@ -74,3 +76,9 @@ verify:
 	$(MAKE) -C "$(ROOT)" check
 	$(MAKE) -C "$(ROOT)" test
 	$(MAKE) -C "$(ROOT)" build
+
+verify-changed:
+	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run verify:changed -- $(ARGS)
+
+module-rollback:
+	cd "$(ROOT)" && $(NPM) -w never-ending-story-game run module:rollback -- $(MODULE) $(HASH)
