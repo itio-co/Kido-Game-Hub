@@ -1,0 +1,32 @@
+statusMessage: Complete all 3 steps to post invoice #INV-2026-412.
+wizard:
+  activeStep: details
+ui:
+  submitModalOpen: false
+invoice:
+  number: INV-2026-412
+  vendor: Siam Precision Logistics
+  costCenter: ENG-INFRA
+  currency: THB
+  attachments:
+    - name: tax-invoice-2026-412.pdf
+      size: 248320
+      type: application/pdf
+      lastModified: 1766102400000
+lineItems:
+  - id: L-01
+    category: Cloud Hosting
+    description: Production cluster compute reservation (Dec 2026)
+    amount: 42500
+  - id: L-02
+    category: Logistics
+    description: Cold-chain express delivery Bangkok to Chiang Mai
+    amount: 18900
+  - id: L-03
+    category: Security
+    description: Annual SOC 2 penetration test retainer
+    amount: 65000
+  - id: L-04
+    category: Hardware
+    description: Rackmount UPS replacement battery pack
+    amount: 12400

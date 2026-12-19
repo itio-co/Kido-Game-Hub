@@ -98,6 +98,18 @@
     } else if (event.type === "resetProfile") {
       eng.setData(activeScenario.data);
       eng.setValue("statusMessage", "Reset Data to initial file.");
+    } else if (event.type === "openAuditDrawer") {
+      eng.setValue("ui.auditDrawerOpen", true);
+    } else if (event.type === "saveAuditNote") {
+      eng.setValue("statusMessage", "Saved vendor compliance audit note.");
+    } else if (event.type === "openApproveModal") {
+      eng.setValue("ui.approveModalOpen", true);
+    } else if (event.type === "confirmVendorApproval") {
+      eng.setValue("statusMessage", "Vendor tier upgrade approved and recorded.");
+    } else if (event.type === "openSubmitModal") {
+      eng.setValue("ui.submitModalOpen", true);
+    } else if (event.type === "confirmInvoiceSubmit") {
+      eng.setValue("statusMessage", "Invoice posted to Accounts Payable ledger.");
     }
   }
 

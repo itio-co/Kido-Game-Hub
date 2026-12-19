@@ -428,6 +428,299 @@ export const tailwindStyleAdapter: KidoStyleAdapter = {
         return { className: "w-full" };
       }
 
+
+      case "data-table": {
+        if (slot === "root") {
+          return { className: cx("flex flex-col", isCompact ? "gap-2" : "gap-3") };
+        }
+        if (slot === "toolbar") {
+          return { className: "flex flex-wrap items-center justify-between gap-2" };
+        }
+        if (slot === "search") {
+          return {
+            className: cx(
+              "rounded-[var(--kido-radius-md)] border border-[var(--kido-border-strong)] bg-[var(--kido-bg-surface)] text-[var(--kido-text-primary)] placeholder:text-[var(--kido-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--kido-border-accent)]",
+              isCompact ? "h-8 px-2.5 text-xs w-56" : "h-9 px-3 text-sm w-64"
+            ),
+          };
+        }
+        if (slot === "tableWrap") {
+          return {
+            className:
+              "w-full overflow-x-auto rounded-[var(--kido-radius-md)] border border-[var(--kido-border-default)]",
+          };
+        }
+        if (slot === "table") {
+          return { className: "w-full border-collapse text-left" };
+        }
+        if (slot === "thead") {
+          return { className: "bg-[var(--kido-bg-surface-subtle)] border-b border-[var(--kido-border-default)]" };
+        }
+        if (slot === "th") {
+          return {
+            className: cx(
+              "font-semibold uppercase tracking-wider text-[var(--kido-text-muted)] select-none whitespace-nowrap",
+              isCompact ? "px-2.5 py-1.5 text-[11px]" : "px-4 py-2.5 text-xs"
+            ),
+          };
+        }
+        if (slot === "tbody") {
+          return { className: "divide-y divide-[var(--kido-border-default)] bg-[var(--kido-bg-surface)]" };
+        }
+        if (slot === "tr") {
+          return { className: "hover:bg-[var(--kido-bg-surface-subtle)] transition-colors cursor-pointer" };
+        }
+        if (slot === "trSelected") {
+          return { className: "bg-[var(--kido-bg-info)] font-medium cursor-pointer" };
+        }
+        if (slot === "td") {
+          return {
+            className: cx(
+              "text-[var(--kido-text-primary)] align-middle",
+              isCompact ? "px-2.5 py-1.5 text-xs" : "px-4 py-2.5 text-sm"
+            ),
+          };
+        }
+        if (slot === "pagination") {
+          return {
+            className: "flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--kido-text-muted)]",
+          };
+        }
+        if (slot === "pageButton") {
+          return {
+            className:
+              "inline-flex items-center justify-center h-7 px-2.5 text-xs font-medium rounded-[var(--kido-radius-sm)] border border-[var(--kido-border-strong)] bg-[var(--kido-bg-surface)] text-[var(--kido-text-primary)] hover:bg-[var(--kido-bg-surface-subtle)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer",
+          };
+        }
+        return {
+          className: cx("text-center text-[var(--kido-text-muted)]", isCompact ? "py-4 text-xs" : "py-6 text-sm"),
+        };
+      }
+
+      case "master-detail": {
+        if (slot === "root") {
+          return {
+            className:
+              "grid grid-cols-1 md:grid-cols-[var(--kido-md-master,35%)_1fr] rounded-[var(--kido-radius-lg)] border border-[var(--kido-border-default)] bg-[var(--kido-bg-surface)] overflow-hidden",
+          };
+        }
+        if (slot === "master") {
+          return {
+            className:
+              "flex flex-col border-b md:border-b-0 md:border-r border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)]",
+          };
+        }
+        if (slot === "masterHeader") {
+          return { className: "p-3 border-b border-[var(--kido-border-default)] flex flex-col gap-2" };
+        }
+        if (slot === "search") {
+          return {
+            className:
+              "w-full h-8 px-2.5 text-xs rounded-[var(--kido-radius-md)] border border-[var(--kido-border-strong)] bg-[var(--kido-bg-surface)] text-[var(--kido-text-primary)] placeholder:text-[var(--kido-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--kido-border-accent)]",
+          };
+        }
+        if (slot === "list") {
+          return { className: "divide-y divide-[var(--kido-border-default)] overflow-y-auto max-h-[420px]" };
+        }
+        if (slot === "item") {
+          return {
+            className:
+              "w-full text-left px-3 py-2.5 hover:bg-[var(--kido-bg-surface)] transition-colors cursor-pointer flex items-center justify-between gap-2",
+          };
+        }
+        if (slot === "itemSelected") {
+          return {
+            className:
+              "w-full text-left px-3 py-2.5 bg-[var(--kido-bg-info)] border-l-2 border-l-[var(--kido-bg-accent)] font-medium cursor-pointer flex items-center justify-between gap-2",
+          };
+        }
+        if (slot === "detail") {
+          return { className: cx("flex flex-col min-w-0", isCompact ? "p-3 gap-2.5" : "p-5 gap-4") };
+        }
+        if (slot === "detailHeader") {
+          return {
+            className: "flex items-center justify-between gap-2 pb-2 border-b border-[var(--kido-border-default)]",
+          };
+        }
+        return { className: "p-6 text-center text-sm text-[var(--kido-text-muted)]" };
+      }
+
+      case "stepper": {
+        if (slot === "root") {
+          return { className: cx("flex flex-col", isCompact ? "gap-3" : "gap-5") };
+        }
+        if (slot === "header") {
+          return { className: "flex flex-wrap items-center gap-2" };
+        }
+        if (slot === "step") {
+          return {
+            className:
+              "inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--kido-radius-md)] border border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)] text-xs font-medium text-[var(--kido-text-muted)] transition-colors",
+          };
+        }
+        if (slot === "stepActive") {
+          return {
+            className:
+              "inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--kido-radius-md)] border border-[var(--kido-border-accent)] bg-[var(--kido-bg-accent)] text-xs font-semibold text-[var(--kido-text-on-accent)] shadow-xs",
+          };
+        }
+        if (slot === "stepCompleted") {
+          return {
+            className:
+              "inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--kido-radius-md)] border border-[var(--kido-text-success)]/30 bg-[var(--kido-bg-success)] text-xs font-semibold text-[var(--kido-text-success)] cursor-pointer",
+          };
+        }
+        if (slot === "content") {
+          return {
+            className: cx(
+              "rounded-[var(--kido-radius-lg)] border border-[var(--kido-border-default)] bg-[var(--kido-bg-surface)]",
+              isCompact ? "p-3.5" : "p-5"
+            ),
+          };
+        }
+        if (slot === "footer") {
+          return { className: "flex items-center justify-between gap-2 pt-1" };
+        }
+        return { className: "" };
+      }
+
+      case "modal": {
+        if (slot === "root") {
+          return { className: "fixed inset-0 z-50 flex items-center justify-center p-4" };
+        }
+        if (slot === "backdrop") {
+          return { className: "fixed inset-0 bg-black/50 backdrop-blur-[1px]" };
+        }
+        if (slot === "dialog") {
+          const widthCls =
+            size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : "max-w-lg";
+          return {
+            className: cx(
+              "relative z-10 w-full rounded-[var(--kido-radius-lg)] border border-[var(--kido-border-default)] bg-[var(--kido-bg-surface)] shadow-[var(--kido-shadow-md)] overflow-hidden flex flex-col max-h-[85vh]",
+              widthCls
+            ),
+          };
+        }
+        if (slot === "header") {
+          return {
+            className:
+              "flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)]",
+          };
+        }
+        if (slot === "title") {
+          return { className: "text-base font-semibold text-[var(--kido-text-primary)]" };
+        }
+        if (slot === "close") {
+          return {
+            className:
+              "inline-flex items-center justify-center h-7 w-7 rounded-[var(--kido-radius-sm)] text-[var(--kido-text-muted)] hover:bg-[var(--kido-bg-surface)] hover:text-[var(--kido-text-primary)] cursor-pointer",
+          };
+        }
+        if (slot === "body") {
+          return { className: "p-5 overflow-y-auto flex-1 flex flex-col gap-3" };
+        }
+        if (slot === "footer") {
+          return {
+            className:
+              "flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)]",
+          };
+        }
+        return { className: "" };
+      }
+
+      case "drawer": {
+        const placement = props?.placement === "left" ? "left" : "right";
+        if (slot === "root") {
+          return {
+            className: cx(
+              "fixed inset-0 z-50 flex",
+              placement === "left" ? "justify-start" : "justify-end"
+            ),
+          };
+        }
+        if (slot === "backdrop") {
+          return { className: "fixed inset-0 bg-black/45 backdrop-blur-[1px]" };
+        }
+        if (slot === "panel") {
+          const widthCls =
+            size === "sm" ? "max-w-xs" : size === "lg" ? "max-w-xl" : "max-w-md";
+          return {
+            className: cx(
+              "relative z-10 w-full h-full bg-[var(--kido-bg-surface)] border-[var(--kido-border-default)] shadow-[var(--kido-shadow-md)] flex flex-col",
+              placement === "left" ? "border-r" : "border-l",
+              widthCls
+            ),
+          };
+        }
+        if (slot === "header") {
+          return {
+            className:
+              "flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)]",
+          };
+        }
+        if (slot === "title") {
+          return { className: "text-base font-semibold text-[var(--kido-text-primary)]" };
+        }
+        if (slot === "close") {
+          return {
+            className:
+              "inline-flex items-center justify-center h-7 w-7 rounded-[var(--kido-radius-sm)] text-[var(--kido-text-muted)] hover:bg-[var(--kido-bg-surface)] hover:text-[var(--kido-text-primary)] cursor-pointer",
+          };
+        }
+        if (slot === "body") {
+          return { className: "p-5 overflow-y-auto flex-1 flex flex-col gap-3" };
+        }
+        if (slot === "footer") {
+          return {
+            className:
+              "flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--kido-border-default)] bg-[var(--kido-bg-surface-subtle)]",
+          };
+        }
+        return { className: "" };
+      }
+
+      case "file-upload": {
+        if (slot === "root") {
+          return { className: "flex flex-col gap-2" };
+        }
+        if (slot === "dropzone") {
+          return {
+            className: cx(
+              "flex flex-col items-center justify-center gap-1.5 rounded-[var(--kido-radius-lg)] border-2 border-dashed border-[var(--kido-border-strong)] bg-[var(--kido-bg-surface-subtle)] text-center transition-colors cursor-pointer hover:border-[var(--kido-border-accent)]",
+              isCompact ? "p-4" : "p-6",
+              disabled && "opacity-50 pointer-events-none"
+            ),
+          };
+        }
+        if (slot === "dropzoneActive") {
+          return {
+            className: cx(
+              "flex flex-col items-center justify-center gap-1.5 rounded-[var(--kido-radius-lg)] border-2 border-dashed border-[var(--kido-border-accent)] bg-[var(--kido-bg-info)] text-center transition-colors cursor-pointer",
+              isCompact ? "p-4" : "p-6"
+            ),
+          };
+        }
+        if (slot === "label") {
+          return { className: "text-sm font-medium text-[var(--kido-text-primary)]" };
+        }
+        if (slot === "hint") {
+          return { className: "text-xs text-[var(--kido-text-muted)]" };
+        }
+        if (slot === "list") {
+          return { className: "flex flex-col gap-1.5" };
+        }
+        if (slot === "item") {
+          return {
+            className:
+              "flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--kido-radius-md)] border border-[var(--kido-border-default)] bg-[var(--kido-bg-surface)] text-xs text-[var(--kido-text-primary)]",
+          };
+        }
+        if (slot === "error") {
+          return { className: "text-xs font-medium text-[var(--kido-text-danger)]" };
+        }
+        return { className: "" };
+      }
+
       default:
         return { className: "" };
     }

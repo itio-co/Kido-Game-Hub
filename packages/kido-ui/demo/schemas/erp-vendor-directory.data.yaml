@@ -1,0 +1,74 @@
+statusMessage: Ready — 8 supplier accounts loaded.
+activeVendorCode: VND-101
+selectedVendorCodes: []
+selectedVendor:
+  code: VND-101
+  name: Siam Precision Logistics
+  region: APAC — Bangkok
+  tier: Strategic
+  annualSpend: 420000
+  status: Verified
+  contact: somchai@siamprecision.co.th
+ui:
+  auditDrawerOpen: false
+  approveModalOpen: false
+  auditNote: Q4 tax clearance verified.
+  isoVerified: true
+  approvalSignoff: CFO-2026-19
+vendors:
+  - code: VND-101
+    name: Siam Precision Logistics
+    region: APAC — Bangkok
+    tier: Strategic
+    annualSpend: 420000
+    status: Verified
+    contact: somchai@siamprecision.co.th
+  - code: VND-102
+    name: Nordic Cloud Infrastructure
+    region: EMEA — Stockholm
+    tier: Preferred
+    annualSpend: 315000
+    status: Verified
+    contact: billing@nordiccloud.se
+  - code: VND-103
+    name: Pacific Rim Components
+    region: APAC — Singapore
+    tier: Strategic
+    annualSpend: 580000
+    status: Verified
+    contact: ops@pacificrim.sg
+  - code: VND-104
+    name: Apex Industrial Packaging
+    region: NA — Chicago
+    tier: Standard
+    annualSpend: 92000
+    status: Under Review
+    contact: ar@apexpack.com
+  - code: VND-105
+    name: Mekong Cold Chain Co.
+    region: APAC — Chiang Mai
+    tier: Preferred
+    annualSpend: 185000
+    status: Verified
+    contact: dispatch@mekongcold.th
+  - code: VND-106
+    name: Alpine Robotics GmbH
+    region: EMEA — Munich
+    tier: Strategic
+    annualSpend: 640000
+    status: Verified
+    contact: sales@alpinerobotics.de
+  - code: VND-107
+    name: Harbor Freight Forwarding
+    region: NA — Seattle
+    tier: Standard
+    annualSpend: 74500
+    status: Hold
+    contact: compliance@harborff.com
+  - code: VND-108
+    name: Solis Semiconductor Ltd.
+    region: APAC — Taipei
+    tier: Preferred
+    annualSpend: 298000
+    status: Under Review
+    contact: partners@solissemi.tw
