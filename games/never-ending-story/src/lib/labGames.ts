@@ -6,6 +6,7 @@
 import type { Component } from 'svelte';
 import MODULE_TAGS from 'virtual:nes-module-tags';
 import { isLab, normalizeTags, type ModuleTags } from './moduleTags';
+import { loadGameComponent } from './moduleLoader';
 
 const VIEWS = import.meta.glob('../modules/*/lab.ts') as Record<string, () => Promise<{ default: Component<{ onClose: () => void }> }>>;
 
@@ -46,5 +47,5 @@ export async function loadLab(id: string, allowed: boolean): Promise<Component<{
   if (allowed !== true) throw new Error('lab games are GOD only');
   const load = VIEWS[`../modules/${id}/lab.ts`];
   if (!load || !LAB_GAMES.some((g) => g.id === id && g.hasView)) throw new Error(`unknown lab game ${id}`);
-  return (await load()).default;
+  return loadGameComponent<{ onClose: () => void }>(id, 'default', load);
 }

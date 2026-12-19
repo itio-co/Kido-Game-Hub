@@ -139,7 +139,8 @@ export async function generatePrecache(outDir) {
     // GOD-only lab games (module tags.isLab): their lab chunk and wasm load on demand, never for players.
     if (!precacheIncludes(base)) return false;
     // God-only Playgrounds (dist/playgrounds/**, e.g. the Kido UI demo with Monaco) load on demand, never for players.
-    if (path.relative(outDir, file).split(path.sep).join('/').startsWith('playgrounds/')) return false;
+    const relPosix = path.relative(outDir, file).split(path.sep).join('/');
+    if (relPosix.startsWith('playgrounds/') || relPosix.startsWith('modules/')) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
   }).sort();
   const hash = createHash('sha256');
