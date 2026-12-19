@@ -100,6 +100,7 @@ const OWNER: Record<string, string> = {
   stars: 'star-rules',
   cfg: 'settings',
   prf: 'profile',
+  kidoUi: 'kido-ui-bridge',
 };
 
 function ownerFromSource(source: string): string {

@@ -16,6 +16,7 @@
   import { createBackSentinel } from './lib/backStack';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, WALLET_EVENT, walletStacks, type AchievementRowData, type Wallet } from './modules/gamification';
   import { KIDO_UI_SCREENS_FLAG, PlayerDossierKido, type DossierBagRow } from './modules/kido-ui-bridge';
+  import { readPlayerId } from './lib/playerId';
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
   import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
@@ -1266,7 +1267,7 @@
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
     {:else if overlay === 'kido-dossier' && kidoUiScreensOn && session.screen === 'player-room'}
       <PlayerDossierKido
-        playerName={save.player.name || t('kidoUi.dossier.title')}
+        playerName={readPlayerId().nickname || t('kidoUi.dossier.title')}
         roleLabel={effective.role ?? 'player'}
         themeId={parseTheme(save.player.uiTheme)}
         streakCount={streakView.count}
