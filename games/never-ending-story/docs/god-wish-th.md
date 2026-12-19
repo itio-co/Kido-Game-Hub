@@ -12,7 +12,7 @@
    ยกเลิกหรือส่งคำขอแล้วกลับไปหน้ารายการ
 3. แผ่น `WishSheet.svelte` เป็นหน้าฟอร์มคำขอใหม่เท่านั้น ไม่มีรายการคำขอในหน้าเดียวกัน ตรรกะขั้นอยู่ที่ `wishWizard.ts` ร่างและหมุดอยู่ที่ `wishDraft.ts` (ขั้นปัจจุบันเก็บใน `draft.step`)
 4. กดส่ง: `POST {APP_BASE}/api/wishes` ครั้งเดียว ส่ง `{text, screenshots, state, route, appVersion}` (เหมือนก่อนมี wizard: `text` ต่อท้ายด้วย `[รูป.หมุด] โน้ต` และ `state.wishMedia` เก็บพิกัดหมุด) (`screenshots` = ภาพทั้งหมดที่แนบ สูงสุด 6 ภาพ ภาพแรกคือภาพหลัก ไคลเอนต์เก่าส่ง `screenshot` ภาพเดียวได้ยังรับอยู่)
-5. เซิร์ฟเวอร์ตรวจเซสชัน GOD กรองความลับซ้ำ จำกัดขนาด ประทับเวลา สร้างลิงก์ตรวจข้อมูลอายุ 7 วัน และเก็บลง D1
+5. เซิร์ฟเวอร์ตรวจสิทธิ์ `wishes:create` กรองความลับซ้ำ จำกัดขนาด ประทับเวลา สร้างลิงก์ตรวจข้อมูลอายุ 7 วัน และเก็บลง D1 ถ้าผู้ส่งเป็นบทบาท God (`god` / `super_god` / `a_god` / เซสชันรหัสผ่าน) คำขอถูกเก็บเป็น `accepted` ทันที พร้อมแถวตรวจสอบ `accept` และถือว่าอ่านแล้วเมื่อเปิด flag `feature:wish-accepted-actions` (`nes-god-wish-auto-approve`, Wish #20) ผู้ส่งที่ไม่ใช่ God ยังเริ่มที่ `new`
 6. ห้องแชตพัฒนาดึงคำขอที่ยังไม่อ่านด้วย `GET /api/god/wishes?since=…&unread=1` (หรือสคริปต์ `nes-wishes.py`) แล้วนำไปทำ
 
 ## 2. การถ่ายภาพหน้าจอ (`capture.ts`)
@@ -29,7 +29,7 @@
 
 | เมธอด | เส้นทาง | หมายเหตุ |
 |---|---|---|
-| POST | `/api/wishes` (ชื่อย่อของ `/api/god/wishes`) | เก็บคำขอ ตอบ `{ok, wish}` ต้องมีบทบาท god ขึ้นไป |
+| POST | `/api/wishes` (ชื่อย่อของ `/api/god/wishes`) | เก็บคำขอ ตอบ `{ok, wish}` ต้องมี `wishes:create` ผู้ส่งที่เป็น God ได้ `status: accepted` ทันที |
 | GET | `/api/god/wishes?since=&unread=1&limit=&order=&page=` | เมทาดาทาอย่างเดียว ไม่มีภาพและ state ค่าเริ่มต้น `page=1` ตอบ `page`, `pageSize`, `total` ต้องมีบทบาท god ขึ้นไป |
 | GET | `/api/god/wishes/:id` | เมทาดาทา + `state` ที่กรองแล้ว ต้องมีบทบาท god ขึ้นไป |
 | GET | `/api/god/wishes/:id/screenshot` | ไฟล์ภาพที่ 0 (`private, no-store`) ต้องมีบทบาท god ขึ้นไป |

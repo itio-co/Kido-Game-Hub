@@ -98,9 +98,11 @@ const tok = sa.newServiceToken(new Uint8Array(32));
 assert.ok(tok.startsWith('nessa_'));
 assert.equal(await sa.tokenHash(tok), sha(tok), 'stored hash is SHA-256 hex');
 
-// ---- seed: three wishes (admin session)
+// ---- seed: three wishes from a player who may create wishes. A God submitter would already be accepted.
+const grant = await call('/api/god/policies', { method: 'POST', body: { name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] } });
+assert.equal(grant.status, 201, await grant.clone().text());
 const ids = [];
-for (const text of ['one', 'two', 'three']) ids.push((await ok(await call('/api/wishes', { method: 'POST', body: { text } }))).wish.id);
+for (const text of ['one', 'two', 'three']) ids.push((await ok(await call('/api/wishes', { method: 'POST', headers: bearer('player'), body: { text } }))).wish.id);
 let listed = await ok(await call('/api/god/wishes'));
 assert.ok(listed.wishes.every((w) => w.status === 'new'), 'existing/new rows are new');
 

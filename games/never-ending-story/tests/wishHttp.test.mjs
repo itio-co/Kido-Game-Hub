@@ -108,6 +108,9 @@ assert.equal(asGod.status, 200, 'a god player can post');
 const godWish = await asGod.json();
 assert.equal(godWish.wish.playerId, IDS.god);
 assert.equal(godWish.wish.role, 'god');
+assert.equal(godWish.wish.status, 'accepted', 'a God wish is auto-accepted');
+assert.equal(godWish.wish.decidedBy, `god:${IDS.god}`);
+assert.equal(godWish.wish.readAt, '2026-11-01T12:00:00.000Z');
 const listedByGod = await get('/api/god/wishes', bearer('god'));
 assert.equal(listedByGod.status, 200, 'a god player can list wishes');
 assert.equal((await listedByGod.json()).wishes[0].playerId, IDS.god);
@@ -145,7 +148,9 @@ for (const [i, at] of stamps.entries()) {
   const body = await res.json();
   ids.push(body.wish.id);
   assert.equal(body.wish.createdAt, new Date(at).toISOString());
-  assert.equal(body.wish.readAt, null);
+  assert.equal(body.wish.status, 'accepted', 'password session is a God: auto-accepted');
+  assert.equal(body.wish.decidedBy, 'password');
+  assert.equal(body.wish.readAt, new Date(at).toISOString());
   assert.equal(body.wish.playerId, null, 'password session has no player id');
   assert.equal(body.wish.role, 'super_god');
 }
@@ -205,23 +210,36 @@ const page2 = await list('?since=2026-11-26T10:00:00Z&limit=2&page=2');
 assert.equal(page2.page, 2);
 assert.deepEqual(page2.wishes.map((w) => w.id), ids.slice(2), 'page 2 is the remainder');
 
-// mark-read
+// mark-read still rejects a bad body. God-session wishes are already read (auto-accept).
 assert.equal((await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: '{}' }), env)).status, 400);
 assert.equal((await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ ids: ['../x'] }) }), env)).status, 400);
 const marked = await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ ids: [ids[0], ids[1], 'doesnotexist-0000000'] }) }), env);
 assert.equal(marked.status, 200);
-assert.equal((await marked.json()).marked, 2);
-assert.deepEqual((await list('?unread=1&since=2026-11-26T10:00:00Z')).wishes.map((w) => w.id), [ids[2]]);
-assert.deepEqual((await list('?unread=1&since=2026-11-27T10:00:00Z')).wishes.map((w) => w.id), [ids[2]]);
+assert.equal((await marked.json()).marked, 0, 'auto-accepted wishes are already read');
+assert.deepEqual((await list('?unread=1&since=2026-11-26T10:00:00Z')).wishes.map((w) => w.id), []);
 assert.equal((await list('?since=2026-11-26T10:00:00Z')).wishes.length, 3, 'read wishes stay listed without unread=1');
-const again = await (await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ ids: [ids[0]] }) }), env)).json();
-assert.equal(again.marked, 0, 'marking twice changes nothing');
-assert.ok((await list('?since=2026-11-26T10:00:00Z')).wishes[0].readAt, 'readAt is stamped');
+assert.ok((await list('?since=2026-11-26T10:00:00Z')).wishes[0].readAt, 'readAt is stamped at create');
 
-// super god token can mark-read too
+// A non-God granted wishes:create still starts at new, so mark-read has an unread row to stamp.
+const grant = await worker.fetch(req('/api/god/policies', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] }) }), env);
+assert.equal(grant.status, 201, await grant.clone().text());
+const pending = await post({ text: 'from a player' }, bearer('player'));
+assert.equal(pending.status, 200, await pending.clone().text());
+const pendingWish = await pending.json();
+assert.equal(pendingWish.wish.status, 'new', 'a player wish stays new');
+assert.equal(pendingWish.wish.readAt, null);
+assert.equal(pendingWish.wish.decidedBy, null);
+assert.equal(pendingWish.wish.role, 'player');
+const playerMarked = await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ ids: [pendingWish.wish.id] }) }), env);
+assert.equal(playerMarked.status, 200);
+assert.equal((await playerMarked.json()).marked, 1);
+const again = await (await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j({ cookie }), body: JSON.stringify({ ids: [pendingWish.wish.id] }) }), env)).json();
+assert.equal(again.marked, 0, 'marking twice changes nothing');
+
+// super god token can mark-read too (this God wish was already read)
 const superMarked = await worker.fetch(req('/api/god/wishes/mark-read', { method: 'POST', headers: j(bearer('super_god')), body: JSON.stringify({ ids: [ids[2]] }) }), env);
 assert.equal(superMarked.status, 200);
-assert.equal((await superMarked.json()).marked, 1);
+assert.equal((await superMarked.json()).marked, 0);
 
 // rate limit: a fixed clock far from the back-dated wishes above
 Date.now = () => Date.parse('2027-01-01T00:00:00Z');

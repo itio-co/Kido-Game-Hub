@@ -228,16 +228,20 @@ assert.deepEqual(cols(schemaDb, 'god_wish_images'), cols(sqlite, 'god_wish_image
 // ---- service account: narrow view, only accepted+ wishes, all images
 const acct = await ok(await call('/api/god/service-accounts', { method: 'POST', body: { name: 'images-bot' } }));
 const bot = { authorization: `Bearer ${acct.token}` };
-assert.equal((await call(`/api/god/wishes/${id}/images/1`, { headers: bot })).status, 404, 'a new wish is invisible to the bot');
-await ok(await call(`/api/god/wishes/${id}/accept`, { method: 'POST' }));
+const grant = await call('/api/god/policies', { method: 'POST', body: { name: 'player may wish', effect: 'allow', subjects: [{ type: 'role', id: 'player' }], actions: ['wishes:create'] } });
+assert.equal(grant.status, 201, await grant.clone().text());
+assert.equal((await call(`/api/god/wishes/${id}/images/1`, { headers: bot })).status, 200, 'a God wish is accepted on create, so the bot can read it');
 const botOne = await ok(await call(`/api/god/wishes/${id}`, { headers: bot }));
+assert.equal(botOne.wish.status, 'accepted');
 assert.equal(botOne.wish.imageCount, 3);
 assert.equal(botOne.wish.playerId, undefined);
 const botImg = await call(`/api/god/wishes/${id}/images/2`, { headers: bot });
 assert.equal(botImg.status, 200);
 assert.ok(Buffer.from(await botImg.arrayBuffer()).equals(bytesOf(shots[2])));
 assert.equal((await call(`/api/god/wishes/${id}/images/9`, { headers: bot })).status, 404);
-assert.equal((await call(`/api/god/wishes/${six.wish.id}/images/1`, { headers: bot })).status, 404, 'a still-new wish stays hidden');
+const hidden = await ok(await call('/api/wishes', { method: 'POST', headers: bearer('player'), body: { text: 'from a player', screenshots: [shots[0]] } }));
+assert.equal(hidden.wish.status, 'new');
+assert.equal((await call(path(hidden.wish.images[0].url), { headers: bot })).status, 404, 'a non-God wish stays hidden until accepted');
 
 // ---- client payload and send
 globalThis.location = { origin: 'https://games.itio.space' };
