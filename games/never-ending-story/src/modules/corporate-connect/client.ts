@@ -185,6 +185,13 @@ export async function fetchGodTenants() {
   return reqJson<{ ok: boolean; tenants?: GodTenantSummary[] }>(godTenantsUrl('tenants'));
 }
 
+export async function createGodTenant(input: { displayName: string; domain: string; seatLimit?: number | null; slug?: string }) {
+  return reqJson<{ ok: boolean; tenant?: GodTenantSummary & { created_at?: number } }>(godTenantsUrl('tenants'), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function patchGodTenant(tenantId: string, patch: { status?: 'active' | 'suspended' | 'offboarded'; seatLimit?: number | null }) {
   return reqJson<{ ok: boolean }>(godTenantsUrl(`tenants/${encodeURIComponent(tenantId)}`), {
     method: 'PATCH',

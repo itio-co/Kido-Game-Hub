@@ -505,6 +505,53 @@ export class CorpRegistryDb {
       .first<TenantDomainRow>();
   }
 
+  async findTenantBySlug(slug: string): Promise<{ tenant_id: string } | null> {
+    return this.db.prepare('SELECT tenant_id FROM tenants WHERE slug = ?').bind(slug).first<{ tenant_id: string }>();
+  }
+
+  /** God-provisioned tenant (no creator member yet): tenant + wrapped DEK/index key + domain. */
+  async createGodProvisionedTenant(args: {
+    tenant: TenantRow;
+    domain: TenantDomainRow;
+    key: TenantKeyRow;
+  }): Promise<void> {
+    const stmts = [
+      this.db
+        .prepare(
+          `INSERT INTO tenants (tenant_id, slug, display_name, status, seat_limit, storage_mode, reverify_days, nickname_policy, brand_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          args.tenant.tenant_id, args.tenant.slug, args.tenant.display_name, args.tenant.status, args.tenant.seat_limit,
+          args.tenant.storage_mode, args.tenant.reverify_days, args.tenant.nickname_policy, args.tenant.brand_json,
+          args.tenant.created_at, args.tenant.updated_at,
+        ),
+      this.db
+        .prepare(
+          `INSERT INTO tenant_keys (tenant_id, key_version, alg, wrapped_dek, wrapped_index_key, kek_version, created_at, destroyed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+        )
+        .bind(
+          args.key.tenant_id, args.key.key_version, args.key.alg, args.key.wrapped_dek, args.key.wrapped_index_key,
+          args.key.kek_version, args.key.created_at,
+        ),
+      this.db
+        .prepare(
+          `INSERT INTO tenant_domains (tenant_id, domain, domain_status, primary_admin_member_id, creator_member_id, otp_verified_at, dns_claimed_at, dns_claim_count)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          args.domain.tenant_id, args.domain.domain, args.domain.domain_status, args.domain.primary_admin_member_id,
+          args.domain.creator_member_id, args.domain.otp_verified_at, args.domain.dns_claimed_at, args.domain.dns_claim_count,
+        ),
+    ];
+    if (this.db.batch) {
+      await this.db.batch(stmts);
+      return;
+    }
+    for (const st of stmts) await st.run();
+  }
+
   async createTenantWithDomain(args: {
     tenant: TenantRow;
     domain: TenantDomainRow;

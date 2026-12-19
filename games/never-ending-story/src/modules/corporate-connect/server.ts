@@ -177,6 +177,28 @@ function displayNameFromDomain(domain: string): string {
   return label ? label[0]!.toUpperCase() + label.slice(1) : domain;
 }
 
+
+const PUBLIC_FREE_MAIL_DOMAINS = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.th', 'hotmail.com', 'outlook.com', 'live.com',
+  'msn.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'mail.com', 'gmx.com',
+  'yandex.com', 'zoho.com', 'hotmail.co.th', 'outlook.co.th',
+]);
+
+/** Normalize a corporate domain using the same rules as the OTP email flow (via normalizeEmail). */
+function normalizeCorporateDomain(raw: string): string | null {
+  const v = raw.trim().toLowerCase();
+  if (!v || v.includes('@')) return null;
+  const parsed = normalizeEmail(`probe@${v}`);
+  if (!parsed) return null;
+  if (PUBLIC_FREE_MAIL_DOMAINS.has(parsed.domain)) return null;
+  return parsed.domain;
+}
+
+function normalizeSlug(raw: string): string | null {
+  const s = raw.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{0,62}$/.test(s) ? s : null;
+}
+
 async function unwrapTenantKeys(
   scoped: TenantScopedDb,
   cryptoAdapter: CryptoAdapter,
@@ -1116,6 +1138,119 @@ export async function corporateGodApi(
   if (!env.CORP_DB) return err(503, 'corporate_connect_unconfigured');
 
   const registry = new CorpRegistryDb(env.CORP_DB);
+
+  if (path === '/tenants' && req.method === 'POST') {
+    if (!auth.canManage) return err(403, 'forbidden');
+    const kekBytes = await resolveKek(env);
+    if (!kekBytes) return err(503, 'corporate_connect_unconfigured');
+
+    const body = await readBody(req);
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 120) : '';
+    if (!displayName) return err(400, 'invalid_display_name');
+    const domain = typeof body.domain === 'string' ? normalizeCorporateDomain(body.domain) : null;
+    if (!domain) return err(400, 'invalid_domain');
+
+    let seatLimit: number | null = null;
+    if (body.seatLimit !== undefined && body.seatLimit !== null && body.seatLimit !== '') {
+      const n =
+        typeof body.seatLimit === 'string' && /^\d+$/.test(body.seatLimit.trim())
+          ? Number(body.seatLimit.trim())
+          : body.seatLimit;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n <= 0) return err(400, 'invalid_seat_limit');
+      seatLimit = n;
+    }
+
+    let slug: string;
+    if (body.slug !== undefined && body.slug !== null && body.slug !== '') {
+      if (typeof body.slug !== 'string') return err(400, 'invalid_slug');
+      const ns = normalizeSlug(body.slug);
+      if (!ns) return err(400, 'invalid_slug');
+      slug = ns;
+      if (await registry.findTenantBySlug(slug)) return err(409, 'slug_already_exists');
+    } else {
+      slug = slugFromDomain(domain);
+    }
+
+    if (await registry.findDomain(domain)) return err(409, 'domain_already_exists');
+
+    const now = nowMs(env);
+    const cryptoAdapter = getCrypto(env);
+    const tenantId = crypto.randomUUID();
+    const dek = cryptoAdapter.generateSymmetricKeyBytes();
+    const indexKey = cryptoAdapter.generateSymmetricKeyBytes();
+    const wrappedDek = await cryptoAdapter.wrapKey(kekBytes, dek, 1, fieldAad(tenantId, 'key-1', 'dek'));
+    const wrappedIndexKey = await cryptoAdapter.wrapKey(kekBytes, indexKey, 1, fieldAad(tenantId, 'key-1', 'index_key'));
+
+    try {
+      await registry.createGodProvisionedTenant({
+        tenant: {
+          tenant_id: tenantId,
+          slug,
+          display_name: displayName,
+          status: 'active',
+          seat_limit: seatLimit,
+          storage_mode: 'shared',
+          reverify_days: DEFAULT_REVERIFY_DAYS,
+          nickname_policy: 'player_choice',
+          brand_json: '{}',
+          created_at: now,
+          updated_at: now,
+        },
+        domain: {
+          tenant_id: tenantId,
+          domain,
+          // 001_corporate_connect.sql CHECK allows only 'otp_verified' | 'dns_claimed'; god provenance lives in tenant_audit.
+          domain_status: 'otp_verified',
+          primary_admin_member_id: null,
+          creator_member_id: null,
+          otp_verified_at: now,
+          dns_claimed_at: null,
+          dns_claim_count: 0,
+        },
+        key: {
+          tenant_id: tenantId,
+          key_version: 1,
+          alg: cryptoAdapter.alg,
+          wrapped_dek: JSON.stringify(wrappedDek),
+          wrapped_index_key: JSON.stringify(wrappedIndexKey),
+          kek_version: KEK_VERSION,
+          created_at: now,
+          destroyed_at: null,
+        },
+      });
+    } catch (e) {
+      if (await registry.findDomain(domain)) return err(409, 'domain_already_exists');
+      throw e;
+    }
+
+    const ipHash = await ipHashFor(cryptoAdapter, kekBytes, req);
+    await registry.scoped(tenantId).appendAudit({
+      at: now,
+      actorId: auth.actorId,
+      actorRole: auth.actorRole,
+      action: 'tenant.god_created',
+      targetId: tenantId,
+      ipHash,
+      detail: { domain, slug, seatLimit },
+    });
+
+    return json(
+      {
+        ok: true,
+        tenant: {
+          tenant_id: tenantId,
+          slug,
+          display_name: displayName,
+          status: 'active',
+          seat_limit: seatLimit,
+          domain,
+          domain_status: 'otp_verified',
+          created_at: now,
+        },
+      },
+      201,
+    );
+  }
 
   if (path === '/tenants' && req.method === 'GET') {
     if (!auth.canManage && !auth.canAudit) return err(403, 'forbidden');

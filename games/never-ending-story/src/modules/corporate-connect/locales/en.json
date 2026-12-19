@@ -43,5 +43,20 @@
   "corp.admin.offboard": "Offboard & shred keys",
   "corp.admin.noTenants": "No corporate tenants yet.",
   "corp.admin.activeMembers": "Active members",
-  "corp.admin.claims": "DNS claims"
+  "corp.admin.claims": "DNS claims",
+  "corp.admin.add": "Add Tenant",
+  "corp.admin.addTitle": "Add a new tenant",
+  "corp.admin.displayName": "Organization name",
+  "corp.admin.displayNamePh": "e.g. Acme Co., Ltd.",
+  "corp.admin.domain": "Corporate email domain",
+  "corp.admin.domainPh": "e.g. acme.co.th",
+  "corp.admin.seatLimit": "Seat limit (optional)",
+  "corp.admin.create": "Create tenant",
+  "corp.admin.cancel": "Cancel",
+  "corp.admin.created": "Tenant created.",
+  "corp.admin.err.invalid_display_name": "Please enter an organization name.",
+  "corp.admin.err.invalid_domain": "Please enter a valid corporate domain (public free-mail domains are not allowed).",
+  "corp.admin.err.invalid_seat_limit": "Seat limit must be a positive whole number.",
+  "corp.admin.err.domain_already_exists": "This domain already belongs to a tenant.",
+  "corp.admin.err.forbidden": "You do not have permission to create tenants."
 }

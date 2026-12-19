@@ -43,5 +43,20 @@
   "corp.admin.offboard": "เลิกใช้และทำลายกุญแจ",
   "corp.admin.noTenants": "ยังไม่มีองค์กรในระบบ",
   "corp.admin.activeMembers": "สมาชิกที่ใช้งาน",
-  "corp.admin.claims": "จำนวนครั้งรับสิทธิ์ DNS"
+  "corp.admin.claims": "จำนวนครั้งรับสิทธิ์ DNS",
+  "corp.admin.add": "เพิ่มองค์กร",
+  "corp.admin.addTitle": "เพิ่มองค์กรใหม่",
+  "corp.admin.displayName": "ชื่อองค์กร",
+  "corp.admin.displayNamePh": "เช่น บริษัท แอคมี จำกัด",
+  "corp.admin.domain": "โดเมนอีเมลองค์กร",
+  "corp.admin.domainPh": "เช่น acme.co.th",
+  "corp.admin.seatLimit": "จำนวนที่นั่งสูงสุด (ไม่บังคับ)",
+  "corp.admin.create": "สร้างองค์กร",
+  "corp.admin.cancel": "ยกเลิก",
+  "corp.admin.created": "สร้างองค์กรเรียบร้อยแล้ว",
+  "corp.admin.err.invalid_display_name": "กรุณากรอกชื่อองค์กร",
+  "corp.admin.err.invalid_domain": "กรุณากรอกโดเมนองค์กรที่ถูกต้อง (ไม่อนุญาตโดเมนอีเมลฟรีสาธารณะ)",
+  "corp.admin.err.invalid_seat_limit": "จำนวนที่นั่งต้องเป็นจำนวนเต็มบวก",
+  "corp.admin.err.domain_already_exists": "โดเมนนี้มีองค์กรอยู่แล้ว",
+  "corp.admin.err.forbidden": "คุณไม่มีสิทธิ์สร้างองค์กร"
 }

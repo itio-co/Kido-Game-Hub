@@ -528,3 +528,89 @@ function req(path, method = 'GET', bodyObj = null, token = null) {
   assert.equal(resLb.status, 200);
   console.log('✓ 4. Graceful 503 when CORP_DB/KEK unprovisioned + HSTS header on all Worker responses');
 }
+
+// 5. God POST /api/god/tenants — create tenant + wrapped DEK + tenant.god_created audit; validation, duplicates, permissions
+{
+  const mainSqlite = makeMainDb();
+  const corpSqlite = makeCorpDb();
+  const env = {
+    DB: d1(mainSqlite),
+    CORP_DB: d1(corpSqlite),
+    NES_CORP_KEK_V1: 'super-secret-kek-for-unit-tests-2026',
+    now: () => 1_800_000_000_000,
+  };
+  const manager = { actorId: 'super_god:test', actorRole: 'super_god', canManage: true, canAudit: true };
+  const auditor = { actorId: 'a_god:audit', actorRole: 'a_god', canManage: false, canAudit: true };
+  const post = (body, auth = manager, e = env) =>
+    corpServer.corporateGodApi(req('/api/god/tenants', 'POST', body), e, '/tenants', auth);
+
+  const ok = await post({ displayName: '  Acme Thailand  ', domain: ' ACME.co.th ', seatLimit: 50 });
+  assert.equal(ok.status, 201);
+  const okBody = await ok.json();
+  assert.equal(okBody.ok, true);
+  assert.equal(okBody.tenant.display_name, 'Acme Thailand');
+  assert.equal(okBody.tenant.domain, 'acme.co.th');
+  assert.equal(okBody.tenant.status, 'active');
+  assert.equal(okBody.tenant.seat_limit, 50);
+  assert.ok(okBody.tenant.slug.startsWith('acme-co-th-'));
+  const tid = okBody.tenant.tenant_id;
+  const row = corpSqlite.prepare('SELECT * FROM tenants WHERE tenant_id = ?').get(tid);
+  assert.equal(row.status, 'active');
+  const dom = corpSqlite.prepare('SELECT * FROM tenant_domains WHERE domain = ?').get('acme.co.th');
+  assert.equal(dom.tenant_id, tid);
+  assert.equal(dom.primary_admin_member_id, null);
+  const key = corpSqlite.prepare('SELECT * FROM tenant_keys WHERE tenant_id = ? AND key_version = 1').get(tid);
+  assert.ok(key && key.wrapped_dek && key.wrapped_index_key);
+  const kek = await cryptoMod.deriveKekBytes(env.NES_CORP_KEK_V1);
+  const dek = await cryptoMod.webCryptoAdapter.unwrapKey(kek, JSON.parse(key.wrapped_dek), cryptoMod.fieldAad(tid, 'key-1', 'dek'));
+  assert.equal(dek.length, 32);
+  const audit = corpSqlite.prepare('SELECT * FROM tenant_audit WHERE tenant_id = ? ORDER BY seq').all(tid);
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].action, 'tenant.god_created');
+  assert.equal(audit[0].actor_role, 'super_god');
+  assert.ok(!JSON.stringify(okBody).includes('wrapped'));
+
+  // Visible in God list
+  const list = await corpServer.corporateGodApi(req('/api/god/tenants'), env, '/tenants', manager);
+  assert.equal((await list.json()).tenants.length, 1);
+
+  // Duplicate domain (case-insensitive) -> 409
+  const dup = await post({ displayName: 'Acme Again', domain: 'acme.CO.th' });
+  assert.equal(dup.status, 409);
+  assert.equal((await dup.json()).error, 'domain_already_exists');
+
+  // Invalid inputs -> 400
+  for (const [body, code] of [
+    [{ displayName: '', domain: 'beta.co.th' }, 'invalid_display_name'],
+    [{ domain: 'beta.co.th' }, 'invalid_display_name'],
+    [{ displayName: 'Beta', domain: 'not a domain' }, 'invalid_domain'],
+    [{ displayName: 'Beta', domain: '' }, 'invalid_domain'],
+    [{ displayName: 'Beta', domain: 'gmail.com' }, 'invalid_domain'],
+    [{ displayName: 'Beta', domain: 'beta.co.th', seatLimit: 0 }, 'invalid_seat_limit'],
+    [{ displayName: 'Beta', domain: 'beta.co.th', seatLimit: 2.5 }, 'invalid_seat_limit'],
+    [{ displayName: 'Beta', domain: 'beta.co.th', slug: 'Bad Slug!' }, 'invalid_slug'],
+  ]) {
+    const r = await post(body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal((await r.json()).error, code, JSON.stringify(body));
+  }
+  assert.equal(corpSqlite.prepare('SELECT COUNT(*) AS n FROM tenants').get().n, 1);
+
+  // Explicit slug + null seat limit
+  const ok2 = await post({ displayName: 'Beta Corp', domain: 'beta.co.th', slug: 'beta', seatLimit: null });
+  assert.equal(ok2.status, 201);
+  const t2 = (await ok2.json()).tenant;
+  assert.equal(t2.slug, 'beta');
+  assert.equal(t2.seat_limit, null);
+
+  // Non-manager -> 403
+  const forbidden = await post({ displayName: 'Gamma', domain: 'gamma.co.th' }, auditor);
+  assert.equal(forbidden.status, 403);
+  assert.equal((await forbidden.json()).error, 'forbidden');
+
+  // Missing KEK -> 503
+  const noKek = await post({ displayName: 'Gamma', domain: 'gamma.co.th' }, manager, { DB: env.DB, CORP_DB: env.CORP_DB });
+  assert.equal(noKek.status, 503);
+  assert.equal((await noKek.json()).error, 'corporate_connect_unconfigured');
+  console.log('✓ 5. God POST /api/god/tenants creates tenant + DEK + audit; 409 duplicate, 400 invalid, 403 non-manager, 503 unconfigured');
+}

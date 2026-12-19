@@ -3,6 +3,7 @@
   import { t } from '../../lib/i18n';
   import {
     fetchGodTenantAudit,
+    createGodTenant,
     fetchGodTenants,
     patchGodTenant,
     type GodTenantSummary,
@@ -15,6 +16,74 @@
   let errorMsg = $state('');
   let auditFor = $state<string | null>(null);
   let auditRows = $state<OrgAuditItem[]>([]);
+  let showAdd = $state(false);
+  let addName = $state('');
+  let addDomain = $state('');
+  let addSeatLimit = $state('');
+  let addBusy = $state(false);
+  let addError = $state('');
+  let addOk = $state(false);
+
+  function addErrorText(code: string): string {
+    const key = 'corp.admin.err.' + code;
+    const txt = t(key);
+    return txt && txt !== key ? txt : code;
+  }
+
+  function resetAdd() {
+    addName = '';
+    addDomain = '';
+    addSeatLimit = '';
+    addError = '';
+  }
+
+  function toggleAdd() {
+    showAdd = !showAdd;
+    addOk = false;
+    if (!showAdd) resetAdd();
+  }
+
+  async function submitAdd(ev: Event) {
+    ev.preventDefault();
+    addError = '';
+    addOk = false;
+    const displayName = addName.trim();
+    const domain = addDomain.trim().toLowerCase();
+    const seatRaw = addSeatLimit.trim();
+    if (!displayName) {
+      addError = addErrorText('invalid_display_name');
+      return;
+    }
+    if (!domain || domain.includes('@') || !domain.includes('.')) {
+      addError = addErrorText('invalid_domain');
+      return;
+    }
+    let seatLimit: number | null = null;
+    if (seatRaw) {
+      const n = Number(seatRaw);
+      if (!Number.isInteger(n) || n <= 0) {
+        addError = addErrorText('invalid_seat_limit');
+        return;
+      }
+      seatLimit = n;
+    }
+    addBusy = true;
+    try {
+      const res = await createGodTenant({ displayName, domain, seatLimit });
+      if (res.ok) {
+        showAdd = false;
+        resetAdd();
+        addOk = true;
+        await load();
+      } else {
+        addError = addErrorText(res.data.error ?? 'HTTP ' + res.status);
+      }
+    } catch {
+      addError = 'network';
+    } finally {
+      addBusy = false;
+    }
+  }
 
   async function load() {
     loading = true;
@@ -60,9 +129,52 @@
 
 <section class="cc-admin" data-testid="god-corporate-admin">
   <header class="cc-admin-head">
-    <h2 class="cc-admin-title">{t('corp.admin.title')}</h2>
+    <div class="cc-admin-headrow">
+      <h2 class="cc-admin-title">{t('corp.admin.title')}</h2>
+      {#if !unconfigured}
+        <button
+          class="cc-admin-btn cc-admin-primary"
+          type="button"
+          data-testid="god-add-tenant-btn"
+          aria-expanded={showAdd}
+          onclick={toggleAdd}
+        >
+          {showAdd ? t('corp.admin.cancel') : '+ ' + t('corp.admin.add')}
+        </button>
+      {/if}
+    </div>
     <p class="cc-admin-sub">{t('corp.admin.subtitle')}</p>
   </header>
+
+  {#if showAdd && !unconfigured}
+    <form class="cc-admin-form" data-testid="god-add-tenant-form" onsubmit={submitAdd} novalidate>
+      <strong>{t('corp.admin.addTitle')}</strong>
+      <label class="cc-admin-field">
+        <span>{t('corp.admin.displayName')}</span>
+        <input class="cc-admin-input" type="text" bind:value={addName} placeholder={t('corp.admin.displayNamePh')} maxlength="120" data-testid="god-add-tenant-name" />
+      </label>
+      <label class="cc-admin-field">
+        <span>{t('corp.admin.domain')}</span>
+        <input class="cc-admin-input" type="text" bind:value={addDomain} placeholder={t('corp.admin.domainPh')} autocapitalize="off" spellcheck="false" data-testid="god-add-tenant-domain" />
+      </label>
+      <label class="cc-admin-field">
+        <span>{t('corp.admin.seatLimit')}</span>
+        <input class="cc-admin-input" type="number" min="1" step="1" inputmode="numeric" bind:value={addSeatLimit} data-testid="god-add-tenant-seats" />
+      </label>
+      {#if addError}
+        <p class="cc-admin-note cc-admin-err" role="alert" data-testid="god-add-tenant-error">{addError}</p>
+      {/if}
+      <div class="cc-admin-actions">
+        <button class="cc-admin-btn cc-admin-primary" type="submit" disabled={addBusy} data-testid="god-add-tenant-submit">
+          {t('corp.admin.create')}
+        </button>
+        <button class="cc-admin-btn" type="button" onclick={toggleAdd}>{t('corp.admin.cancel')}</button>
+      </div>
+    </form>
+  {/if}
+  {#if addOk}
+    <p class="cc-admin-note" role="status">{t('corp.admin.created')}</p>
+  {/if}
 
   {#if unconfigured}
     <p class="cc-admin-note">{t('corp.unconfigured')}</p>
@@ -160,6 +272,29 @@
     font-size: 0.82rem;
     cursor: pointer;
   }
+  .cc-admin-headrow { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+  .cc-admin-primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .cc-admin-btn:disabled { opacity: 0.6; cursor: default; }
+  .cc-admin-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.8rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .cc-admin-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; }
+  .cc-admin-input {
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    min-width: 0;
+  }
+  .cc-admin-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cc-admin-danger { border-color: var(--danger); color: var(--danger); }
   .cc-admin-audit { list-style: none; margin: 0; padding: 0.4rem 0 0; border-top: 1px solid var(--border); font-size: 0.8rem; display: flex; flex-direction: column; gap: 0.25rem; }
 </style>
