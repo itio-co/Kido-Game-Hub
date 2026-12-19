@@ -140,7 +140,10 @@ export async function generatePrecache(outDir) {
     if (!precacheIncludes(base)) return false;
     // God-only Playgrounds (dist/playgrounds/**, e.g. the Kido UI demo with Monaco) load on demand, never for players.
     const relPosix = path.relative(outDir, file).split(path.sep).join('/');
-    if (relPosix.startsWith('playgrounds/') || relPosix.startsWith('modules/')) return false;
+    // Lazy game chunks stay out of the precache. The shared Svelte runtime does not:
+    // the host bundle imports it through the import map, so offline play needs those files.
+    if (relPosix.startsWith('playgrounds/')) return false;
+    if (relPosix.startsWith('modules/') && !relPosix.startsWith('modules/runtime/')) return false;
     return base !== 'sw.js' && base !== 'god.html' && base !== 'modules.json' && !base.endsWith('.webmanifest');
   }).sort();
   const hash = createHash('sha256');
