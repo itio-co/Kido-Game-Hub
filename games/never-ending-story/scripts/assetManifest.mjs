@@ -62,6 +62,9 @@ export function assetManifestPlugin() {
       if (!norm.endsWith('/src/lib/assetUrl.ts') && !norm.endsWith('/src/lib/assetUrl.js')) return;
       if (!code.includes(SENTINEL)) this.error('assetUrl.ts manifest sentinel missing: '+id);
       const manifest = await buildAssetManifest(publicDir);
+      // Publish split (world 0.1.1): private pictures under public/ never get a versioned URL in the player bundle.
+      const { strippedPaths } = await import('./publishAssets.mjs');
+      for (const rel of strippedPaths()) delete manifest[rel];
       const baked = `const manifest: Record<string, string> = ${JSON.stringify(manifest)}; // nes-asset-manifest`;
       return { code: code.replace(SENTINEL, baked), map: null };
     },

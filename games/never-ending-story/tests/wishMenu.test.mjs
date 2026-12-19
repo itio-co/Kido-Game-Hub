@@ -6,8 +6,16 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const float = readFileSync(join(root, 'src/modules/god-mode/GodFloat.svelte'), 'utf8');
-const sheet = readFileSync(join(root, 'src/modules/god-mode/WishSheet.svelte'), 'utf8');
-const list = readFileSync(join(root, 'src/modules/god-mode/WishList.svelte'), 'utf8');
+const sheetSvelte = readFileSync(join(root, 'src/modules/god-mode/WishSheet.svelte'), 'utf8');
+const listSvelte = readFileSync(join(root, 'src/modules/god-mode/WishList.svelte'), 'utf8');
+const composerYaml = readFileSync(join(root, 'src/modules/god-mode/screens/wish-composer.ui.yaml'), 'utf8');
+const listYaml = readFileSync(join(root, 'src/modules/god-mode/screens/wish-list.ui.yaml'), 'utf8');
+const detailYaml = readFileSync(join(root, 'src/modules/god-mode/screens/wish-detail.ui.yaml'), 'utf8');
+const annotatorSvelte = readFileSync(join(root, 'src/modules/kido-ui-bridge/components/NesImageAnnotator.svelte'), 'utf8');
+const textareaSvelte = readFileSync(join(root, 'src/modules/kido-ui-bridge/components/NesTextarea.svelte'), 'utf8');
+const cardListSvelte = readFileSync(join(root, 'src/modules/kido-ui-bridge/components/NesWishCardList.svelte'), 'utf8');
+const sheet = sheetSvelte + '\n' + composerYaml + '\n' + annotatorSvelte + '\n' + textareaSvelte;
+const list = listSvelte + '\n' + listYaml + '\n' + detailYaml + '\n' + cardListSvelte;
 const th = JSON.parse(readFileSync(join(root, 'src/modules/god/locales/th.json'), 'utf8'));
 const en = JSON.parse(readFileSync(join(root, 'src/modules/god/locales/en.json'), 'utf8'));
 
@@ -38,20 +46,20 @@ assert.equal(sheet.includes('wish-sent-link'), false, 'no inspect link on the se
 assert.match(float, /onClose=\{closeWish\}/);
 assert.match(float, /listOpen = true/, 'cancel and submit return to the list');
 
-assert.match(sheet, /data-testid="wish-add-image"/);
+assert.match(sheet, /(?:data-testid="wish-add-image"|testid:\s*wish-add-image)/);
 assert.match(sheet, /data-testid="wish-pin"/);
 assert.equal(sheet.includes('wish-pin-bubble'), false, 'no per-pin comment bubble');
 assert.equal(sheet.includes('pin-label'), false, 'no per-pin comment label');
 assert.match(sheet, /data-testid="wish-title"/);
-assert.match(sheet, /data-testid="wish-note"/);
-assert.match(sheet, /class="wz-paper"/, 'the wish text is a paper card');
-assert.match(sheet, /rows="4"/, 'the wish text box is about four lines');
+assert.match(sheet, /(?:data-testid="wish-note"|wrapperTestid:\s*wish-note)/);
+assert.match(sheet, /(?:class="wz-paper"|wrapperClass:\s*wz-paper)/, 'the wish text is a paper card');
+assert.match(sheet, /(?:rows="4"|rows:\s*4)/, 'the wish text box is about four lines');
 assert.match(sheet, /god\.wish\.tapToPin/);
 assert.match(sheet, /god\.wish\.pinPlaceholder/);
 assert.match(sheet, /class="wz-pin"/);
-assert.match(sheet, /pinOffset\(draft, draft\.index\) \+ i \+ 1/, 'pins are numbered, continuing across photos');
-assert.match(sheet, /data-testid="wish-attach-capture"/, 'a photo can be a capture of the game screen');
-assert.match(sheet, /data-testid="wish-attach-file"/, 'a photo can be picked from the device');
+assert.match(sheet, /pinOffset\(draft, i\) \+ j \+ 1/, 'pins are numbered, continuing across photos');
+assert.match(sheet, /(?:data-testid="wish-attach-capture"|testid:\s*wish-attach-capture)/, 'a photo can be a capture of the game screen');
+assert.match(sheet, /(?:data-testid="wish-attach-file"|testid:\s*wish-attach-file)/, 'a photo can be picked from the device');
 
 assert.match(sheet, /data-testid="wish-send"/);
 assert.match(sheet, /onclick=\{send\}/, 'submit is a button click');
@@ -66,17 +74,17 @@ assert.match(sheet, /data-testid="wish-pin-remove"/);
 assert.match(sheet, /data-testid="wish-pin-comment"/, 'pin comments are typed in the bottom box');
 assert.match(sheet, /closest\('\[data-pin\]'\)/, 'tapping a pin does not also place a new pin');
 
-assert.match(list, /group\('yours'/);
-assert.match(list, /group\('come-true'/);
-assert.match(list, /data-testid=\{`wish-group-\$\{key\}`\}/, 'each group keeps its wish-group-<key> test id');
-assert.match(list, /aria-expanded=\{!folded\[flag\]\}/, 'both groups fold away');
+assert.match(list, /key:\s*'yours'/);
+assert.match(list, /key:\s*'come-true'/);
+assert.match(list, /data-testid=\{'wish-group-' \+ group\.key\}/, 'each group keeps its wish-group-<key> test id');
+assert.match(list, /aria-expanded=\{!group\.folded\}/, 'both groups fold away');
 assert.equal(/god\.wishes\.(un)?read/.test(list), false, 'the player list has no read / unread badge');
 assert.match(list, /canPullBack/, 'own undecided wishes can be pulled back');
 for (const key of ['god.wish.pullBack', 'god.wish.resend', 'god.wish.delete', 'god.wish.deleteConfirm', 'god.wish.change.not-pending']) {
   assert.ok(th[key] && en[key], `${key} has th and en`);
 }
 assert.match(list, /partitionWishes/);
-assert.match(list, /data-testid="wish-list-make"/);
+assert.match(list, /(?:data-testid="wish-list-make"|testid:\s*wish-list-make)/);
 assert.match(list, /god\.wish\.makeAWish/);
 assert.equal(th['god.float.wish'], 'Make a wish');
 assert.equal(en['god.float.wish'], 'Make a wish');

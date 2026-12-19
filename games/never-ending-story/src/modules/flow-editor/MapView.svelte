@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { EditorModel } from './model.ts';
-  import { assetUrl } from './assets.ts';
+  import { assetSrc } from './assets.ts';
   let { model, selected, onselect }: { model: EditorModel; selected: string | null; onselect: (key: string) => void } = $props();
   const COL = { regen: 'var(--fe-red)', canonical: 'var(--fe-green)', present: 'var(--fe-blue)' };
 </script>
@@ -10,7 +10,7 @@
     <figure>
       <figcaption>ชั้น {fl.floor} · กล้อง {model.cameras(fl.floor).length} จุด</figcaption>
       <div class="fe-plan">
-        {#if fl.file}<img src={assetUrl(fl.file)} alt={'floor ' + fl.floor} />{:else}<div class="fe-noplan">ไม่มีภาพผัง</div>{/if}
+        {#if fl.file}<img use:assetSrc={fl.file} alt={'floor ' + fl.floor} />{:else}<div class="fe-noplan">ไม่มีภาพผัง</div>{/if}
         {#each model.cameras(fl.floor) as c (c.key)}
           <button class="fe-cam" class:fe-on={c.views.some((v) => selected === 'w:' + v)} class:fe-low={c.lowConfidence} style:left={c.x + '%'} style:top={c.y + '%'} style:--c={COL[c.status]} onclick={() => onselect('w:' + c.views[0])} title={c.views.join('\n')}>
             <svg viewBox="-20 -20 40 40" width="40" height="40" style:transform={'rotate(' + c.facing + 'deg)'}><path d="M 0 -18 L 9 -2 L -9 -2 z" style:fill="var(--c)" opacity="0.85" /><circle r="6" style:fill="var(--c)" style:stroke="var(--fe-white)" stroke-width="2" /></svg>

@@ -1,0 +1,94 @@
+schema: kido-ui/0.1
+id: nes-wish-list
+title: Make a Wish List
+description: Player-facing in-game Wish List screen grouped into Your Wishes and Come True wishes.
+density: comfortable
+root:
+  id: wish-list-page
+  ui:component: page
+  props:
+    className: wl-kido-page
+  children:
+    - id: wish-list-make-btn
+      ui:component: button
+      bind: labels.makeAWish
+      props:
+        variant: primary
+        className: wl-make
+        testid: wish-list-make
+        action: makeWish
+      dependsOn:
+        visibleWhen:
+          path: canMakeWish
+          equals: true
+
+    - id: wish-list-loading
+      ui:component: text
+      bind: labels.loading
+      props:
+        className: wl-meta
+        testid: wish-list-loading
+      dependsOn:
+        visibleWhen:
+          path: viewState
+          equals: loading
+
+    - id: wish-list-error-box
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wl-error-box
+      dependsOn:
+        visibleWhen:
+          path: viewState
+          equals: error
+      children:
+        - id: wish-list-error-text
+          ui:component: text
+          bind: labels.error
+          props:
+            className: wl-err
+            testid: wish-list-error
+            role: alert
+        - id: wish-list-retry-btn
+          ui:component: button
+          bind: labels.retry
+          props:
+            variant: primary
+            className: wl-retry
+            action: retryLoad
+
+    - id: wish-list-groups
+      ui:component: stack
+      props:
+        direction: vertical
+        className: wl-groups
+      dependsOn:
+        visibleWhen:
+          path: viewState
+          equals: ready
+      children:
+        - id: wish-group-yours
+          ui:component: nes-wish-card-list
+          bind: yoursGroup
+          props:
+            groupKey: yours
+            openAction: openWish
+            zoomAction: zoomImage
+            toggleAction: toggleGroup
+        - id: wish-group-come-true
+          ui:component: nes-wish-card-list
+          bind: comeTrueGroup
+          props:
+            groupKey: come-true
+            openAction: openWish
+            zoomAction: zoomImage
+            toggleAction: toggleGroup
+
+    - id: wish-list-lightbox
+      ui:component: nes-image-lightbox
+      bind: lightbox
+      props:
+        testid: wish-zoom
+        closeTestid: wish-zoom-close
+        closeAction: closeLightbox

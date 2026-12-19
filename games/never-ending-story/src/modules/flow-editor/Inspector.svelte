@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Inspect } from './model.ts';
-  import { assetUrl } from './assets.ts';
+  import { assetSrc } from './assets.ts';
   let { info, onselect }: { info: Inspect | null; onselect: (key: string) => void } = $props();
 </script>
 
@@ -9,7 +9,7 @@
     <p class="fe-empty">เลือกฉาก ลูกศร จุดกด ตัวละคร หรือของ บนผืนผ้าใบหรือใน Component Tree เพื่อดู property</p>
   {:else}
     <div class="fe-ih"><small>{info.kind}</small><h2>{info.title}</h2></div>
-    {#if info.image}<img class="fe-ii" src={assetUrl(info.image)} alt="" />{/if}
+    {#if info.image}<img class="fe-ii" use:assetSrc={info.image} alt="" />{/if}
     {#each info.sections as s, i (i)}
       <section>
         <h3>{s.title}</h3>
@@ -27,7 +27,7 @@
         {#if s.images?.length}
           <div class="fe-imgs">
             {#each s.images as im, j (j)}
-              <button class="fe-thumb" disabled={!im.link} onclick={() => im.link && onselect(im.link)}><img src={assetUrl(im.src)} alt="" loading="lazy" /><span>{im.caption}</span></button>
+              <button class="fe-thumb" disabled={!im.link} onclick={() => im.link && onselect(im.link)}><img use:assetSrc={im.src} alt="" loading="lazy" /><span>{im.caption}</span></button>
             {/each}
           </div>
         {/if}

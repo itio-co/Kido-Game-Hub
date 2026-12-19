@@ -5,6 +5,8 @@ import { flowEditorDataPlugin } from './scripts/flowEditorData.mjs';
 // @ts-expect-error module has no types
 import { checkEditorBundlePlugin } from './scripts/checkEditorBundle.mjs';
 // @ts-expect-error module has no types
+import { publishedAssetsPlugin } from './scripts/publishAssets.mjs';
+// @ts-expect-error module has no types
 import { assetManifestPlugin } from './scripts/assetManifest.mjs';
 // @ts-expect-error module has no types
 import { playgroundsPlugin } from './scripts/playgrounds.mjs';
@@ -83,7 +85,7 @@ function externalSvelte(id: string): boolean {
 }
 
 export default defineConfig({
-  plugins: [svelte(), assetManifestPlugin(), playgroundsPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin()],
+  plugins: [svelte(), assetManifestPlugin(), playgroundsPlugin(), modulesPlugin(), precachePlugin(), editorFilesPlugin(), flowEditorDataPlugin(), checkEditorBundlePlugin(), publishedAssetsPlugin()],
   base: './',
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
