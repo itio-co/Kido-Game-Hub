@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.12.13",
+      "date": "2026-12-19",
+      "title": {
+        "en": "Make a Wish moves to Kido UI, and God-only reference pictures move to private storage",
+        "th": "Make a Wish เปลี่ยนมาใช้ Kido UI และย้ายรูปอ้างอิงเฉพาะ GOD ไปเก็บแบบส่วนตัว"
+      },
+      "body": {
+        "en": "The player-facing Make a Wish screens (the composer wizard, the wish list and the wish detail page) now run on Kido UI (@itio/kido-ui), with 4 new components in KidoComponentRegistry. God-only editor reference pictures are separated from the public game files and stored in a private R2 bucket (nes-editor-assets), with a --check-dist check that fails the build if a private picture leaks into the published files.",
+        "th": "หน้า Make a Wish ฝั่งผู้เล่น (Composer wizard, รายการ Wish และหน้ารายละเอียด Wish) เปลี่ยนมาทำงานบน Kido UI (@itio/kido-ui) พร้อม 4 คอมโพเนนต์ใหม่ใน KidoComponentRegistry และแยกรูปอ้างอิงเฉพาะ GOD ออกจากไฟล์เกมสาธารณะไปเก็บใน private R2 bucket (nes-editor-assets) พร้อมการตรวจ --check-dist ที่ทำให้ build ไม่ผ่านหากมีภาพ private หลุดออกไป"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.12.13"
+    },
+    {
       "version": "0.12.3",
       "date": "2026-12-16",
       "title": {
