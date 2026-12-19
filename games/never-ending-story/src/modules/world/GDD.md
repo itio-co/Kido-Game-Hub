@@ -38,6 +38,7 @@
 
 | เวอร์ชัน | การเปลี่ยนแปลง |
 |---|---|
+| 0.1.2 | ขั้น Publish: ฟิลด์ `published` บนภาพ; ไฟล์ใน public/ ที่ไม่ได้ติด `published: false` คือภาพที่ publish แล้ว (ภาพคดี 01/02 ที่เกมใช้อยู่ทั้งหมด) อยู่ใน dist เหมือนเดิม; ภาพที่ `published: false` และไฟล์นอก public/ (เช่น ภาพอ้างอิงใน assets-src) ไม่เข้า dist และอัปโหลดจาก repo ไป R2 แบบไม่เปิดสาธารณะตอน release เท่านั้น (`scripts/publishAssets.mjs`); build ล้มถ้าภาพเหล่านี้หลุดเข้า dist |
 | 0.1.1 | เพิ่ม shots/case-01.yaml ช็อตของ Case 01 (ฉากห้องตามช่วงเวลา ภาพ close-up แผนผังบ้าน และการ์ตูนเปิด/จบ) ให้แท็บ Map / Coverage และ inspector ของ Flow Editor (nes-case01-flow) |
 | 0.1.0 | canon, ภาพอ้างอิง, กล้องบนแปลนบ้าน, แยกเลเยอร์และ shot |
 | 0.1.0 | รุ่นแรก: คลัง 7 ตัวละคร 2 บ้าน 22 สิ่งของ validator และเทสต์ |

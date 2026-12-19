@@ -3,7 +3,7 @@
   import { god, ApiError } from '../god/api';
   import { appBase } from '../../lib/deployment';
   import { buildModel, pathTo, type EditorData, type EditorModel, type TreeNode } from './model.ts';
-  import { assetUrl } from './assets.ts';
+  import { assetSrc, setPrivateAssets } from './assets.ts';
   import { EDITOR_FLAG, canOpenEditor, pickEditorEvent, type EditorEvents } from './gate.ts';
   import FlowCanvas from './FlowCanvas.svelte';
   import FieldEditor from './FieldEditor.svelte';
@@ -39,7 +39,7 @@
   // or a new one. The God picks draft or ready for review on every save; a PR closed without merge asks reopen or new first.
   type GhStatus = { configured: boolean; linked: boolean; login: string | null; canLink: boolean; canEdit?: boolean };
   type WorldText = { path: string; yaml: string; sha: string };
-  type AllData = EditorEvents<EditorData> & { world?: WorldText[] };
+  type AllData = EditorEvents<EditorData> & { world?: WorldText[]; privateAssets?: string[] };
   type PrInfo = { number: number; url: string; state: 'open' | 'closed' | 'merged'; draft: boolean; headRepo: string; branch: string; headSha?: string | null };
   type StartFrom = 'main' | 'pr' | 'draft';
   type FileInfo = { draft: { yaml: string; base: StartFrom; baseSha?: string | null; updatedAt: number } | null; draftStale?: boolean; pr: PrInfo | null; prYaml: string | null; noPlayer?: boolean };
@@ -335,6 +335,7 @@
       eventId = pick.eventId;
       if (!pick.data) { gate = 'noevent'; return; }
       if (!pick.data.caseDoc || !Array.isArray(pick.data.worldFiles)) { gate = 'error'; return; }
+      setPrivateAssets((res.data as AllData).privateAssets);
       model = buildModel(pick.data);
       allData = res.data as AllData;
       baseData = pick.data;
@@ -531,14 +532,14 @@
           <div class="fe-wv">
             {#if info}
               <h2>{info.title} <small>{info.kind}</small></h2>
-              {#if info.image}<img class="fe-big" src={assetUrl(info.image)} alt="" />{/if}
+              {#if info.image}<img class="fe-big" use:assetSrc={info.image} alt="" />{/if}
               {#each info.sections.filter((s) => s.images?.length) as s, i (i)}
                 <h3>{s.title}</h3>
-                <div class="fe-grid">{#each s.images ?? [] as im, j (j)}<button onclick={() => im.link && select(im.link)}><img src={assetUrl(im.src)} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
+                <div class="fe-grid">{#each s.images ?? [] as im, j (j)}<button onclick={() => im.link && select(im.link)}><img use:assetSrc={im.src} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
               {/each}
               {#if linked.length}
                 <h3>ภาพจากรายการที่ลิงก์ไว้</h3>
-                <div class="fe-grid">{#each linked as im (im.link)}<button onclick={() => select(im.link)}><img src={assetUrl(im.src)} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
+                <div class="fe-grid">{#each linked as im (im.link)}<button onclick={() => select(im.link)}><img use:assetSrc={im.src} alt="" loading="lazy" /><span>{im.caption}</span></button>{/each}</div>
               {:else if !info.image && !info.sections.some((s) => s.images?.length)}<p class="fe-muted">รายการนี้ไม่มีภาพ ดู property ทางขวา</p>{/if}
             {:else}<p class="fe-muted">เลือกรายการในคลังโลกทางซ้าย</p>{/if}
           </div>
@@ -632,6 +633,7 @@
   .fe-wv { height: 100%; overflow: auto; padding: 18px 22px; box-sizing: border-box; background: var(--fe-canvas); }
   .fe-wv h2 { margin: 0 0 10px; font-size: 16px; } .fe-wv h2 small { color: var(--fe-muted); font-weight: 400; font-size: 12px; }
   .fe-wv h3 { font-size: 12px; color: var(--fe-ink-2); margin: 16px 0 6px; }
+  :global(img[data-missing]) { min-width: 48px; min-height: 36px; outline: 1px dashed currentColor; }
   .fe-big { max-width: 100%; max-height: 52vh; display: block; background: var(--fe-white); border-radius: 4px; box-shadow: 0 1px 4px var(--fe-shadow); }
   .fe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .fe-grid button { background: var(--fe-white); border: 1px solid var(--fe-line); border-radius: 4px; padding: 0; cursor: pointer; font: inherit; text-align: left; }
