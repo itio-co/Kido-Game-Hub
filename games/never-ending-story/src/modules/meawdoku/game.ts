@@ -4,10 +4,10 @@
  */
 import { neighbors } from './engine.ts';
 import type { Difficulty, Puzzle } from './generator.ts';
-import { nextHint, type Hint } from './logic.ts';
+import { findHint, type HintStep } from './hintEngine.ts';
 import type { MeawdokuSettings } from './profiles.ts';
 
-export type { Hint, MeawdokuSettings };
+export type { HintStep, MeawdokuSettings };
 /** How long a single tap waits before it becomes an X, so a second tap can place a cat instead. */
 export const TAP_MS = 250;
 
@@ -59,13 +59,6 @@ export function select(r: Run, cell: number): Run {
 
 export function setMode(r: Run, mode: 'x' | 'cat'): Run {
   return r.mode === mode ? r : { ...r, mode };
-}
-
-function catsOf(r: Run): number[] {
-  const n = r.puzzle.size;
-  const cats = Array(n).fill(-1);
-  for (let i = 0; i < r.marks.length; i++) if (r.marks[i] === 2) cats[Math.floor(i / n)] = i % n;
-  return cats;
 }
 
 function won(r: Run, marks: number[]): boolean {
@@ -186,18 +179,23 @@ export function tick(r: Run, dtMs: number): Run {
 
 export const hintsLeft = (r: Run, s: MeawdokuSettings): number => (s.maxHints === null ? Infinity : Math.max(0, s.maxHints - r.hintsUsed));
 
-export function showHint(r: Run, s: MeawdokuSettings): { run: Run; hint: Hint } | null {
+export function showHint(r: Run, s: MeawdokuSettings): { run: Run; hint: HintStep } | null {
   if (r.status !== 'play' || hintsLeft(r, s) <= 0) return null;
-  const hint = nextHint(r.puzzle.size, r.puzzle.regions, catsOf(r), r.ruled);
+  const hint = findHint({ n: r.puzzle.size, regions: r.puzzle.regions, marks: r.marks, solution: r.puzzle.solution });
   if (!hint) return null;
   return { run: { ...r, hintsShown: r.hintsShown + 1, selected: hint.cell }, hint };
 }
 
 /** Accept applies the hint and counts one use. Cancel is not calling this. */
-export function acceptHint(r: Run, s: MeawdokuSettings, hint: Hint): Run {
+export function acceptHint(r: Run, s: MeawdokuSettings, hint: HintStep): Run {
   if (r.status !== 'play' || hintsLeft(r, s) <= 0) return r;
   let next = r;
-  if (hint.kind === 'cat') next = placeCat(r, s, hint.cell);
+  if (hint.action === 'clear_x') {
+    const marks = r.marks.slice();
+    let changed = false;
+    for (const cell of hint.targetCells) if (marks[cell] === 1) { marks[cell] = 0; changed = true; }
+    if (changed) next = { ...r, marks, selected: hint.cell, history: [...r.history, snap(r)] };
+  } else if (hint.kind === 'cat') next = placeCat(r, s, hint.cell);
   else {
     const marks = r.marks.slice();
     const ruled = r.ruled.slice();
@@ -209,6 +207,7 @@ export function acceptHint(r: Run, s: MeawdokuSettings, hint: Hint): Run {
     }
     if (changed) next = { ...r, marks, ruled, selected: hint.cell, history: [...r.history, snap(r)] };
   }
+  if (next === r) return r;
   return { ...next, hintsUsed: r.hintsUsed + 1 };
 }
 

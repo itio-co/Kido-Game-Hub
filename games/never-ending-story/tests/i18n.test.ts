@@ -266,6 +266,8 @@ const SCAN_SKIP_FILE = [
   /star-spin\/presets\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
+  // Meawdoku hint steps carry their own {th,en} explanations
+  /meawdoku\/hintEngine\.ts$/,
   /rules\/describe\.ts$/,
   /star-rules\/api\.ts$/,
   // flow-editor 0.1.0: God-only desktop viewer of the Thai design data (case YAML, world library); no player strings

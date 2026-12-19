@@ -5,6 +5,7 @@ import { countSolutions } from '../src/modules/meawdoku/solver.ts';
 import { TECHNIQUES, TIER_OF, grade, nextHint, solveLogically } from '../src/modules/meawdoku/logic.ts';
 import { DIFFICULTIES, SIZE, boardSeed, generate, tutorialPuzzle } from '../src/modules/meawdoku/generator.ts';
 import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/boards.ts';
+import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
 import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
@@ -313,6 +314,25 @@ test('module, locales, motion and sound preload', () => {
   ok(sfxPrepared(), 'preload is safe to repeat');
   eq(sfxEnabled(false), false, 'profile sound off');
   eq(sfxEnabled(true), false, 'global sound stays off by default');
+});
+
+test('human-logic hints: every shipped board, and the 4×4 lesson, finishes with no guessing', () => {
+  const lesson = tutorialPuzzle();
+  const lessonRun = solveByHints(lesson.size, lesson.regions, lesson.solution);
+  ok(lessonRun.solved, 'tutorial solves');
+  const seen = new Set<string>();
+  for (const d of DIFFICULTIES) {
+    for (let n = 1; n <= PACKED_BOARDS; n++) {
+      const p = labPuzzle(d, n);
+      const run = solveByHints(p.size, p.regions, p.solution);
+      for (const rule of run.rules) seen.add(rule);
+      ok(run.solved, d + ' board ' + n + ' solves by hints');
+    }
+  }
+  ok(seen.has('adjacency_blocks_unit') || seen.has('adjacent_pair_domination'), 'an adjacency pattern appears');
+  ok(seen.has('k_regions_fill_k_rows') || seen.has('k_regions_fill_k_cols'), 'a region subset appears');
+  const empty = findHint({ n: lesson.size, regions: lesson.regions, marks: Array(lesson.size * lesson.size).fill(0) });
+  ok(!!empty && empty.tier === 1, 'an empty lesson opens on a basic rule');
 });
 
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }

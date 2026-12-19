@@ -9,7 +9,7 @@
   import { finishRun } from './events.ts';
   import {
     TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, livesLeft, newRun, placeCat, runFacts,
-    select, setMode, showHint, tick, toggleX, undo, type Hint, type Run,
+    select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
@@ -54,7 +54,7 @@
   let run = $state<Run | null>(null);
   let profileId = $state('');
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
-  let hint = $state<Hint | null>(null);
+  let hint = $state<HintStep | null>(null);
   let msg = $state('');
   let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean } | null>(null);
   let fx = $state<Fx | null>(null);
@@ -346,14 +346,32 @@
     run = select(run, ((r + dr + size) % size) * size + ((c + dc + size) % size));
     e.preventDefault();
   }
-  function why(h: Hint): string {
-    if (h.technique === 'single') return t('meawdoku.why.single.' + (h.unit ?? 'region'), { n: (h.index ?? 0) + 1 });
-    if (h.technique === 'regionInLine') return t('meawdoku.why.regionInLine');
-    if (h.technique === 'lineInRegion') return t('meawdoku.why.lineInRegion');
-    if (h.technique === 'regionSet') return t('meawdoku.why.regionSet');
-    if (h.technique === 'lineSet') return t('meawdoku.why.lineSet');
-    return t('meawdoku.why.contradiction');
+  const hintText = (h: HintStep) => (getLocale() === 'en' ? h.messageEn : h.messageTh);
+  function hintFocus(i: number): boolean {
+    const board = run;
+    if (!hint || !board) return true;
+    const size = board.puzzle.size;
+    if (hint.targetCells.includes(i)) return true;
+    if (hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i])) return true;
+    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (hint.highlightCols.includes((i % size) + 1)) return true;
+    return hint.badges.some((b) => b.r * size + b.c === i);
   }
+  function edge(i: number, dr: number, dc: number): boolean {
+    if (!hint || !run) return false;
+    const size = run.puzzle.size;
+    const rg = run.puzzle.regions[i];
+    if (!hint.highlightRegions.some((h) => h.regionId === rg)) return false;
+    const r = Math.floor(i / size) + dr;
+    const c = (i % size) + dc;
+    if (r < 0 || c < 0 || r >= size || c >= size) return true;
+    return run.puzzle.regions[r * size + c] !== rg;
+  }
+  const badgeAt = (i: number) => {
+    if (!hint || !run) return null;
+    const size = run.puzzle.size;
+    return hint.badges.find((b) => b.r * size + b.c === i) ?? null;
+  };
 
   let last = 0;
   let timer = 0;
@@ -387,12 +405,12 @@
   }
   const label = (c: number) => run ? t('meawdoku.cellLabel', { r: rowOf(run.puzzle.size, c) + 1, c: colOf(run.puzzle.size, c) + 1 }) : '';
   function hintLane(i: number): boolean {
-    if (!hint || !run) return false;
-    const n = run.puzzle.size;
-    if (hint.unit === 'row' && hint.index != null) return Math.floor(i / n) === hint.index;
-    if (hint.unit === 'col' && hint.index != null) return i % n === hint.index;
-    if (hint.unit === 'region') return run.puzzle.regions[i] === (hint.index ?? run.puzzle.regions[hint.cell]);
-    return hint.cells.includes(i);
+    const board = run;
+    if (!hint || !board) return false;
+    const size = board.puzzle.size;
+    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (hint.highlightCols.includes((i % size) + 1)) return true;
+    return hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i]);
   }
   function mood(i: number): string {
     if (!run) return 'normal';
@@ -418,7 +436,6 @@
           <li>{t('meawdoku.ctrl.drag')}</li>
           <li>{t('meawdoku.tip.life')}</li>
           <li>{t('meawdoku.tip.mode')}</li>
-          <li>{t('meawdoku.tip.sound')}</li>
         </ul>
         <div class="mwd-field">
           <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
@@ -465,6 +482,11 @@
       {/if}
     </div>
     {@render ruleCards(true)}
+    {#if hint}
+      <section class="mwd-hint" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
+        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
+      </section>
+    {/if}
     <div class="mwd-tray">
       <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
         {#each run.marks as mark, i (i)}
@@ -478,9 +500,13 @@
             class:area={hl?.area.has(i)}
             class:around={hl?.around.has(i)}
             class:sel={run.selected === i}
+            class:dim={!!hint && !hintFocus(i)}
+            class:pt={edge(i, -1, 0)}
+            class:pr={edge(i, 0, 1)}
+            class:pb={edge(i, 1, 0)}
+            class:pl={edge(i, 0, -1)}
             class:hintlane={hintLane(i)}
-            class:hinted={!!hint && (hint.kind === 'cat' ? hint.cell === i : hint.cells.includes(i))}
-            class:hintrel={!!hint && hint.kind === 'cat' && hint.cell !== i && hint.cells.includes(i)}
+            class:hinted={!!hint && hint.targetCells.includes(i)}
             class:pop={fx?.kind === 'cat' && fx.cells.includes(i)}
             class:bad={fx?.kind === 'bad' && fx.cells.includes(i)}
             role="gridcell"
@@ -494,11 +520,14 @@
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
             {:else if mark === 1}
-              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), false)}
-            {:else if hint?.kind === 'cat' && hint.cell === i}
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
+            {:else if hint?.action === 'place_cat' && hint.targetCells.includes(i)}
               <span class="mwd-ghost">{@render catFace('happy')}</span>
-            {:else if hint?.kind === 'x' && hint.cells.includes(i)}
+            {:else if hint?.action === 'mark_x' && hint.targetCells.includes(i)}
               {@render markX(false, false, true)}
+            {/if}
+            {#if badgeAt(i)}
+              <span class="mwd-tag" class:area={badgeAt(i)?.kind === 'area'}>{badgeAt(i)?.text}</span>
             {/if}
           </div>
         {/each}
@@ -508,13 +537,10 @@
     <p class="mwd-msg" data-testid="mwd-msg" aria-live="polite">{msg}</p>
     {#if phase === 'play' && run.status === 'play'}
       {#if hint}
-        <section class="mwd-hint" data-testid="mwd-hint" aria-live="polite">
-          <p data-testid="mwd-hint-why">{why(hint)}</p>
-          <div class="mwd-row">
-            <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
-            <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
-          </div>
-        </section>
+        <div class="mwd-row">
+          <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
+          <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
+        </div>
       {:else}
         <div class="mwd-tools" data-testid="mwd-tools">
           {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
@@ -562,7 +588,6 @@
       <ul class="mwd-howto" data-testid="mwd-help-tips">
         <li>{t('meawdoku.tip.life')}</li>
         <li>{t('meawdoku.tip.mode')}</li>
-        <li>{t('meawdoku.tip.sound')}</li>
       </ul>
       <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson(); }}>{t('meawdoku.tryLesson')}</button>
       <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
@@ -771,9 +796,18 @@
   .mwd-cell.sel { box-shadow: inset 0 0 0 3px var(--accent); }
   .mwd-cell.hintrel { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--success) 28%, transparent); }
   .mwd-cell.hintlane { box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--mwd-spark) 42%, transparent); }
+  .mwd-cell.dim { filter: saturate(0.45) brightness(0.95); opacity: 0.62; }
+  .mwd-cell.pt { --et: 3px; }
+  .mwd-cell.pr { --er: 3px; }
+  .mwd-cell.pb { --eb: 3px; }
+  .mwd-cell.pl { --el: 3px; }
+  .mwd-cell.pt, .mwd-cell.pr, .mwd-cell.pb, .mwd-cell.pl {
+    box-shadow: inset 0 var(--et, 0px) 0 var(--mwd-catch), inset calc(var(--er, 0px) * -1) 0 0 var(--mwd-catch), inset 0 calc(var(--eb, 0px) * -1) 0 var(--mwd-catch), inset var(--el, 0px) 0 0 var(--mwd-catch);
+  }
+  .mwd-tag { position: absolute; top: 1px; left: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; z-index: 2; }
   .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); animation: mwd-blink 0.9s ease-in-out infinite; }
   .mwd-ghost { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0.88; }
-  .mwd-x.ghost { opacity: 0.45; }
+  .mwd-x.ghost { opacity: 0.95; filter: drop-shadow(0 0 0.6px var(--mwd-catch)) drop-shadow(0 0 0.6px var(--mwd-catch)); }
   .mwd-cell.pop { animation: mwd-squash 350ms ease; }
   .mwd-cell.bad { animation: mwd-shake 400ms ease; }
   .mwd-x { width: 48%; height: 48%; }
