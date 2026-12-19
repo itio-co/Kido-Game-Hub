@@ -81,6 +81,7 @@ import { cleanAchievements, hasFirstClear, withFirstClear, type AchievementGrant
 import { cardListed, cardUnlocked as cardIsUnlocked, isGodOnlyLab, lockKind } from './practiceUnlock';
 import { isLabGame } from '../../lib/labGames';
 import {
+  historyForHub,
   isEventRunActive,
   isEventRunScreen,
   restoreEventScroll,
@@ -198,9 +199,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
   let repaired = $state<CaseViolation[]>([]);
   let leaveConfirm = $state(false);
   let leaveDest = $state<ScreenId>('event-select');
-  let leaveReplace = false;
   let leaveRunEnter = true;
-  let leaveFromBack = false;
   let allowLeave = false;
   let completionLeave = false;
   let savedScroll: ScrollShot[] = [];
@@ -366,13 +365,24 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (isEventRunActive({ context, practice, practiceRun, caseDone }) && !isEventRunScreen(screen)) {
       screen = resumeEventScreen({ context, practice, practiceRun, caseDone, screen, history });
     }
+    // A save written before the leave cleared the stack can sit on the event
+    // list with the abandoned run still in history. Drop that run now.
+    let hubHistoryCleaned = false;
+    if (context === 'hub') {
+      const cleaned = historyForHub(screen, history);
+      const same = cleaned.length === history.length && cleaned.every((item, i) => item === history[i]);
+      if (!same) {
+        history = cleaned;
+        hubHistoryCleaned = true;
+      }
+    }
     bag = report.bag;
     storage = [...(saved?.storage ?? [])];
     tripLoot = [...(saved?.tripLoot ?? [])];
     clearedPuzzles = [...(saved?.clearedPuzzles ?? [])];
     // The button reads the jigsaw evidence, not the saved flag. Write the flag when a real
     // win predates it, and clear a true flag that has no such evidence (visits and other clues do not count).
-    if (report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
+    if (hubHistoryCleaned || report.changed || (gate && mapUnlockNeedsPersist(saved?.mapUnlocked, mapIsUnlocked()))) persist();
     if (screen === 'jigsaw') jig = startJigsaw(difficulty);
     if (screen === 'crossword') cross = startCross(flowDifficulty(difficulty), Date.now());
     if (isPuzzleScreen(screen)) {
@@ -443,15 +453,13 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     }
   }
 
-  function requestLeave(dest: ScreenId, opts?: { replace?: boolean; runEnter?: boolean; fromBack?: boolean }): boolean {
+  function requestLeave(dest: ScreenId, opts?: { runEnter?: boolean }): boolean {
     if (allowLeave || completionLeave) return false;
     if (!shouldConfirmLeave(eventLeaveState(), dest, { isCompletion: completionLeave })) return false;
     resumeScreen = screen;
     savedScroll = typeof document !== 'undefined' ? snapshotEventScroll(document) : [];
     leaveDest = dest;
-    leaveReplace = opts?.replace ?? false;
     leaveRunEnter = opts?.runEnter ?? true;
-    leaveFromBack = opts?.fromBack ?? false;
     leaveConfirm = true;
     return true;
   }
@@ -472,21 +480,16 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
 
   async function confirmLeave(): Promise<void> {
     const dest = leaveDest;
-    const fromBack = leaveFromBack;
-    const replace = leaveReplace;
     const runEnter = leaveRunEnter;
     leaveConfirm = false;
     resetEventRun();
     clearEventGuard();
     allowLeave = true;
+    // The run is over. Keep only the hub prefix (event list → player room).
+    // replace so go() does not push the cutscene or ending we are leaving.
+    history = historyForHub(dest, history);
     try {
-      if (fromBack) {
-        const prev = history[history.length - 1];
-        if (prev === dest) history = history.slice(0, -1);
-        await go(dest, true, dest !== 'uncle' && runEnter);
-      } else {
-        await go(dest, replace, runEnter);
-      }
+      await go(dest, true, dest !== 'uncle' && runEnter);
     } finally {
       allowLeave = false;
     }
@@ -497,7 +500,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (screen === 'cutscene' || screen === 'ending-comic') return;
     const prev = history[history.length - 1];
     if (!prev) return;
-    requestLeave(prev, { fromBack: true });
+    requestLeave(prev);
   }
 
   function bindLeaveGuard(): () => void {
@@ -513,7 +516,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         void stepBack();
         return;
       }
-      requestLeave('event-select', { replace: true, runEnter: false });
+      requestLeave('event-select', { runEnter: false });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -776,9 +779,11 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     if (leaveConfirm) { cancelLeave(); return; }
     if (talk) { talk = null; return; }
     if (overlay) { overlay = null; return; }
+    // A hub screen must not walk back into a case the player already left.
+    if (context === 'hub') history = historyForHub(screen, history);
     const prev = history[history.length - 1];
     if (!prev) { showToast(t('event.alreadyHere')); return; }
-    if (requestLeave(prev, { fromBack: true })) return;
+    if (requestLeave(prev)) return;
     history = history.slice(0, -1);
     if (prev === 'player-room' || prev === 'level-map') endPractice();
     if (prev === 'player-room' || prev === 'event-select') {
@@ -802,7 +807,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
         guard += 1;
       }
     }
-    if (requestLeave(next, { replace, runEnter })) return;
+    if (requestLeave(next, { runEnter })) return;
     if (next === 'house-map' && !allowHouseMapTravel(mapIsUnlocked())) {
       showToast(t('toast.mapLocked'));
       return;
@@ -1469,7 +1474,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
     prevPage() {
       if (page <= 0) {
         const prev = history[history.length - 1] ?? 'event-select';
-        requestLeave(prev, { fromBack: !!history[history.length - 1] });
+        requestLeave(prev);
         return;
       }
       page -= 1;
