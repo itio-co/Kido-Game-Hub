@@ -70,6 +70,8 @@
   let lastAction = $state<string>("Ready");
   // kido-ui-device-preview: Device viewport preview of the rendered UI at a target device size.
   let devicePreview = $state<boolean>(new URLSearchParams(window.location.search).get("device") === "1");
+  // kido-ui-mobile-toolbar: on phones the secondary controls live in a drawer, collapsed by default.
+  let mobileControlsOpen = $state<boolean>(false);
 
   const activeScenario = $derived(getScenarioById(scenarioId));
 
@@ -306,7 +308,7 @@
   </section>
 {/snippet}
 
-<div class="showcase-shell">
+<div class="showcase-shell" class:mobile-controls-open={mobileControlsOpen} data-mode={mode}>
   <header class="showcase-toolbar">
     <div class="toolbar-brand">
       <span class="brand-dot"></span>
@@ -315,13 +317,13 @@
     </div>
 
     <div class="toolbar-controls">
-      <div class="control-group" role="group" aria-label="App Mode">
+      <div class="control-group group-mode" role="group" aria-label="App Mode">
         <span class="group-label">Mode</span>
         <button type="button" data-mode-btn="showcase" class:active={mode === "showcase"} onclick={() => (mode = "showcase")}>Showcase</button>
-        <button type="button" data-mode-btn="editor" class:active={mode === "editor"} onclick={() => (mode = "editor")}>UI Editor</button>
+        <button type="button" data-mode-btn="editor" class:active={mode === "editor"} onclick={() => (mode = "editor")}><span class="label-desktop">UI Editor</span><span class="label-mobile">Editor</span></button>
       </div>
 
-      <div class="control-group" role="group" aria-label="Scenario">
+      <div class="control-group group-scenario" role="group" aria-label="Scenario">
         <span class="group-label">Scenario ({DEMO_SCENARIOS.length})</span>
         <select
           class="scenario-select"
@@ -370,7 +372,34 @@
           <button type="button" class:active={view === "split"} onclick={() => (view = "split")}>Split</button>
         </div>
       {/if}
+
+      <div class="control-group group-device" role="group" aria-label="Device preview">
+        <span class="group-label">Preview</span>
+        <button
+          type="button"
+          class:active={devicePreview}
+          aria-pressed={devicePreview}
+          data-testid="device-preview-toggle-mobile"
+          onclick={() => (devicePreview = !devicePreview)}
+        >
+          📱 Device preview
+        </button>
+      </div>
     </div>
+
+    <button
+      type="button"
+      class="mobile-controls-toggle"
+      aria-expanded={mobileControlsOpen}
+      aria-controls="kido-mobile-controls"
+      data-testid="mobile-controls-toggle"
+      onclick={() => (mobileControlsOpen = !mobileControlsOpen)}
+    >
+      <span aria-hidden="true">⚙</span>
+      <span>Controls</span>
+      <span class="mobile-valid-dot" class:ok={valid} class:bad={!valid} aria-hidden="true"></span>
+      <span class="mobile-chevron" aria-hidden="true">{mobileControlsOpen ? "▴" : "▾"}</span>
+    </button>
   </header>
 
   {#if mode === "editor"}
@@ -698,6 +727,118 @@
     padding: 0.25rem 0.5rem;
     max-width: 260px;
     cursor: pointer;
+  }
+
+  .label-mobile,
+  .mobile-controls-toggle,
+  .group-device {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    .showcase-toolbar {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.35rem 0.5rem;
+      padding: 0.35rem 0.6rem;
+    }
+    .toolbar-brand {
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .brand-sub { display: none; }
+    .toolbar-controls { display: contents; }
+    .toolbar-brand { order: 0; }
+    .group-mode { order: 1; }
+    .mobile-controls-toggle { order: 2; }
+    .group-scenario { order: 3; }
+    .toolbar-controls > .control-group:not(.group-mode):not(.group-scenario) { order: 4; }
+
+    .group-mode {
+      justify-self: center;
+      padding: 0.12rem;
+    }
+    .group-mode .group-label { display: none; }
+    .label-desktop { display: none; }
+    .label-mobile { display: inline; }
+    .control-group button { padding: 0.22rem 0.5rem; }
+
+    .mobile-controls-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      height: 1.9rem;
+      padding: 0 0.55rem;
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mobile-controls-open .mobile-controls-toggle {
+      border-color: #4f46e5;
+      background: #312e81;
+      color: #fff;
+    }
+    .mobile-valid-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 999px;
+    }
+    .mobile-valid-dot.ok { background: #34d399; }
+    .mobile-valid-dot.bad { background: #f87171; }
+    .mobile-chevron { font-size: 0.65rem; color: #94a3b8; }
+
+    .group-scenario {
+      grid-column: 1 / -1;
+      display: flex;
+      padding: 0;
+      background: transparent;
+      border: none;
+    }
+    .group-scenario .group-label { display: none; }
+    .group-scenario .scenario-select {
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      padding: 0.3rem 0.5rem;
+    }
+    .showcase-shell[data-mode="editor"] .group-scenario { display: none; }
+
+    /* Secondary controls: hidden until the Controls drawer is opened. */
+    .toolbar-controls > .control-group:not(.group-mode):not(.group-scenario) {
+      display: none;
+    }
+    .mobile-controls-open .toolbar-controls > .control-group:not(.group-mode):not(.group-scenario) {
+      display: inline-flex;
+      flex-wrap: wrap;
+      grid-column: 1 / -1;
+      justify-self: stretch;
+    }
+    .mobile-controls-open .group-device { display: inline-flex; }
+    .showcase-shell[data-mode="editor"] .group-device { display: none !important; }
+
+    .ui-pane-tools { display: none; }
+
+    .showcase-footer {
+      flex-wrap: nowrap;
+      gap: 0.6rem;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.68rem;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .showcase-footer span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .showcase-footer span:nth-child(2) { display: none; }
   }
 
   .editor-main {
