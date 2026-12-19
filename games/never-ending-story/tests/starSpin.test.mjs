@@ -333,11 +333,12 @@ function d1(db) {
   assert.equal(mod.version, '0.1.0');
   assert.equal(mod.tags.isLab, true);
 
-  // Verify gamification 1.5.0 includes star currency in achievements.json & items.json
+  // Star currency landed in gamification 1.5.0 and stays on the current definitions key.
   const gamMod = JSON.parse(readFileSync('src/modules/gamification/module.json', 'utf8'));
-  assert.equal(gamMod.version, '1.5.0');
+  assert.equal(gamMod.version, '1.5.1');
   const ach = JSON.parse(readFileSync('src/modules/gamification/achievements.json', 'utf8'));
   assert.ok(ach['1.5.0'].currencies.some((c) => c.id === 'star' && c.itemSlug === 'star'));
+  assert.ok(ach[gamMod.version].currencies.some((c) => c.id === 'star' && c.itemSlug === 'star'));
   const items = JSON.parse(readFileSync('src/modules/gamification/items.json', 'utf8'));
   assert.ok(items.items.some((i) => i.slug === 'star' && i.kind === 'coin'));
 

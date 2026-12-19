@@ -1839,6 +1839,20 @@
       "groupEn": "Logic"
     },
     {
+      "id": "a4c0e001-0000-4000-8000-0000000000ca",
+      "kind": "practice-game",
+      "title": "ซูโดกุ",
+      "slug": "flow/practice/sudoku",
+      "game": "sudoku",
+      "icon": "🔢",
+      "group": "logic",
+      "caseNo": "lab",
+      "future": false,
+      "route": "#/play/sudoku",
+      "titleEn": "Sudoku",
+      "groupEn": "Logic"
+    },
+    {
       "id": "a4c0e001-0000-4000-8000-000000000079",
       "kind": "practice-game",
       "title": "ครอสเวิร์ด",

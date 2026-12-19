@@ -13,6 +13,7 @@ import { GAME_ID, finishRun, onSudokuEvent, type SudokuEvent } from '../src/modu
 import { setProfileOverrides } from '../src/modules/profile/registry.ts';
 import { setRuleOverrides } from '../src/modules/rules/registry.ts';
 import { peekFirstClearPage, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { cardListed, cardUnlocked, isGodOnlyLab } from '../src/modules/event-core/practiceUnlock.ts';
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): any } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
 // compiled to .test-out/tests/ (two levels up); run directly with --experimental-strip-types it is one level up
@@ -358,6 +359,30 @@ test('events: run_finished every run, first_clear on the first win, recordClear 
   eq(events.filter((e) => e.type === 'sudoku.first_clear').length, 1, 'only once');
   eq(GAME_ID, 'sudoku', 'game id');
   off(); setFirstClearStore(null);
+});
+
+test('practice menu: sudoku is a GOD-only lab card on the practice list', () => {
+  const flow = read('../../public/data/case-flow.json') as { practice: { id: string; game: string; slug: string; title: string; titleEn: string; route?: string; group: string; caseNo: string; future: boolean; icon: string }[] };
+  const cards = flow.practice.filter((g) => g.game === 'sudoku');
+  eq(cards.length, 1, 'one sudoku card');
+  const card = cards[0]!;
+  eq(card.slug, 'flow/practice/sudoku', 'slug');
+  eq(card.route, '#/play/sudoku', 'opens the lab route');
+  eq(card.title, 'ซูโดกุ', 'Thai title');
+  eq(card.titleEn, 'Sudoku', 'English title');
+  eq(card.group, 'logic', 'logic group');
+  eq(card.caseNo, 'lab', 'lab case');
+  eq(card.future, false, 'playable');
+  eq(card.icon, '🔢', 'icon');
+  eq(new Set(flow.practice.map((g) => g.id)).size, flow.practice.length, 'practice ids stay unique');
+  const isLab = (id: string) => id === 'sudoku';
+  const player = { played: [] as string[], achievements: [] as string[] };
+  const god = { played: [] as string[], achievements: [] as string[], god: true };
+  const menu = { game: card.game, slug: card.slug, future: card.future };
+  ok(isGodOnlyLab('sudoku', isLab), 'GOD-only lab');
+  ok(!cardListed(menu, player, isLab) && !cardUnlocked(menu, player, isLab), 'hidden from players');
+  ok(cardListed(menu, god, isLab) && cardUnlocked(menu, god, isLab), 'listed and open for GOD');
+  ok(!cardListed(menu, { ...god, god: false }, isLab), 'hidden when GOD is not active');
 });
 
 test('module: lab tag, version 0.1.0, locales match', () => {
