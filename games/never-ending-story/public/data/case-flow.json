@@ -1853,6 +1853,20 @@
       "groupEn": "Logic"
     },
     {
+      "id": "a4c0e001-0000-4000-8000-0000000000cd",
+      "kind": "practice-game",
+      "title": "เหมียวดูกุ",
+      "slug": "flow/practice/meawdoku",
+      "game": "meawdoku",
+      "icon": "🐱",
+      "group": "logic",
+      "caseNo": "lab",
+      "future": false,
+      "route": "#/play/meawdoku",
+      "titleEn": "Meawdoku",
+      "groupEn": "Logic"
+    },
+    {
       "id": "a4c0e001-0000-4000-8000-000000000079",
       "kind": "practice-game",
       "title": "ครอสเวิร์ด",
