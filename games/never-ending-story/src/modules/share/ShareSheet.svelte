@@ -73,7 +73,7 @@
 
 <style>
   .sh-scrim {
-    position: fixed; inset: 0; z-index: 80;
+    position: fixed; inset: 0; z-index: 450; /* above LabDialog 220, FirstClearPage 230 and InviteGate 400 so a share opened from a lab win dialog is visible */
     display: grid; place-items: center;
     padding: 16px;
     background: var(--scrim);

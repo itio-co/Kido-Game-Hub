@@ -3,10 +3,10 @@
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
-  import { FirstClearPage, LabDialog, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
   import { colOf, rowOf } from './engine.ts';
-  import { finishRun } from './events.ts';
+  import { GAME_ID, finishRun } from './events.ts';
   import {
     TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, livesLeft, newRun, placeCat, runFacts,
     select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
@@ -20,7 +20,7 @@
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
   } from './sfx.ts';
 
-  let { onExit, onResult }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void } = $props();
+  let { onExit, onResult, paused = false }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean } = $props();
 
   const PREFS_KEY = 'nes.meawdoku.lab.v1';
   const RUN_KEY = 'nes.meawdoku.run.v1';
@@ -62,8 +62,11 @@
   let boardEl = $state<HTMLDivElement | null>(null);
   let fxId = 0;
   let endTimer = 0;
-  let arm: { cell: number; at: number; timer: number } | null = null;
-  let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run } | null = null;
+  /** Last single tap (hamdoku): a second tap on the same cell within TAP_MS becomes a cat. */
+  let arm: { cell: number; at: number; before: Run } | null = null;
+  let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run; x: number; y: number } | null = null;
+  /** Movement below this (CSS px) is finger jitter, not a drag. */
+  const DRAG_PX = 10;
 
   const preview = $derived(settingsFor(difficulty, pick || null));
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
@@ -71,6 +74,22 @@
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
+  /** Result summary split at " · " so each stat wraps as a whole ("เหลือปลาทู 3" never loses its number). */
+  const resultParts = $derived(!run || !result ? [] : (settings.lives === 'off'
+    ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed })
+    : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })).split(' · '));
+  /** Standard result share (ShareAction, behind feature:share-every-game): game, difficulty, board, stars, score, time, mistakes. */
+  const sharePayload = $derived({
+    module: GAME_ID,
+    gameLabel: t('meawdoku.title'),
+    stars: result?.stars,
+    score: result?.score,
+    isLab: true,
+    customText: run && result ? t('meawdoku.shareText', {
+      game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
+      stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
+    }) : undefined,
+  });
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
   const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
@@ -220,39 +239,55 @@
     return r * size + c;
   }
   function clearArm(): void {
-    if (!arm) return;
-    window.clearTimeout(arm.timer);
     arm = null;
+  }
+  /**
+   * Double tap = cat (hamdoku). The second press of a double tap lands on the same cell within TAP_MS of the
+   * first release. It takes back the X the first tap toggled (so undo treats the double tap as one step) and
+   * places the cat.
+   */
+  function secondTap(cell: number): boolean {
+    if (!run || settings.controls !== 'hamdoku' || !arm || arm.cell !== cell || performance.now() - arm.at >= TAP_MS) return false;
+    const before = arm.before;
+    arm = null;
+    run = select(before.status === 'play' ? before : run, cell);
+    commit(placeCat(run, settings, cell));
+    return true;
   }
   function down(e: PointerEvent): void {
     if (!run || phase !== 'play' || run.status !== 'play' || hint) return;
+    if (drag && drag.pointer !== e.pointerId) return; // a second finger does not interrupt the first
     wake();
     e.preventDefault();
     const cell = cellAt(e.clientX, e.clientY);
     if (cell == null) return;
-    if (settings.controls === 'hamdoku' && arm && arm.cell === cell && performance.now() - arm.at < TAP_MS) {
-      clearArm();
-      run = select(run, cell);
-      commit(placeCat(run, settings, cell));
-      return;
-    }
-    clearArm();
-    boardEl?.setPointerCapture(e.pointerId);
-    drag = { pointer: e.pointerId, cells: [cell], erase: run.marks[cell] === 1, moved: false, origin: run };
+    if (secondTap(cell)) { drag = null; return; }
+    try { boardEl?.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+    drag = { pointer: e.pointerId, cells: [cell], erase: run.marks[cell] === 1, moved: false, origin: run, x: e.clientX, y: e.clientY };
+  }
+  function paintDrag(cell: number | null): void {
+    if (!drag || !run) return;
+    if (cell != null && !drag.cells.includes(cell)) drag.cells.push(cell);
+    const next = dragX(drag.origin, drag.cells, drag.erase);
+    if (next === run) return;
+    run = next;
+    flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell ?? drag.cells[0], 80);
+    if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
   }
   function move(e: PointerEvent): void {
     if (!drag || !run || e.pointerId !== drag.pointer) return;
+    if (!drag.moved) {
+      // Finger jitter (even a slip into the next cell) stays a tap; a drag starts once the finger travels DRAG_PX.
+      const cell = cellAt(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_PX) return;
+      drag.moved = true;
+      arm = null;
+      paintDrag(cell);
+      return;
+    }
     const cell = cellAt(e.clientX, e.clientY);
     if (cell == null || drag.cells.includes(cell)) return;
-    drag.moved = true;
-    clearArm();
-    drag.cells.push(cell);
-    const next = dragX(drag.origin, drag.cells, drag.erase);
-    if (next !== drag.origin) {
-      run = next;
-      flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell, 80);
-      if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
-    }
+    paintDrag(cell);
   }
   function up(e: PointerEvent): void {
     if (!drag || e.pointerId !== drag.pointer || !run) return;
@@ -267,16 +302,21 @@
       else commit(toggleX(run));
       return;
     }
-    if (run.marks[cell] === 2) { run = select(run, cell); return; }
-    if (arm && arm.cell === cell) {
-      clearArm();
-      run = select(run, cell);
-      commit(placeCat(run, settings, cell));
-      return;
-    }
-    clearArm();
-    run = select(run, cell);
-    arm = { cell, at: performance.now(), timer: window.setTimeout(() => { arm = null; if (run && run.status === 'play') commit(toggleX(select(run, cell))); }, TAP_MS) };
+    if (secondTap(cell)) return;
+    if (run.marks[cell] === 2) { run = select(run, cell); arm = null; return; }
+    // A single tap toggles X at once; the double-tap window only remembers it for a possible second tap.
+    const before = run;
+    arm = { cell, at: performance.now(), before };
+    commit(toggleX(select(run, cell)));
+  }
+  function cancel(e: PointerEvent): void {
+    // The browser took the pointer (gesture, palm, notification). A still finger was a tap, so finish it as one;
+    // a half-done drag is rolled back instead of leaving stray X marks.
+    if (!drag || e.pointerId !== drag.pointer) return;
+    if (!drag.moved) { up(e); return; }
+    const d = drag;
+    drag = null;
+    if (run && d.origin.status === 'play') run = d.origin;
   }
 
   function back(): void {
@@ -380,7 +420,7 @@
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
-      if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible') {
+      if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible' && !paused) {
         const next = tick(run, dt);
         if (next !== run) run = next;
       }
@@ -488,7 +528,7 @@
       </section>
     {/if}
     <div class="mwd-tray">
-      <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+      <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
         {#each run.marks as mark, i (i)}
           {@const reg = run.puzzle.regions[i]}
           {@const c = i % run.puzzle.size}
@@ -515,12 +555,12 @@
             data-cell={i}
             data-mark={mark}
             data-region={reg}
-            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'drag' ? 80 : fx?.kind === 'auto' ? 60 : 0)}ms"
+            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'auto' ? 60 : 0)}ms"
           >
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
             {:else if mark === 1}
-              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
             {:else if hint?.action === 'place_cat' && hint.targetCells.includes(i)}
               <span class="mwd-ghost">{@render catFace('happy')}</span>
             {:else if hint?.action === 'mark_x' && hint.targetCells.includes(i)}
@@ -562,12 +602,13 @@
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
-            <p class="mwd-meta" data-testid="mwd-result">{settings.lives === 'off' ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed }) : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })}</p>
+            <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
           <div class="mwd-row">
             <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
             {#if !result.tutorial}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{result.won ? t('meawdoku.next') : t('meawdoku.newBoard')}</button>{/if}
           </div>
+          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(onExit)}>{t('meawdoku.close')}</button>
         </section>
       </LabDialog>
@@ -859,9 +900,14 @@
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
-  .mwd-end { margin-right: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
-  .mwd-stars .on { color: var(--coin, var(--accent)); }
+  /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */
+  .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
+  .mwd-stat { white-space: nowrap; }
+  .mwd-share { display: flex; }
+  .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes mwd-xout { to { transform: scale(0.4); opacity: 0; } }
   @keyframes mwd-pop { 0% { transform: translateY(-20%) scale(0.55); } 60% { transform: translateY(0) scale(1.08); } 100% { transform: none; } }

@@ -2,8 +2,8 @@
   "id": "share",
   "name": "Share & referrals",
   "kind": "feature",
-  "version": "1.3.3",
-  "description": "Session share links, OG preview, exact-Challenge replay, referral tree, and a share-session Top 10 board.",
+  "version": "1.3.4",
+  "description": "1.3.4: the share sheet state lives on globalThis, so a share opened from a standalone lab module shows the host ShareSheet. Session share links, OG preview, exact-Challenge replay, referral tree, and a share-session Top 10 board.",
   "entry": "src/modules/share/index.ts",
   "publicEntries": [
     "src/modules/share/index.ts",
