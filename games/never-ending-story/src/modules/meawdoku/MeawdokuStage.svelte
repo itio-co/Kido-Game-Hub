@@ -3,10 +3,10 @@
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
-  import { FirstClearPage, LabDialog, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
   import { colOf, rowOf } from './engine.ts';
-  import { finishRun } from './events.ts';
+  import { GAME_ID, finishRun } from './events.ts';
   import {
     TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, livesLeft, newRun, placeCat, runFacts,
     select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
@@ -20,7 +20,7 @@
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
   } from './sfx.ts';
 
-  let { onExit, onResult }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void } = $props();
+  let { onExit, onResult, paused = false }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean } = $props();
 
   const PREFS_KEY = 'nes.meawdoku.lab.v1';
   const RUN_KEY = 'nes.meawdoku.run.v1';
@@ -62,8 +62,11 @@
   let boardEl = $state<HTMLDivElement | null>(null);
   let fxId = 0;
   let endTimer = 0;
-  let arm: { cell: number; at: number; timer: number } | null = null;
-  let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run } | null = null;
+  /** Last single tap (hamdoku): a second tap on the same cell within TAP_MS becomes a cat. */
+  let arm: { cell: number; at: number; before: Run } | null = null;
+  let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run; x: number; y: number } | null = null;
+  /** Movement below this (CSS px) is finger jitter, not a drag. */
+  const DRAG_PX = 10;
 
   const preview = $derived(settingsFor(difficulty, pick || null));
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
@@ -71,10 +74,28 @@
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
+  /** Result summary split at " · " so each stat wraps as a whole ("เหลือปลาทู 3" never loses its number). */
+  const resultParts = $derived(!run || !result ? [] : (settings.lives === 'off'
+    ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed })
+    : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })).split(' · '));
+  /** Standard result share (ShareAction, behind feature:share-every-game): game, difficulty, board, stars, score, time, mistakes. */
+  const sharePayload = $derived({
+    module: GAME_ID,
+    gameLabel: t('meawdoku.title'),
+    stars: result?.stars,
+    score: result?.score,
+    isLab: true,
+    customText: run && result ? t('meawdoku.shareText', {
+      game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
+      stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
+    }) : undefined,
+  });
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
   const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
   const still = $derived(!motionOn(settings.animations));
+  /** Companion cat: cheers on a win, looks sad on a loss, reacts to the latest cat / mistake, else watches calmly. */
+  const mascotMood = $derived(!run ? 'normal' : run.status === 'won' ? 'cheer' : run.status === 'lost' ? 'sad' : fx?.kind === 'bad' ? 'startled' : fx?.kind === 'cat' ? 'happy' : 'normal');
   const hear = (): boolean => sfxEnabled(settings.sound);
 
   function textOf(l: unknown, fallback: string): string {
@@ -220,39 +241,55 @@
     return r * size + c;
   }
   function clearArm(): void {
-    if (!arm) return;
-    window.clearTimeout(arm.timer);
     arm = null;
+  }
+  /**
+   * Double tap = cat (hamdoku). The second press of a double tap lands on the same cell within TAP_MS of the
+   * first release. It takes back the X the first tap toggled (so undo treats the double tap as one step) and
+   * places the cat.
+   */
+  function secondTap(cell: number): boolean {
+    if (!run || settings.controls !== 'hamdoku' || !arm || arm.cell !== cell || performance.now() - arm.at >= TAP_MS) return false;
+    const before = arm.before;
+    arm = null;
+    run = select(before.status === 'play' ? before : run, cell);
+    commit(placeCat(run, settings, cell));
+    return true;
   }
   function down(e: PointerEvent): void {
     if (!run || phase !== 'play' || run.status !== 'play' || hint) return;
+    if (drag && drag.pointer !== e.pointerId) return; // a second finger does not interrupt the first
     wake();
     e.preventDefault();
     const cell = cellAt(e.clientX, e.clientY);
     if (cell == null) return;
-    if (settings.controls === 'hamdoku' && arm && arm.cell === cell && performance.now() - arm.at < TAP_MS) {
-      clearArm();
-      run = select(run, cell);
-      commit(placeCat(run, settings, cell));
-      return;
-    }
-    clearArm();
-    boardEl?.setPointerCapture(e.pointerId);
-    drag = { pointer: e.pointerId, cells: [cell], erase: run.marks[cell] === 1, moved: false, origin: run };
+    if (secondTap(cell)) { drag = null; return; }
+    try { boardEl?.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+    drag = { pointer: e.pointerId, cells: [cell], erase: run.marks[cell] === 1, moved: false, origin: run, x: e.clientX, y: e.clientY };
+  }
+  function paintDrag(cell: number | null): void {
+    if (!drag || !run) return;
+    if (cell != null && !drag.cells.includes(cell)) drag.cells.push(cell);
+    const next = dragX(drag.origin, drag.cells, drag.erase);
+    if (next === run) return;
+    run = next;
+    flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell ?? drag.cells[0], 80);
+    if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
   }
   function move(e: PointerEvent): void {
     if (!drag || !run || e.pointerId !== drag.pointer) return;
+    if (!drag.moved) {
+      // Finger jitter (even a slip into the next cell) stays a tap; a drag starts once the finger travels DRAG_PX.
+      const cell = cellAt(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_PX) return;
+      drag.moved = true;
+      arm = null;
+      paintDrag(cell);
+      return;
+    }
     const cell = cellAt(e.clientX, e.clientY);
     if (cell == null || drag.cells.includes(cell)) return;
-    drag.moved = true;
-    clearArm();
-    drag.cells.push(cell);
-    const next = dragX(drag.origin, drag.cells, drag.erase);
-    if (next !== drag.origin) {
-      run = next;
-      flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell, 80);
-      if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
-    }
+    paintDrag(cell);
   }
   function up(e: PointerEvent): void {
     if (!drag || e.pointerId !== drag.pointer || !run) return;
@@ -267,16 +304,21 @@
       else commit(toggleX(run));
       return;
     }
-    if (run.marks[cell] === 2) { run = select(run, cell); return; }
-    if (arm && arm.cell === cell) {
-      clearArm();
-      run = select(run, cell);
-      commit(placeCat(run, settings, cell));
-      return;
-    }
-    clearArm();
-    run = select(run, cell);
-    arm = { cell, at: performance.now(), timer: window.setTimeout(() => { arm = null; if (run && run.status === 'play') commit(toggleX(select(run, cell))); }, TAP_MS) };
+    if (secondTap(cell)) return;
+    if (run.marks[cell] === 2) { run = select(run, cell); arm = null; return; }
+    // A single tap toggles X at once; the double-tap window only remembers it for a possible second tap.
+    const before = run;
+    arm = { cell, at: performance.now(), before };
+    commit(toggleX(select(run, cell)));
+  }
+  function cancel(e: PointerEvent): void {
+    // The browser took the pointer (gesture, palm, notification). A still finger was a tap, so finish it as one;
+    // a half-done drag is rolled back instead of leaving stray X marks.
+    if (!drag || e.pointerId !== drag.pointer) return;
+    if (!drag.moved) { up(e); return; }
+    const d = drag;
+    drag = null;
+    if (run && d.origin.status === 'play') run = d.origin;
   }
 
   function back(): void {
@@ -380,7 +422,7 @@
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
-      if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible') {
+      if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible' && !paused) {
         const next = tick(run, dt);
         if (next !== run) run = next;
       }
@@ -487,8 +529,16 @@
         <p data-testid="mwd-hint-why">{hintText(hint)}</p>
       </section>
     {/if}
+    <div class="mwd-arena">
+    <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
+      <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
+      <span class="mwd-mate-bed"></span>
+      <span class="mwd-mate-cat">{@render catFace(mascotMood === 'cheer' ? 'happy' : mascotMood)}</span>
+      {#if mascotMood === 'happy' || mascotMood === 'cheer'}<span class="mwd-mate-spark"></span>{/if}
+      <svg class="mwd-paw flip" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
+    </div>
     <div class="mwd-tray">
-      <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+      <div class="mwd-board" class:mwd-borders={settings.showRegionBorders} class:mwd-patterns={settings.regionPatterns} class:win={run.status === 'won'} class:lose={run.status === 'lost'} bind:this={boardEl} role="grid" tabindex="0" aria-label={t('meawdoku.boardLabel')} data-testid="mwd-board" style="--n: {run.puzzle.size}" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
         {#each run.marks as mark, i (i)}
           {@const reg = run.puzzle.regions[i]}
           {@const c = i % run.puzzle.size}
@@ -497,6 +547,9 @@
             class="mwd-cell p{reg}"
             class:bR={settings.showRegionBorders && c < run.puzzle.size - 1 && run.puzzle.regions[i + 1] !== reg}
             class:bB={settings.showRegionBorders && r < run.puzzle.size - 1 && run.puzzle.regions[i + run.puzzle.size] !== reg}
+            class:sR={c < run.puzzle.size - 1 && run.puzzle.regions[i + 1] !== reg}
+            class:sB={r < run.puzzle.size - 1 && run.puzzle.regions[i + run.puzzle.size] !== reg}
+            class:sT={r > 0 && run.puzzle.regions[i - run.puzzle.size] !== reg}
             class:area={hl?.area.has(i)}
             class:around={hl?.around.has(i)}
             class:sel={run.selected === i}
@@ -515,17 +568,19 @@
             data-cell={i}
             data-mark={mark}
             data-region={reg}
-            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'drag' ? 80 : fx?.kind === 'auto' ? 60 : 0)}ms"
+            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'auto' ? 60 : 0)}ms"
           >
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
             {:else if mark === 1}
-              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'drag' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
             {:else if hint?.action === 'place_cat' && hint.targetCells.includes(i)}
               <span class="mwd-ghost">{@render catFace('happy')}</span>
             {:else if hint?.action === 'mark_x' && hint.targetCells.includes(i)}
               {@render markX(false, false, true)}
             {/if}
+            {#if c < run.puzzle.size - 1 && run.puzzle.regions[i + 1] !== reg}<i class="mwd-seam v"></i>{/if}
+            {#if r < run.puzzle.size - 1 && run.puzzle.regions[i + run.puzzle.size] !== reg}<i class="mwd-seam h"></i>{/if}
             {#if badgeAt(i)}
               <span class="mwd-tag" class:area={badgeAt(i)?.kind === 'area'}>{badgeAt(i)?.text}</span>
             {/if}
@@ -533,6 +588,7 @@
         {/each}
         {#if run.status === 'won' && !still}<div class="mwd-spark" aria-hidden="true"></div>{/if}
       </div>
+    </div>
     </div>
     <p class="mwd-msg" data-testid="mwd-msg" aria-live="polite">{msg}</p>
     {#if phase === 'play' && run.status === 'play'}
@@ -562,12 +618,13 @@
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
-            <p class="mwd-meta" data-testid="mwd-result">{settings.lives === 'off' ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed }) : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })}</p>
+            <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
           <div class="mwd-row">
             <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
             {#if !result.tutorial}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{result.won ? t('meawdoku.next') : t('meawdoku.newBoard')}</button>{/if}
           </div>
+          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(onExit)}>{t('meawdoku.close')}</button>
         </section>
       </LabDialog>
@@ -753,6 +810,8 @@
   .mwd-countcat :global(.mwd-cat) { width: 22px; height: 22px; }
   .mwd-clock, .mwd-score { font-weight: 800; white-space: nowrap; }
   .mwd-score, .mwd-final { color: var(--coin, var(--accent)); }
+  /* HUD score: same warm, high-contrast mix as the win dialog score. */
+  .mwd-top .mwd-score { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
   .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 2px; }
   .mwd-mack { width: 32px; height: 32px; object-fit: contain; display: block; }
@@ -769,18 +828,67 @@
   .mwd-ricon .nose { fill: var(--mwd-nose); }
   .mwd-ibtn { position: absolute; top: -6px; right: -4px; width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--mwd-ink-18); background: var(--mwd-fur); color: var(--mwd-eye); padding: 0; display: grid; place-items: center; }
   .mwd-ibtn svg { width: 14px; height: 14px; }
-  .mwd-tray { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-12); }
+  /* Play area: the companion strip and a tray that hugs the board, centred together so no tall empty card is left. */
+  .mwd-arena { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; container-type: size; }
+  .mwd-tray {
+    flex: 0 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 9px; border-radius: 20px;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 55%, var(--mwd-cream)), color-mix(in srgb, var(--mwd-wood) 80%, var(--mwd-wood-edge)));
+    border: 2px solid var(--mwd-wood-edge);
+    box-shadow:
+      inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 70%, transparent),
+      inset 0 -3px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, transparent),
+      inset 0 0 0 5px color-mix(in srgb, var(--mwd-cream) 55%, transparent),
+      0 8px 18px var(--mwd-ink-18);
+  }
+  .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 66px; pointer-events: none; }
+  .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 64px; height: 64px; margin-bottom: -4px; }
+  /* Little round cushion the companion sits on. */
+  .mwd-mate-bed { position: absolute; left: 50%; bottom: 0; width: 118px; height: 22px; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 45%, var(--mwd-cream)), var(--mwd-wood)); border: 2px solid var(--mwd-wood-edge); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 60%, transparent), 0 3px 5px var(--mwd-ink-14); }
+  .mwd-mate-cat :global(.mwd-cat) { width: 100%; height: 100%; }
+  .mwd-mate[data-mood='cheer'] .mwd-mate-cat { animation: mwd-cheer 700ms ease-in-out infinite alternate; }
+  .mwd-mate[data-mood='startled'] .mwd-mate-cat { animation: mwd-shake 400ms ease; }
+  .mwd-mate[data-mood='happy'] .mwd-mate-cat { animation: mwd-hop 350ms ease; }
+  .mwd-paw { width: 28px; height: 25px; margin-bottom: 6px; fill: var(--mwd-wood-edge); opacity: 0.75; }
+  .mwd-paw.flip { transform: scaleX(-1) rotate(12deg); }
+  .mwd-paw:not(.flip) { transform: rotate(-12deg); }
+  .mwd-mate-spark { position: absolute; left: calc(50% + 28px); top: 0; z-index: 2; width: 14px; height: 14px; background: var(--mwd-spark); clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%); animation: mwd-spark 900ms ease; }
+  @keyframes mwd-cheer { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
+  @keyframes mwd-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
   .mwd-board {
-    position: relative; width: min(100%, 100%); aspect-ratio: 1; max-height: 100%;
+    position: relative; width: min(100%, 100cqh - 72px, 560px); aspect-ratio: 1; max-height: 100%;
     display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
     gap: 3px; border-radius: 10px; background: transparent; touch-action: none; user-select: none;
   }
   .mwd-cell {
     position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
-    background-color: var(--cushion); border-radius: 7px;
+    background-color: var(--cushion); border-radius: 9px;
   }
-  .mwd-borders .bR { box-shadow: inset -2px 0 0 var(--mwd-ink-28); }
-  .mwd-borders .bB { box-shadow: inset 0 -2px 0 var(--mwd-ink-28); }
+  /* Soft pillow depth: light from the top, a gentle shade at the bottom, and a tiny lift off the tray. */
+  .mwd-cell::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-fur-highlight) 34%, transparent), transparent 42%, color-mix(in srgb, var(--mwd-ink) 11%, transparent));
+    box-shadow:
+      inset 0 1.5px 0 color-mix(in srgb, var(--mwd-fur-highlight) 55%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--mwd-ink) 13%, transparent),
+      0 1.5px 2px color-mix(in srgb, var(--mwd-ink) 14%, transparent);
+  }
+  .mwd-cell > :global(*) { position: relative; z-index: 1; }
+  /* Gentle seams between different cushions: a soft stitched line in the gap. */
+  .mwd-cell.sR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+  .mwd-cell.sL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+  .mwd-cell.sB { border-bottom-left-radius: 5px; border-bottom-right-radius: 5px; }
+  .mwd-cell.sT { border-top-left-radius: 5px; border-top-right-radius: 5px; }
+  .mwd-cell.sR::after, .mwd-cell.sB::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .mwd-seam { position: absolute; pointer-events: none; z-index: 0; border-radius: 2px; background: color-mix(in srgb, var(--mwd-ink) 55%, var(--mwd-wood-edge)); opacity: 0.42; }
+  .mwd-seam.v { top: 16%; bottom: 16%; right: -2.5px; width: 2px; }
+  .mwd-seam.h { left: 16%; right: 16%; bottom: -2.5px; height: 2px; }
+  .mwd-borders .bR .mwd-seam.v { width: 3px; right: -3px; top: 2%; bottom: 2%; background: var(--mwd-ink); opacity: 0.55; }
+  .mwd-borders .bB .mwd-seam.h { height: 3px; bottom: -3px; left: 2%; right: 2%; background: var(--mwd-ink); opacity: 0.55; }
+  /* showRegionBorders: noticeably stronger, darker band on the cushion edge, drawn over the pillow shading. */
+  .mwd-borders .bR::before { box-shadow: inset -3.5px 0 0 var(--mwd-ink-28), inset 0 1.5px 0 color-mix(in srgb, var(--mwd-fur-highlight) 55%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--mwd-ink) 13%, transparent), 0 1.5px 2px color-mix(in srgb, var(--mwd-ink) 14%, transparent); }
+  .mwd-borders .bB::before { box-shadow: inset 0 -3.5px 0 var(--mwd-ink-28), inset 0 1.5px 0 color-mix(in srgb, var(--mwd-fur-highlight) 55%, transparent), 0 1.5px 2px color-mix(in srgb, var(--mwd-ink) 14%, transparent); }
+  .mwd-borders .bR.bB::before { box-shadow: inset -3.5px 0 0 var(--mwd-ink-28), inset 0 -3.5px 0 var(--mwd-ink-28), inset 0 1.5px 0 color-mix(in srgb, var(--mwd-fur-highlight) 55%, transparent), 0 1.5px 2px color-mix(in srgb, var(--mwd-ink) 14%, transparent); }
   .mwd-patterns .p0 { background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--mwd-ink-16) 6px 7px); }
   .mwd-patterns .p1 { background-image: radial-gradient(circle, var(--mwd-ink-28) 1px, transparent 1.5px); background-size: 8px 8px; }
   .mwd-patterns .p2 { background-image: repeating-linear-gradient(0deg, transparent 0 5px, var(--mwd-ink-16) 5px 6px); }
@@ -859,9 +967,14 @@
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
-  .mwd-end { margin-right: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
-  .mwd-stars .on { color: var(--coin, var(--accent)); }
+  /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */
+  .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
+  .mwd-stat { white-space: nowrap; }
+  .mwd-share { display: flex; }
+  .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes mwd-xout { to { transform: scale(0.4); opacity: 0; } }
   @keyframes mwd-pop { 0% { transform: translateY(-20%) scale(0.55); } 60% { transform: translateY(0) scale(1.08); } 100% { transform: none; } }
@@ -872,6 +985,7 @@
   @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+  .mwd-still .mwd-mate-cat, .mwd-still .mwd-mate-spark { animation: none !important; }
   .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
     .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
