@@ -520,7 +520,7 @@
 <style>
   .god-float {
     position: absolute;
-    z-index: 200;
+    z-index: 500;
     transform: translate(-50%, -50%);
     /* Size to the bubble so opening the menu does not shift the icon under the finger. */
     width: 64px;

@@ -20,7 +20,7 @@ assert.match(
   'the float still hides while the editor or browser is open',
 );
 assert.match(float, /GOD_FLOAT_Z_INDEX/, 'GodFloat uses the shared z-index token');
-assert.match(css, /export const GOD_FLOAT_Z_INDEX = 200/, 'the token stays above ShareSheet 80');
+assert.match(css, /export const GOD_FLOAT_Z_INDEX = 500/, 'the token stays above ShareSheet 80');
 assert.match(float, /avoidOverlappingBox/, 'GodFloat nudges off a dialog header');
 console.log('ok god float stays above Settings and other dialogs');
 
