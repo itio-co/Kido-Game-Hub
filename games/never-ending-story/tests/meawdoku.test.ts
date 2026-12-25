@@ -9,7 +9,7 @@ import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
 import { COMBO_DECAY_SEC } from '../src/modules/meawdoku/profiles.ts';
-import { comboFraction, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo } from '../src/modules/meawdoku/combo.ts';
+import { comboLabelFor, comboFraction, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo } from '../src/modules/meawdoku/combo.ts';
 import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
@@ -417,4 +417,10 @@ test('combo: default decay 7 / 5 / 3 s and +50 per step, combo bonus adds to the
   eq(scoreFor({ ...base, comboBonus: 150, maxCombo: 3 }), 1120, 'combo bonus is added');
   eq(scoreFor({ ...base, won: false, comboBonus: 150 }), 0, 'a loss stays 0');
   eq(scoreFor({ ...base, comboBonus: -50 }), 970, 'a negative combo value is ignored, never subtracted');
+});
+
+test('combo: tier names Great, Perfect, Excellent, Unbelievable, Unreal, Insane', () => {
+  eq([0, 1, 2, 3, 4, 5, 6, 7, 10].map((n) => comboLabelFor(n)), [null, null, 'Great', 'Perfect', 'Excellent', 'Unbelievable', 'Unreal', 'Insane', 'Insane'], 'tier names');
+  const th = read('../../src/modules/meawdoku/locales/th.json');
+  ok(!Object.values(th).some((v) => typeof v === 'string' && /Great|Insane/.test(v)), 'tier names are not translated');
 });

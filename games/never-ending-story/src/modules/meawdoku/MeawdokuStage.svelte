@@ -8,6 +8,7 @@
   import { colOf, rowOf } from './engine.ts';
   import {
     comboFraction, comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
+    comboLabelFor,
   } from './combo.ts';
   import { GAME_ID, finishRun } from './events.ts';
   import {
@@ -94,6 +95,7 @@
   const comboVisible = $derived(!!run && phase === 'play' && run.status === 'play' && !run.puzzle.tutorial && combo.combo >= 1 && comboOn(comboPolicy));
   const comboBar = $derived(comboFraction(combo, comboPolicy, comboNow));
   const comboFrozen = $derived(combo.pausedLeftMs !== null);
+  const comboLabel = $derived(comboLabelFor(combo.combo));
 
   function comboLoop(): void {
     comboRaf = 0;
@@ -600,6 +602,7 @@
       {#if comboVisible}
         <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
           <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
+          {#if comboLabel}{#key combo.combo}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/key}{/if}
           <span class="mwd-combo-track"><span class="mwd-combo-fill" data-testid="mwd-combo-bar" style="transform: scaleX({comboBar})"></span></span>
           {#if comboPop}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/if}
         </div>
@@ -1067,12 +1070,15 @@
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
   .mwd-combo {
-    position: absolute; left: 0; bottom: 8px; z-index: 3; display: grid; gap: 3px; width: 92px; padding: 4px 8px 5px;
+    position: absolute; left: 0; bottom: 8px; z-index: 3; display: grid; gap: 2px; width: 104px; padding: 4px 8px 5px;
     border-radius: 12px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
     font-size: 12px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
   }
   .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
   .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
+  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); animation: mwd-combo-tier 320ms ease-out; }
+  @keyframes mwd-combo-tier { 0% { opacity: 0; transform: scale(0.7); } 100% { opacity: 1; transform: none; } }
+  .mwd-still .mwd-combo-tier { animation: none; }
   .mwd-combo-track { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--mwd-ink-12); }
   .mwd-combo-fill { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); transform-origin: left center; }
   .mwd-combo-pop { position: absolute; right: -6px; top: -12px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; animation: mwd-combo-pop 900ms ease forwards; }

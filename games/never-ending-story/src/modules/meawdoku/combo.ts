@@ -89,3 +89,17 @@ export function comboFraction(s: ComboState, p: ComboPolicy, nowMs: number): num
   if (!comboOn(p)) return 0;
   return Math.max(0, Math.min(1, comboLeftMs(s, nowMs) / (p.comboDecaySec * 1000)));
 }
+
+/**
+ * Arcade callout for a combo, the same English word in every locale:
+ * x2 Great, x3 Perfect, x4 Excellent, x5 Unbelievable, x6 Unreal, x7 and up Insane. Below x2 there is none.
+ */
+export function comboLabelFor(combo: number): string | null {
+  if (combo < 2) return null;
+  if (combo === 2) return 'Great';
+  if (combo === 3) return 'Perfect';
+  if (combo === 4) return 'Excellent';
+  if (combo === 5) return 'Unbelievable';
+  if (combo === 6) return 'Unreal';
+  return 'Insane';
+}
