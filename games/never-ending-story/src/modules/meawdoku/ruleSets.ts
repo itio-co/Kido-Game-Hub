@@ -58,5 +58,6 @@ export function scoreFor(f: Facts): number {
   const base = Number(evaluateRuleSet('meawdoku:score', f, factsScope(f))) || 0;
   if (!base) return 0;
   const n = (k: string) => (typeof f[k] === 'number' ? (f[k] as number) : 0);
-  return Math.max(0, Math.round(base - n('timeSec') * SCORE_COST.perSec - n('mistakes') * SCORE_COST.perMistake - n('hintsUsed') * SCORE_COST.perHint));
+  const combo = Math.max(0, n('comboBonus'))
+  return Math.max(0, Math.round(base - n('timeSec') * SCORE_COST.perSec - n('mistakes') * SCORE_COST.perMistake - n('hintsUsed') * SCORE_COST.perHint + combo));
 }

@@ -236,7 +236,7 @@ export function livesLeft(r: Run, s: MeawdokuSettings): number | null {
 }
 
 /** Facts for the rule sets. `livesLeft` is null when the profile does not use lives. */
-export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
+export function runFacts(r: Run, profile: string, s: MeawdokuSettings, combo?: { comboBonusTotal: number; maxCombo: number }) {
   return {
     won: r.status === 'won',
     timeSec: Math.round(r.elapsedMs / 1000),
@@ -247,5 +247,7 @@ export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
     difficulty: r.puzzle.difficulty as Difficulty,
     size: r.puzzle.size,
     profile,
+    comboBonus: combo?.comboBonusTotal ?? 0,
+    maxCombo: combo?.maxCombo ?? 0,
   };
 }

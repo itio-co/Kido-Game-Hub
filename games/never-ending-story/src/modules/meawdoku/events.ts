@@ -11,7 +11,7 @@ export const GAME_ID = 'meawdoku';
 
 export type RunFacts = {
   won: boolean; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; hintsShown: number;
-  difficulty: string; size: number; profile: string;
+  difficulty: string; size: number; profile: string; comboBonus?: number; maxCombo?: number;
 };
 export type MeawdokuEvent =
   | { type: 'meawdoku.run_finished'; won: boolean; difficulty: string; size: number; profile: string; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; stars: number; score: number }

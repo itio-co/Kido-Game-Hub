@@ -8,6 +8,8 @@ import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/bo
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
+import { COMBO_DECAY_SEC } from '../src/modules/meawdoku/profiles.ts';
+import { comboFraction, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo } from '../src/modules/meawdoku/combo.ts';
 import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
@@ -120,7 +122,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
-  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'animations', 'sound', 'haptics'], 'schema');
+  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'animations', 'sound', 'haptics', 'comboDecaySec', 'comboStepPoints'], 'schema');
   eq(settingsFor('normal', 'meawdoku-hard').id, 'meawdoku-hard', 'lab can pick a profile');
   eq(settingsFor('normal', 'nope').id, 'meawdoku-normal', 'unknown pick falls back');
   setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { maxHints: 2, timer: 'bogus' } } });
@@ -252,7 +254,7 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor(base), 1, 'God override applies');
   setRuleOverrides({});
   const facts = runFacts(newRun(lesson), 'meawdoku-easy', EASY);
-  eq(Object.keys(facts).sort(), ['difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'mistakes', 'profile', 'size', 'timeSec', 'won'], 'facts');
+  eq(Object.keys(facts).sort(), ['comboBonus', 'difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'maxCombo', 'mistakes', 'profile', 'size', 'timeSec', 'won'], 'facts');
 });
 
 test('events: run_finished every run, first_clear once, recordClear through minigame-core', () => {
@@ -299,7 +301,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -352,4 +354,67 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   const lab = readText('../../src/modules/meawdoku/MeawdokuLab.svelte');
   ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
   ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
+});
+
+test('combo: consecutive right cats within the decay earn +0, +50, +100 and track the best combo', () => {
+  const p = { comboDecaySec: 7, comboStepPoints: 50 };
+  let c = newCombo();
+  c = comboOnCat(c, p, 1000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal, c.expiresAtMs], [1, 0, 0, 8000], 'first right cat is x1 (+0)');
+  c = comboOnCat(c, p, 3000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal], [2, 50, 50], 'second right cat within decay is x2 (+50)');
+  c = comboOnCat(c, p, 6000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal, c.maxCombo], [3, 100, 150, 3], 'third is x3 (+100)');
+  c = comboOnCat(c, p, 6500);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal], [4, 150, 300], 'fourth is x4 (+150)');
+  eq(comboFraction(c, p, 6500), 1, 'bar starts full');
+  ok(Math.abs(comboFraction(c, p, 10000) - 0.5) < 1e-9, 'bar is half after half the decay');
+  const t = comboOnCat(newCombo(), p, 0, true);
+  eq(t.combo, 0, 'lesson board never counts');
+  const off = comboOnCat(newCombo(), { comboDecaySec: 0, comboStepPoints: 50 }, 0);
+  eq(off.combo, 0, 'decay 0 turns the combo off');
+});
+
+test('combo: decay running out drops the combo to 0 but keeps the earned bonus and best combo', () => {
+  const p = { comboDecaySec: 5, comboStepPoints: 50 };
+  let c = comboOnCat(comboOnCat(newCombo(), p, 0), p, 1000);
+  eq([c.combo, c.comboBonusTotal], [2, 50], 'x2');
+  eq(expireCombo(c, 5999).combo, 2, 'still alive just before the decay ends');
+  c = expireCombo(c, 6000);
+  eq([c.combo, c.expiresAtMs, c.comboBonusTotal, c.maxCombo], [0, null, 50, 2], 'decay end resets combo, keeps bonus');
+  c = comboOnCat(c, p, 7000);
+  eq([c.combo, c.comboBonusTotal], [1, 50], 'next right cat starts again at x1, bonus kept');
+  // A late placement after the decay also starts over at x1.
+  let d = comboOnCat(comboOnCat(newCombo(), p, 0), p, 1000);
+  d = comboOnCat(d, p, 20000);
+  eq([d.combo, d.comboBonusTotal], [1, 50], 'late cat is x1');
+});
+
+test('combo: a mistake resets the combo to 0 and keeps the earned bonus; pause holds the decay', () => {
+  const p = { comboDecaySec: 3, comboStepPoints: 50 };
+  let c = comboOnCat(comboOnCat(comboOnCat(newCombo(), p, 0), p, 500), p, 1000);
+  eq([c.combo, c.comboBonusTotal], [3, 150], 'x3');
+  c = comboOnMistake(c);
+  eq([c.combo, c.expiresAtMs, c.comboBonusTotal, c.maxCombo], [0, null, 150, 3], 'mistake resets combo only');
+  let d = comboOnCat(newCombo(), p, 0);
+  d = pauseCombo(d, 1000);
+  eq([d.pausedLeftMs, d.expiresAtMs], [2000, null], 'pause keeps 2 s left');
+  eq(expireCombo(d, 60000).combo, 1, 'paused decay never runs out');
+  d = resumeCombo(d, 60000);
+  eq(d.expiresAtMs, 62000, 'resume continues from where it stopped');
+  d = comboOnCat(d, p, 61000);
+  eq(d.combo, 2, 'right cat after resume within the held time continues the combo');
+});
+
+test('combo: default decay 7 / 5 / 3 s and +50 per step, combo bonus adds to the score', () => {
+  setProfileOverrides({});
+  eq(COMBO_DECAY_SEC, { easy: 7, normal: 5, hard: 3 }, 'defaults');
+  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboDecaySec), [7, 5, 3], 'profile defaults per difficulty');
+  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboStepPoints), [50, 50, 50], '+50 per step');
+  ok(MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboDecaySec') && MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboStepPoints'), 'editable on #/profiles');
+  setRuleOverrides({});
+  const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, difficulty: 'easy', size: 6, profile: 'meawdoku-easy' };
+  eq(scoreFor({ ...base, comboBonus: 150, maxCombo: 3 }), 1120, 'combo bonus is added');
+  eq(scoreFor({ ...base, won: false, comboBonus: 150 }), 0, 'a loss stays 0');
+  eq(scoreFor({ ...base, comboBonus: -50 }), 970, 'a negative combo value is ignored, never subtracted');
 });

@@ -21,6 +21,8 @@ export type MeawdokuSettings = {
   animations: boolean;
   sound: boolean;
   haptics: boolean;
+  comboDecaySec: number;
+  comboStepPoints: number;
 };
 
 const on = (th: string, en: string) => ({ th, en });
@@ -44,22 +46,29 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
   { id: 'animations', type: 'boolean', label: on('แอนิเมชันเล็กๆ', 'Small animations') },
   { id: 'sound', type: 'boolean', label: on('เสียงของเกมนี้ (ต้องเปิดเสียงรวมด้วย)', 'Sounds for this game (global sound must be on too)') },
   { id: 'haptics', type: 'boolean', label: on('สั่นสั้นๆ เมื่อวางแมว', 'Short vibration when a cat is placed') },
+  { id: 'comboDecaySec', type: 'number', label: on('เวลาคอมโบ (วินาที) วางแมวถูกตัวถัดไปภายในเวลานี้เพื่อต่อคอมโบ (0 = ปิดคอมโบ)', 'Combo decay (seconds): place the next right cat within this time to keep the combo (0 = combo off)'), min: 0, max: 60, integer: true, unit: on('วินาที', 's') },
+  { id: 'comboStepPoints', type: 'number', label: on('โบนัสคอมโบต่อขั้น (x2 = +ขั้น, x3 = +2 ขั้น, …)', 'Combo bonus per step (x2 = +step, x3 = +2 steps, …)'), min: 0, max: 1000, integer: true },
 ];
 
 const BASE: MeawdokuSettings = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
   regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null,
   animations: true, sound: true, haptics: false,
+  comboStepPoints: 50,
+  comboDecaySec: 5,
 };
+
+/** Default combo decay per difficulty: easy 7 s, normal 5 s, hard 3 s. */
+export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 7, normal: 5, hard: 3 };
 
 export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   ns: 'lab', id: 'meawdoku', owner: 'meawdoku', label: on('เหมียวดูกุ', 'Meawdoku'),
   fields: MEAWDOKU_PROFILE_FIELDS,
   fallback: 'meawdoku-normal',
   profiles: [
-    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE } },
-    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE } },
-    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE } },
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, comboDecaySec: COMBO_DECAY_SEC.easy } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, comboDecaySec: COMBO_DECAY_SEC.normal } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, comboDecaySec: COMBO_DECAY_SEC.hard } },
   ],
 });
 
