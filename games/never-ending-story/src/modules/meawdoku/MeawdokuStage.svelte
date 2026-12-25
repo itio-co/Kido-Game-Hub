@@ -1401,7 +1401,8 @@
   .mwd-seg button.sel .mwd-seg-stars { color: var(--text); }
   /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
   .mwd-starwrap { width: 100%; }
-  .mwd-stargrid { list-style: none; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; letter-spacing: 0; align-items: start; }
+  /* Columns pulled together and centred instead of spread across the dialog; each column stays wide enough for the normal/hard goal label to wrap into 2 lines. */
+  .mwd-stargrid { list-style: none; margin: 0 auto; padding: 0; width: 100%; max-width: 248px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; letter-spacing: 0; align-items: start; }
   .mwd-starcol { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
   .mwd-star-glyph { font-size: 30px; line-height: 1.1; letter-spacing: 0; }
   .mwd-end .mwd-star-glyph.on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
