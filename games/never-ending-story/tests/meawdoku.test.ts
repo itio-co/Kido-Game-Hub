@@ -299,7 +299,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -353,3 +353,22 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
   ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
 });
+
+{
+  const { parseMeawdokuChallengeHash } = await import('../src/modules/meawdoku/challengeLink.ts');
+  ok(JSON.stringify(parseMeawdokuChallengeHash('#/challenge/meawdoku/easy/21?score=1234&time=95&stars=3')) === JSON.stringify({ difficulty: 'easy', board: 21, score: 1234, time: 95, stars: 3 }), 'challenge link parses difficulty, board and stats');
+  ok(JSON.stringify(parseMeawdokuChallengeHash('#/challenge/meawdoku/hard/100')) === JSON.stringify({ difficulty: 'hard', board: 100, score: null, time: null, stars: null }), 'hard board 100');
+  ok(parseMeawdokuChallengeHash('#/challenge/meawdoku/normal/4')?.difficulty === 'normal', 'normal');
+  for (const bad of ['#/challenge/meawdoku/medium/4', '#/challenge/meawdoku/easy/0', '#/challenge/meawdoku/easy', '#/challenge/cross/easy/123456', '#/play/meawdoku', '#/challenge/meawdoku/easy/-1']) {
+    ok(parseMeawdokuChallengeHash(bad) === null, 'not a Meawdoku challenge: ' + bad);
+  }
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1)'), 'share payload carries difficulty and board');
+  ok(stage.includes('begin(challenge.difficulty, challenge.board)'), 'opening a challenge link starts the linked board');
+  ok(stage.includes('if (!challenge) writeJson(PREFS_KEY'), 'challenge play does not overwrite lab prefs');
+  const app = readText('../../src/App.svelte');
+  ok(app.includes('playingLab || meawdokuChallenge'), 'app shell renders Meawdoku for a challenge link');
+  const labs = readText('../../src/lib/labGames.ts');
+  ok(labs.includes('export async function loadMeawdokuChallenge'), 'challenge loader exists');
+  console.log('meawdoku challenge link ok');
+}

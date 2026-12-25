@@ -14,6 +14,8 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
+  import manifest from './module.json';
+  import { parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
   import { liveScore } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
@@ -48,7 +50,12 @@
   let pick = $state(stored?.profile ?? '');
   let boards = $state<Record<Difficulty, number>>({ easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) });
   let saved = $state<Saved | null>(readJson<Saved>(RUN_KEY));
-  $effect(() => { writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+  $effect(() => { if (!challenge) writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+  /**
+   * Challenge link (#/challenge/meawdoku/<difficulty>/<board>): start that exact board straight away.
+   * A challenge run never overwrites the device's saved lab run or lab prefs.
+   */
+  let challenge = $state<MeawdokuChallenge | null>(typeof location !== 'undefined' ? parseMeawdokuChallengeHash(location.hash) : null);
 
   let phase = $state<Phase>('intro');
   let run = $state<Run | null>(null);
@@ -84,7 +91,14 @@
     gameLabel: t('meawdoku.title'),
     stars: result?.stars,
     score: result?.score,
+    timeMs: run?.elapsedMs,
+    difficulty: run?.puzzle.difficulty,
     isLab: true,
+    // Challenge link target: the share module turns this into #/challenge/meawdoku/<difficulty>/<board>.
+    setting: run ? {
+      schema: 1, module: GAME_ID, moduleVersion: manifest.version,
+      variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1),
+    } : undefined,
     customText: run && result ? t('meawdoku.shareText', {
       game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
       stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
@@ -227,7 +241,7 @@
   $effect(() => {
     if (phase === 'play' && run && run.status === 'play') {
       const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
-      writeJson(RUN_KEY, s); saved = s;
+      if (!challenge) { writeJson(RUN_KEY, s); saved = s; }
     }
   });
 
@@ -417,8 +431,21 @@
 
   let last = 0;
   let timer = 0;
+  let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
+    if (challenge) {
+      boards = { ...boards, [challenge.difficulty]: challenge.board };
+      begin(challenge.difficulty, challenge.board);
+    }
+    challengeHashListener = (): void => {
+      const next = parseMeawdokuChallengeHash(location.hash);
+      if (!next) return;
+      challenge = next;
+      boards = { ...boards, [next.difficulty]: next.board };
+      begin(next.difficulty, next.board);
+    };
+    window.addEventListener('hashchange', challengeHashListener);
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
@@ -428,7 +455,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
+  onDestroy(() => { if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
 
   let help = $state(false);
   let clearPage = $state(false);

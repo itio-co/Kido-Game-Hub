@@ -71,3 +71,25 @@ assert.equal(hook.shouldAutoShare(false, true, false), false, 'no handler yet');
 assert.equal(hook.shouldAutoShare(false, true, true), true, 'flag on + handler shows the standard button');
 
 console.log('shareEveryGame.test.mjs ok');
+
+// Meawdoku result share -> Challenge link to the same difficulty and board (nes-meawdoku-share-challenge-link).
+{
+  const setting = (variant, level) => ({ schema: 1, module: 'meawdoku', moduleVersion: '0.1.2', variant, level });
+  assert.equal(
+    share.meawdokuChallengeHash({ module: 'meawdoku', isLab: true, setting: setting('easy', '21'), score: 1234.4, timeMs: 95_400, stars: 3 }),
+    '#/challenge/meawdoku/easy/21?score=1234&time=95&stars=3',
+    'easy board 21 challenge hash carries score, time and stars',
+  );
+  assert.equal(share.meawdokuChallengeHash({ module: 'meawdoku', setting: setting('normal', '7') }), '#/challenge/meawdoku/normal/7');
+  assert.equal(share.meawdokuChallengeHash({ module: 'meawdoku', difficulty: 'hard', setting: { level: '3' } }), '#/challenge/meawdoku/hard/3', 'difficulty falls back to the payload field');
+  assert.equal(share.meawdokuChallengeHash({ module: 'meawdoku', setting: setting('medium', '3') }), null, 'unknown difficulty');
+  assert.equal(share.meawdokuChallengeHash({ module: 'meawdoku', setting: setting('easy', '0') }), null, 'board 0 is the lesson, not a challenge');
+  assert.equal(share.meawdokuChallengeHash({ module: 'meawdoku' }), null, 'no setting: no challenge link');
+  assert.equal(share.meawdokuChallengeHash({ module: 'sudoku', setting: { module: 'sudoku', variant: 'easy', level: '2' } }), null, 'other lab games keep the invite fallback');
+  const url = share.meawdokuChallengeUrl('https://games.itio.space', '/never', '#/challenge/meawdoku/easy/21?score=10');
+  assert.equal(url, 'https://games.itio.space/never/#/challenge/meawdoku/easy/21?score=10');
+  assert.equal(share.withInviteParam(url, 'U382V5C9'), 'https://games.itio.space/never/?invite=U382V5C9#/challenge/meawdoku/easy/21?score=10', 'invite code stays in the query, challenge stays in the hash');
+  const client = (await import('node:fs')).readFileSync(new URL('../src/modules/share/client.ts', import.meta.url), 'utf8');
+  assert.match(client, /const meawdoku = meawdokuChallengeHash\(payload\);\s*\n\s*if \(meawdoku\) url = meawdokuChallengeUrl/, 'openResultShare uses the Meawdoku challenge link');
+  console.log('meawdoku challenge share link ok');
+}

@@ -20,7 +20,7 @@
   import { isHubLabGame } from './modules/event-core/practiceUnlock';
   import { registerEventOpener } from './modules/event-core';
   import { Case02View, CASE02_FLAG, RECIPE_BOOK_ID, ZODIAC_COLLECTION, ZODIAC_STAR_SLUGS } from './modules/event-02';
-  import { LAB_GAMES, LAB_TITLE_KEYS, loadLab } from './lib/labGames';
+  import { LAB_GAMES, LAB_TITLE_KEYS, loadLab, loadMeawdokuChallenge, isMeawdokuChallengeRoute } from './lib/labGames';
   import { can } from './modules/policy';
   import { GameSettingsSheet, setGodSettingsCtx, godCall, settingsErrorCode } from './modules/settings';
   import type { Component } from 'svelte';
@@ -237,6 +237,8 @@
   /** `#/play/<id>` of a GOD-only lab game that has its own view (stirfry-grandma and the four lab games). */
   const labRouteId = $derived(LAB_GAMES.find((g) => g.hasView && !isHubLabGame(g.id) && route.split('?')[0] === `#/play/${g.id}`)?.id ?? null);
   const playingLab = $derived(labRouteId !== null);
+  /** Meawdoku Challenge link: opens Meawdoku on the linked difficulty and board for anyone (no lab:view needed). */
+  const meawdokuChallenge = $derived(isMeawdokuChallengeRoute(route));
   /** The current hash route was pushed by the app after load, so one history entry above it is the screen that opened it (feature:back-stack). */
   let routeFromApp = false;
   const playingStirfry = $derived(mini === 'rhythm' && route.startsWith('#/play/stirfry') && !playingLab);
@@ -246,7 +248,7 @@
   const playingBooks = $derived(mini === 'rhythm' && isBooksRoute(route));
   const challenge = $derived(mini === 'challenge' ? parseChallengeHash(route) : null);
   const showingBoard = $derived(mini === 'leaderboard');
-  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingLab || !!challenge || showingBoard);
+  const fullscreenGame = $derived(playingStirfry || playingPiano || playingTyping || playingTypist || playingBooks || playingLab || meawdokuChallenge || !!challenge || showingBoard);
   const library = $derived(save.player.books ?? parseBooks(undefined, save.player.bookmark));
   const shelfCounts = $derived(booksCounts(library));
   const sceneCompat: CompatStatus = $state({ ok: true, issue: null });
@@ -432,6 +434,11 @@
   $effect(() => {
     const id = labRouteId;
     if (!id) {
+      if (meawdokuChallenge) {
+        let cancelledChallenge = false;
+        void loadMeawdokuChallenge().then((view) => { if (!cancelledChallenge) LabView = view; });
+        return () => { cancelledChallenge = true; };
+      }
       LabView = null;
       return;
     }
@@ -637,6 +644,7 @@
   );
   const appBarTitle = $derived.by(() => {
     if (barTitleOverride) return barTitleOverride;
+    if (meawdokuChallenge) return t('meawdoku.title');
     if (playingLab && labRouteId) {
       const key = LAB_TITLE_KEYS[labRouteId];
       if (key) return t(key);
@@ -657,7 +665,7 @@
   const appBarBack = $derived.by(() => {
     if (barBackOverride) return barBackOverride;
     // Lab games are hash routes; session.back() would leave the hash and remount the lab.
-    if (playingLab) return leaveLab;
+    if (playingLab || meawdokuChallenge) return leaveLab;
     if (showingBoard) return toPractice;
     // feature:back-stack: a full-screen game with no back of its own (stir-fry, challenge) leaves its route; session.back() would only move the screen behind it.
     if (backStackOn && fullscreenGame) return playingBooks ? toRoom : toPractice;
@@ -1022,7 +1030,7 @@
         {/if}
       {/snippet}
     </MinigameHost>
-  {:else if playingLab}
+  {:else if playingLab || meawdokuChallenge}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
       <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={leaveLab} /></div>

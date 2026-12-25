@@ -50,3 +50,18 @@ export async function loadLab(id: string, allowed: boolean): Promise<Component<{
   if (!load || !LAB_GAMES.some((g) => g.id === id && g.hasView)) throw new Error(`unknown lab game ${id}`);
   return loadGameComponent<{ onClose: () => void }>(id, 'default', load);
 }
+
+/**
+ * Meawdoku Challenge link (`#/challenge/meawdoku/<difficulty>/<board>`): anyone holding the link may open
+ * Meawdoku on that board, even without lab:view. Plain `#/play/meawdoku` stays GOD only.
+ */
+export function isMeawdokuChallengeRoute(hash: string): boolean {
+  return /^#\/challenge\/meawdoku\/(easy|normal|hard)\/\d{1,6}\/?(?:\?.*)?$/.test(hash ?? '');
+}
+
+/** Lazy-load the Meawdoku view for a Challenge link (the link itself is the permission). */
+export async function loadMeawdokuChallenge(): Promise<Component<{ onClose: () => void }>> {
+  const load = VIEWS['../modules/meawdoku/lab.ts'];
+  if (!load) throw new Error('meawdoku lab view missing');
+  return loadGameComponent<{ onClose: () => void }>('meawdoku', 'default', load);
+}
