@@ -159,5 +159,7 @@
   "meawdoku.challengeStart": "Start playing",
   "meawdoku.lobbyStars": "Stars collected",
   "meawdoku.lobbyRank": "Score ranking",
-  "meawdoku.lobbyStart": "Start · Board {n}"
+  "meawdoku.lobbyStart": "Start · Board {n}",
+  "meawdoku.sound": "Sound",
+  "meawdoku.soundClose": "Close"
 }

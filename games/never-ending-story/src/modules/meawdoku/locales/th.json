@@ -159,5 +159,7 @@
   "meawdoku.challengeStart": "เริ่มเล่นเลย",
   "meawdoku.lobbyStars": "ดาวสะสม",
   "meawdoku.lobbyRank": "อันดับคะแนน",
-  "meawdoku.lobbyStart": "เริ่มเล่น · กระดาน {n}"
+  "meawdoku.lobbyStart": "เริ่มเล่น · กระดาน {n}",
+  "meawdoku.sound": "เสียง",
+  "meawdoku.soundClose": "ปิด"
 }

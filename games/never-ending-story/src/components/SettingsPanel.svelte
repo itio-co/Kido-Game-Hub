@@ -15,6 +15,7 @@
   import type { ThemeId } from '../lib/themeIds';
   import type { DockPrefs, DockPresetId } from '../modules/dock/types';
   import { ThemePicker } from '../modules/theme';
+  import { SoundSettingsControls } from '../modules/sound';
   import { DockSettings } from '../modules/dock';
   import { SettingsPage, type SettingsCategory } from '../modules/ui-controls';
   import type { MetroControl } from '../modules/minigame-core';
@@ -284,6 +285,9 @@
     </button>
   </div>
   <p class="note">{t('settings.sound.note')}</p>
+  <div class="settings-sound-levels" data-testid="settings-sound-levels">
+    <SoundSettingsControls />
+  </div>
   {#if metronome}
     <p>{t('minigame.bar.metro')}</p>
     <div class="row">

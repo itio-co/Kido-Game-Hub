@@ -30,6 +30,8 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { MOTION, dur, motionOn } from './motion.ts';
   import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
+  import { SoundButton, SoundSettingsControls, playSfx, startBgm, stopBgm, unlockAudio } from '../sound';
+  import { MEAWDOKU_SOUND_PACK, registerMeawdokuSounds } from './soundPack.ts';
 
   /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
   const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
@@ -338,6 +340,7 @@
       flash('bad', shake, focus, 400);
       playCatBad(hear());
       playLoseLife(hear());
+      if (settings.sound) playSfx('mistake', MEAWDOKU_SOUND_PACK);
       buzz(settings.haptics, 25);
     } else if (gainedCat.length) {
       const beforeCombo = combo;
@@ -347,6 +350,7 @@
       kickCombo();
       flash('cat', gainedCat, gainedCat[0], 350);
       playCatOk(hear());
+      if (settings.sound) playSfx('place', MEAWDOKU_SOUND_PACK);
       buzz(settings.haptics, 10);
     } else if (cells.some((i) => next.marks[i] === 0 && prev[i] === 1)) {
       flash('xout', cells.filter((i) => next.marks[i] === 0), cells[0], 100);
@@ -354,6 +358,7 @@
     } else if (cells.some((i) => next.marks[i] === 1)) {
       flash('xin', cells.filter((i) => next.marks[i] === 1), cells[0], 120);
       playPlaceX(hear());
+      if (settings.sound) playSfx('markX', MEAWDOKU_SOUND_PACK);
     }
     if (was === 'play' && next.status !== 'play') finish();
   }
@@ -456,7 +461,7 @@
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
-    if (run.status === 'won') playWin(hear()); else playLose(hear());
+    if (run.status === 'won') { playWin(hear()); if (settings.sound) playSfx('win', MEAWDOKU_SOUND_PACK); } else playLose(hear());
     // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
     const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
     if (wait <= 0) phase = 'end';
@@ -561,7 +566,8 @@
     if (next === run) return;
     run = next;
     flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell ?? drag.cells[0], 80);
-    if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
+    if (drag.erase) playRemoveX(hear());
+    else { playDragX(hear(), drag.cells.length - 1); if (settings.sound) playSfx('markX', MEAWDOKU_SOUND_PACK); }
   }
   function move(e: PointerEvent): void {
     if (guided) { guideMove(e); return; }
@@ -841,6 +847,9 @@
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
+    registerMeawdokuSounds();
+    startBgm(MEAWDOKU_SOUND_PACK);
+    document.addEventListener('pointerdown', unlockAudio, true);
     if (challenge) showChallengeIntro(challenge);
     challengeHashListener = (): void => {
       const next = parseMeawdokuChallengeHash(location.hash);
@@ -859,11 +868,13 @@
       }
     }, 250);
   });
-  onDestroy(() => { document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   /** Lobby profile sheet (the ⚙️ round button); replaces the old <select> on the Lobby face. */
   let profileSheet = $state(false);
+  /** Sound popover (BGM / SFX volume + quick mute), opened from the 🔊 button in the Lobby tools or the board top bar. */
+  let soundOpen = $state(false);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -959,6 +970,7 @@
       </div>
 
       <div class="mwd-lobby-tools" data-testid="mwd-lobby-tools">
+        <span class="mwd-sound-lobby"><SoundButton label={t('meawdoku.sound')} testid="mwd-sound-btn" open={soundOpen} onclick={() => (soundOpen = !soundOpen)} /></span>
         <button type="button" class="mwd-round" data-testid="mwd-open-howto" aria-label={t('meawdoku.howtoTitle')} title={t('meawdoku.howtoTitle')} onclick={() => (help = true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.2a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.2-1.7 2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/></svg>
         </button>
@@ -1119,6 +1131,7 @@
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
     <div class="mwd-top" data-testid="mwd-info">
+      <span class="mwd-sound-top"><SoundButton label={t('meawdoku.sound')} testid="mwd-sound-btn" open={soundOpen} onclick={() => (soundOpen = !soundOpen)} /></span>
       <b class="mwd-badge">{guided ? t('meawdoku.tutorial') : trial ? t('meawdoku.trial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
       <span class="mwd-boardno">{guided ? t('meawdoku.tutorialPlay') : trial ? t('meawdoku.trialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
       <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: formatScore(phase === 'end' && result ? result.score : live) })}</span>
@@ -1257,6 +1270,17 @@
         </div>
       {/if}
     {/if}
+  {/if}
+  {#if soundOpen}
+    <!-- Compact sound popover: BGM / SFX volume + quick mute, right inside Meawdoku (central sound module controls). -->
+    <div class="mwd-sound-bg" role="presentation" data-testid="mwd-sound-bg" onclick={() => (soundOpen = false)}></div>
+    <div class="mwd-sound-pop" class:lobby={phase === 'intro'} role="dialog" aria-label={t('meawdoku.sound')} data-testid="mwd-sound-pop">
+      <div class="mwd-sound-head">
+        <p class="mwd-sound-title">{t('meawdoku.sound')}</p>
+        <button type="button" class="mwd-sound-close" data-testid="mwd-sound-close" aria-label={t('meawdoku.soundClose')} onclick={() => (soundOpen = false)}>✕</button>
+      </div>
+      <SoundSettingsControls compact previewPack={MEAWDOKU_SOUND_PACK} />
+    </div>
   {/if}
 </div>
 {#if lbOpen}
@@ -1784,6 +1808,24 @@
   .mwd-lobby-bg .mwd-wm-dot { fill: var(--surface); }
   .mwd-lobby > :not(.mwd-lobby-bgwrap):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
 
+  /* Sound button: same round cozy pill as the Lobby tools; compact in the board top bar so the row keeps its height. */
+  .mwd-sound-lobby { display: contents; --snd-btn-size: 40px; --snd-btn-border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); --snd-btn-bg: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface)); --snd-btn-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)), 0 5px 10px var(--mwd-ink-12); color: var(--mwd-eye); }
+  .mwd-sound-lobby :global(.snd-btn) { color: var(--mwd-eye); }
+  .mwd-sound-top { display: inline-flex; margin-right: 2px; }
+  .mwd-sound-top :global(.snd-btn) { width: 26px; height: 26px; color: var(--mwd-eye); border: 1.5px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); background: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface)); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)); }
+  .mwd-sound-bg { position: absolute; inset: 0; z-index: 30; background: transparent; }
+  /* Board: below the GOD float bubble (top-right) so the popover close stays tappable. */
+  .mwd-sound-pop {
+    position: absolute; z-index: 31; top: 92px; right: 8px; width: min(270px, calc(100% - 16px)); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 18px;
+    background: color-mix(in srgb, var(--mwd-cream) 88%, var(--surface)); color: var(--mwd-eye);
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)), 0 14px 26px var(--mwd-ink-20);
+  }
+  .mwd-sound-pop.lobby { top: 56px; right: 14px; }
+  .mwd-sound-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mwd-sound-title { margin: 0; font-weight: 900; }
+  .mwd-sound-close { width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); background: transparent; color: inherit; cursor: pointer; font: inherit; }
   .mwd-lobby-tools { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; min-height: 40px; padding-right: 68px; box-sizing: border-box; }
   .mwd-round {
     width: 40px; height: 40px; padding: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
