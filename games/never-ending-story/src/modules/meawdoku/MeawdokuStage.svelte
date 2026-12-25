@@ -14,7 +14,8 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
-  import { liveScore } from './ruleSets.ts';
+  import { liveScore, starChecklistFor, starConditionsFor, type StarCheck } from './ruleSets.ts';
+  import { parseStarBank, recordBoardStars, starsByDifficulty, totalStars, type StarBank } from './starBank.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
@@ -31,7 +32,7 @@
     { id: 'touch', label: 'meawdoku.rule.touch', dark: [0, 1, 2, 3, 5, 6, 7, 8] },
   ] as const;
   const ruleCell = (i: number) => ({ x: 2 + (i % 3) * 12, y: 2 + Math.floor(i / 3) * 12 });
-  type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number> };
+  type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number>; starBest?: StarBank };
   type Saved = { run: Run; profile: string; pick: string };
   type Phase = 'intro' | 'building' | 'play' | 'end';
   type Fx = { id: number; kind: 'xin' | 'xout' | 'drag' | 'cat' | 'bad' | 'clear' | 'auto' | 'undo'; cells: number[]; focus: number };
@@ -48,7 +49,11 @@
   let pick = $state(stored?.profile ?? '');
   let boards = $state<Record<Difficulty, number>>({ easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) });
   let saved = $state<Saved | null>(readJson<Saved>(RUN_KEY));
-  $effect(() => { writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+  /** Best stars per (difficulty, board); older saves without it start empty. */
+  let starBest = $state<StarBank>(parseStarBank(stored?.starBest));
+  const bankTotal = $derived(totalStars(starBest));
+  const bankByDiff = $derived(starsByDifficulty(starBest));
+  $effect(() => { writeJson(PREFS_KEY, { difficulty, profile: pick, boards, starBest }); });
 
   let phase = $state<Phase>('intro');
   let run = $state<Run | null>(null);
@@ -56,7 +61,7 @@
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
   let msg = $state('');
-  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean } | null>(null);
+  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean; checks: StarCheck[]; delta: number } | null>(null);
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
@@ -69,6 +74,9 @@
   const DRAG_PX = 10;
 
   const preview = $derived(settingsFor(difficulty, pick || null));
+  /** Star conditions shown in the rules sheet: the board's difficulty while playing, else the lobby pick. */
+  const helpDiff = $derived<Difficulty>(phase !== 'intro' && run && !run.puzzle.tutorial ? run.puzzle.difficulty : difficulty);
+  const helpStars = $derived(starConditionsFor(helpDiff));
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
   const n = $derived(run?.puzzle.size ?? SIZE[difficulty]);
   const hl = $derived(run ? highlights(run, settings) : null);
@@ -203,9 +211,16 @@
     if (!tutorial) {
       const facts = runFacts(run, profileId, settings);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
-      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false };
+      const checks = starChecklistFor(facts).items;
+      let delta = 0;
+      if (facts.won) {
+        const rec = recordBoardStars(starBest, run.puzzle.difficulty, run.puzzle.board ?? 0, out.stars);
+        starBest = rec.bank;
+        delta = rec.delta;
+      }
+      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false, checks, delta };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
-    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true };
+    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true, checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
     const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
@@ -471,6 +486,7 @@
     <LabDialog testid="mg-howto-intro">
       <section class="mwd-card" data-testid="mwd-intro">
         <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
+        <p class="mwd-bank" data-testid="mwd-star-bank" data-total={bankTotal}>{t('meawdoku.starBank', { n: bankTotal })}</p>
         {@render ruleCards(false)}
         <ul class="mwd-howto" data-testid="mwd-howto">
           <li>{t('meawdoku.ctrl.tap')}</li>
@@ -483,7 +499,7 @@
           <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
           <div class="mwd-seg" role="radiogroup" aria-labelledby="mwd-diff-label" data-testid="mwd-diff">
             {#each DIFFICULTIES as d (d)}
-              <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}>{t('meawdoku.diff.' + d)}</button>
+              <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}><span>{t('meawdoku.diff.' + d)}</span><small class="mwd-seg-stars" data-testid="mwd-diff-stars" data-diff={d} data-stars={bankByDiff[d]}>{t('meawdoku.starBankDiff', { n: bankByDiff[d] })}</small></button>
             {/each}
           </div>
         </div>
@@ -615,8 +631,16 @@
           <p class="mwd-say">{result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
           {#if !result.tutorial}
             <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-              {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
+              {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
             </p>
+            {#if result.won && result.checks.length}
+              <ul class="mwd-checks" data-testid="mwd-star-checks">
+                {#each result.checks as c (c.id)}
+                  <li class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-check-star" aria-hidden="true">{c.earned ? '★' : '☆'}</span><span>{textOf(c.label, c.id)}</span></li>
+                {/each}
+              </ul>
+              {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
+            {/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
             <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
@@ -641,6 +665,10 @@
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="var(--mwd-eye)"/></svg><span>{t('meawdoku.ctrl.tap')}</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3" fill="var(--mwd-eye)"/><circle cx="16" cy="12" r="3" fill="var(--mwd-stripe)"/></svg><span>{t('meawdoku.ctrl.double')}</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-1 8-6 14-8" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round"/><path d="M15 6l4 2-3 3" fill="none" stroke="var(--mwd-eye)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{t('meawdoku.ctrl.drag')}</span></li>
+      </ul>
+      <p class="mwd-kicker" data-testid="mwd-help-stars-title">{t('meawdoku.starRulesTitle')} · {t('meawdoku.diff.' + helpDiff)}</p>
+      <ul class="mwd-starlist" data-testid="mwd-help-stars" data-diff={helpDiff}>
+        {#each helpStars as c, k (c.id)}<li data-check={c.id}><span class="mwd-check-star" aria-hidden="true">★</span><span>{k + 1}. {textOf(c.label, c.id)}</span></li>{/each}
       </ul>
       <ul class="mwd-howto" data-testid="mwd-help-tips">
         <li>{t('meawdoku.tip.life')}</li>
@@ -786,7 +814,7 @@
   .mwd-field { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
   .mwd-field select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; padding: 0 8px; }
   .mwd-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .mwd-seg button { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-weight: 800; }
+  .mwd-seg button { min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 3px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-weight: 800; }
   .mwd-seg button.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .mwd-rulesum, .mwd-msg, .mwd-meta, .mwd-say { margin: 0; }
   .mwd-rulesum, .mwd-msg, .mwd-meta { font-size: var(--fs-sm, 13px); color: var(--text-muted); text-align: center; }
@@ -973,6 +1001,18 @@
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-stat { white-space: nowrap; }
+  .mwd-bank { margin: -4px 0 0; align-self: center; padding: 2px 12px; border-radius: 999px; font-weight: 800; font-size: var(--fs-sm, 13px); background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 18%, var(--hud)); color: var(--text); border: 1px solid color-mix(in srgb, var(--mwd-apply, var(--accent)) 45%, var(--border)); }
+  .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+  .mwd-seg button.sel .mwd-seg-stars { color: var(--text); }
+  .mwd-checks { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; align-self: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
+  .mwd-checks li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .mwd-checks li.on { color: var(--text); font-weight: 700; }
+  .mwd-check-star { width: 1.1em; text-align: center; }
+  .mwd-checks li.on .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
+  .mwd-starlist { list-style: none; margin: 0; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 10%, var(--hud)); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 13px); }
+  .mwd-starlist li { display: flex; align-items: center; gap: 6px; }
+  .mwd-starlist .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
+  .mwd-starnew { margin: 0; align-self: center; padding: 1px 10px; border-radius: 999px; font-weight: 800; font-size: var(--fs-sm, 13px); background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 22%, var(--hud)); color: var(--text); }
   .mwd-share { display: flex; }
   .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }

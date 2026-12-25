@@ -69,5 +69,9 @@
   "meawdoku.why.single.region": "This cushion has only one cell left for a cat",
   "meawdoku.why.single.row": "Row {n} has only one cell left for a cat",
   "meawdoku.win": "Every cat has a cushion",
-  "meawdoku.shareText": "I got {stars}★ in {game} ({diff}, board {board}) · score {score} · time {time} · {m} mistakes"
+  "meawdoku.shareText": "I got {stars}★ in {game} ({diff}, board {board}) · score {score} · time {time} · {m} mistakes",
+  "meawdoku.starBank": "Stars ★ {n}",
+  "meawdoku.starNew": "+{n} new stars",
+  "meawdoku.starBankDiff": "★ {n}",
+  "meawdoku.starRulesTitle": "How to earn stars"
 }

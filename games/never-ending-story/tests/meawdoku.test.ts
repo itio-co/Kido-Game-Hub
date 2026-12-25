@@ -8,7 +8,8 @@ import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/bo
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
-import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { STAR_TIME_SEC, liveScore, scoreFor, starChecklistFor, starConditionsFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { bestStars, emptyStarBank, parseStarBank, recordBoardStars, starsByDifficulty, totalStars } from '../src/modules/meawdoku/starBank.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
 import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx.ts';
@@ -234,10 +235,10 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   setRuleOverrides({});
   const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, difficulty: 'easy', size: 6, profile: 'meawdoku-easy' };
   eq(starsFor(base), 3, '3 stars');
-  eq(starsFor({ ...base, timeSec: STAR_TIME_SEC.easy + 1 }), 2, 'over the easy time → 2');
-  eq(starsFor({ ...base, hintsUsed: 1, mistakes: 1 }), 2, 'one hint and one mistake → 2');
-  eq(starsFor({ ...base, hintsUsed: 2 }), 1, 'two hints → 1');
-  eq(starsFor({ ...base, mistakes: 2 }), 1, 'two mistakes → 1');
+  eq(starsFor({ ...base, timeSec: STAR_TIME_SEC.easy + 1 }), 3, 'easy ignores time → still 3');
+  eq(starsFor({ ...base, hintsUsed: 1, mistakes: 1 }), 1, 'one hint and one mistake → 1 (cleared only)');
+  eq(starsFor({ ...base, hintsUsed: 2 }), 2, 'hints but no mistake → 2');
+  eq(starsFor({ ...base, mistakes: 2 }), 2, 'mistakes but no hint → 2');
   eq(starsFor({ ...base, won: false }), 0, 'loss → 0');
   eq(starsFor({ ...base, difficulty: 'hard', timeSec: STAR_TIME_SEC.easy + 1 }), 3, 'hard allows a longer time');
   eq(scoreFor({ ...base, timeSec: 100 }), 900, 'easy 1000 − 100s');
@@ -299,7 +300,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -352,4 +353,65 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   const lab = readText('../../src/modules/meawdoku/MeawdokuLab.svelte');
   ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
   ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
+});
+
+test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
+  setRuleOverrides({});
+  const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, difficulty: 'easy', size: 6, profile: 'meawdoku-easy' };
+  const ids = (f: typeof base) => starChecklistFor(f).items.map((i) => i.earned);
+  eq(starChecklistFor(base).items.map((i) => i.id), ['clear', 'clean', 'goal'], 'three conditions in order');
+  eq(starChecklistFor(base).items.map((i) => i.label.th), ['ผ่านกระดาน', 'ไม่เสียปลาทู', 'ไม่ใช้คำใบ้'], 'easy labels');
+  eq(starChecklistFor({ ...base, difficulty: 'normal' }).items[2].label, { th: 'ไม่ใช้คำใบ้และทัน 6 นาที', en: 'No hints & within 6 min' }, 'normal goal label names the target time');
+  eq(starConditionsFor('hard').map((c) => c.label.th), ['ผ่านกระดาน', 'ไม่เสียปลาทู', 'ไม่ใช้คำใบ้และทัน 10 นาที'], 'rules sheet lists hard conditions');
+  eq(starConditionsFor('easy')[2].label.en, 'No hints used', 'easy goal ignores time');
+  eq(starChecklistFor(base).items.map((i) => i.label.en), ['Board cleared', 'No mackerel lost', 'No hints used'], 'english labels');
+  eq([ids(base), starChecklistFor(base).stars], [[true, true, true], 3], '3 stars');
+  eq(ids({ ...base, hintsUsed: 1 }), [true, true, false], 'hint used misses the goal → 2');
+  eq(ids({ ...base, mistakes: 1 }), [true, false, true], 'mackerel lost, no hint → 2 (goal still met)');
+  eq(ids({ ...base, mistakes: 1, hintsUsed: 1 }), [true, false, false], '1 star');
+  eq([ids({ ...base, won: false }), starChecklistFor({ ...base, won: false }).stars], [[false, false, false], 0], 'loss → 0');
+  eq(ids({ ...base, timeSec: 9999 }), [true, true, true], 'easy ignores time');
+  for (const d of ['normal', 'hard'] as const) {
+    const n = { ...base, difficulty: d };
+    eq(ids({ ...n, timeSec: STAR_TIME_SEC[d] }), [true, true, true], d + ' at the target time → 3');
+    eq(ids({ ...n, timeSec: STAR_TIME_SEC[d] + 1 }), [true, true, false], d + ' over the target time → 2');
+    eq(ids({ ...n, hintsUsed: 1 }), [true, true, false], d + ' hint used → 2');
+  }
+  // starsFor (meawdoku:stars defaults) agrees with the checklist for every combination.
+  for (const d of ['easy', 'normal', 'hard'] as const) for (const won of [true, false]) for (const mistakes of [0, 1, 2]) for (const hintsUsed of [0, 1]) for (const timeSec of [10, STAR_TIME_SEC[d] + 1]) {
+    const f = { ...base, difficulty: d, won, mistakes, hintsUsed, timeSec };
+    eq(starsFor(f), starChecklistFor(f).stars, 'starsFor matches checklist ' + JSON.stringify([d, won, mistakes, hintsUsed, timeSec]));
+  }
+});
+
+test('star bank: best per board, replay adds only the positive delta, totals per difficulty', () => {
+  let bank = emptyStarBank();
+  let rec = recordBoardStars(bank, 'easy', 1, 1);
+  eq([rec.prevBest, rec.best, rec.delta], [0, 1, 1], 'first win 1 star → +1');
+  bank = rec.bank;
+  rec = recordBoardStars(bank, 'easy', 1, 3);
+  eq([rec.prevBest, rec.best, rec.delta], [1, 3, 2], 'replay to 3 stars → +2');
+  bank = rec.bank;
+  rec = recordBoardStars(bank, 'easy', 1, 3);
+  eq([rec.best, rec.delta, totalStars(rec.bank)], [3, 0, 3], 'replay 3 stars again → +0, still 3');
+  bank = rec.bank;
+  rec = recordBoardStars(bank, 'easy', 1, 2);
+  eq([rec.best, rec.delta], [3, 0], 'worse replay keeps the best');
+  rec = recordBoardStars(bank, 'easy', 1, 0);
+  eq([rec.best, rec.delta], [3, 0], 'a loss never removes stars');
+  eq(recordBoardStars(bank, 'easy', 0, 3).delta, 0, 'lesson board 0 is not recorded');
+  eq(recordBoardStars(bank, 'easy', 2, 3, true).delta, 0, 'tutorial flag is not recorded');
+  bank = recordBoardStars(bank, 'normal', 4, 2).bank;
+  bank = recordBoardStars(bank, 'hard', 1, 3).bank;
+  bank = recordBoardStars(bank, 'easy', 2, 9).bank;
+  eq(bestStars(bank, 'easy', 2), 3, 'stars clamp to 3');
+  eq(starsByDifficulty(bank), { easy: 6, normal: 2, hard: 3 }, 'per-difficulty totals');
+  eq(totalStars(bank), 11, 'total across difficulties');
+  // Backward compatible: old prefs without a bank, and malformed data.
+  eq(parseStarBank(undefined), emptyStarBank(), 'missing bank → empty');
+  eq(parseStarBank({ easy: { 1: 2, 0: 3, x: 1, 3: 'a' }, normal: null, hard: { 5: 7 } }), { easy: { 1: 2 }, normal: {}, hard: { 5: 3 } }, 'malformed entries dropped, clamped');
+  eq(parseStarBank(JSON.parse(JSON.stringify(bank))), bank, 'round trip through storage');
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('data-testid="mwd-help-stars"') && stage.includes('data-testid="mwd-star-checks"') && stage.includes('data-testid="mwd-star-bank"'), 'win checklist and lobby bank are rendered');
+  ok(stage.includes('starBest = rec.bank'), 'a win records the board in the bank');
 });
