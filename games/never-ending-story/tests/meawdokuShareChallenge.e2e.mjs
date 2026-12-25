@@ -77,6 +77,10 @@ for (const [who, onboarded] of [['onboarded player', true], ['first-time player'
   await r.page.goto(BASE + su.search + su.hash, { waitUntil: 'domcontentloaded' });
   const st = r.page.locator('[data-testid="mwd-stage"]');
   await st.waitFor({ timeout: 20000 });
+  // Challenge Intro first; Start opens the linked board.
+  await r.page.locator('[data-testid="mwd-challenge-intro"]').waitFor({ timeout: 20000 });
+  assert.equal(await st.getAttribute('data-phase'), 'challenge', who + ': Challenge Intro first');
+  await r.page.locator('[data-testid="mwd-challenge-start"]').click();
   await r.page.locator('[data-testid="mwd-board"]').waitFor({ timeout: 20000 });
   assert.equal(await st.getAttribute('data-phase'), 'play', who + ': board is started');
   assert.equal(await st.getAttribute('data-difficulty'), 'easy', who + ': easy');
@@ -98,6 +102,8 @@ for (const [who, onboarded] of [['onboarded player', true], ['first-time player'
   const r = await open('player', true);
   await r.page.goto(BASE + '#/challenge/meawdoku/hard/5?score=2000&time=300&stars=2', { waitUntil: 'domcontentloaded' });
   const st = r.page.locator('[data-testid="mwd-stage"]');
+  await r.page.locator('[data-testid="mwd-challenge-intro"]').waitFor({ timeout: 20000 });
+  await r.page.locator('[data-testid="mwd-challenge-start"]').click();
   await r.page.locator('[data-testid="mwd-board"]').waitFor({ timeout: 20000 });
   assert.equal(await st.getAttribute('data-difficulty'), 'hard');
   assert.equal(await st.getAttribute('data-board'), '5');

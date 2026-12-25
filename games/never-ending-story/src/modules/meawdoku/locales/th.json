@@ -150,5 +150,11 @@
   "meawdoku.stat.mistakes": "วางผิด",
   "meawdoku.stat.hints": "คำใบ้",
   "meawdoku.stat.time": "เวลา",
-  "meawdoku.stat.combo": "คอมโบสูงสุด"
+  "meawdoku.stat.combo": "คอมโบสูงสุด",
+  "meawdoku.challengeAbout": "เกมปริศนาวางแมวให้ครบทุกเบาะสี แถว และคอลัมน์ โดยห้ามแมวแตะกัน",
+  "meawdoku.challengeRecord": "สถิติผู้ท้า",
+  "meawdoku.challengeScore": "คะแนน",
+  "meawdoku.challengeTime": "เวลา",
+  "meawdoku.challengeInvite": "ชวนมาลองเล่นกระดานเดียวกัน",
+  "meawdoku.challengeStart": "เริ่มเล่นเลย"
 }

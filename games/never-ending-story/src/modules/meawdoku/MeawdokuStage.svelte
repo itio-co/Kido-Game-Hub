@@ -56,7 +56,7 @@
   type Saved = { run: Run; profile: string; pick: string; comboBonus?: number; maxCombo?: number };
   /** Older saved lesson boards have no lesson kind; they were free play, which is now the trial board. */
   const lessonOf = (p: Run['puzzle']): LessonKind | null => (p.tutorial ? p.lesson ?? 'trial' : null);
-  type Phase = 'intro' | 'building' | 'play' | 'end';
+  type Phase = 'intro' | 'challenge' | 'building' | 'play' | 'end';
   type Fx = { id: number; kind: 'xin' | 'xout' | 'drag' | 'cat' | 'bad' | 'clear' | 'auto' | 'undo'; cells: number[]; focus: number };
 
   function readJson<T>(key: string): T | null {
@@ -98,6 +98,13 @@
     standing = { challengeId, totalPlayers: res.totalPlayers, rank: res.rank, percentile: res.percentile };
     standingState = 'ready';
   }
+  /**
+   * Challenge Intro (nes-meawdoku-challenge-intro-card): a challenge link first shows the challenger's result
+   * (stars, total score, clear time; never an itemised breakdown) with the game's identity and a Start button.
+   * The board, and so the timer, starts only when the player presses Start.
+   */
+  let challengeFromOutside = challenge !== null;
+  const challengeHasRecord = $derived(!!challenge && (challenge.score !== null || challenge.time !== null || challenge.stars !== null));
   /** Best stars per (difficulty, board); older saves without it start empty. */
   let starBest = $state<StarBank>(parseStarBank(stored?.starBest));
   const bankTotal = $derived(totalStars(starBest));
@@ -358,6 +365,34 @@
     }, 20);
   }
   function start(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty]); }
+  /** Challenge Intro → the exact linked board; the run (and its timer) is created here, not when the link opened. */
+  function startChallenge(): void {
+    if (!challenge) return;
+    wake(); playTap(hear());
+    begin(challenge.difficulty, challenge.board);
+  }
+  /** Show the Challenge Intro for a link (no board is built, nothing is timed). */
+  function showChallengeIntro(next: MeawdokuChallenge): void {
+    window.clearTimeout(buildTimer);
+    window.clearTimeout(endTimer);
+    clearArm();
+    drag = null;
+    challenge = next;
+    difficulty = next.difficulty;
+    boards = { ...boards, [next.difficulty]: next.board };
+    hint = null; msg = ''; result = null; fx = null; help = false; run = null;
+    phase = 'challenge';
+  }
+  /**
+   * Leave the challenge session for Meawdoku's own Lobby. The in-memory difficulty / board numbers go back to the
+   * device's saved lab prefs, so the Lobby shows what the player had before opening the link.
+   */
+  function leaveChallenge(): void {
+    challenge = null;
+    difficulty = stored && DIFFICULTIES.includes(stored.difficulty) ? stored.difficulty : 'easy';
+    boards = { easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) };
+    toLobby();
+  }
   function lesson(kind: LessonKind): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty], kind); }
   function resume(): void {
     if (!saved) return;
@@ -417,15 +452,21 @@
     drag = null;
     hint = null; msg = ''; result = null; fx = null; help = false;
     if (clearPage) { takeFirstClearPage(); clearPage = false; afterClear = null; }
-    if (phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
+    if (!challenge && phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
       const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick, comboBonus: combo.comboBonusTotal, maxCombo: combo.maxCombo };
       writeJson(RUN_KEY, s); saved = s;
     }
+    // A challenge session returns to its Challenge Intro, not the Lobby.
+    if (challenge) { run = null; phase = 'challenge'; return; }
     phase = 'intro';
   }
   /** One step back: a board, the lesson, the building screen or a result returns to the Lobby; the Lobby leaves Meawdoku. */
   function stepBack(): void {
     if (phase === 'intro') { onExit(); return; }
+    // Challenge Intro: a link opened from outside the app leaves Meawdoku; one opened from inside returns to the Lobby.
+    if (phase === 'challenge') { if (challengeFromOutside) onExit(); else leaveChallenge(); return; }
+    // A challenge board, its result or a lesson opened from the rules returns to the Challenge Intro first.
+    if (challenge) { showChallengeIntro(challenge); return; }
     toLobby();
   }
   $effect(() => {
@@ -712,6 +753,7 @@
   }
   function leaveLesson(): void {
     playTap(hear());
+    if (challenge) { showChallengeIntro(challenge); return; }
     phase = 'intro';
     run = null;
     guideNudge = '';
@@ -770,16 +812,11 @@
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
-    if (challenge) {
-      boards = { ...boards, [challenge.difficulty]: challenge.board };
-      begin(challenge.difficulty, challenge.board);
-    }
+    if (challenge) showChallengeIntro(challenge);
     challengeHashListener = (): void => {
       const next = parseMeawdokuChallengeHash(location.hash);
       if (!next) return;
-      challenge = next;
-      boards = { ...boards, [next.difficulty]: next.board };
-      begin(next.difficulty, next.board);
+      showChallengeIntro(next);
     };
     window.addEventListener('hashchange', challengeHashListener);
     onVisibility();
@@ -832,7 +869,38 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls} data-lesson={lessonKind ?? ""} data-combo={combo.combo} data-combo-bonus={combo.comboBonusTotal} data-max-combo={combo.maxCombo}>
-  {#if phase === 'intro'}
+  {#if phase === 'challenge' && challenge}
+    <LabDialog testid="mg-howto-intro">
+      <section class="mwd-card mwd-chal" data-testid="mwd-challenge-intro" data-difficulty={challenge.difficulty} data-board={challenge.board} data-record={challengeHasRecord ? 'yes' : 'no'}>
+        <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
+        <h2 class="mwd-chal-title" data-testid="mwd-challenge-title">{t('meawdoku.title')}</h2>
+        <p class="mwd-chal-about" data-testid="mwd-challenge-about">{t('meawdoku.challengeAbout')}</p>
+        <p class="mwd-chal-badge" data-testid="mwd-challenge-board">{t('meawdoku.diff.' + challenge.difficulty)} · {t('meawdoku.board', { n: challenge.board })}</p>
+        {#if challengeHasRecord}
+          <div class="mwd-chal-record" data-testid="mwd-challenge-record">
+            <p class="mwd-chal-kicker">{t('meawdoku.challengeRecord')}</p>
+            {#if challenge.stars !== null}
+              <p class="mwd-stars mwd-chal-stars" data-testid="mwd-challenge-stars" data-stars={challenge.stars} aria-label={t('meawdoku.starsLabel', { n: challenge.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={s < challenge.stars}>★</span>{/each}
+              </p>
+            {/if}
+            <div class="mwd-chal-stats">
+              {#if challenge.score !== null}
+                <div class="mwd-chal-stat"><span>{t('meawdoku.challengeScore')}</span><b data-testid="mwd-challenge-score">{formatScore(challenge.score)}</b></div>
+              {/if}
+              {#if challenge.time !== null}
+                <div class="mwd-chal-stat"><span>{t('meawdoku.challengeTime')}</span><b data-testid="mwd-challenge-time">{formatTime(challenge.time * 1000)}</b></div>
+              {/if}
+            </div>
+          </div>
+        {:else}
+          <p class="mwd-chal-invite" data-testid="mwd-challenge-invite">{t('meawdoku.challengeInvite')}</p>
+        {/if}
+        <button type="button" class="mwd-primary mwd-chal-start" data-testid="mwd-challenge-start" onclick={startChallenge}>{t('meawdoku.challengeStart')}</button>
+        <button type="button" class="mwd-ghost" data-testid="mwd-challenge-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
+      </section>
+    </LabDialog>
+  {:else if phase === 'intro'}
     <LabDialog testid="mg-howto-intro">
       <section class="mwd-card" data-testid="mwd-intro">
         <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
@@ -1099,7 +1167,7 @@
         <li>{t('meawdoku.tip.life')}</li>
         <li>{t('meawdoku.tip.mode')}</li>
       </ul>
-      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson('trial'); }}>{t('meawdoku.tryLesson')}</button>
+      {#if phase !== 'challenge'}<button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson('trial'); }}>{t('meawdoku.tryLesson')}</button>{/if}
       <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
     </section>
   </LabDialog>
@@ -1239,6 +1307,21 @@
   }
   .mwd-card { margin: auto 8px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-hello { display: flex; justify-content: center; }
+  /* Challenge Intro: warm cream card, espresso ink, compact challenger record (no breakdown). */
+  .mwd-chal { background: var(--mwd-paper, var(--hud)); color: var(--mwd-eye, var(--text)); border-color: var(--mwd-ink-18, var(--border)); text-align: center; gap: 8px; }
+  .mwd-chal-title { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.2; }
+  .mwd-chal-about { margin: 0; font-size: var(--fs-sm, 13px); line-height: 1.45; color: color-mix(in srgb, var(--mwd-eye, var(--text)) 82%, transparent); }
+  .mwd-chal-badge { margin: 2px auto 0; padding: 3px 12px; border-radius: 999px; background: var(--mwd-eye, var(--text)); color: var(--mwd-fur, var(--surface)); font-size: 13px; font-weight: 800; }
+  .mwd-chal-record { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--mwd-cream, var(--surface)); border: 1px solid var(--mwd-ink-12, var(--border)); }
+  .mwd-chal-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; opacity: 0.8; }
+  .mwd-chal-stars { font-size: 30px; }
+  .mwd-chal-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-chal-stats { display: flex; justify-content: center; gap: 10px; }
+  .mwd-chal-stat { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 10px; background: color-mix(in srgb, var(--mwd-paper, var(--hud)) 70%, transparent); }
+  .mwd-chal-stat span { font-size: 12px; opacity: 0.8; }
+  .mwd-chal-stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .mwd-chal-invite { margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--mwd-cream, var(--surface)); border: 1px dashed var(--mwd-ink-18, var(--border)); font-weight: 700; }
+  .mwd-chal-start { min-height: 50px; font-size: 17px; margin-top: 4px; }
   .mwd-hello .mwd-cat { width: 84px; height: 84px; }
   .mwd-howto { margin: 0; padding: 6px 10px 6px 22px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border)); font-size: var(--fs-sm, 13px); line-height: 1.45; }
   .mwd-howto li { margin: 4px 0; }

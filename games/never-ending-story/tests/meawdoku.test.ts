@@ -669,7 +669,16 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   }
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
   ok(stage.includes('variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1)'), 'share payload carries difficulty and board');
-  ok(stage.includes('begin(challenge.difficulty, challenge.board)'), 'opening a challenge link starts the linked board');
+  ok(stage.includes('if (challenge) showChallengeIntro(challenge);'), 'opening a challenge link shows the Challenge Intro first');
+  ok(stage.includes('begin(challenge.difficulty, challenge.board);'), 'Start on the Challenge Intro opens the exact linked board');
+  ok(stage.includes('data-testid="mwd-challenge-intro"') && stage.includes('data-testid="mwd-challenge-start"') && stage.includes('data-testid="mwd-challenge-howto"'), 'Challenge Intro has the card, Start and How to play');
+  ok(stage.includes('data-testid="mwd-challenge-invite"'), 'a link without stats shows the invite line instead of numbers');
+  ok(stage.includes("{#if phase !== 'challenge'}<button"), 'rules sheet hides the trial board on the Challenge Intro');
+  const chal = stage.slice(stage.indexOf('data-testid="mwd-challenge-intro"'), stage.indexOf('data-testid="mwd-challenge-start"'));
+  ok(!chal.includes('mwd-breakdown') && !chal.includes('scoreBreakdownFor'), 'Challenge Intro never shows an itemised score breakdown');
+  for (const k of ['meawdoku.challengeAbout', 'meawdoku.challengeRecord', 'meawdoku.challengeInvite', 'meawdoku.challengeStart']) {
+    ok(typeof read('../../src/modules/meawdoku/locales/th.json')[k] === 'string' && typeof read('../../src/modules/meawdoku/locales/en.json')[k] === 'string', k + ' in th and en');
+  }
   ok(stage.includes('if (!challenge) writeJson(PREFS_KEY'), 'challenge play does not overwrite lab prefs');
   const app = readText('../../src/App.svelte');
   ok(app.includes('playingLab || meawdokuChallenge'), 'app shell renders Meawdoku for a challenge link');

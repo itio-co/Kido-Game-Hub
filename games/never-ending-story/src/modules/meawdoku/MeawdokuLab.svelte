@@ -32,7 +32,9 @@
    * The scrim still covers the whole frame, so the Lobby looks the same.
    */
   :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-intro"])),
+  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"])),
   :global(.mg-lab-dialog[data-testid="mg-lab-win"]:has(.mwd-end)) { pointer-events: none; }
   :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-intro"]) > .mg-lab-dialog-panel),
+  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"]) > .mg-lab-dialog-panel),
   :global(.mg-lab-dialog[data-testid="mg-lab-win"]:has(.mwd-end) > .mg-lab-dialog-panel) { pointer-events: auto; }
 </style>

@@ -550,6 +550,79 @@ assert.equal(await stage.getAttribute('data-mistakes'), '1', 'wrong cat is a mis
 assert.equal(await stage.getAttribute('data-combo'), '0', 'mistake resets combo to 0');
 assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'badge gone after a mistake');
 assert.equal(await stage.getAttribute('data-combo-bonus'), '200', 'earned combo bonus stays after a mistake');
+// Challenge Intro (nes-meawdoku-challenge-intro-card): a shared challenge link shows the challenger's result card first.
+{
+  const cctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'th-TH' });
+  const cp = await cctx.newPage();
+  cp.on('pageerror', (e) => errors.push('challenge: ' + String(e)));
+  await cp.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'player', via: 'none', actions: [] }) });
+    return route.abort();
+  });
+  await cp.addInitScript((s) => { localStorage.setItem('nesg.player.v1', s); }, seed);
+  const cstage = cp.locator('[data-testid="mwd-stage"]');
+  const card = cp.locator('[data-testid="mwd-challenge-intro"]');
+
+  await cp.goto(BASE + '?invite=U382V5C9#/challenge/meawdoku/easy/26?score=2100&time=26&stars=3', { waitUntil: 'domcontentloaded' });
+  await card.waitFor({ timeout: 20000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'challenge link shows the Challenge Intro first');
+  assert.equal(await cp.locator('[data-testid="mwd-board"]').count(), 0, 'no board before Start');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-title"]').innerText()).trim(), 'เหมียวดูกุ', 'game title');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-about"]').innerText(), /เกมปริศนาวางแมว/, 'one-sentence game description');
+  assert.equal(await card.locator('.mwd-cat').count(), 1, 'cat mascot');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-board"]').innerText()).trim(), 'ง่าย · กระดาน 26', 'difficulty and board badge');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-record"]').innerText(), /สถิติผู้ท้า/, 'labelled as the challenger record');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-stars"]').getAttribute('data-stars'), '3', '3 stars');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-stars"] span.on').count(), 3, 'three filled stars');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-score"]').innerText()).trim(), '2,100', 'total score');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-time"]').innerText()).trim(), '00:26', 'clear time');
+  assert.equal(await card.locator('[data-testid="mwd-breakdown"], .mwd-break-row').count(), 0, 'no itemised score breakdown');
+  assert.doesNotMatch(await card.innerText(), /คะแนนฐาน|โบนัสเวลา|รวมคะแนน/, 'no breakdown labels');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-howto"]').innerText()).trim(), 'วิธีเล่น', 'how-to-play button');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-start"]').innerText()).trim(), 'เริ่มเล่นเลย', 'start button');
+  const box = await card.boundingBox();
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 412 && box.y + box.height <= 915, 'card fits the 412x915 screen');
+  await cp.screenshot({ path: process.env.CHALLENGE_SHOT ?? '/workspace/neg249/shots/challenge-intro-412x915.png' });
+
+  // How to play opens the existing rules sheet and closes back to the card.
+  await cp.locator('[data-testid="mwd-challenge-howto"]').click();
+  await cp.locator('[data-testid="mwd-help-card"]').waitFor();
+  assert.equal(await cp.locator('[data-testid="mwd-help-lesson"]').count(), 0, 'no trial-board button on the challenge rules sheet');
+  await cp.locator('[data-testid="mwd-help-close"]').click();
+  await cp.locator('[data-testid="mwd-help-card"]').waitFor({ state: 'detached' });
+  await card.waitFor();
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'closing the rules returns to the Challenge Intro');
+
+  // Waiting on the card does not run the timer; Start opens Easy board 26 with a fresh clock.
+  await cp.waitForTimeout(3000);
+  await cp.locator('[data-testid="mwd-challenge-start"]').click();
+  await cp.locator('[data-testid="mwd-board"]').waitFor({ timeout: 20000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'play', 'Start enters the board');
+  assert.equal(await cstage.getAttribute('data-difficulty'), 'easy', 'easy');
+  assert.equal(await cstage.getAttribute('data-board'), '26', 'board 26');
+  assert.equal(await cp.locator('[data-testid="mwd-cell"]').count(), 36, '6x6 board');
+  const clock = cp.locator('[data-testid="mwd-clock"]');
+  if (await clock.count()) assert.ok(['00:00', '00:01'].includes((await clock.innerText()).trim()), 'timer starts fresh: ' + (await clock.innerText()));
+  await cp.waitForTimeout(1500);
+  if (await clock.count()) console.log('clock after 1.5 s:', (await clock.innerText()).trim());
+
+  // Back from the challenge board returns to the Challenge Intro.
+  await cp.locator('[data-testid="game-status-back"]').click();
+  await card.waitFor({ timeout: 8000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'Back from the challenge board returns to the Challenge Intro');
+
+  // A link without stats shows the invite line, no blank or zero numbers.
+  await cp.goto(BASE + '#/challenge/meawdoku/normal/7', { waitUntil: 'domcontentloaded' });
+  await cp.reload({ waitUntil: 'domcontentloaded' });
+  await card.waitFor({ timeout: 20000 });
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-board"]').innerText()).trim(), 'ปานกลาง · กระดาน 7', 'normal board 7 badge');
+  assert.equal(await card.getAttribute('data-record'), 'no', 'no record without stats');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-invite"]').innerText(), /ชวนมาลองเล่นกระดานเดียวกัน/, 'invite subtitle');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-score"], [data-testid="mwd-challenge-time"], [data-testid="mwd-challenge-stars"]').count(), 0, 'no blank or 0 numbers');
+  await cp.screenshot({ path: '/workspace/neg249/shots/challenge-intro-nostats-412x915.png' });
+  await cctx.close();
+}
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');
