@@ -1051,3 +1051,17 @@ CREATE TABLE IF NOT EXISTS quiz_dash_deck_audit (
   next_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_quiz_dash_deck_audit_at ON quiz_dash_deck_audit (at DESC);
+
+-- nes-challenge-room-code-6char (migration 035): short 6-character Challenge Room codes (/never/c/XXXXXX).
+-- The Worker also creates this table on first use.
+CREATE TABLE IF NOT EXISTS challenge_rooms (
+  code TEXT PRIMARY KEY,
+  target_type TEXT NOT NULL,
+  game_id TEXT NOT NULL,
+  world_id TEXT,
+  season_id TEXT,
+  payload_json TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS challenge_rooms_fingerprint ON challenge_rooms (fingerprint);
