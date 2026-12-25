@@ -981,15 +981,21 @@
           <div class="mwd-hello" aria-hidden="true">{@render catFace(result.won ? 'happy' : 'sad')}</div>
           <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
           {#if !result.tutorial}
-            <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-              {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
-            </p>
             {#if result.won && result.checks.length}
-              <ul class="mwd-checks" data-testid="mwd-star-checks">
-                {#each result.checks as c (c.id)}
-                  <li class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-check-star" aria-hidden="true">{c.earned ? '★' : '☆'}</span><span>{textOf(c.label, c.id)}</span></li>
-                {/each}
-              </ul>
+              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
+              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
+                  {#each result.checks as c (c.id)}
+                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
+                  {/each}
+                </ul>
+              </div>
+            {:else}
+              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
+              </p>
+            {/if}
+            {#if result.won && result.checks.length}
               {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
             {/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
@@ -1393,11 +1399,15 @@
   .mwd-bank { margin: -4px 0 0; align-self: center; padding: 2px 12px; border-radius: 999px; font-weight: 800; font-size: var(--fs-sm, 13px); background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 18%, var(--hud)); color: var(--text); border: 1px solid color-mix(in srgb, var(--mwd-apply, var(--accent)) 45%, var(--border)); }
   .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
   .mwd-seg button.sel .mwd-seg-stars { color: var(--text); }
-  .mwd-checks { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; align-self: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  .mwd-checks li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .mwd-checks li.on { color: var(--text); font-weight: 700; }
+  /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
+  .mwd-starwrap { width: 100%; }
+  .mwd-stargrid { list-style: none; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; letter-spacing: 0; align-items: start; }
+  .mwd-starcol { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
+  .mwd-star-glyph { font-size: 30px; line-height: 1.1; letter-spacing: 0; }
+  .mwd-end .mwd-star-glyph.on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-star-label { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--text-muted); text-wrap: balance; overflow-wrap: anywhere; }
+  .mwd-starcol.on .mwd-star-label { color: var(--mwd-ink, var(--text)); font-weight: 700; }
   .mwd-check-star { width: 1.1em; text-align: center; }
-  .mwd-checks li.on .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
   .mwd-starlist { list-style: none; margin: 0; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 10%, var(--hud)); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 13px); }
   .mwd-starlist li { display: flex; align-items: center; gap: 6px; }
   .mwd-starlist .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
