@@ -12,9 +12,11 @@ export const GOD_FLOAT_SIZE_PX = 64;
 
 /**
  * Stacking order for the GOD bubble and its menu.
- * Higher than ShareSheet / JoinRoom (80), loading (50), win / streak dialogs, and sheets.
+ * Higher than ShareSheet / JoinRoom (80), loading (50), win / streak dialogs, and sheets, and
+ * above every full-screen overlay: God login (210), LabDialog intro / win cards (220),
+ * GameSettingsSheet (220 / 230), FirstClearPage (230), and the InviteGate (400).
  */
-export const GOD_FLOAT_Z_INDEX = 200;
+export const GOD_FLOAT_Z_INDEX = 500;
 
 export type FractionBox = { left: number; top: number; right: number; bottom: number };
 

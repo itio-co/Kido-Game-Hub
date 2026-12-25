@@ -19,6 +19,7 @@ import { cardListed, cardUnlocked, isGodOnlyLab } from '../src/modules/event-cor
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): string } };
 const { readFileSync } = process.getBuiltinModule('node:fs');
+const readText = (rel: string) => { try { return readFileSync(new URL(rel, import.meta.url), 'utf8'); } catch { return readFileSync(new URL(rel.slice(3), import.meta.url), 'utf8'); } };
 const read = (rel: string) => { try { return JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')); } catch { return JSON.parse(readFileSync(new URL(rel.slice(3), import.meta.url), 'utf8')); } };
 
 let failed = 0;
@@ -298,7 +299,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.0', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -336,3 +337,19 @@ test('human-logic hints: every shipped board, and the 4×4 lesson, finishes with
 });
 
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }
+
+test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () => {
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(!stage.includes('timer: window.setTimeout(() => { arm = null;'), 'a single tap no longer waits for the double-tap timer');
+  ok(stage.includes('commit(toggleX(select(run, cell)));\n  }\n  function cancel') || /A single tap toggles X at once/.test(stage), 'single tap toggles X on release');
+  ok(stage.includes('onpointercancel={cancel}'), 'pointercancel has its own path');
+  ok(stage.includes('const DRAG_PX = 10;'), 'finger jitter threshold');
+  ok(!stage.includes("(fx?.kind === 'drag' ? 80"), 'no stagger delay on dragged X marks');
+  ok(!stage.includes("(fx.kind === 'xin' || fx.kind === 'drag'"), 'dragged X marks do not fade in from invisible');
+  ok(!stage.includes('.mwd-end { margin-right: 72px;'), 'win card is not pushed left');
+  ok(stage.includes('class="mwd-stat"'), 'result stats wrap as whole tokens');
+  ok(stage.includes('.mwd-stat { white-space: nowrap; }'), 'stat tokens never break');
+  const lab = readText('../../src/modules/meawdoku/MeawdokuLab.svelte');
+  ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
+  ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
+});

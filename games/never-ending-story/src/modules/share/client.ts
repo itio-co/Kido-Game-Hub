@@ -1,5 +1,5 @@
 /** Browser helpers: create a share, beacon a visit, queue a Challenge replay, open the sheet. */
-import { writable } from 'svelte/store';
+import { writable, type Writable } from 'svelte/store';
 import { apiCall, ensureToken, flushRuns } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { isLabGame } from '../../lib/labGames';
@@ -30,7 +30,9 @@ export type PublicShare = {
   visitNonce?: string;
 };
 
-export const shareSheet = writable<{ url: string; text: string; roomCode: string } | null>(null);
+/** On globalThis so a standalone lab module's openResultShare opens the host's <ShareSheet />. */
+const SHEET_SLOT = Symbol.for('nes.share-sheet');
+export const shareSheet: Writable<{ url: string; text: string; roomCode: string } | null> = ((globalThis as Record<symbol, unknown>)[SHEET_SLOT] ??= writable<{ url: string; text: string; roomCode: string } | null>(null)) as Writable<{ url: string; text: string; roomCode: string } | null>;
 export const sessionBoardScreen = writable<{ code: string; sessionId: string } | null>(null);
 export const closestReplay = writable(false);
 

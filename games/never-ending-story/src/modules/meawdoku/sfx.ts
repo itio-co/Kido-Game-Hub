@@ -99,7 +99,7 @@ function ensure(): AudioContext | null {
   const AC = typeof AudioContext !== 'undefined' ? AudioContext : undefined;
   if (!AC) return null;
   if (!ctx) {
-    ctx = new AC();
+    ctx = new AC({ latencyHint: 'interactive' });
     master = ctx.createGain();
     master.gain.value = 0.35;
     master.connect(ctx.destination);
@@ -199,14 +199,21 @@ export function playPlaceX(on: boolean): void {
 export function playRemoveX(on: boolean): void {
   hear(on, () => blip(340, 0.05, 'sine', 0.05, 220));
 }
-/** Rising tick along a drag. `step` restarts at 0 for each new drag. */
+let lastDragAt = 0;
+/** Rising tick along a drag. `step` restarts at 0 for each new drag. Ticks closer than 40 ms are skipped so a fast swipe never buzzes. */
 export function playDragX(on: boolean, step: number): void {
-  hear(on, () => blip(480 * 2 ** (Math.min(step, 12) / 12), 0.035, 'triangle', 0.05));
+  hear(on, () => {
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (step > 0 && now - lastDragAt < 40) return;
+    lastDragAt = now;
+    blip(480 * 2 ** (Math.min(step, 12) / 12), 0.035, 'triangle', 0.05);
+  });
 }
 export function playCatOk(on: boolean): void {
   hear(on, () => {
     if (!playBuffer('meow', { gain: 0.45 })) blip(520, 0.16, 'triangle', 0.1, 760);
     blip(880, 0.06, 'sine', 0.05, 660);
+    blip(1318, 0.12, 'sine', 0.035, undefined, 0.06);
   });
 }
 export function playCatBad(on: boolean): void {
