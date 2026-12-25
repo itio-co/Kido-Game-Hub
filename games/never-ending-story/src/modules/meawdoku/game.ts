@@ -247,5 +247,6 @@ export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
     difficulty: r.puzzle.difficulty as Difficulty,
     size: r.puzzle.size,
     profile,
+    timeBonus: s.timeBonus,
   };
 }

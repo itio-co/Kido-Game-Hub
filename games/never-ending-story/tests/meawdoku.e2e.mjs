@@ -128,7 +128,8 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.ok(finalScore > 900 && finalScore <= 1000, 'easy score near 1000: ' + finalScore);
+assert.equal(finalScore, 1000, 'easy default scores the base only, time is not counted: ' + finalScore);
+assert.equal(await page.locator('[data-testid="mwd-time-bonus"]').count(), 0, 'easy default omits the time-bonus line');
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');

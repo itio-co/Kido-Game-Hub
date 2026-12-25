@@ -8,7 +8,7 @@ import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/bo
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
-import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { STAR_TIME_SEC, liveScore, scoreFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
 import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx.ts';
@@ -120,7 +120,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
-  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'animations', 'sound', 'haptics'], 'schema');
+  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'animations', 'sound', 'haptics', 'timeBonus'], 'schema');
   eq(settingsFor('normal', 'meawdoku-hard').id, 'meawdoku-hard', 'lab can pick a profile');
   eq(settingsFor('normal', 'nope').id, 'meawdoku-normal', 'unknown pick falls back');
   setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { maxHints: 2, timer: 'bogus' } } });
@@ -240,19 +240,20 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor({ ...base, mistakes: 2 }), 1, 'two mistakes → 1');
   eq(starsFor({ ...base, won: false }), 0, 'loss → 0');
   eq(starsFor({ ...base, difficulty: 'hard', timeSec: STAR_TIME_SEC.easy + 1 }), 3, 'hard allows a longer time');
-  eq(scoreFor({ ...base, timeSec: 100 }), 900, 'easy 1000 − 100s');
-  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, hintsUsed: 1 }), 1700, 'normal 2000 − 100 − 100 − 100');
-  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, hintsUsed: 1 }), 2400, 'hard 3000 − 300 − 200 − 100');
+  eq(scoreFor({ ...base, timeSec: 100 }), 1000, 'easy default none: time is not scored');
+  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, hintsUsed: 1 }), 2800, 'normal 2000 + full tier 1000 − 100 − 100');
+  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, hintsUsed: 1 }), 3450, 'hard 3000 + 750 − 200 − 100');
   eq(scoreFor({ ...base, won: false }), 0, 'loss score 0');
-  eq(scoreFor({ ...base, timeSec: 5000 }), 0, 'never below 0');
-  eq(scoreFor({ ...base, hintsShown: 4 }), 970, 'a cancelled hint is free');
-  eq(liveScore({ ...base, won: false, timeSec: 40 }), 960, 'HUD score counts a win in progress');
+  eq(scoreFor({ ...base, timeSec: 5000, mistakes: 20 }), 0, 'never below 0');
+  eq(scoreFor({ ...base, hintsShown: 4 }), 1000, 'a cancelled hint is free');
+  eq(liveScore({ ...base, won: false, timeSec: 40 }), 1000, 'HUD score counts a win in progress');
   eq(STAR_TIME_SEC, { easy: 180, normal: 360, hard: 600 }, 'provisional times');
   setRuleOverrides({ 'meawdoku:stars@easy': { rules: [{ when: { metric: 'won', op: '==', value: true }, then: 1 }], otherwise: 0 } });
   eq(starsFor(base), 1, 'God override applies');
   setRuleOverrides({});
   const facts = runFacts(newRun(lesson), 'meawdoku-easy', EASY);
-  eq(Object.keys(facts).sort(), ['difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'mistakes', 'profile', 'size', 'timeSec', 'won'], 'facts');
+  eq(Object.keys(facts).sort(), ['difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'mistakes', 'profile', 'size', 'timeBonus', 'timeSec', 'won'], 'facts');
+  eq(facts.timeBonus, 'none', 'easy default profile does not score time');
 });
 
 test('events: run_finished every run, first_clear once, recordClear through minigame-core', () => {
@@ -274,6 +275,80 @@ test('events: run_finished every run, first_clear once, recordClear through mini
   eq(GAME_ID, 'meawdoku', 'game id');
   off();
   setFirstClearStore(null);
+});
+
+
+test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
+  setRuleOverrides({});
+  setProfileOverrides({});
+  const field = MEAWDOKU_PROFILE_FIELDS.find((f) => f.id === 'timeBonus');
+  eq(field?.type, 'enum', 'timeBonus is an enum profile field');
+  eq(field?.type === 'enum' ? field.options.map((o) => o.value) : [], ['none', 'speed-tiers', 'smooth-decay'], 'three modes');
+  eq(field?.label, { th: 'โบนัสเวลา (ได้โบนัสคะแนนเพิ่มเมื่อเล่นจบเร็ว)', en: 'Time bonus (Award bonus points for finishing faster)' }, 'timeBonus labels');
+  eq(settingsFor('easy').values.timeBonus, 'none', 'easy defaults to none');
+  eq(settingsFor('normal').values.timeBonus, 'speed-tiers', 'normal defaults to speed tiers');
+  eq(settingsFor('hard').values.timeBonus, 'smooth-decay', 'hard defaults to smooth decay');
+
+  const win = { won: true, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
+  const cases = [
+    { difficulty: 'easy', base: 1000, max: 500 },
+    { difficulty: 'normal', base: 2000, max: 1000 },
+    { difficulty: 'hard', base: 3000, max: 1500 },
+  ] as const;
+  for (const c of cases) {
+    const half = STAR_TIME_SEC[c.difficulty] / 2;
+    const star = STAR_TIME_SEC[c.difficulty];
+    const smooth = (timeSec: number) => timeBonusFor({ ...win, difficulty: c.difficulty, timeSec, timeBonus: 'smooth-decay' });
+    eq(smooth(0), c.max, c.difficulty + ' smooth t=0 is the full bonus');
+    eq(smooth(half), Math.round(c.max / 2), c.difficulty + ' smooth t=halfLife is half the bonus');
+    eq(smooth(2 * half), Math.round(c.max / 3), c.difficulty + ' smooth t=2*halfLife is a third');
+    const late = smooth(half * 40);
+    ok(late > 0 && late < smooth(2 * half), c.difficulty + ' smooth large t stays positive and smaller');
+    let prev = smooth(0);
+    for (let tsec = 1; tsec <= half * 8; tsec++) {
+      const b = smooth(tsec);
+      ok(b >= 0 && b <= prev, c.difficulty + ' smooth never negative and never rises at ' + tsec);
+      ok(prev - b <= Math.max(2, prev * 0.05), c.difficulty + ' decays smoothly at ' + tsec);
+      prev = b;
+    }
+
+    const tiered = (timeSec: number) => ({ ...win, difficulty: c.difficulty, timeSec, timeBonus: 'speed-tiers' as const });
+    eq(timeBonusTierFor(tiered(star * 0.5)), 'full', c.difficulty + ' 50% of the star time is the full tier');
+    eq(timeBonusFor(tiered(star * 0.5)), Math.round(c.base * 0.5), c.difficulty + ' full tier is 50% of base');
+    eq(timeBonusTierFor(tiered(star * 0.5 + 1)), 'mid', c.difficulty + ' just over 50% drops to mid');
+    eq(timeBonusTierFor(tiered(star)), 'mid', c.difficulty + ' 100% of the star time is mid');
+    eq(timeBonusFor(tiered(star)), Math.round(c.base * 0.3), c.difficulty + ' mid tier is 30% of base');
+    eq(timeBonusTierFor(tiered(star + 1)), 'small', c.difficulty + ' just over the star time drops to small');
+    eq(timeBonusTierFor(tiered(star * 1.5)), 'small', c.difficulty + ' 150% of the star time is small');
+    eq(timeBonusFor(tiered(star * 1.5)), Math.round(c.base * 0.15), c.difficulty + ' small tier is 15% of base');
+    eq(timeBonusTierFor(tiered(star * 1.5 + 1)), 'zero', c.difficulty + ' over 150% is zero');
+    eq(timeBonusFor(tiered(star * 1.5 + 1)), 0, c.difficulty + ' zero tier adds nothing');
+
+    const noneEarly = scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none' });
+    const noneLate = scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5000, timeBonus: 'none' });
+    eq([noneEarly, noneLate], [c.base, c.base], c.difficulty + ' none: time does not change the score');
+    eq(timeBonusFor({ ...win, difficulty: c.difficulty, timeSec: 0, timeBonus: 'none' }), 0, c.difficulty + ' none bonus is 0');
+    eq(scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none', mistakes: 1, hintsUsed: 1 }), c.base - 200, c.difficulty + ' none still deducts mistakes and hints');
+  }
+  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0, won: false, timeBonus: 'smooth-decay' }), 0, 'a loss earns no time bonus');
+  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: -20, timeBonus: 'smooth-decay' }), 1500, 'negative time is treated as 0');
+
+  setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { timeBonus: 'smooth-decay' } } });
+  eq(settingsFor('normal').values.timeBonus, 'smooth-decay', 'God can change the normal mode');
+  setProfileOverrides({ 'lab:meawdoku:meawdoku-easy': { values: { timeBonus: 'speed-tiers' } } });
+  const easyTiers = settingsFor('easy').values;
+  eq(easyTiers.timeBonus, 'speed-tiers', 'God can give easy the speed tiers');
+  const facts = runFacts(newRun(lesson), 'meawdoku-easy', easyTiers);
+  eq(facts.timeBonus, 'speed-tiers', 'run facts carry the profile mode');
+  setProfileOverrides({});
+  const easyFacts = runFacts(newRun(lesson), 'meawdoku-easy', settingsFor('easy').values);
+  eq(easyFacts.timeBonus, 'none', 'easy run facts default to none');
+  const finishedNone = finishRun({ ...easyFacts, won: true, timeSec: 0 });
+  eq([finishedNone.score, finishedNone.timeBonus, finishedNone.timeBonusMode], [1000, 0, 'none'], 'finishRun easy none');
+  const finishedHard = finishRun({ ...easyFacts, difficulty: 'hard', won: true, timeSec: 0, timeBonus: 'smooth-decay' });
+  eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [4500, 1500, 'smooth-decay'], 'finishRun hard smooth decay');
+  const finishedMid = finishRun({ ...easyFacts, difficulty: 'normal', won: true, timeSec: 200, timeBonus: 'speed-tiers' });
+  eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [2600, 600, 'mid'], 'finishRun normal mid tier');
 });
 
 test('practice menu: meawdoku is a GOD-only lab card', () => {
@@ -299,7 +374,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');

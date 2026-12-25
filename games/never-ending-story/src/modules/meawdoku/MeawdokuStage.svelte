@@ -14,7 +14,7 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
-  import { liveScore } from './ruleSets.ts';
+  import { liveScore, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
@@ -56,7 +56,7 @@
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
   let msg = $state('');
-  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean } | null>(null);
+  let result = $state<{ stars: number; score: number; timeBonus: number; timeBonusMode: TimeBonusMode; timeBonusTier: SpeedTier | null; won: boolean; tutorial: boolean } | null>(null);
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
@@ -203,9 +203,9 @@
     if (!tutorial) {
       const facts = runFacts(run, profileId, settings);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
-      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false };
+      result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, won: facts.won, tutorial: false };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
-    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true };
+    } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, won: run.status === 'won', tutorial: true };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
     const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
@@ -618,6 +618,9 @@
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
+            {#if result.won && result.timeBonusMode !== 'none'}
+              <p class="mwd-bonus" data-testid="mwd-time-bonus" data-mode={result.timeBonusMode} data-tier={result.timeBonusTier ?? ''}><span>{result.timeBonusMode === 'speed-tiers' && result.timeBonusTier ? t('meawdoku.timeBonusTier', { bonus: result.timeBonus, tier: t('meawdoku.tier.' + result.timeBonusTier) }) : t('meawdoku.timeBonus', { bonus: result.timeBonus })}</span></p>
+            {/if}
             <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
           <div class="mwd-row">
@@ -973,6 +976,8 @@
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-stat { white-space: nowrap; }
+  .mwd-bonus { margin: 0; display: flex; justify-content: center; }
+  .mwd-bonus span { white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-sm, 13px); font-weight: 800; background: var(--mwd-cream); color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); border: 1px solid var(--border); }
   .mwd-share { display: flex; }
   .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }

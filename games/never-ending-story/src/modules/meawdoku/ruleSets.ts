@@ -1,7 +1,9 @@
 /**
  * Rule sets of Meawdoku on the generic rules module (GAME-0014 section 12.2), per difficulty scope.
- * meawdoku:stars gives 0–3 (0 on a loss). meawdoku:score gives the base score; the time / mistake / hint
+ * meawdoku:stars gives 0–3 (0 on a loss). meawdoku:score gives the base score; the time bonus and the mistake / hint
  * deductions are code (rules has no formulas). God tunes both on the Rules page.
+ * Time: the profile's timeBonus mode rewards a fast finish and time is never deducted.
+ * easy defaults to none, normal to speed-tiers, hard to smooth-decay. perSec is kept for callers and is no longer applied.
  */
 import type { Facts, MetricSpec } from '../rules/engine.ts';
 import { evaluateRuleSet, registerRuleSet } from '../rules/registry.ts';
@@ -54,9 +56,59 @@ export function starsFor(f: Facts): number {
 export function liveScore(f: Facts): number {
   return scoreFor({ ...f, won: true });
 }
+const baseOf = (f: Facts): number => Number(evaluateRuleSet('meawdoku:score', f, factsScope(f))) || 0;
+
+export type TimeBonusMode = 'none' | 'speed-tiers' | 'smooth-decay';
+export type SpeedTier = 'full' | 'mid' | 'small' | 'zero';
+const MODES: readonly TimeBonusMode[] = ['none', 'speed-tiers', 'smooth-decay'];
+/** Default mode of each difficulty's profile: easy none, normal speed tiers, hard smooth decay. */
+export const TIME_BONUS_DEFAULT: Record<Difficulty, TimeBonusMode> = { easy: 'none', normal: 'speed-tiers', hard: 'smooth-decay' };
+/** Speed-tier bonus as a share of the base score. */
+export const SPEED_TIER_SHARE = { full: 0.5, mid: 0.3, small: 0.15, zero: 0 } as const;
+
+/** Mode in force: the argument, else the fact, else the difficulty default. */
+export function timeBonusModeOf(f: Facts, mode?: TimeBonusMode): TimeBonusMode {
+  if (mode && MODES.includes(mode)) return mode;
+  if (typeof f.timeBonus === 'string' && MODES.includes(f.timeBonus as TimeBonusMode)) return f.timeBonus as TimeBonusMode;
+  return TIME_BONUS_DEFAULT[factsScope(f)];
+}
+
+const timeOf = (f: Facts): number => (typeof f.timeSec === 'number' ? Math.max(0, f.timeSec) : 0);
+
+/**
+ * Speed tier of a finish time against the 3-star time: full at or under 50%, mid at or under 100%,
+ * small at or under 150%, otherwise zero. null when the mode is not speed tiers.
+ */
+export function timeBonusTierFor(f: Facts, mode?: TimeBonusMode): SpeedTier | null {
+  if (timeBonusModeOf(f, mode) !== 'speed-tiers') return null;
+  const star = STAR_TIME_SEC[factsScope(f)];
+  const t = timeOf(f);
+  if (t <= star * 0.5) return 'full';
+  if (t <= star) return 'mid';
+  if (t <= star * 1.5) return 'small';
+  return 'zero';
+}
+
+/**
+ * Time bonus points. smooth-decay: round(maxBonus / (1 + time / halfLife)), maxBonus = half the base,
+ * halfLife = half the 3-star time (easy 90 s, normal 180 s, hard 300 s).
+ * speed-tiers: 50% / 30% / 15% / 0% of the base. none, or a base of 0 (a loss): 0.
+ */
+export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
+  const m = timeBonusModeOf(f, mode);
+  const base = baseOf(f);
+  if (m === 'none' || !base) return 0;
+  if (m === 'speed-tiers') {
+    const tier = timeBonusTierFor(f, m) ?? 'zero';
+    return Math.round(base * SPEED_TIER_SHARE[tier]);
+  }
+  const maxBonus = Math.round(base * 0.5);
+  const halfLife = STAR_TIME_SEC[factsScope(f)] / 2;
+  return Math.round(maxBonus / (1 + timeOf(f) / halfLife));
+}
 export function scoreFor(f: Facts): number {
-  const base = Number(evaluateRuleSet('meawdoku:score', f, factsScope(f))) || 0;
+  const base = baseOf(f);
   if (!base) return 0;
   const n = (k: string) => (typeof f[k] === 'number' ? (f[k] as number) : 0);
-  return Math.max(0, Math.round(base - n('timeSec') * SCORE_COST.perSec - n('mistakes') * SCORE_COST.perMistake - n('hintsUsed') * SCORE_COST.perHint));
+  return Math.max(0, Math.round(base + timeBonusFor(f) - n('mistakes') * SCORE_COST.perMistake - n('hintsUsed') * SCORE_COST.perHint));
 }
