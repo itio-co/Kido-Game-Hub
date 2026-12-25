@@ -1047,13 +1047,12 @@
     {/if}
     <div class="mwd-arena">
     <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
-      {#if comboVisible}
-        <!-- Combo callout floats above the companion cat's head; no countdown bar (decay still runs in combo.ts). -->
-        <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
+      {#if comboVisible && comboLabel}
+        <!-- Combo callout floats above the companion cat's head: only the big bold praise word (Great!!, Perfect!!, …), no «คอมโบ xN» line. x1 has no praise word yet, so no callout. No countdown bar (decay still runs in combo.ts). -->
+        <div class="mwd-combo hot" data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} role="img" aria-label={t('meawdoku.combo', { n: combo.combo }) + ' · ' + comboLabel + '!!'}>
           {#key combo.combo}
             <span class="mwd-combo-body">
-              <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
-              {#if comboLabel}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/if}
+              <span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!!</span>
             </span>
             <svg class="mwd-combo-spark l" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
             <svg class="mwd-combo-spark r" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
@@ -1141,10 +1140,10 @@
           {/if}
         </div>
       {:else}
-        <div class="mwd-tools" data-testid="mwd-tools">
-          {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
-          {#if settings.maxHints !== 0 && !trial}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
-          <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
+        <div class="mwd-tools mwd-iconbar" data-testid="mwd-tools">
+          {#if settings.undo}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-undo" data-testid="mwd-undo" disabled={!run.history.length} onclick={back} aria-label={t('meawdoku.undo')} title={t('meawdoku.undo')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12.5 8.5 6 15l6.5 6.5" /><path d="M6.5 15h12.2a7 7 0 1 1 0 14H13" /></svg></button>{/if}
+          {#if settings.maxHints !== 0 && !trial}{@const hintName = left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg><span class="mwd-hint-badge" class:zero={left <= 0} data-testid="mwd-hint-count" aria-hidden="true">{left === Infinity ? '∞' : left}</span></button>{/if}
+          <button type="button" class="mwd-tool mwd-iconbtn mwd-ic-clear" data-testid="mwd-clear" onclick={wipe} aria-label={t('meawdoku.clearX')} title={t('meawdoku.clearX')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6.5 9h19" /><path d="M12.5 9V6.8a1.8 1.8 0 0 1 1.8-1.8h3.4a1.8 1.8 0 0 1 1.8 1.8V9" /><path d="M8.8 9.2 10 25.2a2.6 2.6 0 0 0 2.6 2.4h6.8a2.6 2.6 0 0 0 2.6-2.4l1.2-16" /><path class="xin" d="m13.4 14.6 5.2 6.4M18.6 14.6l-5.2 6.4" /></svg></button>
           {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
           {#if settings.controls === 'modeToggle'}
@@ -1437,8 +1436,9 @@
   /* HUD score: same warm, high-contrast mix as the win dialog score. */
   .mwd-top .mwd-score { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
-  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 2px; }
-  .mwd-mack { width: 32px; height: 32px; object-fit: contain; display: block; }
+  /* Mackerel lives: ~25% smaller than the 32 px icons so they sit comfortably inside the pill with air above and below. */
+  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 10px; box-sizing: border-box; }
+  .mwd-mack { width: 24px; height: 24px; object-fit: contain; display: block; }
   .mwd-mack.gone { opacity: 0.28; filter: grayscale(1); }
   .mwd-mack.flip { animation: mwd-flip 400ms ease; }
   .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
@@ -1582,6 +1582,34 @@
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
   .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  /* Gameplay helper bar as cozy rounded-square icon cards (Undo / Hint / Clear X). Same outer height as the old text bar
+     (52 px cards + 2 px padding = 44 px buttons + 6 px padding), so the board and the hint Cancel / Accept row keep their place.
+     The tutorial bar keeps its text buttons. */
+  .mwd-tools.mwd-iconbar { display: flex; justify-content: center; align-items: center; gap: 18px; padding: 2px 6px; background: transparent; box-shadow: none; }
+  .mwd-tools.mwd-iconbar .mwd-tool:not(.mwd-iconbtn) { flex: 0 1 auto; min-width: 64px; min-height: 52px; padding: 0 12px; }
+  .mwd-tools.mwd-iconbar .mwd-iconbtn {
+    position: relative; flex: none; width: 56px; height: 52px; min-height: 52px; padding: 0; display: grid; place-items: center;
+    border-radius: 16px; background: var(--mwd-cream); border: 1.5px solid var(--mwd-ink-12);
+    box-shadow: 0 3px 0 var(--mwd-ink-14), 0 6px 12px var(--mwd-ink-12);
+    transition: transform 90ms ease, box-shadow 90ms ease;
+  }
+  .mwd-tools.mwd-iconbar .mwd-iconbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--mwd-ink-14), 0 2px 6px var(--mwd-ink-12); }
+  .mwd-iconbtn svg { width: 32px; height: 32px; display: block; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .mwd-ic-undo svg { stroke: color-mix(in srgb, var(--mwd-c8) 62%, var(--mwd-fish)); }
+  .mwd-ic-clear svg { stroke: color-mix(in srgb, var(--mwd-apply) 62%, var(--mwd-x)); }
+  .mwd-ic-clear svg .xin { stroke-width: 2.4; }
+  .mwd-ic-hint svg .bulb { fill: color-mix(in srgb, var(--mwd-spark) 70%, var(--mwd-apply)); stroke: color-mix(in srgb, var(--mwd-apply) 72%, var(--mwd-eye)); stroke-width: 2.2; }
+  .mwd-ic-hint svg .shine { stroke: var(--mwd-fur-highlight); stroke-width: 2; }
+  .mwd-ic-hint svg .base { stroke: color-mix(in srgb, var(--mwd-wood-edge) 60%, var(--mwd-eye)); stroke-width: 2.6; }
+  .mwd-ic-hint svg .ray { stroke: color-mix(in srgb, var(--mwd-apply) 80%, var(--mwd-spark)); stroke-width: 2.2; }
+  .mwd-hint-badge {
+    position: absolute; top: 1px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box;
+    display: grid; place-items: center; border-radius: 999px;
+    background: color-mix(in srgb, var(--mwd-apply) 82%, var(--mwd-eye)); color: var(--mwd-apply-ink);
+    border: 1.5px solid var(--mwd-cream); font-size: 11px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .mwd-hint-badge.zero { background: color-mix(in srgb, var(--mwd-eye) 35%, var(--mwd-cream)); }
+  .mwd-still .mwd-iconbtn { transition: none; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
@@ -1642,18 +1670,22 @@
   @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
-  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
+  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved 46 px band above its ears. Only the big bold praise word. */
   .mwd-combo {
-    position: absolute; left: 50%; top: 2px; bottom: auto; transform: translateX(-50%); z-index: 3;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; max-width: 180px; min-height: 36px;
-    padding: 3px 12px 4px; box-sizing: border-box;
-    border-radius: 14px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
-    font-size: 13px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
+    position: absolute; left: 50%; top: 1px; bottom: auto; transform: translateX(-50%); z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; max-width: min(300px, 88vw); min-height: 40px;
+    padding: 3px 18px 4px; box-sizing: border-box;
+    border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
+    font-weight: 900; color: var(--mwd-eye);
   }
   .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
   .mwd-combo-body { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; animation: mwd-combo-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-  .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
-  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); }
+  .mwd-combo-tier {
+    display: block; white-space: nowrap; text-align: center; line-height: 1.15; font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: 0.2px;
+    color: color-mix(in srgb, var(--mwd-apply) 78%, var(--mwd-eye));
+    -webkit-text-stroke: 0.6px color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye)); paint-order: stroke fill;
+    text-shadow: 0 1.5px 0 color-mix(in srgb, var(--mwd-eye) 22%, transparent);
+  }
   /* Spring pop-in: overshoot, a playful tilt, then a small settle bounce. */
   @keyframes mwd-combo-in {
     0% { opacity: 0; transform: scale(0.3) rotate(-10deg) translateY(6px); }
