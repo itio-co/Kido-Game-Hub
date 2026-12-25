@@ -118,5 +118,9 @@
   "meawdoku.trialDone": "Well done, you solved the trial board yourself. This board is not scored",
   "meawdoku.tryTrial": "Try the trial board yourself",
   "meawdoku.shareBoard": "Share",
-  "meawdoku.shareBoardText": "Try Meawdoku {diff} Board #{board}!"
+  "meawdoku.shareBoardText": "Try Meawdoku {diff} Board #{board}!",
+  "meawdoku.starBank": "Stars ★ {n}",
+  "meawdoku.starNew": "+{n} new stars",
+  "meawdoku.starBankDiff": "★ {n}",
+  "meawdoku.starRulesTitle": "How to earn stars"
 }

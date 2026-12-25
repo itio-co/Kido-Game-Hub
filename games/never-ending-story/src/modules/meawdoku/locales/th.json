@@ -118,5 +118,9 @@
   "meawdoku.trialDone": "เก่งมาก ลองแก้กระดานทดลองได้เองแล้ว กระดานนี้ไม่นับดาว",
   "meawdoku.tryTrial": "ลองเล่นเอง",
   "meawdoku.shareBoard": "แชร์",
-  "meawdoku.shareBoardText": "มาลองเล่นเหมียวดูกุ ระดับ{diff} กระดาน {board} กัน!"
+  "meawdoku.shareBoardText": "มาลองเล่นเหมียวดูกุ ระดับ{diff} กระดาน {board} กัน!",
+  "meawdoku.starBank": "ดาวสะสม ★ {n}",
+  "meawdoku.starNew": "+{n} ดาวใหม่",
+  "meawdoku.starBankDiff": "★ {n}",
+  "meawdoku.starRulesTitle": "เงื่อนไขการได้ดาว"
 }

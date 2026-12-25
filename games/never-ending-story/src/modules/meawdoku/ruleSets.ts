@@ -1,11 +1,13 @@
 /**
  * Rule sets of Meawdoku on the generic rules module (GAME-0014 section 12.2), per difficulty scope.
- * meawdoku:stars gives 0–3 (0 on a loss). meawdoku:score gives the base score; the time bonus and the mistake / hint
+ * meawdoku:stars gives 0–3 (0 on a loss) as a 3-condition checklist: clear the board, no mackerel lost,
+ * and the difficulty goal (easy: no hints; normal / hard: no hints and within STAR_TIME_SEC). Each met condition is one star.
+ * meawdoku:score gives the base score; the time / mistake / hint
  * deductions are code (rules has no formulas). God tunes both on the Rules page.
  * Time: the profile's timeBonus mode rewards a fast finish and time is never deducted.
  * easy defaults to none, normal to speed-tiers, hard to smooth-decay. perSec is kept for callers and is no longer applied.
  */
-import type { Facts, MetricSpec } from '../rules/engine.ts';
+import type { Cond, Facts, MetricSpec } from '../rules/engine.ts';
 import { evaluateRuleSet, registerRuleSet } from '../rules/registry.ts';
 import type { Difficulty } from './generator.ts';
 
@@ -31,14 +33,22 @@ export const meawdokuStars = registerRuleSet({
   id: 'meawdoku:stars', group: 'meawdoku', label: on('เหมียวดูกุ: ดาว', 'Meawdoku: stars'),
   metrics: MEAWDOKU_METRICS, outcomes: [3, 2, 1, 0], scopes: SCOPES,
   outcomeLabel: (o, l) => (l === 'th' ? o + ' ดาว' : o + ' stars'),
-  defaults: (scope) => ({
-    rules: [
-      { when: { metric: 'won', op: '==', value: false }, then: 0 },
-      { when: { all: [{ metric: 'hintsUsed', op: '<=', value: 0 }, { metric: 'mistakes', op: '<=', value: 0 }, { metric: 'timeSec', op: '<=', value: STAR_TIME_SEC[scopeOf(scope)] }] }, then: 3 },
-      { when: { all: [{ metric: 'hintsUsed', op: '<=', value: 1 }, { metric: 'mistakes', op: '<=', value: 1 }] }, then: 2 },
-    ],
-    otherwise: 1,
-  }),
+  defaults: (scope) => {
+    const d = scopeOf(scope);
+    const won: Cond = { metric: 'won', op: '==', value: true };
+    const clean: Cond = { metric: 'mistakes', op: '<=', value: 0 };
+    const noHint: Cond = { metric: 'hintsUsed', op: '<=', value: 0 };
+    const goal: Cond = d === 'easy' ? noHint : { all: [noHint, { metric: 'timeSec', op: '<=', value: STAR_TIME_SEC[d] }] };
+    return {
+      rules: [
+        { when: { metric: 'won', op: '==', value: false }, then: 0 },
+        { when: { all: [won, clean, goal] }, then: 3 },
+        { when: { all: [won, clean] }, then: 2 },
+        { when: { all: [won, goal] }, then: 2 },
+      ],
+      otherwise: 1,
+    };
+  },
 });
 
 export const meawdokuScore = registerRuleSet({
@@ -157,4 +167,51 @@ export function scoreFor(f: Facts): number {
 /** Score text with thousands separators: 3600 -> "3,600". */
 export function formatScore(n: number): string {
   return Math.round(n).toLocaleString('en-US');
+}
+
+/** Target time as short text: whole minutes as minutes, otherwise seconds. */
+export function starTimeText(d: Difficulty): { th: string; en: string } {
+  const sec = STAR_TIME_SEC[d];
+  if (sec % 60 === 0) { const m = sec / 60; return { th: m + ' นาที', en: m + ' min' }; }
+  return { th: sec + ' วินาที', en: sec + ' s' };
+}
+
+/** Star 3 label: easy asks for no hints; normal / hard also name the target time (e.g. ไม่ใช้คำใบ้และทัน 6 นาที). */
+export function goalLabel(d: Difficulty): { th: string; en: string } {
+  if (d === 'easy') return on('ไม่ใช้คำใบ้', 'No hints used');
+  const t = starTimeText(d);
+  return on('ไม่ใช้คำใบ้และทัน ' + t.th, 'No hints & within ' + t.en);
+}
+
+/** The three star conditions of a difficulty, for the rules sheet (no run needed). */
+export function starConditionsFor(d: Difficulty): { id: StarCheckId; label: { th: string; en: string } }[] {
+  return [
+    { id: 'clear', label: on('ผ่านกระดาน', 'Board cleared') },
+    { id: 'clean', label: on('ไม่เสียปลาทู', 'No mackerel lost') },
+    { id: 'goal', label: goalLabel(d) },
+  ];
+}
+
+export type StarCheckId = 'clear' | 'clean' | 'goal';
+export type StarCheck = { id: StarCheckId; label: { th: string; en: string }; earned: boolean };
+
+/**
+ * The 3-condition star checklist of one run. Each met condition is one star, so `stars` is 0–3 (0 on a loss).
+ * Star 3 is the difficulty goal: easy asks for no hints only (easy is close to a trainer), normal / hard also ask for the target time.
+ */
+export function starChecklistFor(f: Facts): { items: StarCheck[]; stars: number } {
+  const d = factsScope(f);
+  const won = f.won === true;
+  const noHints = (typeof f.hintsUsed === 'number' ? f.hintsUsed : 0) === 0;
+  const inTime = (typeof f.timeSec === 'number' ? f.timeSec : 0) <= STAR_TIME_SEC[d];
+  const items: StarCheck[] = [
+    { id: 'clear', label: on('ผ่านกระดาน', 'Board cleared'), earned: won },
+    { id: 'clean', label: on('ไม่เสียปลาทู', 'No mackerel lost'), earned: won && (typeof f.mistakes === 'number' ? f.mistakes : 0) === 0 },
+    {
+      id: 'goal',
+      label: goalLabel(d),
+      earned: won && noHints && (d === 'easy' || inTime),
+    },
+  ];
+  return { items, stars: items.filter((i) => i.earned).length };
 }
