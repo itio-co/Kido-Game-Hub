@@ -121,7 +121,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.controls, 'hamdoku', 'hamdoku controls');
     eq(s.autoX, false, 'auto-X off until pressed');
     eq(s.maxHints, s === EASY ? 5 : s === NORMAL ? 3 : 2, 'hint quota 5 / 3 / 2');
-    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [true, false, false, true, true, true, false], 'helpers');
+    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [false, false, false, true, true, true, false], 'helpers (regionHighlight off by default)');
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
@@ -219,11 +219,12 @@ test('hint flow: show counts hintsShown, cancel is free, accept places and count
 test('highlights follow the profile and only a selected cat', () => {
   let r = placeCat(select(newRun(lesson), 1), EASY, 1);
   r = select(r, 1);
-  const h = highlights(r, EASY);
-  ok(h.area.has(0) && h.area.has(5) && h.around.has(0), 'row, column and a neighbour');
+  eq(highlights(r, EASY).area.size, 0, 'default profile leaves the cushions unhighlighted');
+  const h = highlights(r, { ...EASY, regionHighlight: true });
+  ok(h.area.has(0) && h.area.has(5) && h.around.has(0), 'row, column and a neighbour when switched on');
   const off = highlights(r, { ...EASY, regionHighlight: false });
   eq([off.area.size, off.around.size], [0, 0], 'switch off');
-  eq(highlights(select(r, 0), EASY).area.size, 0, 'an X is not highlighted as a cat');
+  eq(highlights(select(r, 0), { ...EASY, regionHighlight: true }).area.size, 0, 'an X is not highlighted as a cat');
 });
 
 test('erase removes an X or a cat and does not refund a mistake', () => {
