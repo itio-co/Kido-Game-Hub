@@ -3,18 +3,20 @@
  * A board is accepted only when repeating these steps, from an empty grid, places every cat.
  */
 import { colOf, rowOf } from './engine.ts';
+import { assignRegionColors } from './regionColors.ts';
 
+/** Names of the cushion palette slots --mwd-c0..c9 (theme module), in slot order. */
 export const COLOR_NAMES = [
   { th: 'ชมพู', en: 'pink' },
-  { th: 'พีช', en: 'peach' },
-  { th: 'เหลือง', en: 'yellow' },
-  { th: 'เขียวมินต์', en: 'mint' },
+  { th: 'ลาเต้', en: 'latte' },
+  { th: 'เหลือง', en: 'butter' },
+  { th: 'เขียว', en: 'leaf green' },
   { th: 'ฟ้า', en: 'sky' },
-  { th: 'ม่วง', en: 'lavender' },
-  { th: 'ปะการัง', en: 'coral' },
-  { th: 'ฟ้าอมเขียว', en: 'aqua' },
-  { th: 'ม่วงอ่อน', en: 'periwinkle' },
-  { th: 'เขียวอ่อน', en: 'lime' },
+  { th: 'ม่วง', en: 'orchid' },
+  { th: 'ส้มอิฐ', en: 'terracotta' },
+  { th: 'เขียวน้ำทะเล', en: 'teal' },
+  { th: 'น้ำเงินคราม', en: 'indigo' },
+  { th: 'เทาหิน', en: 'stone grey' },
 ] as const;
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -63,7 +65,9 @@ export type HintStep = {
 
 type Board = { n: number; reg: Uint8Array; on: Uint8Array; cat: Int8Array };
 
-const colorOf = (id: number) => COLOR_NAMES[id % COLOR_NAMES.length];
+/** Palette slot painted on each region id for the hint being built (neighbour-aware colours). */
+let painted: readonly number[] | null = null;
+const colorOf = (id: number) => COLOR_NAMES[(painted?.[id] ?? id) % COLOR_NAMES.length];
 
 function load(n: number, regions: ArrayLike<number>, marks: ArrayLike<number>): Board {
   const reg = Uint8Array.from(regions);
@@ -564,6 +568,7 @@ function contradiction(b: Board): HintStep | null {
 /** Next hint for the current marks. `solution` lets a wrong X be cleared before any new deduction. */
 export function findHint(input: { n: number; regions: ArrayLike<number>; marks: ArrayLike<number>; solution?: ArrayLike<number> | null }): HintStep | null {
   const { n, regions, marks } = input;
+  painted = assignRegionColors(regions, n);
   if (input.solution) {
     const fix = mistake(n, regions, marks, input.solution);
     if (fix) return fix;

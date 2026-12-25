@@ -858,16 +858,16 @@
   --mwd-platu-belly: #f6f1e7;
   --mwd-apply: #e8893a;
   --mwd-apply-ink: #fffdf8;
-  --mwd-c0: #f8b3c6;
-  --mwd-c1: #f8c9a0;
-  --mwd-c2: #f7e39a;
-  --mwd-c3: #a3dda6;
-  --mwd-c4: #9fd0f5;
-  --mwd-c5: #e6b6ec;
-  --mwd-c6: #f4b0a4;
-  --mwd-c7: #86d8e3;
-  --mwd-c8: #a8aff0;
-  --mwd-c9: #d3e08a;
+  --mwd-c0: #f7a8c8;
+  --mwd-c1: #d4a97d;
+  --mwd-c2: #fae373;
+  --mwd-c3: #7cc987;
+  --mwd-c4: #96ccf8;
+  --mwd-c5: #d59be6;
+  --mwd-c6: #ed826a;
+  --mwd-c7: #4ec2b8;
+  --mwd-c8: #8d94ec;
+  --mwd-c9: #c5bfb6;
 }
 
 /* Semantic aliases so existing 0.8.0 rules keep working. */

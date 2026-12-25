@@ -5,7 +5,8 @@ import { countSolutions } from '../src/modules/meawdoku/solver.ts';
 import { TECHNIQUES, TIER_OF, grade, nextHint, solveLogically } from '../src/modules/meawdoku/logic.ts';
 import { DIFFICULTIES, SIZE, boardSeed, generate, tutorialPuzzle } from '../src/modules/meawdoku/generator.ts';
 import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/boards.ts';
-import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
+import { COLOR_NAMES, findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
+import { assignRegionColors, minNeighborDistance } from '../src/modules/meawdoku/regionColors.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
 import { STAR_TIME_SEC, liveScore, scoreFor, starsFor } from '../src/modules/meawdoku/ruleSets.ts';
@@ -299,7 +300,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -334,6 +335,53 @@ test('human-logic hints: every shipped board, and the 4×4 lesson, finishes with
   ok(seen.has('k_regions_fill_k_rows') || seen.has('k_regions_fill_k_cols'), 'a region subset appears');
   const empty = findHint({ n: lesson.size, regions: lesson.regions, marks: Array(lesson.size * lesson.size).fill(0) });
   ok(!!empty && empty.tier === 1, 'an empty lesson opens on a basic rule');
+});
+
+
+test('0.1.2: neighbour-aware cushion colours keep regions distinct, deterministic, and separate touching colours', () => {
+  const identity = Array.from({ length: 10 }, (_, i) => i);
+  const boards: [string, { size: number; regions: number[] }][] = [];
+  for (const d of DIFFICULTIES) for (let n = 1; n <= 20; n++) boards.push([d + ' #' + n, labPuzzle(d, n)]);
+  boards.push(['lesson', tutorialPuzzle()]);
+  for (const [name, p] of boards) {
+    const map = assignRegionColors(p.regions, p.size);
+    const ids = [...new Set(p.regions)];
+    const used = ids.map((id) => map[id]);
+    ok(new Set(used).size === ids.length, name + ' gives every region its own colour: ' + JSON.stringify(map));
+    ok(used.every((s) => s >= 0 && s < 10), name + ' uses palette slots 0..9');
+    eq(assignRegionColors(p.regions, p.size), map, name + ' is deterministic');
+    const before = minNeighborDistance(p.regions, p.size, identity);
+    const after = minNeighborDistance(p.regions, p.size, map);
+    ok(after >= before, name + ' never puts closer colours together than before: ' + before + ' -> ' + after);
+  }
+  const medium2 = labPuzzle('normal', 2);
+  const m2Before = minNeighborDistance(medium2.regions, medium2.size, identity);
+  const m2After = minNeighborDistance(medium2.regions, medium2.size, assignRegionColors(medium2.regions, medium2.size));
+  ok(m2After > m2Before, 'Medium board #2 improves: ' + m2Before + ' -> ' + m2After);
+  const hard1 = labPuzzle('hard', 1);
+  const h1Before = minNeighborDistance(hard1.regions, hard1.size, identity);
+  const h1After = minNeighborDistance(hard1.regions, hard1.size, assignRegionColors(hard1.regions, hard1.size));
+  ok(h1After > h1Before, 'Hard board #1 improves: ' + h1Before + ' -> ' + h1After);
+  console.log('   Medium #2 min neighbour distance ' + m2Before + '% -> ' + m2After + '%; Hard #1 ' + h1Before + '% -> ' + h1After + '%');
+
+  // Dense board: every region touches every other (regions laid out so all 45 pairs share a border).
+  const dense: number[] = [];
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) dense.push((c + r * 3) % 10);
+  const t0 = Date.now();
+  const dm = assignRegionColors(dense, 10);
+  ok(Date.now() - t0 < 2000, 'dense board returns quickly');
+  eq(new Set(dm).size, 10, 'dense board still uses 10 distinct colours');
+  ok(minNeighborDistance(dense, 10, dm) >= minNeighborDistance(dense, 10, identity), 'dense board returns the best achievable assignment');
+
+  // Hints name the colour actually painted on the region.
+  const map = assignRegionColors(medium2.regions, medium2.size);
+  const hint = findHint({ n: medium2.size, regions: medium2.regions, marks: new Array(64).fill(0) });
+  ok(!!hint, 'medium #2 has an opening hint');
+  for (const h of hint!.highlightRegions) {
+    eq(h.colorNameTh, COLOR_NAMES[map[h.regionId]].th, 'hint names the displayed colour of region ' + h.regionId);
+  }
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('CUSHION[(cushionOf[reg] ?? reg) % CUSHION.length]'), 'board paints regions through the neighbour-aware mapping');
 });
 
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }
