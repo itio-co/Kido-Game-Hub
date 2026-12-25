@@ -15,6 +15,7 @@ import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx
 import { setProfileOverrides } from '../src/modules/profile/registry.ts';
 import { setRuleOverrides } from '../src/modules/rules/registry.ts';
 import { peekFirstClearPage, setFirstClearStore, takeFirstClearPage, type FirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
+import { applyStep, guidePath, guideStepNumber, guideWhere, lessonHint, pendingTargets, trialText } from '../src/modules/meawdoku/lesson.ts';
 import { cardListed, cardUnlocked, isGodOnlyLab } from '../src/modules/event-core/practiceUnlock.ts';
 
 declare const process: { exitCode?: number; getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, enc?: 'utf8'): string } };
@@ -299,7 +300,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -336,6 +337,54 @@ test('human-logic hints: every shipped board, and the 4×4 lesson, finishes with
   ok(!!empty && empty.tier === 1, 'an empty lesson opens on a basic rule');
 });
 
+
+test('guided lesson: hint-engine steps walk the 4x4 lesson board to a win, step numbers follow the board', () => {
+  const p = tutorialPuzzle();
+  const path = guidePath(p);
+  ok(path.length >= 4, 'several steps: ' + path.length);
+  eq(path[0], new Array(16).fill(0), 'starts empty');
+  let marks = path[0];
+  for (let k = 0; k < path.length; k++) {
+    eq(guideStepNumber(path, marks), k + 1, 'step number at start of step ' + (k + 1));
+    const h = lessonHint(p, marks)!;
+    ok(!!h, 'hint at step ' + k);
+    const pending = pendingTargets(h, marks);
+    ok(pending.length > 0, 'pending targets');
+    if (pending.length > 1 && h.action !== 'place_cat') {
+      const partial = marks.slice();
+      partial[pending[0]] = h.action === 'clear_x' ? 0 : 1;
+      eq(guideStepNumber(path, partial), k + 1, 'partial progress stays on the same step');
+      eq(pendingTargets(h, partial).length, pending.length - 1, 'one fewer pending');
+    }
+    ok(guideWhere(h, 'hamdoku', pending.length).startsWith('guide.where.'), 'where line');
+    marks = applyStep(marks, h);
+  }
+  eq(lessonHint(p, marks), null, 'no step left once solved');
+  for (let r = 0; r < 4; r++) eq(marks[r * 4 + p.solution[r]], 2, 'solution cat in row ' + r);
+});
+
+test('trial hints: words only, name a cushion / row / column to inspect, follow the board', () => {
+  const p = tutorialPuzzle();
+  const th = read('../../src/modules/meawdoku/locales/th.json') as Record<string, string>;
+  const en = read('../../src/modules/meawdoku/locales/en.json') as Record<string, string>;
+  let marks = new Array<number>(16).fill(0);
+  const seen = new Set<string>();
+  for (let g = 0; g < 20; g++) {
+    const h = lessonHint(p, marks);
+    if (!h) break;
+    const text = trialText(h, p);
+    seen.add(text.key);
+    ok(th[text.key]?.startsWith('ลองตรวจ'), 'Thai trial hint starts with ลองตรวจ: ' + th[text.key]);
+    ok(/^Try checking/.test(en[text.key] ?? ''), 'English trial hint: ' + en[text.key]);
+    ok(!/ที่นี่|here/.test(th[text.key] + en[text.key]), 'does not point at a cell');
+    marks = applyStep(marks, h);
+  }
+  ok(seen.has('meawdoku.trial.region'), 'region suggestion');
+  ok(seen.has('meawdoku.trial.around'), 'around-the-cat suggestion');
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('const spot = $derived(hint ?? guide);'), 'spotlight is only a normal hint or a guided step');
+  ok(!/trialHint[^\n]*class:/.test(stage), 'trial hint never drives a cell class');
+});
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }
 
 test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () => {

@@ -5,6 +5,9 @@
   import { getLocale, t } from '../../lib/i18n';
   import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
+  import {
+    applyStep, guidePath, guideStepNumber, guideWhere, lessonHint, pendingTargets, trialText, type LessonKind,
+  } from './lesson.ts';
   import { colOf, rowOf } from './engine.ts';
   import { GAME_ID, finishRun } from './events.ts';
   import {
@@ -33,6 +36,8 @@
   const ruleCell = (i: number) => ({ x: 2 + (i % 3) * 12, y: 2 + Math.floor(i / 3) * 12 });
   type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number> };
   type Saved = { run: Run; profile: string; pick: string };
+  /** Older saved lesson boards have no lesson kind; they were free play, which is now the trial board. */
+  const lessonOf = (p: Run['puzzle']): LessonKind | null => (p.tutorial ? p.lesson ?? 'trial' : null);
   type Phase = 'intro' | 'building' | 'play' | 'end';
   type Fx = { id: number; kind: 'xin' | 'xout' | 'drag' | 'cat' | 'bad' | 'clear' | 'auto' | 'undo'; cells: number[]; focus: number };
 
@@ -56,7 +61,7 @@
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
   let msg = $state('');
-  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean } | null>(null);
+  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean; lesson: LessonKind | null } | null>(null);
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
@@ -97,6 +102,27 @@
   /** Companion cat: cheers on a win, looks sad on a loss, reacts to the latest cat / mistake, else watches calmly. */
   const mascotMood = $derived(!run ? 'normal' : run.status === 'won' ? 'cheer' : run.status === 'lost' ? 'sad' : fx?.kind === 'bad' ? 'startled' : fx?.kind === 'cat' ? 'happy' : 'normal');
   const hear = (): boolean => sfxEnabled(settings.sound);
+  const lessonKind = $derived(run ? lessonOf(run.puzzle) : null);
+  const guided = $derived(lessonKind === 'guide');
+  const trial = $derived(lessonKind === 'trial');
+  const playing = $derived(!!run && phase === 'play' && run.status === 'play');
+  /** Guided lesson: the hint-engine step the player must do now. */
+  const guide = $derived(guided && playing && run ? lessonHint(run.puzzle, run.marks) : null);
+  const guidePending = $derived(guide && run ? pendingTargets(guide, run.marks) : []);
+  const guidePathStates = $derived(guided && run ? guidePath(run.puzzle) : []);
+  const guideStep = $derived(run ? guideStepNumber(guidePathStates, run.marks) : 1);
+  let guideNudge = $state('');
+  /** Trial board: a words-only suggestion that follows the board. Never highlights a cushion. */
+  const trialHint = $derived(trial && playing && run ? lessonHint(run.puzzle, run.marks) : null);
+  const trialLine = $derived.by(() => {
+    if (!trial || !playing || !run) return '';
+    if (!trialHint) return t('meawdoku.trial.none');
+    const text = trialText(trialHint, run.puzzle);
+    return t(text.key, { ...text.params, color: getLocale() === 'en' ? text.params.colorEn : text.params.colorTh });
+  });
+  /** Spotlight on the board: a normal hint, or the current guided step. The trial board never sets it. */
+  const spot = $derived(hint ?? guide);
+  const spotPending = $derived(hint ? hint.targetCells : guidePending);
 
   function textOf(l: unknown, fallback: string): string {
     if (typeof l === 'string') return l;
@@ -168,13 +194,14 @@
     return out;
   }
 
-  function begin(d: Difficulty, board: number, tutorial = false): void {
+  function begin(d: Difficulty, board: number, lesson: LessonKind | null = null): void {
     difficulty = d;
     phase = 'building';
     hint = null; msg = ''; result = null; fx = null;
     warm();
     window.setTimeout(() => {
-      const p = tutorial ? { ...tutorialPuzzle(), board: 0, tutorial: true } : { ...labPuzzle(d, board), tutorial: false };
+      const p = lesson ? { ...tutorialPuzzle(), board: 0, tutorial: true, lesson } : { ...labPuzzle(d, board), tutorial: false };
+      guideNudge = '';
       const chosen = settingsFor(d, pick || null);
       profileId = chosen.id;
       settings = chosen.values;
@@ -184,7 +211,7 @@
     }, 20);
   }
   function start(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty]); }
-  function lesson(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty], true); }
+  function lesson(kind: LessonKind): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty], kind); }
   function resume(): void {
     if (!saved) return;
     wake(); playTap(hear());
@@ -192,7 +219,7 @@
     run = s.run; pick = s.pick; difficulty = s.run.puzzle.difficulty;
     const chosen = settingsFor(difficulty, s.profile);
     profileId = chosen.id; settings = chosen.values;
-    hint = null; msg = ''; result = null;
+    hint = null; msg = ''; result = null; guideNudge = '';
     phase = 'play';
     last = performance.now();
   }
@@ -203,9 +230,9 @@
     if (!tutorial) {
       const facts = runFacts(run, profileId, settings);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
-      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false };
+      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false, lesson: null };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
-    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true };
+    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle) };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
     const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
@@ -214,13 +241,13 @@
   }
   function nextBoard(): void {
     const d = run?.puzzle.difficulty ?? difficulty;
-    if (run?.puzzle.tutorial) { begin(d, boards[d], true); return; }
+    if (run?.puzzle.tutorial) { begin(d, boards[d], lessonOf(run.puzzle)); return; }
     boards = { ...boards, [d]: (run?.puzzle.board ?? boards[d]) + 1 };
     begin(d, boards[d]);
   }
   function replay(): void {
     if (!run) return;
-    if (run.puzzle.tutorial) begin(run.puzzle.difficulty, 0, true);
+    if (run.puzzle.tutorial) begin(run.puzzle.difficulty, 0, lessonOf(run.puzzle));
     else begin(run.puzzle.difficulty, run.puzzle.board ?? boards[run.puzzle.difficulty]);
   }
 
@@ -258,6 +285,7 @@
   }
   function down(e: PointerEvent): void {
     if (!run || phase !== 'play' || run.status !== 'play' || hint) return;
+    if (guided) { guideDown(e); return; }
     if (drag && drag.pointer !== e.pointerId) return; // a second finger does not interrupt the first
     wake();
     e.preventDefault();
@@ -277,6 +305,7 @@
     if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
   }
   function move(e: PointerEvent): void {
+    if (guided) { guideMove(e); return; }
     if (!drag || !run || e.pointerId !== drag.pointer) return;
     if (!drag.moved) {
       // Finger jitter (even a slip into the next cell) stays a tap; a drag starts once the finger travels DRAG_PX.
@@ -292,6 +321,7 @@
     paintDrag(cell);
   }
   function up(e: PointerEvent): void {
+    if (guided) { guideUp(e); return; }
     if (!drag || e.pointerId !== drag.pointer || !run) return;
     const d = drag;
     drag = null;
@@ -315,6 +345,7 @@
     // The browser took the pointer (gesture, palm, notification). A still finger was a tap, so finish it as one;
     // a half-done drag is rolled back instead of leaving stray X marks.
     if (!drag || e.pointerId !== drag.pointer) return;
+    if (guided) { guideCancel(e); return; }
     if (!drag.moved) { up(e); return; }
     const d = drag;
     drag = null;
@@ -368,8 +399,138 @@
     run = setMode(run, run.mode === 'x' ? 'cat' : 'x');
     playTap(hear());
   }
+
+  // ---- Guided lesson input: only the instructed move on the highlighted cushions counts. ----
+  let gdrag: { pointer: number; cell: number; x: number; y: number; moved: boolean; cells: number[] } | null = null;
+  let garm: { cell: number; at: number } | null = null;
+  function nudge(key: string): void {
+    guideNudge = t('meawdoku.' + key);
+    playTap(hear());
+  }
+  /** Commit guided marks; the lesson is won once every solution cat is placed (same rule as normal play). */
+  function guideCommit(marks: number[], selected: number): void {
+    if (!run) return;
+    const before = run;
+    const n = run.puzzle.size;
+    let cats = 0;
+    let solved = true;
+    for (let i = 0; i < marks.length; i++) if (marks[i] === 2) { cats++; if (run.puzzle.solution[Math.floor(i / n)] !== i % n) solved = false; }
+    guideNudge = '';
+    commit({ ...run, marks, selected, status: solved && cats === n ? 'won' : run.status, history: [...run.history, { marks: before.marks.slice(), ruled: before.ruled.slice(), selected: before.selected }] });
+  }
+  function guideSet(cells: number[], mark: 0 | 1 | 2): void {
+    if (!run) return;
+    const marks = run.marks.slice();
+    let changed = false;
+    for (const c of cells) if (marks[c] !== mark) { marks[c] = mark; changed = true; }
+    if (!changed) return;
+    guideCommit(marks, cells[cells.length - 1] ?? run.selected);
+  }
+  /** Returns true when the tap was the instructed move. */
+  function guideTap(cell: number, kind: 'tap' | 'double'): void {
+    if (!run || !guide) return;
+    const pending = guidePending;
+    const wantsCat = guide.action === 'place_cat';
+    if (!pending.includes(cell)) {
+      nudge(guide.targetCells.includes(cell) ? 'guide.nudge.done' : 'guide.nudge.other');
+      return;
+    }
+    if (settings.controls === 'modeToggle') {
+      if (wantsCat && run.mode !== 'cat') { nudge('guide.nudge.needMode'); return; }
+      if (!wantsCat && run.mode === 'cat') { nudge('guide.nudge.needMode'); return; }
+      guideSet([cell], wantsCat ? 2 : guide.action === 'clear_x' ? 0 : 1);
+      return;
+    }
+    if (wantsCat) {
+      // The first tap of a double tap waits quietly for the second one.
+      if (kind !== 'double') return;
+      guideSet([cell], 2);
+      return;
+    }
+    if (kind === 'double') { nudge('guide.nudge.needX'); return; }
+    guideSet([cell], guide.action === 'clear_x' ? 0 : 1);
+  }
+  function guideDown(e: PointerEvent): void {
+    if (!run) return;
+    wake();
+    e.preventDefault();
+    const cell = cellAt(e.clientX, e.clientY);
+    if (cell == null) return;
+    if (settings.controls === 'hamdoku' && garm && garm.cell === cell && performance.now() - garm.at < TAP_MS) {
+      garm = null;
+      gdrag = null;
+      guideTap(cell, 'double');
+      return;
+    }
+    try { boardEl?.setPointerCapture(e.pointerId); } catch { /* optional */ }
+    gdrag = { pointer: e.pointerId, cell, x: e.clientX, y: e.clientY, moved: false, cells: [cell] };
+  }
+  function guideMove(e: PointerEvent): void {
+    if (!gdrag || e.pointerId !== gdrag.pointer) return;
+    if (!gdrag.moved && Math.hypot(e.clientX - gdrag.x, e.clientY - gdrag.y) < DRAG_PX) return;
+    gdrag.moved = true;
+    garm = null;
+    const cell = cellAt(e.clientX, e.clientY);
+    if (cell != null && !gdrag.cells.includes(cell)) gdrag.cells.push(cell);
+  }
+  function guideFinishTap(cell: number): void {
+    if (settings.controls === 'hamdoku') garm = { cell, at: performance.now() };
+    guideTap(cell, 'tap');
+  }
+  function guideUp(e: PointerEvent): void {
+    if (!gdrag || e.pointerId !== gdrag.pointer || !run) return;
+    const d = gdrag;
+    gdrag = null;
+    if (!d.moved) { guideFinishTap(d.cell); return; }
+    // A drag may mark X on several blinking cushions of an X step; anything else is a gentle nudge.
+    if (!guide || guide.action === 'place_cat' || settings.controls === 'modeToggle' && run.mode === 'cat') { nudge('guide.nudge.other'); return; }
+    const want = guide.action === 'clear_x' ? 0 : 1;
+    const ok = d.cells.filter((c) => guidePending.includes(c));
+    if (!ok.length || ok.length !== d.cells.length) { nudge('guide.nudge.other'); if (!ok.length) return; }
+    guideSet(ok, want);
+  }
+  function guideCancel(e: PointerEvent): void {
+    if (!gdrag || e.pointerId !== gdrag.pointer) return;
+    const d = gdrag;
+    if (!d.moved) { guideUp(e); return; }
+    gdrag = null;
+  }
+  function guideKey(e: KeyboardEvent): void {
+    if (!run) return;
+    const size = run.puzzle.size;
+    if (e.key === ' ' || e.key === 'Enter') {
+      const cur = run.selected < 0 ? 0 : run.selected;
+      guideTap(cur, e.key === 'Enter' ? 'double' : 'tap');
+      e.preventDefault();
+      return;
+    }
+    if (!e.key.startsWith('Arrow')) return;
+    const cur = run.selected < 0 ? 0 : run.selected;
+    const [dr, dc] = e.key === 'ArrowUp' ? [-1, 0] : e.key === 'ArrowDown' ? [1, 0] : e.key === 'ArrowLeft' ? [0, -1] : e.key === 'ArrowRight' ? [0, 1] : [0, 0];
+    run = select(run, ((rowOf(size, cur) + dr + size) % size) * size + ((colOf(size, cur) + dc + size) % size));
+    e.preventDefault();
+  }
+  function guideBack(): void {
+    if (!run || !run.history.length) return;
+    guideNudge = '';
+    garm = null;
+    back();
+  }
+  function guideSkip(): void {
+    if (!run || !guide) return;
+    const next = applyStep(run.marks, guide);
+    guideCommit(next, run.selected);
+  }
+  function leaveLesson(): void {
+    playTap(hear());
+    phase = 'intro';
+    run = null;
+    guideNudge = '';
+  }
+
   function onKey(e: KeyboardEvent): void {
     if (phase !== 'play' || !run || hint || help || run.status !== 'play') return;
+    if (guided) { guideKey(e); return; }
     const size = run.puzzle.size;
     if ((e.key === 'z' || e.key === 'Z') && !e.metaKey && !e.ctrlKey && !e.altKey) { back(); e.preventDefault(); return; }
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'Backspace') {
@@ -391,28 +552,28 @@
   const hintText = (h: HintStep) => (getLocale() === 'en' ? h.messageEn : h.messageTh);
   function hintFocus(i: number): boolean {
     const board = run;
-    if (!hint || !board) return true;
+    if (!spot || !board) return true;
     const size = board.puzzle.size;
-    if (hint.targetCells.includes(i)) return true;
-    if (hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i])) return true;
-    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
-    if (hint.highlightCols.includes((i % size) + 1)) return true;
-    return hint.badges.some((b) => b.r * size + b.c === i);
+    if (spotPending.includes(i)) return true;
+    if (spot.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i])) return true;
+    if (spot.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (spot.highlightCols.includes((i % size) + 1)) return true;
+    return spot.badges.some((b) => b.r * size + b.c === i);
   }
   function edge(i: number, dr: number, dc: number): boolean {
-    if (!hint || !run) return false;
+    if (!spot || !run) return false;
     const size = run.puzzle.size;
     const rg = run.puzzle.regions[i];
-    if (!hint.highlightRegions.some((h) => h.regionId === rg)) return false;
+    if (!spot.highlightRegions.some((h) => h.regionId === rg)) return false;
     const r = Math.floor(i / size) + dr;
     const c = (i % size) + dc;
     if (r < 0 || c < 0 || r >= size || c >= size) return true;
     return run.puzzle.regions[r * size + c] !== rg;
   }
   const badgeAt = (i: number) => {
-    if (!hint || !run) return null;
+    if (!spot || !run) return null;
     const size = run.puzzle.size;
-    return hint.badges.find((b) => b.r * size + b.c === i) ?? null;
+    return spot.badges.find((b) => b.r * size + b.c === i) ?? null;
   };
 
   let last = 0;
@@ -448,11 +609,11 @@
   const label = (c: number) => run ? t('meawdoku.cellLabel', { r: rowOf(run.puzzle.size, c) + 1, c: colOf(run.puzzle.size, c) + 1 }) : '';
   function hintLane(i: number): boolean {
     const board = run;
-    if (!hint || !board) return false;
+    if (!spot || !board) return false;
     const size = board.puzzle.size;
-    if (hint.highlightRows.includes(Math.floor(i / size) + 1)) return true;
-    if (hint.highlightCols.includes((i % size) + 1)) return true;
-    return hint.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i]);
+    if (spot.highlightRows.includes(Math.floor(i / size) + 1)) return true;
+    if (spot.highlightCols.includes((i % size) + 1)) return true;
+    return spot.highlightRegions.some((h) => h.regionId === board.puzzle.regions[i]);
   }
   function mood(i: number): string {
     if (!run) return 'normal';
@@ -466,7 +627,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls}>
+<div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls} data-lesson={lessonKind ?? ""}>
   {#if phase === 'intro'}
     <LabDialog testid="mg-howto-intro">
       <section class="mwd-card" data-testid="mwd-intro">
@@ -497,7 +658,7 @@
         <div class="mwd-row">
           {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
-          <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={lesson}>{t('meawdoku.tutorial')}</button>
+          <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={() => lesson('guide')}>{t('meawdoku.tutorial')}</button>
         </div>
         <button type="button" class="mwd-primary" data-testid="mwd-start" onclick={start}>{t('meawdoku.start')}</button>
       </section>
@@ -506,8 +667,8 @@
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
     <div class="mwd-top" data-testid="mwd-info">
-      <b class="mwd-badge">{run.puzzle.tutorial ? t('meawdoku.tutorial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
-      <span class="mwd-boardno">{run.puzzle.tutorial ? t('meawdoku.tutorialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
+      <b class="mwd-badge">{guided ? t('meawdoku.tutorial') : trial ? t('meawdoku.trial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
+      <span class="mwd-boardno">{guided ? t('meawdoku.tutorialPlay') : trial ? t('meawdoku.trialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
       <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
       {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
     </div>
@@ -527,6 +688,18 @@
     {#if hint}
       <section class="mwd-hint" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
         <p data-testid="mwd-hint-why">{hintText(hint)}</p>
+      </section>
+    {:else if guided && guide}
+      <section class="mwd-hint mwd-coach" data-testid="mwd-guide" data-rule={guide.ruleId} data-step={guideStep} data-action={guide.action} data-targets={guidePending.join(',')} aria-live="polite">
+        <span class="mwd-coach-step" data-testid="mwd-guide-step">{t('meawdoku.guide.step', { k: guideStep, n: guidePathStates.length })}</span>
+        <p class="mwd-coach-where" data-testid="mwd-guide-where">{t('meawdoku.' + guideWhere(guide, settings.controls, guidePending.length), { n: guidePending.length })}</p>
+        <p data-testid="mwd-guide-why">{hintText(guide)}</p>
+        {#if guideNudge}<p class="mwd-coach-nudge" data-testid="mwd-guide-nudge">{guideNudge}</p>{/if}
+      </section>
+    {:else if trial && playing}
+      <section class="mwd-hint mwd-coach" data-testid="mwd-trial-hint" data-rule={trialHint?.ruleId ?? 'none'} aria-live="polite">
+        <span class="mwd-coach-step">{t('meawdoku.trialHint')}</span>
+        <p data-testid="mwd-trial-hint-text">{trialLine}</p>
       </section>
     {/if}
     <div class="mwd-arena">
@@ -553,13 +726,13 @@
             class:area={hl?.area.has(i)}
             class:around={hl?.around.has(i)}
             class:sel={run.selected === i}
-            class:dim={!!hint && !hintFocus(i)}
+            class:dim={!!spot && !hintFocus(i)}
             class:pt={edge(i, -1, 0)}
             class:pr={edge(i, 0, 1)}
             class:pb={edge(i, 1, 0)}
             class:pl={edge(i, 0, -1)}
             class:hintlane={hintLane(i)}
-            class:hinted={!!hint && hint.targetCells.includes(i)}
+            class:hinted={!!spot && spotPending.includes(i)}
             class:pop={fx?.kind === 'cat' && fx.cells.includes(i)}
             class:bad={fx?.kind === 'bad' && fx.cells.includes(i)}
             role="gridcell"
@@ -573,10 +746,10 @@
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
             {:else if mark === 1}
-              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!hint && hint.action === 'clear_x' && hint.targetCells.includes(i))}
-            {:else if hint?.action === 'place_cat' && hint.targetCells.includes(i)}
+              {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!spot && spot.action === 'clear_x' && spotPending.includes(i))}
+            {:else if spot?.action === 'place_cat' && spotPending.includes(i)}
               <span class="mwd-ghost">{@render catFace('happy')}</span>
-            {:else if hint?.action === 'mark_x' && hint.targetCells.includes(i)}
+            {:else if spot?.action === 'mark_x' && spotPending.includes(i)}
               {@render markX(false, false, true)}
             {/if}
             {#if c < run.puzzle.size - 1 && run.puzzle.regions[i + 1] !== reg}<i class="mwd-seam v"></i>{/if}
@@ -597,10 +770,20 @@
           <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
           <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
         </div>
+      {:else if guided}
+        <div class="mwd-tools" data-testid="mwd-guide-tools">
+          <button type="button" class="mwd-tool" data-testid="mwd-guide-exit" onclick={leaveLesson}>{t('meawdoku.guide.exit')}</button>
+          <button type="button" class="mwd-tool" data-testid="mwd-guide-back" disabled={!run.history.length} onclick={guideBack}>{t('meawdoku.guide.back')}</button>
+          <button type="button" class="mwd-tool" data-testid="mwd-guide-skip" onclick={guideSkip}>{t('meawdoku.guide.skip')}</button>
+          <button type="button" class="mwd-tool" data-testid="mwd-guide-replay" onclick={replay}>{t('meawdoku.guide.replay')}</button>
+          {#if settings.controls === 'modeToggle'}
+            <button type="button" class="mwd-tool" class:on={run.mode === 'cat'} aria-pressed={run.mode === 'cat'} data-testid="mwd-mode" onclick={flipMode}>{run.mode === 'cat' ? t('meawdoku.modeCat') : t('meawdoku.modeX')}</button>
+          {/if}
+        </div>
       {:else}
         <div class="mwd-tools" data-testid="mwd-tools">
           {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
-          {#if settings.maxHints !== 0}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
+          {#if settings.maxHints !== 0 && !trial}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
           <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
           {#if settings.controls === 'modeToggle'}
@@ -612,7 +795,7 @@
       <LabDialog testid="mg-lab-win">
         <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
           <div class="mwd-hello" aria-hidden="true">{@render catFace(result.won ? 'happy' : 'sad')}</div>
-          <p class="mwd-say">{result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
+          <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
           {#if !result.tutorial}
             <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
@@ -623,6 +806,7 @@
           <div class="mwd-row">
             <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
             {#if !result.tutorial}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{result.won ? t('meawdoku.next') : t('meawdoku.newBoard')}</button>{/if}
+            {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
           </div>
           {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(onExit)}>{t('meawdoku.close')}</button>
@@ -646,7 +830,7 @@
         <li>{t('meawdoku.tip.life')}</li>
         <li>{t('meawdoku.tip.mode')}</li>
       </ul>
-      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson(); }}>{t('meawdoku.tryLesson')}</button>
+      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson('trial'); }}>{t('meawdoku.tryLesson')}</button>
       <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
     </section>
   </LabDialog>
@@ -967,6 +1151,10 @@
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
+  .mwd-coach { gap: 3px; }
+  .mwd-coach-step { align-self: flex-start; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 1px 8px; font-size: 11px; font-weight: 800; }
+  .mwd-coach-where { font-weight: 800; color: var(--mwd-eye); }
+  .mwd-coach-nudge { font-weight: 700; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */

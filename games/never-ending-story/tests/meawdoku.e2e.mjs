@@ -129,6 +129,109 @@ await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
 assert.ok(finalScore > 900 && finalScore <= 1000, 'easy score near 1000: ' + finalScore);
+
+// Guided lesson (สอนเล่น): step by step like a hint. Each step highlights its target cushions and says where to tap
+// and why; only the player's own instructed move advances. Wrong taps nudge gently and cost no mackerel.
+const stageLesson = () => stage.getAttribute('data-lesson');
+const guide = page.locator('[data-testid="mwd-guide"]');
+const highlighted = () => page.locator('.mwd-cell.hinted, .mwd-cell.hintlane, .mwd-cell.dim, .mwd-cell.pt, .mwd-cell.pr, .mwd-cell.pb, .mwd-cell.pl, .mwd-cell .mwd-tag, .mwd-cell .mwd-ghost, .mwd-cell .mwd-x.ghost').count();
+await open();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'guide', 'lesson button opens the guided lesson');
+assert.equal(await guide.getAttribute('data-step'), '1', 'starts at step 1');
+assert.equal(await guide.getAttribute('data-action'), 'place_cat', 'step 1 places a cat');
+assert.match(await page.locator('[data-testid="mwd-guide-where"]').innerText(), /แตะสองครั้ง/, 'says how to tap');
+assert.ok((await page.locator('[data-testid="mwd-guide-why"]').innerText()).length > 8, 'says why');
+assert.ok(await page.locator('.mwd-cell.hinted').count() >= 1, 'guided step highlights its target');
+for (const id of ['mwd-guide-exit', 'mwd-guide-back', 'mwd-guide-skip', 'mwd-guide-replay']) assert.equal(await page.locator('[data-testid="' + id + '"]').count(), 1, id + ' is available');
+// Wrong tap: gentle nudge, nothing changes, no mackerel lost.
+await cell(5).click({ clickCount: 2, delay: 40 });
+await page.waitForTimeout(200);
+assert.equal(await cell(5).getAttribute('data-mark'), '0', 'wrong guided tap does not change the board');
+assert.equal(await stage.getAttribute('data-mistakes'), '0', 'wrong guided tap costs no mistake');
+assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '3', 'wrong guided tap costs no mackerel');
+assert.equal(await guide.getAttribute('data-step'), '1', 'wrong tap stays on the step');
+assert.ok((await page.locator('[data-testid="mwd-guide-nudge"]').innerText()).length > 4, 'gentle nudge');
+// A single tap on the cat target is not the move yet.
+await cell(1).click();
+await page.waitForTimeout(100);
+assert.equal(await cell(1).getAttribute('data-mark'), '0', 'single tap does not put X on the cat target');
+assert.equal(await guide.getAttribute('data-step'), '1');
+let steps = 0;
+for (let guard = 0; guard < 20 && (await guide.count()); guard++) {
+  const step = await guide.getAttribute('data-step');
+  const action = await guide.getAttribute('data-action');
+  const targets = (await guide.getAttribute('data-targets')).split(',').filter(Boolean).map(Number);
+  assert.ok(targets.length > 0, 'step has targets');
+  for (const c of targets) assert.ok((await cell(c).getAttribute('class')).includes('hinted'), 'target ' + c + ' highlighted');
+  if (action === 'place_cat') {
+    await cell(targets[0]).click({ clickCount: 2, delay: 40 });
+    await page.waitForTimeout(150);
+    assert.equal(await cell(targets[0]).getAttribute('data-mark'), '2', 'double tap places the cat');
+  } else {
+    for (let k = 0; k < targets.length; k++) {
+      await cell(targets[k]).click();
+      await page.waitForTimeout(320);
+      if (k < targets.length - 1) assert.equal(await guide.getAttribute('data-step'), step, 'multi-target step waits for every cushion');
+    }
+  }
+  steps++;
+}
+assert.ok(steps >= 4, 'walked several guided steps: ' + steps);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.match(await page.locator('[data-testid="mwd-win"]').innerText(), /สอนจบแล้ว/, 'guided lesson finishes when the board is solved');
+assert.equal(await page.locator('[data-testid="mwd-stars"]').count(), 0, 'lesson is not scored');
+
+// Trial board (ลองเล่นกระดานทดลอง): text-only suggestion, no cushion highlighted, updates as the player solves it.
+await page.locator('[data-testid="mwd-guide-trial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'trial', 'after the lesson, try the trial board');
+const trialText = page.locator('[data-testid="mwd-trial-hint-text"]');
+const first = await trialText.innerText();
+assert.match(first, /^ลองตรวจเบาะสีชมพู/, 'trial hint suggests where to look: ' + first);
+assert.equal(await highlighted(), 0, 'trial hint highlights no cushion');
+assert.equal(await page.locator('[data-testid="mwd-hint-btn"]').count(), 0, 'no highlighting hint button on the trial board');
+assert.equal(await page.locator('[data-testid="mwd-guide"]').count(), 0, 'no guided step on the trial board');
+await cell(1).click({ clickCount: 2, delay: 40 });
+await page.waitForTimeout(300);
+const second = await trialText.innerText();
+assert.notEqual(second, first, 'trial hint follows the board');
+assert.match(second, /^ลองตรวจ/, 'still a suggestion');
+assert.equal(await highlighted(), 0, 'still no highlight after placing a cat');
+for (const c of [0, 2, 3, 4, 5, 6, 9, 13]) { await cell(c).click(); await page.waitForTimeout(320); }
+const third = await trialText.innerText();
+assert.match(third, /^ลองตรวจเบาะสีพีช/, 'trial hint moves on after the X marks: ' + third);
+assert.equal(await highlighted(), 0, 'still no highlight after X marks');
+// The player finds the cells alone and solves the trial board.
+for (const c of [7, 14, 8]) { await cell(c).click({ clickCount: 2, delay: 40 }); await page.waitForTimeout(320); }
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.match(await page.locator('[data-testid="mwd-win"]').innerText(), /กระดานทดลอง/, 'trial board solved by the player');
+
+// The how-to dialog's trial button opens the trial board too; guided skip / back / replay work.
+await open();
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-lesson"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'trial', 'how-to trial button opens the trial board');
+assert.equal(await highlighted(), 0, 'trial from how-to highlights nothing');
+await open();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.locator('[data-testid="mwd-guide-skip"]').click();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '2', 'skip moves one step');
+await page.locator('[data-testid="mwd-guide-back"]').click();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '1', 'back returns a step');
+await page.locator('[data-testid="mwd-guide-skip"]').click();
+await page.locator('[data-testid="mwd-guide-replay"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '1', 'replay restarts the lesson');
+assert.equal(await cell(1).getAttribute('data-mark'), '0', 'replay clears the board');
+await page.locator('[data-testid="mwd-guide-exit"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');
