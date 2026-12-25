@@ -203,6 +203,19 @@ assert.equal(await guide.getAttribute('data-action'), 'place_cat', 'step 1 place
 assert.match(await page.locator('[data-testid="mwd-guide-where"]').innerText(), /แตะสองครั้ง/, 'says how to tap');
 assert.ok((await page.locator('[data-testid="mwd-guide-why"]').innerText()).length > 8, 'says why');
 assert.ok(await page.locator('.mwd-cell.hinted').count() >= 1, 'guided step highlights its target');
+// Tutorial blink: only the preview cat animates and visibly fades; the cushion itself stays steady.
+{
+  const target = page.locator('.mwd-cell.hinted').first();
+  const names = await target.evaluate((c) => [getComputedStyle(c).animationName, getComputedStyle(c.querySelector('.mwd-ghost')).animationName]);
+  assert.ok(names[0] === 'none', 'step 1 target cushion stays steady (no animation): ' + names[0]);
+  assert.ok(names[1].includes('mwd-ghost-blink'), 'step 1 preview cat blinks: ' + names[1]);
+  const ops = [];
+  for (let k = 0; k < 12; k++) { ops.push(await target.evaluate((c) => Number(getComputedStyle(c.querySelector('.mwd-ghost')).opacity))); await page.waitForTimeout(90); }
+  assert.ok(Math.max(...ops) - Math.min(...ops) > 0.4, 'preview cat opacity swings clearly: ' + ops.map((o) => o.toFixed(2)).join(','));
+  const shadows = [];
+  for (let k = 0; k < 6; k++) { shadows.push(await target.evaluate((c) => getComputedStyle(c).boxShadow + '|' + getComputedStyle(c).filter)); await page.waitForTimeout(150); }
+  assert.equal(new Set(shadows).size, 1, 'cushion ring and brightness do not pulse: ' + shadows.join(' / '));
+}
 for (const id of ['mwd-guide-exit', 'mwd-guide-back', 'mwd-guide-skip', 'mwd-guide-replay']) assert.equal(await page.locator('[data-testid="' + id + '"]').count(), 1, id + ' is available');
 // Wrong tap: gentle nudge, nothing changes, no mackerel lost.
 await cell(5).click({ clickCount: 2, delay: 40 });
