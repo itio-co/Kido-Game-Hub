@@ -70,3 +70,43 @@ export function appHomeUrl(origin: string, base: string): string {
   const b = (base || '/never').replace(/\/+$/, '');
   return `${origin}${b}/`;
 }
+
+/**
+ * Meawdoku Challenge link (nes-meawdoku-share-challenge-link): a shared Meawdoku result opens the same
+ * difficulty and board for the recipient: `#/challenge/meawdoku/<easy|normal|hard>/<board>?score=&time=&stars=`.
+ * Meawdoku is a lab game with no verified run, so it cannot create a `/r/<room>` share; the link is self-contained.
+ * The receiving side parses the same hash in meawdoku/challengeLink.ts.
+ */
+export const MEAWDOKU_SHARE_MODULE = 'meawdoku';
+const MEAWDOKU_DIFFS = ['easy', 'normal', 'hard'];
+
+export type MeawdokuChallengeLinkInput = {
+  module: string;
+  difficulty?: string;
+  setting?: unknown;
+  score?: number;
+  timeMs?: number;
+  stars?: number;
+};
+
+/** Hash for a Meawdoku result, or null when the payload does not name a Meawdoku difficulty and board. */
+export function meawdokuChallengeHash(p: MeawdokuChallengeLinkInput): string | null {
+  if (p.module !== MEAWDOKU_SHARE_MODULE) return null;
+  const s = p.setting && typeof p.setting === 'object' ? (p.setting as Record<string, unknown>) : null;
+  if (s && s.module !== undefined && s.module !== MEAWDOKU_SHARE_MODULE) return null;
+  const difficulty = typeof s?.variant === 'string' ? s.variant : p.difficulty;
+  const board = Number(s?.level);
+  if (!difficulty || !MEAWDOKU_DIFFS.includes(difficulty)) return null;
+  if (!Number.isInteger(board) || board < 1 || board > 100000) return null;
+  const q = new URLSearchParams();
+  if (p.score != null && Number.isFinite(p.score)) q.set('score', String(Math.max(0, Math.round(p.score))));
+  if (p.timeMs != null && Number.isFinite(p.timeMs)) q.set('time', String(Math.max(0, Math.round(p.timeMs / 1000))));
+  if (p.stars != null && Number.isFinite(p.stars)) q.set('stars', String(Math.min(3, Math.max(0, Math.round(p.stars)))));
+  const qs = q.toString();
+  return `#/challenge/meawdoku/${difficulty}/${board}${qs ? `?${qs}` : ''}`;
+}
+
+/** Full Challenge URL on this app (`<origin><base>/?invite=…` is added later by the caller). */
+export function meawdokuChallengeUrl(origin: string, base: string, hash: string): string {
+  return `${appHomeUrl(origin, base)}${hash}`;
+}

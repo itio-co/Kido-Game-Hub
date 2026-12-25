@@ -502,3 +502,36 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
   ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
 });
+
+{
+  const { parseMeawdokuChallengeHash } = await import('../src/modules/meawdoku/challengeLink.ts');
+  ok(JSON.stringify(parseMeawdokuChallengeHash('#/challenge/meawdoku/easy/21?score=1234&time=95&stars=3')) === JSON.stringify({ difficulty: 'easy', board: 21, score: 1234, time: 95, stars: 3 }), 'challenge link parses difficulty, board and stats');
+  ok(JSON.stringify(parseMeawdokuChallengeHash('#/challenge/meawdoku/hard/100')) === JSON.stringify({ difficulty: 'hard', board: 100, score: null, time: null, stars: null }), 'hard board 100');
+  ok(parseMeawdokuChallengeHash('#/challenge/meawdoku/normal/4')?.difficulty === 'normal', 'normal');
+  for (const bad of ['#/challenge/meawdoku/medium/4', '#/challenge/meawdoku/easy/0', '#/challenge/meawdoku/easy', '#/challenge/cross/easy/123456', '#/play/meawdoku', '#/challenge/meawdoku/easy/-1']) {
+    ok(parseMeawdokuChallengeHash(bad) === null, 'not a Meawdoku challenge: ' + bad);
+  }
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1)'), 'share payload carries difficulty and board');
+  ok(stage.includes('begin(challenge.difficulty, challenge.board)'), 'opening a challenge link starts the linked board');
+  ok(stage.includes('if (!challenge) writeJson(PREFS_KEY'), 'challenge play does not overwrite lab prefs');
+  const app = readText('../../src/App.svelte');
+  ok(app.includes('playingLab || meawdokuChallenge'), 'app shell renders Meawdoku for a challenge link');
+  const labs = readText('../../src/lib/labGames.ts');
+  ok(labs.includes('export async function loadMeawdokuChallenge'), 'challenge loader exists');
+  console.log('meawdoku challenge link ok');
+}
+
+{
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('data-testid="mwd-share-board"'), 'in-game share button exists');
+  ok(stage.includes('canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0'), 'in-game share hidden on the lesson board and behind the share flag');
+  ok(stage.includes("t('meawdoku.shareBoardText'"), 'in-game share uses the board challenge text');
+  const tools = stage.slice(stage.indexOf('data-testid="mwd-tools"'), stage.indexOf('data-testid="mwd-tools"') + 1400);
+  ok(tools.includes('mwd-share-board'), 'in-game share sits in the bottom tool bar');
+  for (const loc of ['th', 'en']) {
+    const j = JSON.parse(readText('../../src/modules/meawdoku/locales/' + loc + '.json'));
+    ok(typeof j['meawdoku.shareBoard'] === 'string' && j['meawdoku.shareBoardText'].includes('{board}') && j['meawdoku.shareBoardText'].includes('{diff}'), loc + ' share strings');
+  }
+  console.log('meawdoku in-game share button ok');
+}

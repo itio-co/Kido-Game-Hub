@@ -99,5 +99,7 @@
   "meawdoku.trial.group": "Try checking groups of cushions or lines that fill each other, then look outside that group",
   "meawdoku.trial.none": "Look at the empty cushions and find the next cat yourself",
   "meawdoku.trialDone": "Well done, you solved the trial board yourself. This board is not scored",
-  "meawdoku.tryTrial": "Try the trial board yourself"
+  "meawdoku.tryTrial": "Try the trial board yourself",
+  "meawdoku.shareBoard": "Share",
+  "meawdoku.shareBoardText": "Try Meawdoku {diff} Board #{board}!"
 }

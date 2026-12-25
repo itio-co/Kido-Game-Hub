@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
-  import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LabDialog, ShareAction, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
   import {
     applyStep, guidePath, guideStepNumber, guideWhere, lessonHint, pendingTargets, trialText, type LessonKind,
@@ -18,6 +18,8 @@
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
   import { assignRegionColors } from './regionColors.ts';
+  import manifest from './module.json';
+  import { parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
   import { liveScore } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
@@ -54,7 +56,12 @@
   let pick = $state(stored?.profile ?? '');
   let boards = $state<Record<Difficulty, number>>({ easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) });
   let saved = $state<Saved | null>(readJson<Saved>(RUN_KEY));
-  $effect(() => { writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+  $effect(() => { if (!challenge) writeJson(PREFS_KEY, { difficulty, profile: pick, boards }); });
+  /**
+   * Challenge link (#/challenge/meawdoku/<difficulty>/<board>): start that exact board straight away.
+   * A challenge run never overwrites the device's saved lab run or lab prefs.
+   */
+  let challenge = $state<MeawdokuChallenge | null>(typeof location !== 'undefined' ? parseMeawdokuChallengeHash(location.hash) : null);
 
   let phase = $state<Phase>('intro');
   let run = $state<Run | null>(null);
@@ -92,12 +99,39 @@
     gameLabel: t('meawdoku.title'),
     stars: result?.stars,
     score: result?.score,
+    timeMs: run?.elapsedMs,
+    difficulty: run?.puzzle.difficulty,
     isLab: true,
+    // Challenge link target: the share module turns this into #/challenge/meawdoku/<difficulty>/<board>.
+    setting: run ? {
+      schema: 1, module: GAME_ID, moduleVersion: manifest.version,
+      variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1),
+    } : undefined,
     customText: run && result ? t('meawdoku.shareText', {
       game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
       stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
     }) : undefined,
   });
+  /** In-game Share (Challenge): share the current board (difficulty + board, no score yet). Hidden on the lesson board. */
+  const boardSharePayload = $derived({
+    module: GAME_ID,
+    gameLabel: t('meawdoku.title'),
+    difficulty: run?.puzzle.difficulty,
+    isLab: true,
+    setting: run ? {
+      schema: 1, module: GAME_ID, moduleVersion: manifest.version,
+      variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1),
+    } : undefined,
+    customText: run ? t('meawdoku.shareBoardText', { diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1 }) : undefined,
+  });
+  const canShareBoard = $derived($shareEveryGameEnabled && !!getWinShareHandler());
+  let boardSharing = $state(false);
+  async function shareBoard(): Promise<void> {
+    const handler = getWinShareHandler();
+    if (!handler || boardSharing) return;
+    boardSharing = true;
+    try { await handler(boardSharePayload); } finally { boardSharing = false; }
+  }
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
   const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
@@ -257,7 +291,7 @@
   $effect(() => {
     if (phase === 'play' && run && run.status === 'play') {
       const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
-      writeJson(RUN_KEY, s); saved = s;
+      if (!challenge) { writeJson(RUN_KEY, s); saved = s; }
     }
   });
 
@@ -581,8 +615,21 @@
 
   let last = 0;
   let timer = 0;
+  let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
+    if (challenge) {
+      boards = { ...boards, [challenge.difficulty]: challenge.board };
+      begin(challenge.difficulty, challenge.board);
+    }
+    challengeHashListener = (): void => {
+      const next = parseMeawdokuChallengeHash(location.hash);
+      if (!next) return;
+      challenge = next;
+      boards = { ...boards, [next.difficulty]: next.board };
+      begin(next.difficulty, next.board);
+    };
+    window.addEventListener('hashchange', challengeHashListener);
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
@@ -592,7 +639,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
+  onDestroy(() => { if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
 
   let help = $state(false);
   let clearPage = $state(false);
@@ -788,6 +835,7 @@
           {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
           {#if settings.maxHints !== 0 && !trial}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
           <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
+          {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
           {#if settings.controls === 'modeToggle'}
             <button type="button" class="mwd-tool" class:on={run.mode === 'cat'} aria-pressed={run.mode === 'cat'} data-testid="mwd-mode" onclick={flipMode}>{run.mode === 'cat' ? t('meawdoku.modeCat') : t('meawdoku.modeX')}</button>
@@ -1150,7 +1198,7 @@
     radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
     animation: mwd-spark 900ms ease; }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
-  .mwd-tools .mwd-tool { background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }

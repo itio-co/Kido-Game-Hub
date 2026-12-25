@@ -99,5 +99,7 @@
   "meawdoku.trial.group": "ลองตรวจกลุ่มเบาะหรือเส้นที่กินที่กันพอดี แล้วดูช่องนอกกลุ่มนั้น",
   "meawdoku.trial.none": "ลองดูเบาะที่ยังว่าง แล้วหาที่ให้น้องแมวต่อเองนะ",
   "meawdoku.trialDone": "เก่งมาก ลองแก้กระดานทดลองได้เองแล้ว กระดานนี้ไม่นับดาว",
-  "meawdoku.tryTrial": "ลองเล่นเอง"
+  "meawdoku.tryTrial": "ลองเล่นเอง",
+  "meawdoku.shareBoard": "แชร์",
+  "meawdoku.shareBoardText": "มาลองเล่นเหมียวดูกุ ระดับ{diff} กระดาน {board} กัน!"
 }

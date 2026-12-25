@@ -25,7 +25,7 @@ export { default as QrFrame } from './QrFrame.svelte';
 export { default as BoardView } from './BoardView.svelte';
 export { default as SessionBoard } from './SessionBoard.svelte';
 export { default as GodShares } from './GodShares.svelte';
-export { defaultShareText, withInviteParam, lineShareUrl, labSafePlayHash, formatShareTime, shareStat, appHomeUrl, LINE_SHARE_BASE } from './resultShare';
+export { defaultShareText, withInviteParam, lineShareUrl, labSafePlayHash, formatShareTime, shareStat, appHomeUrl, LINE_SHARE_BASE, meawdokuChallengeHash, meawdokuChallengeUrl } from './resultShare';
 export { registerShareCopy, resolveShareCopy, type ShareCopy } from './copy';
 
 export { qrSvg } from './qr';

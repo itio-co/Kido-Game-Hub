@@ -8,7 +8,7 @@ import { t, getLocale } from '../../lib/i18n';
 import { normalizeAnyCode, normalizeRoomCode } from './codes';
 import type { ShareBoard } from './board';
 import { inviteUrl, peekMyInviteCode } from '../invite';
-import { defaultShareText, labSafePlayHash, lineShareUrl, withInviteParam, appHomeUrl } from './resultShare';
+import { defaultShareText, labSafePlayHash, lineShareUrl, withInviteParam, appHomeUrl, meawdokuChallengeHash, meawdokuChallengeUrl } from './resultShare';
 import { resolveShareCopy } from './copy';
 import type { ResultSharePayload } from '../minigame-core/shareHook';
 
@@ -150,7 +150,7 @@ export async function openShare(opts: { sessionId: string; setting?: ShareSettin
   return true;
 }
 
-/** Standard result share: room + invite when a verified run exists; otherwise the player's invite link. Lab games never deep-link into the lab. */
+/** Standard result share: room + invite when a verified run exists; otherwise the player's invite link. Lab games never deep-link into the lab, except Meawdoku, whose result shares a Challenge link to the same difficulty and board. */
 export async function openResultShare(payload: ResultSharePayload): Promise<boolean> {
   const copy = resolveShareCopy(payload);
   const text = copy.text || defaultShareText({
@@ -166,6 +166,9 @@ export async function openResultShare(payload: ResultSharePayload): Promise<bool
   const setting = payload.setting ? parseShareSetting(payload.setting) : null;
   let url = '';
   let roomCode = '';
+  // Meawdoku: a self-contained Challenge link to the same difficulty and board (no verified run needed).
+  const meawdoku = meawdokuChallengeHash(payload);
+  if (meawdoku) url = meawdokuChallengeUrl(location.origin, appBase(), meawdoku);
   if (!lab && payload.sessionId && setting) {
     const created = await createShare(payload.sessionId, setting, {
       score: payload.score ?? 0,
