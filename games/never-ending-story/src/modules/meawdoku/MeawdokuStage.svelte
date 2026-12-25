@@ -891,11 +891,7 @@
       {/if}
     </div>
     {@render ruleCards(true)}
-    {#if hint}
-      <section class="mwd-hint" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
-        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
-      </section>
-    {:else if guided && guide}
+    {#if !hint && guided && guide}
       <section class="mwd-hint mwd-coach" data-testid="mwd-guide" data-rule={guide.ruleId} data-step={guideStep} data-action={guide.action} data-targets={guidePending.join(',')} aria-live="polite">
         <span class="mwd-coach-step" data-testid="mwd-guide-step">{t('meawdoku.guide.step', { k: guideStep, n: guidePathStates.length })}</span>
         <p class="mwd-coach-where" data-testid="mwd-guide-where">{t('meawdoku.' + guideWhere(guide, settings.controls, guidePending.length), { n: guidePending.length })}</p>
@@ -980,7 +976,7 @@
     <p class="mwd-msg" data-testid="mwd-msg" aria-live="polite">{msg}</p>
     {#if phase === 'play' && run.status === 'play'}
       {#if hint}
-        <div class="mwd-row">
+        <div class="mwd-row mwd-hint-actions">
           <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
           <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
         </div>
@@ -1207,7 +1203,7 @@
 {/snippet}
 
 {#snippet ruleCards(withInfo: boolean)}
-  <div class="mwd-stripbox">
+  <div class="mwd-stripbox" class:mwd-slot-hint={withInfo && !!hint}>
     {#if withInfo}
       <button type="button" class="mwd-ibtn" data-testid="mwd-rules-btn" aria-label={t('meawdoku.rulesBtn')} onclick={() => (help = true)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5.1" r=".9" fill="currentColor"/><path d="M8 7.3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -1221,6 +1217,12 @@
         </li>
       {/each}
     </ol>
+    {#if withInfo && hint}
+      <!-- Active hint takes over the rules-strip slot (same box, same height) so the board never shifts. -->
+      <section class="mwd-hint mwd-hint-slot" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
+        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
+      </section>
+    {/if}
   </div>
 {/snippet}
 
@@ -1251,6 +1253,8 @@
   button:focus-visible, .mwd-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mwd-row { display: flex; gap: 8px; }
   .mwd-row > * { flex: 1; }
+  /* Same outer height as the .mwd-tools bar (44 px buttons + 6 px padding) so swapping to ยกเลิก / ใช้คำใบ้ does not move the board. */
+  .mwd-row.mwd-hint-actions { padding: 6px 0; }
   .mwd-building { margin: auto; color: var(--text-muted); }
   .mwd-top { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 12px; font-variant-numeric: tabular-nums; }
   .mwd-badge { border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 2px 8px; font-size: 11px; }
@@ -1418,6 +1422,10 @@
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
+  /* Hint in the rules-strip slot: the strip stays in flow but invisible, so the slot keeps its exact height. */
+  .mwd-slot-hint > .mwd-strip, .mwd-slot-hint > .mwd-ibtn { visibility: hidden; }
+  .mwd-hint.mwd-hint-slot { position: absolute; inset: 0; justify-content: center; gap: 0; padding: 2px 10px; border-radius: 13px; background: var(--mwd-paper); box-shadow: none; overflow: hidden; }
+  .mwd-hint.mwd-hint-slot p { font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; color: var(--mwd-eye); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .mwd-coach { gap: 3px; }
   .mwd-coach-step { align-self: flex-start; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 1px 8px; font-size: 11px; font-weight: 800; }
   .mwd-coach-where { font-weight: 800; color: var(--mwd-eye); }

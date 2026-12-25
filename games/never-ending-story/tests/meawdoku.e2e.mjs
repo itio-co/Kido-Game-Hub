@@ -91,17 +91,36 @@ await page.waitForTimeout(200);
 assert.equal(await cell(dragA).getAttribute('data-mark'), '1', 'drag marks the first cell');
 assert.equal(await cell(dragB).getAttribute('data-mark'), '1', 'drag marks the next cell');
 
+const boardY = async () => (await page.locator('[data-testid="mwd-board"]').boundingBox()).y;
+const slotH = async () => (await page.locator('.mwd-stripbox').boundingBox()).height;
+const boardYNormal = await boardY();
+const slotHNormal = await slotH();
 await page.locator('[data-testid="mwd-hint-btn"]').click();
 await page.locator('[data-testid="mwd-hint"]').waitFor();
+await page.waitForTimeout(300);
+const boardYHint = await boardY();
+assert.ok(Math.abs(boardYHint - boardYNormal) <= 1, 'an active hint does not shift the board (normal ' + boardYNormal + ', hint ' + boardYHint + ')');
+assert.ok(Math.abs((await slotH()) - slotHNormal) <= 1, 'the rules-strip slot keeps its height while the hint shows');
+const hintBox = await page.locator('[data-testid="mwd-hint"]').boundingBox();
+const slotBox = await page.locator('.mwd-stripbox').boundingBox();
+assert.ok(hintBox.y >= slotBox.y - 1 && hintBox.y + hintBox.height <= slotBox.y + slotBox.height + 1, 'the hint renders inside the rules-strip slot');
+assert.equal(await page.locator('.mwd-stripbox [data-testid="mwd-hint"]').count(), 1, 'the hint lives in the rules-strip slot');
 assert.ok((await page.locator('[data-testid="mwd-hint-why"]').innerText()).length > 8, 'a reason');
 const hud0 = await scoreNum('mwd-score');
 await page.locator('[data-testid="mwd-hint-cancel"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '0', 'cancel does not count');
+await page.waitForTimeout(300);
+assert.equal(await page.locator('[data-testid="mwd-strip"]').isVisible(), true, 'cancel brings the rules strip back');
+assert.ok(Math.abs((await boardY()) - boardYNormal) <= 1, 'cancel does not shift the board');
+
 const hudCancel = await scoreNum('mwd-score');
 assert.ok(Math.abs(hud0 - hudCancel) < 30, 'cancel costs no score');
 await page.locator('[data-testid="mwd-hint-btn"]').click();
 await page.locator('[data-testid="mwd-hint-accept"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '1', 'accept counts');
+await page.waitForTimeout(300);
+assert.ok(Math.abs((await boardY()) - boardYNormal) <= 1, 'accept does not shift the board');
+
 
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
