@@ -1,0 +1,13 @@
+{
+  "id": "sound",
+  "name": "Sound",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: central configurable audio for every game. Data packs { id, bgm: { url, volume?, loop? }, sfx: { slot: { url, volume? } } } registered with registerSoundPack; runtime overrides with configureSoundPack(id, override) swap the BGM or any SFX URL (null removes it) without game code changes. playSfx(slot, packId?) plays overlapping low-latency voices (Web Audio buffers, HTMLAudio fallback) and is a safe no-op when muted, the slot is missing, or audio is unavailable (Node / headless / blocked). startBgm / stopBgm / pauseBgm / resumeBgm loop the BGM with a fade, retry on the first user gesture when autoplay is blocked, and pause while the tab is hidden. Player preferences bgmEnabled, sfxEnabled, bgmVolume (default 0.35) and sfxVolume (default 0.8) persist in localStorage (nes.sound.prefs.v1) and are exposed as the soundPrefs store. SoundSettingsControls.svelte (BGM / SFX sliders + toggles) and SoundButton.svelte are reusable UI.",
+  "entry": "src/modules/sound/index.ts",
+  "publicEntries": [
+    "src/modules/sound/index.ts"
+  ],
+  "dependsOn": {},
+  "gdd": "src/modules/sound/GDD.md"
+}
