@@ -299,7 +299,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -352,4 +352,22 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   const lab = readText('../../src/modules/meawdoku/MeawdokuLab.svelte');
   ok(stage.includes('<ShareAction payload={sharePayload} />'), 'win dialog has the standard share button');
   ok(lab.includes('SCENE_PORTRAIT_PROFILE') && lab.includes('allowOrientationBypass={false}'), 'lab is portrait only on phones');
+});
+
+test('0.1.2: Back / close from a board, the lesson or a result returns to the Meawdoku Lobby; only the Lobby leaves the game', () => {
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  const lab = readText('../../src/modules/meawdoku/MeawdokuLab.svelte');
+  ok(stage.includes('statusBar?.setBack(stepBack)'), 'top bar Back is owned by the stage');
+  ok(/function stepBack\(\)[^]*?if \(phase === 'intro'\) \{ onExit\(\); return; \}[^]*?toLobby\(\);/.test(stage), 'Lobby leaves, anything else returns to the Lobby');
+  ok(/function toLobby\(\)[^]*?phase = 'intro';/.test(stage), 'toLobby shows the intro Lobby');
+  ok(/function toLobby\(\)[^]*?run\.status === 'play' && !run\.puzzle\.tutorial[^]*?writeJson\(RUN_KEY, s\); saved = s;/.test(stage), 'unfinished board stays saved for Resume');
+  ok(/function toLobby\(\)[^]*?window\.clearTimeout\(buildTimer\);[^]*?window\.clearTimeout\(endTimer\);/.test(stage), 'pending build / result timers are cancelled');
+  ok(stage.includes('data-testid="mwd-close" onclick={() => afterWin(toLobby)}'), 'result close returns to the Lobby');
+  ok(!stage.includes('afterWin(onExit)'), 'result close no longer leaves the game');
+  ok(stage.includes('statusBar?.setBack(null)'), 'status bar Back is released on destroy');
+  ok(!/pushState|popstate/.test(stage + lab), 'no extra history entries (device back never loops)');
+  ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
+  ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
+  const mod = read('../../src/modules/meawdoku/module.json');
+  eq(mod.version, '0.1.2', 'module version');
 });
