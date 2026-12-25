@@ -1,0 +1,13 @@
+{
+  "id": "effects",
+  "name": "Effects",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: central, reusable celebration and entrance effects built on canvas-confetti and motion. Five standalone units: wave (staggered spring hop in DOM, reading or diagonal order), sparkles + SparkleStars.svelte (tiny twinkling 4/5-point SVG mini stars), confetti (pastel burst on a canvas scoped to the host, custom 4-point star mixed with circles and squares), starReveal (earned stars pop in one by one with spring overshoot), and gridStagger (center-out N×N grid entrance by radial distance from the centre). WinCelebration composes any combination through presets (board, dialog, all, none). Every effect is a no-op when disabled or prefers-reduced-motion is set, returns a stop() handle, and cleans up on unmount. Colours are CSS custom property names read at runtime from the host, never literals.",
+  "entry": "src/modules/effects/index.ts",
+  "publicEntries": [
+    "src/modules/effects/index.ts"
+  ],
+  "dependsOn": {},
+  "gdd": "src/modules/effects/GDD.md"
+}
