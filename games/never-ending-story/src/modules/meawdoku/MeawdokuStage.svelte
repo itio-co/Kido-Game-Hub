@@ -1538,15 +1538,11 @@
     box-shadow: inset 0 var(--et, 0px) 0 var(--mwd-catch), inset calc(var(--er, 0px) * -1) 0 0 var(--mwd-catch), inset 0 calc(var(--eb, 0px) * -1) 0 var(--mwd-catch), inset var(--el, 0px) 0 0 var(--mwd-catch);
   }
   .mwd-tag { position: absolute; top: 1px; left: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; z-index: 2; }
-  /* Guided / hint target: a thick ring plus an outer glow that pulses, and the cushion itself brightens and dims. */
-  .mwd-cell.hinted {
-    box-shadow: inset 0 0 0 4px var(--success), 0 0 0 3px color-mix(in srgb, var(--success) 55%, transparent);
-    animation: mwd-blink 1s ease-in-out infinite;
-    z-index: 1;
-  }
+  /* Guided / hint target: the cushion stays steady with a calm static ring; only the preview cat / X inside blinks. */
+  .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); }
   .mwd-ghost { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0.88; }
   .mwd-x.ghost { opacity: 0.95; filter: drop-shadow(0 0 0.6px var(--mwd-catch)) drop-shadow(0 0 0.6px var(--mwd-catch)); }
-  /* Preview cat / X on a target cushion blinks with it, so the "blinking cushion" is obvious on a phone. */
+  /* Only the preview cat / X blinks, so the "blinking" target is obvious on a phone while the cushion stays still. */
   .mwd-cell.hinted .mwd-ghost, .mwd-cell.hinted .mwd-x.ghost { animation: mwd-ghost-blink 1s ease-in-out infinite; }
   .mwd-cell.pop { animation: mwd-squash 350ms ease; }
   .mwd-cell.bad { animation: mwd-shake 400ms ease; }
@@ -1646,14 +1642,7 @@
   @keyframes mwd-squash { 40% { transform: scale(0.96, 0.92); } 100% { transform: none; } }
   @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
-  @keyframes mwd-blink {
-    0%, 100% { box-shadow: inset 0 0 0 4px var(--success), 0 0 0 3px color-mix(in srgb, var(--success) 55%, transparent); filter: brightness(1.06); }
-    50% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--success) 30%, transparent), 0 0 0 0 transparent; filter: brightness(0.84); }
-  }
-  @keyframes mwd-ghost-blink {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.12; transform: scale(0.8); }
-  }
+  @keyframes mwd-ghost-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.12; } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
   /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
@@ -1714,11 +1703,7 @@
     .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r,
     .mwd-cell.hinted .mwd-ghost, .mwd-cell.hinted .mwd-x.ghost { animation: none !important; }
   }
-  /* Reduced motion / animations off: no blink, but the target keeps a clear static double ring and a visible preview. */
-  .mwd-still .mwd-cell.hinted { box-shadow: inset 0 0 0 4px var(--success), 0 0 0 3px color-mix(in srgb, var(--success) 55%, transparent); }
-  @media (prefers-reduced-motion: reduce) {
-    .mwd-cell.hinted { box-shadow: inset 0 0 0 4px var(--success), 0 0 0 3px color-mix(in srgb, var(--success) 55%, transparent); }
-  }
+  /* Reduced motion / animations off: the preview stops blinking and stays visible on the steady ringed cushion. */
 
   /* ===== Full-screen Lobby (nes-meawdoku-lobby-redesign) ===== */
   .mwd:has(> .mwd-lobby) { padding: 0; gap: 0; }
