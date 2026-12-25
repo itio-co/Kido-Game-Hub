@@ -121,7 +121,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.controls, 'hamdoku', 'hamdoku controls');
     eq(s.autoX, false, 'auto-X off until pressed');
     eq(s.maxHints, s === EASY ? 5 : s === NORMAL ? 3 : 2, 'hint quota 5 / 3 / 2');
-    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [true, false, false, true, true, true, false], 'helpers');
+    eq([s.regionHighlight, s.regionPatterns, s.showRegionBorders, s.undo, s.animations, s.sound, s.haptics], [false, false, false, true, true, true, false], 'helpers (regionHighlight off by default)');
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
@@ -219,11 +219,12 @@ test('hint flow: show counts hintsShown, cancel is free, accept places and count
 test('highlights follow the profile and only a selected cat', () => {
   let r = placeCat(select(newRun(lesson), 1), EASY, 1);
   r = select(r, 1);
-  const h = highlights(r, EASY);
-  ok(h.area.has(0) && h.area.has(5) && h.around.has(0), 'row, column and a neighbour');
+  eq(highlights(r, EASY).area.size, 0, 'default profile leaves the cushions unhighlighted');
+  const h = highlights(r, { ...EASY, regionHighlight: true });
+  ok(h.area.has(0) && h.area.has(5) && h.around.has(0), 'row, column and a neighbour when switched on');
   const off = highlights(r, { ...EASY, regionHighlight: false });
   eq([off.area.size, off.around.size], [0, 0], 'switch off');
-  eq(highlights(select(r, 0), EASY).area.size, 0, 'an X is not highlighted as a cat');
+  eq(highlights(select(r, 0), { ...EASY, regionHighlight: true }).area.size, 0, 'an X is not highlighted as a cat');
 });
 
 test('erase removes an X or a cat and does not refund a mistake', () => {
@@ -454,7 +455,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.3', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -702,7 +703,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq(mod.version, '0.1.2', 'module version');
+  eq(mod.version, '0.1.3', 'module version');
 });
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
@@ -711,7 +712,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
-  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.2', 'meawdoku bumped to 0.1.2');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.3', 'meawdoku bumped to 0.1.2');
 });
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});
