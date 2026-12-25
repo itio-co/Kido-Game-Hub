@@ -149,7 +149,12 @@ await cell(wrong).click({ clickCount: 2, delay: 40 });
 await page.locator('[data-testid="mwd-lose"]').waitFor();
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '0', 'loss is 0 stars');
 assert.equal(await scoreNum('mwd-final-score'), 0, 'loss score is 0');
-assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '0', 'no mackerel left');
+assert.equal(await stage.getAttribute('data-mistakes'), '3', 'no mackerel left (3 mistakes ended the run)');
+// Full-screen Results: not a dialog, and the finished board is no longer rendered behind it.
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-lose"]').count(), 0, 'lose Results is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-results"]').count(), 1, 'lose Results is the full-screen Results view');
+assert.equal(await page.locator('[data-testid="mwd-results"] [role="dialog"]').count(), 0, 'no dialog role inside Results');
+assert.equal(await page.locator('[data-testid="mwd-board"]').count(), 0, 'the board is gone on the Results screen');
 
 // No skip on loss: the loss dialog has retry (primary) and close, and no new-board button.
 const lostBoard = await stage.getAttribute('data-board');
@@ -184,6 +189,14 @@ for (let row = 0; row < easy.size; row++) {
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-win"]').count(), 0, 'win Results is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-results"][data-won="yes"]').count(), 1, 'win Results is the full-screen Results view');
+{
+  const rb = await page.locator('[data-testid="mwd-results"]').boundingBox();
+  const sb = await stage.boundingBox();
+  assert.ok(rb && sb && Math.abs(rb.width - sb.width) <= 1 && Math.abs(rb.height - sb.height) <= 1, 'Results fills the whole Meawdoku stage');
+  assert.equal(await page.locator('[data-testid="mwd-board"]').count(), 0, 'the board is gone on the win Results screen');
+}
 assert.equal(await page.locator('[data-testid="mwd-win"] [data-testid="mwd-next"]').innerText(), 'กระดานถัดไป', 'win dialog keeps next board');
 assert.ok(!((await page.locator('[data-testid="mwd-win"] [data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'win dialog keeps retry secondary');
 const earlyWinScore = await scoreNum('mwd-final-score');

@@ -1022,6 +1022,99 @@
         </div>
       {/if}
     </section>
+  {:else if phase === 'end' && result && run}
+    <!-- Full-screen Results (nes-meawdoku-fullscreen-results): replaces the win/lose dialog. Same full-bleed surface
+         and watermark as the full-screen Lobby; the board is gone, so a Share sheet opened from here is the only sheet. -->
+    <section class="mwd-results" data-testid="mwd-results" data-won={result.won ? 'yes' : 'no'} aria-labelledby="mwd-results-title">
+      <div class="mwd-lobby-bgwrap" aria-hidden="true">
+      <svg class="mwd-lobby-bg" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="mwd-results-pattern" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+            <g class="mwd-wm" transform="translate(14 16) rotate(-12)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+            <g class="mwd-wm" transform="translate(80 22) rotate(10)">
+              <path d="M0 7c5-6 14-6 19 0-5 6-14 6-19 0z"/><path d="M18 7l7-5v10z"/>
+              <circle cx="5" cy="6" r="1.1" class="mwd-wm-dot"/>
+            </g>
+            <path class="mwd-wm" transform="translate(40 84)" d="M9 0l2.6 5.6 6.1.7-4.5 4.2 1.2 6L9 13.5 3.6 16.5l1.2-6L.3 6.3l6.1-.7z"/>
+            <g class="mwd-wm" transform="translate(92 92) rotate(14)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#mwd-results-pattern)"/>
+      </svg>
+      </div>
+      <div class="mwd-results-scroll">
+        <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
+          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
+          <div class="mwd-hello" aria-hidden="true">
+            {@render catFace(result.won ? 'happy' : 'sad')}
+          </div>
+          <p class="mwd-say" id="mwd-results-title">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
+          {#if !result.tutorial}
+            {#if result.won && result.checks.length}
+              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
+              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
+                  {#each result.checks as c (c.id)}
+                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
+                  {/each}
+                </ul>
+              </div>
+            {:else}
+              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
+              </p>
+            {/if}
+            {#if result.won && result.checks.length}
+              {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
+            {/if}
+            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
+            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && run}
+              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
+                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
+                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
+              </button>
+              <dl class="mwd-runstats" data-testid="mwd-run-stats">
+                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
+                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
+                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
+                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
+              </dl>
+            {/if}
+            {#if result.won && result.lines.length}
+              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
+                {#each result.lines as line (line.kind)}
+                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
+                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
+                  </div>
+                {/each}
+                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                  <dt>{t('meawdoku.scoreTotal')}</dt>
+                  <dd>{formatScore(result.score)}</dd>
+                </div>
+              </dl>
+            {/if}
+            {#if !result.won}
+              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            {/if}
+          {/if}
+          <div class="mwd-row">
+            <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
+            {#if !result.tutorial && result.won}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{t('meawdoku.next')}</button>{/if}
+            {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
+          </div>
+          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
+          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
+        </section>
+      </div>
+    </section>
   {:else if phase === 'building'}
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
@@ -1163,73 +1256,6 @@
           {/if}
         </div>
       {/if}
-    {:else if phase === 'end' && result}
-      <LabDialog testid="mg-lab-win">
-        <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
-          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
-          <div class="mwd-hello" aria-hidden="true">
-            {@render catFace(result.won ? 'happy' : 'sad')}
-          </div>
-          <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
-          {#if !result.tutorial}
-            {#if result.won && result.checks.length}
-              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
-              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
-                  {#each result.checks as c (c.id)}
-                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
-                  {/each}
-                </ul>
-              </div>
-            {:else}
-              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
-              </p>
-            {/if}
-            {#if result.won && result.checks.length}
-              {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
-            {/if}
-            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
-            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
-            {#if result.won && run}
-              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
-                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
-                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
-              </button>
-              <dl class="mwd-runstats" data-testid="mwd-run-stats">
-                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
-                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
-                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
-                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
-              </dl>
-            {/if}
-            {#if result.won && result.lines.length}
-              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
-                {#each result.lines as line (line.kind)}
-                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
-                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
-                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
-                  </div>
-                {/each}
-                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
-                  <dt>{t('meawdoku.scoreTotal')}</dt>
-                  <dd>{formatScore(result.score)}</dd>
-                </div>
-              </dl>
-            {/if}
-            {#if !result.won}
-              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
-            {/if}
-          {/if}
-          <div class="mwd-row">
-            <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
-            {#if !result.tutorial && result.won}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{t('meawdoku.next')}</button>{/if}
-            {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
-          </div>
-          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
-          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
-        </section>
-      </LabDialog>
     {/if}
   {/if}
 </div>
@@ -1583,7 +1609,58 @@
   .mwd-runstats div { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: var(--mwd-cream); }
   .mwd-runstats dt { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .mwd-runstats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  /* Results content: no card chrome any more; it sits directly on the full-screen Results surface. */
+  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 400px; margin: auto; padding: 4px 0; box-sizing: border-box; color: var(--text); }
+  .mwd:has(> .mwd-results) { padding: 0; gap: 0; }
+  .mwd-results {
+    position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; box-sizing: border-box;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--mwd-cream) 55%, var(--surface)), transparent 70%),
+      var(--surface);
+    color: var(--text);
+  }
+  .mwd-results-scroll {
+    position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+    display: flex; flex-direction: column; box-sizing: border-box;
+    padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+    animation: mwd-lobby-pop 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+  .mwd-results .mwd-hello .mwd-cat { width: 80px; height: 80px; }
+  .mwd-results .mwd-say { font-size: 22px; }
+  .mwd-results .mwd-star-glyph { font-size: 34px; }
+  .mwd-results .mwd-stargrid { max-width: 300px; }
+  /* Star condition labels: small Thai text reads cramped and blobby when bold, so keep it regular/medium. */
+  .mwd-results .mwd-star-label { font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+  .mwd-results .mwd-starcol.on .mwd-star-label { font-weight: 500; }
+  /* The earned-star outline (-webkit-text-stroke on .mwd-stars .on) was inherited by the labels inside an earned
+     column, which made the small Thai text look thick and blobby. Labels get no stroke or shadow. */
+  .mwd-results .mwd-star-label { -webkit-text-stroke: 0; text-shadow: none; }
+  /* Other small Thai labels on Results: ease the heaviest weights a little. */
+  .mwd-results .mwd-starnew { font-weight: 600; }
+  .mwd-results .mwd-pct { font-weight: 600; }
+  .mwd-results .mwd-runstats dt { font-weight: 400; }
+  .mwd-results .mwd-runstats div { padding: 6px 2px; }
+  .mwd-results .mwd-break { padding: 7px 12px; gap: 2px; }
+  .mwd-results .mwd-row > button, .mwd-results .mwd-end > .mwd-ghost, .mwd-results :global(.mg-share) { min-height: 46px; border-radius: 999px; }
+  /*
+   * Dark mode: the cream stat / breakdown / rank panels stay light in every theme, so their text uses the
+   * always-dark Meawdoku ink instead of --text (which turns light on the dark "case" theme). Earned star labels
+   * sit straight on the page surface, so they follow --text.
+   */
+  .mwd-results .mwd-starcol.on .mwd-star-label { color: var(--text); }
+  .mwd-results .mwd-pct, .mwd-results .mwd-runstats dd, .mwd-results .mwd-break dt, .mwd-results .mwd-break-total dd { color: var(--mwd-ink, var(--text)); }
+  .mwd-results .mwd-runstats dt { color: color-mix(in srgb, var(--mwd-ink, var(--text)) 72%, var(--mwd-cream)); }
+  .mwd-results .mwd-break dd { color: color-mix(in srgb, var(--mwd-apply) 45%, var(--mwd-ink, var(--text))); }
+  .mwd-results .mwd-break dd.minus, .mwd-results .mwd-break dd.zero { color: var(--mwd-ink, var(--text)); }
+  .mwd-still .mwd-results-scroll { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-results-scroll { animation: none; }
+  }
+  @media (max-height: 760px) {
+    .mwd-results .mwd-hello .mwd-cat { width: 76px; height: 76px; }
+    .mwd-end { gap: 7px; }
+  }
   .mwd-stars { position: relative; margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .mwd-stars > span { display: inline-block; }
   .mwd-hello { position: relative; display: flex; justify-content: center; }
