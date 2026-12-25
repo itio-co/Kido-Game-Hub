@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.3",
+      "date": "2026-12-25",
+      "title": {
+        "en": "Meawdoku: leaderboard, win celebration, challenge intro and polish",
+        "th": "เหมียวดูกุ: อันดับคะแนน เอฟเฟกต์ฉลองชัย หน้ารับคำท้า และเก็บรายละเอียด"
+      },
+      "body": {
+        "en": "meawdoku@0.1.3 (with effects@0.1.0): percentile and Top-100 leaderboard for every board; a new win celebration (cat wave, pastel confetti, twinkling stars, stars popping in one by one) and a center-out board intro; each win star now carries its own condition underneath; a Challenge Intro card when you open a challenge link; the combo callout pops above the cat's head; longer combo time (15 / 12 / 8 s); a clean-cushion bonus and a rebalanced time bonus; hints no longer move the board; cushion colours stay uniform when a cat is selected.",
+        "th": "meawdoku@0.1.3 (พร้อม effects@0.1.0): อันดับเปอร์เซ็นไทล์และ Top-100 ของทุกกระดาน เอฟเฟกต์ฉลองชัยใหม่ (แมวกระโดดเป็นคลื่น กระดาษโปรยพาสเทล ดาววิ๊ง และดาวเด้งทีละดวง) พร้อมเบาะเด้งจากตรงกลางตอนเริ่มกระดาน ดาวหน้าชนะมีเงื่อนไขกำกับใต้ดาวแต่ละดวง มีหน้ารับคำท้าเมื่อเปิดลิงก์ Challenge คอมโบเด้งเหนือหัวแมว เวลาคอมโบนานขึ้น (15 / 12 / 8 วินาที) โบนัสเบาะสะอาดและปรับโบนัสเวลา คำใบ้ไม่ดันกระดานเลื่อน และสีเบาะคงที่เมื่อเลือกแมว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.3"
+    },
+    {
       "version": "0.13.2",
       "date": "2026-12-25",
       "title": {

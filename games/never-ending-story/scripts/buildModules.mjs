@@ -354,7 +354,9 @@ async function compileModuleChunk(mod, root, tmpDir) {
         },
       },
     ],
-    define: { 'import.meta.env.BASE_URL': JSON.stringify('./') },
+    // Standalone modules are production bundles: libraries such as motion guard dev-only checks with
+    // process.env.NODE_ENV, which would throw "process is not defined" in the browser if left unreplaced.
+    define: { 'import.meta.env.BASE_URL': JSON.stringify('./'), 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       outDir: tmpDir,
       emptyOutDir: true,

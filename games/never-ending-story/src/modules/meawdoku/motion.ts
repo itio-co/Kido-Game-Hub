@@ -12,7 +12,7 @@ export const MOTION = {
   hint: 900,
   undo: 150,
   autoX: 60,
-  win: 900,
+  win: 1200,
   lose: 500,
 } as const;
 

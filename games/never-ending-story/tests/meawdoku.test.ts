@@ -467,7 +467,7 @@ test('module, locales, motion and sound preload', () => {
   eq(motionOn(false), false, 'animations off');
   eq(dur(false, MOTION.placeX), 0, 'no motion duration');
   eq(MOTION.catOk, 350, 'cat bounce');
-  eq(MOTION.win, 900, 'win wave');
+  eq(MOTION.win, 1200, 'win celebration breathing room');
   preloadSfx();
   ok(sfxPrepared(), 'buffers prepared');
   preloadSfx();

@@ -19,7 +19,11 @@
     select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
-  import { dur, motionOn } from './motion.ts';
+  import { MOTION, dur, motionOn } from './motion.ts';
+  import { WinCelebration, gridStagger, type EffectHandle } from '../effects';
+
+  /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
+  const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
   import { assignRegionColors } from './regionColors.ts';
   import manifest from './module.json';
@@ -123,6 +127,16 @@
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
+  /** Bumped for every fresh board from begin(); the center-out cushion stagger plays on each bump. */
+  let introSeq = $state(0);
+  $effect(() => {
+    const seq = introSeq;
+    const el = boardEl;
+    if (!seq || !el || still) return;
+    const size = Number(el.style.getPropertyValue('--n')) || undefined;
+    const handle: EffectHandle = gridStagger(el.querySelectorAll<HTMLElement>('.mwd-cell'), { size, disabled: still });
+    return () => handle.stop();
+  });
   let fxId = 0;
   let endTimer = 0;
   let buildTimer = 0;
@@ -360,6 +374,7 @@
       run = newRun(p);
       combo = newCombo(); comboPop = null;
       phase = 'play';
+      introSeq += 1;
       last = performance.now();
     }, 20);
   }
@@ -428,7 +443,8 @@
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
-    const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
+    // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
+    const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
     if (wait <= 0) phase = 'end';
     else endTimer = window.setTimeout(() => { phase = 'end'; }, wait);
   }
@@ -1043,7 +1059,9 @@
             {/if}
           </div>
         {/each}
-        {#if run.status === 'won' && !still}<div class="mwd-spark" aria-hidden="true"></div>{/if}
+        {#if run.status === 'won' && !still}
+          <WinCelebration preset="board" scope={boardEl} waveSelector=".mwd-cell .mwd-cat" waveOptions={{ order: 'diagonal', size: run.puzzle.size, each: 0.08, hop: 12 }} confettiTokens={WIN_CONFETTI_TOKENS} sparkleCount={14} sparkleSeed={run.puzzle.size * 11} />
+        {/if}
       </div>
     </div>
     </div>
@@ -1079,7 +1097,10 @@
     {:else if phase === 'end' && result}
       <LabDialog testid="mg-lab-win">
         <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
-          <div class="mwd-hello" aria-hidden="true">{@render catFace(result.won ? 'happy' : 'sad')}</div>
+          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
+          <div class="mwd-hello" aria-hidden="true">
+            {@render catFace(result.won ? 'happy' : 'sad')}
+          </div>
           <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
           {#if !result.tutorial}
             {#if result.won && result.checks.length}
@@ -1099,6 +1120,7 @@
             {#if result.won && result.checks.length}
               {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
             {/if}
+            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
@@ -1312,7 +1334,6 @@
     background: var(--surface); color: var(--text); overflow: hidden;
   }
   .mwd-card { margin: auto 8px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
-  .mwd-hello { display: flex; justify-content: center; }
   /* Challenge Intro: warm cream card, espresso ink, compact challenger record (no breakdown). */
   .mwd-chal { background: var(--mwd-paper, var(--hud)); color: var(--mwd-eye, var(--text)); border-color: var(--mwd-ink-18, var(--border)); text-align: center; gap: 8px; }
   .mwd-chal-title { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.2; }
@@ -1505,14 +1526,7 @@
   .mwd-cat.sad .ear-l { animation: none; transform: rotate(-16deg); }
   .mwd-cat.sad .ear-r { animation: none; transform: rotate(16deg); }
   .mwd-cell.pop .mwd-cat { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
-  .mwd-board.win .mwd-cat { animation: mwd-wave 900ms ease; }
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
-  .mwd-spark { position: absolute; inset: 6%; pointer-events: none; background:
-    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 10% 16% / 12px 12px,
-    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 84% 20% / 14px 14px,
-    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 20% 80% / 12px 12px,
-    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
-    animation: mwd-spark 900ms ease; }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
   .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
@@ -1533,8 +1547,11 @@
   .mwd-runstats div { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: var(--mwd-cream); }
   .mwd-runstats dt { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .mwd-runstats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
-  .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-stars { position: relative; margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .mwd-stars > span { display: inline-block; }
+  .mwd-hello { position: relative; display: flex; justify-content: center; }
+  .mwd-end :global(.fx-sparkles) { inset: -6px; }
   /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
@@ -1573,7 +1590,6 @@
   @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
   @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
-  @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
   /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
