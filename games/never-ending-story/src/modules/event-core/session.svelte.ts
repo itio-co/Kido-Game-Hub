@@ -81,6 +81,8 @@ import { bestKey, readBest, recordBest, type WinResult } from '../minigame-core/
 import { reportWin } from '../minigame-core/report';
 import { cleanAchievements, hasFirstClear, withFirstClear, type AchievementGrant } from '../gamification/firstClear';
 import { cardListed, cardUnlocked as cardIsUnlocked, isGodOnlyLab, lockKind } from './practiceUnlock';
+import { recordPracticePlay } from './practiceRecent.ts';
+import { appStorage } from '../../lib/deployment';
 import { isLabGame } from '../../lib/labGames';
 import {
   historyForHub,
@@ -1567,6 +1569,7 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       context = 'practice';
       practiceRun = true;
       seen = seen.includes(slug) ? seen : [...seen, slug];
+      recordPracticePlay(appStorage, slug);
       if (card.game === 'stirfry' || card.game === 'piano' || card.game === 'typing' || card.game === 'typist' || card.game === 'stirfry-grandma' || card.route) {
         persist();
         window.location.hash = card.route ?? `#/play/${card.game}`;
