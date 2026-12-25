@@ -288,6 +288,8 @@
   function nextBoard(): void {
     const d = run?.puzzle.difficulty ?? difficulty;
     if (run?.puzzle.tutorial) { begin(d, boards[d], lessonOf(run.puzzle)); return; }
+    // Progression is gated on clearing the board: a lost board never unlocks the next one.
+    if (!result?.won) return;
     boards = { ...boards, [d]: (run?.puzzle.board ?? boards[d]) + 1 };
     begin(d, boards[d]);
   }
@@ -892,8 +894,8 @@
             <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
           <div class="mwd-row">
-            <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
-            {#if !result.tutorial}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{result.won ? t('meawdoku.next') : t('meawdoku.newBoard')}</button>{/if}
+            <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
+            {#if !result.tutorial && result.won}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{t('meawdoku.next')}</button>{/if}
             {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
           </div>
           {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}

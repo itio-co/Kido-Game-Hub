@@ -551,4 +551,12 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
   eq(mod.version, '0.1.2', 'module version');
+test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes("{#if !result.tutorial && result.won}<button type=\"button\" class=\"mwd-primary\" data-testid=\"mwd-next\""), 'next board button only renders after a win');
+  ok(!stage.includes("result.won ? t('meawdoku.next') : t('meawdoku.newBoard')"), 'loss dialog no longer labels a new-board button');
+  ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
+  ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
+  ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.2', 'meawdoku bumped to 0.1.2');
 });
