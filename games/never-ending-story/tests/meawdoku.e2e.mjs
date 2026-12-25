@@ -232,6 +232,86 @@ assert.equal(await guide.getAttribute('data-step'), '1', 'replay restarts the le
 assert.equal(await cell(1).getAttribute('data-mark'), '0', 'replay clears the board');
 await page.locator('[data-testid="mwd-guide-exit"]').click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
+// 0.1.2: leaving a board / result returns to Meawdoku's Lobby; only Back from the Lobby leaves the game.
+const topBack = page.locator('[data-testid="game-status-back"]');
+const labHost = page.locator('[data-testid="practice-lab-host"]');
+const phase = () => stage.getAttribute('data-phase');
+const histLen = () => page.evaluate(() => history.length);
+await open();
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await cell(wrong).click();
+await page.waitForTimeout(400);
+const histBefore = await histLen();
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await labHost.count(), 1, 'Back from a board keeps Meawdoku open');
+assert.equal(await phase(), 'intro', 'Back from a board returns to the Meawdoku Lobby');
+assert.equal(await histLen(), histBefore, 'returning to the Lobby adds no history entry');
+await page.locator('[data-testid="mwd-resume"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-resume"]').count(), 1, 'Lobby offers Resume for the unfinished board');
+await page.locator('[data-testid="mwd-resume"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await cell(wrong).getAttribute('data-mark'), '1', 'Resume restores the unfinished board');
+// the lesson also returns to the Lobby
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await phase(), 'intro', 'Back from the lesson returns to the Lobby');
+// win, then close the result -> Lobby
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'Back on the win dialog clears the result');
+assert.equal(await labHost.count(), 1, 'Back on the win dialog keeps Meawdoku open');
+// win again, then the result "close" button -> Lobby
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+await page.locator('[data-testid="mwd-close"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await labHost.count(), 1, 'closing the win dialog keeps Meawdoku open');
+assert.equal(await phase(), 'intro', 'closing the win dialog returns to the Meawdoku Lobby');
+assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'the result dialog is gone');
+assert.equal(await page.locator('[data-testid="mwd-resume"]').count(), 0, 'a finished board leaves nothing to resume');
+// lose, then close -> Lobby
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await page.locator('[data-testid="mwd-lose"]').waitFor();
+await page.locator('[data-testid="mwd-close"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await phase(), 'intro', 'closing the lose dialog returns to the Meawdoku Lobby');
+// device / browser back from a board: leaves the lab route as before, never loops back into it
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.goBack();
+await page.waitForTimeout(600);
+assert.ok(!page.url().includes('#/play/meawdoku'), 'browser back leaves the Meawdoku route: ' + page.url());
+await page.goForward();
+await page.waitForTimeout(600);
+// Back from the Lobby leaves Meawdoku
+await open();
+await topBack.click();
+await labHost.waitFor({ state: 'detached', timeout: 8000 });
+assert.equal(await page.locator('[data-testid="lab-meawdoku"]').count(), 0, 'Back from the Lobby exits Meawdoku');
+assert.ok(!page.url().includes('#/play/meawdoku'), 'Back from the Lobby leaves the Meawdoku route');
+
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');

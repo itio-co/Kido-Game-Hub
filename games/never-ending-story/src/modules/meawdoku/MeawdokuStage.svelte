@@ -1,9 +1,9 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
-  import { onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
-  import { FirstClearPage, LabDialog, ShareAction, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LabDialog, ShareAction, STATUS_BAR_KEY, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage, type StatusBarApi } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
   import {
     applyStep, guidePath, guideStepNumber, guideWhere, lessonHint, pendingTargets, trialText, type LessonKind,
@@ -26,7 +26,14 @@
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
   } from './sfx.ts';
 
-  let { onExit, onResult, paused = false }: { onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean } = $props();
+  let { onExit, onResult, paused = false, backHandler = $bindable() }: {
+    onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean;
+    /** The lab's exit path (top bar Back, rotate-gate exit): returns to the Lobby from a board, leaves the game from the Lobby. */
+    backHandler?: () => void;
+  } = $props();
+
+  /** Top bar Back lives on the app status bar (LabHeader draws nothing); it steps back one level inside Meawdoku. */
+  const statusBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
 
   const PREFS_KEY = 'nes.meawdoku.lab.v1';
   const RUN_KEY = 'nes.meawdoku.run.v1';
@@ -75,6 +82,7 @@
   let boardEl = $state<HTMLDivElement | null>(null);
   let fxId = 0;
   let endTimer = 0;
+  let buildTimer = 0;
   /** Last single tap (hamdoku): a second tap on the same cell within TAP_MS becomes a cat. */
   let arm: { cell: number; at: number; before: Run } | null = null;
   let drag: { pointer: number; cells: number[]; erase: boolean; moved: boolean; origin: Run; x: number; y: number } | null = null;
@@ -236,7 +244,8 @@
     phase = 'building';
     hint = null; msg = ''; result = null; fx = null;
     warm();
-    window.setTimeout(() => {
+    window.clearTimeout(buildTimer);
+    buildTimer = window.setTimeout(() => {
       const p = lesson ? { ...tutorialPuzzle(), board: 0, tutorial: true, lesson } : { ...labPuzzle(d, board, pick || null), tutorial: false };
       guideNudge = '';
       const chosen = settingsFor(d, pick || null);
@@ -282,6 +291,34 @@
     boards = { ...boards, [d]: (run?.puzzle.board ?? boards[d]) + 1 };
     begin(d, boards[d]);
   }
+  /**
+   * Back to Meawdoku's own Lobby (phase 'intro'). An unfinished board stays saved, so the Lobby offers Resume
+   * right away; a finished board already cleared its save, so the Lobby lets the player pick again.
+   */
+  function toLobby(): void {
+    window.clearTimeout(buildTimer);
+    window.clearTimeout(endTimer);
+    clearArm();
+    drag = null;
+    hint = null; msg = ''; result = null; fx = null; help = false;
+    if (clearPage) { takeFirstClearPage(); clearPage = false; afterClear = null; }
+    if (phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
+      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
+      writeJson(RUN_KEY, s); saved = s;
+    }
+    phase = 'intro';
+  }
+  /** One step back: a board, the lesson, the building screen or a result returns to the Lobby; the Lobby leaves Meawdoku. */
+  function stepBack(): void {
+    if (phase === 'intro') { onExit(); return; }
+    toLobby();
+  }
+  $effect(() => {
+    backHandler = stepBack;
+    statusBar?.setBack(stepBack);
+    return () => statusBar?.setBack(null);
+  });
+
   function replay(): void {
     if (!run) return;
     if (run.puzzle.tutorial) begin(run.puzzle.difficulty, 0, lessonOf(run.puzzle));
@@ -639,7 +676,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); clearArm(); });
+  onDestroy(() => { if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   let clearPage = $state(false);
@@ -860,7 +897,7 @@
             {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
           </div>
           {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
-          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(onExit)}>{t('meawdoku.close')}</button>
+          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
         </section>
       </LabDialog>
     {/if}
