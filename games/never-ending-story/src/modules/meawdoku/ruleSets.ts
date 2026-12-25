@@ -153,3 +153,8 @@ export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
 export function scoreFor(f: Facts): number {
   return scoreBreakdownFor(f).total;
 }
+
+/** Score text with thousands separators: 3600 -> "3,600". */
+export function formatScore(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}

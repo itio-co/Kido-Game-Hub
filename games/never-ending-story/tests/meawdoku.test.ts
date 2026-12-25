@@ -8,7 +8,7 @@ import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/bo
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
-import { STAR_TIME_SEC, liveScore, scoreBreakdownFor, scoreFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { STAR_TIME_SEC, liveScore, formatScore, scoreBreakdownFor, scoreFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
 import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx.ts';
@@ -412,6 +412,14 @@ test('score breakdown: base, time with clock, remaining mackerel, hints, total m
     else eq(b.total, 0, 'a negative sum is floored at 0');
   }
   eq(scoreBreakdownFor({ ...win, won: false, difficulty: 'hard' }), { lines: [], total: 0, mode: 'smooth-decay' }, 'a loss has no breakdown');
+});
+
+test('score text uses thousands separators', () => {
+  eq(formatScore(3600), '3,600', '3600');
+  eq(formatScore(2000), '2,000', '2000');
+  eq(formatScore(1495), '1,495', '1495');
+  eq(formatScore(300), '300', 'below 1000 stays plain');
+  eq(formatScore(0), '0', 'zero');
 });
 
 test('practice menu: meawdoku is a GOD-only lab card', () => {

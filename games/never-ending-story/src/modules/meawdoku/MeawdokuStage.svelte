@@ -14,7 +14,7 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
-  import { liveScore, scoreBreakdownFor, type ScoreLine, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
+  import { formatScore, liveScore, scoreBreakdownFor, type ScoreLine, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
@@ -87,7 +87,7 @@
     isLab: true,
     customText: run && result ? t('meawdoku.shareText', {
       game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
-      stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
+      stars: result.stars, score: formatScore(result.score), time: formatTime(run.elapsedMs), m: run.mistakes,
     }) : undefined,
   });
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
@@ -508,7 +508,7 @@
     <div class="mwd-top" data-testid="mwd-info">
       <b class="mwd-badge">{run.puzzle.tutorial ? t('meawdoku.tutorial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
       <span class="mwd-boardno">{run.puzzle.tutorial ? t('meawdoku.tutorialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
-      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
+      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: formatScore(phase === 'end' && result ? result.score : live) })}</span>
       {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
     </div>
     <div class="mwd-pills">
@@ -617,18 +617,18 @@
             <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
-            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
+            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
             {#if result.won && result.lines.length}
               <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
                 {#each result.lines as line (line.kind)}
                   <div class="mwd-break-row" data-testid="mwd-break-{line.kind}" data-kind={line.kind}>
                     <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
-                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + Math.abs(line.delta) : line.delta === 0 ? '0' : '+' + line.delta}</dd>
+                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
                   </div>
                 {/each}
                 <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
                   <dt>{t('meawdoku.scoreTotal')}</dt>
-                  <dd>{result.score}</dd>
+                  <dd>{formatScore(result.score)}</dd>
                 </div>
               </dl>
             {/if}
