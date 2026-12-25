@@ -3,7 +3,7 @@
 import { TUTORIAL_CATS, TUTORIAL_REGIONS, placementErrors, regionErrors, touches } from '../src/modules/meawdoku/engine.ts';
 import { countSolutions } from '../src/modules/meawdoku/solver.ts';
 import { TECHNIQUES, TIER_OF, grade, nextHint, solveLogically } from '../src/modules/meawdoku/logic.ts';
-import { DIFFICULTIES, SIZE, boardSeed, generate, tutorialPuzzle } from '../src/modules/meawdoku/generator.ts';
+import { DIFFICULTIES, MIN_REGION_SIZE, SIZE, boardSeed, generate, minRegionSizeOf, tutorialPuzzle } from '../src/modules/meawdoku/generator.ts';
 import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/boards.ts';
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
@@ -120,7 +120,8 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
-  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'animations', 'sound', 'haptics'], 'schema');
+  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'minRegionSize', 'animations', 'sound', 'haptics'], 'schema');
+  eq([EASY.minRegionSize, NORMAL.minRegionSize, HARD.minRegionSize], [1, 2, 3], 'minRegionSize 1 / 2 / 3');
   eq(settingsFor('normal', 'meawdoku-hard').id, 'meawdoku-hard', 'lab can pick a profile');
   eq(settingsFor('normal', 'nope').id, 'meawdoku-normal', 'unknown pick falls back');
   setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { maxHints: 2, timer: 'bogus' } } });
@@ -299,7 +300,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.1', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -334,6 +335,58 @@ test('human-logic hints: every shipped board, and the 4×4 lesson, finishes with
   ok(seen.has('k_regions_fill_k_rows') || seen.has('k_regions_fill_k_cols'), 'a region subset appears');
   const empty = findHint({ n: lesson.size, regions: lesson.regions, marks: Array(lesson.size * lesson.size).fill(0) });
   ok(!!empty && empty.tier === 1, 'an empty lesson opens on a basic rule');
+});
+
+
+const smallestRegion = (p: { size: number; regions: readonly number[] }): number => {
+  const size = Array(p.size).fill(0);
+  for (const r of p.regions) size[r]++;
+  return Math.min(...size);
+};
+
+test('minRegionSize: every packed board keeps every colour region at or above its difficulty minimum', () => {
+  eq(MIN_REGION_SIZE, { easy: 1, normal: 2, hard: 3 }, 'policy defaults');
+  for (const d of DIFFICULTIES) {
+    eq(settingsFor(d).values.minRegionSize, MIN_REGION_SIZE[d], d + ' profile default matches the generator');
+    for (let n = 1; n <= PACKED_BOARDS; n++) {
+      const p = labPuzzle(d, n);
+      ok(smallestRegion(p) >= MIN_REGION_SIZE[d], d + ' board ' + n + ' smallest region ' + smallestRegion(p) + ' < ' + MIN_REGION_SIZE[d]);
+      eq(countSolutions(p.size, p.regions, 2).count, 1, d + ' board ' + n + ' unique');
+      eq(grade(p.size, p.regions), d, d + ' board ' + n + ' graded');
+    }
+  }
+  const lesson = tutorialPuzzle();
+  eq(lesson.regions, [1, 0, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3], 'the fixed 4x4 lesson is unchanged');
+});
+
+test('minRegionSize: direct generator calls enforce a custom minimum', () => {
+  eq(minRegionSizeOf('hard'), 3, 'default hard');
+  eq(minRegionSizeOf('normal', { minRegionSize: 4 }), 4, 'custom');
+  eq(minRegionSizeOf('easy', { minRegionSize: 0 }), 1, 'below 1 falls back');
+  eq(minRegionSizeOf('easy', { minRegionSize: 7 }), 1, 'above the board size falls back');
+  eq(minRegionSizeOf('normal', { minRegionSize: 2.5 }), 2, 'not whole falls back');
+  for (const [d, min] of [['normal', 4], ['hard', 4], ['hard', 5]] as const) {
+    for (const n of [1, 2, 3]) {
+      const p = generate(boardSeed(d, n), d, 0, undefined, { minRegionSize: min });
+      ok(smallestRegion(p) >= min, d + ' seed ' + n + ' minRegionSize ' + min + ' got ' + smallestRegion(p));
+      eq(countSolutions(p.size, p.regions, 2).count, 1, d + ' custom unique');
+      eq(regionErrors(p.size, p.regions), [], d + ' custom regions connected');
+      eq(grade(p.size, p.regions), d, d + ' custom graded');
+      const again = generate(boardSeed(d, n), d, 0, undefined, { minRegionSize: min });
+      eq(again.regions, p.regions, d + ' custom repeatable');
+    }
+  }
+  // The profile in force sets the policy of a lab board.
+  setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { minRegionSize: 4 } } });
+  for (const n of [1, 2, 3]) ok(smallestRegion(labPuzzle('normal', n)) >= 4, 'profile override minRegionSize 4 on normal board ' + n);
+  setProfileOverrides({});
+  ok(smallestRegion(labPuzzle('normal', 1)) >= 2, 'default back');
+  // Easy cannot reach 2 or more, so an override above 1 falls back to the easy default instead of throwing.
+  setProfileOverrides({ 'lab:meawdoku:meawdoku-easy': { values: { minRegionSize: 3 } } });
+  const easy = labPuzzle('easy', 1);
+  eq(easy.regions.length, 36, 'easy board still builds when the override is unreachable');
+  eq(easy.regions, generate(boardSeed('easy', 1), 'easy', packedFrom('easy', 1)).regions, 'fallback is the default easy board');
+  setProfileOverrides({});
 });
 
 if (failed) { console.error(failed + ' failed'); process.exitCode = 1; }

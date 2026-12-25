@@ -174,7 +174,7 @@
     hint = null; msg = ''; result = null; fx = null;
     warm();
     window.setTimeout(() => {
-      const p = tutorial ? { ...tutorialPuzzle(), board: 0, tutorial: true } : { ...labPuzzle(d, board), tutorial: false };
+      const p = tutorial ? { ...tutorialPuzzle(), board: 0, tutorial: true } : { ...labPuzzle(d, board, pick || null), tutorial: false };
       const chosen = settingsFor(d, pick || null);
       profileId = chosen.id;
       settings = chosen.values;

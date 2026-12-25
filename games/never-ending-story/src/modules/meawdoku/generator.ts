@@ -14,7 +14,28 @@ export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 export const SIZE: Record<Difficulty, number> = { easy: 6, normal: 8, hard: 10 };
 /** How far past the smallest region a growth step may reach. 0 keeps regions even; larger lets them snake. */
 const SLACK: Record<Difficulty, number> = { easy: 0, normal: 1, hard: 4 };
-const MIN_CELLS: Record<Difficulty, number> = { easy: 1, normal: 2, hard: 2 };
+/**
+ * Board policy `minRegionSize`: the fewest cushions a colour region may have, per difficulty (easy 1, normal 2, hard 3).
+ * A one-cushion region is a free cat, so the floor rises with the difficulty. The profile of a difficulty can override it.
+ */
+export const MIN_REGION_SIZE: Record<Difficulty, number> = { easy: 1, normal: 2, hard: 3 };
+/** Board-generation policy. Every field is optional; missing fields use the difficulty default. */
+export type BoardPolicy = { minRegionSize?: number };
+
+/** The policy in force: a whole number from 1 to the board size, else the difficulty default. */
+export function minRegionSizeOf(d: Difficulty, policy: BoardPolicy = {}): number {
+  const v = policy.minRegionSize;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= SIZE[d] ? v : MIN_REGION_SIZE[d];
+}
+
+function smallestRegion(n: number, reg: ArrayLike<number>): number {
+  const size = new Uint16Array(n);
+  for (let i = 0; i < reg.length; i++) size[reg[i]]++;
+  let min = n * n;
+  for (let rg = 0; rg < n; rg++) if (size[rg] < min) min = size[rg];
+  return min;
+}
+
 export const MAX_ATTEMPTS = 4000;
 
 export type Puzzle = {
@@ -125,12 +146,16 @@ function sameCats(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 }
 
 /** Move one cell of a second solution into another region so that solution stops working. */
-function block(n: number, reg: Int16Array, intended: ArrayLike<number>, other: number[], rng: Rng): boolean {
+function block(n: number, reg: Int16Array, intended: ArrayLike<number>, other: number[], rng: Rng, min: number): boolean {
   const diffs: number[] = [];
   for (let r = 0; r < n; r++) if (other[r] !== intended[r]) diffs.push(r * n + other[r]);
   shuffle(rng, diffs);
+  const size = new Uint16Array(n);
+  for (let i = 0; i < reg.length; i++) size[reg[i]]++;
   for (const cell of diffs) {
     const cur = reg[cell];
+    // Never take a cell from a region that is already at the minimum.
+    if (size[cur] <= min) continue;
     const r = Math.floor(cell / n);
     const c = cell % n;
     const options: number[] = [];
@@ -151,7 +176,7 @@ function block(n: number, reg: Int16Array, intended: ArrayLike<number>, other: n
   return false;
 }
 
-function makeUnique(n: number, reg: Int16Array, cats: Int8Array, rng: Rng): boolean {
+function makeUnique(n: number, reg: Int16Array, cats: Int8Array, rng: Rng, min: number): boolean {
   for (let i = 0; i < 48; i++) {
     const found = countSolutions(n, reg, 2, 40_000);
     if (!found.complete) return false;
@@ -160,21 +185,22 @@ function makeUnique(n: number, reg: Int16Array, cats: Int8Array, rng: Rng): bool
     const other = found.alternate && !sameCats(found.alternate, cats) ? found.alternate
       : found.solution && !sameCats(found.solution, cats) ? found.solution
         : null;
-    if (!other || !block(n, reg, cats, other, rng)) return false;
+    if (!other || !block(n, reg, cats, other, rng, min)) return false;
   }
   const found = countSolutions(n, reg, 2, 40_000);
   return found.complete && found.count === 1 && sameCats(found.solution ?? [], cats);
 }
 
-function attempt(seed: number, d: Difficulty): { regions: number[]; solution: number[] } | null {
+function attempt(seed: number, d: Difficulty, min: number): { regions: number[]; solution: number[] } | null {
   const rng = mulberry32(seed);
   const n = SIZE[d];
   const cats = placeCats(rng, n);
   if (!cats) return null;
   const reg = grow(rng, n, cats, SLACK[d]);
   if (!reg) return null;
-  fatten(n, reg, cats, MIN_CELLS[d]);
-  if (!makeUnique(n, reg, cats, rng)) return null;
+  fatten(n, reg, cats, min);
+  if (!makeUnique(n, reg, cats, rng, min)) return null;
+  if (smallestRegion(n, reg) < min) return null;
   const regions = Array.from(reg);
   const solution = Array.from(cats);
   if (regionErrors(n, regions).length || placementErrors(n, regions, solution).length) return null;
@@ -188,9 +214,10 @@ function attempt(seed: number, d: Difficulty): { regions: number[]; solution: nu
  * The board of a seed. `from` is the first attempt to try: the lab pack stores it so a phone builds
  * boards 1–100 in one attempt. The same seed and attempt always return the same board.
  */
-export function generate(seed: number, d: Difficulty, from = 0, maxAttempts = MAX_ATTEMPTS): Puzzle {
+export function generate(seed: number, d: Difficulty, from = 0, maxAttempts = MAX_ATTEMPTS, policy: BoardPolicy = {}): Puzzle {
+  const min = minRegionSizeOf(d, policy);
   for (let a = from; a < from + maxAttempts; a++) {
-    const got = attempt(mixSeed(seed, a), d);
+    const got = attempt(mixSeed(seed, a), d, min);
     if (got) return { seed, difficulty: d, size: SIZE[d], ...got, attempts: a + 1 };
   }
   throw new Error('no ' + d + ' meawdoku board for seed ' + seed + ' in ' + maxAttempts + ' attempts');
