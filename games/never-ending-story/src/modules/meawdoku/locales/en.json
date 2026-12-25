@@ -122,5 +122,8 @@
   "meawdoku.starBank": "Stars ★ {n}",
   "meawdoku.starNew": "+{n} new stars",
   "meawdoku.starBankDiff": "★ {n}",
-  "meawdoku.starRulesTitle": "How to earn stars"
+  "meawdoku.starRulesTitle": "How to earn stars",
+  "meawdoku.combo": "Combo x{n}",
+  "meawdoku.comboBonus": "Combo bonus",
+  "meawdoku.comboBonusMax": "Combo bonus (best x{n})"
 }

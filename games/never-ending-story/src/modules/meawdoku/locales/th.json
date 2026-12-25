@@ -122,5 +122,8 @@
   "meawdoku.starBank": "ดาวสะสม ★ {n}",
   "meawdoku.starNew": "+{n} ดาวใหม่",
   "meawdoku.starBankDiff": "★ {n}",
-  "meawdoku.starRulesTitle": "เงื่อนไขการได้ดาว"
+  "meawdoku.starRulesTitle": "เงื่อนไขการได้ดาว",
+  "meawdoku.combo": "คอมโบ x{n}",
+  "meawdoku.comboBonus": "โบนัสคอมโบ",
+  "meawdoku.comboBonusMax": "โบนัสคอมโบ (สูงสุด x{n})"
 }

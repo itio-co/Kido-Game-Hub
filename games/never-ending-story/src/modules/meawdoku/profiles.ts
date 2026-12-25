@@ -28,6 +28,8 @@ export type MeawdokuSettings = {
    * smooth-decay: bonus falls smoothly with time. Time is never deducted.
    */
   timeBonus: 'none' | 'speed-tiers' | 'smooth-decay';
+  comboDecaySec: number;
+  comboStepPoints: number;
 };
 
 const on = (th: string, en: string) => ({ th, en });
@@ -57,22 +59,29 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
     { value: 'speed-tiers', label: on('ขั้นบันไดความเร็ว', 'Speed tiers') },
     { value: 'smooth-decay', label: on('เส้นโค้งลดหลั่น', 'Smooth decay') },
   ] },
+  { id: 'comboDecaySec', type: 'number', label: on('เวลาคอมโบ (วินาที) วางแมวถูกตัวถัดไปภายในเวลานี้เพื่อต่อคอมโบ (0 = ปิดคอมโบ)', 'Combo decay (seconds): place the next right cat within this time to keep the combo (0 = combo off)'), min: 0, max: 60, integer: true, unit: on('วินาที', 's') },
+  { id: 'comboStepPoints', type: 'number', label: on('โบนัสคอมโบต่อขั้น (x2 = +ขั้น, x3 = +2 ขั้น, …)', 'Combo bonus per step (x2 = +step, x3 = +2 steps, …)'), min: 0, max: 1000, integer: true },
 ];
 
 const BASE: Omit<MeawdokuSettings, 'timeBonus' | 'maxHints'> = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
   regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, minRegionSize: 2,
   animations: true, sound: true, haptics: false,
+  comboStepPoints: 50,
+  comboDecaySec: 5,
 };
+
+/** Default combo decay per difficulty: easy 7 s, normal 5 s, hard 3 s. */
+export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 7, normal: 5, hard: 3 };
 
 export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   ns: 'lab', id: 'meawdoku', owner: 'meawdoku', label: on('เหมียวดูกุ', 'Meawdoku'),
   fields: MEAWDOKU_PROFILE_FIELDS,
   fallback: 'meawdoku-normal',
   profiles: [
-    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, minRegionSize: 1, maxHints: 5, timeBonus: 'none' } },
-    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, minRegionSize: 2, maxHints: 3, timeBonus: 'speed-tiers' } },
-    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, minRegionSize: 3, maxHints: 2, timeBonus: 'smooth-decay' } },
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, minRegionSize: 1, maxHints: 5, timeBonus: 'none', comboDecaySec: COMBO_DECAY_SEC.easy } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, minRegionSize: 2, maxHints: 3, timeBonus: 'speed-tiers', comboDecaySec: COMBO_DECAY_SEC.normal } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, minRegionSize: 3, maxHints: 2, timeBonus: 'smooth-decay', comboDecaySec: COMBO_DECAY_SEC.hard } },
   ],
 });
 

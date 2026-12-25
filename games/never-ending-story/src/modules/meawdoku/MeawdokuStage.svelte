@@ -9,6 +9,10 @@
     applyStep, guidePath, guideStepNumber, guideWhere, lessonHint, pendingTargets, trialText, type LessonKind,
   } from './lesson.ts';
   import { colOf, rowOf } from './engine.ts';
+  import {
+    comboFraction, comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
+    comboLabelFor,
+  } from './combo.ts';
   import { GAME_ID, finishRun } from './events.ts';
   import {
     TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, livesLeft, newRun, placeCat, runFacts,
@@ -46,7 +50,7 @@
   ] as const;
   const ruleCell = (i: number) => ({ x: 2 + (i % 3) * 12, y: 2 + Math.floor(i / 3) * 12 });
   type Prefs = { difficulty: Difficulty; profile: string; boards: Record<Difficulty, number>; starBest?: StarBank };
-  type Saved = { run: Run; profile: string; pick: string };
+  type Saved = { run: Run; profile: string; pick: string; comboBonus?: number; maxCombo?: number };
   /** Older saved lesson boards have no lesson kind; they were free play, which is now the trial board. */
   const lessonOf = (p: Run['puzzle']): LessonKind | null => (p.tutorial ? p.lesson ?? 'trial' : null);
   type Phase = 'intro' | 'building' | 'play' | 'end';
@@ -106,6 +110,58 @@
   const left = $derived(run ? hintsLeft(run, settings) : 0);
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
   /** Result summary split at " · " so each stat wraps as a whole ("เหลือปลาทู 3" never loses its number). */
+  /** Thousand separators for every score shown (3,600). */
+  const fmt = (v: number): string => Math.round(v).toLocaleString('en-US');
+
+  // Combo + decay (nes-meawdoku-combo-decay). Kept beside the run: it is timed by the wall clock, not by the board.
+  let combo = $state<ComboState>(newCombo());
+  let comboNow = $state(0);
+  let tabHidden = $state(false);
+  let comboHeld = false;
+  let comboRaf = 0;
+  let popTimer = 0;
+  let comboPop = $state<{ id: number; n: number } | null>(null);
+  let comboPopId = 0;
+  const comboPolicy = $derived({ comboDecaySec: settings.comboDecaySec ?? 0, comboStepPoints: settings.comboStepPoints ?? 50 });
+  const comboVisible = $derived(!!run && phase === 'play' && run.status === 'play' && !run.puzzle.tutorial && combo.combo >= 1 && comboOn(comboPolicy));
+  const comboBar = $derived(comboFraction(combo, comboPolicy, comboNow));
+  const comboFrozen = $derived(combo.pausedLeftMs !== null);
+  const comboLabel = $derived(comboLabelFor(combo.combo));
+
+  function comboLoop(): void {
+    comboRaf = 0;
+    if (!comboVisible || comboFrozen) return;
+    comboNow = performance.now();
+    const next = expireCombo(combo, comboNow);
+    if (next !== combo) { combo = next; return; }
+    comboRaf = requestAnimationFrame(comboLoop);
+  }
+  function kickCombo(): void {
+    if (!comboRaf && typeof requestAnimationFrame === 'function') comboRaf = requestAnimationFrame(comboLoop);
+  }
+  function showPop(n: number): void {
+    if (n <= 0) return;
+    const id = ++comboPopId;
+    comboPop = { id, n };
+    window.clearTimeout(popTimer);
+    popTimer = window.setTimeout(() => { if (comboPop?.id === id) comboPop = null; }, 900);
+  }
+  /** Hold the decay while the rules sheet, a hidden tab, the rotate overlay or the end of the game stops play. */
+  function syncComboHold(): void {
+    const hold = help || tabHidden || paused || phase !== 'play' || !run || run.status !== 'play';
+    const now = performance.now();
+    if (hold && !comboHeld) combo = pauseCombo(combo, now);
+    else if (!hold && comboHeld) { combo = resumeCombo(combo, now); comboNow = now; }
+    else if (!hold) { const next = expireCombo(combo, now); if (next !== combo) combo = next; }
+    comboHeld = hold;
+    if (!hold) kickCombo();
+  }
+  $effect(() => {
+    void help; void tabHidden; void paused; void phase; void run?.status;
+    syncComboHold();
+  });
+  function onVisibility(): void { tabHidden = document.visibilityState !== 'visible'; }
+
   const resultParts = $derived(!run || !result ? [] : (settings.lives === 'off'
     ? t('meawdoku.resultLineFree', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed })
     : t('meawdoku.resultLine', { time: formatTime(run.elapsedMs), m: run.mistakes, h: run.hintsUsed, life: fish ?? 0 })).split(' · '));
@@ -148,7 +204,7 @@
     boardSharing = true;
     try { await handler(boardSharePayload); } finally { boardSharing = false; }
   }
-  const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
+  const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings, { comboBonusTotal: combo.comboBonusTotal, maxCombo: combo.maxCombo }))) : 0);
   const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
   const still = $derived(!motionOn(settings.animations));
@@ -211,7 +267,9 @@
     const gainedCat = cells.filter((i) => next.marks[i] === 2);
     const lostLife = next.mistakes > run.mistakes;
     run = next;
+    const nowC = performance.now();
     if (lostLife) {
+      combo = comboOnMistake(combo);
       const focus = cells[0] ?? next.selected;
       const shake = conflictOf(next, focus);
       flash('bad', shake, focus, 400);
@@ -219,6 +277,11 @@
       playLoseLife(hear());
       buzz(settings.haptics, 25);
     } else if (gainedCat.length) {
+      const beforeCombo = combo;
+      combo = comboOnCat(combo, comboPolicy, nowC, !!next.puzzle.tutorial || next.puzzle.board === 0);
+      comboNow = nowC;
+      if (combo !== beforeCombo && combo.lastStepBonus > 0) showPop(combo.lastStepBonus);
+      kickCombo();
       flash('cat', gainedCat, gainedCat[0], 350);
       playCatOk(hear());
       buzz(settings.haptics, 10);
@@ -260,6 +323,7 @@
       profileId = chosen.id;
       settings = chosen.values;
       run = newRun(p);
+      combo = newCombo(); comboPop = null;
       phase = 'play';
       last = performance.now();
     }, 20);
@@ -270,7 +334,8 @@
     if (!saved) return;
     wake(); playTap(hear());
     const s = saved;
-    run = s.run; pick = s.pick; difficulty = s.run.puzzle.difficulty;
+    run = s.run; pick = s.pick;
+    combo = { ...newCombo(), comboBonusTotal: s.comboBonus ?? 0, maxCombo: s.maxCombo ?? 0 }; comboPop = null; difficulty = s.run.puzzle.difficulty;
     const chosen = settingsFor(difficulty, s.profile);
     profileId = chosen.id; settings = chosen.values;
     hint = null; msg = ''; result = null; guideNudge = '';
@@ -282,7 +347,8 @@
     hint = null;
     const tutorial = !!run.puzzle.tutorial;
     if (!tutorial) {
-      const facts = runFacts(run, profileId, settings);
+      combo = pauseCombo(combo, performance.now());
+      const facts = runFacts(run, profileId, settings, combo);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
       const checks = starChecklistFor(facts).items;
       let delta = 0;
@@ -320,7 +386,7 @@
     hint = null; msg = ''; result = null; fx = null; help = false;
     if (clearPage) { takeFirstClearPage(); clearPage = false; afterClear = null; }
     if (phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
-      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
+      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick, comboBonus: combo.comboBonusTotal, maxCombo: combo.maxCombo };
       writeJson(RUN_KEY, s); saved = s;
     }
     phase = 'intro';
@@ -344,7 +410,7 @@
 
   $effect(() => {
     if (phase === 'play' && run && run.status === 'play') {
-      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick };
+      const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick, comboBonus: combo.comboBonusTotal, maxCombo: combo.maxCombo };
       if (!challenge) { writeJson(RUN_KEY, s); saved = s; }
     }
   });
@@ -684,6 +750,8 @@
       begin(next.difficulty, next.board);
     };
     window.addEventListener('hashchange', challengeHashListener);
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
@@ -693,7 +761,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   let clearPage = $state(false);
@@ -731,7 +799,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls} data-lesson={lessonKind ?? ""}>
+<div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls} data-lesson={lessonKind ?? ""} data-combo={combo.combo} data-combo-bonus={combo.comboBonusTotal} data-max-combo={combo.maxCombo}>
   {#if phase === 'intro'}
     <LabDialog testid="mg-howto-intro">
       <section class="mwd-card" data-testid="mwd-intro">
@@ -809,6 +877,14 @@
     {/if}
     <div class="mwd-arena">
     <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
+      {#if comboVisible}
+        <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
+          <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
+          {#if comboLabel}{#key combo.combo}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/key}{/if}
+          <span class="mwd-combo-track"><span class="mwd-combo-fill" data-testid="mwd-combo-bar" style="transform: scaleX({comboBar})"></span></span>
+          {#if comboPop}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/if}
+        </div>
+      {/if}
       <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
       <span class="mwd-mate-bed"></span>
       <span class="mwd-mate-cat">{@render catFace(mascotMood === 'cheer' ? 'happy' : mascotMood)}</span>
@@ -918,7 +994,7 @@
             {#if result.won && result.lines.length}
               <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
                 {#each result.lines as line (line.kind)}
-                  <div class="mwd-break-row" data-testid="mwd-break-{line.kind}" data-kind={line.kind}>
+                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
                     <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
                     <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
                   </div>
@@ -1327,6 +1403,21 @@
   @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+  .mwd-combo {
+    position: absolute; left: 0; bottom: 8px; z-index: 3; display: grid; gap: 2px; width: 104px; padding: 4px 8px 5px;
+    border-radius: 12px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
+    font-size: 12px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
+  }
+  .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
+  .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
+  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); animation: mwd-combo-tier 320ms ease-out; }
+  @keyframes mwd-combo-tier { 0% { opacity: 0; transform: scale(0.7); } 100% { opacity: 1; transform: none; } }
+  .mwd-still .mwd-combo-tier { animation: none; }
+  .mwd-combo-track { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--mwd-ink-12); }
+  .mwd-combo-fill { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); transform-origin: left center; }
+  .mwd-combo-pop { position: absolute; right: -6px; top: -12px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; animation: mwd-combo-pop 900ms ease forwards; }
+  @keyframes mwd-combo-pop { 0% { opacity: 0; transform: translateY(4px) scale(0.8); } 20% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  .mwd-still .mwd-combo-pop { animation: none; }
   .mwd-still .mwd-mate-cat, .mwd-still .mwd-mate-spark { animation: none !important; }
   .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {

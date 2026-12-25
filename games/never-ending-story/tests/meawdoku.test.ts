@@ -11,6 +11,8 @@ import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft,
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
 import { STAR_TIME_SEC, liveScore, formatScore, scoreBreakdownFor, scoreFor, starChecklistFor, starConditionsFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { bestStars, emptyStarBank, parseStarBank, recordBoardStars, starsByDifficulty, totalStars } from '../src/modules/meawdoku/starBank.ts';
+import { COMBO_DECAY_SEC } from '../src/modules/meawdoku/profiles.ts';
+import { comboLabelFor, comboFraction, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo } from '../src/modules/meawdoku/combo.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
 import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx.ts';
@@ -123,7 +125,7 @@ test('profiles: code defaults per difficulty, 3 lives, hamdoku, auto-X off, unli
     eq(s.timer, 'countUp', 'count up');
   }
   eq(meawdokuProfiles.list().find((p) => p.id === 'meawdoku-normal')?.label, { th: 'ปานกลาง', en: 'Normal' }, 'ปานกลาง');
-  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'minRegionSize', 'animations', 'sound', 'haptics', 'timeBonus'], 'schema');
+  eq(MEAWDOKU_PROFILE_FIELDS.map((f) => f.id), ['lives', 'controls', 'timer', 'autoX', 'regionHighlight', 'regionPatterns', 'showRegionBorders', 'undo', 'maxHints', 'minRegionSize', 'animations', 'sound', 'haptics', 'timeBonus', 'comboDecaySec', 'comboStepPoints'], 'schema');
   eq([EASY.minRegionSize, NORMAL.minRegionSize, HARD.minRegionSize], [1, 2, 3], 'minRegionSize 1 / 2 / 3');
   eq(settingsFor('normal', 'meawdoku-hard').id, 'meawdoku-hard', 'lab can pick a profile');
   eq(settingsFor('normal', 'nope').id, 'meawdoku-normal', 'unknown pick falls back');
@@ -257,7 +259,7 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor(base), 1, 'God override applies');
   setRuleOverrides({});
   const facts = runFacts(newRun(lesson), 'meawdoku-easy', EASY);
-  eq(Object.keys(facts).sort(), ['difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'maxHints', 'mistakes', 'profile', 'size', 'timeBonus', 'timeSec', 'won'], 'facts');
+  eq(Object.keys(facts).sort(), ['comboBonus', 'difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'maxCombo', 'maxHints', 'mistakes', 'profile', 'size', 'timeBonus', 'timeSec', 'won'], 'facts');
   eq(facts.timeBonus, 'none', 'easy default profile does not score time');
 });
 
@@ -368,6 +370,7 @@ test('score breakdown: base, time with clock, remaining mackerel, hints, total m
     ['timeBonus', 'meawdoku.scoreTimeOnly', 0, 42, null],
     ['lives', 'meawdoku.scoreLives', 300, null, 3],
     ['hints', 'meawdoku.scoreHintsLeft', 500, null, 5],
+    ['combo', 'meawdoku.comboBonus', 0, null, 0],
   ], 'none still shows the clear time as 0, plus remaining mackerel and hints');
   eq(easy.total, 1800, 'easy total includes 3 mackerel and 5 hints');
 
@@ -377,6 +380,7 @@ test('score breakdown: base, time with clock, remaining mackerel, hints, total m
     ['timeBonus', 'meawdoku.scoreTimeTier', 1000, 'full', 100],
     ['lives', 'meawdoku.scoreLives', 300, null, null],
     ['hints', 'meawdoku.scoreHintsLeft', 300, null, null],
+    ['combo', 'meawdoku.comboBonus', 0, null, null],
   ], 'speed tier row carries the tier and the clear time');
   eq(tiers.total, 3600, 'normal full tier total');
 
@@ -386,16 +390,17 @@ test('score breakdown: base, time with clock, remaining mackerel, hints, total m
     ['timeBonus', 'meawdoku.scoreTimeClock', 750, null, 300],
     ['lives', 'meawdoku.scoreLives', 300, null, null],
     ['hints', 'meawdoku.scoreHintsLeft', 200, null, null],
+    ['combo', 'meawdoku.comboBonus', 0, null, null],
   ], 'smooth decay row shows the clear time and no tier');
   eq(smooth.total, 4250, 'hard smooth total');
 
   const deducted = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, livesLeft: 2, hintsUsed: 2 });
   eq(deducted.lines.map((l) => [l.kind, l.delta, l.count ?? null]), [
-    ['base', 3000, null], ['timeBonus', 750, null], ['lives', 200, 2], ['hints', 0, 0],
+    ['base', 3000, null], ['timeBonus', 750, null], ['lives', 200, 2], ['hints', 0, 0], ['combo', 0, 0],
   ], 'used hints are not deducted; none left adds 0');
   eq(deducted.total, 3950, '2 mackerel left and no hints left');
   eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: 1 }).lines.find((l) => l.kind === 'lives')?.delta, 100, '1 mackerel left +100');
-  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: null }).lines.map((l) => l.kind), ['base', 'timeBonus', 'hints'], 'lives off: no mackerel row');
+  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: null }).lines.map((l) => l.kind), ['base', 'timeBonus', 'hints', 'combo'], 'lives off: no mackerel row');
   eq(scoreFor({ ...win, difficulty: 'easy', livesLeft: null }), 1500, 'lives off: no mackerel bonus, hints left still count');
   const unlimited = scoreBreakdownFor({ ...win, difficulty: 'easy', maxHints: null, hintsUsed: 2 });
   eq(unlimited.lines.find((l) => l.kind === 'hints'), { kind: 'hints', label: 'meawdoku.scoreHints', delta: 0, count: 2 }, 'unlimited hints show used count at +0');
@@ -698,6 +703,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
   eq(mod.version, '0.1.2', 'module version');
+});
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
   ok(stage.includes("{#if !result.tutorial && result.won}<button type=\"button\" class=\"mwd-primary\" data-testid=\"mwd-next\""), 'next board button only renders after a win');
@@ -706,6 +712,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
   eq(read('../../src/modules/meawdoku/module.json').version, '0.1.2', 'meawdoku bumped to 0.1.2');
+});
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});
   const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, difficulty: 'easy', size: 6, profile: 'meawdoku-easy' };
@@ -765,4 +772,74 @@ test('star bank: best per board, replay adds only the positive delta, totals per
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
   ok(stage.includes('data-testid="mwd-help-stars"') && stage.includes('data-testid="mwd-star-checks"') && stage.includes('data-testid="mwd-star-bank"'), 'win checklist and lobby bank are rendered');
   ok(stage.includes('starBest = rec.bank'), 'a win records the board in the bank');
+});
+test('combo: consecutive right cats within the decay earn +0, +50, +100 and track the best combo', () => {
+  const p = { comboDecaySec: 7, comboStepPoints: 50 };
+  let c = newCombo();
+  c = comboOnCat(c, p, 1000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal, c.expiresAtMs], [1, 0, 0, 8000], 'first right cat is x1 (+0)');
+  c = comboOnCat(c, p, 3000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal], [2, 50, 50], 'second right cat within decay is x2 (+50)');
+  c = comboOnCat(c, p, 6000);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal, c.maxCombo], [3, 100, 150, 3], 'third is x3 (+100)');
+  c = comboOnCat(c, p, 6500);
+  eq([c.combo, c.lastStepBonus, c.comboBonusTotal], [4, 150, 300], 'fourth is x4 (+150)');
+  eq(comboFraction(c, p, 6500), 1, 'bar starts full');
+  ok(Math.abs(comboFraction(c, p, 10000) - 0.5) < 1e-9, 'bar is half after half the decay');
+  const t = comboOnCat(newCombo(), p, 0, true);
+  eq(t.combo, 0, 'lesson board never counts');
+  const off = comboOnCat(newCombo(), { comboDecaySec: 0, comboStepPoints: 50 }, 0);
+  eq(off.combo, 0, 'decay 0 turns the combo off');
+});
+
+test('combo: decay running out drops the combo to 0 but keeps the earned bonus and best combo', () => {
+  const p = { comboDecaySec: 5, comboStepPoints: 50 };
+  let c = comboOnCat(comboOnCat(newCombo(), p, 0), p, 1000);
+  eq([c.combo, c.comboBonusTotal], [2, 50], 'x2');
+  eq(expireCombo(c, 5999).combo, 2, 'still alive just before the decay ends');
+  c = expireCombo(c, 6000);
+  eq([c.combo, c.expiresAtMs, c.comboBonusTotal, c.maxCombo], [0, null, 50, 2], 'decay end resets combo, keeps bonus');
+  c = comboOnCat(c, p, 7000);
+  eq([c.combo, c.comboBonusTotal], [1, 50], 'next right cat starts again at x1, bonus kept');
+  // A late placement after the decay also starts over at x1.
+  let d = comboOnCat(comboOnCat(newCombo(), p, 0), p, 1000);
+  d = comboOnCat(d, p, 20000);
+  eq([d.combo, d.comboBonusTotal], [1, 50], 'late cat is x1');
+});
+
+test('combo: a mistake resets the combo to 0 and keeps the earned bonus; pause holds the decay', () => {
+  const p = { comboDecaySec: 3, comboStepPoints: 50 };
+  let c = comboOnCat(comboOnCat(comboOnCat(newCombo(), p, 0), p, 500), p, 1000);
+  eq([c.combo, c.comboBonusTotal], [3, 150], 'x3');
+  c = comboOnMistake(c);
+  eq([c.combo, c.expiresAtMs, c.comboBonusTotal, c.maxCombo], [0, null, 150, 3], 'mistake resets combo only');
+  let d = comboOnCat(newCombo(), p, 0);
+  d = pauseCombo(d, 1000);
+  eq([d.pausedLeftMs, d.expiresAtMs], [2000, null], 'pause keeps 2 s left');
+  eq(expireCombo(d, 60000).combo, 1, 'paused decay never runs out');
+  d = resumeCombo(d, 60000);
+  eq(d.expiresAtMs, 62000, 'resume continues from where it stopped');
+  d = comboOnCat(d, p, 61000);
+  eq(d.combo, 2, 'right cat after resume within the held time continues the combo');
+});
+
+test('combo: default decay 7 / 5 / 3 s and +50 per step, combo bonus adds to the score', () => {
+  setProfileOverrides({});
+  eq(COMBO_DECAY_SEC, { easy: 7, normal: 5, hard: 3 }, 'defaults');
+  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboDecaySec), [7, 5, 3], 'profile defaults per difficulty');
+  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboStepPoints), [50, 50, 50], '+50 per step');
+  ok(MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboDecaySec') && MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboStepPoints'), 'editable on #/profiles');
+  setRuleOverrides({});
+  const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, difficulty: 'easy', size: 6, profile: 'meawdoku-easy' };
+  eq(scoreFor({ ...base, comboBonus: 150, maxCombo: 3 }), 1950, 'combo bonus is added on top of the all-positive score (base 1000 + 3 mackerel 300 + 5 hints 500)');
+  eq(scoreBreakdownFor({ ...base, comboBonus: 150, maxCombo: 3 }).lines.find((l) => l.kind === 'combo'), { kind: 'combo', label: 'meawdoku.comboBonusMax', delta: 150, count: 3 }, 'breakdown lists the combo bonus row');
+  eq(scoreBreakdownFor({ ...base, comboBonus: 150, maxCombo: 3 }).total, 1950, 'breakdown total includes the combo bonus');
+  eq(scoreFor({ ...base, won: false, comboBonus: 150 }), 0, 'a loss stays 0');
+  eq(scoreFor({ ...base, comboBonus: -50 }), 1800, 'a negative combo value is ignored, never subtracted');
+});
+
+test('combo: tier names Great, Perfect, Excellent, Unbelievable, Unreal, Insane', () => {
+  eq([0, 1, 2, 3, 4, 5, 6, 7, 10].map((n) => comboLabelFor(n)), [null, null, 'Great', 'Perfect', 'Excellent', 'Unbelievable', 'Unreal', 'Insane', 'Insane'], 'tier names');
+  const th = read('../../src/modules/meawdoku/locales/th.json');
+  ok(!Object.values(th).some((v) => typeof v === 'string' && /Great|Insane/.test(v)), 'tier names are not translated');
 });

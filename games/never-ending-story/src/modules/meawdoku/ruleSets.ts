@@ -116,7 +116,7 @@ export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
   const halfLife = STAR_TIME_SEC[factsScope(f)] / 2;
   return Math.round(maxBonus / (1 + timeOf(f) / halfLife));
 }
-export type ScoreLineKind = 'base' | 'timeBonus' | 'lives' | 'hints';
+export type ScoreLineKind = 'base' | 'timeBonus' | 'lives' | 'hints' | 'combo';
 /** One row of the win-dialog score breakdown. `label` is a locale key; `detail` is a speed-tier id; `timeSec` is the clear time shown in the time row. */
 export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier; delta: number; count?: number; timeSec?: number };
 export type ScoreBreakdown = { lines: ScoreLine[]; total: number; mode: TimeBonusMode };
@@ -157,6 +157,10 @@ export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
     const left = Math.max(0, quota - n('hintsUsed'));
     lines.push({ kind: 'hints', label: 'meawdoku.scoreHintsLeft', delta: left * HINT_BONUS, count: left });
   }
+  // Combo bonus (nes-meawdoku-combo-decay): positive only, a negative value is ignored and never subtracted.
+  const combo = Math.max(0, n('comboBonus'));
+  const maxCombo = n('maxCombo');
+  lines.push({ kind: 'combo', label: maxCombo >= 2 ? 'meawdoku.comboBonusMax' : 'meawdoku.comboBonus', delta: Math.round(combo), count: maxCombo });
   const raw = lines.reduce((sum, line) => sum + line.delta, 0);
   return { lines, total: Math.max(0, Math.round(raw)), mode };
 }
