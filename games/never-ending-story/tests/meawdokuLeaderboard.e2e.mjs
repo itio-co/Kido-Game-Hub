@@ -171,6 +171,7 @@ const topRows = (n, meRank) => Array.from({ length: n }, (_, i) => ({
 // 5) Challenge link binds to the challenge's own leaderboard
 {
   const { ctx, page, errors, calls } = await openPage({ 'meawdoku:challenge:easy-1': { total: 7, rank: 3, percentile: 66.7, top: topRows(7, 3) } }, '#/challenge/meawdoku/easy/1?score=2000');
+  await page.locator('[data-testid="mwd-challenge-start"]').click();
   await page.locator('[data-testid="mwd-board"]').waitFor({ timeout: 20000 });
   await win(page, 'easy', 1);
   await page.locator('[data-testid="mwd-percentile"][data-state="ready"]').waitFor();
