@@ -23,6 +23,11 @@ export type MeawdokuSettings = {
   animations: boolean;
   sound: boolean;
   haptics: boolean;
+  /**
+   * How finish time becomes a bonus. none: time is not scored. speed-tiers: stepped bonus.
+   * smooth-decay: bonus falls smoothly with time. Time is never deducted.
+   */
+  timeBonus: 'none' | 'speed-tiers' | 'smooth-decay';
 };
 
 const on = (th: string, en: string) => ({ th, en });
@@ -47,11 +52,16 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
   { id: 'animations', type: 'boolean', label: on('แอนิเมชันเล็กๆ', 'Small animations') },
   { id: 'sound', type: 'boolean', label: on('เสียงของเกมนี้ (ต้องเปิดเสียงรวมด้วย)', 'Sounds for this game (global sound must be on too)') },
   { id: 'haptics', type: 'boolean', label: on('สั่นสั้นๆ เมื่อวางแมว', 'Short vibration when a cat is placed') },
+  { id: 'timeBonus', type: 'enum', label: on('โบนัสเวลา (ได้โบนัสคะแนนเพิ่มเมื่อเล่นจบเร็ว)', 'Time bonus (Award bonus points for finishing faster)'), options: [
+    { value: 'none', label: on('ไม่คิดเวลา', 'No time bonus') },
+    { value: 'speed-tiers', label: on('ขั้นบันไดความเร็ว', 'Speed tiers') },
+    { value: 'smooth-decay', label: on('เส้นโค้งลดหลั่น', 'Smooth decay') },
+  ] },
 ];
 
-const BASE: MeawdokuSettings = {
+const BASE: Omit<MeawdokuSettings, 'timeBonus' | 'maxHints'> = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
-  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null, minRegionSize: 2,
+  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, minRegionSize: 2,
   animations: true, sound: true, haptics: false,
 };
 
@@ -60,9 +70,9 @@ export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   fields: MEAWDOKU_PROFILE_FIELDS,
   fallback: 'meawdoku-normal',
   profiles: [
-    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, minRegionSize: 1 } },
-    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, minRegionSize: 2 } },
-    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, minRegionSize: 3 } },
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, minRegionSize: 1, maxHints: 5, timeBonus: 'none' } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, minRegionSize: 2, maxHints: 3, timeBonus: 'speed-tiers' } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, minRegionSize: 3, maxHints: 2, timeBonus: 'smooth-decay' } },
   ],
 });
 

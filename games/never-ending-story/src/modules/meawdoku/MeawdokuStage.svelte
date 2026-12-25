@@ -20,7 +20,7 @@
   import { assignRegionColors } from './regionColors.ts';
   import manifest from './module.json';
   import { parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
-  import { liveScore } from './ruleSets.ts';
+  import { formatScore, liveScore, scoreBreakdownFor, type ScoreLine, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
@@ -76,7 +76,7 @@
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
   let msg = $state('');
-  let result = $state<{ stars: number; score: number; won: boolean; tutorial: boolean; lesson: LessonKind | null } | null>(null);
+  let result = $state<{ stars: number; score: number; timeBonus: number; timeBonusMode: TimeBonusMode; timeBonusTier: SpeedTier | null; lines: ScoreLine[]; won: boolean; tutorial: boolean; lesson: LessonKind | null } | null>(null);
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
@@ -117,7 +117,7 @@
     } : undefined,
     customText: run && result ? t('meawdoku.shareText', {
       game: t('meawdoku.title'), diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1,
-      stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
+      stars: result.stars, score: formatScore(result.score), time: formatTime(run.elapsedMs), m: run.mistakes,
     }) : undefined,
   });
   /** In-game Share (Challenge): share the current board (difficulty + board, no score yet). Hidden on the lesson board. */
@@ -276,9 +276,9 @@
     if (!tutorial) {
       const facts = runFacts(run, profileId, settings);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
-      result = { stars: out.stars, score: out.score, won: facts.won, tutorial: false, lesson: null };
+      result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, lines: facts.won ? scoreBreakdownFor(facts).lines : [], won: facts.won, tutorial: false, lesson: null };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
-    } else result = { stars: 0, score: 0, won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle) };
+    } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle) };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
     const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
@@ -758,7 +758,7 @@
     <div class="mwd-top" data-testid="mwd-info">
       <b class="mwd-badge">{guided ? t('meawdoku.tutorial') : trial ? t('meawdoku.trial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
       <span class="mwd-boardno">{guided ? t('meawdoku.tutorialPlay') : trial ? t('meawdoku.trialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
-      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: phase === 'end' && result ? result.score : live })}</span>
+      <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: formatScore(phase === 'end' && result ? result.score : live) })}</span>
       {#if clock}<span class="mwd-clock" data-testid="mwd-clock">{clock}</span>{/if}
     </div>
     <div class="mwd-pills">
@@ -890,8 +890,24 @@
             <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
-            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
-            <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && result.lines.length}
+              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
+                {#each result.lines as line (line.kind)}
+                  <div class="mwd-break-row" data-testid="mwd-break-{line.kind}" data-kind={line.kind}>
+                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
+                  </div>
+                {/each}
+                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                  <dt>{t('meawdoku.scoreTotal')}</dt>
+                  <dd>{formatScore(result.score)}</dd>
+                </div>
+              </dl>
+            {/if}
+            {#if !result.won}
+              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            {/if}
           {/if}
           <div class="mwd-row">
             <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
@@ -1251,6 +1267,14 @@
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-stat { white-space: nowrap; }
+  .mwd-break { margin: 0; padding: 6px 10px; border-radius: 12px; background: var(--mwd-cream); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 13px); }
+  .mwd-break-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .mwd-break dt { margin: 0; text-align: left; color: var(--text); font-weight: 600; }
+  .mwd-break dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
+  .mwd-break dd.minus, .mwd-break dd.zero { color: var(--text); }
+  .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
+  .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
+  .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
   .mwd-share { display: flex; }
   .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }

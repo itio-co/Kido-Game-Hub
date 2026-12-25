@@ -57,7 +57,7 @@ await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
 assert.equal(await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').innerText(), 'ปานกลาง', 'normal shows ปานกลาง');
 assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /8×8/, 'normal is 8×8');
 assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /ปลาทู 3 ตัว/, 'three mackerel');
-assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /คำใบ้ไม่จำกัด/, 'unlimited hints');
+assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /คำใบ้ 3 ครั้ง/, 'normal hint quota 3');
 
 const easy = labPuzzle('easy', 1);
 const row0 = [0, 1, 2, 3, 4, 5].filter((c) => c !== easy.solution[0]);
@@ -295,6 +295,22 @@ for (let row = 0; row < easy.size; row++) {
   await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
+const finalScore = await scoreNum('mwd-final-score');
+assert.equal(finalScore, 1800, 'easy default: base 1000 + 3 mackerel left + 5 hints left, time is not counted: ' + finalScore);
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
+assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
+assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
+assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '1800', 'headline score digits');
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /1,800/, 'headline score uses a thousands comma');
+assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
+assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
+assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
+assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
+assert.match(await page.locator('[data-testid="mwd-break-hints"]').innerText(), /คำใบ้ที่เหลือ \(5 ครั้ง\)/, 'remaining hints row');
+assert.equal((await page.locator('[data-testid="mwd-break-hints"] dd').innerText()).trim(), '+500', '5 hints left = +500');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '1,800', 'breakdown total with thousands comma');
+assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
 await topBack.click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
 assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'Back on the win dialog clears the result');
