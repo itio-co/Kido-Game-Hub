@@ -240,13 +240,13 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor({ ...base, mistakes: 2 }), 1, 'two mistakes → 1');
   eq(starsFor({ ...base, won: false }), 0, 'loss → 0');
   eq(starsFor({ ...base, difficulty: 'hard', timeSec: STAR_TIME_SEC.easy + 1 }), 3, 'hard allows a longer time');
-  eq(scoreFor({ ...base, timeSec: 100 }), 1000, 'easy default none: time is not scored');
-  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, hintsUsed: 1 }), 2800, 'normal 2000 + full tier 1000 − 100 − 100');
-  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, hintsUsed: 1 }), 3450, 'hard 3000 + 750 − 200 − 100');
+  eq(scoreFor({ ...base, timeSec: 100 }), 1300, 'easy default none: time is not scored, 3 mackerel left +300');
+  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, livesLeft: 2, hintsUsed: 1 }), 3100, 'normal 2000 + full tier 1000 + 2 mackerel 200 − hint 100');
+  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, livesLeft: 1, hintsUsed: 1 }), 3750, 'hard 3000 + 750 + 1 mackerel 100 − hint 100');
   eq(scoreFor({ ...base, won: false }), 0, 'loss score 0');
-  eq(scoreFor({ ...base, timeSec: 5000, mistakes: 20 }), 0, 'never below 0');
-  eq(scoreFor({ ...base, hintsShown: 4 }), 1000, 'a cancelled hint is free');
-  eq(liveScore({ ...base, won: false, timeSec: 40 }), 1000, 'HUD score counts a win in progress');
+  eq(scoreFor({ ...base, timeSec: 5000, mistakes: 20, livesLeft: 0, hintsUsed: 20 }), 0, 'never below 0');
+  eq(scoreFor({ ...base, hintsShown: 4 }), 1300, 'a cancelled hint is free');
+  eq(liveScore({ ...base, won: false, timeSec: 40 }), 1300, 'HUD score counts a win in progress');
   eq(STAR_TIME_SEC, { easy: 180, normal: 360, hard: 600 }, 'provisional times');
   setRuleOverrides({ 'meawdoku:stars@easy': { rules: [{ when: { metric: 'won', op: '==', value: true }, then: 1 }], otherwise: 0 } });
   eq(starsFor(base), 1, 'God override applies');
@@ -326,9 +326,9 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
 
     const noneEarly = scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none' });
     const noneLate = scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5000, timeBonus: 'none' });
-    eq([noneEarly, noneLate], [c.base, c.base], c.difficulty + ' none: time does not change the score');
+    eq([noneEarly, noneLate], [c.base + 300, c.base + 300], c.difficulty + ' none: time does not change the score, 3 mackerel left');
     eq(timeBonusFor({ ...win, difficulty: c.difficulty, timeSec: 0, timeBonus: 'none' }), 0, c.difficulty + ' none bonus is 0');
-    eq(scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none', mistakes: 1, hintsUsed: 1 }), c.base - 200, c.difficulty + ' none still deducts mistakes and hints');
+    eq(scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none', mistakes: 1, livesLeft: 2, hintsUsed: 1 }), c.base + 200 - 100, c.difficulty + ' none still adds remaining mackerel and deducts hints');
   }
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0, won: false, timeBonus: 'smooth-decay' }), 0, 'a loss earns no time bonus');
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: -20, timeBonus: 'smooth-decay' }), 1500, 'negative time is treated as 0');
@@ -344,55 +344,59 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
   const easyFacts = runFacts(newRun(lesson), 'meawdoku-easy', settingsFor('easy').values);
   eq(easyFacts.timeBonus, 'none', 'easy run facts default to none');
   const finishedNone = finishRun({ ...easyFacts, won: true, timeSec: 0 });
-  eq([finishedNone.score, finishedNone.timeBonus, finishedNone.timeBonusMode], [1000, 0, 'none'], 'finishRun easy none');
+  eq([finishedNone.score, finishedNone.timeBonus, finishedNone.timeBonusMode], [1300, 0, 'none'], 'finishRun easy none plus 3 mackerel');
   const finishedHard = finishRun({ ...easyFacts, difficulty: 'hard', won: true, timeSec: 0, timeBonus: 'smooth-decay' });
-  eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [4500, 1500, 'smooth-decay'], 'finishRun hard smooth decay');
+  eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [4800, 1500, 'smooth-decay'], 'finishRun hard smooth decay plus 3 mackerel');
   const finishedMid = finishRun({ ...easyFacts, difficulty: 'normal', won: true, timeSec: 200, timeBonus: 'speed-tiers' });
-  eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [2600, 600, 'mid'], 'finishRun normal mid tier');
+  eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [2900, 600, 'mid'], 'finishRun normal mid tier plus 3 mackerel');
 });
 
-test('score breakdown: base, time bonus modes, mistakes, hints, total matches score', () => {
+test('score breakdown: base, time with clock, remaining mackerel, hints, total matches score', () => {
   setRuleOverrides({});
   const win = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
-  const kinds = (f: typeof win & { difficulty: string; timeBonus?: string }) => scoreBreakdownFor(f).lines.map((l) => l.kind);
   const sum = (f: Parameters<typeof scoreBreakdownFor>[0]) => scoreBreakdownFor(f).lines.reduce((n, l) => n + l.delta, 0);
 
-  const easy = scoreBreakdownFor({ ...win, difficulty: 'easy' });
+  const easy = scoreBreakdownFor({ ...win, difficulty: 'easy', timeSec: 42 });
   eq(easy.mode, 'none', 'easy default mode none');
-  eq(easy.lines, [{ kind: 'base', label: 'meawdoku.scoreBase', delta: 1000 }], 'none shows only the base');
-  eq(easy.total, 1000, 'easy total');
+  eq(easy.lines.map((l) => [l.kind, l.label, l.delta, l.timeSec ?? null, l.count ?? null]), [
+    ['base', 'meawdoku.scoreBase', 1000, null, null],
+    ['timeBonus', 'meawdoku.scoreTimeOnly', 0, 42, null],
+    ['lives', 'meawdoku.scoreLives', 300, null, 3],
+  ], 'none still shows the clear time as +0, plus remaining mackerel');
+  eq(easy.total, 1300, 'easy total includes 3 mackerel');
 
   const tiers = scoreBreakdownFor({ ...win, difficulty: 'normal', timeSec: 100 });
-  eq(tiers.mode, 'speed-tiers', 'normal default speed tiers');
-  eq(tiers.lines.map((l) => [l.kind, l.delta, l.detail ?? null]), [['base', 2000, null], ['timeBonus', 1000, 'full']], 'speed tier row carries the tier');
-  eq(tiers.total, 3000, 'normal full tier total');
-  const mid = scoreBreakdownFor({ ...win, difficulty: 'normal', timeSec: 200 });
-  eq(mid.lines.find((l) => l.kind === 'timeBonus')?.detail, 'mid', 'mid tier detail');
-  eq(mid.lines.find((l) => l.kind === 'timeBonus')?.delta, 600, 'mid tier +600');
+  eq(tiers.lines.map((l) => [l.kind, l.label, l.delta, l.detail ?? null, l.timeSec ?? null]), [
+    ['base', 'meawdoku.scoreBase', 2000, null, null],
+    ['timeBonus', 'meawdoku.scoreTimeTier', 1000, 'full', 100],
+    ['lives', 'meawdoku.scoreLives', 300, null, null],
+  ], 'speed tier row carries the tier and the clear time');
+  eq(tiers.total, 3300, 'normal full tier total');
 
   const smooth = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300 });
-  eq(smooth.mode, 'smooth-decay', 'hard default smooth decay');
-  eq(smooth.lines.map((l) => [l.kind, l.delta, l.detail ?? null]), [['base', 3000, null], ['timeBonus', 750, null]], 'smooth decay row has no tier');
-  eq(smooth.total, 3750, 'hard smooth total');
+  eq(smooth.lines.map((l) => [l.kind, l.label, l.delta, l.detail ?? null, l.timeSec ?? null]), [
+    ['base', 'meawdoku.scoreBase', 3000, null, null],
+    ['timeBonus', 'meawdoku.scoreTimeClock', 750, null, 300],
+    ['lives', 'meawdoku.scoreLives', 300, null, null],
+  ], 'smooth decay row shows the clear time and no tier');
+  eq(smooth.total, 4050, 'hard smooth total');
 
-  const deducted = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, hintsUsed: 2 });
+  const deducted = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, livesLeft: 2, hintsUsed: 2 });
   eq(deducted.lines.map((l) => [l.kind, l.delta, l.count ?? null]), [
-    ['base', 3000, null], ['timeBonus', 750, null], ['mistakes', -100, 1], ['hints', -200, 2],
-  ], 'mistake and hint rows are separate deductions');
-  eq(deducted.total, 3450, 'deducted total');
-  eq(kinds({ ...win, difficulty: 'easy', mistakes: 2 }), ['base', 'mistakes'], 'easy with mistakes');
-  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', hintsUsed: 1 }).lines.find((l) => l.kind === 'hints')?.delta, -100, 'one hint −100');
-
-  const forcedNone = scoreBreakdownFor({ ...win, difficulty: 'hard', timeBonus: 'none', mistakes: 1 });
-  eq(forcedNone.lines.map((l) => l.kind), ['base', 'mistakes'], 'none omits the time bonus row');
+    ['base', 3000, null], ['timeBonus', 750, null], ['lives', 200, 2], ['hints', -200, 2],
+  ], 'remaining mackerel replace the mistake deduction');
+  eq(deducted.total, 3750, '2 mackerel left and 2 hints');
+  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: 1 }).lines.find((l) => l.kind === 'lives')?.delta, 100, '1 mackerel left +100');
+  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: null }).lines.map((l) => l.kind), ['base', 'timeBonus'], 'lives off: no mackerel row');
+  eq(scoreFor({ ...win, difficulty: 'easy', livesLeft: null }), 1000, 'lives off: no mackerel bonus');
 
   for (const f of [
     { ...win, difficulty: 'easy' },
     { ...win, difficulty: 'normal', timeSec: 100 },
-    { ...win, difficulty: 'normal', timeSec: 400, mistakes: 1, hintsUsed: 1 },
-    { ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, hintsUsed: 2 },
-    { ...win, difficulty: 'hard', timeBonus: 'none', mistakes: 1 },
-    { ...win, difficulty: 'easy', mistakes: 20 },
+    { ...win, difficulty: 'normal', timeSec: 400, mistakes: 1, livesLeft: 2, hintsUsed: 1 },
+    { ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, livesLeft: 2, hintsUsed: 2 },
+    { ...win, difficulty: 'hard', timeBonus: 'none', mistakes: 1, livesLeft: 2 },
+    { ...win, difficulty: 'easy', hintsUsed: 20, livesLeft: 0 },
   ]) {
     const b = scoreBreakdownFor(f);
     eq(b.total, scoreFor(f), 'breakdown total equals scoreFor');

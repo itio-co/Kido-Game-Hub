@@ -128,11 +128,15 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.equal(finalScore, 1000, 'easy default scores the base only, time is not counted: ' + finalScore);
+assert.equal(finalScore, 1300, 'easy default: base 1000 + 3 mackerel left, time is not counted: ' + finalScore);
 assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
 assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
-assert.equal(await page.locator('[data-testid="mwd-break-timeBonus"]').count(), 0, 'easy default omits the time-bonus row');
-assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '1000', 'breakdown total matches the easy base');
+assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
+assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
+assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
+assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '1300', 'breakdown total');
+assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');

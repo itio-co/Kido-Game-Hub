@@ -622,8 +622,8 @@
               <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
                 {#each result.lines as line (line.kind)}
                   <div class="mwd-break-row" data-testid="mwd-break-{line.kind}" data-kind={line.kind}>
-                    <dt>{t(line.label, { n: line.count ?? 0 })}{#if line.detail}<span class="mwd-break-tier"> {t('meawdoku.scoreTier', { tier: t('meawdoku.tier.' + line.detail) })}</span>{/if}</dt>
-                    <dd class:minus={line.delta < 0}>{line.delta < 0 ? '−' + Math.abs(line.delta) : '+' + line.delta}</dd>
+                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + Math.abs(line.delta) : line.delta === 0 ? '0' : '+' + line.delta}</dd>
                   </div>
                 {/each}
                 <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
@@ -632,7 +632,9 @@
                 </div>
               </dl>
             {/if}
-            <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            {#if !result.won}
+              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            {/if}
           {/if}
           <div class="mwd-row">
             <button type="button" class="mwd-ghost" data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
@@ -991,7 +993,7 @@
   .mwd-break-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .mwd-break dt { margin: 0; text-align: left; color: var(--text); font-weight: 600; }
   .mwd-break dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
-  .mwd-break dd.minus { color: var(--text); }
+  .mwd-break dd.minus, .mwd-break dd.zero { color: var(--text); }
   .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
   .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
   .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }

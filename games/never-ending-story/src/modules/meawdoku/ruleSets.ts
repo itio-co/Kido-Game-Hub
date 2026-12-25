@@ -106,13 +106,16 @@ export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
   const halfLife = STAR_TIME_SEC[factsScope(f)] / 2;
   return Math.round(maxBonus / (1 + timeOf(f) / halfLife));
 }
-export type ScoreLineKind = 'base' | 'timeBonus' | 'mistakes' | 'hints';
-/** One row of the win-dialog score breakdown. `label` is a locale key; `detail` is a speed-tier id when there is one. */
-export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier; delta: number; count?: number };
+export type ScoreLineKind = 'base' | 'timeBonus' | 'lives' | 'hints';
+/** One row of the win-dialog score breakdown. `label` is a locale key; `detail` is a speed-tier id; `timeSec` is the clear time shown in the time row. */
+export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier; delta: number; count?: number; timeSec?: number };
 export type ScoreBreakdown = { lines: ScoreLine[]; total: number; mode: TimeBonusMode };
+/** Points for each mackerel still left when the board is cleared. Replaces the old −100 per mistake. */
+export const LIFE_BONUS = 100;
 
 /**
- * Itemized score of a win: base, time bonus (unless the mode is none), mistakes, hints, then the total.
+ * Itemized score of a win: base, time (the clear time is on this row, even when the mode is none),
+ * remaining mackerel (+100 each, omitted when the profile has lives off), hints, then the total.
  * Rows are data, so a later bonus is one more line. A loss has no rows and total 0.
  * The total is the same number scoreFor returns, including the floor at 0.
  */
@@ -122,12 +125,16 @@ export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
   if (!base) return { lines: [], total: 0, mode };
   const n = (k: string) => (typeof f[k] === 'number' ? (f[k] as number) : 0);
   const lines: ScoreLine[] = [{ kind: 'base', label: 'meawdoku.scoreBase', delta: Math.round(base) }];
-  if (mode !== 'none') {
-    const tier = timeBonusTierFor(f, mode);
-    lines.push({ kind: 'timeBonus', label: 'meawdoku.scoreTimeBonus', ...(tier ? { detail: tier } : {}), delta: timeBonusFor(f, mode) });
+  const tier = timeBonusTierFor(f, mode);
+  const timeLabel = mode === 'none' ? 'meawdoku.scoreTimeOnly' : tier ? 'meawdoku.scoreTimeTier' : 'meawdoku.scoreTimeClock';
+  lines.push({
+    kind: 'timeBonus', label: timeLabel, ...(tier ? { detail: tier } : {}),
+    delta: timeBonusFor(f, mode), timeSec: timeOf(f),
+  });
+  if (typeof f.livesLeft === 'number') {
+    const left = Math.max(0, f.livesLeft);
+    lines.push({ kind: 'lives', label: 'meawdoku.scoreLives', delta: left * LIFE_BONUS, count: left });
   }
-  const mistakes = n('mistakes');
-  if (mistakes > 0) lines.push({ kind: 'mistakes', label: 'meawdoku.scoreMistakes', delta: -mistakes * SCORE_COST.perMistake, count: mistakes });
   const hints = n('hintsUsed');
   if (hints > 0) lines.push({ kind: 'hints', label: 'meawdoku.scoreHints', delta: -hints * SCORE_COST.perHint, count: hints });
   const raw = lines.reduce((sum, line) => sum + line.delta, 0);
