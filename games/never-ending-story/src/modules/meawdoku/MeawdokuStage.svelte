@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
-  import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, LabDialog, ShareAction, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
   import { colOf, rowOf } from './engine.ts';
   import { GAME_ID, finishRun } from './events.ts';
@@ -104,6 +104,26 @@
       stars: result.stars, score: result.score, time: formatTime(run.elapsedMs), m: run.mistakes,
     }) : undefined,
   });
+  /** In-game Share (Challenge): share the current board (difficulty + board, no score yet). Hidden on the lesson board. */
+  const boardSharePayload = $derived({
+    module: GAME_ID,
+    gameLabel: t('meawdoku.title'),
+    difficulty: run?.puzzle.difficulty,
+    isLab: true,
+    setting: run ? {
+      schema: 1, module: GAME_ID, moduleVersion: manifest.version,
+      variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1),
+    } : undefined,
+    customText: run ? t('meawdoku.shareBoardText', { diff: t('meawdoku.diff.' + run.puzzle.difficulty), board: run.puzzle.board ?? 1 }) : undefined,
+  });
+  const canShareBoard = $derived($shareEveryGameEnabled && !!getWinShareHandler());
+  let boardSharing = $state(false);
+  async function shareBoard(): Promise<void> {
+    const handler = getWinShareHandler();
+    if (!handler || boardSharing) return;
+    boardSharing = true;
+    try { await handler(boardSharePayload); } finally { boardSharing = false; }
+  }
   const live = $derived(run ? (run.status === 'lost' ? 0 : liveScore(runFacts(run, profileId, settings))) : 0);
   const placed = $derived(run ? run.marks.reduce((n, m) => n + (m === 2 ? 1 : 0), 0) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : formatTime(run.elapsedMs));
@@ -629,6 +649,7 @@
           {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
           {#if settings.maxHints !== 0}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
           <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
+          {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
           {#if settings.controls === 'modeToggle'}
             <button type="button" class="mwd-tool" class:on={run.mode === 'cat'} aria-pressed={run.mode === 'cat'} data-testid="mwd-mode" onclick={flipMode}>{run.mode === 'cat' ? t('meawdoku.modeCat') : t('meawdoku.modeX')}</button>
@@ -990,7 +1011,7 @@
     radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
     animation: mwd-spark 900ms ease; }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
-  .mwd-tools .mwd-tool { background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }

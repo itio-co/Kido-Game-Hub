@@ -372,3 +372,17 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   ok(labs.includes('export async function loadMeawdokuChallenge'), 'challenge loader exists');
   console.log('meawdoku challenge link ok');
 }
+
+{
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes('data-testid="mwd-share-board"'), 'in-game share button exists');
+  ok(stage.includes('canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0'), 'in-game share hidden on the lesson board and behind the share flag');
+  ok(stage.includes("t('meawdoku.shareBoardText'"), 'in-game share uses the board challenge text');
+  const tools = stage.slice(stage.indexOf('data-testid="mwd-tools"'), stage.indexOf('data-testid="mwd-tools"') + 1400);
+  ok(tools.includes('mwd-share-board'), 'in-game share sits in the bottom tool bar');
+  for (const loc of ['th', 'en']) {
+    const j = JSON.parse(readText('../../src/modules/meawdoku/locales/' + loc + '.json'));
+    ok(typeof j['meawdoku.shareBoard'] === 'string' && j['meawdoku.shareBoardText'].includes('{board}') && j['meawdoku.shareBoardText'].includes('{diff}'), loc + ' share strings');
+  }
+  console.log('meawdoku in-game share button ok');
+}

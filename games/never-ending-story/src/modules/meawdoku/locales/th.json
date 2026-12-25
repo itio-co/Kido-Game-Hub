@@ -69,5 +69,7 @@
   "meawdoku.why.single.region": "เบาะนี้เหลือช่องเดียวที่วางแมวได้",
   "meawdoku.why.single.row": "แถว {n} เหลือช่องเดียวที่วางแมวได้",
   "meawdoku.win": "แมวทุกตัวได้เบาะแล้ว",
-  "meawdoku.shareText": "ฉันได้ {stars}★ ใน{game} ระดับ{diff} กระดาน {board} · คะแนน {score} · เวลา {time} · ผิด {m} ครั้ง"
+  "meawdoku.shareText": "ฉันได้ {stars}★ ใน{game} ระดับ{diff} กระดาน {board} · คะแนน {score} · เวลา {time} · ผิด {m} ครั้ง",
+  "meawdoku.shareBoard": "แชร์",
+  "meawdoku.shareBoardText": "มาลองเล่นเหมียวดูกุ ระดับ{diff} กระดาน {board} กัน!"
 }
