@@ -1130,7 +1130,7 @@
               <dl class="mwd-runstats" data-testid="mwd-run-stats">
                 <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
                 <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
-                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(run.elapsedMs)}</dd></div>
+                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
                 <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
               </dl>
             {/if}
