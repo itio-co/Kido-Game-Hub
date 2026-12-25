@@ -1646,7 +1646,16 @@
   .mwd-results .mwd-say { font-size: 22px; }
   .mwd-results .mwd-star-glyph { font-size: 34px; }
   .mwd-results .mwd-stargrid { max-width: 300px; }
-  .mwd-results .mwd-star-label { font-size: 12.5px; }
+  /* Star condition labels: small Thai text reads cramped and blobby when bold, so keep it regular/medium. */
+  .mwd-results .mwd-star-label { font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+  .mwd-results .mwd-starcol.on .mwd-star-label { font-weight: 500; }
+  /* The earned-star outline (-webkit-text-stroke on .mwd-stars .on) was inherited by the labels inside an earned
+     column, which made the small Thai text look thick and blobby. Labels get no stroke or shadow. */
+  .mwd-results .mwd-star-label { -webkit-text-stroke: 0; text-shadow: none; }
+  /* Other small Thai labels on Results: ease the heaviest weights a little. */
+  .mwd-results .mwd-starnew { font-weight: 600; }
+  .mwd-results .mwd-pct { font-weight: 600; }
+  .mwd-results .mwd-runstats dt { font-weight: 400; }
   .mwd-results .mwd-runstats div { padding: 6px 2px; }
   .mwd-results .mwd-break { padding: 7px 12px; gap: 2px; }
   .mwd-results .mwd-row > button, .mwd-results .mwd-end > .mwd-ghost, .mwd-results :global(.mg-share) { min-height: 46px; border-radius: 999px; }
