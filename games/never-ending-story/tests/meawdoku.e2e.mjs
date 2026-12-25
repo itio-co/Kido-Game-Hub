@@ -534,12 +534,15 @@ await page.locator('[data-testid="mwd-board"]').waitFor();
 const boardBefore = await page.locator('[data-testid="mwd-board"]').boundingBox();
 const cat = (row) => cell(row * easy.size + easy.solution[row]);
 await cat(0).click({ clickCount: 2, delay: 30 });
-await page.locator('[data-testid="mwd-combo"]').waitFor();
-assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '1', 'first right cat is Combo x1');
+await page.waitForTimeout(150);
+assert.equal(await stage.getAttribute('data-combo'), '1', 'first right cat is Combo x1');
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'x1 has no praise word yet, so no callout above the cat');
 await cat(1).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '2', 'second right cat within the decay is Combo x2');
-assert.match(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ x2/, 'badge text');
+await page.locator('[data-testid="mwd-combo"]').waitFor();
+assert.doesNotMatch(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ|Combo|x2/, 'callout has no «คอมโบ xN» line');
+assert.equal((await page.locator('[data-testid="mwd-combo-tier"]').innerText()).trim(), 'Great!!', 'callout shows only the big praise word');
 assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid="mwd-combo-bar"]').count(), 0, 'no countdown bar is rendered');
 {
   const badge = await page.locator('[data-testid="mwd-combo"]').boundingBox();
@@ -550,11 +553,11 @@ assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid
   assert.ok(!strip || strip.y + strip.height <= badge.y + 1, 'combo badge does not overlap the rules strip: ' + JSON.stringify({ badge, strip }));
 }
 assert.equal(await stage.getAttribute('data-combo-bonus'), '50', 'x2 earns +50');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!', 'x2 shows Great');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!!', 'x2 shows Great!!');
 await cat(2).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '3', 'third right cat is Combo x3');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'x3 shows Perfect');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!!', 'x3 shows Perfect!!');
 // Rules sheet pauses the decay.
 await page.locator('[data-testid="mwd-rules-btn"]').click();
 await page.locator('[data-testid="mwd-help-card"]').waitFor();
@@ -562,7 +565,7 @@ await page.waitForTimeout(16000); // longer than the 15 s easy decay, so a runni
 await page.locator('[data-testid="mwd-help-close"]').click();
 await page.waitForTimeout(200);
 assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while the rules sheet is open');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'tier name stays while held');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!!', 'tier name stays while held');
 const boardAfter = await page.locator('[data-testid="mwd-board"]').boundingBox();
 assert.ok(boardBefore && boardAfter && Math.abs(boardBefore.y - boardAfter.y) < 1 && Math.abs(boardBefore.height - boardAfter.height) < 1, 'combo badge does not shift the board');
 await page.waitForTimeout(1500);
