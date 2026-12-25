@@ -23,7 +23,10 @@
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
   import { assignRegionColors } from './regionColors.ts';
   import manifest from './module.json';
-  import { parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
+  import { meawdokuChallengeId, parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
+  import BoardLeaderboardSheet from './BoardLeaderboardSheet.svelte';
+  import { percentileCopy, submitBoardScore, type BoardSubmitResult } from '../../lib/leaderboard';
+  import type { PercentileCopy } from '../../lib/boardLeaderboard';
   import { formatScore, liveScore, scoreBreakdownFor, starChecklistFor, starConditionsFor, type ScoreLine, type SpeedTier, type StarCheck, type TimeBonusMode } from './ruleSets.ts';
   import { parseStarBank, recordBoardStars, starsByDifficulty, totalStars, type StarBank } from './starBank.ts';
   import {
@@ -73,6 +76,28 @@
    * A challenge run never overwrites the device's saved lab run or lab prefs.
    */
   let challenge = $state<MeawdokuChallenge | null>(typeof location !== 'undefined' ? parseMeawdokuChallengeHash(location.hash) : null);
+  /** Lobby 🏆: the selected difficulty + current board, as a Challenge when this session came from that Challenge link. */
+  const lobbyIsChallenge = $derived(!!challenge && challenge.difficulty === difficulty && challenge.board === boards[difficulty]);
+  let lbOpen = $state<{ challengeId: string; difficulty: Difficulty; board: number; isChallenge: boolean } | null>(null);
+  function openLeaderboard(d: Difficulty, b: number, isChallenge: boolean): void {
+    lbOpen = { challengeId: meawdokuChallengeId(d, b, isChallenge), difficulty: d, board: b, isChallenge };
+  }
+  /** Win-dialog standing for the finished board (null = loading or unavailable). */
+  let standing = $state<{ challengeId: string; totalPlayers: number; rank: number | null; percentile: number | null } | null>(null);
+  let standingState = $state<'idle' | 'loading' | 'ready' | 'offline'>('idle');
+  let standingSeq = 0;
+  const standingCopy = $derived<PercentileCopy | null>(standing ? percentileCopy(standing, {
+    first: 'meawdoku.lb.first', rank: 'meawdoku.lb.rankOf', percentile: 'meawdoku.lb.higherThan',
+  }) : null);
+  async function reportWin(challengeId: string, score: number, meta: Record<string, number>): Promise<void> {
+    const seq = ++standingSeq;
+    standing = null; standingState = 'loading';
+    const res: BoardSubmitResult | null = await submitBoardScore(challengeId, { score, tieBreaker: meta.timeSec ?? 0, meta });
+    if (seq !== standingSeq) return;
+    if (!res) { standingState = 'offline'; return; }
+    standing = { challengeId, totalPlayers: res.totalPlayers, rank: res.rank, percentile: res.percentile };
+    standingState = 'ready';
+  }
   /** Best stars per (difficulty, board); older saves without it start empty. */
   let starBest = $state<StarBank>(parseStarBank(stored?.starBest));
   const bankTotal = $derived(totalStars(starBest));
@@ -81,6 +106,8 @@
 
   let phase = $state<Phase>('intro');
   let run = $state<Run | null>(null);
+  /** The board on screen was opened from a Challenge link (same difficulty + board as the link). */
+  const runIsChallenge = $derived(!!challenge && !!run && !run.puzzle.tutorial && run.puzzle.difficulty === challenge.difficulty && (run.puzzle.board ?? 0) === challenge.board);
   let profileId = $state('');
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
@@ -358,7 +385,10 @@
         const rec = recordBoardStars(starBest, run.puzzle.difficulty, run.puzzle.board ?? 0, out.stars);
         starBest = rec.bank;
         delta = rec.delta;
-      }
+        void reportWin(meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge), out.score, {
+          stars: out.stars, bestCombo: combo.maxCombo, timeSec: facts.timeSec, mistakes: run.mistakes, hints: run.hintsUsed,
+        });
+      } else { standingSeq++; standing = null; standingState = 'idle'; }
       result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, lines: facts.won ? scoreBreakdownFor(facts).lines : [], won: facts.won, tutorial: false, lesson: null, checks, delta };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
@@ -832,6 +862,7 @@
         <p class="mwd-rulesum" data-testid="mwd-rules">{rulesLine(preview.values, difficulty)}</p>
         <div class="mwd-row">
           {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
+          <button type="button" class="mwd-ghost mwd-trophy" data-testid="mwd-lb-open" aria-label={t('meawdoku.lb.open', { board: boards[difficulty], diff: t('meawdoku.diff.' + difficulty) })} onclick={() => openLeaderboard(difficulty, boards[difficulty], lobbyIsChallenge)}>🏆</button>
           <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
           <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={() => lesson('guide')}>{t('meawdoku.tutorial')}</button>
         </div>
@@ -993,6 +1024,18 @@
               {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
             {/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && run}
+              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
+                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
+                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
+              </button>
+              <dl class="mwd-runstats" data-testid="mwd-run-stats">
+                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
+                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
+                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(run.elapsedMs)}</dd></div>
+                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
+              </dl>
+            {/if}
             {#if result.won && result.lines.length}
               <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
                 {#each result.lines as line (line.kind)}
@@ -1023,6 +1066,9 @@
     {/if}
   {/if}
 </div>
+{#if lbOpen}
+  <BoardLeaderboardSheet board={lbOpen.challengeId} difficulty={lbOpen.difficulty} boardNo={lbOpen.board} isChallenge={lbOpen.isChallenge} onClose={() => (lbOpen = null)} />
+{/if}
 {#if help}
   <LabDialog testid="mwd-help">
     <section class="mwd-card mwd-help" data-testid="mwd-help-card">
@@ -1376,6 +1422,13 @@
   .mwd-coach-step { align-self: flex-start; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 1px 8px; font-size: 11px; font-weight: 800; }
   .mwd-coach-where { font-weight: 800; color: var(--mwd-eye); }
   .mwd-coach-nudge { font-weight: 700; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
+  .mwd-row > .mwd-trophy { flex: 0 0 48px; font-size: 20px; }
+  .mwd-pct { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--mwd-apply) 55%, var(--border)); background: color-mix(in srgb, var(--mwd-apply) 20%, var(--mwd-cream)); color: var(--text); font-weight: 800; font-size: var(--fs-sm, 13px); cursor: pointer; }
+  .mwd-pct[data-state='offline'] { opacity: 0.75; font-weight: 600; }
+  .mwd-runstats { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mwd-runstats div { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: var(--mwd-cream); }
+  .mwd-runstats dt { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .mwd-runstats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
   .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
   .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */

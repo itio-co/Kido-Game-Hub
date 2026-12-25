@@ -31,6 +31,10 @@
       {
         "name": "LIVE_ROOMS",
         "class_name": "LiveRoomDO"
+      },
+      {
+        "name": "BOARD_LEADERBOARD",
+        "class_name": "BoardLeaderboardDO"
       }
     ]
   },
@@ -38,6 +42,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["LiveRoomDO"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["BoardLeaderboardDO"]
     }
   ],
   "d1_databases": [

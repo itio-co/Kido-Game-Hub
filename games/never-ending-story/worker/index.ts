@@ -25,6 +25,8 @@ import { publicSettings } from '../src/modules/settings/server';
 import { publicProfiles } from '../src/modules/profile/server';
 import { publicQuizDecks } from '../src/modules/quiz-dash/server';
 import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
+import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLeaderboard';
+export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
 import { starSpinApi } from '../src/modules/star-spin/server';
 import { corporateConnectApi, checkActiveTenantMember, getTenantMemberNicknames, recordTenantShareLink, type CorpEnv, type CorpSecretStore } from '../src/modules/corporate-connect/server';
@@ -50,6 +52,8 @@ interface Env extends AuthEnv {
   SEND_EMAIL?: CloudflareSendEmailBinding;
   CORP_EMAIL_FROM?: string;
   LIVE_ROOMS?: LiveRoomNamespace;
+  /** Per-board Percentile + Top-100 leaderboards (one SQLite DO per "<game>:<scope>:<id>"). */
+  BOARD_LEADERBOARD?: BoardLeaderboardNamespace;
 
   GOD_ADMIN_PASSWORD?: string;
   GOD_ADMIN_PASSWORD_STORE?: { get(): Promise<string | null | undefined> };
@@ -701,6 +705,12 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
     const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
+  }
+
+  // Per-board leaderboard (game-agnostic): /api/leaderboard/<game>/<scope>/<id>[/score]. GET is public (me when Bearer).
+  if (path.startsWith('/leaderboard/')) {
+    const out = await boardLeaderboardApi(req, env, path, await playerFromToken(env, req));
+    if (out) return out;
   }
 
   if (path === '/leaderboard' && req.method === 'GET') {
