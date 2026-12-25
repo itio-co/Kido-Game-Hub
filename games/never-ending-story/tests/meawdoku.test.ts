@@ -823,10 +823,10 @@ test('combo: a mistake resets the combo to 0 and keeps the earned bonus; pause h
   eq(d.combo, 2, 'right cat after resume within the held time continues the combo');
 });
 
-test('combo: default decay 7 / 5 / 3 s and +50 per step, combo bonus adds to the score', () => {
+test('combo: default decay 15 / 12 / 8 s and +50 per step, combo bonus adds to the score', () => {
   setProfileOverrides({});
-  eq(COMBO_DECAY_SEC, { easy: 7, normal: 5, hard: 3 }, 'defaults');
-  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboDecaySec), [7, 5, 3], 'profile defaults per difficulty');
+  eq(COMBO_DECAY_SEC, { easy: 15, normal: 12, hard: 8 }, 'defaults');
+  eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboDecaySec), [15, 12, 8], 'profile defaults per difficulty');
   eq(DIFFICULTIES.map((d) => settingsFor(d).values.comboStepPoints), [50, 50, 50], '+50 per step');
   ok(MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboDecaySec') && MEAWDOKU_PROFILE_FIELDS.some((f) => f.id === 'comboStepPoints'), 'editable on #/profiles');
   setRuleOverrides({});
