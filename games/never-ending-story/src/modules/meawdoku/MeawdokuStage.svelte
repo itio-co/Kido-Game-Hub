@@ -1,6 +1,14 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
   import lobbyCatUrl from './assets/lobby-cat.webp';
+  import catIconNormalUrl from './assets/cat-icon-normal.webp';
+  import catIconHappyUrl from './assets/cat-icon-happy.webp';
+  import catIconStartledUrl from './assets/cat-icon-startled.webp';
+  import catIconSadUrl from './assets/cat-icon-sad.webp';
+  import mateHappyUrl from './assets/mate-happy.webp';
+  import mateStartledUrl from './assets/mate-startled.webp';
+  import mateSadUrl from './assets/mate-sad.webp';
+
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -38,6 +46,10 @@
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
   } from './sfx.ts';
+
+  /** In-game cat art matching the Lobby mascot (lobby-cat.webp): head icons for board / HUD / dialogs, bust with paws for the companion. */
+  const CAT_ICON: Record<string, string> = { normal: catIconNormalUrl, happy: catIconHappyUrl, startled: catIconStartledUrl, sad: catIconSadUrl };
+  const MATE_ART: Record<string, string> = { normal: lobbyCatUrl, happy: mateHappyUrl, cheer: mateHappyUrl, startled: mateStartledUrl, sad: mateSadUrl };
 
   let { onExit, onResult, paused = false, backHandler = $bindable() }: {
     onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean;
@@ -1064,7 +1076,7 @@
       {/if}
       <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
       <span class="mwd-mate-bed"></span>
-      <span class="mwd-mate-cat">{@render catFace(mascotMood === 'cheer' ? 'happy' : mascotMood)}</span>
+      <span class="mwd-mate-cat"><img class="mwd-cat mwd-mate-img {mascotMood}" src={MATE_ART[mascotMood] ?? lobbyCatUrl} alt="" draggable="false" /></span>
       {#if mascotMood === 'happy' || mascotMood === 'cheer'}<span class="mwd-mate-spark"></span>{/if}
       <svg class="mwd-paw flip" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
     </div>
@@ -1263,67 +1275,7 @@
 {/if}
 
 {#snippet catFace(kind: string)}
-  <svg class="mwd-cat {kind}" viewBox="0 0 64 64" aria-hidden="true">
-    <g class="ear-l">
-      <path class="fur" d="M15 32c-2-10 1-20 10-21 6 0 9 8 7 16-3 2-12 6-17 5z"/>
-      <path class="inner" d="M18 28c-1-6 2-12 7-12 3 1 5 5 4 10-2 1-8 3-11 2z"/>
-    </g>
-    <g class="ear-r">
-      <path class="fur" d="M49 32c2-10-1-20-10-21-6 0-9 8-7 16 3 2 12 6 17 5z"/>
-      <path class="inner" d="M46 28c1-6-2-12-7-12-3 1-5 5-4 10 2 1 8 3 11 2z"/>
-    </g>
-    <ellipse class="fur paw" cx="24" cy="56" rx="6.2" ry="3.4"/>
-    <ellipse class="fur paw" cx="40" cy="56" rx="6.2" ry="3.4"/>
-    <ellipse class="fur head" cx="32" cy="38" rx="23" ry="19"/>
-    <ellipse class="warm" cx="32" cy="44" rx="15" ry="9"/>
-    <ellipse class="hi" cx="24" cy="31" rx="7" ry="4"/>
-    <path class="stripe soft" d="M24 24c2 4 1 8-1 11"/>
-    <path class="stripe" d="M32 21c1 5 0 9 0 13"/>
-    <path class="stripe soft" d="M40 24c-2 4-1 8 1 11"/>
-    <ellipse class="blush" cx="17" cy="43" rx="4.4" ry="2.6"/>
-    <ellipse class="blush" cx="47" cy="43" rx="4.4" ry="2.6"/>
-    <path class="whisker" d="M8 40h10M8 45h10M56 40H46M56 45H46"/>
-    <g class="face face-normal">
-      <ellipse class="ink" cx="23" cy="39" rx="4" ry="4.6"/>
-      <ellipse class="ink" cx="41" cy="39" rx="4" ry="4.6"/>
-      <circle class="catch" cx="21.4" cy="37.4" r="1.45"/>
-      <circle class="catch" cx="24.3" cy="40.4" r="0.55"/>
-      <circle class="catch" cx="39.4" cy="37.4" r="1.45"/>
-      <circle class="catch" cx="42.3" cy="40.4" r="0.55"/>
-      <path class="nose" d="M32 42.2 29.8 45.2q2.2 1.3 4.4 0z"/>
-      <path class="line" d="M26.2 47.2q3 3.2 5.8-.6 2.8 3.8 5.8.6"/>
-    </g>
-    <g class="face face-happy">
-      <path class="line joy" d="M18.6 40q4.4-6 8.8 0"/>
-      <path class="line joy" d="M36.6 40q4.4-6 8.8 0"/>
-      <ellipse class="blush" cx="17" cy="44" rx="5" ry="2.8"/>
-      <ellipse class="blush" cx="47" cy="44" rx="5" ry="2.8"/>
-      <path class="nose" d="M32 42.4 29.8 45.3q2.2 1.2 4.4 0z"/>
-      <path class="smile" d="M27 46.4q5 5.4 10 0-5 2.2-10 0z"/>
-      <path class="spark" d="m50 16 1.1 2.8 2.9.5-2.3 1.8.8 2.8L50 22.4 47.5 24l.8-2.8-2.3-1.8 2.9-.5z"/>
-    </g>
-    <g class="face face-startled">
-      <ellipse class="eye-o" cx="23" cy="38.5" rx="4.6" ry="5"/>
-      <ellipse class="eye-o" cx="41" cy="38.5" rx="4.6" ry="5"/>
-      <circle class="ink" cx="23.6" cy="39.2" r="1.7"/>
-      <circle class="ink" cx="41.6" cy="39.2" r="1.7"/>
-      <circle class="catch" cx="22.2" cy="37.2" r="1"/>
-      <circle class="catch" cx="40.2" cy="37.2" r="1"/>
-      <path class="sweat" d="M12 30c-1.6 3 .2 6 3.2 6 2.2 0 3.4-2.2 2.4-5-1.2-2.2-4-3.2-5.6-1z"/>
-      <path class="line" d="m48 28 3 3-3 3 3 3"/>
-      <ellipse class="smile" cx="32" cy="47.2" rx="2.1" ry="2.4"/>
-    </g>
-    <g class="face face-sad">
-      <path class="line" d="M18 34q4-3 8 1M38 35q4-4 8 1"/>
-      <ellipse class="ink" cx="23" cy="40.5" rx="3.6" ry="3.2"/>
-      <ellipse class="ink" cx="41" cy="40.5" rx="3.6" ry="3.2"/>
-      <path class="catch tear" d="M18.2 43.2c.2 2.4 2.2 3.6 2.2 3.6s1.6-2 1.2-3.8"/>
-      <circle class="catch" cx="21.8" cy="39.4" r="1"/>
-      <circle class="catch" cx="39.8" cy="39.4" r="1"/>
-      <path class="nose" d="M32 43.2 30 45.6q2 1 4 0z"/>
-      <path class="line" d="M27.5 49.2q4.5-2.8 9 0"/>
-    </g>
-  </svg>
+  <img class="mwd-cat {kind}" src={CAT_ICON[kind] ?? catIconNormalUrl} alt="" draggable="false" />
 {/snippet}
 
 {#snippet ruleIcon(dark: readonly number[])}
@@ -1467,7 +1419,8 @@
   }
   /* Top band (46px) is reserved for the combo callout above the companion cat's head, so the badge never overlaps the ears or the rules strip. */
   .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 112px; padding-top: 46px; box-sizing: border-box; pointer-events: none; }
-  .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 64px; height: 64px; margin-bottom: -4px; }
+  .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 86px; height: 64px; margin-bottom: -4px; }
+  .mwd-mate-cat .mwd-mate-img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
   /* Little round cushion the companion sits on. */
   .mwd-mate-bed { position: absolute; left: 50%; bottom: 0; width: 118px; height: 22px; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 45%, var(--mwd-cream)), var(--mwd-wood)); border: 2px solid var(--mwd-wood-edge); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 60%, transparent), 0 3px 5px var(--mwd-ink-14); }
   .mwd-mate-cat :global(.mwd-cat) { width: 100%; height: 100%; }
@@ -1553,7 +1506,7 @@
   .mwd-help .mwd-ricon { width: 40px; height: 40px; }
   .mwd-x.draw { animation: mwd-xin 120ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
   .mwd-x.out { animation: mwd-xout 100ms ease both; }
-  .mwd-cat { width: 84%; height: 84%; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); }
+  .mwd-cat { width: 84%; height: 84%; object-fit: contain; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); pointer-events: none; user-select: none; }
   .mwd-cat .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
   .mwd-cat .inner { fill: var(--mwd-ear-pink); stroke: none; }
   .mwd-cat .warm { fill: var(--mwd-fur-warm); stroke: none; opacity: 0.55; }
