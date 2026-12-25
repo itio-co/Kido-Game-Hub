@@ -8,7 +8,7 @@ import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/bo
 import { findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
-import { STAR_TIME_SEC, liveScore, scoreFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { STAR_TIME_SEC, liveScore, scoreBreakdownFor, scoreFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { GAME_ID, finishRun, onMeawdokuEvent, type MeawdokuEvent } from '../src/modules/meawdoku/events.ts';
 import { MOTION, dur, motionOn } from '../src/modules/meawdoku/motion.ts';
 import { preloadSfx, sfxEnabled, sfxPrepared } from '../src/modules/meawdoku/sfx.ts';
@@ -349,6 +349,57 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
   eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [4500, 1500, 'smooth-decay'], 'finishRun hard smooth decay');
   const finishedMid = finishRun({ ...easyFacts, difficulty: 'normal', won: true, timeSec: 200, timeBonus: 'speed-tiers' });
   eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [2600, 600, 'mid'], 'finishRun normal mid tier');
+});
+
+test('score breakdown: base, time bonus modes, mistakes, hints, total matches score', () => {
+  setRuleOverrides({});
+  const win = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
+  const kinds = (f: typeof win & { difficulty: string; timeBonus?: string }) => scoreBreakdownFor(f).lines.map((l) => l.kind);
+  const sum = (f: Parameters<typeof scoreBreakdownFor>[0]) => scoreBreakdownFor(f).lines.reduce((n, l) => n + l.delta, 0);
+
+  const easy = scoreBreakdownFor({ ...win, difficulty: 'easy' });
+  eq(easy.mode, 'none', 'easy default mode none');
+  eq(easy.lines, [{ kind: 'base', label: 'meawdoku.scoreBase', delta: 1000 }], 'none shows only the base');
+  eq(easy.total, 1000, 'easy total');
+
+  const tiers = scoreBreakdownFor({ ...win, difficulty: 'normal', timeSec: 100 });
+  eq(tiers.mode, 'speed-tiers', 'normal default speed tiers');
+  eq(tiers.lines.map((l) => [l.kind, l.delta, l.detail ?? null]), [['base', 2000, null], ['timeBonus', 1000, 'full']], 'speed tier row carries the tier');
+  eq(tiers.total, 3000, 'normal full tier total');
+  const mid = scoreBreakdownFor({ ...win, difficulty: 'normal', timeSec: 200 });
+  eq(mid.lines.find((l) => l.kind === 'timeBonus')?.detail, 'mid', 'mid tier detail');
+  eq(mid.lines.find((l) => l.kind === 'timeBonus')?.delta, 600, 'mid tier +600');
+
+  const smooth = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300 });
+  eq(smooth.mode, 'smooth-decay', 'hard default smooth decay');
+  eq(smooth.lines.map((l) => [l.kind, l.delta, l.detail ?? null]), [['base', 3000, null], ['timeBonus', 750, null]], 'smooth decay row has no tier');
+  eq(smooth.total, 3750, 'hard smooth total');
+
+  const deducted = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, hintsUsed: 2 });
+  eq(deducted.lines.map((l) => [l.kind, l.delta, l.count ?? null]), [
+    ['base', 3000, null], ['timeBonus', 750, null], ['mistakes', -100, 1], ['hints', -200, 2],
+  ], 'mistake and hint rows are separate deductions');
+  eq(deducted.total, 3450, 'deducted total');
+  eq(kinds({ ...win, difficulty: 'easy', mistakes: 2 }), ['base', 'mistakes'], 'easy with mistakes');
+  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', hintsUsed: 1 }).lines.find((l) => l.kind === 'hints')?.delta, -100, 'one hint −100');
+
+  const forcedNone = scoreBreakdownFor({ ...win, difficulty: 'hard', timeBonus: 'none', mistakes: 1 });
+  eq(forcedNone.lines.map((l) => l.kind), ['base', 'mistakes'], 'none omits the time bonus row');
+
+  for (const f of [
+    { ...win, difficulty: 'easy' },
+    { ...win, difficulty: 'normal', timeSec: 100 },
+    { ...win, difficulty: 'normal', timeSec: 400, mistakes: 1, hintsUsed: 1 },
+    { ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, hintsUsed: 2 },
+    { ...win, difficulty: 'hard', timeBonus: 'none', mistakes: 1 },
+    { ...win, difficulty: 'easy', mistakes: 20 },
+  ]) {
+    const b = scoreBreakdownFor(f);
+    eq(b.total, scoreFor(f), 'breakdown total equals scoreFor');
+    if (sum(f) >= 0) eq(sum(f), b.total, 'rows sum to the total');
+    else eq(b.total, 0, 'a negative sum is floored at 0');
+  }
+  eq(scoreBreakdownFor({ ...win, won: false, difficulty: 'hard' }), { lines: [], total: 0, mode: 'smooth-decay' }, 'a loss has no breakdown');
 });
 
 test('practice menu: meawdoku is a GOD-only lab card', () => {

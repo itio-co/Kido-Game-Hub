@@ -106,9 +106,33 @@ export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
   const halfLife = STAR_TIME_SEC[factsScope(f)] / 2;
   return Math.round(maxBonus / (1 + timeOf(f) / halfLife));
 }
-export function scoreFor(f: Facts): number {
+export type ScoreLineKind = 'base' | 'timeBonus' | 'mistakes' | 'hints';
+/** One row of the win-dialog score breakdown. `label` is a locale key; `detail` is a speed-tier id when there is one. */
+export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier; delta: number; count?: number };
+export type ScoreBreakdown = { lines: ScoreLine[]; total: number; mode: TimeBonusMode };
+
+/**
+ * Itemized score of a win: base, time bonus (unless the mode is none), mistakes, hints, then the total.
+ * Rows are data, so a later bonus is one more line. A loss has no rows and total 0.
+ * The total is the same number scoreFor returns, including the floor at 0.
+ */
+export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
+  const mode = timeBonusModeOf(f);
   const base = baseOf(f);
-  if (!base) return 0;
+  if (!base) return { lines: [], total: 0, mode };
   const n = (k: string) => (typeof f[k] === 'number' ? (f[k] as number) : 0);
-  return Math.max(0, Math.round(base + timeBonusFor(f) - n('mistakes') * SCORE_COST.perMistake - n('hintsUsed') * SCORE_COST.perHint));
+  const lines: ScoreLine[] = [{ kind: 'base', label: 'meawdoku.scoreBase', delta: Math.round(base) }];
+  if (mode !== 'none') {
+    const tier = timeBonusTierFor(f, mode);
+    lines.push({ kind: 'timeBonus', label: 'meawdoku.scoreTimeBonus', ...(tier ? { detail: tier } : {}), delta: timeBonusFor(f, mode) });
+  }
+  const mistakes = n('mistakes');
+  if (mistakes > 0) lines.push({ kind: 'mistakes', label: 'meawdoku.scoreMistakes', delta: -mistakes * SCORE_COST.perMistake, count: mistakes });
+  const hints = n('hintsUsed');
+  if (hints > 0) lines.push({ kind: 'hints', label: 'meawdoku.scoreHints', delta: -hints * SCORE_COST.perHint, count: hints });
+  const raw = lines.reduce((sum, line) => sum + line.delta, 0);
+  return { lines, total: Math.max(0, Math.round(raw)), mode };
+}
+export function scoreFor(f: Facts): number {
+  return scoreBreakdownFor(f).total;
 }

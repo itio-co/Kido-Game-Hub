@@ -14,7 +14,7 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
-  import { liveScore, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
+  import { liveScore, scoreBreakdownFor, type ScoreLine, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
@@ -56,7 +56,7 @@
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
   let msg = $state('');
-  let result = $state<{ stars: number; score: number; timeBonus: number; timeBonusMode: TimeBonusMode; timeBonusTier: SpeedTier | null; won: boolean; tutorial: boolean } | null>(null);
+  let result = $state<{ stars: number; score: number; timeBonus: number; timeBonusMode: TimeBonusMode; timeBonusTier: SpeedTier | null; lines: ScoreLine[]; won: boolean; tutorial: boolean } | null>(null);
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
@@ -203,9 +203,9 @@
     if (!tutorial) {
       const facts = runFacts(run, profileId, settings);
       const out = finishRun(facts, run.puzzle.difficulty + '-' + (run.puzzle.board ?? 0));
-      result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, won: facts.won, tutorial: false };
+      result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, lines: facts.won ? scoreBreakdownFor(facts).lines : [], won: facts.won, tutorial: false };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
-    } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, won: run.status === 'won', tutorial: true };
+    } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
     const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
@@ -618,8 +618,19 @@
               {#each [1, 2, 3] as s (s)}<span class:on={s <= result.stars}>★</span>{/each}
             </p>
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: result.score })}</p>
-            {#if result.won && result.timeBonusMode !== 'none'}
-              <p class="mwd-bonus" data-testid="mwd-time-bonus" data-mode={result.timeBonusMode} data-tier={result.timeBonusTier ?? ''}><span>{result.timeBonusMode === 'speed-tiers' && result.timeBonusTier ? t('meawdoku.timeBonusTier', { bonus: result.timeBonus, tier: t('meawdoku.tier.' + result.timeBonusTier) }) : t('meawdoku.timeBonus', { bonus: result.timeBonus })}</span></p>
+            {#if result.won && result.lines.length}
+              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
+                {#each result.lines as line (line.kind)}
+                  <div class="mwd-break-row" data-testid="mwd-break-{line.kind}" data-kind={line.kind}>
+                    <dt>{t(line.label, { n: line.count ?? 0 })}{#if line.detail}<span class="mwd-break-tier"> {t('meawdoku.scoreTier', { tier: t('meawdoku.tier.' + line.detail) })}</span>{/if}</dt>
+                    <dd class:minus={line.delta < 0}>{line.delta < 0 ? '−' + Math.abs(line.delta) : '+' + line.delta}</dd>
+                  </div>
+                {/each}
+                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                  <dt>{t('meawdoku.scoreTotal')}</dt>
+                  <dd>{result.score}</dd>
+                </div>
+              </dl>
             {/if}
             <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
           {/if}
@@ -976,8 +987,14 @@
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-stat { white-space: nowrap; }
-  .mwd-bonus { margin: 0; display: flex; justify-content: center; }
-  .mwd-bonus span { white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-sm, 13px); font-weight: 800; background: var(--mwd-cream); color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); border: 1px solid var(--border); }
+  .mwd-break { margin: 0; padding: 6px 10px; border-radius: 12px; background: var(--mwd-cream); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 13px); }
+  .mwd-break-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .mwd-break dt { margin: 0; text-align: left; color: var(--text); font-weight: 600; }
+  .mwd-break dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
+  .mwd-break dd.minus { color: var(--text); }
+  .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
+  .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
+  .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
   .mwd-share { display: flex; }
   .mwd-share > :global(.mg-share) { flex: 1; }
   @keyframes mwd-xin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
