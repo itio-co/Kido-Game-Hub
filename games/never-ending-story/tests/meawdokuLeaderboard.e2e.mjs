@@ -81,7 +81,9 @@ const topRows = (n, meRank) => Array.from({ length: n }, (_, i) => ({
   await page.locator('[data-testid="mwd-intro"]').waitFor({ timeout: 20000 });
   const trophy = page.locator('[data-testid="mwd-lb-open"]');
   assert.equal(await trophy.count(), 1, 'Lobby has the 🏆 button');
-  assert.match(await trophy.innerText(), /🏆/);
+  // The Lobby leaderboard card shows a 1-2-3 podium icon (full-screen Lobby redesign) instead of the 🏆 emoji.
+  assert.equal(await trophy.locator('svg.mwd-podium').count(), 1, 'Lobby leaderboard card shows the podium icon');
+  assert.match(await trophy.innerText(), /อันดับคะแนน/, 'Lobby leaderboard card is labelled อันดับคะแนน');
   if (SHOTS) await page.screenshot({ path: SHOTS + '/lobby-trophy-412x915.png' });
   await trophy.click();
   const lb = page.locator('[data-testid="mwd-lb"]');

@@ -156,5 +156,8 @@
   "meawdoku.challengeScore": "Score",
   "meawdoku.challengeTime": "Time",
   "meawdoku.challengeInvite": "You are invited to try the same board",
-  "meawdoku.challengeStart": "Start playing"
+  "meawdoku.challengeStart": "Start playing",
+  "meawdoku.lobbyStars": "Stars collected",
+  "meawdoku.lobbyRank": "Score ranking",
+  "meawdoku.lobbyStart": "Start · Board {n}"
 }

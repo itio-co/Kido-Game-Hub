@@ -156,5 +156,8 @@
   "meawdoku.challengeScore": "คะแนน",
   "meawdoku.challengeTime": "เวลา",
   "meawdoku.challengeInvite": "ชวนมาลองเล่นกระดานเดียวกัน",
-  "meawdoku.challengeStart": "เริ่มเล่นเลย"
+  "meawdoku.challengeStart": "เริ่มเล่นเลย",
+  "meawdoku.lobbyStars": "ดาวสะสม",
+  "meawdoku.lobbyRank": "อันดับคะแนน",
+  "meawdoku.lobbyStart": "เริ่มเล่น · กระดาน {n}"
 }
