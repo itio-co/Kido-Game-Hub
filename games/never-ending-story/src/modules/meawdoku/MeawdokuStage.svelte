@@ -10,7 +10,7 @@
   } from './lesson.ts';
   import { colOf, rowOf } from './engine.ts';
   import {
-    comboFraction, comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
+    comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
     comboLabelFor,
   } from './combo.ts';
   import { GAME_ID, finishRun } from './events.ts';
@@ -160,7 +160,6 @@
   let comboPopId = 0;
   const comboPolicy = $derived({ comboDecaySec: settings.comboDecaySec ?? 0, comboStepPoints: settings.comboStepPoints ?? 50 });
   const comboVisible = $derived(!!run && phase === 'play' && run.status === 'play' && !run.puzzle.tutorial && combo.combo >= 1 && comboOn(comboPolicy));
-  const comboBar = $derived(comboFraction(combo, comboPolicy, comboNow));
   const comboFrozen = $derived(combo.pausedLeftMs !== null);
   const comboLabel = $derived(comboLabelFor(combo.combo));
 
@@ -975,11 +974,18 @@
     <div class="mwd-arena">
     <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
       {#if comboVisible}
+        <!-- Combo callout floats above the companion cat's head; no countdown bar (decay still runs in combo.ts). -->
         <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
-          <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
-          {#if comboLabel}{#key combo.combo}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/key}{/if}
-          <span class="mwd-combo-track"><span class="mwd-combo-fill" data-testid="mwd-combo-bar" style="transform: scaleX({comboBar})"></span></span>
-          {#if comboPop}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/if}
+          {#key combo.combo}
+            <span class="mwd-combo-body">
+              <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
+              {#if comboLabel}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/if}
+            </span>
+            <svg class="mwd-combo-spark l" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+            <svg class="mwd-combo-spark r" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+            <svg class="mwd-combo-spark t" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+          {/key}
+          {#if comboPop}{#key comboPop.id}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/key}{/if}
         </div>
       {/if}
       <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
@@ -1385,7 +1391,8 @@
       inset 0 0 0 5px color-mix(in srgb, var(--mwd-cream) 55%, transparent),
       0 8px 18px var(--mwd-ink-18);
   }
-  .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 66px; pointer-events: none; }
+  /* Top band (46px) is reserved for the combo callout above the companion cat's head, so the badge never overlaps the ears or the rules strip. */
+  .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 112px; padding-top: 46px; box-sizing: border-box; pointer-events: none; }
   .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 64px; height: 64px; margin-bottom: -4px; }
   /* Little round cushion the companion sits on. */
   .mwd-mate-bed { position: absolute; left: 50%; bottom: 0; width: 118px; height: 22px; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 45%, var(--mwd-cream)), var(--mwd-wood)); border: 2px solid var(--mwd-wood-edge); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 60%, transparent), 0 3px 5px var(--mwd-ink-14); }
@@ -1400,7 +1407,7 @@
   @keyframes mwd-cheer { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
   @keyframes mwd-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
   .mwd-board {
-    position: relative; width: min(100%, 100cqh - 72px, 560px); aspect-ratio: 1; max-height: 100%;
+    position: relative; width: min(100%, 100cqh - 118px, 560px); aspect-ratio: 1; max-height: 100%;
     display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
     gap: 3px; border-radius: 10px; background: transparent; touch-action: none; user-select: none;
   }
@@ -1569,21 +1576,57 @@
   @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
   .mwd-combo {
-    position: absolute; left: 0; bottom: 8px; z-index: 3; display: grid; gap: 2px; width: 104px; padding: 4px 8px 5px;
-    border-radius: 12px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
-    font-size: 12px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
+    position: absolute; left: 50%; top: 2px; bottom: auto; transform: translateX(-50%); z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; max-width: 180px; min-height: 36px;
+    padding: 3px 12px 4px; box-sizing: border-box;
+    border-radius: 14px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
+    font-size: 13px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
   }
   .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
+  .mwd-combo-body { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; animation: mwd-combo-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
   .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
-  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); animation: mwd-combo-tier 320ms ease-out; }
-  @keyframes mwd-combo-tier { 0% { opacity: 0; transform: scale(0.7); } 100% { opacity: 1; transform: none; } }
-  .mwd-still .mwd-combo-tier { animation: none; }
-  .mwd-combo-track { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--mwd-ink-12); }
-  .mwd-combo-fill { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); transform-origin: left center; }
-  .mwd-combo-pop { position: absolute; right: -6px; top: -12px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; animation: mwd-combo-pop 900ms ease forwards; }
-  @keyframes mwd-combo-pop { 0% { opacity: 0; transform: translateY(4px) scale(0.8); } 20% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-  .mwd-still .mwd-combo-pop { animation: none; }
+  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); }
+  /* Spring pop-in: overshoot, a playful tilt, then a small settle bounce. */
+  @keyframes mwd-combo-in {
+    0% { opacity: 0; transform: scale(0.3) rotate(-10deg) translateY(6px); }
+    45% { opacity: 1; transform: scale(1.22) rotate(5deg) translateY(-2px); }
+    68% { transform: scale(0.93) rotate(-3deg); }
+    84% { transform: scale(1.05) rotate(1.5deg); }
+    100% { opacity: 1; transform: none; }
+  }
+  /* Mini 4-point sparkles flanking the combo text, bursting outward on each rise. */
+  .mwd-combo-spark { position: absolute; fill: var(--mwd-spark); stroke: color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)); stroke-width: 1.2; stroke-linejoin: round; opacity: 0; pointer-events: none; }
+  .mwd-combo-spark.l { left: -13px; top: 4px; width: 15px; height: 15px; animation: mwd-combo-spark-l 620ms ease-out 60ms both; }
+  .mwd-combo-spark.r { right: -12px; bottom: 3px; width: 13px; height: 13px; animation: mwd-combo-spark-r 620ms ease-out 120ms both; }
+  .mwd-combo-spark.t { right: 14px; top: -9px; width: 9px; height: 9px; animation: mwd-combo-spark-t 560ms ease-out 180ms both; }
+  @keyframes mwd-combo-spark-l {
+    0% { opacity: 0; transform: translate(8px, 4px) scale(0.2) rotate(-30deg); }
+    35% { opacity: 1; transform: translate(0, 0) scale(1.25) rotate(0deg); }
+    70% { opacity: 1; transform: translate(-2px, -2px) scale(1) rotate(15deg); }
+    100% { opacity: 0; transform: translate(-5px, -5px) scale(0.4) rotate(30deg); }
+  }
+  @keyframes mwd-combo-spark-r {
+    0% { opacity: 0; transform: translate(-8px, -4px) scale(0.2) rotate(30deg); }
+    35% { opacity: 1; transform: translate(0, 0) scale(1.25) rotate(0deg); }
+    70% { opacity: 1; transform: translate(2px, 2px) scale(1) rotate(-15deg); }
+    100% { opacity: 0; transform: translate(5px, 4px) scale(0.4) rotate(-30deg); }
+  }
+  @keyframes mwd-combo-spark-t {
+    0% { opacity: 0; transform: translateY(5px) scale(0.2); }
+    35% { opacity: 1; transform: translateY(0) scale(1.3) rotate(20deg); }
+    100% { opacity: 0; transform: translateY(-4px) scale(0.4) rotate(45deg); }
+  }
+  /* +bonus floats up just to the right of the callout, above the cat, never onto it. */
+  .mwd-combo-pop { position: absolute; left: calc(100% + 4px); top: -4px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; white-space: nowrap; animation: mwd-combo-pop 900ms ease forwards; }
+  @keyframes mwd-combo-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.7); } 20% { opacity: 1; transform: scale(1.1); } 35% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+  .mwd-still .mwd-combo-body, .mwd-still .mwd-combo-spark, .mwd-still .mwd-combo-pop { animation: none; }
+  .mwd-still .mwd-combo-spark { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-combo-body, .mwd-combo-spark, .mwd-combo-pop { animation: none !important; }
+    .mwd-combo-spark { opacity: 0; }
+  }
   .mwd-still .mwd-mate-cat, .mwd-still .mwd-mate-spark { animation: none !important; }
   .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {

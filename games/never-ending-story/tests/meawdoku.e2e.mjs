@@ -513,7 +513,15 @@ await cat(1).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '2', 'second right cat within the decay is Combo x2');
 assert.match(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ x2/, 'badge text');
-assert.equal(await page.locator('[data-testid="mwd-combo-bar"]').count(), 1, 'decay bar is shown');
+assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid="mwd-combo-bar"]').count(), 0, 'no countdown bar is rendered');
+{
+  const badge = await page.locator('[data-testid="mwd-combo"]').boundingBox();
+  const head = await page.locator('.mwd-mate-cat').boundingBox();
+  const strip = await page.locator('[data-testid="mwd-strip"]').boundingBox();
+  assert.ok(badge && head && badge.y + badge.height <= head.y + 1, 'combo badge sits above the companion cat head: ' + JSON.stringify({ badge, head }));
+  assert.ok(Math.abs((badge.x + badge.width / 2) - (head.x + head.width / 2)) <= 2, 'combo badge is centred over the companion cat');
+  assert.ok(!strip || strip.y + strip.height <= badge.y + 1, 'combo badge does not overlap the rules strip: ' + JSON.stringify({ badge, strip }));
+}
 assert.equal(await stage.getAttribute('data-combo-bonus'), '50', 'x2 earns +50');
 assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!', 'x2 shows Great');
 await cat(2).click({ clickCount: 2, delay: 30 });
@@ -530,11 +538,8 @@ assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while t
 assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'tier name stays while held');
 const boardAfter = await page.locator('[data-testid="mwd-board"]').boundingBox();
 assert.ok(boardBefore && boardAfter && Math.abs(boardBefore.y - boardAfter.y) < 1 && Math.abs(boardBefore.height - boardAfter.height) < 1, 'combo badge does not shift the board');
-const scale = async () => Number(((await page.locator('[data-testid="mwd-combo-bar"]').getAttribute('style')) || '').match(/scaleX\(([\d.]+)\)/)?.[1] ?? '1');
-const s1 = await scale();
 await page.waitForTimeout(1500);
-const s2 = await scale();
-assert.ok(s2 < s1, 'decay bar shrinks: ' + s1 + ' -> ' + s2);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '3', 'combo still counts while the hidden decay runs');
 await page.waitForTimeout(14500);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 15 s easy decay');
 assert.equal(await stage.getAttribute('data-combo'), '0', 'decay resets combo to 0');
