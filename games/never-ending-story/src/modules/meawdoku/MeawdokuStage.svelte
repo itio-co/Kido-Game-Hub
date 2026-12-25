@@ -102,6 +102,8 @@
   /** Star conditions shown in the rules sheet: the board's difficulty while playing, else the lobby pick. */
   const helpDiff = $derived<Difficulty>(phase !== 'intro' && run && !run.puzzle.tutorial ? run.puzzle.difficulty : difficulty);
   const helpStars = $derived(starConditionsFor(helpDiff));
+  /** Combo guide in the rules sheet: the combo policy of the profile for the difficulty shown. */
+  const helpCombo = $derived(settingsFor(helpDiff, phase !== 'intro' && run && !run.puzzle.tutorial ? profileId || null : pick || null).values);
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
   const n = $derived(run?.puzzle.size ?? SIZE[difficulty]);
   /** Palette slot for each region id, chosen so touching regions get clearly different cushion colours. */
@@ -1035,6 +1037,15 @@
       <p class="mwd-kicker" data-testid="mwd-help-stars-title">{t('meawdoku.starRulesTitle')} · {t('meawdoku.diff.' + helpDiff)}</p>
       <ul class="mwd-starlist" data-testid="mwd-help-stars" data-diff={helpDiff}>
         {#each helpStars as c, k (c.id)}<li data-check={c.id}><span class="mwd-check-star" aria-hidden="true">★</span><span>{k + 1}. {textOf(c.label, c.id)}</span></li>{/each}
+      </ul>
+      <p class="mwd-kicker" data-testid="mwd-help-combo-title">{t('meawdoku.comboRulesTitle')} · {t('meawdoku.diff.' + helpDiff)}</p>
+      <ul class="mwd-starlist" data-testid="mwd-help-combo" data-diff={helpDiff}>
+        {#if helpCombo.comboDecaySec > 0}
+          <li><span>{t('meawdoku.comboRules', { sec: helpCombo.comboDecaySec, pts: helpCombo.comboStepPoints, p2: helpCombo.comboStepPoints * 2 })}</span></li>
+          <li><span>{t('meawdoku.comboRulesTiers')}</span></li>
+        {:else}
+          <li><span>{t('meawdoku.comboRulesOff')}</span></li>
+        {/if}
       </ul>
       <ul class="mwd-howto" data-testid="mwd-help-tips">
         <li>{t('meawdoku.tip.life')}</li>

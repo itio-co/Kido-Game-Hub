@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.2",
+      "date": "2026-12-25",
+      "title": {
+        "en": "Meawdoku: pastel cushions, guided lesson, star bank, combos and all-positive scores",
+        "th": "เหมียวดูกุ: เบาะพาสเทล บทเรียนทีละขั้น กระปุกดาว คอมโบ และคะแนนแบบบวกอย่างเดียว"
+      },
+      "body": {
+        "en": "meawdoku@0.1.2 (with theme@1.3.8 and share@1.3.5): pastel + earth-neutral cushions with neighbour-aware colours; board policy minRegionSize easy 1 / normal 2 / hard 3 with a regenerated 300-board pack; a step-by-step guided lesson and text-only trial hints; share makes a Challenge link to the same board, with a Share button during play; Back from a board or result returns to the Meawdoku Lobby; a lost board offers retry only; all-positive scoring with a profile time bonus (easy none / normal speed tiers / hard smooth decay), +100 per mackerel and hint left, and thousands separators; a 3-condition star checklist with a cumulative star bank; and combos with a decay timer (7 / 5 / 3 s) and arcade tier names.",
+        "th": "meawdoku@0.1.2 (พร้อม theme@1.3.8 และ share@1.3.5): เบาะชุดพาสเทลและเอิร์ธโทนที่จัดสีแบบดูเพื่อนบ้าน นโยบายกระดาน minRegionSize ง่าย 1 ปานกลาง 2 ยาก 3 พร้อมชุดกระดาน 300 กระดานที่สร้างใหม่ บทเรียนสอนเล่นทีละขั้นและคำใบ้กระดานทดลองแบบข้อความอย่างเดียว การแชร์ได้ลิงก์ Challenge ของกระดานเดิม พร้อมปุ่มแชร์ระหว่างเล่น กดย้อนกลับจากกระดานหรือหน้าผลแล้วกลับ Lobby ของเหมียวดูกุ แพ้แล้วเล่นใหม่ได้อย่างเดียว คะแนนแบบบวกอย่างเดียว มีโบนัสเวลาตามโปรไฟล์ (ง่ายไม่คิดเวลา กลางขั้นบันไดความเร็ว ยากเส้นโค้งลดหลั่น) ปลาทูและคำใบ้ที่เหลือ +100 ต่อหน่วย และใส่คอมม่าหลักพัน ดาวแบบเช็กลิสต์ 3 เงื่อนไขพร้อมกระปุกดาวสะสม และคอมโบพร้อมเวลาคอมโบ 7 / 5 / 3 วินาทีกับชื่อคอมโบแบบเกมอาร์เคด"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.2"
+    },
+    {
       "version": "0.13.1",
       "date": "2026-12-25",
       "title": {

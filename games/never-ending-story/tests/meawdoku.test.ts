@@ -840,6 +840,8 @@ test('combo: default decay 7 / 5 / 3 s and +50 per step, combo bonus adds to the
 
 test('combo: tier names Great, Perfect, Excellent, Unbelievable, Unreal, Insane', () => {
   eq([0, 1, 2, 3, 4, 5, 6, 7, 10].map((n) => comboLabelFor(n)), [null, null, 'Great', 'Perfect', 'Excellent', 'Unbelievable', 'Unreal', 'Insane', 'Insane'], 'tier names');
-  const th = read('../../src/modules/meawdoku/locales/th.json');
-  ok(!Object.values(th).some((v) => typeof v === 'string' && /Great|Insane/.test(v)), 'tier names are not translated');
+  const th = read('../../src/modules/meawdoku/locales/th.json') as Record<string, string>;
+  // The rules-sheet combo guide lists the English tier names on purpose (same words in Thai and English).
+  ok(!Object.entries(th).some(([k, v]) => k !== 'meawdoku.comboRulesTiers' && typeof v === 'string' && /Great|Insane/.test(v)), 'tier names are not translated');
+  ok(th['meawdoku.comboRulesTiers'].includes('Great') && th['meawdoku.comboRulesTiers'].includes('Insane'), 'rules sheet lists the combo tier names');
 });

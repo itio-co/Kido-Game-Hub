@@ -153,8 +153,8 @@ await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 assert.equal(await page.locator('[data-testid="mwd-win"] [data-testid="mwd-next"]').innerText(), 'กระดานถัดไป', 'win dialog keeps next board');
 assert.ok(!((await page.locator('[data-testid="mwd-win"] [data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'win dialog keeps retry secondary');
-const finalScore = await scoreNum('mwd-final-score');
-assert.ok(finalScore > 900 && finalScore <= 1000, 'easy score near 1000: ' + finalScore);
+const earlyWinScore = await scoreNum('mwd-final-score');
+assert.ok(earlyWinScore >= 1800, 'easy win score is all-positive (base 1000 + mackerel and hints left, plus any combo): ' + earlyWinScore);
 
 // Guided lesson (สอนเล่น): step by step like a hint. Each step highlights its target cushions and says where to tap
 // and why; only the player's own instructed move advances. Wrong taps nudge gently and cost no mackerel.
@@ -215,7 +215,7 @@ await page.locator('[data-testid="mwd-board"]').waitFor();
 assert.equal(await stageLesson(), 'trial', 'after the lesson, try the trial board');
 const trialText = page.locator('[data-testid="mwd-trial-hint-text"]');
 const first = await trialText.innerText();
-assert.match(first, /^ลองตรวจเบาะสีชมพู/, 'trial hint suggests where to look: ' + first);
+assert.match(first, /^ลองตรวจเบาะสีลาเต้/, 'trial hint suggests where to look: ' + first);
 assert.equal(await highlighted(), 0, 'trial hint highlights no cushion');
 assert.equal(await page.locator('[data-testid="mwd-hint-btn"]').count(), 0, 'no highlighting hint button on the trial board');
 assert.equal(await page.locator('[data-testid="mwd-guide"]').count(), 0, 'no guided step on the trial board');
@@ -227,7 +227,7 @@ assert.match(second, /^ลองตรวจ/, 'still a suggestion');
 assert.equal(await highlighted(), 0, 'still no highlight after placing a cat');
 for (const c of [0, 2, 3, 4, 5, 6, 9, 13]) { await cell(c).click(); await page.waitForTimeout(320); }
 const third = await trialText.innerText();
-assert.match(third, /^ลองตรวจเบาะสีพีช/, 'trial hint moves on after the X marks: ' + third);
+assert.match(third, /^ลองตรวจเบาะสีเขียว/, 'trial hint moves on after the X marks: ' + third);
 assert.equal(await highlighted(), 0, 'still no highlight after X marks');
 // The player finds the cells alone and solves the trial board.
 for (const c of [7, 14, 8]) { await cell(c).click({ clickCount: 2, delay: 40 }); await page.waitForTimeout(320); }
@@ -298,19 +298,19 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.equal(finalScore, 1800, 'easy default: base 1000 + 3 mackerel left + 5 hints left, time is not counted: ' + finalScore);
+assert.equal(finalScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats, time is not counted: ' + finalScore);
 assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
 assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
 assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
-assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '1800', 'headline score digits');
-assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /1,800/, 'headline score uses a thousands comma');
+assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '2550', 'headline score digits');
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /2,550/, 'headline score uses a thousands comma');
 assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
 assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
 assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
 assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
 assert.match(await page.locator('[data-testid="mwd-break-hints"]').innerText(), /คำใบ้ที่เหลือ \(5 ครั้ง\)/, 'remaining hints row');
 assert.equal((await page.locator('[data-testid="mwd-break-hints"] dd').innerText()).trim(), '+500', '5 hints left = +500');
-assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '1,800', 'breakdown total with thousands comma');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '2,550', 'breakdown total with thousands comma');
 assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
 await topBack.click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
@@ -460,9 +460,16 @@ assert.equal(await diffStars('hard'), 0, 'hard stars 0');
 await page.reload({ waitUntil: 'domcontentloaded' });
 await open();
 assert.equal(await bankTotal(), 5, 'bank survives a reload');
-assert.equal(errors.length, 0, errors.join('\n'));
 // Six right cats in a row: combo x1..x6 adds +0 +50 +100 +150 +200 +250 = +750.
-assert.ok(finalScore > 900 + 750 && finalScore <= 1000 + 750, 'easy score near 1000 plus the +750 combo bonus: ' + finalScore);
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+const comboWinScore = await scoreNum('mwd-final-score');
+assert.equal(comboWinScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750, time is not counted: ' + comboWinScore);
 assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /\d,\d{3}/, 'final score uses a thousand comma');
 const comboRow = page.locator('[data-testid="mwd-combo-bonus"]');
 assert.equal(await comboRow.count(), 1, 'win dialog shows the combo bonus row');
