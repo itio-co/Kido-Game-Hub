@@ -2,13 +2,14 @@
   "id": "challenge",
   "name": "Challenge mode",
   "kind": "feature",
-  "version": "1.3.8",
-  "description": "Seeded challenge runs, scoring, share links, protobuf run token, leaderboard views. Jigsaw uses the free-drag board. Shared win result dialog with per-difficulty score bests.",
+  "version": "1.3.9",
+  "description": "1.3.9: Challenge Room codes API (POST /api/challenges, GET /api/challenges/:code) stored in D1 challenge_rooms. Seeded challenge runs, scoring, share links, protobuf run token, leaderboard views. Jigsaw uses the free-drag board. Shared win result dialog with per-difficulty score bests.",
   "entry": "src/modules/challenge/index.ts",
   "publicEntries": [
     "src/modules/challenge/index.ts",
     "src/modules/challenge/proto.ts",
-    "src/modules/challenge/ruleset.ts"
+    "src/modules/challenge/ruleset.ts",
+    "src/modules/challenge/roomServer.ts"
   ],
   "ruleset": true,
   "dependsOn": {

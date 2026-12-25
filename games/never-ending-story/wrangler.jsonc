@@ -81,6 +81,7 @@
       "/never/callback",
       "/never/s/*",
       "/never/r/*",
+      "/never/c/*",
       "/never/api/*",
       "/never/modules.json",
       "/never/playgrounds",

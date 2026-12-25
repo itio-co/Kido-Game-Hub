@@ -25,6 +25,7 @@ import { publicSettings } from '../src/modules/settings/server';
 import { publicProfiles } from '../src/modules/profile/server';
 import { publicQuizDecks } from '../src/modules/quiz-dash/server';
 import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
+import { challengeRoomApi, type ChallengeRoomEnv } from '../src/modules/challenge/roomServer';
 import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLeaderboard';
 export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
@@ -759,6 +760,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   const orgRes = await corporateConnectApi(req, corpEnvOf(env), path);
   if (orgRes) return orgRes;
 
+  // Challenge Room codes (nes-challenge-room-code-6char): POST /api/challenges, GET /api/challenges/:code.
+  const challengeRoom = await challengeRoomApi(req, env as unknown as ChallengeRoomEnv, path);
+  if (challengeRoom) return challengeRoom;
+
   const share = await shareApi(req, shareEnvWithTenantGate(env), path);
   if (share) return share;
 
@@ -872,6 +877,18 @@ export default {
         const headers = new Headers(res.headers);
         headers.set('x-robots-tag', 'noindex, nofollow');
         return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers });
+      }
+      // Challenge Room short link /never/c/:code (case-insensitive): serve the app; the client resolves the code
+      // into the legacy #/challenge/... route before mounting (share/challengeRoom.ts).
+      if (/^\/c\/[^/]+\/?$/i.test(path)) {
+        const res = await asset(req, env, '/index.html', BASE);
+        const headers = new Headers(res.headers);
+        headers.set('cache-control', 'no-store');
+        headers.set('referrer-policy', 'no-referrer');
+        headers.delete('etag');
+        if (res.status !== 200) return new Response(res.body, { status: res.status, headers });
+        const html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);
       if (sharePage) {

@@ -7,6 +7,7 @@ import { startConnectivity } from './lib/connectivity';
 import { hydrateStats } from './lib/offlineStats';
 import { handleCallback, isCallback } from './lib/lineAuth';
 import { captureInviteFromUrl } from './modules/invite';
+import { resolveChallengeRoomFromLocation } from './modules/share/challengeRoom';
 import { readCachedGodAccess } from './modules/god-mode';
 import { can } from './modules/policy';
 import { blockEnabled, cleanUrl, inAppGate } from './lib/inAppBrowser';
@@ -52,6 +53,8 @@ if (gate.action !== 'pass') {
   registerServiceWorker();
   // Open Beta: `?invite=CODE` is kept on this device and removed from the address bar before anything reads the URL.
   captureInviteFromUrl();
+  // Challenge Room short link /never/c/:code: resolve it to the legacy challenge hash before the app mounts.
+  const challengeRoomReady = resolveChallengeRoomFromLocation().catch(() => false);
   // Circuit breaker first (it fast-fails API calls while the server is down), local stats ledger loaded in parallel.
   startConnectivity();
   // Rule overrides God has set (star rules...): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
@@ -59,7 +62,7 @@ if (gate.action !== 'pass') {
   void startSettings();
   // Profiles God stored (module profile): cached copy applies at once, then a refresh. Code defaults apply when nothing is set.
   void startProfiles();
-  void Promise.all([hydrateStats(), pullOnStartup()]).finally(() => {
+  void Promise.all([hydrateStats(), pullOnStartup(), challengeRoomReady]).finally(() => {
     mount(App, { target });
     startBackgroundSync();
   });
