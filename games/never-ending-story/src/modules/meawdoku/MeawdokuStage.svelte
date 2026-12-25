@@ -1,5 +1,6 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
+  import lobbyCatUrl from './assets/lobby-cat.webp';
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -20,7 +21,7 @@
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { MOTION, dur, motionOn } from './motion.ts';
-  import { WinCelebration, gridStagger, type EffectHandle } from '../effects';
+  import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
 
   /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
   const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
@@ -287,10 +288,11 @@
     if (l && typeof l === 'object') { const o = l as { th?: string; en?: string }; return (getLocale() === 'en' ? o.en : o.th) || o.th || o.en || fallback; }
     return fallback;
   }
-  function rulesLine(s: MeawdokuSettings, d: Difficulty): string {
+  /** Lobby caption under the difficulty switcher: size · lives · hints (the board number is on the Start button). */
+  function lobbySpec(s: MeawdokuSettings, d: Difficulty): string {
     const lives = s.lives === 'off' ? t('meawdoku.rule.noLose') : t('meawdoku.rule.lives', { n: s.lives });
     const hints = s.maxHints === null ? t('meawdoku.rule.hintsUnlimited') : s.maxHints === 0 ? t('meawdoku.rule.hintsNone') : t('meawdoku.rule.hints', { n: s.maxHints });
-    return `${t('meawdoku.board', { n: boards[d] })} · ${t('meawdoku.size', { n: SIZE[d] })} · ${lives} · ${hints}`;
+    return `${t('meawdoku.size', { n: SIZE[d] })} · ${lives} · ${hints}`;
   }
   function warm(): void {
     preloadSfx();
@@ -848,6 +850,8 @@
   onDestroy(() => { document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
+  /** Lobby profile sheet (the ⚙️ round button); replaces the old <select> on the Lobby face. */
+  let profileSheet = $state(false);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -916,42 +920,96 @@
       </section>
     </LabDialog>
   {:else if phase === 'intro'}
-    <LabDialog testid="mg-howto-intro">
-      <section class="mwd-card" data-testid="mwd-intro">
-        <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
-        <p class="mwd-bank" data-testid="mwd-star-bank" data-total={bankTotal}>{t('meawdoku.starBank', { n: bankTotal })}</p>
-        {@render ruleCards(false)}
-        <ul class="mwd-howto" data-testid="mwd-howto">
-          <li>{t('meawdoku.ctrl.tap')}</li>
-          <li>{t('meawdoku.ctrl.double')}</li>
-          <li>{t('meawdoku.ctrl.drag')}</li>
-          <li>{t('meawdoku.tip.life')}</li>
-          <li>{t('meawdoku.tip.mode')}</li>
-        </ul>
-        <div class="mwd-field">
-          <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
-          <div class="mwd-seg" role="radiogroup" aria-labelledby="mwd-diff-label" data-testid="mwd-diff">
-            {#each DIFFICULTIES as d (d)}
-              <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}><span>{t('meawdoku.diff.' + d)}</span><small class="mwd-seg-stars" data-testid="mwd-diff-stars" data-diff={d} data-stars={bankByDiff[d]}>{t('meawdoku.starBankDiff', { n: bankByDiff[d] })}</small></button>
+    <!-- Full-screen Lobby (nes-meawdoku-lobby-redesign): no dialog wrapper; watermark background, round utility pills,
+         two widget cards (star bank + board leaderboard), cat mascot over the title badge, and the bottom CTA stack. -->
+    <section class="mwd-lobby" data-testid="mwd-intro">
+      <div class="mwd-lobby-bgwrap" aria-hidden="true">
+      <svg class="mwd-lobby-bg" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="mwd-lobby-pattern" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+            <g class="mwd-wm" transform="translate(14 16) rotate(-12)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+            <g class="mwd-wm" transform="translate(80 22) rotate(10)">
+              <path d="M0 7c5-6 14-6 19 0-5 6-14 6-19 0z"/><path d="M18 7l7-5v10z"/>
+              <circle cx="5" cy="6" r="1.1" class="mwd-wm-dot"/>
+            </g>
+            <path class="mwd-wm" transform="translate(40 84)" d="M9 0l2.6 5.6 6.1.7-4.5 4.2 1.2 6L9 13.5 3.6 16.5l1.2-6L.3 6.3l6.1-.7z"/>
+            <g class="mwd-wm" transform="translate(92 92) rotate(14)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#mwd-lobby-pattern)"/>
+      </svg>
+      </div>
+
+      <div class="mwd-lobby-tools" data-testid="mwd-lobby-tools">
+        <button type="button" class="mwd-round" data-testid="mwd-open-howto" aria-label={t('meawdoku.howtoTitle')} title={t('meawdoku.howtoTitle')} onclick={() => (help = true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.2a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.2-1.7 2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="mwd-round" data-testid="mwd-tutorial" aria-label={t('meawdoku.tutorial')} title={t('meawdoku.tutorial')} onclick={() => lesson('guide')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.4 4.6 4 5v13c3.4-.4 6 0 8 1.5 2-1.5 4.6-1.9 8-1.5V5c-3.4-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+        </button>
+        {#if profileChoices.length}
+          <button type="button" class="mwd-round" class:on={!!pick} data-testid="mwd-profile-btn" aria-label={t('meawdoku.profileLabel')} title={t('meawdoku.profileLabel')} aria-haspopup="dialog" aria-expanded={profileSheet} onclick={() => (profileSheet = true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M19.2 13.6a7.4 7.4 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L13.7 2h-3.4l-.4 2.9a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.4 2.9h3.4l.4-2.9a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+          </button>
+        {/if}
+      </div>
+
+      <div class="mwd-lobby-widgets">
+        <div class="mwd-widget mwd-widget-stars" data-testid="mwd-star-bank" data-total={bankTotal}>
+          <svg class="mwd-widget-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 35l-12 6.4 2.5-13.4-9.9-9.4 13.5-1.8z" /></svg>
+          <b class="mwd-widget-num" aria-label={t('meawdoku.starBank', { n: bankTotal })}><span aria-hidden="true">★</span> {bankTotal}</b>
+          <span class="mwd-widget-label">{t('meawdoku.lobbyStars')}</span>
+        </div>
+        <button type="button" class="mwd-widget mwd-widget-rank mwd-trophy" data-testid="mwd-lb-open" aria-label={t('meawdoku.lb.open', { board: boards[difficulty], diff: t('meawdoku.diff.' + difficulty) })} onclick={() => openLeaderboard(difficulty, boards[difficulty], lobbyIsChallenge)}>
+          <svg class="mwd-podium" viewBox="0 0 72 48" aria-hidden="true">
+            <rect class="p2" x="4" y="22" width="21" height="24" rx="4"/>
+            <rect class="p1" x="25.5" y="12" width="21" height="34" rx="4"/>
+            <rect class="p3" x="47" y="28" width="21" height="18" rx="4"/>
+            <text x="14.5" y="38.5">2</text><text x="36" y="33">1</text><text x="57.5" y="41">3</text>
+            <path class="crown" d="M29 8.5l2.2-5 2.6 3 2.2-4.5 2.2 4.5 2.6-3 2.2 5z"/>
+          </svg>
+          <span class="mwd-widget-label mwd-widget-title">{t('meawdoku.lobbyRank')}</span>
+          <span class="mwd-widget-sub">{t('meawdoku.diff.' + difficulty)} · {t('meawdoku.board', { n: boards[difficulty] })}</span>
+        </button>
+      </div>
+
+      <div class="mwd-lobby-hero">
+        {#if !still}<SparkleStars count={6} seed={11} minSize={9} maxSize={16} margin={6} testid="mwd-lobby-sparkles" />{/if}
+        <div class="mwd-lobby-cat" aria-hidden="true"><img src={lobbyCatUrl} alt="" draggable="false" data-testid="mwd-lobby-cat" /></div>
+        <h2 class="mwd-lobby-title" data-testid="mwd-lobby-title">{t('meawdoku.title')}</h2>
+      </div>
+
+      <div class="mwd-lobby-cta">
+        {#if saved}<button type="button" class="mwd-lobby-resume" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
+        <button type="button" class="mwd-lobby-play" data-testid="mwd-start" onclick={start}>{t('meawdoku.lobbyStart', { n: boards[difficulty] })}</button>
+        <div class="mwd-lobby-seg" role="radiogroup" aria-label={t('meawdoku.diffLabel')} data-testid="mwd-diff">
+          {#each DIFFICULTIES as d (d)}
+            <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}><span>{t('meawdoku.diff.' + d)}</span><small class="mwd-seg-stars" data-testid="mwd-diff-stars" data-diff={d} data-stars={bankByDiff[d]}>{t('meawdoku.starBankDiff', { n: bankByDiff[d] })}</small></button>
+          {/each}
+        </div>
+        <p class="mwd-rulesum mwd-lobby-spec" data-testid="mwd-rules">{lobbySpec(preview.values, difficulty)}</p>
+      </div>
+
+      {#if profileSheet}
+        <div class="mwd-lobby-sheetbg" role="presentation" onclick={() => (profileSheet = false)}></div>
+        <div class="mwd-lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="mwd-profile-title" data-testid="mwd-profile-sheet">
+          <p class="mwd-lobby-sheet-title" id="mwd-profile-title">{t('meawdoku.profileLabel')}</p>
+          <div class="mwd-lobby-profiles" role="radiogroup" aria-labelledby="mwd-profile-title" data-testid="mwd-profile" data-value={pick}>
+            <button type="button" role="radio" aria-checked={pick === ''} class:sel={pick === ''} data-testid="mwd-profile-opt" data-profile="" onclick={() => { pick = ''; profileSheet = false; }}>{t('meawdoku.profileAuto')}</button>
+            {#each profileChoices as p (p.id)}
+              <button type="button" role="radio" aria-checked={pick === p.id} class:sel={pick === p.id} data-testid="mwd-profile-opt" data-profile={p.id} onclick={() => { pick = p.id; profileSheet = false; }}>{textOf(p.label, p.id)}</button>
             {/each}
           </div>
+          <button type="button" class="mwd-ghost" data-testid="mwd-profile-close" onclick={() => (profileSheet = false)}>{t('meawdoku.close')}</button>
         </div>
-        <label class="mwd-field">{t('meawdoku.profileLabel')}
-          <select bind:value={pick} data-testid="mwd-profile">
-            <option value="">{t('meawdoku.profileAuto')}</option>
-            {#each profileChoices as p (p.id)}<option value={p.id}>{textOf(p.label, p.id)}</option>{/each}
-          </select>
-        </label>
-        <p class="mwd-rulesum" data-testid="mwd-rules">{rulesLine(preview.values, difficulty)}</p>
-        <div class="mwd-row">
-          {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
-          <button type="button" class="mwd-ghost mwd-trophy" data-testid="mwd-lb-open" aria-label={t('meawdoku.lb.open', { board: boards[difficulty], diff: t('meawdoku.diff.' + difficulty) })} onclick={() => openLeaderboard(difficulty, boards[difficulty], lobbyIsChallenge)}>🏆</button>
-          <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
-          <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={() => lesson('guide')}>{t('meawdoku.tutorial')}</button>
-        </div>
-        <button type="button" class="mwd-primary" data-testid="mwd-start" onclick={start}>{t('meawdoku.start')}</button>
-      </section>
-    </LabDialog>
+      {/if}
+    </section>
   {:else if phase === 'building'}
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
@@ -1352,11 +1410,6 @@
   .mwd-hello .mwd-cat { width: 84px; height: 84px; }
   .mwd-howto { margin: 0; padding: 6px 10px 6px 22px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border)); font-size: var(--fs-sm, 13px); line-height: 1.45; }
   .mwd-howto li { margin: 4px 0; }
-  .mwd-field { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  .mwd-field select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; padding: 0 8px; }
-  .mwd-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .mwd-seg button { min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 3px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-weight: 800; }
-  .mwd-seg button.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .mwd-rulesum, .mwd-msg, .mwd-meta, .mwd-say { margin: 0; }
   .mwd-rulesum, .mwd-msg, .mwd-meta { font-size: var(--fs-sm, 13px); color: var(--text-muted); text-align: center; }
   .mwd-say { font-weight: 800; text-align: center; }
@@ -1540,7 +1593,6 @@
   .mwd-coach-step { align-self: flex-start; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 1px 8px; font-size: 11px; font-weight: 800; }
   .mwd-coach-where { font-weight: 800; color: var(--mwd-eye); }
   .mwd-coach-nudge { font-weight: 700; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
-  .mwd-row > .mwd-trophy { flex: 0 0 48px; font-size: 20px; }
   .mwd-pct { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--mwd-apply) 55%, var(--border)); background: color-mix(in srgb, var(--mwd-apply) 20%, var(--mwd-cream)); color: var(--text); font-weight: 800; font-size: var(--fs-sm, 13px); cursor: pointer; }
   .mwd-pct[data-state='offline'] { opacity: 0.75; font-weight: 600; }
   .mwd-runstats { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -1564,9 +1616,7 @@
   .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
   .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
   .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
-  .mwd-bank { margin: -4px 0 0; align-self: center; padding: 2px 12px; border-radius: 999px; font-weight: 800; font-size: var(--fs-sm, 13px); background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 18%, var(--hud)); color: var(--text); border: 1px solid color-mix(in srgb, var(--mwd-apply, var(--accent)) 45%, var(--border)); }
   .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
-  .mwd-seg button.sel .mwd-seg-stars { color: var(--text); }
   /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
   .mwd-starwrap { width: 100%; }
   /* Columns pulled together and centred instead of spread across the dialog; each column stays wide enough for the normal/hard goal label to wrap into 2 lines. */
@@ -1647,5 +1697,185 @@
   .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
     .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
+  }
+
+  /* ===== Full-screen Lobby (nes-meawdoku-lobby-redesign) ===== */
+  .mwd:has(> .mwd-lobby) { padding: 0; gap: 0; }
+  .mwd-lobby {
+    position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--mwd-cream) 55%, var(--surface)), transparent 70%),
+      var(--surface);
+    color: var(--text);
+  }
+  .mwd-lobby-bgwrap { position: absolute; inset: 0; overflow: hidden; overflow: clip; pointer-events: none; z-index: 0; }
+  .mwd-lobby-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.13; }
+  .mwd-lobby-bg .mwd-wm { fill: var(--mwd-wood-edge); }
+  .mwd-lobby-bg .mwd-wm-dot { fill: var(--surface); }
+  .mwd-lobby > :not(.mwd-lobby-bgwrap):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
+
+  .mwd-lobby-tools { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; min-height: 40px; padding-right: 68px; box-sizing: border-box; }
+  .mwd-round {
+    width: 40px; height: 40px; padding: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+    background: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface));
+    color: var(--mwd-eye);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)), 0 5px 10px var(--mwd-ink-12);
+  }
+  .mwd-round svg { width: 22px; height: 22px; }
+  .mwd-round.on { background: color-mix(in srgb, var(--mwd-apply) 28%, var(--mwd-cream)); }
+  .mwd-round:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)); }
+
+  .mwd-lobby-widgets { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; max-width: 520px; width: 100%; }
+  .mwd-widget {
+    min-height: 124px; padding: 10px 8px 12px; border-radius: 22px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    color: var(--mwd-eye); font: inherit; text-align: center;
+  }
+  .mwd-widget-stars {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-spark) 55%, var(--mwd-cream)), color-mix(in srgb, var(--mwd-spark) 22%, var(--mwd-cream)));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--mwd-spark)), 0 9px 16px var(--mwd-ink-12);
+  }
+  .mwd-widget-star { width: 46px; height: 46px; }
+  .mwd-widget-star path { fill: var(--mwd-spark); stroke: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); stroke-width: 2.4; stroke-linejoin: round; }
+  .mwd-widget-num { font-size: 30px; line-height: 1.1; font-weight: 900; letter-spacing: 0.5px; color: var(--mwd-eye); }
+  .mwd-widget-num span { color: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); }
+  .mwd-widget-label { font-size: 13px; font-weight: 800; color: color-mix(in srgb, var(--mwd-eye) 82%, var(--mwd-cream)); }
+  .mwd-widget-rank {
+    cursor: pointer;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-c5) 42%, var(--mwd-cream)), color-mix(in srgb, var(--mwd-c5) 18%, var(--mwd-cream)));
+    border-color: color-mix(in srgb, var(--mwd-c5) 55%, var(--mwd-wood-edge));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-c5) 45%, var(--mwd-wood-edge)), 0 9px 16px var(--mwd-ink-12);
+  }
+  .mwd-widget-rank:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-c5) 45%, var(--mwd-wood-edge)); }
+  .mwd-podium { width: 78px; height: 52px; }
+  .mwd-podium rect { stroke: var(--mwd-eye); stroke-width: 1.8; stroke-linejoin: round; }
+  .mwd-podium .p1 { fill: var(--mwd-spark); }
+  .mwd-podium .p2 { fill: color-mix(in srgb, var(--mwd-fish) 35%, var(--mwd-cream)); }
+  .mwd-podium .p3 { fill: color-mix(in srgb, var(--mwd-apply) 45%, var(--mwd-cream)); }
+  .mwd-podium text { font-size: 13px; font-weight: 900; text-anchor: middle; fill: var(--mwd-eye); font-family: inherit; }
+  .mwd-podium .crown { fill: var(--mwd-apply); stroke: var(--mwd-eye); stroke-width: 1.4; stroke-linejoin: round; }
+  .mwd-widget-title { font-size: 15px; color: var(--mwd-eye); }
+  .mwd-widget-sub { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--mwd-eye) 75%, var(--mwd-cream)); }
+
+  .mwd-lobby-hero { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 6px 0; }
+  /* New lobby mascot (512×403 art): sits above the title pill; only the bottom curve of the two paws
+     (lowest ~5% of the art, below the chin line at ~94%) rests on the pill's top border. */
+  .mwd-lobby-cat {
+    position: relative; z-index: 2; width: 176px; margin-bottom: -8px; display: flex; justify-content: center;
+    filter: drop-shadow(0 4px 4px var(--mwd-cat-shadow));
+    transform-origin: 50% 100%;
+    animation: mwd-lobby-breathe 3s ease-in-out infinite;
+  }
+  .mwd-lobby-cat img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; }
+  .mwd-lobby-title {
+    position: relative; z-index: 1; margin: 0; padding: 14px 34px 12px; border-radius: 999px;
+    font-size: 40px; line-height: 1.1; font-weight: 900; letter-spacing: 1px;
+    color: var(--mwd-eye);
+    background: color-mix(in srgb, var(--mwd-cream) 88%, var(--surface));
+    border: 3px solid color-mix(in srgb, var(--mwd-wood-edge) 85%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border)), 0 12px 22px var(--mwd-ink-14);
+    text-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-fur-warm) 80%, transparent);
+  }
+
+  .mwd-lobby-cta { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 8px; }
+  .mwd-lobby-play {
+    min-height: 62px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 22px; font-weight: 900; letter-spacing: 0.3px;
+    color: var(--mwd-apply-ink);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-apply) 88%, var(--mwd-spark)), var(--mwd-apply));
+    border: 2px solid color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye));
+    box-shadow: 0 6px 0 color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)), 0 12px 20px var(--mwd-ink-16);
+    text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-eye) 35%, transparent);
+  }
+  .mwd-lobby-play:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)); }
+  .mwd-lobby-resume {
+    min-height: 40px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800;
+    color: var(--mwd-eye); background: color-mix(in srgb, var(--mwd-c3) 30%, var(--mwd-cream));
+    border: 2px solid color-mix(in srgb, var(--mwd-c3) 45%, var(--mwd-wood-edge));
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-c3) 40%, var(--mwd-wood-edge));
+  }
+  .mwd-lobby-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; border-radius: 999px;
+    background: color-mix(in srgb, var(--mwd-wood) 32%, var(--surface));
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+    box-shadow: inset 0 2px 3px var(--mwd-ink-12);
+  }
+  .mwd-lobby-seg button {
+    min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+    padding: 3px 4px; border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+    background: transparent; color: var(--text); font: inherit; font-weight: 800;
+  }
+  .mwd-lobby-seg button.sel {
+    background: color-mix(in srgb, var(--mwd-cream) 90%, var(--surface));
+    border-color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-wood-edge));
+    color: var(--mwd-eye);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+  }
+  .mwd-lobby-seg .mwd-seg-stars { color: var(--text-muted); }
+  .mwd-lobby-seg button.sel .mwd-seg-stars { color: color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye)); }
+  .mwd-lobby-spec { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+
+  .mwd-lobby-sheetbg { position: absolute; inset: 0; z-index: 5; background: var(--scrim); }
+  .mwd-lobby-sheet {
+    position: absolute; z-index: 6; top: 60px; right: 14px; width: min(260px, calc(100% - 28px)); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px;
+    background: color-mix(in srgb, var(--mwd-cream) 85%, var(--surface)); color: var(--mwd-eye);
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)), 0 14px 26px var(--mwd-ink-20);
+  }
+  .mwd-lobby-sheet-title { margin: 0; font-weight: 900; text-align: center; }
+  .mwd-lobby-profiles { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+  .mwd-lobby-profiles button {
+    min-height: 42px; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 800; text-align: left; padding: 0 12px;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 55%, var(--border));
+    background: color-mix(in srgb, var(--mwd-paper) 80%, var(--surface)); color: var(--mwd-eye);
+  }
+  .mwd-lobby-profiles button.sel { border-color: var(--mwd-apply); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mwd-apply) 60%, transparent); }
+
+  @media (max-height: 870px) {
+    .mwd-lobby-widgets { margin-top: 10px; }
+    .mwd-widget { min-height: 112px; }
+    .mwd-lobby-title { font-size: 36px; }
+    .mwd-lobby-play { min-height: 58px; }
+  }
+  @media (max-height: 760px) {
+    .mwd-widget { min-height: 100px; }
+    .mwd-lobby-title { font-size: 32px; padding: 8px 28px 10px; }
+  }
+  @media (min-width: 700px) {
+    .mwd-lobby-widgets { margin-top: 20px; }
+  }
+
+  /* ===== Lobby animations: entrance pop, cat breathing, watermark drift (off when still / reduced motion) ===== */
+  @keyframes mwd-lobby-breathe {
+    0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+    50% { transform: translateY(-3px) scale(1.012, 1.028) rotate(-0.8deg); }
+  }
+  @keyframes mwd-lobby-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes mwd-lobby-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-66px, -66px, 0); }
+  }
+  .mwd-lobby-widgets { animation: mwd-lobby-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-hero { animation: mwd-lobby-pop 280ms 80ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-cta { animation: mwd-lobby-pop 260ms 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-tools { animation: mwd-lobby-pop 240ms both; }
+  .mwd-lobby-bg { inset: -66px; width: calc(100% + 132px); height: calc(100% + 132px); animation: mwd-lobby-drift 48s linear infinite alternate; }
+  .mwd-still .mwd-lobby-cat, .mwd-still .mwd-lobby-widgets, .mwd-still .mwd-lobby-hero, .mwd-still .mwd-lobby-cta,
+  .mwd-still .mwd-lobby-tools, .mwd-still .mwd-lobby-bg { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-lobby-cat, .mwd-lobby-widgets, .mwd-lobby-hero, .mwd-lobby-cta, .mwd-lobby-tools, .mwd-lobby-bg { animation: none; }
+  }
+  @media (max-height: 870px) {
+    .mwd-lobby-cat { width: 164px; margin-bottom: -7px; }
+  }
+  @media (max-height: 760px) {
+    .mwd-lobby-cat { width: 150px; margin-bottom: -6px; }
   }
 </style>

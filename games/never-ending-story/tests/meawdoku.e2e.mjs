@@ -49,10 +49,24 @@ const open = async () => {
 const scoreNum = async (id) => Number((await page.locator('[data-testid="' + id + '"]').innerText()).replace(/\D+/g, ''));
 
 await open();
-assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons on the intro');
-assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 5, 'each tip is its own bullet');
-assert.match(await page.locator('[data-testid="mwd-howto"]').innerText(), /ปลาทู/, 'a wrong cat costs a mackerel');
-assert.doesNotMatch(await page.locator('[data-testid="mwd-howto"]').innerText(), /ตั้งค่า/, 'sound tip is not in the list');
+// Full-screen Lobby: no dialog wrapper, and the rule icons / tip bullets moved off the Lobby face into the how-to sheet (?).
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-intro"]').count(), 0, 'Lobby is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 0, 'no rule icons on the Lobby face');
+assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-howto"]').count(), 0, 'no tip bullets on the Lobby face');
+assert.equal(await page.locator('[data-testid="mwd-lobby-title"]').innerText(), 'เหมียวดูกุ', 'Lobby shows the title badge');
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-card"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-help-card"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons in the how-to sheet');
+assert.match(await page.locator('[data-testid="mwd-help-tips"]').innerText(), /ปลาทู/, 'a wrong cat costs a mackerel');
+assert.doesNotMatch(await page.locator('[data-testid="mwd-help-tips"]').innerText(), /ตั้งค่า/, 'sound tip is not in the list');
+await page.locator('[data-testid="mwd-help-close"]').click();
+await page.locator('[data-testid="mwd-help-card"]').waitFor({ state: 'detached' });
+// Profile picker moved into the gear sheet.
+await page.locator('[data-testid="mwd-profile-btn"]').click();
+await page.locator('[data-testid="mwd-profile-sheet"]').waitFor();
+assert.ok(await page.locator('[data-testid="mwd-profile"] [data-testid="mwd-profile-opt"]').count() >= 2, 'profile sheet lists profiles');
+await page.locator('[data-testid="mwd-profile-close"]').click();
+await page.locator('[data-testid="mwd-profile-sheet"]').waitFor({ state: 'detached' });
 assert.equal(await stage.getAttribute('data-sfx'), 'ready', 'sound buffers preloaded on the intro');
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
 assert.match(await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').innerText(), /^ปานกลาง/, 'normal shows ปานกลาง');
