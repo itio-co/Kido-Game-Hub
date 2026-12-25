@@ -1,5 +1,6 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
+  import lobbyCatUrl from './assets/lobby-cat.webp';
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -10,7 +11,7 @@
   } from './lesson.ts';
   import { colOf, rowOf } from './engine.ts';
   import {
-    comboFraction, comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
+    comboOn, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo, type ComboState,
     comboLabelFor,
   } from './combo.ts';
   import { GAME_ID, finishRun } from './events.ts';
@@ -19,11 +20,18 @@
     select, setMode, showHint, tick, toggleX, undo, type HintStep, type Run,
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
-  import { dur, motionOn } from './motion.ts';
+  import { MOTION, dur, motionOn } from './motion.ts';
+  import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
+
+  /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
+  const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
   import { assignRegionColors } from './regionColors.ts';
   import manifest from './module.json';
-  import { parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
+  import { meawdokuChallengeId, parseMeawdokuChallengeHash, type MeawdokuChallenge } from './challengeLink.ts';
+  import BoardLeaderboardSheet from './BoardLeaderboardSheet.svelte';
+  import { percentileCopy, submitBoardScore, type BoardSubmitResult } from '../../lib/leaderboard';
+  import type { PercentileCopy } from '../../lib/boardLeaderboard';
   import { formatScore, liveScore, scoreBreakdownFor, starChecklistFor, starConditionsFor, type ScoreLine, type SpeedTier, type StarCheck, type TimeBonusMode } from './ruleSets.ts';
   import { parseStarBank, recordBoardStars, starsByDifficulty, totalStars, type StarBank } from './starBank.ts';
   import {
@@ -53,7 +61,7 @@
   type Saved = { run: Run; profile: string; pick: string; comboBonus?: number; maxCombo?: number };
   /** Older saved lesson boards have no lesson kind; they were free play, which is now the trial board. */
   const lessonOf = (p: Run['puzzle']): LessonKind | null => (p.tutorial ? p.lesson ?? 'trial' : null);
-  type Phase = 'intro' | 'building' | 'play' | 'end';
+  type Phase = 'intro' | 'challenge' | 'building' | 'play' | 'end';
   type Fx = { id: number; kind: 'xin' | 'xout' | 'drag' | 'cat' | 'bad' | 'clear' | 'auto' | 'undo'; cells: number[]; focus: number };
 
   function readJson<T>(key: string): T | null {
@@ -73,6 +81,35 @@
    * A challenge run never overwrites the device's saved lab run or lab prefs.
    */
   let challenge = $state<MeawdokuChallenge | null>(typeof location !== 'undefined' ? parseMeawdokuChallengeHash(location.hash) : null);
+  /** Lobby 🏆: the selected difficulty + current board, as a Challenge when this session came from that Challenge link. */
+  const lobbyIsChallenge = $derived(!!challenge && challenge.difficulty === difficulty && challenge.board === boards[difficulty]);
+  let lbOpen = $state<{ challengeId: string; difficulty: Difficulty; board: number; isChallenge: boolean } | null>(null);
+  function openLeaderboard(d: Difficulty, b: number, isChallenge: boolean): void {
+    lbOpen = { challengeId: meawdokuChallengeId(d, b, isChallenge), difficulty: d, board: b, isChallenge };
+  }
+  /** Win-dialog standing for the finished board (null = loading or unavailable). */
+  let standing = $state<{ challengeId: string; totalPlayers: number; rank: number | null; percentile: number | null } | null>(null);
+  let standingState = $state<'idle' | 'loading' | 'ready' | 'offline'>('idle');
+  let standingSeq = 0;
+  const standingCopy = $derived<PercentileCopy | null>(standing ? percentileCopy(standing, {
+    first: 'meawdoku.lb.first', rank: 'meawdoku.lb.rankOf', percentile: 'meawdoku.lb.higherThan',
+  }) : null);
+  async function reportWin(challengeId: string, score: number, meta: Record<string, number>): Promise<void> {
+    const seq = ++standingSeq;
+    standing = null; standingState = 'loading';
+    const res: BoardSubmitResult | null = await submitBoardScore(challengeId, { score, tieBreaker: meta.timeSec ?? 0, meta });
+    if (seq !== standingSeq) return;
+    if (!res) { standingState = 'offline'; return; }
+    standing = { challengeId, totalPlayers: res.totalPlayers, rank: res.rank, percentile: res.percentile };
+    standingState = 'ready';
+  }
+  /**
+   * Challenge Intro (nes-meawdoku-challenge-intro-card): a challenge link first shows the challenger's result
+   * (stars, total score, clear time; never an itemised breakdown) with the game's identity and a Start button.
+   * The board, and so the timer, starts only when the player presses Start.
+   */
+  let challengeFromOutside = challenge !== null;
+  const challengeHasRecord = $derived(!!challenge && (challenge.score !== null || challenge.time !== null || challenge.stars !== null));
   /** Best stars per (difficulty, board); older saves without it start empty. */
   let starBest = $state<StarBank>(parseStarBank(stored?.starBest));
   const bankTotal = $derived(totalStars(starBest));
@@ -81,6 +118,8 @@
 
   let phase = $state<Phase>('intro');
   let run = $state<Run | null>(null);
+  /** The board on screen was opened from a Challenge link (same difficulty + board as the link). */
+  const runIsChallenge = $derived(!!challenge && !!run && !run.puzzle.tutorial && run.puzzle.difficulty === challenge.difficulty && (run.puzzle.board ?? 0) === challenge.board);
   let profileId = $state('');
   let settings = $state<MeawdokuSettings>(settingsFor('easy').values);
   let hint = $state<HintStep | null>(null);
@@ -89,6 +128,16 @@
   let fx = $state<Fx | null>(null);
   let sfxReady = $state(false);
   let boardEl = $state<HTMLDivElement | null>(null);
+  /** Bumped for every fresh board from begin(); the center-out cushion stagger plays on each bump. */
+  let introSeq = $state(0);
+  $effect(() => {
+    const seq = introSeq;
+    const el = boardEl;
+    if (!seq || !el || still) return;
+    const size = Number(el.style.getPropertyValue('--n')) || undefined;
+    const handle: EffectHandle = gridStagger(el.querySelectorAll<HTMLElement>('.mwd-cell'), { size, disabled: still });
+    return () => handle.stop();
+  });
   let fxId = 0;
   let endTimer = 0;
   let buildTimer = 0;
@@ -126,7 +175,6 @@
   let comboPopId = 0;
   const comboPolicy = $derived({ comboDecaySec: settings.comboDecaySec ?? 0, comboStepPoints: settings.comboStepPoints ?? 50 });
   const comboVisible = $derived(!!run && phase === 'play' && run.status === 'play' && !run.puzzle.tutorial && combo.combo >= 1 && comboOn(comboPolicy));
-  const comboBar = $derived(comboFraction(combo, comboPolicy, comboNow));
   const comboFrozen = $derived(combo.pausedLeftMs !== null);
   const comboLabel = $derived(comboLabelFor(combo.combo));
 
@@ -240,10 +288,11 @@
     if (l && typeof l === 'object') { const o = l as { th?: string; en?: string }; return (getLocale() === 'en' ? o.en : o.th) || o.th || o.en || fallback; }
     return fallback;
   }
-  function rulesLine(s: MeawdokuSettings, d: Difficulty): string {
+  /** Lobby caption under the difficulty switcher: size · lives · hints (the board number is on the Start button). */
+  function lobbySpec(s: MeawdokuSettings, d: Difficulty): string {
     const lives = s.lives === 'off' ? t('meawdoku.rule.noLose') : t('meawdoku.rule.lives', { n: s.lives });
     const hints = s.maxHints === null ? t('meawdoku.rule.hintsUnlimited') : s.maxHints === 0 ? t('meawdoku.rule.hintsNone') : t('meawdoku.rule.hints', { n: s.maxHints });
-    return `${t('meawdoku.board', { n: boards[d] })} · ${t('meawdoku.size', { n: SIZE[d] })} · ${lives} · ${hints}`;
+    return `${t('meawdoku.size', { n: SIZE[d] })} · ${lives} · ${hints}`;
   }
   function warm(): void {
     preloadSfx();
@@ -327,10 +376,39 @@
       run = newRun(p);
       combo = newCombo(); comboPop = null;
       phase = 'play';
+      introSeq += 1;
       last = performance.now();
     }, 20);
   }
   function start(): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty]); }
+  /** Challenge Intro → the exact linked board; the run (and its timer) is created here, not when the link opened. */
+  function startChallenge(): void {
+    if (!challenge) return;
+    wake(); playTap(hear());
+    begin(challenge.difficulty, challenge.board);
+  }
+  /** Show the Challenge Intro for a link (no board is built, nothing is timed). */
+  function showChallengeIntro(next: MeawdokuChallenge): void {
+    window.clearTimeout(buildTimer);
+    window.clearTimeout(endTimer);
+    clearArm();
+    drag = null;
+    challenge = next;
+    difficulty = next.difficulty;
+    boards = { ...boards, [next.difficulty]: next.board };
+    hint = null; msg = ''; result = null; fx = null; help = false; run = null;
+    phase = 'challenge';
+  }
+  /**
+   * Leave the challenge session for Meawdoku's own Lobby. The in-memory difficulty / board numbers go back to the
+   * device's saved lab prefs, so the Lobby shows what the player had before opening the link.
+   */
+  function leaveChallenge(): void {
+    challenge = null;
+    difficulty = stored && DIFFICULTIES.includes(stored.difficulty) ? stored.difficulty : 'easy';
+    boards = { easy: 1, normal: 1, hard: 1, ...(stored?.boards ?? {}) };
+    toLobby();
+  }
   function lesson(kind: LessonKind): void { wake(); playTap(hear()); begin(difficulty, boards[difficulty], kind); }
   function resume(): void {
     if (!saved) return;
@@ -358,13 +436,17 @@
         const rec = recordBoardStars(starBest, run.puzzle.difficulty, run.puzzle.board ?? 0, out.stars);
         starBest = rec.bank;
         delta = rec.delta;
-      }
+        void reportWin(meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge), out.score, {
+          stars: out.stars, bestCombo: combo.maxCombo, timeSec: facts.timeSec, mistakes: run.mistakes, hints: run.hintsUsed,
+        });
+      } else { standingSeq++; standing = null; standingState = 'idle'; }
       result = { stars: out.stars, score: out.score, timeBonus: out.timeBonus, timeBonusMode: out.timeBonusMode, timeBonusTier: out.timeBonusTier, lines: facts.won ? scoreBreakdownFor(facts).lines : [], won: facts.won, tutorial: false, lesson: null, checks, delta };
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
     if (run.status === 'won') playWin(hear()); else playLose(hear());
-    const wait = dur(settings.animations, run.status === 'won' ? 900 : 500);
+    // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
+    const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
     if (wait <= 0) phase = 'end';
     else endTimer = window.setTimeout(() => { phase = 'end'; }, wait);
   }
@@ -387,15 +469,21 @@
     drag = null;
     hint = null; msg = ''; result = null; fx = null; help = false;
     if (clearPage) { takeFirstClearPage(); clearPage = false; afterClear = null; }
-    if (phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
+    if (!challenge && phase === 'play' && run && run.status === 'play' && !run.puzzle.tutorial) {
       const s: Saved = { run: $state.snapshot(run) as Run, profile: profileId, pick, comboBonus: combo.comboBonusTotal, maxCombo: combo.maxCombo };
       writeJson(RUN_KEY, s); saved = s;
     }
+    // A challenge session returns to its Challenge Intro, not the Lobby.
+    if (challenge) { run = null; phase = 'challenge'; return; }
     phase = 'intro';
   }
   /** One step back: a board, the lesson, the building screen or a result returns to the Lobby; the Lobby leaves Meawdoku. */
   function stepBack(): void {
     if (phase === 'intro') { onExit(); return; }
+    // Challenge Intro: a link opened from outside the app leaves Meawdoku; one opened from inside returns to the Lobby.
+    if (phase === 'challenge') { if (challengeFromOutside) onExit(); else leaveChallenge(); return; }
+    // A challenge board, its result or a lesson opened from the rules returns to the Challenge Intro first.
+    if (challenge) { showChallengeIntro(challenge); return; }
     toLobby();
   }
   $effect(() => {
@@ -682,6 +770,7 @@
   }
   function leaveLesson(): void {
     playTap(hear());
+    if (challenge) { showChallengeIntro(challenge); return; }
     phase = 'intro';
     run = null;
     guideNudge = '';
@@ -740,16 +829,11 @@
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
-    if (challenge) {
-      boards = { ...boards, [challenge.difficulty]: challenge.board };
-      begin(challenge.difficulty, challenge.board);
-    }
+    if (challenge) showChallengeIntro(challenge);
     challengeHashListener = (): void => {
       const next = parseMeawdokuChallengeHash(location.hash);
       if (!next) return;
-      challenge = next;
-      boards = { ...boards, [next.difficulty]: next.board };
-      begin(next.difficulty, next.board);
+      showChallengeIntro(next);
     };
     window.addEventListener('hashchange', challengeHashListener);
     onVisibility();
@@ -766,6 +850,8 @@
   onDestroy(() => { document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
+  /** Lobby profile sheet (the ⚙️ round button); replaces the old <select> on the Lobby face. */
+  let profileSheet = $state(false);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -802,42 +888,128 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="mwd" class:mwd-still={still} data-gameplay="minigame" data-testid="mwd-stage" data-phase={phase} data-difficulty={run?.puzzle.difficulty ?? difficulty} data-board={run?.puzzle.board ?? boards[difficulty]} data-mistakes={run?.mistakes ?? 0} data-hints={run?.hintsUsed ?? 0} data-profile={profileId} data-sfx={sfxReady ? 'ready' : 'wait'} data-controls={settings.controls} data-lesson={lessonKind ?? ""} data-combo={combo.combo} data-combo-bonus={combo.comboBonusTotal} data-max-combo={combo.maxCombo}>
-  {#if phase === 'intro'}
+  {#if phase === 'challenge' && challenge}
     <LabDialog testid="mg-howto-intro">
-      <section class="mwd-card" data-testid="mwd-intro">
+      <section class="mwd-card mwd-chal" data-testid="mwd-challenge-intro" data-difficulty={challenge.difficulty} data-board={challenge.board} data-record={challengeHasRecord ? 'yes' : 'no'}>
         <div class="mwd-hello" aria-hidden="true">{@render catFace('happy')}</div>
-        <p class="mwd-bank" data-testid="mwd-star-bank" data-total={bankTotal}>{t('meawdoku.starBank', { n: bankTotal })}</p>
-        {@render ruleCards(false)}
-        <ul class="mwd-howto" data-testid="mwd-howto">
-          <li>{t('meawdoku.ctrl.tap')}</li>
-          <li>{t('meawdoku.ctrl.double')}</li>
-          <li>{t('meawdoku.ctrl.drag')}</li>
-          <li>{t('meawdoku.tip.life')}</li>
-          <li>{t('meawdoku.tip.mode')}</li>
-        </ul>
-        <div class="mwd-field">
-          <span id="mwd-diff-label">{t('meawdoku.diffLabel')}</span>
-          <div class="mwd-seg" role="radiogroup" aria-labelledby="mwd-diff-label" data-testid="mwd-diff">
-            {#each DIFFICULTIES as d (d)}
-              <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}><span>{t('meawdoku.diff.' + d)}</span><small class="mwd-seg-stars" data-testid="mwd-diff-stars" data-diff={d} data-stars={bankByDiff[d]}>{t('meawdoku.starBankDiff', { n: bankByDiff[d] })}</small></button>
-            {/each}
+        <h2 class="mwd-chal-title" data-testid="mwd-challenge-title">{t('meawdoku.title')}</h2>
+        <p class="mwd-chal-about" data-testid="mwd-challenge-about">{t('meawdoku.challengeAbout')}</p>
+        <p class="mwd-chal-badge" data-testid="mwd-challenge-board">{t('meawdoku.diff.' + challenge.difficulty)} · {t('meawdoku.board', { n: challenge.board })}</p>
+        {#if challengeHasRecord}
+          <div class="mwd-chal-record" data-testid="mwd-challenge-record">
+            <p class="mwd-chal-kicker">{t('meawdoku.challengeRecord')}</p>
+            {#if challenge.stars !== null}
+              <p class="mwd-stars mwd-chal-stars" data-testid="mwd-challenge-stars" data-stars={challenge.stars} aria-label={t('meawdoku.starsLabel', { n: challenge.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={s < challenge.stars}>★</span>{/each}
+              </p>
+            {/if}
+            <div class="mwd-chal-stats">
+              {#if challenge.score !== null}
+                <div class="mwd-chal-stat"><span>{t('meawdoku.challengeScore')}</span><b data-testid="mwd-challenge-score">{formatScore(challenge.score)}</b></div>
+              {/if}
+              {#if challenge.time !== null}
+                <div class="mwd-chal-stat"><span>{t('meawdoku.challengeTime')}</span><b data-testid="mwd-challenge-time">{formatTime(challenge.time * 1000)}</b></div>
+              {/if}
+            </div>
           </div>
-        </div>
-        <label class="mwd-field">{t('meawdoku.profileLabel')}
-          <select bind:value={pick} data-testid="mwd-profile">
-            <option value="">{t('meawdoku.profileAuto')}</option>
-            {#each profileChoices as p (p.id)}<option value={p.id}>{textOf(p.label, p.id)}</option>{/each}
-          </select>
-        </label>
-        <p class="mwd-rulesum" data-testid="mwd-rules">{rulesLine(preview.values, difficulty)}</p>
-        <div class="mwd-row">
-          {#if saved}<button type="button" class="mwd-ghost" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
-          <button type="button" class="mwd-ghost" data-testid="mwd-open-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
-          <button type="button" class="mwd-ghost" data-testid="mwd-tutorial" onclick={() => lesson('guide')}>{t('meawdoku.tutorial')}</button>
-        </div>
-        <button type="button" class="mwd-primary" data-testid="mwd-start" onclick={start}>{t('meawdoku.start')}</button>
+        {:else}
+          <p class="mwd-chal-invite" data-testid="mwd-challenge-invite">{t('meawdoku.challengeInvite')}</p>
+        {/if}
+        <button type="button" class="mwd-primary mwd-chal-start" data-testid="mwd-challenge-start" onclick={startChallenge}>{t('meawdoku.challengeStart')}</button>
+        <button type="button" class="mwd-ghost" data-testid="mwd-challenge-howto" onclick={() => (help = true)}>{t('meawdoku.howtoTitle')}</button>
       </section>
     </LabDialog>
+  {:else if phase === 'intro'}
+    <!-- Full-screen Lobby (nes-meawdoku-lobby-redesign): no dialog wrapper; watermark background, round utility pills,
+         two widget cards (star bank + board leaderboard), cat mascot over the title badge, and the bottom CTA stack. -->
+    <section class="mwd-lobby" data-testid="mwd-intro">
+      <div class="mwd-lobby-bgwrap" aria-hidden="true">
+      <svg class="mwd-lobby-bg" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="mwd-lobby-pattern" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+            <g class="mwd-wm" transform="translate(14 16) rotate(-12)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+            <g class="mwd-wm" transform="translate(80 22) rotate(10)">
+              <path d="M0 7c5-6 14-6 19 0-5 6-14 6-19 0z"/><path d="M18 7l7-5v10z"/>
+              <circle cx="5" cy="6" r="1.1" class="mwd-wm-dot"/>
+            </g>
+            <path class="mwd-wm" transform="translate(40 84)" d="M9 0l2.6 5.6 6.1.7-4.5 4.2 1.2 6L9 13.5 3.6 16.5l1.2-6L.3 6.3l6.1-.7z"/>
+            <g class="mwd-wm" transform="translate(92 92) rotate(14)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#mwd-lobby-pattern)"/>
+      </svg>
+      </div>
+
+      <div class="mwd-lobby-tools" data-testid="mwd-lobby-tools">
+        <button type="button" class="mwd-round" data-testid="mwd-open-howto" aria-label={t('meawdoku.howtoTitle')} title={t('meawdoku.howtoTitle')} onclick={() => (help = true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.2a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.2-1.7 2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="mwd-round" data-testid="mwd-tutorial" aria-label={t('meawdoku.tutorial')} title={t('meawdoku.tutorial')} onclick={() => lesson('guide')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.4 4.6 4 5v13c3.4-.4 6 0 8 1.5 2-1.5 4.6-1.9 8-1.5V5c-3.4-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+        </button>
+        {#if profileChoices.length}
+          <button type="button" class="mwd-round" class:on={!!pick} data-testid="mwd-profile-btn" aria-label={t('meawdoku.profileLabel')} title={t('meawdoku.profileLabel')} aria-haspopup="dialog" aria-expanded={profileSheet} onclick={() => (profileSheet = true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M19.2 13.6a7.4 7.4 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L13.7 2h-3.4l-.4 2.9a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.4 2.9h3.4l.4-2.9a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+          </button>
+        {/if}
+      </div>
+
+      <div class="mwd-lobby-widgets">
+        <div class="mwd-widget mwd-widget-stars" data-testid="mwd-star-bank" data-total={bankTotal}>
+          <svg class="mwd-widget-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5l5.9 12.3 13.5 1.8-9.9 9.4 2.5 13.4L24 35l-12 6.4 2.5-13.4-9.9-9.4 13.5-1.8z" /></svg>
+          <b class="mwd-widget-num" aria-label={t('meawdoku.starBank', { n: bankTotal })}><span aria-hidden="true">★</span> {bankTotal}</b>
+          <span class="mwd-widget-label">{t('meawdoku.lobbyStars')}</span>
+        </div>
+        <button type="button" class="mwd-widget mwd-widget-rank mwd-trophy" data-testid="mwd-lb-open" aria-label={t('meawdoku.lb.open', { board: boards[difficulty], diff: t('meawdoku.diff.' + difficulty) })} onclick={() => openLeaderboard(difficulty, boards[difficulty], lobbyIsChallenge)}>
+          <svg class="mwd-podium" viewBox="0 0 72 48" aria-hidden="true">
+            <rect class="p2" x="4" y="22" width="21" height="24" rx="4"/>
+            <rect class="p1" x="25.5" y="12" width="21" height="34" rx="4"/>
+            <rect class="p3" x="47" y="28" width="21" height="18" rx="4"/>
+            <text x="14.5" y="38.5">2</text><text x="36" y="33">1</text><text x="57.5" y="41">3</text>
+            <path class="crown" d="M29 8.5l2.2-5 2.6 3 2.2-4.5 2.2 4.5 2.6-3 2.2 5z"/>
+          </svg>
+          <span class="mwd-widget-label mwd-widget-title">{t('meawdoku.lobbyRank')}</span>
+          <span class="mwd-widget-sub">{t('meawdoku.diff.' + difficulty)} · {t('meawdoku.board', { n: boards[difficulty] })}</span>
+        </button>
+      </div>
+
+      <div class="mwd-lobby-hero">
+        {#if !still}<SparkleStars count={6} seed={11} minSize={9} maxSize={16} margin={6} testid="mwd-lobby-sparkles" />{/if}
+        <div class="mwd-lobby-cat" aria-hidden="true"><img src={lobbyCatUrl} alt="" draggable="false" data-testid="mwd-lobby-cat" /></div>
+        <h2 class="mwd-lobby-title" data-testid="mwd-lobby-title">{t('meawdoku.title')}</h2>
+      </div>
+
+      <div class="mwd-lobby-cta">
+        {#if saved}<button type="button" class="mwd-lobby-resume" data-testid="mwd-resume" onclick={resume}>{t('meawdoku.resume', { diff: t('meawdoku.diff.' + saved.run.puzzle.difficulty), n: saved.run.puzzle.tutorial ? 0 : saved.run.puzzle.board ?? 1 })}</button>{/if}
+        <button type="button" class="mwd-lobby-play" data-testid="mwd-start" onclick={start}>{t('meawdoku.lobbyStart', { n: boards[difficulty] })}</button>
+        <div class="mwd-lobby-seg" role="radiogroup" aria-label={t('meawdoku.diffLabel')} data-testid="mwd-diff">
+          {#each DIFFICULTIES as d (d)}
+            <button type="button" role="radio" aria-checked={d === difficulty} class:sel={d === difficulty} data-testid="mwd-diff-btn" data-diff={d} onclick={() => (difficulty = d)}><span>{t('meawdoku.diff.' + d)}</span><small class="mwd-seg-stars" data-testid="mwd-diff-stars" data-diff={d} data-stars={bankByDiff[d]}>{t('meawdoku.starBankDiff', { n: bankByDiff[d] })}</small></button>
+          {/each}
+        </div>
+        <p class="mwd-rulesum mwd-lobby-spec" data-testid="mwd-rules">{lobbySpec(preview.values, difficulty)}</p>
+      </div>
+
+      {#if profileSheet}
+        <div class="mwd-lobby-sheetbg" role="presentation" onclick={() => (profileSheet = false)}></div>
+        <div class="mwd-lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="mwd-profile-title" data-testid="mwd-profile-sheet">
+          <p class="mwd-lobby-sheet-title" id="mwd-profile-title">{t('meawdoku.profileLabel')}</p>
+          <div class="mwd-lobby-profiles" role="radiogroup" aria-labelledby="mwd-profile-title" data-testid="mwd-profile" data-value={pick}>
+            <button type="button" role="radio" aria-checked={pick === ''} class:sel={pick === ''} data-testid="mwd-profile-opt" data-profile="" onclick={() => { pick = ''; profileSheet = false; }}>{t('meawdoku.profileAuto')}</button>
+            {#each profileChoices as p (p.id)}
+              <button type="button" role="radio" aria-checked={pick === p.id} class:sel={pick === p.id} data-testid="mwd-profile-opt" data-profile={p.id} onclick={() => { pick = p.id; profileSheet = false; }}>{textOf(p.label, p.id)}</button>
+            {/each}
+          </div>
+          <button type="button" class="mwd-ghost" data-testid="mwd-profile-close" onclick={() => (profileSheet = false)}>{t('meawdoku.close')}</button>
+        </div>
+      {/if}
+    </section>
   {:else if phase === 'building'}
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
@@ -860,11 +1032,7 @@
       {/if}
     </div>
     {@render ruleCards(true)}
-    {#if hint}
-      <section class="mwd-hint" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
-        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
-      </section>
-    {:else if guided && guide}
+    {#if !hint && guided && guide}
       <section class="mwd-hint mwd-coach" data-testid="mwd-guide" data-rule={guide.ruleId} data-step={guideStep} data-action={guide.action} data-targets={guidePending.join(',')} aria-live="polite">
         <span class="mwd-coach-step" data-testid="mwd-guide-step">{t('meawdoku.guide.step', { k: guideStep, n: guidePathStates.length })}</span>
         <p class="mwd-coach-where" data-testid="mwd-guide-where">{t('meawdoku.' + guideWhere(guide, settings.controls, guidePending.length), { n: guidePending.length })}</p>
@@ -880,11 +1048,18 @@
     <div class="mwd-arena">
     <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
       {#if comboVisible}
+        <!-- Combo callout floats above the companion cat's head; no countdown bar (decay still runs in combo.ts). -->
         <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
-          <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
-          {#if comboLabel}{#key combo.combo}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/key}{/if}
-          <span class="mwd-combo-track"><span class="mwd-combo-fill" data-testid="mwd-combo-bar" style="transform: scaleX({comboBar})"></span></span>
-          {#if comboPop}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/if}
+          {#key combo.combo}
+            <span class="mwd-combo-body">
+              <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
+              {#if comboLabel}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/if}
+            </span>
+            <svg class="mwd-combo-spark l" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+            <svg class="mwd-combo-spark r" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+            <svg class="mwd-combo-spark t" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
+          {/key}
+          {#if comboPop}{#key comboPop.id}<span class="mwd-combo-pop" data-testid="mwd-combo-pop">+{fmt(comboPop.n)}</span>{/key}{/if}
         </div>
       {/if}
       <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
@@ -942,14 +1117,16 @@
             {/if}
           </div>
         {/each}
-        {#if run.status === 'won' && !still}<div class="mwd-spark" aria-hidden="true"></div>{/if}
+        {#if run.status === 'won' && !still}
+          <WinCelebration preset="board" scope={boardEl} waveSelector=".mwd-cell .mwd-cat" waveOptions={{ order: 'diagonal', size: run.puzzle.size, each: 0.08, hop: 12 }} confettiTokens={WIN_CONFETTI_TOKENS} sparkleCount={14} sparkleSeed={run.puzzle.size * 11} />
+        {/if}
       </div>
     </div>
     </div>
     <p class="mwd-msg" data-testid="mwd-msg" aria-live="polite">{msg}</p>
     {#if phase === 'play' && run.status === 'play'}
       {#if hint}
-        <div class="mwd-row">
+        <div class="mwd-row mwd-hint-actions">
           <button type="button" class="mwd-ghost" data-testid="mwd-hint-cancel" onclick={cancelHint}>{t('meawdoku.cancel')}</button>
           <button type="button" class="mwd-primary mwd-apply" data-testid="mwd-hint-accept" onclick={takeHint}>{t('meawdoku.accept')}</button>
         </div>
@@ -978,21 +1155,43 @@
     {:else if phase === 'end' && result}
       <LabDialog testid="mg-lab-win">
         <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
-          <div class="mwd-hello" aria-hidden="true">{@render catFace(result.won ? 'happy' : 'sad')}</div>
+          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
+          <div class="mwd-hello" aria-hidden="true">
+            {@render catFace(result.won ? 'happy' : 'sad')}
+          </div>
           <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
           {#if !result.tutorial}
-            <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-              {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
-            </p>
             {#if result.won && result.checks.length}
-              <ul class="mwd-checks" data-testid="mwd-star-checks">
-                {#each result.checks as c (c.id)}
-                  <li class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-check-star" aria-hidden="true">{c.earned ? '★' : '☆'}</span><span>{textOf(c.label, c.id)}</span></li>
-                {/each}
-              </ul>
+              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
+              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
+                  {#each result.checks as c (c.id)}
+                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
+                  {/each}
+                </ul>
+              </div>
+            {:else}
+              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
+              </p>
+            {/if}
+            {#if result.won && result.checks.length}
               {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
             {/if}
+            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && run}
+              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
+                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
+                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
+              </button>
+              <dl class="mwd-runstats" data-testid="mwd-run-stats">
+                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
+                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
+                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
+                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
+              </dl>
+            {/if}
             {#if result.won && result.lines.length}
               <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
                 {#each result.lines as line (line.kind)}
@@ -1023,6 +1222,9 @@
     {/if}
   {/if}
 </div>
+{#if lbOpen}
+  <BoardLeaderboardSheet board={lbOpen.challengeId} difficulty={lbOpen.difficulty} boardNo={lbOpen.board} isChallenge={lbOpen.isChallenge} onClose={() => (lbOpen = null)} />
+{/if}
 {#if help}
   <LabDialog testid="mwd-help">
     <section class="mwd-card mwd-help" data-testid="mwd-help-card">
@@ -1051,7 +1253,7 @@
         <li>{t('meawdoku.tip.life')}</li>
         <li>{t('meawdoku.tip.mode')}</li>
       </ul>
-      <button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson('trial'); }}>{t('meawdoku.tryLesson')}</button>
+      {#if phase !== 'challenge'}<button type="button" class="mwd-ghost" data-testid="mwd-help-lesson" onclick={() => { help = false; lesson('trial'); }}>{t('meawdoku.tryLesson')}</button>{/if}
       <button type="button" class="mwd-primary" data-testid="mwd-help-close" onclick={() => (help = false)}>{t('meawdoku.gotIt')}</button>
     </section>
   </LabDialog>
@@ -1161,7 +1363,7 @@
 {/snippet}
 
 {#snippet ruleCards(withInfo: boolean)}
-  <div class="mwd-stripbox">
+  <div class="mwd-stripbox" class:mwd-slot-hint={withInfo && !!hint}>
     {#if withInfo}
       <button type="button" class="mwd-ibtn" data-testid="mwd-rules-btn" aria-label={t('meawdoku.rulesBtn')} onclick={() => (help = true)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5.1" r=".9" fill="currentColor"/><path d="M8 7.3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -1175,6 +1377,12 @@
         </li>
       {/each}
     </ol>
+    {#if withInfo && hint}
+      <!-- Active hint takes over the rules-strip slot (same box, same height) so the board never shifts. -->
+      <section class="mwd-hint mwd-hint-slot" data-testid="mwd-hint" data-rule={hint.ruleId} aria-live="polite">
+        <p data-testid="mwd-hint-why">{hintText(hint)}</p>
+      </section>
+    {/if}
   </div>
 {/snippet}
 
@@ -1184,15 +1392,24 @@
     background: var(--surface); color: var(--text); overflow: hidden;
   }
   .mwd-card { margin: auto 8px; padding: 14px; border-radius: 18px; background: var(--hud); color: var(--text); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
-  .mwd-hello { display: flex; justify-content: center; }
+  /* Challenge Intro: warm cream card, espresso ink, compact challenger record (no breakdown). */
+  .mwd-chal { background: var(--mwd-paper, var(--hud)); color: var(--mwd-eye, var(--text)); border-color: var(--mwd-ink-18, var(--border)); text-align: center; gap: 8px; }
+  .mwd-chal-title { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.2; }
+  .mwd-chal-about { margin: 0; font-size: var(--fs-sm, 13px); line-height: 1.45; color: color-mix(in srgb, var(--mwd-eye, var(--text)) 82%, transparent); }
+  .mwd-chal-badge { margin: 2px auto 0; padding: 3px 12px; border-radius: 999px; background: var(--mwd-eye, var(--text)); color: var(--mwd-fur, var(--surface)); font-size: 13px; font-weight: 800; }
+  .mwd-chal-record { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--mwd-cream, var(--surface)); border: 1px solid var(--mwd-ink-12, var(--border)); }
+  .mwd-chal-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; opacity: 0.8; }
+  .mwd-chal-stars { font-size: 30px; }
+  .mwd-chal-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-chal-stats { display: flex; justify-content: center; gap: 10px; }
+  .mwd-chal-stat { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 10px; background: color-mix(in srgb, var(--mwd-paper, var(--hud)) 70%, transparent); }
+  .mwd-chal-stat span { font-size: 12px; opacity: 0.8; }
+  .mwd-chal-stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .mwd-chal-invite { margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--mwd-cream, var(--surface)); border: 1px dashed var(--mwd-ink-18, var(--border)); font-weight: 700; }
+  .mwd-chal-start { min-height: 50px; font-size: 17px; margin-top: 4px; }
   .mwd-hello .mwd-cat { width: 84px; height: 84px; }
   .mwd-howto { margin: 0; padding: 6px 10px 6px 22px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border)); font-size: var(--fs-sm, 13px); line-height: 1.45; }
   .mwd-howto li { margin: 4px 0; }
-  .mwd-field { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  .mwd-field select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; padding: 0 8px; }
-  .mwd-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .mwd-seg button { min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 3px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-weight: 800; }
-  .mwd-seg button.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .mwd-rulesum, .mwd-msg, .mwd-meta, .mwd-say { margin: 0; }
   .mwd-rulesum, .mwd-msg, .mwd-meta { font-size: var(--fs-sm, 13px); color: var(--text-muted); text-align: center; }
   .mwd-say { font-weight: 800; text-align: center; }
@@ -1205,6 +1422,8 @@
   button:focus-visible, .mwd-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mwd-row { display: flex; gap: 8px; }
   .mwd-row > * { flex: 1; }
+  /* Same outer height as the .mwd-tools bar (44 px buttons + 6 px padding) so swapping to ยกเลิก / ใช้คำใบ้ does not move the board. */
+  .mwd-row.mwd-hint-actions { padding: 6px 0; }
   .mwd-building { margin: auto; color: var(--text-muted); }
   .mwd-top { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 12px; font-variant-numeric: tabular-nums; }
   .mwd-badge { border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 2px 8px; font-size: 11px; }
@@ -1246,7 +1465,8 @@
       inset 0 0 0 5px color-mix(in srgb, var(--mwd-cream) 55%, transparent),
       0 8px 18px var(--mwd-ink-18);
   }
-  .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 66px; pointer-events: none; }
+  /* Top band (46px) is reserved for the combo callout above the companion cat's head, so the badge never overlaps the ears or the rules strip. */
+  .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 112px; padding-top: 46px; box-sizing: border-box; pointer-events: none; }
   .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 64px; height: 64px; margin-bottom: -4px; }
   /* Little round cushion the companion sits on. */
   .mwd-mate-bed { position: absolute; left: 50%; bottom: 0; width: 118px; height: 22px; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 45%, var(--mwd-cream)), var(--mwd-wood)); border: 2px solid var(--mwd-wood-edge); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 60%, transparent), 0 3px 5px var(--mwd-ink-14); }
@@ -1261,7 +1481,7 @@
   @keyframes mwd-cheer { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
   @keyframes mwd-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
   .mwd-board {
-    position: relative; width: min(100%, 100cqh - 72px, 560px); aspect-ratio: 1; max-height: 100%;
+    position: relative; width: min(100%, 100cqh - 118px, 560px); aspect-ratio: 1; max-height: 100%;
     display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
     gap: 3px; border-radius: 10px; background: transparent; touch-action: none; user-select: none;
   }
@@ -1359,25 +1579,31 @@
   .mwd-cat.sad .ear-l { animation: none; transform: rotate(-16deg); }
   .mwd-cat.sad .ear-r { animation: none; transform: rotate(16deg); }
   .mwd-cell.pop .mwd-cat { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
-  .mwd-board.win .mwd-cat { animation: mwd-wave 900ms ease; }
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
-  .mwd-spark { position: absolute; inset: 6%; pointer-events: none; background:
-    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 10% 16% / 12px 12px,
-    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 84% 20% / 14px 14px,
-    radial-gradient(circle, var(--foam) 0 2px, transparent 3px) 20% 80% / 12px 12px,
-    radial-gradient(circle, var(--mwd-spark) 0 2px, transparent 3px) 78% 76% / 14px 14px;
-    animation: mwd-spark 900ms ease; }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
   .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
+  /* Hint in the rules-strip slot: the strip stays in flow but invisible, so the slot keeps its exact height. */
+  .mwd-slot-hint > .mwd-strip, .mwd-slot-hint > .mwd-ibtn { visibility: hidden; }
+  .mwd-hint.mwd-hint-slot { position: absolute; inset: 0; justify-content: center; gap: 0; padding: 2px 10px; border-radius: 13px; background: var(--mwd-paper); box-shadow: none; overflow: hidden; }
+  .mwd-hint.mwd-hint-slot p { font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; color: var(--mwd-eye); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .mwd-coach { gap: 3px; }
   .mwd-coach-step { align-self: flex-start; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); padding: 1px 8px; font-size: 11px; font-weight: 800; }
   .mwd-coach-where { font-weight: 800; color: var(--mwd-eye); }
   .mwd-coach-nudge { font-weight: 700; color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
-  .mwd-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
-  .mwd-stars { margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .mwd-pct { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--mwd-apply) 55%, var(--border)); background: color-mix(in srgb, var(--mwd-apply) 20%, var(--mwd-cream)); color: var(--text); font-weight: 800; font-size: var(--fs-sm, 13px); cursor: pointer; }
+  .mwd-pct[data-state='offline'] { opacity: 0.75; font-weight: 600; }
+  .mwd-runstats { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mwd-runstats div { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: var(--mwd-cream); }
+  .mwd-runstats dt { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .mwd-runstats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  .mwd-stars { position: relative; margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
+  .mwd-stars > span { display: inline-block; }
+  .mwd-hello { position: relative; display: flex; justify-content: center; }
+  .mwd-end :global(.fx-sparkles) { inset: -6px; }
   /* Stars and score: warm amber stays bright on the dark case theme; on light cards it deepens toward the card's ink. */
   .mwd-end .mwd-stars .on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
   .mwd-end .mwd-final { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
@@ -1390,14 +1616,17 @@
   .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
   .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
   .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
-  .mwd-bank { margin: -4px 0 0; align-self: center; padding: 2px 12px; border-radius: 999px; font-weight: 800; font-size: var(--fs-sm, 13px); background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 18%, var(--hud)); color: var(--text); border: 1px solid color-mix(in srgb, var(--mwd-apply, var(--accent)) 45%, var(--border)); }
   .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
-  .mwd-seg button.sel .mwd-seg-stars { color: var(--text); }
-  .mwd-checks { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; align-self: center; font-size: var(--fs-sm, 13px); color: var(--text-muted); }
-  .mwd-checks li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .mwd-checks li.on { color: var(--text); font-weight: 700; }
+  /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
+  .mwd-starwrap { width: 100%; }
+  /* Columns pulled together and centred instead of spread across the dialog; each column stays wide enough for the normal/hard goal label to wrap into 2 lines. */
+  .mwd-stargrid { list-style: none; margin: 0 auto; padding: 0; width: 100%; max-width: 248px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; letter-spacing: 0; align-items: start; }
+  .mwd-starcol { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
+  .mwd-star-glyph { font-size: 30px; line-height: 1.1; letter-spacing: 0; }
+  .mwd-end .mwd-star-glyph.on { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); -webkit-text-stroke: 1px color-mix(in srgb, var(--mwd-ink) 75%, transparent); paint-order: stroke fill; text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-ink) 45%, transparent); }
+  .mwd-star-label { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--text-muted); text-wrap: balance; overflow-wrap: anywhere; }
+  .mwd-starcol.on .mwd-star-label { color: var(--mwd-ink, var(--text)); font-weight: 700; }
   .mwd-check-star { width: 1.1em; text-align: center; }
-  .mwd-checks li.on .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
   .mwd-starlist { list-style: none; margin: 0; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, var(--mwd-apply, var(--accent)) 10%, var(--hud)); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 13px); }
   .mwd-starlist li { display: flex; align-items: center; gap: 6px; }
   .mwd-starlist .mwd-check-star { color: color-mix(in srgb, var(--mwd-apply) 70%, var(--text)); }
@@ -1411,27 +1640,242 @@
   @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
   @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
-  @keyframes mwd-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
   .mwd-combo {
-    position: absolute; left: 0; bottom: 8px; z-index: 3; display: grid; gap: 2px; width: 104px; padding: 4px 8px 5px;
-    border-radius: 12px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
-    font-size: 12px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
+    position: absolute; left: 50%; top: 2px; bottom: auto; transform: translateX(-50%); z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; max-width: 180px; min-height: 36px;
+    padding: 3px 12px 4px; box-sizing: border-box;
+    border-radius: 14px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
+    font-size: 13px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
   }
   .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
+  .mwd-combo-body { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; animation: mwd-combo-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
   .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
-  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); animation: mwd-combo-tier 320ms ease-out; }
-  @keyframes mwd-combo-tier { 0% { opacity: 0; transform: scale(0.7); } 100% { opacity: 1; transform: none; } }
-  .mwd-still .mwd-combo-tier { animation: none; }
-  .mwd-combo-track { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--mwd-ink-12); }
-  .mwd-combo-fill { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); transform-origin: left center; }
-  .mwd-combo-pop { position: absolute; right: -6px; top: -12px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; animation: mwd-combo-pop 900ms ease forwards; }
-  @keyframes mwd-combo-pop { 0% { opacity: 0; transform: translateY(4px) scale(0.8); } 20% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-  .mwd-still .mwd-combo-pop { animation: none; }
+  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); }
+  /* Spring pop-in: overshoot, a playful tilt, then a small settle bounce. */
+  @keyframes mwd-combo-in {
+    0% { opacity: 0; transform: scale(0.3) rotate(-10deg) translateY(6px); }
+    45% { opacity: 1; transform: scale(1.22) rotate(5deg) translateY(-2px); }
+    68% { transform: scale(0.93) rotate(-3deg); }
+    84% { transform: scale(1.05) rotate(1.5deg); }
+    100% { opacity: 1; transform: none; }
+  }
+  /* Mini 4-point sparkles flanking the combo text, bursting outward on each rise. */
+  .mwd-combo-spark { position: absolute; fill: var(--mwd-spark); stroke: color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)); stroke-width: 1.2; stroke-linejoin: round; opacity: 0; pointer-events: none; }
+  .mwd-combo-spark.l { left: -13px; top: 4px; width: 15px; height: 15px; animation: mwd-combo-spark-l 620ms ease-out 60ms both; }
+  .mwd-combo-spark.r { right: -12px; bottom: 3px; width: 13px; height: 13px; animation: mwd-combo-spark-r 620ms ease-out 120ms both; }
+  .mwd-combo-spark.t { right: 14px; top: -9px; width: 9px; height: 9px; animation: mwd-combo-spark-t 560ms ease-out 180ms both; }
+  @keyframes mwd-combo-spark-l {
+    0% { opacity: 0; transform: translate(8px, 4px) scale(0.2) rotate(-30deg); }
+    35% { opacity: 1; transform: translate(0, 0) scale(1.25) rotate(0deg); }
+    70% { opacity: 1; transform: translate(-2px, -2px) scale(1) rotate(15deg); }
+    100% { opacity: 0; transform: translate(-5px, -5px) scale(0.4) rotate(30deg); }
+  }
+  @keyframes mwd-combo-spark-r {
+    0% { opacity: 0; transform: translate(-8px, -4px) scale(0.2) rotate(30deg); }
+    35% { opacity: 1; transform: translate(0, 0) scale(1.25) rotate(0deg); }
+    70% { opacity: 1; transform: translate(2px, 2px) scale(1) rotate(-15deg); }
+    100% { opacity: 0; transform: translate(5px, 4px) scale(0.4) rotate(-30deg); }
+  }
+  @keyframes mwd-combo-spark-t {
+    0% { opacity: 0; transform: translateY(5px) scale(0.2); }
+    35% { opacity: 1; transform: translateY(0) scale(1.3) rotate(20deg); }
+    100% { opacity: 0; transform: translateY(-4px) scale(0.4) rotate(45deg); }
+  }
+  /* +bonus floats up just to the right of the callout, above the cat, never onto it. */
+  .mwd-combo-pop { position: absolute; left: calc(100% + 4px); top: -4px; padding: 1px 6px; border-radius: 999px; background: var(--mwd-apply); color: var(--mwd-cream); font-size: 11px; white-space: nowrap; animation: mwd-combo-pop 900ms ease forwards; }
+  @keyframes mwd-combo-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.7); } 20% { opacity: 1; transform: scale(1.1); } 35% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+  .mwd-still .mwd-combo-body, .mwd-still .mwd-combo-spark, .mwd-still .mwd-combo-pop { animation: none; }
+  .mwd-still .mwd-combo-spark { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-combo-body, .mwd-combo-spark, .mwd-combo-pop { animation: none !important; }
+    .mwd-combo-spark { opacity: 0; }
+  }
   .mwd-still .mwd-mate-cat, .mwd-still .mwd-mate-spark { animation: none !important; }
   .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
     .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
+  }
+
+  /* ===== Full-screen Lobby (nes-meawdoku-lobby-redesign) ===== */
+  .mwd:has(> .mwd-lobby) { padding: 0; gap: 0; }
+  .mwd-lobby {
+    position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--mwd-cream) 55%, var(--surface)), transparent 70%),
+      var(--surface);
+    color: var(--text);
+  }
+  .mwd-lobby-bgwrap { position: absolute; inset: 0; overflow: hidden; overflow: clip; pointer-events: none; z-index: 0; }
+  .mwd-lobby-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.13; }
+  .mwd-lobby-bg .mwd-wm { fill: var(--mwd-wood-edge); }
+  .mwd-lobby-bg .mwd-wm-dot { fill: var(--surface); }
+  .mwd-lobby > :not(.mwd-lobby-bgwrap):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
+
+  .mwd-lobby-tools { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; min-height: 40px; padding-right: 68px; box-sizing: border-box; }
+  .mwd-round {
+    width: 40px; height: 40px; padding: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+    background: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface));
+    color: var(--mwd-eye);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)), 0 5px 10px var(--mwd-ink-12);
+  }
+  .mwd-round svg { width: 22px; height: 22px; }
+  .mwd-round.on { background: color-mix(in srgb, var(--mwd-apply) 28%, var(--mwd-cream)); }
+  .mwd-round:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)); }
+
+  .mwd-lobby-widgets { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; max-width: 520px; width: 100%; }
+  .mwd-widget {
+    min-height: 124px; padding: 10px 8px 12px; border-radius: 22px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    color: var(--mwd-eye); font: inherit; text-align: center;
+  }
+  .mwd-widget-stars {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-spark) 55%, var(--mwd-cream)), color-mix(in srgb, var(--mwd-spark) 22%, var(--mwd-cream)));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--mwd-spark)), 0 9px 16px var(--mwd-ink-12);
+  }
+  .mwd-widget-star { width: 46px; height: 46px; }
+  .mwd-widget-star path { fill: var(--mwd-spark); stroke: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); stroke-width: 2.4; stroke-linejoin: round; }
+  .mwd-widget-num { font-size: 30px; line-height: 1.1; font-weight: 900; letter-spacing: 0.5px; color: var(--mwd-eye); }
+  .mwd-widget-num span { color: color-mix(in srgb, var(--mwd-apply) 75%, var(--mwd-eye)); }
+  .mwd-widget-label { font-size: 13px; font-weight: 800; color: color-mix(in srgb, var(--mwd-eye) 82%, var(--mwd-cream)); }
+  .mwd-widget-rank {
+    cursor: pointer;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-c5) 42%, var(--mwd-cream)), color-mix(in srgb, var(--mwd-c5) 18%, var(--mwd-cream)));
+    border-color: color-mix(in srgb, var(--mwd-c5) 55%, var(--mwd-wood-edge));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-c5) 45%, var(--mwd-wood-edge)), 0 9px 16px var(--mwd-ink-12);
+  }
+  .mwd-widget-rank:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-c5) 45%, var(--mwd-wood-edge)); }
+  .mwd-podium { width: 78px; height: 52px; }
+  .mwd-podium rect { stroke: var(--mwd-eye); stroke-width: 1.8; stroke-linejoin: round; }
+  .mwd-podium .p1 { fill: var(--mwd-spark); }
+  .mwd-podium .p2 { fill: color-mix(in srgb, var(--mwd-fish) 35%, var(--mwd-cream)); }
+  .mwd-podium .p3 { fill: color-mix(in srgb, var(--mwd-apply) 45%, var(--mwd-cream)); }
+  .mwd-podium text { font-size: 13px; font-weight: 900; text-anchor: middle; fill: var(--mwd-eye); font-family: inherit; }
+  .mwd-podium .crown { fill: var(--mwd-apply); stroke: var(--mwd-eye); stroke-width: 1.4; stroke-linejoin: round; }
+  .mwd-widget-title { font-size: 15px; color: var(--mwd-eye); }
+  .mwd-widget-sub { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--mwd-eye) 75%, var(--mwd-cream)); }
+
+  .mwd-lobby-hero { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 6px 0; }
+  /* New lobby mascot (512×403 art): sits above the title pill; only the bottom curve of the two paws
+     (lowest ~5% of the art, below the chin line at ~94%) rests on the pill's top border. */
+  .mwd-lobby-cat {
+    position: relative; z-index: 2; width: 176px; margin-bottom: -8px; display: flex; justify-content: center;
+    filter: drop-shadow(0 4px 4px var(--mwd-cat-shadow));
+    transform-origin: 50% 100%;
+    animation: mwd-lobby-breathe 3s ease-in-out infinite;
+  }
+  .mwd-lobby-cat img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; }
+  .mwd-lobby-title {
+    position: relative; z-index: 1; margin: 0; padding: 14px 34px 12px; border-radius: 999px;
+    font-size: 40px; line-height: 1.1; font-weight: 900; letter-spacing: 1px;
+    color: var(--mwd-eye);
+    background: color-mix(in srgb, var(--mwd-cream) 88%, var(--surface));
+    border: 3px solid color-mix(in srgb, var(--mwd-wood-edge) 85%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border)), 0 12px 22px var(--mwd-ink-14);
+    text-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-fur-warm) 80%, transparent);
+  }
+
+  .mwd-lobby-cta { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 8px; }
+  .mwd-lobby-play {
+    min-height: 62px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 22px; font-weight: 900; letter-spacing: 0.3px;
+    color: var(--mwd-apply-ink);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-apply) 88%, var(--mwd-spark)), var(--mwd-apply));
+    border: 2px solid color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye));
+    box-shadow: 0 6px 0 color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)), 0 12px 20px var(--mwd-ink-16);
+    text-shadow: 0 1px 0 color-mix(in srgb, var(--mwd-eye) 35%, transparent);
+  }
+  .mwd-lobby-play:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-apply) 55%, var(--mwd-eye)); }
+  .mwd-lobby-resume {
+    min-height: 40px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800;
+    color: var(--mwd-eye); background: color-mix(in srgb, var(--mwd-c3) 30%, var(--mwd-cream));
+    border: 2px solid color-mix(in srgb, var(--mwd-c3) 45%, var(--mwd-wood-edge));
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-c3) 40%, var(--mwd-wood-edge));
+  }
+  .mwd-lobby-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; border-radius: 999px;
+    background: color-mix(in srgb, var(--mwd-wood) 32%, var(--surface));
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+    box-shadow: inset 0 2px 3px var(--mwd-ink-12);
+  }
+  .mwd-lobby-seg button {
+    min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+    padding: 3px 4px; border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+    background: transparent; color: var(--text); font: inherit; font-weight: 800;
+  }
+  .mwd-lobby-seg button.sel {
+    background: color-mix(in srgb, var(--mwd-cream) 90%, var(--surface));
+    border-color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-wood-edge));
+    color: var(--mwd-eye);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border));
+  }
+  .mwd-lobby-seg .mwd-seg-stars { color: var(--text-muted); }
+  .mwd-lobby-seg button.sel .mwd-seg-stars { color: color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye)); }
+  .mwd-lobby-spec { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+
+  .mwd-lobby-sheetbg { position: absolute; inset: 0; z-index: 5; background: var(--scrim); }
+  .mwd-lobby-sheet {
+    position: absolute; z-index: 6; top: 60px; right: 14px; width: min(260px, calc(100% - 28px)); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px;
+    background: color-mix(in srgb, var(--mwd-cream) 85%, var(--surface)); color: var(--mwd-eye);
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)), 0 14px 26px var(--mwd-ink-20);
+  }
+  .mwd-lobby-sheet-title { margin: 0; font-weight: 900; text-align: center; }
+  .mwd-lobby-profiles { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+  .mwd-lobby-profiles button {
+    min-height: 42px; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 800; text-align: left; padding: 0 12px;
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 55%, var(--border));
+    background: color-mix(in srgb, var(--mwd-paper) 80%, var(--surface)); color: var(--mwd-eye);
+  }
+  .mwd-lobby-profiles button.sel { border-color: var(--mwd-apply); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mwd-apply) 60%, transparent); }
+
+  @media (max-height: 870px) {
+    .mwd-lobby-widgets { margin-top: 10px; }
+    .mwd-widget { min-height: 112px; }
+    .mwd-lobby-title { font-size: 36px; }
+    .mwd-lobby-play { min-height: 58px; }
+  }
+  @media (max-height: 760px) {
+    .mwd-widget { min-height: 100px; }
+    .mwd-lobby-title { font-size: 32px; padding: 8px 28px 10px; }
+  }
+  @media (min-width: 700px) {
+    .mwd-lobby-widgets { margin-top: 20px; }
+  }
+
+  /* ===== Lobby animations: entrance pop, cat breathing, watermark drift (off when still / reduced motion) ===== */
+  @keyframes mwd-lobby-breathe {
+    0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+    50% { transform: translateY(-3px) scale(1.012, 1.028) rotate(-0.8deg); }
+  }
+  @keyframes mwd-lobby-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes mwd-lobby-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-66px, -66px, 0); }
+  }
+  .mwd-lobby-widgets { animation: mwd-lobby-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-hero { animation: mwd-lobby-pop 280ms 80ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-cta { animation: mwd-lobby-pop 260ms 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-tools { animation: mwd-lobby-pop 240ms both; }
+  .mwd-lobby-bg { inset: -66px; width: calc(100% + 132px); height: calc(100% + 132px); animation: mwd-lobby-drift 48s linear infinite alternate; }
+  .mwd-still .mwd-lobby-cat, .mwd-still .mwd-lobby-widgets, .mwd-still .mwd-lobby-hero, .mwd-still .mwd-lobby-cta,
+  .mwd-still .mwd-lobby-tools, .mwd-still .mwd-lobby-bg { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-lobby-cat, .mwd-lobby-widgets, .mwd-lobby-hero, .mwd-lobby-cta, .mwd-lobby-tools, .mwd-lobby-bg { animation: none; }
+  }
+  @media (max-height: 870px) {
+    .mwd-lobby-cat { width: 164px; margin-bottom: -7px; }
+  }
+  @media (max-height: 760px) {
+    .mwd-lobby-cat { width: 150px; margin-bottom: -6px; }
   }
 </style>

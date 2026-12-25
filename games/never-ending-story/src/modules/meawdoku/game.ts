@@ -29,7 +29,36 @@ export type Run = {
   status: 'play' | 'won' | 'lost';
   lostBy: 'lives' | null;
   history: Snap[];
+  /**
+   * Clean-cushion tracking: regions where an X was ever cleared back to empty (tap off, drag erase, Backspace,
+   * clear X, a hint that clears X, or undo). Sticky for the whole run: undo never forgets it.
+   * A hamdoku double tap rolls the first tap back before placing the cat, so its passing X is not a clear.
+   * Missing on runs saved before this field existed.
+   */
+  xClearedRegions?: number[];
 };
+
+/**
+ * Regions that lost an X back to empty between the run's marks and the next marks, merged into the sticky list.
+ * An X that becomes a cat (1 -> 2) is not a clear.
+ */
+function clearedAfter(r: Run, marks: readonly number[]): number[] {
+  const out = new Set(r.xClearedRegions ?? []);
+  for (let i = 0; i < marks.length; i++) if (r.marks[i] === 1 && marks[i] === 0) out.add(r.puzzle.regions[i]);
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * Clean cushions (clean-cushion bonus): regions with no X on the board now and no X ever cleared back to empty.
+ * Counted when the board is won.
+ */
+export function cleanCushions(r: Run): number {
+  const dirty = new Set(r.xClearedRegions ?? []);
+  for (let i = 0; i < r.marks.length; i++) if (r.marks[i] === 1) dirty.add(r.puzzle.regions[i]);
+  let clean = 0;
+  for (let rg = 0; rg < r.puzzle.size; rg++) if (!dirty.has(rg)) clean++;
+  return clean;
+}
 
 const snap = (r: Run): Snap => ({ marks: r.marks.slice(), ruled: r.ruled.slice(), selected: r.selected });
 const limitOf = (s: MeawdokuSettings): number => (s.lives === 'off' ? Infinity : Number(s.lives));
@@ -49,6 +78,7 @@ export function newRun(puzzle: RunPuzzle): Run {
     status: 'play',
     lostBy: null,
     history: [],
+    xClearedRegions: [],
   };
 }
 
@@ -79,7 +109,7 @@ export function toggleX(r: Run): Run {
   const ruled = r.ruled.slice();
   if (marks[cell] === 1) { marks[cell] = 0; ruled[cell] = 0; }
   else marks[cell] = 1;
-  return { ...r, marks, ruled, history: [...r.history, snap(r)] };
+  return { ...r, marks, ruled, history: [...r.history, snap(r)], xClearedRegions: clearedAfter(r, marks) };
 }
 
 /**
@@ -98,7 +128,7 @@ export function dragX(r: Run, cells: readonly number[], erase: boolean): Run {
     } else if (marks[cell] === 0) { marks[cell] = 1; changed = true; }
   }
   if (!changed) return r;
-  return { ...r, marks, ruled, selected: cells[cells.length - 1], history: [...r.history, snap(r)] };
+  return { ...r, marks, ruled, selected: cells[cells.length - 1], history: [...r.history, snap(r)], xClearedRegions: clearedAfter(r, marks) };
 }
 
 /** Place a cat. The right cell keeps it. The wrong cell becomes an X, costs a life, and may end the round. */
@@ -131,7 +161,7 @@ export function erase(r: Run): Run {
   const ruled = r.ruled.slice();
   marks[cell] = 0;
   ruled[cell] = 0;
-  return { ...r, marks, ruled, history: [...r.history, snap(r)] };
+  return { ...r, marks, ruled, history: [...r.history, snap(r)], xClearedRegions: clearedAfter(r, marks) };
 }
 
 /** Remove every X. Cats stay. Ruled-out cells from accepted hints are cleared too, and the step is undoable. */
@@ -140,7 +170,7 @@ export function clearX(r: Run): Run {
   if (!r.marks.some((m) => m === 1) && !r.ruled.some((x) => x)) return r;
   const marks = r.marks.map((m) => (m === 1 ? 0 : m));
   const ruled = r.ruled.map(() => 0);
-  return { ...r, marks, ruled, history: [...r.history, snap(r)] };
+  return { ...r, marks, ruled, history: [...r.history, snap(r)], xClearedRegions: clearedAfter(r, marks) };
 }
 
 /** Mark every cell a placed cat rules out. Does nothing until the player presses the button. */
@@ -169,7 +199,7 @@ export function autoX(r: Run): Run {
 export function undo(r: Run, s: MeawdokuSettings): Run {
   if (!s.undo || r.status !== 'play' || !r.history.length) return r;
   const last = r.history[r.history.length - 1];
-  return { ...r, marks: last.marks.slice(), ruled: last.ruled.slice(), selected: last.selected, history: r.history.slice(0, -1) };
+  return { ...r, marks: last.marks.slice(), ruled: last.ruled.slice(), selected: last.selected, history: r.history.slice(0, -1), xClearedRegions: clearedAfter(r, last.marks) };
 }
 
 export function tick(r: Run, dtMs: number): Run {
@@ -194,7 +224,7 @@ export function acceptHint(r: Run, s: MeawdokuSettings, hint: HintStep): Run {
     const marks = r.marks.slice();
     let changed = false;
     for (const cell of hint.targetCells) if (marks[cell] === 1) { marks[cell] = 0; changed = true; }
-    if (changed) next = { ...r, marks, selected: hint.cell, history: [...r.history, snap(r)] };
+    if (changed) next = { ...r, marks, selected: hint.cell, history: [...r.history, snap(r)], xClearedRegions: clearedAfter(r, marks) };
   } else if (hint.kind === 'cat') next = placeCat(r, s, hint.cell);
   else {
     const marks = r.marks.slice();
@@ -252,5 +282,7 @@ export function runFacts(r: Run, profile: string, s: MeawdokuSettings, combo?: {
     timeBonus: s.timeBonus,
     comboBonus: combo?.comboBonusTotal ?? 0,
     maxCombo: combo?.maxCombo ?? 0,
+    /** Clean cushions, counted only on a win (the bonus is awarded when the board is cleared). */
+    cleanCushions: r.status === 'won' ? cleanCushions(r) : 0,
   };
 }

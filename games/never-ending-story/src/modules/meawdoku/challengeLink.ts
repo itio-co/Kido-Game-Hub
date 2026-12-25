@@ -35,3 +35,12 @@ export function parseMeawdokuChallengeHash(hash: string): MeawdokuChallenge | nu
   const q = new URLSearchParams(m[3] ?? '');
   return { difficulty, board, score: num(q.get('score'), 1e8), time: num(q.get('time'), 1e7), stars: num(q.get('stars'), 3) };
 }
+/**
+ * Leaderboard <-> Challenge -> (Stage | Game | Event): every leaderboard is keyed by a challengeId.
+ * A normal board is its built-in challenge "meawdoku:<difficulty>:<board>"; a run opened from a shared Challenge
+ * link competes on that link's own challenge "meawdoku:challenge:<difficulty>-<board>" (the link is self-contained
+ * and names exactly one difficulty + board, so everyone opening the same link shares one challengeId).
+ */
+export function meawdokuChallengeId(difficulty: Difficulty, board: number, isChallenge: boolean): string {
+  return isChallenge ? 'meawdoku:challenge:' + difficulty + '-' + board : 'meawdoku:' + difficulty + ':' + board;
+}

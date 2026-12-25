@@ -3,7 +3,8 @@
  * (migration 029 not applied yet); God edits, copies and hides them on #/profiles. The game picks the profile by
  * difficulty unless the lab picked one. Board size stays with the difficulty, not in the profile.
  */
-import { registerProfiles } from '../profile/registry.ts';
+import { registerProfiles, setProfileOverrides } from '../profile/registry.ts';
+import { appStorage } from '../../lib/deployment.ts';
 import type { ProfileField } from '../profile/schema.ts';
 import type { Difficulty } from './generator.ts';
 
@@ -65,14 +66,14 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
 
 const BASE: Omit<MeawdokuSettings, 'timeBonus' | 'maxHints'> = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
-  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, minRegionSize: 2,
+  regionHighlight: false, regionPatterns: false, showRegionBorders: false, undo: true, minRegionSize: 2,
   animations: true, sound: true, haptics: false,
   comboStepPoints: 50,
-  comboDecaySec: 5,
+  comboDecaySec: 12,
 };
 
-/** Default combo decay per difficulty: easy 7 s, normal 5 s, hard 3 s. */
-export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 7, normal: 5, hard: 3 };
+/** Default combo decay per difficulty: easy 15 s, normal 12 s, hard 8 s (playtest tuning, was 7 / 5 / 3). */
+export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 15, normal: 12, hard: 8 };
 
 export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   ns: 'lab', id: 'meawdoku', owner: 'meawdoku', label: on('เหมียวดูกุ', 'Meawdoku'),
@@ -86,7 +87,20 @@ export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
 });
 
 /** The profile in force: the lab's pick when it exists and is not hidden, else the one for the difficulty. Never throws. */
+/**
+ * The lab runs as a standalone module with its own copy of the profile registry, which never receives the
+ * overrides the host loaded from GET /api/profiles. Read the device copy God saved (nesg.profiles.v1) so a
+ * #/profiles edit, such as switching regionHighlight back on, reaches the board. Never throws.
+ */
+function loadCachedProfileOverrides(): void {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : appStorage.getItem('nesg.profiles.v1');
+    if (raw) setProfileOverrides(JSON.parse(raw));
+  } catch { /* keep the code defaults */ }
+}
+
 export function settingsFor(difficulty: Difficulty, profileId?: string | null): { id: string; values: MeawdokuSettings } {
+  loadCachedProfileOverrides();
   const picked = profileId ? meawdokuProfiles.get(profileId) : undefined;
   const p = picked && !picked.hidden ? picked : meawdokuProfiles.select({ difficulty });
   return { id: p.id, values: p.values as unknown as MeawdokuSettings };

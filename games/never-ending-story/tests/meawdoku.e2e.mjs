@@ -49,10 +49,24 @@ const open = async () => {
 const scoreNum = async (id) => Number((await page.locator('[data-testid="' + id + '"]').innerText()).replace(/\D+/g, ''));
 
 await open();
-assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons on the intro');
-assert.equal(await page.locator('[data-testid="mwd-howto"] li').count(), 5, 'each tip is its own bullet');
-assert.match(await page.locator('[data-testid="mwd-howto"]').innerText(), /ปลาทู/, 'a wrong cat costs a mackerel');
-assert.doesNotMatch(await page.locator('[data-testid="mwd-howto"]').innerText(), /ตั้งค่า/, 'sound tip is not in the list');
+// Full-screen Lobby: no dialog wrapper, and the rule icons / tip bullets moved off the Lobby face into the how-to sheet (?).
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-intro"]').count(), 0, 'Lobby is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-rule"]').count(), 0, 'no rule icons on the Lobby face');
+assert.equal(await page.locator('[data-testid="mwd-intro"] [data-testid="mwd-howto"]').count(), 0, 'no tip bullets on the Lobby face');
+assert.equal(await page.locator('[data-testid="mwd-lobby-title"]').innerText(), 'เหมียวดูกุ', 'Lobby shows the title badge');
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-card"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-help-card"] [data-testid="mwd-rule"]').count(), 3, 'three rule icons in the how-to sheet');
+assert.match(await page.locator('[data-testid="mwd-help-tips"]').innerText(), /ปลาทู/, 'a wrong cat costs a mackerel');
+assert.doesNotMatch(await page.locator('[data-testid="mwd-help-tips"]').innerText(), /ตั้งค่า/, 'sound tip is not in the list');
+await page.locator('[data-testid="mwd-help-close"]').click();
+await page.locator('[data-testid="mwd-help-card"]').waitFor({ state: 'detached' });
+// Profile picker moved into the gear sheet.
+await page.locator('[data-testid="mwd-profile-btn"]').click();
+await page.locator('[data-testid="mwd-profile-sheet"]').waitFor();
+assert.ok(await page.locator('[data-testid="mwd-profile"] [data-testid="mwd-profile-opt"]').count() >= 2, 'profile sheet lists profiles');
+await page.locator('[data-testid="mwd-profile-close"]').click();
+await page.locator('[data-testid="mwd-profile-sheet"]').waitFor({ state: 'detached' });
 assert.equal(await stage.getAttribute('data-sfx'), 'ready', 'sound buffers preloaded on the intro');
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
 assert.match(await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').innerText(), /^ปานกลาง/, 'normal shows ปานกลาง');
@@ -91,17 +105,36 @@ await page.waitForTimeout(200);
 assert.equal(await cell(dragA).getAttribute('data-mark'), '1', 'drag marks the first cell');
 assert.equal(await cell(dragB).getAttribute('data-mark'), '1', 'drag marks the next cell');
 
+const boardY = async () => (await page.locator('[data-testid="mwd-board"]').boundingBox()).y;
+const slotH = async () => (await page.locator('.mwd-stripbox').boundingBox()).height;
+const boardYNormal = await boardY();
+const slotHNormal = await slotH();
 await page.locator('[data-testid="mwd-hint-btn"]').click();
 await page.locator('[data-testid="mwd-hint"]').waitFor();
+await page.waitForTimeout(300);
+const boardYHint = await boardY();
+assert.ok(Math.abs(boardYHint - boardYNormal) <= 1, 'an active hint does not shift the board (normal ' + boardYNormal + ', hint ' + boardYHint + ')');
+assert.ok(Math.abs((await slotH()) - slotHNormal) <= 1, 'the rules-strip slot keeps its height while the hint shows');
+const hintBox = await page.locator('[data-testid="mwd-hint"]').boundingBox();
+const slotBox = await page.locator('.mwd-stripbox').boundingBox();
+assert.ok(hintBox.y >= slotBox.y - 1 && hintBox.y + hintBox.height <= slotBox.y + slotBox.height + 1, 'the hint renders inside the rules-strip slot');
+assert.equal(await page.locator('.mwd-stripbox [data-testid="mwd-hint"]').count(), 1, 'the hint lives in the rules-strip slot');
 assert.ok((await page.locator('[data-testid="mwd-hint-why"]').innerText()).length > 8, 'a reason');
 const hud0 = await scoreNum('mwd-score');
 await page.locator('[data-testid="mwd-hint-cancel"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '0', 'cancel does not count');
+await page.waitForTimeout(300);
+assert.equal(await page.locator('[data-testid="mwd-strip"]').isVisible(), true, 'cancel brings the rules strip back');
+assert.ok(Math.abs((await boardY()) - boardYNormal) <= 1, 'cancel does not shift the board');
+
 const hudCancel = await scoreNum('mwd-score');
 assert.ok(Math.abs(hud0 - hudCancel) < 30, 'cancel costs no score');
 await page.locator('[data-testid="mwd-hint-btn"]').click();
 await page.locator('[data-testid="mwd-hint-accept"]').click();
 assert.equal(await stage.getAttribute('data-hints'), '1', 'accept counts');
+await page.waitForTimeout(300);
+assert.ok(Math.abs((await boardY()) - boardYNormal) <= 1, 'accept does not shift the board');
+
 
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
@@ -298,19 +331,21 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.equal(finalScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats, time is not counted: ' + finalScore);
+assert.equal(finalScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats + 6 clean cushions 480, time is not counted: ' + finalScore);
 assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
 assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
 assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
-assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '2550', 'headline score digits');
-assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /2,550/, 'headline score uses a thousands comma');
+assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '3030', 'headline score digits');
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /3,030/, 'headline score uses a thousands comma');
 assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
 assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
 assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
 assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
 assert.match(await page.locator('[data-testid="mwd-break-hints"]').innerText(), /คำใบ้ที่เหลือ \(5 ครั้ง\)/, 'remaining hints row');
 assert.equal((await page.locator('[data-testid="mwd-break-hints"] dd').innerText()).trim(), '+500', '5 hints left = +500');
-assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '2,550', 'breakdown total with thousands comma');
+assert.match(await page.locator('[data-testid="mwd-break-cleanCushions"]').innerText(), /เบาะสะอาด \(6 เบาะ\)/, 'clean-cushion row names the 6 clean cushions');
+assert.equal((await page.locator('[data-testid="mwd-break-cleanCushions"] dd').innerText()).trim(), '+480', '6 clean cushions on easy = +480 (double taps keep cushions clean)');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '3,030', 'breakdown total with thousands comma');
 assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
 await topBack.click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
@@ -469,7 +504,7 @@ for (let row = 0; row < easy.size; row++) {
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 const comboWinScore = await scoreNum('mwd-final-score');
-assert.equal(comboWinScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750, time is not counted: ' + comboWinScore);
+assert.equal(comboWinScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 + 6 clean cushions 480, time is not counted: ' + comboWinScore);
 assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /\d,\d{3}/, 'final score uses a thousand comma');
 const comboRow = page.locator('[data-testid="mwd-combo-bonus"]');
 assert.equal(await comboRow.count(), 1, 'win dialog shows the combo bonus row');
@@ -492,7 +527,15 @@ await cat(1).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '2', 'second right cat within the decay is Combo x2');
 assert.match(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ x2/, 'badge text');
-assert.equal(await page.locator('[data-testid="mwd-combo-bar"]').count(), 1, 'decay bar is shown');
+assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid="mwd-combo-bar"]').count(), 0, 'no countdown bar is rendered');
+{
+  const badge = await page.locator('[data-testid="mwd-combo"]').boundingBox();
+  const head = await page.locator('.mwd-mate-cat').boundingBox();
+  const strip = await page.locator('[data-testid="mwd-strip"]').boundingBox();
+  assert.ok(badge && head && badge.y + badge.height <= head.y + 1, 'combo badge sits above the companion cat head: ' + JSON.stringify({ badge, head }));
+  assert.ok(Math.abs((badge.x + badge.width / 2) - (head.x + head.width / 2)) <= 2, 'combo badge is centred over the companion cat');
+  assert.ok(!strip || strip.y + strip.height <= badge.y + 1, 'combo badge does not overlap the rules strip: ' + JSON.stringify({ badge, strip }));
+}
 assert.equal(await stage.getAttribute('data-combo-bonus'), '50', 'x2 earns +50');
 assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!', 'x2 shows Great');
 await cat(2).click({ clickCount: 2, delay: 30 });
@@ -502,20 +545,17 @@ assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), '
 // Rules sheet pauses the decay.
 await page.locator('[data-testid="mwd-rules-btn"]').click();
 await page.locator('[data-testid="mwd-help-card"]').waitFor();
-await page.waitForTimeout(8000);
+await page.waitForTimeout(16000); // longer than the 15 s easy decay, so a running decay would have expired
 await page.locator('[data-testid="mwd-help-close"]').click();
 await page.waitForTimeout(200);
 assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while the rules sheet is open');
 assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'tier name stays while held');
 const boardAfter = await page.locator('[data-testid="mwd-board"]').boundingBox();
 assert.ok(boardBefore && boardAfter && Math.abs(boardBefore.y - boardAfter.y) < 1 && Math.abs(boardBefore.height - boardAfter.height) < 1, 'combo badge does not shift the board');
-const scale = async () => Number(((await page.locator('[data-testid="mwd-combo-bar"]').getAttribute('style')) || '').match(/scaleX\(([\d.]+)\)/)?.[1] ?? '1');
-const s1 = await scale();
 await page.waitForTimeout(1500);
-const s2 = await scale();
-assert.ok(s2 < s1, 'decay bar shrinks: ' + s1 + ' -> ' + s2);
-await page.waitForTimeout(6500);
-assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 7 s easy decay');
+assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '3', 'combo still counts while the hidden decay runs');
+await page.waitForTimeout(14500);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 15 s easy decay');
 assert.equal(await stage.getAttribute('data-combo'), '0', 'decay resets combo to 0');
 assert.equal(await stage.getAttribute('data-combo-bonus'), '150', 'earned combo bonus stays after decay');
 await cat(3).click({ clickCount: 2, delay: 30 });
@@ -529,6 +569,79 @@ assert.equal(await stage.getAttribute('data-mistakes'), '1', 'wrong cat is a mis
 assert.equal(await stage.getAttribute('data-combo'), '0', 'mistake resets combo to 0');
 assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'badge gone after a mistake');
 assert.equal(await stage.getAttribute('data-combo-bonus'), '200', 'earned combo bonus stays after a mistake');
+// Challenge Intro (nes-meawdoku-challenge-intro-card): a shared challenge link shows the challenger's result card first.
+{
+  const cctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'th-TH' });
+  const cp = await cctx.newPage();
+  cp.on('pageerror', (e) => errors.push('challenge: ' + String(e)));
+  await cp.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'player', via: 'none', actions: [] }) });
+    return route.abort();
+  });
+  await cp.addInitScript((s) => { localStorage.setItem('nesg.player.v1', s); }, seed);
+  const cstage = cp.locator('[data-testid="mwd-stage"]');
+  const card = cp.locator('[data-testid="mwd-challenge-intro"]');
+
+  await cp.goto(BASE + '?invite=U382V5C9#/challenge/meawdoku/easy/26?score=2100&time=26&stars=3', { waitUntil: 'domcontentloaded' });
+  await card.waitFor({ timeout: 20000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'challenge link shows the Challenge Intro first');
+  assert.equal(await cp.locator('[data-testid="mwd-board"]').count(), 0, 'no board before Start');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-title"]').innerText()).trim(), 'เหมียวดูกุ', 'game title');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-about"]').innerText(), /เกมปริศนาวางแมว/, 'one-sentence game description');
+  assert.equal(await card.locator('.mwd-cat').count(), 1, 'cat mascot');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-board"]').innerText()).trim(), 'ง่าย · กระดาน 26', 'difficulty and board badge');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-record"]').innerText(), /สถิติผู้ท้า/, 'labelled as the challenger record');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-stars"]').getAttribute('data-stars'), '3', '3 stars');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-stars"] span.on').count(), 3, 'three filled stars');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-score"]').innerText()).trim(), '2,100', 'total score');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-time"]').innerText()).trim(), '00:26', 'clear time');
+  assert.equal(await card.locator('[data-testid="mwd-breakdown"], .mwd-break-row').count(), 0, 'no itemised score breakdown');
+  assert.doesNotMatch(await card.innerText(), /คะแนนฐาน|โบนัสเวลา|รวมคะแนน/, 'no breakdown labels');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-howto"]').innerText()).trim(), 'วิธีเล่น', 'how-to-play button');
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-start"]').innerText()).trim(), 'เริ่มเล่นเลย', 'start button');
+  const box = await card.boundingBox();
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 412 && box.y + box.height <= 915, 'card fits the 412x915 screen');
+  await cp.screenshot({ path: process.env.CHALLENGE_SHOT ?? '/workspace/neg249/shots/challenge-intro-412x915.png' });
+
+  // How to play opens the existing rules sheet and closes back to the card.
+  await cp.locator('[data-testid="mwd-challenge-howto"]').click();
+  await cp.locator('[data-testid="mwd-help-card"]').waitFor();
+  assert.equal(await cp.locator('[data-testid="mwd-help-lesson"]').count(), 0, 'no trial-board button on the challenge rules sheet');
+  await cp.locator('[data-testid="mwd-help-close"]').click();
+  await cp.locator('[data-testid="mwd-help-card"]').waitFor({ state: 'detached' });
+  await card.waitFor();
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'closing the rules returns to the Challenge Intro');
+
+  // Waiting on the card does not run the timer; Start opens Easy board 26 with a fresh clock.
+  await cp.waitForTimeout(3000);
+  await cp.locator('[data-testid="mwd-challenge-start"]').click();
+  await cp.locator('[data-testid="mwd-board"]').waitFor({ timeout: 20000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'play', 'Start enters the board');
+  assert.equal(await cstage.getAttribute('data-difficulty'), 'easy', 'easy');
+  assert.equal(await cstage.getAttribute('data-board'), '26', 'board 26');
+  assert.equal(await cp.locator('[data-testid="mwd-cell"]').count(), 36, '6x6 board');
+  const clock = cp.locator('[data-testid="mwd-clock"]');
+  if (await clock.count()) assert.ok(['00:00', '00:01'].includes((await clock.innerText()).trim()), 'timer starts fresh: ' + (await clock.innerText()));
+  await cp.waitForTimeout(1500);
+  if (await clock.count()) console.log('clock after 1.5 s:', (await clock.innerText()).trim());
+
+  // Back from the challenge board returns to the Challenge Intro.
+  await cp.locator('[data-testid="game-status-back"]').click();
+  await card.waitFor({ timeout: 8000 });
+  assert.equal(await cstage.getAttribute('data-phase'), 'challenge', 'Back from the challenge board returns to the Challenge Intro');
+
+  // A link without stats shows the invite line, no blank or zero numbers.
+  await cp.goto(BASE + '#/challenge/meawdoku/normal/7', { waitUntil: 'domcontentloaded' });
+  await cp.reload({ waitUntil: 'domcontentloaded' });
+  await card.waitFor({ timeout: 20000 });
+  assert.equal((await cp.locator('[data-testid="mwd-challenge-board"]').innerText()).trim(), 'ปานกลาง · กระดาน 7', 'normal board 7 badge');
+  assert.equal(await card.getAttribute('data-record'), 'no', 'no record without stats');
+  assert.match(await cp.locator('[data-testid="mwd-challenge-invite"]').innerText(), /ชวนมาลองเล่นกระดานเดียวกัน/, 'invite subtitle');
+  assert.equal(await cp.locator('[data-testid="mwd-challenge-score"], [data-testid="mwd-challenge-time"], [data-testid="mwd-challenge-stars"]').count(), 0, 'no blank or 0 numbers');
+  await cp.screenshot({ path: '/workspace/neg249/shots/challenge-intro-nostats-412x915.png' });
+  await cctx.close();
+}
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');
