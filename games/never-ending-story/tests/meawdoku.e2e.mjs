@@ -117,16 +117,41 @@ assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-
 assert.equal(await scoreNum('mwd-final-score'), 0, 'loss score is 0');
 assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '0', 'no mackerel left');
 
+// No skip on loss: the loss dialog has retry (primary) and close, and no new-board button.
+const lostBoard = await stage.getAttribute('data-board');
+const loseDialog = page.locator('[data-testid="mwd-lose"]');
+assert.match(await loseDialog.innerText(), /ปลาทูหมดแล้ว/, 'loss title');
+assert.equal(await loseDialog.locator('[data-testid="mwd-next"]').count(), 0, 'loss dialog has no new-board button');
+assert.doesNotMatch(await loseDialog.innerText(), /กระดานใหม่|กระดานถัดไป/, 'loss dialog offers no new or next board');
+assert.equal(await loseDialog.locator('[data-testid="mwd-retry"]').innerText(), 'เล่นกระดานนี้ใหม่', 'retry label');
+assert.ok(((await loseDialog.locator('[data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'retry is the primary button on a loss');
+assert.equal(await loseDialog.locator('[data-testid="mwd-close"]').innerText(), 'ปิด', 'close stays');
+assert.equal(await loseDialog.locator('button').count(), 2, 'loss dialog has exactly retry and close');
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await loseDialog.locator('[data-testid="mwd-retry"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-phase'), 'play', 'retry returns to play');
+assert.equal(await stage.getAttribute('data-board'), lostBoard, 'retry restarts the same board number');
+assert.equal(await stage.getAttribute('data-mistakes'), '0', 'retry starts the board fresh');
+// Lose the same board again, then close: starting again still opens that board, not the next one.
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await page.locator('[data-testid="mwd-lose"]').waitFor();
+
 await page.locator('[data-testid="mwd-close"]').click();
 await open();
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
 await page.locator('[data-testid="mwd-start"]').click();
 await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), lostBoard, 'after a loss, starting again opens the same uncleared board');
 for (let row = 0; row < easy.size; row++) {
   await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
+assert.equal(await page.locator('[data-testid="mwd-win"] [data-testid="mwd-next"]').innerText(), 'กระดานถัดไป', 'win dialog keeps next board');
+assert.ok(!((await page.locator('[data-testid="mwd-win"] [data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'win dialog keeps retry secondary');
 const finalScore = await scoreNum('mwd-final-score');
 assert.ok(finalScore > 900 && finalScore <= 1000, 'easy score near 1000: ' + finalScore);
 assert.equal(errors.length, 0, errors.join('\n'));
