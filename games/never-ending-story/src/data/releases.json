@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.4",
+      "date": "2026-12-25",
+      "title": {
+        "en": "Meawdoku: new cat icons, HUD polish, full-screen Results and 6-character challenge codes",
+        "th": "เหมียวดูกุ: ไอคอนแมวชุดใหม่ ปรับ HUD หน้าสรุปผลเต็มจอ และโค้ดห้องท้าแข่ง 6 ตัว"
+      },
+      "body": {
+        "en": "meawdoku@0.1.4 (with share@1.3.6 and challenge@1.3.9): in-game cat art now matches the new Lobby mascot; in the guided tutorial only the preview cat / X blinks while the target cushion stays still; the combo callout above the cat shows only a big praise word (Great!!, Perfect!!, …) from x2; smaller mackerel icons and a cozy rounded-square icon helper bar with the hint count badge; Win/Lose Results are a full-screen page, so sharing opens a single Share sheet; the star condition labels are lighter and easier to read. Challenge shares get a short 6-character room code (/never/c/XXXXXX) with a code pill and QR, and Join Room accepts the code.",
+        "th": "meawdoku@0.1.4 (พร้อม share@1.3.6 และ challenge@1.3.9): ไอคอนแมวในเกมเป็นชุดเดียวกับน้องแมวหน้า Lobby หน้าสอนเล่นกระพริบเฉพาะตัวแมว/X ตัวอย่าง ส่วนเบาะเป้าหมายอยู่นิ่ง คำชมคอมโบเหนือหัวแมวเหลือแค่คำตัวใหญ่ (Great!!, Perfect!!, …) ตั้งแต่ x2 ไอคอนปลาทูเล็กลง และแถบตัวช่วยด้านล่างเป็นปุ่มไอคอนสี่เหลี่ยมมุมโค้งแบบ cozy พร้อมป้ายจำนวนคำใบ้ หน้าสรุปผลชนะ/แพ้เป็นหน้าเต็มจอ กดแชร์แล้วมีหน้าต่างแชร์แผ่นเดียว และข้อความเงื่อนไขใต้ดาวบางลงอ่านสบายตา การแชร์คำท้ามีโค้ดห้อง 6 ตัวแบบสั้น (/never/c/XXXXXX) พร้อมป้ายโค้ดและ QR และหน้าเข้าร่วมห้องรับโค้ดนี้ได้"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.4"
+    },
+    {
       "version": "0.13.3",
       "date": "2026-12-25",
       "title": {
