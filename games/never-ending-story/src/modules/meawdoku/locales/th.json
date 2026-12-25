@@ -61,6 +61,7 @@
   "meawdoku.scoreMistakes": "วางผิด ({n} ครั้ง)",
   "meawdoku.scoreHints": "ใช้คำใบ้ ({n} ครั้ง)",
   "meawdoku.scoreHintsLeft": "คำใบ้ที่เหลือ ({n} ครั้ง)",
+  "meawdoku.scoreCleanCushions": "เบาะสะอาด ({n} เบาะ)",
   "meawdoku.scoreTotal": "รวมคะแนน",
   "meawdoku.scoreTier": "({tier})",
   "meawdoku.timeBonus": "โบนัสเวลา +{bonus}",
