@@ -454,7 +454,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.3', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -665,7 +665,16 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   }
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
   ok(stage.includes('variant: run.puzzle.difficulty, level: String(run.puzzle.board ?? 1)'), 'share payload carries difficulty and board');
-  ok(stage.includes('begin(challenge.difficulty, challenge.board)'), 'opening a challenge link starts the linked board');
+  ok(stage.includes('if (challenge) showChallengeIntro(challenge);'), 'opening a challenge link shows the Challenge Intro first');
+  ok(stage.includes('begin(challenge.difficulty, challenge.board);'), 'Start on the Challenge Intro opens the exact linked board');
+  ok(stage.includes('data-testid="mwd-challenge-intro"') && stage.includes('data-testid="mwd-challenge-start"') && stage.includes('data-testid="mwd-challenge-howto"'), 'Challenge Intro has the card, Start and How to play');
+  ok(stage.includes('data-testid="mwd-challenge-invite"'), 'a link without stats shows the invite line instead of numbers');
+  ok(stage.includes("{#if phase !== 'challenge'}<button"), 'rules sheet hides the trial board on the Challenge Intro');
+  const chal = stage.slice(stage.indexOf('data-testid="mwd-challenge-intro"'), stage.indexOf('data-testid="mwd-challenge-start"'));
+  ok(!chal.includes('mwd-breakdown') && !chal.includes('scoreBreakdownFor'), 'Challenge Intro never shows an itemised score breakdown');
+  for (const k of ['meawdoku.challengeAbout', 'meawdoku.challengeRecord', 'meawdoku.challengeInvite', 'meawdoku.challengeStart']) {
+    ok(typeof read('../../src/modules/meawdoku/locales/th.json')[k] === 'string' && typeof read('../../src/modules/meawdoku/locales/en.json')[k] === 'string', k + ' in th and en');
+  }
   ok(stage.includes('if (!challenge) writeJson(PREFS_KEY'), 'challenge play does not overwrite lab prefs');
   const app = readText('../../src/App.svelte');
   ok(app.includes('playingLab || meawdokuChallenge'), 'app shell renders Meawdoku for a challenge link');
@@ -702,7 +711,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq(mod.version, '0.1.2', 'module version');
+  eq(mod.version, '0.1.3', 'module version');
 });
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
@@ -711,7 +720,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
-  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.2', 'meawdoku bumped to 0.1.2');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.3', 'meawdoku bumped to 0.1.3');
 });
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});

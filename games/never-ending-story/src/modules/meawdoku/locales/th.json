@@ -129,5 +129,11 @@
   "meawdoku.comboRulesTitle": "คอมโบ",
   "meawdoku.comboRules": "วางน้องแมวถูกตำแหน่งติดกันภายใน {sec} วินาที เพื่อต่อคอมโบ ตั้งแต่ x2 ได้โบนัสบวกขั้นละ +{pts} (x2 +{pts}, x3 +{p2}, …) แถบเวลาหมดหรือวางผิด คอมโบเริ่มใหม่ แต่โบนัสที่ได้แล้วยังอยู่",
   "meawdoku.comboRulesTiers": "ชื่อคอมโบ: x2 Great · x3 Perfect · x4 Excellent · x5 Unbelievable · x6 Unreal · x7 ขึ้นไป Insane",
-  "meawdoku.comboRulesOff": "โปรไฟล์นี้ปิดคอมโบไว้"
+  "meawdoku.comboRulesOff": "โปรไฟล์นี้ปิดคอมโบไว้",
+  "meawdoku.challengeAbout": "เกมปริศนาวางแมวให้ครบทุกเบาะสี แถว และคอลัมน์ โดยห้ามแมวแตะกัน",
+  "meawdoku.challengeRecord": "สถิติผู้ท้า",
+  "meawdoku.challengeScore": "คะแนน",
+  "meawdoku.challengeTime": "เวลา",
+  "meawdoku.challengeInvite": "ชวนมาลองเล่นกระดานเดียวกัน",
+  "meawdoku.challengeStart": "เริ่มเล่นเลย"
 }
