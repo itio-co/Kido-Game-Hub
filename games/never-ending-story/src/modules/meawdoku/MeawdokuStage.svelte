@@ -14,6 +14,7 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { dur, motionOn } from './motion.ts';
   import { settingsFor, meawdokuProfiles, type MeawdokuSettings } from './profiles.ts';
+  import { assignRegionColors } from './regionColors.ts';
   import { liveScore } from './ruleSets.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
@@ -71,6 +72,8 @@
   const preview = $derived(settingsFor(difficulty, pick || null));
   const profileChoices = $derived(meawdokuProfiles.list().filter((p) => !p.hidden));
   const n = $derived(run?.puzzle.size ?? SIZE[difficulty]);
+  /** Palette slot for each region id, chosen so touching regions get clearly different cushion colours. */
+  const cushionOf = $derived(run ? assignRegionColors(run.puzzle.regions, run.puzzle.size) : []);
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
@@ -568,7 +571,7 @@
             data-cell={i}
             data-mark={mark}
             data-region={reg}
-            style="--cushion: {CUSHION[reg % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'auto' ? 60 : 0)}ms"
+            style="--cushion: {CUSHION[(cushionOf[reg] ?? reg) % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'auto' ? 60 : 0)}ms"
           >
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
               {@render catFace(mood(i))}
