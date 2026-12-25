@@ -1,5 +1,6 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
+  import lobbyCatUrl from './assets/lobby-cat.webp';
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -20,7 +21,7 @@
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { MOTION, dur, motionOn } from './motion.ts';
-  import { WinCelebration, gridStagger, type EffectHandle } from '../effects';
+  import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
 
   /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
   const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
@@ -922,6 +923,7 @@
     <!-- Full-screen Lobby (nes-meawdoku-lobby-redesign): no dialog wrapper; watermark background, round utility pills,
          two widget cards (star bank + board leaderboard), cat mascot over the title badge, and the bottom CTA stack. -->
     <section class="mwd-lobby" data-testid="mwd-intro">
+      <div class="mwd-lobby-bgwrap" aria-hidden="true">
       <svg class="mwd-lobby-bg" aria-hidden="true" focusable="false">
         <defs>
           <pattern id="mwd-lobby-pattern" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
@@ -942,6 +944,7 @@
         </defs>
         <rect width="100%" height="100%" fill="url(#mwd-lobby-pattern)"/>
       </svg>
+      </div>
 
       <div class="mwd-lobby-tools" data-testid="mwd-lobby-tools">
         <button type="button" class="mwd-round" data-testid="mwd-open-howto" aria-label={t('meawdoku.howtoTitle')} title={t('meawdoku.howtoTitle')} onclick={() => (help = true)}>
@@ -977,7 +980,8 @@
       </div>
 
       <div class="mwd-lobby-hero">
-        <div class="mwd-lobby-cat" aria-hidden="true">{@render catFace('happy')}</div>
+        {#if !still}<SparkleStars count={6} seed={11} minSize={9} maxSize={16} margin={6} testid="mwd-lobby-sparkles" />{/if}
+        <div class="mwd-lobby-cat" aria-hidden="true"><img src={lobbyCatUrl} alt="" draggable="false" data-testid="mwd-lobby-cat" /></div>
         <h2 class="mwd-lobby-title" data-testid="mwd-lobby-title">{t('meawdoku.title')}</h2>
       </div>
 
@@ -1698,7 +1702,7 @@
   /* ===== Full-screen Lobby (nes-meawdoku-lobby-redesign) ===== */
   .mwd:has(> .mwd-lobby) { padding: 0; gap: 0; }
   .mwd-lobby {
-    position: relative; flex: 1; min-height: 0; overflow: hidden; box-sizing: border-box;
+    position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; box-sizing: border-box;
     display: flex; flex-direction: column; align-items: center;
     padding: 12px 16px max(14px, env(safe-area-inset-bottom));
     background:
@@ -1706,10 +1710,11 @@
       var(--surface);
     color: var(--text);
   }
+  .mwd-lobby-bgwrap { position: absolute; inset: 0; overflow: hidden; overflow: clip; pointer-events: none; z-index: 0; }
   .mwd-lobby-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.13; }
   .mwd-lobby-bg .mwd-wm { fill: var(--mwd-wood-edge); }
   .mwd-lobby-bg .mwd-wm-dot { fill: var(--surface); }
-  .mwd-lobby > :not(.mwd-lobby-bg):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
+  .mwd-lobby > :not(.mwd-lobby-bgwrap):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
 
   .mwd-lobby-tools { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; min-height: 40px; padding-right: 68px; box-sizing: border-box; }
   .mwd-round {
@@ -1757,10 +1762,17 @@
   .mwd-widget-sub { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--mwd-eye) 75%, var(--mwd-cream)); }
 
   .mwd-lobby-hero { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 6px 0; }
-  .mwd-lobby-cat { position: relative; z-index: 2; width: 124px; height: 112px; margin-bottom: -30px; display: flex; justify-content: center; filter: drop-shadow(0 4px 4px var(--mwd-cat-shadow)); }
-  .mwd-lobby-cat :global(.mwd-cat) { width: 124px; height: 124px; }
+  /* New lobby mascot (512×403 art): sits above the title pill; only the bottom curve of the two paws
+     (lowest ~5% of the art, below the chin line at ~94%) rests on the pill's top border. */
+  .mwd-lobby-cat {
+    position: relative; z-index: 2; width: 176px; margin-bottom: -8px; display: flex; justify-content: center;
+    filter: drop-shadow(0 4px 4px var(--mwd-cat-shadow));
+    transform-origin: 50% 100%;
+    animation: mwd-lobby-breathe 3s ease-in-out infinite;
+  }
+  .mwd-lobby-cat img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; }
   .mwd-lobby-title {
-    position: relative; z-index: 1; margin: 0; padding: 10px 34px 12px; border-radius: 999px;
+    position: relative; z-index: 1; margin: 0; padding: 14px 34px 12px; border-radius: 999px;
     font-size: 40px; line-height: 1.1; font-weight: 900; letter-spacing: 1px;
     color: var(--mwd-eye);
     background: color-mix(in srgb, var(--mwd-cream) 88%, var(--surface));
@@ -1826,18 +1838,44 @@
   @media (max-height: 870px) {
     .mwd-lobby-widgets { margin-top: 10px; }
     .mwd-widget { min-height: 112px; }
-    .mwd-lobby-cat { width: 112px; height: 102px; margin-bottom: -28px; }
-    .mwd-lobby-cat :global(.mwd-cat) { width: 112px; height: 112px; }
     .mwd-lobby-title { font-size: 36px; }
     .mwd-lobby-play { min-height: 58px; }
   }
   @media (max-height: 760px) {
     .mwd-widget { min-height: 100px; }
-    .mwd-lobby-cat { width: 100px; height: 90px; margin-bottom: -24px; }
-    .mwd-lobby-cat :global(.mwd-cat) { width: 100px; height: 100px; }
     .mwd-lobby-title { font-size: 32px; padding: 8px 28px 10px; }
   }
   @media (min-width: 700px) {
     .mwd-lobby-widgets { margin-top: 20px; }
+  }
+
+  /* ===== Lobby animations: entrance pop, cat breathing, watermark drift (off when still / reduced motion) ===== */
+  @keyframes mwd-lobby-breathe {
+    0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+    50% { transform: translateY(-3px) scale(1.012, 1.028) rotate(-0.8deg); }
+  }
+  @keyframes mwd-lobby-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes mwd-lobby-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-66px, -66px, 0); }
+  }
+  .mwd-lobby-widgets { animation: mwd-lobby-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-hero { animation: mwd-lobby-pop 280ms 80ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-cta { animation: mwd-lobby-pop 260ms 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .mwd-lobby-tools { animation: mwd-lobby-pop 240ms both; }
+  .mwd-lobby-bg { inset: -66px; width: calc(100% + 132px); height: calc(100% + 132px); animation: mwd-lobby-drift 48s linear infinite alternate; }
+  .mwd-still .mwd-lobby-cat, .mwd-still .mwd-lobby-widgets, .mwd-still .mwd-lobby-hero, .mwd-still .mwd-lobby-cta,
+  .mwd-still .mwd-lobby-tools, .mwd-still .mwd-lobby-bg { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-lobby-cat, .mwd-lobby-widgets, .mwd-lobby-hero, .mwd-lobby-cta, .mwd-lobby-tools, .mwd-lobby-bg { animation: none; }
+  }
+  @media (max-height: 870px) {
+    .mwd-lobby-cat { width: 164px; margin-bottom: -7px; }
+  }
+  @media (max-height: 760px) {
+    .mwd-lobby-cat { width: 150px; margin-bottom: -6px; }
   }
 </style>
