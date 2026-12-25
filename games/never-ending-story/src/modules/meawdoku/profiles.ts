@@ -56,9 +56,9 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
   ] },
 ];
 
-const BASE: Omit<MeawdokuSettings, 'timeBonus'> = {
+const BASE: Omit<MeawdokuSettings, 'timeBonus' | 'maxHints'> = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
-  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null,
+  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true,
   animations: true, sound: true, haptics: false,
 };
 
@@ -67,9 +67,9 @@ export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   fields: MEAWDOKU_PROFILE_FIELDS,
   fallback: 'meawdoku-normal',
   profiles: [
-    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, timeBonus: 'none' } },
-    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, timeBonus: 'speed-tiers' } },
-    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, timeBonus: 'smooth-decay' } },
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, maxHints: 5, timeBonus: 'none' } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, maxHints: 3, timeBonus: 'speed-tiers' } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, maxHints: 2, timeBonus: 'smooth-decay' } },
   ],
 });
 

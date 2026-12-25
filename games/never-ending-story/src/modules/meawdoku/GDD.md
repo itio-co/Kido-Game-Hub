@@ -61,9 +61,9 @@
 
 | โปรไฟล์ | เลือกเมื่อ | ขนาด | ชีวิต | การควบคุม | autoX | คำใบ้ |
 |---|---|---|---|---|---|---|
-| `meawdoku-easy` | `{ difficulty: 'easy' }` | 6×6 | 3 | hamdoku | ปิด | ไม่จำกัด |
-| `meawdoku-normal` (ปานกลาง) | `{ difficulty: 'normal' }` | 8×8 | 3 | hamdoku | ปิด | ไม่จำกัด |
-| `meawdoku-hard` | `{ difficulty: 'hard' }` | 10×10 | 3 | hamdoku | ปิด | ไม่จำกัด |
+| `meawdoku-easy` | `{ difficulty: 'easy' }` | 6×6 | 3 | hamdoku | ปิด | 5 |
+| `meawdoku-normal` (ปานกลาง) | `{ difficulty: 'normal' }` | 8×8 | 3 | hamdoku | ปิด | 3 |
+| `meawdoku-hard` | `{ difficulty: 'hard' }` | 10×10 | 3 | hamdoku | ปิด | 2 |
 
 ทุกโปรไฟล์เปิดเวลาแบบนับขึ้น ไฮไลต์ ลายเบาะ เส้นขอบ ย้อนกลับ แอนิเมชัน และเสียง การสั่นปิด ขนาดกระดานไม่ได้อยู่ในโปรไฟล์
 - **ชุดกติกา (`ruleSets.ts`):** `meawdoku:stars` และ `meawdoku:score` แยก scope ตามระดับ

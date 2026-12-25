@@ -60,6 +60,7 @@
   "meawdoku.scoreLives": "Mackerel left ({n})",
   "meawdoku.scoreMistakes": "Mistakes ({n})",
   "meawdoku.scoreHints": "Hints ({n})",
+  "meawdoku.scoreHintsLeft": "Hints left ({n})",
   "meawdoku.scoreTotal": "Total",
   "meawdoku.scoreTier": "({tier})",
   "meawdoku.timeBonus": "Time bonus +{bonus}",

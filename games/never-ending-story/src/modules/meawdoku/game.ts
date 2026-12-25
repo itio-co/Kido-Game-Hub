@@ -244,6 +244,8 @@ export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
     livesLeft: livesLeft(r, s),
     hintsUsed: r.hintsUsed,
     hintsShown: r.hintsShown,
+    /** Hint quota of the profile. null = unlimited. */
+    maxHints: s.maxHints,
     difficulty: r.puzzle.difficulty as Difficulty,
     size: r.puzzle.size,
     profile,

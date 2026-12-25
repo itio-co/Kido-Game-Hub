@@ -14,6 +14,8 @@ export type RunFacts = {
   difficulty: string; size: number; profile: string;
   /** Profile time-bonus mode. Missing = the difficulty default (easy none, normal speed tiers, hard smooth decay). */
   timeBonus?: 'none' | 'speed-tiers' | 'smooth-decay';
+  /** Hint quota. null = unlimited. Missing = the difficulty default (easy 5, normal 3, hard 2). */
+  maxHints?: number | null;
 };
 export type MeawdokuEvent =
   | { type: 'meawdoku.run_finished'; won: boolean; difficulty: string; size: number; profile: string; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; stars: number; score: number }

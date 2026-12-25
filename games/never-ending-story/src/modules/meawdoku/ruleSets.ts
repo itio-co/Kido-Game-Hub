@@ -112,10 +112,15 @@ export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier
 export type ScoreBreakdown = { lines: ScoreLine[]; total: number; mode: TimeBonusMode };
 /** Points for each mackerel still left when the board is cleared. Replaces the old −100 per mistake. */
 export const LIFE_BONUS = 100;
+/** Points for each hint still left in the board's hint quota. Hints are never deducted. */
+export const HINT_BONUS = 100;
+/** Default hint quota per difficulty, used when facts do not carry maxHints. */
+export const HINT_QUOTA_DEFAULT: Record<Difficulty, number> = { easy: 5, normal: 3, hard: 2 };
 
 /**
  * Itemized score of a win: base, time (the clear time is on this row, even when the mode is none),
- * remaining mackerel (+100 each, omitted when the profile has lives off), hints, then the total.
+ * remaining mackerel (+100 each, omitted when the profile has lives off), hints left (+100 each, or +0 when hints are unlimited), then the total.
+ * Nothing is deducted.
  * Rows are data, so a later bonus is one more line. A loss has no rows and total 0.
  * The total is the same number scoreFor returns, including the floor at 0.
  */
@@ -135,8 +140,13 @@ export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
     const left = Math.max(0, f.livesLeft);
     lines.push({ kind: 'lives', label: 'meawdoku.scoreLives', delta: left * LIFE_BONUS, count: left });
   }
-  const hints = n('hintsUsed');
-  if (hints > 0) lines.push({ kind: 'hints', label: 'meawdoku.scoreHints', delta: -hints * SCORE_COST.perHint, count: hints });
+  const quota = f.maxHints === null ? null : typeof f.maxHints === 'number' ? f.maxHints : HINT_QUOTA_DEFAULT[factsScope(f)];
+  if (quota === null) {
+    lines.push({ kind: 'hints', label: 'meawdoku.scoreHints', delta: 0, count: n('hintsUsed') });
+  } else {
+    const left = Math.max(0, quota - n('hintsUsed'));
+    lines.push({ kind: 'hints', label: 'meawdoku.scoreHintsLeft', delta: left * HINT_BONUS, count: left });
+  }
   const raw = lines.reduce((sum, line) => sum + line.delta, 0);
   return { lines, total: Math.max(0, Math.round(raw)), mode };
 }
