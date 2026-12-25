@@ -1,5 +1,6 @@
 // Meawdoku lab (GAME-0014): GOD opens #/play/meawdoku; how-to, hamdoku tap / double-tap / drag,
 // hint cancel is free and accept counts, resume, a loss at 3 mackerel, and a 3-star win.
+// Star checklist on the win dialog and rules sheet, replay adds only the star delta, lobby star bank.
 // /api is mocked. 390x844 touch. Not in npm test (needs a browser):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable node tests/meawdoku.e2e.mjs
 import assert from 'node:assert/strict';
@@ -54,10 +55,10 @@ assert.match(await page.locator('[data-testid="mwd-howto"]').innerText(), /ป�
 assert.doesNotMatch(await page.locator('[data-testid="mwd-howto"]').innerText(), /ตั้งค่า/, 'sound tip is not in the list');
 assert.equal(await stage.getAttribute('data-sfx'), 'ready', 'sound buffers preloaded on the intro');
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
-assert.equal(await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').innerText(), 'ปานกลาง', 'normal shows ปานกลาง');
+assert.match(await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').innerText(), /^ปานกลาง/, 'normal shows ปานกลาง');
 assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /8×8/, 'normal is 8×8');
 assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /ปลาทู 3 ตัว/, 'three mackerel');
-assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /คำใบ้ไม่จำกัด/, 'unlimited hints');
+assert.match(await page.locator('[data-testid="mwd-rules"]').innerText(), /คำใบ้ 3 ครั้ง/, 'normal hint quota 3');
 
 const easy = labPuzzle('easy', 1);
 const row0 = [0, 1, 2, 3, 4, 5].filter((c) => c !== easy.solution[0]);
@@ -117,8 +118,177 @@ assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-
 assert.equal(await scoreNum('mwd-final-score'), 0, 'loss score is 0');
 assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '0', 'no mackerel left');
 
+// No skip on loss: the loss dialog has retry (primary) and close, and no new-board button.
+const lostBoard = await stage.getAttribute('data-board');
+const loseDialog = page.locator('[data-testid="mwd-lose"]');
+assert.match(await loseDialog.innerText(), /ปลาทูหมดแล้ว/, 'loss title');
+assert.equal(await loseDialog.locator('[data-testid="mwd-next"]').count(), 0, 'loss dialog has no new-board button');
+assert.doesNotMatch(await loseDialog.innerText(), /กระดานใหม่|กระดานถัดไป/, 'loss dialog offers no new or next board');
+assert.equal(await loseDialog.locator('[data-testid="mwd-retry"]').innerText(), 'เล่นกระดานนี้ใหม่', 'retry label');
+assert.ok(((await loseDialog.locator('[data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'retry is the primary button on a loss');
+assert.equal(await loseDialog.locator('[data-testid="mwd-close"]').innerText(), 'ปิด', 'close stays');
+assert.equal(await loseDialog.locator('button').count(), 2, 'loss dialog has exactly retry and close');
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await loseDialog.locator('[data-testid="mwd-retry"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-phase'), 'play', 'retry returns to play');
+assert.equal(await stage.getAttribute('data-board'), lostBoard, 'retry restarts the same board number');
+assert.equal(await stage.getAttribute('data-mistakes'), '0', 'retry starts the board fresh');
+// Lose the same board again, then close: starting again still opens that board, not the next one.
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await page.locator('[data-testid="mwd-lose"]').waitFor();
+
 await page.locator('[data-testid="mwd-close"]').click();
 await open();
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), lostBoard, 'after a loss, starting again opens the same uncleared board');
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
+assert.equal(await page.locator('[data-testid="mwd-win"] [data-testid="mwd-next"]').innerText(), 'กระดานถัดไป', 'win dialog keeps next board');
+assert.ok(!((await page.locator('[data-testid="mwd-win"] [data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'win dialog keeps retry secondary');
+const earlyWinScore = await scoreNum('mwd-final-score');
+assert.ok(earlyWinScore >= 1800, 'easy win score is all-positive (base 1000 + mackerel and hints left, plus any combo): ' + earlyWinScore);
+
+// Guided lesson (สอนเล่น): step by step like a hint. Each step highlights its target cushions and says where to tap
+// and why; only the player's own instructed move advances. Wrong taps nudge gently and cost no mackerel.
+const stageLesson = () => stage.getAttribute('data-lesson');
+const guide = page.locator('[data-testid="mwd-guide"]');
+const highlighted = () => page.locator('.mwd-cell.hinted, .mwd-cell.hintlane, .mwd-cell.dim, .mwd-cell.pt, .mwd-cell.pr, .mwd-cell.pb, .mwd-cell.pl, .mwd-cell .mwd-tag, .mwd-cell .mwd-ghost, .mwd-cell .mwd-x.ghost').count();
+await open();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'guide', 'lesson button opens the guided lesson');
+assert.equal(await guide.getAttribute('data-step'), '1', 'starts at step 1');
+assert.equal(await guide.getAttribute('data-action'), 'place_cat', 'step 1 places a cat');
+assert.match(await page.locator('[data-testid="mwd-guide-where"]').innerText(), /แตะสองครั้ง/, 'says how to tap');
+assert.ok((await page.locator('[data-testid="mwd-guide-why"]').innerText()).length > 8, 'says why');
+assert.ok(await page.locator('.mwd-cell.hinted').count() >= 1, 'guided step highlights its target');
+for (const id of ['mwd-guide-exit', 'mwd-guide-back', 'mwd-guide-skip', 'mwd-guide-replay']) assert.equal(await page.locator('[data-testid="' + id + '"]').count(), 1, id + ' is available');
+// Wrong tap: gentle nudge, nothing changes, no mackerel lost.
+await cell(5).click({ clickCount: 2, delay: 40 });
+await page.waitForTimeout(200);
+assert.equal(await cell(5).getAttribute('data-mark'), '0', 'wrong guided tap does not change the board');
+assert.equal(await stage.getAttribute('data-mistakes'), '0', 'wrong guided tap costs no mistake');
+assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '3', 'wrong guided tap costs no mackerel');
+assert.equal(await guide.getAttribute('data-step'), '1', 'wrong tap stays on the step');
+assert.ok((await page.locator('[data-testid="mwd-guide-nudge"]').innerText()).length > 4, 'gentle nudge');
+// A single tap on the cat target is not the move yet.
+await cell(1).click();
+await page.waitForTimeout(100);
+assert.equal(await cell(1).getAttribute('data-mark'), '0', 'single tap does not put X on the cat target');
+assert.equal(await guide.getAttribute('data-step'), '1');
+let steps = 0;
+for (let guard = 0; guard < 20 && (await guide.count()); guard++) {
+  const step = await guide.getAttribute('data-step');
+  const action = await guide.getAttribute('data-action');
+  const targets = (await guide.getAttribute('data-targets')).split(',').filter(Boolean).map(Number);
+  assert.ok(targets.length > 0, 'step has targets');
+  for (const c of targets) assert.ok((await cell(c).getAttribute('class')).includes('hinted'), 'target ' + c + ' highlighted');
+  if (action === 'place_cat') {
+    await cell(targets[0]).click({ clickCount: 2, delay: 40 });
+    await page.waitForTimeout(150);
+    assert.equal(await cell(targets[0]).getAttribute('data-mark'), '2', 'double tap places the cat');
+  } else {
+    for (let k = 0; k < targets.length; k++) {
+      await cell(targets[k]).click();
+      await page.waitForTimeout(320);
+      if (k < targets.length - 1) assert.equal(await guide.getAttribute('data-step'), step, 'multi-target step waits for every cushion');
+    }
+  }
+  steps++;
+}
+assert.ok(steps >= 4, 'walked several guided steps: ' + steps);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.match(await page.locator('[data-testid="mwd-win"]').innerText(), /สอนจบแล้ว/, 'guided lesson finishes when the board is solved');
+assert.equal(await page.locator('[data-testid="mwd-stars"]').count(), 0, 'lesson is not scored');
+
+// Trial board (ลองเล่นกระดานทดลอง): text-only suggestion, no cushion highlighted, updates as the player solves it.
+await page.locator('[data-testid="mwd-guide-trial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'trial', 'after the lesson, try the trial board');
+const trialText = page.locator('[data-testid="mwd-trial-hint-text"]');
+const first = await trialText.innerText();
+assert.match(first, /^ลองตรวจเบาะสีลาเต้/, 'trial hint suggests where to look: ' + first);
+assert.equal(await highlighted(), 0, 'trial hint highlights no cushion');
+assert.equal(await page.locator('[data-testid="mwd-hint-btn"]').count(), 0, 'no highlighting hint button on the trial board');
+assert.equal(await page.locator('[data-testid="mwd-guide"]').count(), 0, 'no guided step on the trial board');
+await cell(1).click({ clickCount: 2, delay: 40 });
+await page.waitForTimeout(300);
+const second = await trialText.innerText();
+assert.notEqual(second, first, 'trial hint follows the board');
+assert.match(second, /^ลองตรวจ/, 'still a suggestion');
+assert.equal(await highlighted(), 0, 'still no highlight after placing a cat');
+for (const c of [0, 2, 3, 4, 5, 6, 9, 13]) { await cell(c).click(); await page.waitForTimeout(320); }
+const third = await trialText.innerText();
+assert.match(third, /^ลองตรวจเบาะสีเขียว/, 'trial hint moves on after the X marks: ' + third);
+assert.equal(await highlighted(), 0, 'still no highlight after X marks');
+// The player finds the cells alone and solves the trial board.
+for (const c of [7, 14, 8]) { await cell(c).click({ clickCount: 2, delay: 40 }); await page.waitForTimeout(320); }
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.match(await page.locator('[data-testid="mwd-win"]').innerText(), /กระดานทดลอง/, 'trial board solved by the player');
+
+// The how-to dialog's trial button opens the trial board too; guided skip / back / replay work.
+await open();
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-lesson"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stageLesson(), 'trial', 'how-to trial button opens the trial board');
+assert.equal(await highlighted(), 0, 'trial from how-to highlights nothing');
+await open();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.locator('[data-testid="mwd-guide-skip"]').click();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '2', 'skip moves one step');
+await page.locator('[data-testid="mwd-guide-back"]').click();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '1', 'back returns a step');
+await page.locator('[data-testid="mwd-guide-skip"]').click();
+await page.locator('[data-testid="mwd-guide-replay"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.waitForTimeout(150);
+assert.equal(await guide.getAttribute('data-step'), '1', 'replay restarts the lesson');
+assert.equal(await cell(1).getAttribute('data-mark'), '0', 'replay clears the board');
+await page.locator('[data-testid="mwd-guide-exit"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+// 0.1.2: leaving a board / result returns to Meawdoku's Lobby; only Back from the Lobby leaves the game.
+const topBack = page.locator('[data-testid="game-status-back"]');
+const labHost = page.locator('[data-testid="practice-lab-host"]');
+const phase = () => stage.getAttribute('data-phase');
+const histLen = () => page.evaluate(() => history.length);
+await open();
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await cell(wrong).click();
+await page.waitForTimeout(400);
+const histBefore = await histLen();
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await labHost.count(), 1, 'Back from a board keeps Meawdoku open');
+assert.equal(await phase(), 'intro', 'Back from a board returns to the Meawdoku Lobby');
+assert.equal(await histLen(), histBefore, 'returning to the Lobby adds no history entry');
+await page.locator('[data-testid="mwd-resume"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-resume"]').count(), 1, 'Lobby offers Resume for the unfinished board');
+await page.locator('[data-testid="mwd-resume"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await cell(wrong).getAttribute('data-mark'), '1', 'Resume restores the unfinished board');
+// the lesson also returns to the Lobby
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+await page.locator('[data-testid="mwd-tutorial"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await phase(), 'intro', 'Back from the lesson returns to the Lobby');
+// win, then close the result -> Lobby
 await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
 await page.locator('[data-testid="mwd-start"]').click();
 await page.locator('[data-testid="mwd-board"]').waitFor();
@@ -128,7 +298,237 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.ok(finalScore > 900 && finalScore <= 1000, 'easy score near 1000: ' + finalScore);
+assert.equal(finalScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats, time is not counted: ' + finalScore);
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
+assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
+assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
+assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '2550', 'headline score digits');
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /2,550/, 'headline score uses a thousands comma');
+assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
+assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
+assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
+assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
+assert.match(await page.locator('[data-testid="mwd-break-hints"]').innerText(), /คำใบ้ที่เหลือ \(5 ครั้ง\)/, 'remaining hints row');
+assert.equal((await page.locator('[data-testid="mwd-break-hints"] dd').innerText()).trim(), '+500', '5 hints left = +500');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '2,550', 'breakdown total with thousands comma');
+assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'Back on the win dialog clears the result');
+assert.equal(await labHost.count(), 1, 'Back on the win dialog keeps Meawdoku open');
+// win again, then the result "close" button -> Lobby
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+await page.locator('[data-testid="mwd-close"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await labHost.count(), 1, 'closing the win dialog keeps Meawdoku open');
+assert.equal(await phase(), 'intro', 'closing the win dialog returns to the Meawdoku Lobby');
+assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'the result dialog is gone');
+assert.equal(await page.locator('[data-testid="mwd-resume"]').count(), 0, 'a finished board leaves nothing to resume');
+// lose, then close -> Lobby
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await cell(wrong).click({ clickCount: 2, delay: 40 });
+await page.locator('[data-testid="mwd-lose"]').waitFor();
+await page.locator('[data-testid="mwd-close"]').click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+assert.equal(await phase(), 'intro', 'closing the lose dialog returns to the Meawdoku Lobby');
+// device / browser back from a board: leaves the lab route as before, never loops back into it
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await page.goBack();
+await page.waitForTimeout(600);
+assert.ok(!page.url().includes('#/play/meawdoku'), 'browser back leaves the Meawdoku route: ' + page.url());
+await page.goForward();
+await page.waitForTimeout(600);
+// Back from the Lobby leaves Meawdoku
+await open();
+await topBack.click();
+await labHost.waitFor({ state: 'detached', timeout: 8000 });
+assert.equal(await page.locator('[data-testid="lab-meawdoku"]').count(), 0, 'Back from the Lobby exits Meawdoku');
+assert.ok(!page.url().includes('#/play/meawdoku'), 'Back from the Lobby leaves the Meawdoku route');
+
+// --- star checklist + star bank (nes-meawdoku-star-checklist-bank) ---
+const bankTotal = async () => Number(await page.locator('[data-testid="mwd-star-bank"]').getAttribute('data-total'));
+const diffStars = async (d) => Number(await page.locator('[data-testid="mwd-diff-stars"][data-diff="' + d + '"]').getAttribute('data-stars'));
+const checks = async () => page.locator('[data-testid="mwd-star-check"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-check') + ':' + e.getAttribute('data-earned')));
+const newStars = async () => (await page.locator('[data-testid="mwd-star-new"]').count()) ? Number(await page.locator('[data-testid="mwd-star-new"]').getAttribute('data-delta')) : 0;
+const storedBank = async () => page.evaluate(() => JSON.parse(localStorage.getItem('nes.meawdoku.lab.v1') || '{}'));
+const toLobby = async () => {
+  await page.locator('[data-testid="mwd-close"]').click();
+  await open();
+};
+const solve = async (p, skip = []) => {
+  for (let row = 0; row < p.size; row++) {
+    if (skip.includes(row)) continue;
+    await cell(row * p.size + p.solution[row]).click({ clickCount: 2, delay: 30 });
+  }
+};
+const wrongIn = (p, row) => row * p.size + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].slice(0, p.size).filter((c) => c !== p.solution[row])[0];
+
+// Fresh device with an older save (no star bank) keeps its board numbers and starts the bank at 0.
+await page.evaluate(() => { localStorage.setItem('nes.meawdoku.lab.v1', JSON.stringify({ difficulty: 'easy', profile: '', boards: { easy: 1, normal: 1, hard: 1 } })); localStorage.removeItem('nes.meawdoku.run.v1'); });
+await page.reload({ waitUntil: 'domcontentloaded' });
+await open();
+assert.equal(await bankTotal(), 0, 'old save without a bank starts at 0 stars');
+assert.deepEqual([await diffStars('easy'), await diffStars('normal'), await diffStars('hard')], [0, 0, 0], 'per-difficulty stars start at 0');
+
+// Rules sheet lists the star conditions before finishing a board.
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-stars"]').waitFor();
+assert.match(await page.locator('[data-testid="mwd-help-stars-title"]').innerText(), /เงื่อนไขการได้ดาว/, 'rules sheet has the star section');
+assert.deepEqual((await page.locator('[data-testid="mwd-help-stars"] li').allInnerTexts()).map((s) => s.replace(/^★\s*/, '').trim()), ['1. ผ่านกระดาน', '2. ไม่เสียปลาทู', '3. ไม่ใช้คำใบ้'], 'easy star conditions');
+await page.locator('[data-testid="mwd-help-close"]').click();
+
+// Easy board 1: one mistake + one hint → 1 star.
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), '1');
+await cell(wrongIn(easy, 1)).click({ clickCount: 2, delay: 40 });
+await page.waitForTimeout(200);
+await page.locator('[data-testid="mwd-hint-btn"]').click();
+await page.locator('[data-testid="mwd-hint-accept"]').click();
+await page.waitForTimeout(200);
+await solve(easy);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '1', 'mistake + hint → 1 star');
+assert.deepEqual(await checks(), ['clear:true', 'clean:false', 'goal:false'], 'checklist shows which stars were missed');
+assert.equal(await newStars(), 1, 'first win 1 star → +1 new star');
+
+// Replay the same board clean → 3 stars, only +2.
+await page.locator('[data-testid="mwd-retry"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), '1', 'retry replays the same board');
+await solve(easy);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean easy win is 3 stars');
+assert.deepEqual(await checks(), ['clear:true', 'clean:true', 'goal:true'], 'all three conditions met');
+assert.equal(await newStars(), 2, 'replay to 3 stars → +2');
+
+// Replay 3 stars again → no new stars.
+await page.locator('[data-testid="mwd-retry"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+await solve(easy);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3');
+assert.equal(await newStars(), 0, 'replay 3 stars again → +0');
+let savedPrefs = await storedBank();
+assert.deepEqual(savedPrefs.starBest.easy, { 1: 3 }, 'bank keeps best 3 for easy board 1');
+assert.equal(savedPrefs.boards.easy, 1, 'board number kept');
+
+// Normal: a hint costs the goal star; the checklist names the target time.
+await toLobby();
+assert.equal(await bankTotal(), 3, 'lobby total after easy board 1');
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="normal"]').click();
+await page.locator('[data-testid="mwd-open-howto"]').click();
+await page.locator('[data-testid="mwd-help-stars"]').waitFor();
+assert.match((await page.locator('[data-testid="mwd-help-stars"] li').allInnerTexts())[2], /ไม่ใช้คำใบ้และทัน 6 นาที/, 'normal goal names 6 min');
+await page.locator('[data-testid="mwd-help-close"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+const normal = labPuzzle('normal', 1);
+await page.locator('[data-testid="mwd-hint-btn"]').click();
+await page.locator('[data-testid="mwd-hint-accept"]').click();
+await page.waitForTimeout(200);
+await solve(normal);
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '2', 'normal with a hint → 2 stars');
+assert.deepEqual(await checks(), ['clear:true', 'clean:true', 'goal:false'], 'normal goal missed');
+assert.match((await page.locator('[data-testid="mwd-star-check"][data-check="goal"]').innerText()), /ไม่ใช้คำใบ้และทัน 6 นาที/, 'win checklist names the target time');
+assert.equal(await newStars(), 2, 'normal first win 2 stars → +2');
+
+// A loss adds nothing.
+await page.locator('[data-testid="mwd-next"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+const normal2 = labPuzzle('normal', 2);
+for (let i = 0; i < 3; i++) { await cell(wrongIn(normal2, 0)).click({ clickCount: 2, delay: 40 }); await page.waitForTimeout(150); }
+await page.locator('[data-testid="mwd-lose"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-star-checks"]').count(), 0, 'loss dialog has no win checklist');
+
+await toLobby();
+assert.equal(await bankTotal(), 5, 'lobby total 3 + 2, loss adds nothing');
+assert.equal(await diffStars('easy'), 3, 'easy stars 3');
+assert.equal(await diffStars('normal'), 2, 'normal stars 2');
+assert.equal(await diffStars('hard'), 0, 'hard stars 0');
+await page.reload({ waitUntil: 'domcontentloaded' });
+await open();
+assert.equal(await bankTotal(), 5, 'bank survives a reload');
+// Six right cats in a row: combo x1..x6 adds +0 +50 +100 +150 +200 +250 = +750.
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+const comboWinScore = await scoreNum('mwd-final-score');
+assert.equal(comboWinScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750, time is not counted: ' + comboWinScore);
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /\d,\d{3}/, 'final score uses a thousand comma');
+const comboRow = page.locator('[data-testid="mwd-combo-bonus"]');
+assert.equal(await comboRow.count(), 1, 'win dialog shows the combo bonus row');
+assert.match(await comboRow.innerText(), /โบนัสคอมโบ \(สูงสุด x6\)/, 'combo row names the best combo');
+assert.match(await comboRow.innerText(), /\+750/, 'combo row is +750');
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge is gone after the win');
+
+// Combo + decay: rapid right cats raise the combo, the decay running out or a mistake resets it.
+await page.locator('[data-testid="mwd-close"]').click();
+await open();
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+const boardBefore = await page.locator('[data-testid="mwd-board"]').boundingBox();
+const cat = (row) => cell(row * easy.size + easy.solution[row]);
+await cat(0).click({ clickCount: 2, delay: 30 });
+await page.locator('[data-testid="mwd-combo"]').waitFor();
+assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '1', 'first right cat is Combo x1');
+await cat(1).click({ clickCount: 2, delay: 30 });
+await page.waitForTimeout(150);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '2', 'second right cat within the decay is Combo x2');
+assert.match(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ x2/, 'badge text');
+assert.equal(await page.locator('[data-testid="mwd-combo-bar"]').count(), 1, 'decay bar is shown');
+assert.equal(await stage.getAttribute('data-combo-bonus'), '50', 'x2 earns +50');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!', 'x2 shows Great');
+await cat(2).click({ clickCount: 2, delay: 30 });
+await page.waitForTimeout(150);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '3', 'third right cat is Combo x3');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'x3 shows Perfect');
+// Rules sheet pauses the decay.
+await page.locator('[data-testid="mwd-rules-btn"]').click();
+await page.locator('[data-testid="mwd-help-card"]').waitFor();
+await page.waitForTimeout(8000);
+await page.locator('[data-testid="mwd-help-close"]').click();
+await page.waitForTimeout(200);
+assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while the rules sheet is open');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'tier name stays while held');
+const boardAfter = await page.locator('[data-testid="mwd-board"]').boundingBox();
+assert.ok(boardBefore && boardAfter && Math.abs(boardBefore.y - boardAfter.y) < 1 && Math.abs(boardBefore.height - boardAfter.height) < 1, 'combo badge does not shift the board');
+const scale = async () => Number(((await page.locator('[data-testid="mwd-combo-bar"]').getAttribute('style')) || '').match(/scaleX\(([\d.]+)\)/)?.[1] ?? '1');
+const s1 = await scale();
+await page.waitForTimeout(1500);
+const s2 = await scale();
+assert.ok(s2 < s1, 'decay bar shrinks: ' + s1 + ' -> ' + s2);
+await page.waitForTimeout(6500);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 7 s easy decay');
+assert.equal(await stage.getAttribute('data-combo'), '0', 'decay resets combo to 0');
+assert.equal(await stage.getAttribute('data-combo-bonus'), '150', 'earned combo bonus stays after decay');
+await cat(3).click({ clickCount: 2, delay: 30 });
+await cat(4).click({ clickCount: 2, delay: 30 });
+await page.waitForTimeout(150);
+assert.equal(await stage.getAttribute('data-combo'), '2', 'combo builds again');
+const wrongCell = [0, 1, 2, 3, 4, 5].map((c) => 4 * easy.size + c).find((c) => c !== 4 * easy.size + easy.solution[4]);
+await cell(wrongCell).click({ clickCount: 2, delay: 30 });
+await page.waitForTimeout(200);
+assert.equal(await stage.getAttribute('data-mistakes'), '1', 'wrong cat is a mistake');
+assert.equal(await stage.getAttribute('data-combo'), '0', 'mistake resets combo to 0');
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'badge gone after a mistake');
+assert.equal(await stage.getAttribute('data-combo-bonus'), '200', 'earned combo bonus stays after a mistake');
 assert.equal(errors.length, 0, errors.join('\n'));
 await browser.close();
 console.log('meawdoku e2e ok');

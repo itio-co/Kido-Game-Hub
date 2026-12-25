@@ -11,7 +11,7 @@ export type { HintStep, MeawdokuSettings };
 /** How long a single tap waits before it becomes an X, so a second tap can place a cat instead. */
 export const TAP_MS = 250;
 
-export type RunPuzzle = Puzzle & { board?: number; tutorial?: boolean };
+export type RunPuzzle = Puzzle & { board?: number; tutorial?: boolean; lesson?: 'guide' | 'trial' };
 type Snap = { marks: number[]; ruled: number[]; selected: number };
 export type Run = {
   puzzle: RunPuzzle;
@@ -236,7 +236,7 @@ export function livesLeft(r: Run, s: MeawdokuSettings): number | null {
 }
 
 /** Facts for the rule sets. `livesLeft` is null when the profile does not use lives. */
-export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
+export function runFacts(r: Run, profile: string, s: MeawdokuSettings, combo?: { comboBonusTotal: number; maxCombo: number }) {
   return {
     won: r.status === 'won',
     timeSec: Math.round(r.elapsedMs / 1000),
@@ -244,8 +244,13 @@ export function runFacts(r: Run, profile: string, s: MeawdokuSettings) {
     livesLeft: livesLeft(r, s),
     hintsUsed: r.hintsUsed,
     hintsShown: r.hintsShown,
+    /** Hint quota of the profile. null = unlimited. */
+    maxHints: s.maxHints,
     difficulty: r.puzzle.difficulty as Difficulty,
     size: r.puzzle.size,
     profile,
+    timeBonus: s.timeBonus,
+    comboBonus: combo?.comboBonusTotal ?? 0,
+    maxCombo: combo?.maxCombo ?? 0,
   };
 }
