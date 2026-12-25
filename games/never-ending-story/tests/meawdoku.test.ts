@@ -953,3 +953,20 @@ test('time bonus rebalance: easy 0, normal tiers 1600 / 960 / 480 / 0, hard smoo
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0 }), 2400, 'hard smooth decay max 2400 at 0 s');
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 300 }), 1200, 'hard smooth decay halves at 300 s');
 });
+
+test('tutorial blink: guided target cushion and its preview cat / X pulse clearly; reduced motion keeps a static ring', () => {
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(/class:hinted=\{!!spot && spotPending\.includes\(i\)\}/.test(stage), 'guided step targets (and hints) get the hinted class');
+  ok(stage.includes("{:else if spot?.action === 'place_cat' && spotPending.includes(i)}"), 'place-cat target shows a preview cat');
+  const hinted = stage.slice(stage.indexOf('.mwd-cell.hinted {'), stage.indexOf('.mwd-cell.hinted {') + 400);
+  ok(hinted.includes('animation: mwd-blink'), 'target cushion runs the blink animation');
+  ok(hinted.includes('0 0 0 3px color-mix(in srgb, var(--success)'), 'target cushion has an outer glow ring, not only a thin inset line');
+  ok(/\.mwd-cell\.hinted \.mwd-ghost, \.mwd-cell\.hinted \.mwd-x\.ghost \{ animation: mwd-ghost-blink/.test(stage), 'preview cat and preview X blink with the cushion');
+  const ghostKf = stage.slice(stage.indexOf('@keyframes mwd-ghost-blink'), stage.indexOf('@keyframes mwd-ghost-blink') + 200);
+  ok(/opacity: 0\.1\d/.test(ghostKf), 'preview blink fades the cat / X almost out, so it is unmistakable');
+  const blinkKf = stage.slice(stage.indexOf('@keyframes mwd-blink'), stage.indexOf('@keyframes mwd-blink') + 400);
+  ok(blinkKf.includes('filter: brightness'), 'cushion blink also changes brightness');
+  ok(stage.includes('.mwd-still .mwd-cell.hinted .mwd-ghost'), 'animations-off stops the preview blink');
+  ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mwd-cell\.hinted \{ box-shadow: inset 0 0 0 4px var\(--success\)/.test(stage), 'reduced motion keeps a clear static ring');
+  ok(!/\.mwd-ghost \{[^}]*animation/.test(stage), 'plain .mwd-ghost buttons are not animated');
+});
