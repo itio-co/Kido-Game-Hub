@@ -18,6 +18,8 @@ export type MeawdokuSettings = {
   undo: boolean;
   /** null = no limit. */
   maxHints: number | null;
+  /** Board policy: fewest cushions a colour region may have (1..board size). Used when a board is built. */
+  minRegionSize: number;
   animations: boolean;
   sound: boolean;
   haptics: boolean;
@@ -41,6 +43,7 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
   { id: 'showRegionBorders', type: 'boolean', label: on('เส้นขอบพื้นที่หนา', 'Thick region borders') },
   { id: 'undo', type: 'boolean', label: on('ปุ่มย้อนกลับ', 'Undo') },
   { id: 'maxHints', type: 'number', label: on('คำใบ้สูงสุดต่อกระดาน (ว่าง = ไม่จำกัด)', 'Hints per board (empty = no limit)'), min: 0, max: 99, integer: true, nullable: true },
+  { id: 'minRegionSize', type: 'number', label: on('เบาะขั้นต่ำต่อสี (ใช้ตอนสร้างกระดาน)', 'Minimum cushions per colour (used when a board is built)'), min: 1, max: 10, integer: true },
   { id: 'animations', type: 'boolean', label: on('แอนิเมชันเล็กๆ', 'Small animations') },
   { id: 'sound', type: 'boolean', label: on('เสียงของเกมนี้ (ต้องเปิดเสียงรวมด้วย)', 'Sounds for this game (global sound must be on too)') },
   { id: 'haptics', type: 'boolean', label: on('สั่นสั้นๆ เมื่อวางแมว', 'Short vibration when a cat is placed') },
@@ -48,7 +51,7 @@ export const MEAWDOKU_PROFILE_FIELDS: readonly ProfileField[] = [
 
 const BASE: MeawdokuSettings = {
   lives: '3', controls: 'hamdoku', timer: 'countUp', autoX: false,
-  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null,
+  regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, maxHints: null, minRegionSize: 2,
   animations: true, sound: true, haptics: false,
 };
 
@@ -57,9 +60,9 @@ export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   fields: MEAWDOKU_PROFILE_FIELDS,
   fallback: 'meawdoku-normal',
   profiles: [
-    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE } },
-    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE } },
-    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE } },
+    { id: 'meawdoku-easy', label: on('ง่าย', 'Easy'), when: [{ difficulty: 'easy' }], values: { ...BASE, minRegionSize: 1 } },
+    { id: 'meawdoku-normal', label: on('ปานกลาง', 'Normal'), when: [{ difficulty: 'normal' }], values: { ...BASE, minRegionSize: 2 } },
+    { id: 'meawdoku-hard', label: on('ยาก', 'Hard'), when: [{ difficulty: 'hard' }], values: { ...BASE, minRegionSize: 3 } },
   ],
 });
 
