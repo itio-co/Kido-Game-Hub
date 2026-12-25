@@ -26,15 +26,10 @@
   .mwd-lab { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; background: var(--surface); color: var(--text); }
   .mwd-body { position: relative; flex: 1; min-height: 0; }
   /*
-   * The Lobby (intro) and result dialogs portal onto .phone above the status bar (z-index 220), which would
-   * swallow taps on the top bar Back (←). Let taps on their dimmed backdrop pass through to what is below
-   * (the status bar; the board ignores input once the run ended) while the card itself stays tappable.
-   * The scrim still covers the whole frame, so the Lobby looks the same.
+   * The Challenge Intro dialog portals onto .phone above the status bar (z-index 220), which would
+   * swallow taps on the top bar Back (←). Let taps on its dimmed backdrop pass through to what is below
+   * while the card itself stays tappable. The Lobby and the Results screen are full-screen pages, not dialogs.
    */
-  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-intro"])),
-  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"])),
-  :global(.mg-lab-dialog[data-testid="mg-lab-win"]:has(.mwd-end)) { pointer-events: none; }
-  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-intro"]) > .mg-lab-dialog-panel),
-  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"]) > .mg-lab-dialog-panel),
-  :global(.mg-lab-dialog[data-testid="mg-lab-win"]:has(.mwd-end) > .mg-lab-dialog-panel) { pointer-events: auto; }
+  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"])) { pointer-events: none; }
+  :global(.mg-lab-dialog[data-testid="mg-howto-intro"]:has([data-testid="mwd-challenge-intro"]) > .mg-lab-dialog-panel) { pointer-events: auto; }
 </style>

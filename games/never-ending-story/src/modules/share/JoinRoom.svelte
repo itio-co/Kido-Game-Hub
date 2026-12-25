@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n';
-  import { normalizeRoomCode, ROOM_ALPHABET } from './codes';
+  import { normalizeRoomCode, CHALLENGE_ALPHABET, normalizeChallengeCode } from './codes';
   import { fetchShare } from './client';
+  import { fetchChallengeRoom } from './challengeRoom';
 
   let { onClose, onJoin }: { onClose: () => void; onJoin: (code: string) => void } = $props();
 
@@ -15,19 +16,27 @@
   const chars = $derived(Array.from({ length: 6 }, (_, i) => draft[i] ?? ''));
 
   function onInput(e: Event): void {
-    const raw = (e.target as HTMLInputElement).value.toUpperCase().replace(/[\s-]/g, '');
-    draft = [...raw].filter((c) => ROOM_ALPHABET.includes(c)).slice(0, 6).join('');
+    // Crockford: lookalikes map back (O->0, I/L->1) so a typed Challenge Room code never trips on them.
+    const raw = (e.target as HTMLInputElement).value.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+    draft = [...raw].filter((c) => CHALLENGE_ALPHABET.includes(c)).slice(0, 6).join('');
     error = '';
   }
 
   async function submit(): Promise<void> {
     const code = normalizeRoomCode(draft);
-    if (!code) { error = t('share.room.badCode'); return; }
+    const challengeCode = normalizeChallengeCode(draft);
+    if (!code && !challengeCode) { error = t('share.room.badCode'); return; }
     busy = true;
     error = '';
     try {
-      const got = await fetchShare(code);
-      if (!got) { error = t('share.room.missing'); return; }
+      // Legacy share rooms first (their alphabet has no 0/1), then Challenge Room codes (/never/c/XXXXXX).
+      const got = code ? await fetchShare(code) : null;
+      if (!got && challengeCode && (await fetchChallengeRoom(challengeCode))) {
+        const base = document.querySelector('meta[name="nes-app-base"]')?.getAttribute('content') || '/never';
+        location.assign(`${base.replace(/\/+$/, '')}/c/${challengeCode}`);
+        return;
+      }
+      if (!got || !code) { error = t('share.room.missing'); return; }
       onJoin(got.roomCode || code);
     } finally {
       busy = false;

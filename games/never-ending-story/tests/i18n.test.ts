@@ -78,6 +78,7 @@ const OWNER: Record<string, string> = {
   squirrelNuts: 'squirrel-go-nuts',
   sudoku: 'sudoku',
   meawdoku: 'meawdoku',
+  sound: 'sound',
   quizDash: 'quiz-dash',
   starSpin: 'star-spin',
   piano: 'piano',

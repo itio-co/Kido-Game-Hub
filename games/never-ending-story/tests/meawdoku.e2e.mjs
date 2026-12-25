@@ -149,7 +149,12 @@ await cell(wrong).click({ clickCount: 2, delay: 40 });
 await page.locator('[data-testid="mwd-lose"]').waitFor();
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '0', 'loss is 0 stars');
 assert.equal(await scoreNum('mwd-final-score'), 0, 'loss score is 0');
-assert.equal(await page.locator('[data-testid="mwd-lives"]').getAttribute('data-left'), '0', 'no mackerel left');
+assert.equal(await stage.getAttribute('data-mistakes'), '3', 'no mackerel left (3 mistakes ended the run)');
+// Full-screen Results: not a dialog, and the finished board is no longer rendered behind it.
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-lose"]').count(), 0, 'lose Results is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-results"]').count(), 1, 'lose Results is the full-screen Results view');
+assert.equal(await page.locator('[data-testid="mwd-results"] [role="dialog"]').count(), 0, 'no dialog role inside Results');
+assert.equal(await page.locator('[data-testid="mwd-board"]').count(), 0, 'the board is gone on the Results screen');
 
 // No skip on loss: the loss dialog has retry (primary) and close, and no new-board button.
 const lostBoard = await stage.getAttribute('data-board');
@@ -184,6 +189,14 @@ for (let row = 0; row < easy.size; row++) {
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
+assert.equal(await page.locator('.mg-lab-dialog [data-testid="mwd-win"]').count(), 0, 'win Results is not a dialog');
+assert.equal(await page.locator('[data-testid="mwd-results"][data-won="yes"]').count(), 1, 'win Results is the full-screen Results view');
+{
+  const rb = await page.locator('[data-testid="mwd-results"]').boundingBox();
+  const sb = await stage.boundingBox();
+  assert.ok(rb && sb && Math.abs(rb.width - sb.width) <= 1 && Math.abs(rb.height - sb.height) <= 1, 'Results fills the whole Meawdoku stage');
+  assert.equal(await page.locator('[data-testid="mwd-board"]').count(), 0, 'the board is gone on the win Results screen');
+}
 assert.equal(await page.locator('[data-testid="mwd-win"] [data-testid="mwd-next"]').innerText(), 'กระดานถัดไป', 'win dialog keeps next board');
 assert.ok(!((await page.locator('[data-testid="mwd-win"] [data-testid="mwd-retry"]').getAttribute('class')) ?? '').includes('mwd-primary'), 'win dialog keeps retry secondary');
 const earlyWinScore = await scoreNum('mwd-final-score');
@@ -203,6 +216,19 @@ assert.equal(await guide.getAttribute('data-action'), 'place_cat', 'step 1 place
 assert.match(await page.locator('[data-testid="mwd-guide-where"]').innerText(), /แตะสองครั้ง/, 'says how to tap');
 assert.ok((await page.locator('[data-testid="mwd-guide-why"]').innerText()).length > 8, 'says why');
 assert.ok(await page.locator('.mwd-cell.hinted').count() >= 1, 'guided step highlights its target');
+// Tutorial blink: only the preview cat animates and visibly fades; the cushion itself stays steady.
+{
+  const target = page.locator('.mwd-cell.hinted').first();
+  const names = await target.evaluate((c) => [getComputedStyle(c).animationName, getComputedStyle(c.querySelector('.mwd-ghost')).animationName]);
+  assert.ok(names[0] === 'none', 'step 1 target cushion stays steady (no animation): ' + names[0]);
+  assert.ok(names[1].includes('mwd-ghost-blink'), 'step 1 preview cat blinks: ' + names[1]);
+  const ops = [];
+  for (let k = 0; k < 12; k++) { ops.push(await target.evaluate((c) => Number(getComputedStyle(c.querySelector('.mwd-ghost')).opacity))); await page.waitForTimeout(90); }
+  assert.ok(Math.max(...ops) - Math.min(...ops) > 0.4, 'preview cat opacity swings clearly: ' + ops.map((o) => o.toFixed(2)).join(','));
+  const shadows = [];
+  for (let k = 0; k < 6; k++) { shadows.push(await target.evaluate((c) => getComputedStyle(c).boxShadow + '|' + getComputedStyle(c).filter)); await page.waitForTimeout(150); }
+  assert.equal(new Set(shadows).size, 1, 'cushion ring and brightness do not pulse: ' + shadows.join(' / '));
+}
 for (const id of ['mwd-guide-exit', 'mwd-guide-back', 'mwd-guide-skip', 'mwd-guide-replay']) assert.equal(await page.locator('[data-testid="' + id + '"]').count(), 1, id + ' is available');
 // Wrong tap: gentle nudge, nothing changes, no mackerel lost.
 await cell(5).click({ clickCount: 2, delay: 40 });
@@ -521,12 +547,15 @@ await page.locator('[data-testid="mwd-board"]').waitFor();
 const boardBefore = await page.locator('[data-testid="mwd-board"]').boundingBox();
 const cat = (row) => cell(row * easy.size + easy.solution[row]);
 await cat(0).click({ clickCount: 2, delay: 30 });
-await page.locator('[data-testid="mwd-combo"]').waitFor();
-assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '1', 'first right cat is Combo x1');
+await page.waitForTimeout(150);
+assert.equal(await stage.getAttribute('data-combo'), '1', 'first right cat is Combo x1');
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'x1 has no praise word yet, so no callout above the cat');
 await cat(1).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '2', 'second right cat within the decay is Combo x2');
-assert.match(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ x2/, 'badge text');
+await page.locator('[data-testid="mwd-combo"]').waitFor();
+assert.doesNotMatch(await page.locator('[data-testid="mwd-combo"]').innerText(), /คอมโบ|Combo|x2/, 'callout has no «คอมโบ xN» line');
+assert.equal((await page.locator('[data-testid="mwd-combo-tier"]').innerText()).trim(), 'Great!!', 'callout shows only the big praise word');
 assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid="mwd-combo-bar"]').count(), 0, 'no countdown bar is rendered');
 {
   const badge = await page.locator('[data-testid="mwd-combo"]').boundingBox();
@@ -537,11 +566,11 @@ assert.equal(await page.locator('.mwd-combo-track, .mwd-combo-fill, [data-testid
   assert.ok(!strip || strip.y + strip.height <= badge.y + 1, 'combo badge does not overlap the rules strip: ' + JSON.stringify({ badge, strip }));
 }
 assert.equal(await stage.getAttribute('data-combo-bonus'), '50', 'x2 earns +50');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!', 'x2 shows Great');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Great!!', 'x2 shows Great!!');
 await cat(2).click({ clickCount: 2, delay: 30 });
 await page.waitForTimeout(150);
 assert.equal(await page.locator('[data-testid="mwd-combo"]').getAttribute('data-combo'), '3', 'third right cat is Combo x3');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'x3 shows Perfect');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!!', 'x3 shows Perfect!!');
 // Rules sheet pauses the decay.
 await page.locator('[data-testid="mwd-rules-btn"]').click();
 await page.locator('[data-testid="mwd-help-card"]').waitFor();
@@ -549,7 +578,7 @@ await page.waitForTimeout(16000); // longer than the 15 s easy decay, so a runni
 await page.locator('[data-testid="mwd-help-close"]').click();
 await page.waitForTimeout(200);
 assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while the rules sheet is open');
-assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!', 'tier name stays while held');
+assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), 'Perfect!!', 'tier name stays while held');
 const boardAfter = await page.locator('[data-testid="mwd-board"]').boundingBox();
 assert.ok(boardBefore && boardAfter && Math.abs(boardBefore.y - boardAfter.y) < 1 && Math.abs(boardBefore.height - boardAfter.height) < 1, 'combo badge does not shift the board');
 await page.waitForTimeout(1500);

@@ -8,6 +8,8 @@
   let copied = $state<'code' | 'link' | null>(null);
   let input = $state<HTMLInputElement | undefined>(undefined);
   const lineUrl = $derived(sheet ? lineShareUrl(sheet.url) : '');
+  // Short Challenge Room link /never/c/XXXXXX: the code is shown as a prominent pill.
+  const isChallengeRoom = $derived(!!sheet && /\/c\/[0-9A-Za-z]{6}\/?$/.test(sheet.url));
 
   async function copy(kind: 'code' | 'link'): Promise<void> {
     if (!sheet) return;
@@ -54,10 +56,10 @@
       </header>
       <p class="sh-hint">{sheet.roomCode ? t('share.room.sheetHint') : t('share.sheet.inviteHint')}</p>
       {#if sheet.roomCode}
-        <p class="sh-code" data-testid="share-room-code">{sheet.roomCode}</p>
+        <p class="sh-code" class:sh-room-pill={isChallengeRoom} data-testid="share-room-code">{sheet.roomCode}</p>
       {/if}
       <QrFrame value={sheet.url} size={168} />
-      <p class="sh-link">{sheet.url.replace(/^https?:\/\//, '')}</p>
+      <p class="sh-link" data-testid="share-short-url">{sheet.url.replace(/^https?:\/\//, '')}</p>
       <input bind:this={input} readonly value={sheet.url} data-testid="share-url" aria-label={t('share.cta.copy')} />
       {#if sheet.roomCode}
         <button type="button" class="sh-go" data-testid="share-copy-code" onclick={() => copy('code')}>{copied === 'code' ? t('share.cta.copied') : t('share.room.copyCode')}</button>
@@ -122,6 +124,18 @@
     font-weight: 800;
     letter-spacing: 0.14em;
     color: var(--text);
+  }
+  .sh-code.sh-room-pill {
+    display: inline-block;
+    margin: 2px auto 14px;
+    padding: 8px 22px 8px 28px;
+    border-radius: 999px;
+    border: 2px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    color: var(--text);
+    font-size: 2.4rem;
+    letter-spacing: 0.22em;
+    line-height: 1.2;
   }
   .sh-link { margin: 12px 0 0; font-size: 0.75rem; color: var(--accent); word-break: break-all; }
   input {

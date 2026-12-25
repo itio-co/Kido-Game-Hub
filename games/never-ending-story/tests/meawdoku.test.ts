@@ -458,7 +458,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.3', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.4', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -692,7 +692,7 @@ test('0.1.1: instant tap / drag input, win dialog fixes, portrait-only lab', () 
   ok(stage.includes('data-testid="mwd-share-board"'), 'in-game share button exists');
   ok(stage.includes('canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0'), 'in-game share hidden on the lesson board and behind the share flag');
   ok(stage.includes("t('meawdoku.shareBoardText'"), 'in-game share uses the board challenge text');
-  const tools = stage.slice(stage.indexOf('data-testid="mwd-tools"'), stage.indexOf('data-testid="mwd-tools"') + 1400);
+  const tools = stage.slice(stage.indexOf('data-testid="mwd-tools"'), stage.indexOf('data-testid="mwd-tools"') + 3200);
   ok(tools.includes('mwd-share-board'), 'in-game share sits in the bottom tool bar');
   for (const loc of ['th', 'en']) {
     const j = JSON.parse(readText('../../src/modules/meawdoku/locales/' + loc + '.json'));
@@ -715,7 +715,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq(mod.version, '0.1.3', 'module version');
+  eq(mod.version, '0.1.4', 'module version');
 });
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
@@ -724,7 +724,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
-  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.3', 'meawdoku bumped to 0.1.3');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.4', 'meawdoku bumped to 0.1.4');
 });
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});
@@ -952,4 +952,24 @@ test('time bonus rebalance: easy 0, normal tiers 1600 / 960 / 480 / 0, hard smoo
   eq([tier(star * 0.5), tier(star), tier(star * 1.5), tier(star * 1.5 + 1)], [1600, 960, 480, 0], 'normal speed tiers');
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0 }), 2400, 'hard smooth decay max 2400 at 0 s');
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 300 }), 1200, 'hard smooth decay halves at 300 s');
+});
+
+test('tutorial blink: only the preview cat / X on the guided target blinks; the cushion stays steady with a static ring', () => {
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(/class:hinted=\{!!spot && spotPending\.includes\(i\)\}/.test(stage), 'guided step targets (and hints) get the hinted class');
+  ok(stage.includes("{:else if spot?.action === 'place_cat' && spotPending.includes(i)}"), 'place-cat target shows a preview cat');
+  const start = stage.indexOf('.mwd-cell.hinted {');
+  const hinted = stage.slice(start, stage.indexOf('}', start));
+  ok(!hinted.includes('animation'), 'target cushion does not animate');
+  ok(hinted.includes('box-shadow: inset 0 0 0 3px var(--success)'), 'target cushion keeps a calm static ring');
+  ok(!stage.includes('@keyframes mwd-blink'), 'no cushion blink keyframes remain');
+  ok(!/\.mwd-cell\.hinted\s*\{[^}]*animation/.test(stage), 'no rule animates the hinted cushion');
+  ok(!/\.mwd-cell\.hinted \{[^}]*(0 0 0 2px|filter)/.test(stage), 'no extra glow or brightness on the cushion');
+  ok(/\.mwd-cell\.hinted \.mwd-ghost, \.mwd-cell\.hinted \.mwd-x\.ghost \{ animation: mwd-ghost-blink 1s/.test(stage), 'preview cat and preview X blink on a 1 s cycle');
+  const ghostKf = stage.slice(stage.indexOf('@keyframes mwd-ghost-blink'), stage.indexOf('@keyframes mwd-ghost-blink') + 200);
+  ok(/opacity: 0\.1\d/.test(ghostKf) && ghostKf.includes('opacity: 1'), 'preview blink fades between full and almost invisible');
+  ok(!ghostKf.includes('scale'), 'preview blink is a simple opacity blink, no scale');
+  ok(stage.includes('.mwd-still .mwd-cell.hinted .mwd-ghost'), 'animations-off stops the preview blink');
+  ok(/@media \(prefers-reduced-motion: reduce\) \{[^}]*\.mwd-cell\.hinted \.mwd-ghost/.test(stage), 'reduced motion stops the preview blink');
+  ok(!/\.mwd-ghost \{[^}]*animation/.test(stage), 'plain .mwd-ghost buttons are not animated');
 });

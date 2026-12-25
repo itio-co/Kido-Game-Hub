@@ -11,6 +11,7 @@ import { inviteUrl, peekMyInviteCode } from '../invite';
 import { defaultShareText, labSafePlayHash, lineShareUrl, withInviteParam, appHomeUrl, meawdokuChallengeHash, meawdokuChallengeUrl } from './resultShare';
 import { resolveShareCopy } from './copy';
 import type { ResultSharePayload } from '../minigame-core/shareHook';
+import { createMeawdokuRoom } from './challengeRoom';
 
 const FROM_KEY = 'nesg.share.from';
 const REPLAY_KEY = 'nesg.share.replay';
@@ -169,6 +170,17 @@ export async function openResultShare(payload: ResultSharePayload): Promise<bool
   // Meawdoku: a self-contained Challenge link to the same difficulty and board (no verified run needed).
   const meawdoku = meawdokuChallengeHash(payload);
   if (meawdoku) url = meawdokuChallengeUrl(location.origin, appBase(), meawdoku);
+  // Meawdoku: prefer a short Challenge Room link /never/c/XXXXXX (6-char code + crisp QR). The invite code rides
+  // inside the room record, so the short URL stays clean. Offline / API error: keep the legacy hash link.
+  if (meawdoku) {
+    const parsed = parseMeawdokuRoomInput(payload, meawdoku);
+    const invite = await peekMyInviteCode().catch(() => null);
+    const room = parsed ? await createMeawdokuRoom({ ...parsed, invite, hash: meawdoku }) : null;
+    if (room) {
+      await presentShare({ url: room.url, text, roomCode: room.code });
+      return true;
+    }
+  }
   if (!lab && payload.sessionId && setting) {
     const created = await createShare(payload.sessionId, setting, {
       score: payload.score ?? 0,
@@ -231,4 +243,20 @@ export async function startSharedPlay(code: string, setting: ShareSettingV1): Pr
 export function shareCodeFromLocation(pathname = location.pathname): string | null {
   const m = /\/(?:s|r)\/([A-Za-z0-9]{6,10})(?:\/|$)/i.exec(pathname);
   return m ? normalizeAnyCode(m[1] ?? '') : null;
+}
+
+/** Difficulty / board / challenger record of a Meawdoku share payload, from its setting and the legacy hash query. */
+function parseMeawdokuRoomInput(payload: ResultSharePayload, hash: string): { difficulty: string; board: number; score: number | null; timeMs: number | null; stars: number | null } | null {
+  const m = /^#\/challenge\/meawdoku\/([a-z]+)\/(\d{1,6})/.exec(hash);
+  if (!m) return null;
+  const q = new URLSearchParams(hash.split('?')[1] ?? '');
+  const n = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
+  const time = n(q.get('time'));
+  return {
+    difficulty: m[1]!,
+    board: Number(m[2]),
+    score: payload.score ?? n(q.get('score')),
+    timeMs: payload.timeMs ?? (time == null ? null : time * 1000),
+    stars: payload.stars ?? n(q.get('stars')),
+  };
 }

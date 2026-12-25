@@ -1,6 +1,14 @@
 <script lang="ts">
   import plaTuUrl from './assets/platu-opt-2-clean.webp';
   import lobbyCatUrl from './assets/lobby-cat.webp';
+  import catIconNormalUrl from './assets/cat-icon-normal.webp';
+  import catIconHappyUrl from './assets/cat-icon-happy.webp';
+  import catIconStartledUrl from './assets/cat-icon-startled.webp';
+  import catIconSadUrl from './assets/cat-icon-sad.webp';
+  import mateHappyUrl from './assets/mate-happy.webp';
+  import mateStartledUrl from './assets/mate-startled.webp';
+  import mateSadUrl from './assets/mate-sad.webp';
+
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -22,6 +30,8 @@
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { MOTION, dur, motionOn } from './motion.ts';
   import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
+  import { SoundButton, SoundSettingsControls, playSfx, startBgm, stopBgm, unlockAudio } from '../sound';
+  import { MEAWDOKU_SOUND_PACK, registerMeawdokuSounds } from './soundPack.ts';
 
   /** Pastel cushion + spark tokens for the win confetti (values live in the theme module). */
   const WIN_CONFETTI_TOKENS = ['--mwd-c0', '--mwd-c1', '--mwd-c2', '--mwd-c3', '--mwd-c4', '--mwd-spark', '--mwd-apply'] as const;
@@ -38,6 +48,10 @@
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
     playLose, playLoseLife, playPlaceX, playRemoveX, playTap, playUndo, playWin, preloadSfx, resumeSfx, sfxEnabled, sfxPrepared,
   } from './sfx.ts';
+
+  /** In-game cat art matching the Lobby mascot (lobby-cat.webp): head icons for board / HUD / dialogs, bust with paws for the companion. */
+  const CAT_ICON: Record<string, string> = { normal: catIconNormalUrl, happy: catIconHappyUrl, startled: catIconStartledUrl, sad: catIconSadUrl };
+  const MATE_ART: Record<string, string> = { normal: lobbyCatUrl, happy: mateHappyUrl, cheer: mateHappyUrl, startled: mateStartledUrl, sad: mateSadUrl };
 
   let { onExit, onResult, paused = false, backHandler = $bindable() }: {
     onExit: () => void; onResult?: (r: { won: boolean; stars: number; difficulty: Difficulty; board: number }) => void; paused?: boolean;
@@ -326,6 +340,7 @@
       flash('bad', shake, focus, 400);
       playCatBad(hear());
       playLoseLife(hear());
+      if (settings.sound) playSfx('mistake', MEAWDOKU_SOUND_PACK);
       buzz(settings.haptics, 25);
     } else if (gainedCat.length) {
       const beforeCombo = combo;
@@ -335,6 +350,7 @@
       kickCombo();
       flash('cat', gainedCat, gainedCat[0], 350);
       playCatOk(hear());
+      if (settings.sound) playSfx('place', MEAWDOKU_SOUND_PACK);
       buzz(settings.haptics, 10);
     } else if (cells.some((i) => next.marks[i] === 0 && prev[i] === 1)) {
       flash('xout', cells.filter((i) => next.marks[i] === 0), cells[0], 100);
@@ -342,6 +358,7 @@
     } else if (cells.some((i) => next.marks[i] === 1)) {
       flash('xin', cells.filter((i) => next.marks[i] === 1), cells[0], 120);
       playPlaceX(hear());
+      if (settings.sound) playSfx('markX', MEAWDOKU_SOUND_PACK);
     }
     if (was === 'play' && next.status !== 'play') finish();
   }
@@ -444,7 +461,7 @@
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
-    if (run.status === 'won') playWin(hear()); else playLose(hear());
+    if (run.status === 'won') { playWin(hear()); if (settings.sound) playSfx('win', MEAWDOKU_SOUND_PACK); } else playLose(hear());
     // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
     const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
     if (wait <= 0) phase = 'end';
@@ -549,7 +566,8 @@
     if (next === run) return;
     run = next;
     flash(drag.erase ? 'xout' : 'drag', drag.cells.slice(), cell ?? drag.cells[0], 80);
-    if (drag.erase) playRemoveX(hear()); else playDragX(hear(), drag.cells.length - 1);
+    if (drag.erase) playRemoveX(hear());
+    else { playDragX(hear(), drag.cells.length - 1); if (settings.sound) playSfx('markX', MEAWDOKU_SOUND_PACK); }
   }
   function move(e: PointerEvent): void {
     if (guided) { guideMove(e); return; }
@@ -829,6 +847,9 @@
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
     warm();
+    registerMeawdokuSounds();
+    startBgm(MEAWDOKU_SOUND_PACK);
+    document.addEventListener('pointerdown', unlockAudio, true);
     if (challenge) showChallengeIntro(challenge);
     challengeHashListener = (): void => {
       const next = parseMeawdokuChallengeHash(location.hash);
@@ -847,11 +868,13 @@
       }
     }, 250);
   });
-  onDestroy(() => { document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   /** Lobby profile sheet (the ⚙️ round button); replaces the old <select> on the Lobby face. */
   let profileSheet = $state(false);
+  /** Sound popover (BGM / SFX volume + quick mute), opened from the 🔊 button in the Lobby tools or the board top bar. */
+  let soundOpen = $state(false);
   let clearPage = $state(false);
   let afterClear = $state<(() => void) | null>(null);
   function afterWin(action: () => void): void {
@@ -947,6 +970,7 @@
       </div>
 
       <div class="mwd-lobby-tools" data-testid="mwd-lobby-tools">
+        <span class="mwd-sound-lobby"><SoundButton label={t('meawdoku.sound')} testid="mwd-sound-btn" open={soundOpen} onclick={() => (soundOpen = !soundOpen)} /></span>
         <button type="button" class="mwd-round" data-testid="mwd-open-howto" aria-label={t('meawdoku.howtoTitle')} title={t('meawdoku.howtoTitle')} onclick={() => (help = true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.2a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.2-1.7 2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/></svg>
         </button>
@@ -1010,10 +1034,104 @@
         </div>
       {/if}
     </section>
+  {:else if phase === 'end' && result && run}
+    <!-- Full-screen Results (nes-meawdoku-fullscreen-results): replaces the win/lose dialog. Same full-bleed surface
+         and watermark as the full-screen Lobby; the board is gone, so a Share sheet opened from here is the only sheet. -->
+    <section class="mwd-results" data-testid="mwd-results" data-won={result.won ? 'yes' : 'no'} aria-labelledby="mwd-results-title">
+      <div class="mwd-lobby-bgwrap" aria-hidden="true">
+      <svg class="mwd-lobby-bg" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="mwd-results-pattern" width="132" height="132" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+            <g class="mwd-wm" transform="translate(14 16) rotate(-12)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+            <g class="mwd-wm" transform="translate(80 22) rotate(10)">
+              <path d="M0 7c5-6 14-6 19 0-5 6-14 6-19 0z"/><path d="M18 7l7-5v10z"/>
+              <circle cx="5" cy="6" r="1.1" class="mwd-wm-dot"/>
+            </g>
+            <path class="mwd-wm" transform="translate(40 84)" d="M9 0l2.6 5.6 6.1.7-4.5 4.2 1.2 6L9 13.5 3.6 16.5l1.2-6L.3 6.3l6.1-.7z"/>
+            <g class="mwd-wm" transform="translate(92 92) rotate(14)">
+              <ellipse cx="12" cy="17" rx="7.5" ry="6"/>
+              <circle cx="3.5" cy="9" r="3"/><circle cx="9" cy="4.5" r="3.2"/><circle cx="15.5" cy="4.5" r="3.2"/><circle cx="21" cy="9" r="3"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#mwd-results-pattern)"/>
+      </svg>
+      </div>
+      <div class="mwd-results-scroll">
+        <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
+          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
+          <div class="mwd-hello" aria-hidden="true">
+            {@render catFace(result.won ? 'happy' : 'sad')}
+          </div>
+          <p class="mwd-say" id="mwd-results-title">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
+          {#if !result.tutorial}
+            {#if result.won && result.checks.length}
+              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
+              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
+                  {#each result.checks as c (c.id)}
+                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
+                  {/each}
+                </ul>
+              </div>
+            {:else}
+              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
+                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
+              </p>
+            {/if}
+            {#if result.won && result.checks.length}
+              {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
+            {/if}
+            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
+            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && run}
+              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
+                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
+                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
+              </button>
+              <dl class="mwd-runstats" data-testid="mwd-run-stats">
+                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
+                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
+                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
+                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
+              </dl>
+            {/if}
+            {#if result.won && result.lines.length}
+              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
+                {#each result.lines as line (line.kind)}
+                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
+                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
+                  </div>
+                {/each}
+                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                  <dt>{t('meawdoku.scoreTotal')}</dt>
+                  <dd>{formatScore(result.score)}</dd>
+                </div>
+              </dl>
+            {/if}
+            {#if !result.won}
+              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
+            {/if}
+          {/if}
+          <div class="mwd-row">
+            <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
+            {#if !result.tutorial && result.won}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{t('meawdoku.next')}</button>{/if}
+            {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
+          </div>
+          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
+          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
+        </section>
+      </div>
+    </section>
   {:else if phase === 'building'}
     <p class="mwd-building" data-testid="mwd-building" aria-live="polite">{t('meawdoku.building')}</p>
   {:else if run}
     <div class="mwd-top" data-testid="mwd-info">
+      <span class="mwd-sound-top"><SoundButton label={t('meawdoku.sound')} testid="mwd-sound-btn" open={soundOpen} onclick={() => (soundOpen = !soundOpen)} /></span>
       <b class="mwd-badge">{guided ? t('meawdoku.tutorial') : trial ? t('meawdoku.trial') : t('meawdoku.diff.' + run.puzzle.difficulty)}</b>
       <span class="mwd-boardno">{guided ? t('meawdoku.tutorialPlay') : trial ? t('meawdoku.trialPlay') : t('meawdoku.board', { n: run.puzzle.board ?? 1 })}</span>
       <span class="mwd-score" data-testid="mwd-score">{t('meawdoku.score', { n: formatScore(phase === 'end' && result ? result.score : live) })}</span>
@@ -1047,13 +1165,12 @@
     {/if}
     <div class="mwd-arena">
     <div class="mwd-mate" data-testid="mwd-mascot" data-mood={mascotMood} aria-hidden="true">
-      {#if comboVisible}
-        <!-- Combo callout floats above the companion cat's head; no countdown bar (decay still runs in combo.ts). -->
-        <div class="mwd-combo" class:hot={combo.combo >= 2} data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} aria-hidden="true">
+      {#if comboVisible && comboLabel}
+        <!-- Combo callout floats above the companion cat's head: only the big bold praise word (Great!!, Perfect!!, …), no «คอมโบ xN» line. x1 has no praise word yet, so no callout. No countdown bar (decay still runs in combo.ts). -->
+        <div class="mwd-combo hot" data-testid="mwd-combo" data-combo={combo.combo} data-frozen={comboFrozen ? 'yes' : 'no'} role="img" aria-label={t('meawdoku.combo', { n: combo.combo }) + ' · ' + comboLabel + '!!'}>
           {#key combo.combo}
             <span class="mwd-combo-body">
-              <span class="mwd-combo-label">{t('meawdoku.combo', { n: combo.combo })}</span>
-              {#if comboLabel}<span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!</span>{/if}
+              <span class="mwd-combo-tier" data-testid="mwd-combo-tier">{comboLabel}!!</span>
             </span>
             <svg class="mwd-combo-spark l" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
             <svg class="mwd-combo-spark r" viewBox="0 0 24 24"><path d="M12 0c1.2 7.2 4.8 10.8 12 12-7.2 1.2-10.8 4.8-12 12-1.2-7.2-4.8-10.8-12-12C7.2 10.8 10.8 7.2 12 0z"/></svg>
@@ -1064,7 +1181,7 @@
       {/if}
       <svg class="mwd-paw" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
       <span class="mwd-mate-bed"></span>
-      <span class="mwd-mate-cat">{@render catFace(mascotMood === 'cheer' ? 'happy' : mascotMood)}</span>
+      <span class="mwd-mate-cat"><img class="mwd-cat mwd-mate-img {mascotMood}" src={MATE_ART[mascotMood] ?? lobbyCatUrl} alt="" draggable="false" /></span>
       {#if mascotMood === 'happy' || mascotMood === 'cheer'}<span class="mwd-mate-spark"></span>{/if}
       <svg class="mwd-paw flip" viewBox="0 0 32 28" aria-hidden="true"><ellipse cx="16" cy="19" rx="8" ry="6.2"/><ellipse cx="5.5" cy="12" rx="3.1" ry="3.8" transform="rotate(-25 5.5 12)"/><ellipse cx="12.3" cy="6.4" rx="3.2" ry="4" transform="rotate(-8 12.3 6.4)"/><ellipse cx="19.7" cy="6.4" rx="3.2" ry="4" transform="rotate(8 19.7 6.4)"/><ellipse cx="26.5" cy="12" rx="3.1" ry="3.8" transform="rotate(25 26.5 12)"/></svg>
     </div>
@@ -1141,10 +1258,10 @@
           {/if}
         </div>
       {:else}
-        <div class="mwd-tools" data-testid="mwd-tools">
-          {#if settings.undo}<button type="button" class="mwd-tool" data-testid="mwd-undo" disabled={!run.history.length} onclick={back}>{t('meawdoku.undo')}</button>{/if}
-          {#if settings.maxHints !== 0 && !trial}<button type="button" class="mwd-tool" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint}>{left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}</button>{/if}
-          <button type="button" class="mwd-tool" data-testid="mwd-clear" onclick={wipe}>{t('meawdoku.clearX')}</button>
+        <div class="mwd-tools mwd-iconbar" data-testid="mwd-tools">
+          {#if settings.undo}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-undo" data-testid="mwd-undo" disabled={!run.history.length} onclick={back} aria-label={t('meawdoku.undo')} title={t('meawdoku.undo')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12.5 8.5 6 15l6.5 6.5" /><path d="M6.5 15h12.2a7 7 0 1 1 0 14H13" /></svg></button>{/if}
+          {#if settings.maxHints !== 0 && !trial}{@const hintName = left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg><span class="mwd-hint-badge" class:zero={left <= 0} data-testid="mwd-hint-count" aria-hidden="true">{left === Infinity ? '∞' : left}</span></button>{/if}
+          <button type="button" class="mwd-tool mwd-iconbtn mwd-ic-clear" data-testid="mwd-clear" onclick={wipe} aria-label={t('meawdoku.clearX')} title={t('meawdoku.clearX')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6.5 9h19" /><path d="M12.5 9V6.8a1.8 1.8 0 0 1 1.8-1.8h3.4a1.8 1.8 0 0 1 1.8 1.8V9" /><path d="M8.8 9.2 10 25.2a2.6 2.6 0 0 0 2.6 2.4h6.8a2.6 2.6 0 0 0 2.6-2.4l1.2-16" /><path class="xin" d="m13.4 14.6 5.2 6.4M18.6 14.6l-5.2 6.4" /></svg></button>
           {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
           {#if settings.controls === 'modeToggle'}
@@ -1152,74 +1269,18 @@
           {/if}
         </div>
       {/if}
-    {:else if phase === 'end' && result}
-      <LabDialog testid="mg-lab-win">
-        <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
-          {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
-          <div class="mwd-hello" aria-hidden="true">
-            {@render catFace(result.won ? 'happy' : 'sad')}
-          </div>
-          <p class="mwd-say">{result.lesson === 'trial' ? t('meawdoku.trialDone') : result.tutorial ? t('meawdoku.tutorialDone') : result.won ? t('meawdoku.win') : t('meawdoku.lose')}</p>
-          {#if !result.tutorial}
-            {#if result.won && result.checks.length}
-              <!-- Win: one 3-column row; each large star carries its own condition label underneath (no second checklist). -->
-              <div class="mwd-stars mwd-starwrap" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-                <ul class="mwd-stargrid" data-testid="mwd-star-checks">
-                  {#each result.checks as c (c.id)}
-                    <li class="mwd-starcol" class:on={c.earned} data-testid="mwd-star-check" data-check={c.id} data-earned={c.earned}><span class="mwd-star-glyph" class:on={c.earned} aria-hidden="true">★</span><span class="mwd-star-label">{textOf(c.label, c.id)}</span></li>
-                  {/each}
-                </ul>
-              </div>
-            {:else}
-              <p class="mwd-stars" data-testid="mwd-stars" data-stars={result.stars} aria-label={t('meawdoku.starsLabel', { n: result.stars })}>
-                {#each [0, 1, 2] as s (s)}<span class:on={result.checks[s] ? result.checks[s].earned : s < result.stars}>★</span>{/each}
-              </p>
-            {/if}
-            {#if result.won && result.checks.length}
-              {#if result.delta > 0}<p class="mwd-starnew" data-testid="mwd-star-new" data-delta={result.delta}>{t('meawdoku.starNew', { n: result.delta })}</p>{/if}
-            {/if}
-            {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
-            <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
-            {#if result.won && run}
-              <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
-                {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
-                <span>{standingState === 'offline' ? t('meawdoku.lb.offlineShort') : standingCopy ? t(standingCopy.key, standingCopy.params) : t('meawdoku.lb.loading')}</span>
-              </button>
-              <dl class="mwd-runstats" data-testid="mwd-run-stats">
-                <div data-testid="mwd-run-mistakes"><dt>{t('meawdoku.stat.mistakes')}</dt><dd>{run.mistakes}</dd></div>
-                <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
-                <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
-                <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
-              </dl>
-            {/if}
-            {#if result.won && result.lines.length}
-              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
-                {#each result.lines as line (line.kind)}
-                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
-                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
-                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
-                  </div>
-                {/each}
-                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
-                  <dt>{t('meawdoku.scoreTotal')}</dt>
-                  <dd>{formatScore(result.score)}</dd>
-                </div>
-              </dl>
-            {/if}
-            {#if !result.won}
-              <p class="mwd-meta" data-testid="mwd-result">{#each resultParts as part, k (k)}<span class="mwd-stat">{k ? '· ' : ''}{part}</span>{' '}{/each}</p>
-            {/if}
-          {/if}
-          <div class="mwd-row">
-            <button type="button" class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid="mwd-retry" onclick={() => afterWin(replay)}>{t('meawdoku.retry')}</button>
-            {#if !result.tutorial && result.won}<button type="button" class="mwd-primary" data-testid="mwd-next" onclick={() => afterWin(nextBoard)}>{t('meawdoku.next')}</button>{/if}
-            {#if result.lesson === 'guide' && result.won}<button type="button" class="mwd-primary" data-testid="mwd-guide-trial" onclick={() => lesson('trial')}>{t('meawdoku.tryTrial')}</button>{/if}
-          </div>
-          {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
-          <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
-        </section>
-      </LabDialog>
     {/if}
+  {/if}
+  {#if soundOpen}
+    <!-- Compact sound popover: BGM / SFX volume + quick mute, right inside Meawdoku (central sound module controls). -->
+    <div class="mwd-sound-bg" role="presentation" data-testid="mwd-sound-bg" onclick={() => (soundOpen = false)}></div>
+    <div class="mwd-sound-pop" class:lobby={phase === 'intro'} role="dialog" aria-label={t('meawdoku.sound')} data-testid="mwd-sound-pop">
+      <div class="mwd-sound-head">
+        <p class="mwd-sound-title">{t('meawdoku.sound')}</p>
+        <button type="button" class="mwd-sound-close" data-testid="mwd-sound-close" aria-label={t('meawdoku.soundClose')} onclick={() => (soundOpen = false)}>✕</button>
+      </div>
+      <SoundSettingsControls compact previewPack={MEAWDOKU_SOUND_PACK} />
+    </div>
   {/if}
 </div>
 {#if lbOpen}
@@ -1263,67 +1324,7 @@
 {/if}
 
 {#snippet catFace(kind: string)}
-  <svg class="mwd-cat {kind}" viewBox="0 0 64 64" aria-hidden="true">
-    <g class="ear-l">
-      <path class="fur" d="M15 32c-2-10 1-20 10-21 6 0 9 8 7 16-3 2-12 6-17 5z"/>
-      <path class="inner" d="M18 28c-1-6 2-12 7-12 3 1 5 5 4 10-2 1-8 3-11 2z"/>
-    </g>
-    <g class="ear-r">
-      <path class="fur" d="M49 32c2-10-1-20-10-21-6 0-9 8-7 16 3 2 12 6 17 5z"/>
-      <path class="inner" d="M46 28c1-6-2-12-7-12-3 1-5 5-4 10 2 1 8 3 11 2z"/>
-    </g>
-    <ellipse class="fur paw" cx="24" cy="56" rx="6.2" ry="3.4"/>
-    <ellipse class="fur paw" cx="40" cy="56" rx="6.2" ry="3.4"/>
-    <ellipse class="fur head" cx="32" cy="38" rx="23" ry="19"/>
-    <ellipse class="warm" cx="32" cy="44" rx="15" ry="9"/>
-    <ellipse class="hi" cx="24" cy="31" rx="7" ry="4"/>
-    <path class="stripe soft" d="M24 24c2 4 1 8-1 11"/>
-    <path class="stripe" d="M32 21c1 5 0 9 0 13"/>
-    <path class="stripe soft" d="M40 24c-2 4-1 8 1 11"/>
-    <ellipse class="blush" cx="17" cy="43" rx="4.4" ry="2.6"/>
-    <ellipse class="blush" cx="47" cy="43" rx="4.4" ry="2.6"/>
-    <path class="whisker" d="M8 40h10M8 45h10M56 40H46M56 45H46"/>
-    <g class="face face-normal">
-      <ellipse class="ink" cx="23" cy="39" rx="4" ry="4.6"/>
-      <ellipse class="ink" cx="41" cy="39" rx="4" ry="4.6"/>
-      <circle class="catch" cx="21.4" cy="37.4" r="1.45"/>
-      <circle class="catch" cx="24.3" cy="40.4" r="0.55"/>
-      <circle class="catch" cx="39.4" cy="37.4" r="1.45"/>
-      <circle class="catch" cx="42.3" cy="40.4" r="0.55"/>
-      <path class="nose" d="M32 42.2 29.8 45.2q2.2 1.3 4.4 0z"/>
-      <path class="line" d="M26.2 47.2q3 3.2 5.8-.6 2.8 3.8 5.8.6"/>
-    </g>
-    <g class="face face-happy">
-      <path class="line joy" d="M18.6 40q4.4-6 8.8 0"/>
-      <path class="line joy" d="M36.6 40q4.4-6 8.8 0"/>
-      <ellipse class="blush" cx="17" cy="44" rx="5" ry="2.8"/>
-      <ellipse class="blush" cx="47" cy="44" rx="5" ry="2.8"/>
-      <path class="nose" d="M32 42.4 29.8 45.3q2.2 1.2 4.4 0z"/>
-      <path class="smile" d="M27 46.4q5 5.4 10 0-5 2.2-10 0z"/>
-      <path class="spark" d="m50 16 1.1 2.8 2.9.5-2.3 1.8.8 2.8L50 22.4 47.5 24l.8-2.8-2.3-1.8 2.9-.5z"/>
-    </g>
-    <g class="face face-startled">
-      <ellipse class="eye-o" cx="23" cy="38.5" rx="4.6" ry="5"/>
-      <ellipse class="eye-o" cx="41" cy="38.5" rx="4.6" ry="5"/>
-      <circle class="ink" cx="23.6" cy="39.2" r="1.7"/>
-      <circle class="ink" cx="41.6" cy="39.2" r="1.7"/>
-      <circle class="catch" cx="22.2" cy="37.2" r="1"/>
-      <circle class="catch" cx="40.2" cy="37.2" r="1"/>
-      <path class="sweat" d="M12 30c-1.6 3 .2 6 3.2 6 2.2 0 3.4-2.2 2.4-5-1.2-2.2-4-3.2-5.6-1z"/>
-      <path class="line" d="m48 28 3 3-3 3 3 3"/>
-      <ellipse class="smile" cx="32" cy="47.2" rx="2.1" ry="2.4"/>
-    </g>
-    <g class="face face-sad">
-      <path class="line" d="M18 34q4-3 8 1M38 35q4-4 8 1"/>
-      <ellipse class="ink" cx="23" cy="40.5" rx="3.6" ry="3.2"/>
-      <ellipse class="ink" cx="41" cy="40.5" rx="3.6" ry="3.2"/>
-      <path class="catch tear" d="M18.2 43.2c.2 2.4 2.2 3.6 2.2 3.6s1.6-2 1.2-3.8"/>
-      <circle class="catch" cx="21.8" cy="39.4" r="1"/>
-      <circle class="catch" cx="39.8" cy="39.4" r="1"/>
-      <path class="nose" d="M32 43.2 30 45.6q2 1 4 0z"/>
-      <path class="line" d="M27.5 49.2q4.5-2.8 9 0"/>
-    </g>
-  </svg>
+  <img class="mwd-cat {kind}" src={CAT_ICON[kind] ?? catIconNormalUrl} alt="" draggable="false" />
 {/snippet}
 
 {#snippet ruleIcon(dark: readonly number[])}
@@ -1437,8 +1438,9 @@
   /* HUD score: same warm, high-contrast mix as the win dialog score. */
   .mwd-top .mwd-score { color: color-mix(in srgb, var(--mwd-apply) 40%, var(--text)); }
   .mwd-final { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
-  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 2px; }
-  .mwd-mack { width: 32px; height: 32px; object-fit: contain; display: block; }
+  /* Mackerel lives: ~25% smaller than the 32 px icons so they sit comfortably inside the pill with air above and below. */
+  .mwd-fish { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 10px; box-sizing: border-box; }
+  .mwd-mack { width: 24px; height: 24px; object-fit: contain; display: block; }
   .mwd-mack.gone { opacity: 0.28; filter: grayscale(1); }
   .mwd-mack.flip { animation: mwd-flip 400ms ease; }
   .mwd-stripbox { position: relative; border-radius: 14px; background: var(--mwd-paper); border: 1px solid var(--mwd-ink-12); padding: 6px 8px 6px 6px; }
@@ -1467,7 +1469,8 @@
   }
   /* Top band (46px) is reserved for the combo callout above the companion cat's head, so the badge never overlaps the ears or the rules strip. */
   .mwd-mate { flex: none; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 112px; padding-top: 46px; box-sizing: border-box; pointer-events: none; }
-  .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 64px; height: 64px; margin-bottom: -4px; }
+  .mwd-mate-cat { display: block; position: relative; z-index: 1; width: 86px; height: 64px; margin-bottom: -4px; }
+  .mwd-mate-cat .mwd-mate-img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
   /* Little round cushion the companion sits on. */
   .mwd-mate-bed { position: absolute; left: 50%; bottom: 0; width: 118px; height: 22px; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(180deg, color-mix(in srgb, var(--mwd-wood) 45%, var(--mwd-cream)), var(--mwd-wood)); border: 2px solid var(--mwd-wood-edge); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--mwd-fur-highlight) 60%, transparent), 0 3px 5px var(--mwd-ink-14); }
   .mwd-mate-cat :global(.mwd-cat) { width: 100%; height: 100%; }
@@ -1538,9 +1541,12 @@
     box-shadow: inset 0 var(--et, 0px) 0 var(--mwd-catch), inset calc(var(--er, 0px) * -1) 0 0 var(--mwd-catch), inset 0 calc(var(--eb, 0px) * -1) 0 var(--mwd-catch), inset var(--el, 0px) 0 0 var(--mwd-catch);
   }
   .mwd-tag { position: absolute; top: 1px; left: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; background: var(--mwd-eye); color: var(--mwd-fur); font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; z-index: 2; }
-  .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); animation: mwd-blink 0.9s ease-in-out infinite; }
+  /* Guided / hint target: the cushion stays steady with a calm static ring; only the preview cat / X inside blinks. */
+  .mwd-cell.hinted { box-shadow: inset 0 0 0 3px var(--success); }
   .mwd-ghost { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0.88; }
   .mwd-x.ghost { opacity: 0.95; filter: drop-shadow(0 0 0.6px var(--mwd-catch)) drop-shadow(0 0 0.6px var(--mwd-catch)); }
+  /* Only the preview cat / X blinks, so the "blinking" target is obvious on a phone while the cushion stays still. */
+  .mwd-cell.hinted .mwd-ghost, .mwd-cell.hinted .mwd-x.ghost { animation: mwd-ghost-blink 1s ease-in-out infinite; }
   .mwd-cell.pop { animation: mwd-squash 350ms ease; }
   .mwd-cell.bad { animation: mwd-shake 400ms ease; }
   .mwd-x { width: 48%; height: 48%; }
@@ -1553,7 +1559,7 @@
   .mwd-help .mwd-ricon { width: 40px; height: 40px; }
   .mwd-x.draw { animation: mwd-xin 120ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
   .mwd-x.out { animation: mwd-xout 100ms ease both; }
-  .mwd-cat { width: 84%; height: 84%; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); }
+  .mwd-cat { width: 84%; height: 84%; object-fit: contain; overflow: visible; filter: drop-shadow(0 1px 0.5px var(--mwd-cat-shadow)); pointer-events: none; user-select: none; }
   .mwd-cat .fur { fill: var(--mwd-fur); stroke: var(--mwd-eye); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
   .mwd-cat .inner { fill: var(--mwd-ear-pink); stroke: none; }
   .mwd-cat .warm { fill: var(--mwd-fur-warm); stroke: none; opacity: 0.55; }
@@ -1582,6 +1588,34 @@
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
   .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
+  /* Gameplay helper bar as cozy rounded-square icon cards (Undo / Hint / Clear X). Same outer height as the old text bar
+     (52 px cards + 2 px padding = 44 px buttons + 6 px padding), so the board and the hint Cancel / Accept row keep their place.
+     The tutorial bar keeps its text buttons. */
+  .mwd-tools.mwd-iconbar { display: flex; justify-content: center; align-items: center; gap: 18px; padding: 2px 6px; background: transparent; box-shadow: none; }
+  .mwd-tools.mwd-iconbar .mwd-tool:not(.mwd-iconbtn) { flex: 0 1 auto; min-width: 64px; min-height: 52px; padding: 0 12px; }
+  .mwd-tools.mwd-iconbar .mwd-iconbtn {
+    position: relative; flex: none; width: 56px; height: 52px; min-height: 52px; padding: 0; display: grid; place-items: center;
+    border-radius: 16px; background: var(--mwd-cream); border: 1.5px solid var(--mwd-ink-12);
+    box-shadow: 0 3px 0 var(--mwd-ink-14), 0 6px 12px var(--mwd-ink-12);
+    transition: transform 90ms ease, box-shadow 90ms ease;
+  }
+  .mwd-tools.mwd-iconbar .mwd-iconbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--mwd-ink-14), 0 2px 6px var(--mwd-ink-12); }
+  .mwd-iconbtn svg { width: 32px; height: 32px; display: block; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .mwd-ic-undo svg { stroke: color-mix(in srgb, var(--mwd-c8) 62%, var(--mwd-fish)); }
+  .mwd-ic-clear svg { stroke: color-mix(in srgb, var(--mwd-apply) 62%, var(--mwd-x)); }
+  .mwd-ic-clear svg .xin { stroke-width: 2.4; }
+  .mwd-ic-hint svg .bulb { fill: color-mix(in srgb, var(--mwd-spark) 70%, var(--mwd-apply)); stroke: color-mix(in srgb, var(--mwd-apply) 72%, var(--mwd-eye)); stroke-width: 2.2; }
+  .mwd-ic-hint svg .shine { stroke: var(--mwd-fur-highlight); stroke-width: 2; }
+  .mwd-ic-hint svg .base { stroke: color-mix(in srgb, var(--mwd-wood-edge) 60%, var(--mwd-eye)); stroke-width: 2.6; }
+  .mwd-ic-hint svg .ray { stroke: color-mix(in srgb, var(--mwd-apply) 80%, var(--mwd-spark)); stroke-width: 2.2; }
+  .mwd-hint-badge {
+    position: absolute; top: 1px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box;
+    display: grid; place-items: center; border-radius: 999px;
+    background: color-mix(in srgb, var(--mwd-apply) 82%, var(--mwd-eye)); color: var(--mwd-apply-ink);
+    border: 1.5px solid var(--mwd-cream); font-size: 11px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .mwd-hint-badge.zero { background: color-mix(in srgb, var(--mwd-eye) 35%, var(--mwd-cream)); }
+  .mwd-still .mwd-iconbtn { transition: none; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
   .mwd-apply { background: var(--mwd-apply); color: var(--mwd-apply-ink); border-color: transparent; border-radius: 999px; }
   .mwd-hint p { margin: 0; line-height: 1.45; }
@@ -1599,7 +1633,58 @@
   .mwd-runstats div { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: var(--mwd-cream); }
   .mwd-runstats dt { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .mwd-runstats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--hud); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade) 18%, transparent); }
+  /* Results content: no card chrome any more; it sits directly on the full-screen Results surface. */
+  .mwd-end { position: relative; display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 400px; margin: auto; padding: 4px 0; box-sizing: border-box; color: var(--text); }
+  .mwd:has(> .mwd-results) { padding: 0; gap: 0; }
+  .mwd-results {
+    position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; box-sizing: border-box;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--mwd-cream) 55%, var(--surface)), transparent 70%),
+      var(--surface);
+    color: var(--text);
+  }
+  .mwd-results-scroll {
+    position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+    display: flex; flex-direction: column; box-sizing: border-box;
+    padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+    animation: mwd-lobby-pop 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+  .mwd-results .mwd-hello .mwd-cat { width: 80px; height: 80px; }
+  .mwd-results .mwd-say { font-size: 22px; }
+  .mwd-results .mwd-star-glyph { font-size: 34px; }
+  .mwd-results .mwd-stargrid { max-width: 300px; }
+  /* Star condition labels: small Thai text reads cramped and blobby when bold, so keep it regular/medium. */
+  .mwd-results .mwd-star-label { font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+  .mwd-results .mwd-starcol.on .mwd-star-label { font-weight: 500; }
+  /* The earned-star outline (-webkit-text-stroke on .mwd-stars .on) was inherited by the labels inside an earned
+     column, which made the small Thai text look thick and blobby. Labels get no stroke or shadow. */
+  .mwd-results .mwd-star-label { -webkit-text-stroke: 0; text-shadow: none; }
+  /* Other small Thai labels on Results: ease the heaviest weights a little. */
+  .mwd-results .mwd-starnew { font-weight: 600; }
+  .mwd-results .mwd-pct { font-weight: 600; }
+  .mwd-results .mwd-runstats dt { font-weight: 400; }
+  .mwd-results .mwd-runstats div { padding: 6px 2px; }
+  .mwd-results .mwd-break { padding: 7px 12px; gap: 2px; }
+  .mwd-results .mwd-row > button, .mwd-results .mwd-end > .mwd-ghost, .mwd-results :global(.mg-share) { min-height: 46px; border-radius: 999px; }
+  /*
+   * Dark mode: the cream stat / breakdown / rank panels stay light in every theme, so their text uses the
+   * always-dark Meawdoku ink instead of --text (which turns light on the dark "case" theme). Earned star labels
+   * sit straight on the page surface, so they follow --text.
+   */
+  .mwd-results .mwd-starcol.on .mwd-star-label { color: var(--text); }
+  .mwd-results .mwd-pct, .mwd-results .mwd-runstats dd, .mwd-results .mwd-break dt, .mwd-results .mwd-break-total dd { color: var(--mwd-ink, var(--text)); }
+  .mwd-results .mwd-runstats dt { color: color-mix(in srgb, var(--mwd-ink, var(--text)) 72%, var(--mwd-cream)); }
+  .mwd-results .mwd-break dd { color: color-mix(in srgb, var(--mwd-apply) 45%, var(--mwd-ink, var(--text))); }
+  .mwd-results .mwd-break dd.minus, .mwd-results .mwd-break dd.zero { color: var(--mwd-ink, var(--text)); }
+  .mwd-still .mwd-results-scroll { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mwd-results-scroll { animation: none; }
+  }
+  @media (max-height: 760px) {
+    .mwd-results .mwd-hello .mwd-cat { width: 76px; height: 76px; }
+    .mwd-end { gap: 7px; }
+  }
   .mwd-stars { position: relative; margin: 0; text-align: center; font-size: 28px; letter-spacing: 4px; color: var(--text-muted); }
   .mwd-stars > span { display: inline-block; }
   .mwd-hello { position: relative; display: flex; justify-content: center; }
@@ -1639,21 +1724,25 @@
   @keyframes mwd-squash { 40% { transform: scale(0.96, 0.92); } 100% { transform: none; } }
   @keyframes mwd-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @keyframes mwd-flip { 0% { transform: rotate(0); opacity: 1; } 100% { transform: rotate(-50deg); opacity: 0.3; } }
-  @keyframes mwd-blink { 0%, 100% { box-shadow: inset 0 0 0 3px var(--success); } 50% { box-shadow: inset 0 0 0 1px var(--success); } }
+  @keyframes mwd-ghost-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.12; } }
   @keyframes mwd-ear { 0%, 72%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-8deg); } 88% { transform: rotate(4deg); } }
   @keyframes mwd-spark { from { opacity: 0; transform: scale(0.8); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
-  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved band above its ears. */
+  /* Combo callout: centred horizontally over the companion cat, sitting in the reserved 46 px band above its ears. Only the big bold praise word. */
   .mwd-combo {
-    position: absolute; left: 50%; top: 2px; bottom: auto; transform: translateX(-50%); z-index: 3;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; max-width: 180px; min-height: 36px;
-    padding: 3px 12px 4px; box-sizing: border-box;
-    border-radius: 14px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
-    font-size: 13px; font-weight: 800; color: var(--mwd-eye); font-variant-numeric: tabular-nums;
+    position: absolute; left: 50%; top: 1px; bottom: auto; transform: translateX(-50%); z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; max-width: min(300px, 88vw); min-height: 40px;
+    padding: 3px 18px 4px; box-sizing: border-box;
+    border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 2px 8px var(--mwd-ink-12); pointer-events: none;
+    font-weight: 900; color: var(--mwd-eye);
   }
   .mwd-combo.hot { background: color-mix(in srgb, var(--mwd-apply) 22%, var(--mwd-cream)); }
   .mwd-combo-body { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; animation: mwd-combo-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-  .mwd-combo-label { white-space: nowrap; text-align: center; line-height: 1.1; }
-  .mwd-combo-tier { display: block; white-space: nowrap; text-align: center; line-height: 1.1; font-size: 10px; font-style: italic; letter-spacing: -0.1px; color: color-mix(in srgb, var(--mwd-apply) 70%, var(--mwd-eye)); }
+  .mwd-combo-tier {
+    display: block; white-space: nowrap; text-align: center; line-height: 1.15; font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: 0.2px;
+    color: color-mix(in srgb, var(--mwd-apply) 78%, var(--mwd-eye));
+    -webkit-text-stroke: 0.6px color-mix(in srgb, var(--mwd-apply) 60%, var(--mwd-eye)); paint-order: stroke fill;
+    text-shadow: 0 1.5px 0 color-mix(in srgb, var(--mwd-eye) 22%, transparent);
+  }
   /* Spring pop-in: overshoot, a playful tilt, then a small settle bounce. */
   @keyframes mwd-combo-in {
     0% { opacity: 0; transform: scale(0.3) rotate(-10deg) translateY(6px); }
@@ -1694,10 +1783,13 @@
     .mwd-combo-spark { opacity: 0; }
   }
   .mwd-still .mwd-mate-cat, .mwd-still .mwd-mate-spark { animation: none !important; }
-  .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r { animation: none !important; }
+  .mwd-still .mwd-x, .mwd-still .mwd-cell, .mwd-still .mwd-cat, .mwd-still .mwd-mack, .mwd-still .mwd-spark, .mwd-still .ear-l, .mwd-still .ear-r,
+  .mwd-still .mwd-cell.hinted .mwd-ghost, .mwd-still .mwd-cell.hinted .mwd-x.ghost { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r { animation: none !important; }
+    .mwd-x, .mwd-cell, .mwd-cat, .mwd-mack, .mwd-spark, .ear-l, .ear-r,
+    .mwd-cell.hinted .mwd-ghost, .mwd-cell.hinted .mwd-x.ghost { animation: none !important; }
   }
+  /* Reduced motion / animations off: the preview stops blinking and stays visible on the steady ringed cushion. */
 
   /* ===== Full-screen Lobby (nes-meawdoku-lobby-redesign) ===== */
   .mwd:has(> .mwd-lobby) { padding: 0; gap: 0; }
@@ -1716,6 +1808,24 @@
   .mwd-lobby-bg .mwd-wm-dot { fill: var(--surface); }
   .mwd-lobby > :not(.mwd-lobby-bgwrap):not(.mwd-lobby-sheetbg):not(.mwd-lobby-sheet) { position: relative; z-index: 1; }
 
+  /* Sound button: same round cozy pill as the Lobby tools; compact in the board top bar so the row keeps its height. */
+  .mwd-sound-lobby { display: contents; --snd-btn-size: 40px; --snd-btn-border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); --snd-btn-bg: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface)); --snd-btn-shadow: 0 3px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)), 0 5px 10px var(--mwd-ink-12); color: var(--mwd-eye); }
+  .mwd-sound-lobby :global(.snd-btn) { color: var(--mwd-eye); }
+  .mwd-sound-top { display: inline-flex; margin-right: 2px; }
+  .mwd-sound-top :global(.snd-btn) { width: 26px; height: 26px; color: var(--mwd-eye); border: 1.5px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); background: color-mix(in srgb, var(--mwd-cream) 80%, var(--surface)); box-shadow: 0 2px 0 color-mix(in srgb, var(--mwd-wood-edge) 75%, var(--border)); }
+  .mwd-sound-bg { position: absolute; inset: 0; z-index: 30; background: transparent; }
+  /* Board: below the GOD float bubble (top-right) so the popover close stays tappable. */
+  .mwd-sound-pop {
+    position: absolute; z-index: 31; top: 92px; right: 8px; width: min(270px, calc(100% - 16px)); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 18px;
+    background: color-mix(in srgb, var(--mwd-cream) 88%, var(--surface)); color: var(--mwd-eye);
+    border: 2px solid color-mix(in srgb, var(--mwd-wood-edge) 80%, var(--border));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)), 0 14px 26px var(--mwd-ink-20);
+  }
+  .mwd-sound-pop.lobby { top: 56px; right: 14px; }
+  .mwd-sound-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mwd-sound-title { margin: 0; font-weight: 900; }
+  .mwd-sound-close { width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--mwd-wood-edge) 70%, var(--border)); background: transparent; color: inherit; cursor: pointer; font: inherit; }
   .mwd-lobby-tools { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; min-height: 40px; padding-right: 68px; box-sizing: border-box; }
   .mwd-round {
     width: 40px; height: 40px; padding: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
