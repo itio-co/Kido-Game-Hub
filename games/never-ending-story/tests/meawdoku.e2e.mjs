@@ -502,7 +502,7 @@ assert.equal(await page.locator('[data-testid="mwd-combo-tier"]').innerText(), '
 // Rules sheet pauses the decay.
 await page.locator('[data-testid="mwd-rules-btn"]').click();
 await page.locator('[data-testid="mwd-help-card"]').waitFor();
-await page.waitForTimeout(8000);
+await page.waitForTimeout(16000); // longer than the 15 s easy decay, so a running decay would have expired
 await page.locator('[data-testid="mwd-help-close"]').click();
 await page.waitForTimeout(200);
 assert.equal(await stage.getAttribute('data-combo'), '3', 'decay is held while the rules sheet is open');
@@ -514,8 +514,8 @@ const s1 = await scale();
 await page.waitForTimeout(1500);
 const s2 = await scale();
 assert.ok(s2 < s1, 'decay bar shrinks: ' + s1 + ' -> ' + s2);
-await page.waitForTimeout(6500);
-assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 7 s easy decay');
+await page.waitForTimeout(14500);
+assert.equal(await page.locator('[data-testid="mwd-combo"]').count(), 0, 'combo badge disappears after the 15 s easy decay');
 assert.equal(await stage.getAttribute('data-combo'), '0', 'decay resets combo to 0');
 assert.equal(await stage.getAttribute('data-combo-bonus'), '150', 'earned combo bonus stays after decay');
 await cat(3).click({ clickCount: 2, delay: 30 });

@@ -68,11 +68,11 @@ const BASE: Omit<MeawdokuSettings, 'timeBonus' | 'maxHints'> = {
   regionHighlight: true, regionPatterns: false, showRegionBorders: false, undo: true, minRegionSize: 2,
   animations: true, sound: true, haptics: false,
   comboStepPoints: 50,
-  comboDecaySec: 5,
+  comboDecaySec: 12,
 };
 
-/** Default combo decay per difficulty: easy 7 s, normal 5 s, hard 3 s. */
-export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 7, normal: 5, hard: 3 };
+/** Default combo decay per difficulty: easy 15 s, normal 12 s, hard 8 s (playtest tuning, was 7 / 5 / 3). */
+export const COMBO_DECAY_SEC: Record<Difficulty, number> = { easy: 15, normal: 12, hard: 8 };
 
 export const meawdokuProfiles = registerProfiles<MeawdokuSettings>({
   ns: 'lab', id: 'meawdoku', owner: 'meawdoku', label: on('เหมียวดูกุ', 'Meawdoku'),
