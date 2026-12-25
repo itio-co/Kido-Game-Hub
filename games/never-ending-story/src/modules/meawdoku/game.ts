@@ -11,7 +11,7 @@ export type { HintStep, MeawdokuSettings };
 /** How long a single tap waits before it becomes an X, so a second tap can place a cat instead. */
 export const TAP_MS = 250;
 
-export type RunPuzzle = Puzzle & { board?: number; tutorial?: boolean };
+export type RunPuzzle = Puzzle & { board?: number; tutorial?: boolean; lesson?: 'guide' | 'trial' };
 type Snap = { marks: number[]; ruled: number[]; selected: number };
 export type Run = {
   puzzle: RunPuzzle;
