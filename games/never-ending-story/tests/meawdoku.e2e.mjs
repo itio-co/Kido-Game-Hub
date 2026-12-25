@@ -298,19 +298,21 @@ for (let row = 0; row < easy.size; row++) {
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
-assert.equal(finalScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats, time is not counted: ' + finalScore);
+assert.equal(finalScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats + 6 clean cushions 480, time is not counted: ' + finalScore);
 assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
 assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
 assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
-assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '2550', 'headline score digits');
-assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /2,550/, 'headline score uses a thousands comma');
+assert.equal((await page.locator('[data-testid="mwd-final-score"]').innerText()).replace(/\D/g, ''), '3030', 'headline score digits');
+assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /3,030/, 'headline score uses a thousands comma');
 assert.match(await page.locator('[data-testid="mwd-break-timeBonus"]').innerText(), /เวลา \(\d{2}:\d{2}\)/, 'easy time row shows the clear time');
 assert.equal((await page.locator('[data-testid="mwd-break-timeBonus"] dd').innerText()).trim(), '0', 'easy time row scores 0');
 assert.match(await page.locator('[data-testid="mwd-break-lives"]').innerText(), /ปลาทูที่เหลือ \(3 ตัว\)/, 'remaining mackerel row');
 assert.equal((await page.locator('[data-testid="mwd-break-lives"] dd').innerText()).trim(), '+300', '3 mackerel left = +300');
 assert.match(await page.locator('[data-testid="mwd-break-hints"]').innerText(), /คำใบ้ที่เหลือ \(5 ครั้ง\)/, 'remaining hints row');
 assert.equal((await page.locator('[data-testid="mwd-break-hints"] dd').innerText()).trim(), '+500', '5 hints left = +500');
-assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '2,550', 'breakdown total with thousands comma');
+assert.match(await page.locator('[data-testid="mwd-break-cleanCushions"]').innerText(), /เบาะสะอาด \(6 เบาะ\)/, 'clean-cushion row names the 6 clean cushions');
+assert.equal((await page.locator('[data-testid="mwd-break-cleanCushions"] dd').innerText()).trim(), '+480', '6 clean cushions on easy = +480 (double taps keep cushions clean)');
+assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '3,030', 'breakdown total with thousands comma');
 assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
 await topBack.click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
@@ -469,7 +471,7 @@ for (let row = 0; row < easy.size; row++) {
 }
 await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 const comboWinScore = await scoreNum('mwd-final-score');
-assert.equal(comboWinScore, 2550, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750, time is not counted: ' + comboWinScore);
+assert.equal(comboWinScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 + 6 clean cushions 480, time is not counted: ' + comboWinScore);
 assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /\d,\d{3}/, 'final score uses a thousand comma');
 const comboRow = page.locator('[data-testid="mwd-combo-bonus"]');
 assert.equal(await comboRow.count(), 1, 'win dialog shows the combo bonus row');

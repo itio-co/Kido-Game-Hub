@@ -17,6 +17,8 @@ export type RunFacts = {
   /** Hint quota. null = unlimited. Missing = the difficulty default (easy 5, normal 3, hard 2). */
   maxHints?: number | null;
   comboBonus?: number; maxCombo?: number;
+  /** Clean cushions on a win: regions never marked X and never cleared of an X. Missing = 0. */
+  cleanCushions?: number;
 };
 export type MeawdokuEvent =
   | { type: 'meawdoku.run_finished'; won: boolean; difficulty: string; size: number; profile: string; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; stars: number; score: number }

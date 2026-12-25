@@ -62,9 +62,12 @@ const factsScope = (f: Facts): Difficulty => scopeOf(typeof f.difficulty === 'st
 export function starsFor(f: Facts): number {
   return Number(evaluateRuleSet('meawdoku:stars', f, factsScope(f))) || 0;
 }
-/** Score the run would get if it ended now as a win (the HUD while playing). */
+/**
+ * Score the run would get if it ended now as a win (the HUD while playing).
+ * The clean-cushion bonus is awarded only when the board is cleared, so a run still in play does not count it.
+ */
 export function liveScore(f: Facts): number {
-  return scoreFor({ ...f, won: true });
+  return scoreFor(f.won === true ? { ...f, won: true } : { ...f, won: true, cleanCushions: 0 });
 }
 const baseOf = (f: Facts): number => Number(evaluateRuleSet('meawdoku:score', f, factsScope(f))) || 0;
 
@@ -74,7 +77,9 @@ const MODES: readonly TimeBonusMode[] = ['none', 'speed-tiers', 'smooth-decay'];
 /** Default mode of each difficulty's profile: easy none, normal speed tiers, hard smooth decay. */
 export const TIME_BONUS_DEFAULT: Record<Difficulty, TimeBonusMode> = { easy: 'none', normal: 'speed-tiers', hard: 'smooth-decay' };
 /** Speed-tier bonus as a share of the base score. */
-export const SPEED_TIER_SHARE = { full: 0.5, mid: 0.3, small: 0.15, zero: 0 } as const;
+export const SPEED_TIER_SHARE = { full: 0.8, mid: 0.48, small: 0.24, zero: 0 } as const;
+/** smooth-decay maximum as a share of the base score (at 0 s). Was 0.5 before the clean-cushion rebalance. */
+export const SMOOTH_DECAY_MAX_SHARE = 0.8;
 
 /** Mode in force: the argument, else the fact, else the difficulty default. */
 export function timeBonusModeOf(f: Facts, mode?: TimeBonusMode): TimeBonusMode {
@@ -100,9 +105,9 @@ export function timeBonusTierFor(f: Facts, mode?: TimeBonusMode): SpeedTier | nu
 }
 
 /**
- * Time bonus points. smooth-decay: round(maxBonus / (1 + time / halfLife)), maxBonus = half the base,
+ * Time bonus points. smooth-decay: round(maxBonus / (1 + time / halfLife)), maxBonus = 80% of the base,
  * halfLife = half the 3-star time (easy 90 s, normal 180 s, hard 300 s).
- * speed-tiers: 50% / 30% / 15% / 0% of the base. none, or a base of 0 (a loss): 0.
+ * speed-tiers: 80% / 48% / 24% / 0% of the base. none, or a base of 0 (a loss): 0.
  */
 export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
   const m = timeBonusModeOf(f, mode);
@@ -112,14 +117,16 @@ export function timeBonusFor(f: Facts, mode?: TimeBonusMode): number {
     const tier = timeBonusTierFor(f, m) ?? 'zero';
     return Math.round(base * SPEED_TIER_SHARE[tier]);
   }
-  const maxBonus = Math.round(base * 0.5);
+  const maxBonus = Math.round(base * SMOOTH_DECAY_MAX_SHARE);
   const halfLife = STAR_TIME_SEC[factsScope(f)] / 2;
   return Math.round(maxBonus / (1 + timeOf(f) / halfLife));
 }
-export type ScoreLineKind = 'base' | 'timeBonus' | 'lives' | 'hints' | 'combo';
+export type ScoreLineKind = 'base' | 'timeBonus' | 'lives' | 'hints' | 'combo' | 'cleanCushions';
 /** One row of the win-dialog score breakdown. `label` is a locale key; `detail` is a speed-tier id; `timeSec` is the clear time shown in the time row. */
 export type ScoreLine = { kind: ScoreLineKind; label: string; detail?: SpeedTier; delta: number; count?: number; timeSec?: number };
 export type ScoreBreakdown = { lines: ScoreLine[]; total: number; mode: TimeBonusMode };
+/** Clean-cushion bonus per clean region (cushion colour) on a win: easy +80, normal +120, hard +150. */
+export const CLEAN_CUSHION_BONUS: Record<Difficulty, number> = { easy: 80, normal: 120, hard: 150 };
 /** Points for each mackerel still left when the board is cleared. Replaces the old −100 per mistake. */
 export const LIFE_BONUS = 100;
 /** Points for each hint still left in the board's hint quota. Hints are never deducted. */
@@ -161,6 +168,10 @@ export function scoreBreakdownFor(f: Facts): ScoreBreakdown {
   const combo = Math.max(0, n('comboBonus'));
   const maxCombo = n('maxCombo');
   lines.push({ kind: 'combo', label: maxCombo >= 2 ? 'meawdoku.comboBonusMax' : 'meawdoku.comboBonus', delta: Math.round(combo), count: maxCombo });
+  // Clean-cushion bonus (nes-meawdoku-clean-cushion-bonus): positive only, awarded on a win for each region
+  // the player never marked X (and never cleared an X from). Missing facts count 0.
+  const clean = Math.max(0, Math.floor(n('cleanCushions')));
+  lines.push({ kind: 'cleanCushions', label: 'meawdoku.scoreCleanCushions', delta: clean * CLEAN_CUSHION_BONUS[factsScope(f)], count: clean });
   const raw = lines.reduce((sum, line) => sum + line.delta, 0);
   return { lines, total: Math.max(0, Math.round(raw)), mode };
 }

@@ -7,9 +7,9 @@ import { DIFFICULTIES, MIN_REGION_SIZE, SIZE, boardSeed, generate, minRegionSize
 import { PACKED_BOARDS, labPuzzle, packedFrom } from '../src/modules/meawdoku/boards.ts';
 import { COLOR_NAMES, findHint, solveByHints } from '../src/modules/meawdoku/hintEngine.ts';
 import { assignRegionColors, minNeighborDistance } from '../src/modules/meawdoku/regionColors.ts';
-import { TAP_MS, acceptHint, autoX, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings } from '../src/modules/meawdoku/game.ts';
+import { TAP_MS, acceptHint, autoX, cleanCushions, clearX, dragX, erase, highlights, hintsLeft, newRun, placeCat, runFacts, select, showHint, tick, toggleX, undo, type MeawdokuSettings, type Run } from '../src/modules/meawdoku/game.ts';
 import { MEAWDOKU_PROFILE_FIELDS, meawdokuProfiles, settingsFor } from '../src/modules/meawdoku/profiles.ts';
-import { STAR_TIME_SEC, liveScore, formatScore, scoreBreakdownFor, scoreFor, starChecklistFor, starConditionsFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
+import { CLEAN_CUSHION_BONUS, STAR_TIME_SEC, liveScore, formatScore, scoreBreakdownFor, scoreFor, starChecklistFor, starConditionsFor, starsFor, timeBonusFor, timeBonusTierFor } from '../src/modules/meawdoku/ruleSets.ts';
 import { bestStars, emptyStarBank, parseStarBank, recordBoardStars, starsByDifficulty, totalStars } from '../src/modules/meawdoku/starBank.ts';
 import { COMBO_DECAY_SEC } from '../src/modules/meawdoku/profiles.ts';
 import { comboLabelFor, comboFraction, comboOnCat, comboOnMistake, expireCombo, newCombo, pauseCombo, resumeCombo } from '../src/modules/meawdoku/combo.ts';
@@ -248,8 +248,8 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor({ ...base, won: false }), 0, 'loss → 0');
   eq(starsFor({ ...base, difficulty: 'hard', timeSec: STAR_TIME_SEC.easy + 1 }), 3, 'hard allows a longer time');
   eq(scoreFor({ ...base, timeSec: 100 }), 1800, 'easy default none: time is not scored, 3 mackerel +300, 5 hints left +500');
-  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, livesLeft: 2, hintsUsed: 1 }), 3400, 'normal 2000 + full tier 1000 + 2 mackerel 200 + 2 hints left 200');
-  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, livesLeft: 1, hintsUsed: 1 }), 3950, 'hard 3000 + 750 + 1 mackerel 100 + 1 hint left 100');
+  eq(scoreFor({ ...base, difficulty: 'normal', timeSec: 100, mistakes: 1, livesLeft: 2, hintsUsed: 1 }), 4000, 'normal 2000 + full tier 1600 + 2 mackerel 200 + 2 hints left 200');
+  eq(scoreFor({ ...base, difficulty: 'hard', timeSec: 300, mistakes: 2, livesLeft: 1, hintsUsed: 1 }), 4400, 'hard 3000 + 1200 + 1 mackerel 100 + 1 hint left 100');
   eq(scoreFor({ ...base, won: false }), 0, 'loss score 0');
   eq(scoreFor({ ...base, timeSec: 5000, mistakes: 20, livesLeft: 0, hintsUsed: 20 }), 1000, 'used-up hints add nothing and never subtract');
   eq(scoreFor({ ...base, hintsShown: 4 }), 1800, 'a cancelled hint is free');
@@ -259,7 +259,7 @@ test('stars and score: 3 / 2 / 1 / 0, deductions, God override', () => {
   eq(starsFor(base), 1, 'God override applies');
   setRuleOverrides({});
   const facts = runFacts(newRun(lesson), 'meawdoku-easy', EASY);
-  eq(Object.keys(facts).sort(), ['comboBonus', 'difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'maxCombo', 'maxHints', 'mistakes', 'profile', 'size', 'timeBonus', 'timeSec', 'won'], 'facts');
+  eq(Object.keys(facts).sort(), ['cleanCushions', 'comboBonus', 'difficulty', 'hintsShown', 'hintsUsed', 'livesLeft', 'maxCombo', 'maxHints', 'mistakes', 'profile', 'size', 'timeBonus', 'timeSec', 'won'], 'facts');
   eq(facts.timeBonus, 'none', 'easy default profile does not score time');
 });
 
@@ -298,9 +298,9 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
 
   const win = { won: true, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
   const cases = [
-    { difficulty: 'easy', base: 1000, max: 500 },
-    { difficulty: 'normal', base: 2000, max: 1000 },
-    { difficulty: 'hard', base: 3000, max: 1500 },
+    { difficulty: 'easy', base: 1000, max: 800 },
+    { difficulty: 'normal', base: 2000, max: 1600 },
+    { difficulty: 'hard', base: 3000, max: 2400 },
   ] as const;
   for (const c of cases) {
     const half = STAR_TIME_SEC[c.difficulty] / 2;
@@ -321,13 +321,13 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
 
     const tiered = (timeSec: number) => ({ ...win, difficulty: c.difficulty, timeSec, timeBonus: 'speed-tiers' as const });
     eq(timeBonusTierFor(tiered(star * 0.5)), 'full', c.difficulty + ' 50% of the star time is the full tier');
-    eq(timeBonusFor(tiered(star * 0.5)), Math.round(c.base * 0.5), c.difficulty + ' full tier is 50% of base');
+    eq(timeBonusFor(tiered(star * 0.5)), Math.round(c.base * 0.8), c.difficulty + ' full tier is 80% of base');
     eq(timeBonusTierFor(tiered(star * 0.5 + 1)), 'mid', c.difficulty + ' just over 50% drops to mid');
     eq(timeBonusTierFor(tiered(star)), 'mid', c.difficulty + ' 100% of the star time is mid');
-    eq(timeBonusFor(tiered(star)), Math.round(c.base * 0.3), c.difficulty + ' mid tier is 30% of base');
+    eq(timeBonusFor(tiered(star)), Math.round(c.base * 0.48), c.difficulty + ' mid tier is 48% of base');
     eq(timeBonusTierFor(tiered(star + 1)), 'small', c.difficulty + ' just over the star time drops to small');
     eq(timeBonusTierFor(tiered(star * 1.5)), 'small', c.difficulty + ' 150% of the star time is small');
-    eq(timeBonusFor(tiered(star * 1.5)), Math.round(c.base * 0.15), c.difficulty + ' small tier is 15% of base');
+    eq(timeBonusFor(tiered(star * 1.5)), Math.round(c.base * 0.24), c.difficulty + ' small tier is 24% of base');
     eq(timeBonusTierFor(tiered(star * 1.5 + 1)), 'zero', c.difficulty + ' over 150% is zero');
     eq(timeBonusFor(tiered(star * 1.5 + 1)), 0, c.difficulty + ' zero tier adds nothing');
 
@@ -338,7 +338,7 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
     eq(scoreFor({ ...win, difficulty: c.difficulty, timeSec: 5, timeBonus: 'none', mistakes: 1, livesLeft: 2, hintsUsed: 1 }), c.base + 200 + ((c.difficulty === 'easy' ? 5 : c.difficulty === 'normal' ? 3 : 2) - 1) * 100, c.difficulty + ' none adds remaining mackerel and remaining hints');
   }
   eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0, won: false, timeBonus: 'smooth-decay' }), 0, 'a loss earns no time bonus');
-  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: -20, timeBonus: 'smooth-decay' }), 1500, 'negative time is treated as 0');
+  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: -20, timeBonus: 'smooth-decay' }), 2400, 'negative time is treated as 0');
 
   setProfileOverrides({ 'lab:meawdoku:meawdoku-normal': { values: { timeBonus: 'smooth-decay' } } });
   eq(settingsFor('normal').values.timeBonus, 'smooth-decay', 'God can change the normal mode');
@@ -353,9 +353,9 @@ test('time bonus: none, speed tiers, smooth decay, per-profile mode', () => {
   const finishedNone = finishRun({ ...easyFacts, won: true, timeSec: 0 });
   eq([finishedNone.score, finishedNone.timeBonus, finishedNone.timeBonusMode], [1800, 0, 'none'], 'finishRun easy none plus 3 mackerel and 5 hints');
   const finishedHard = finishRun({ ...easyFacts, difficulty: 'hard', won: true, timeSec: 0, timeBonus: 'smooth-decay' });
-  eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [5300, 1500, 'smooth-decay'], 'finishRun hard smooth decay plus 3 mackerel and 5 easy hints');
+  eq([finishedHard.score, finishedHard.timeBonus, finishedHard.timeBonusMode], [6200, 2400, 'smooth-decay'], 'finishRun hard smooth decay plus 3 mackerel and 5 easy hints');
   const finishedMid = finishRun({ ...easyFacts, difficulty: 'normal', won: true, timeSec: 200, timeBonus: 'speed-tiers' });
-  eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [3400, 600, 'mid'], 'finishRun normal mid tier plus 3 mackerel and 5 easy hints');
+  eq([finishedMid.score, finishedMid.timeBonus, finishedMid.timeBonusTier], [3760, 960, 'mid'], 'finishRun normal mid tier (960) plus 3 mackerel and 5 easy hints');
 });
 
 test('score breakdown: base, time with clock, remaining mackerel, hints, total matches score', () => {
@@ -371,36 +371,39 @@ test('score breakdown: base, time with clock, remaining mackerel, hints, total m
     ['lives', 'meawdoku.scoreLives', 300, null, 3],
     ['hints', 'meawdoku.scoreHintsLeft', 500, null, 5],
     ['combo', 'meawdoku.comboBonus', 0, null, 0],
+    ['cleanCushions', 'meawdoku.scoreCleanCushions', 0, null, 0],
   ], 'none still shows the clear time as 0, plus remaining mackerel and hints');
   eq(easy.total, 1800, 'easy total includes 3 mackerel and 5 hints');
 
   const tiers = scoreBreakdownFor({ ...win, difficulty: 'normal', timeSec: 100 });
   eq(tiers.lines.map((l) => [l.kind, l.label, l.delta, l.detail ?? null, l.timeSec ?? null]), [
     ['base', 'meawdoku.scoreBase', 2000, null, null],
-    ['timeBonus', 'meawdoku.scoreTimeTier', 1000, 'full', 100],
+    ['timeBonus', 'meawdoku.scoreTimeTier', 1600, 'full', 100],
     ['lives', 'meawdoku.scoreLives', 300, null, null],
     ['hints', 'meawdoku.scoreHintsLeft', 300, null, null],
     ['combo', 'meawdoku.comboBonus', 0, null, null],
+    ['cleanCushions', 'meawdoku.scoreCleanCushions', 0, null, null],
   ], 'speed tier row carries the tier and the clear time');
-  eq(tiers.total, 3600, 'normal full tier total');
+  eq(tiers.total, 4200, 'normal full tier total');
 
   const smooth = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300 });
   eq(smooth.lines.map((l) => [l.kind, l.label, l.delta, l.detail ?? null, l.timeSec ?? null]), [
     ['base', 'meawdoku.scoreBase', 3000, null, null],
-    ['timeBonus', 'meawdoku.scoreTimeClock', 750, null, 300],
+    ['timeBonus', 'meawdoku.scoreTimeClock', 1200, null, 300],
     ['lives', 'meawdoku.scoreLives', 300, null, null],
     ['hints', 'meawdoku.scoreHintsLeft', 200, null, null],
     ['combo', 'meawdoku.comboBonus', 0, null, null],
+    ['cleanCushions', 'meawdoku.scoreCleanCushions', 0, null, null],
   ], 'smooth decay row shows the clear time and no tier');
-  eq(smooth.total, 4250, 'hard smooth total');
+  eq(smooth.total, 4700, 'hard smooth total');
 
   const deducted = scoreBreakdownFor({ ...win, difficulty: 'hard', timeSec: 300, mistakes: 1, livesLeft: 2, hintsUsed: 2 });
   eq(deducted.lines.map((l) => [l.kind, l.delta, l.count ?? null]), [
-    ['base', 3000, null], ['timeBonus', 750, null], ['lives', 200, 2], ['hints', 0, 0], ['combo', 0, 0],
+    ['base', 3000, null], ['timeBonus', 1200, null], ['lives', 200, 2], ['hints', 0, 0], ['combo', 0, 0], ['cleanCushions', 0, 0],
   ], 'used hints are not deducted; none left adds 0');
-  eq(deducted.total, 3950, '2 mackerel left and no hints left');
+  eq(deducted.total, 4400, '2 mackerel left and no hints left');
   eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: 1 }).lines.find((l) => l.kind === 'lives')?.delta, 100, '1 mackerel left +100');
-  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: null }).lines.map((l) => l.kind), ['base', 'timeBonus', 'hints', 'combo'], 'lives off: no mackerel row');
+  eq(scoreBreakdownFor({ ...win, difficulty: 'easy', livesLeft: null }).lines.map((l) => l.kind), ['base', 'timeBonus', 'hints', 'combo', 'cleanCushions'], 'lives off: no mackerel row');
   eq(scoreFor({ ...win, difficulty: 'easy', livesLeft: null }), 1500, 'lives off: no mackerel bonus, hints left still count');
   const unlimited = scoreBreakdownFor({ ...win, difficulty: 'easy', maxHints: null, hintsUsed: 2 });
   eq(unlimited.lines.find((l) => l.kind === 'hints'), { kind: 'hints', label: 'meawdoku.scoreHints', delta: 0, count: 2 }, 'unlimited hints show used count at +0');
@@ -454,7 +457,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.2', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.3', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -702,7 +705,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq(mod.version, '0.1.2', 'module version');
+  eq(mod.version, '0.1.3', 'module version');
 });
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
@@ -711,7 +714,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
-  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.2', 'meawdoku bumped to 0.1.2');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.3', 'meawdoku bumped to 0.1.3');
 });
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});
@@ -844,4 +847,99 @@ test('combo: tier names Great, Perfect, Excellent, Unbelievable, Unreal, Insane'
   // The rules-sheet combo guide lists the English tier names on purpose (same words in Thai and English).
   ok(!Object.entries(th).some(([k, v]) => k !== 'meawdoku.comboRulesTiers' && typeof v === 'string' && /Great|Insane/.test(v)), 'tier names are not translated');
   ok(th['meawdoku.comboRulesTiers'].includes('Great') && th['meawdoku.comboRulesTiers'].includes('Insane'), 'rules sheet lists the combo tier names');
+});
+
+test('clean cushions: bonus per difficulty, double tap stays clean, X left or cleared excludes the cushion', () => {
+  setRuleOverrides({});
+  eq(CLEAN_CUSHION_BONUS, { easy: 80, normal: 120, hard: 150 }, 'clean-cushion bonus per cushion: easy +80, normal +120, hard +150');
+  const p = labPuzzle('easy', 1);
+  const n = p.size;
+  const cat = (row: number) => row * n + p.solution[row];
+  const regionOf = (cell: number) => p.regions[cell];
+  const solve = (r: Run, rows: number[], put: (r: Run, cell: number) => Run) => { for (const row of rows) r = put(r, cat(row)); return r; };
+  const rows = [...Array(n).keys()];
+  // (a) modeToggle in cat mode: a plain cat placement on an empty cell.
+  const plain = solve(newRun(p), rows, (r, c) => placeCat(select(r, c), EASY, c));
+  eq(plain.status, 'won', 'plain cats solve the board');
+  eq(cleanCushions(plain), n, '(a) pure cat placement keeps every cushion clean');
+  // (b) hamdoku double tap: first tap toggles X, the second tap restores the run before it and places the cat.
+  const doubleTap = (r: Run, c: number) => { const before = r; const first = toggleX(select(r, c)); void first; return placeCat(select(before, c), EASY, c); };
+  const dbl = solve(newRun(p), rows, doubleTap);
+  eq(dbl.status, 'won', 'double taps solve the board');
+  eq(cleanCushions(dbl), n, '(b) hamdoku double tap empty -> X -> cat keeps every cushion clean');
+  eq(runFacts(dbl, 'meawdoku-easy', EASY).cleanCushions, n, 'won run facts carry the clean cushions');
+  // Double tap on a cell that already had an X: the first tap removes it, the roll-back restores it, the cat replaces it.
+  const xFirst = toggleX(select(newRun(p), cat(0)));
+  eq(cleanCushions(doubleTap(xFirst, cat(0))), n, 'double tap on an existing X that becomes the cat is not a clear');
+  // (c) X left on the board at the finish.
+  const other = (row: number) => row * n + ((p.solution[row] + 1) % n);
+  let left = toggleX(select(newRun(p), other(0)));
+  left = solve(left, rows, doubleTap);
+  eq(left.status, 'won', 'solved with an X left');
+  eq(cleanCushions(left), n - 1, '(c) an X left on a cushion excludes that cushion');
+  // (d) X placed then cleared: toggle off, clear X, drag erase, undo.
+  let off = toggleX(select(newRun(p), other(1)));
+  off = toggleX(select(off, other(1)));
+  off = solve(off, rows, doubleTap);
+  eq(cleanCushions(off), n - 1, '(d) X placed then tapped off excludes the cushion');
+  let wiped = toggleX(select(newRun(p), other(2)));
+  wiped = clearX(wiped);
+  wiped = solve(wiped, rows, doubleTap);
+  eq(cleanCushions(wiped), n - 1, '(d) X placed then removed with clear X excludes the cushion');
+  let dragged = dragX(newRun(p), [other(3), other(4)], false);
+  dragged = dragX(dragged, [other(3)], true);
+  dragged = solve(dragged, rows, doubleTap);
+  const dragRegions = new Set([regionOf(other(3)), regionOf(other(4))]);
+  eq(cleanCushions(dragged), n - dragRegions.size, '(d) dragged X left, and dragged X erased, both exclude their cushions');
+  let undone = toggleX(select(newRun(p), other(5)));
+  undone = undo(undone, EASY);
+  eq(undone.marks[other(5)], 0, 'undo removed the X');
+  undone = solve(undone, rows, doubleTap);
+  eq(cleanCushions(undone), n - 1, 'X placed then undone excludes the cushion');
+  // Undo cannot wash the cleared list: clear X, then undo the clear, then clear again.
+  let redo = toggleX(select(newRun(p), other(1)));
+  redo = clearX(redo);
+  redo = undo(redo, EASY);
+  redo = clearX(redo);
+  redo = solve(redo, rows, doubleTap);
+  eq(cleanCushions(redo), n - 1, 'undo after clear X does not make the cushion clean again');
+  // Auto-X marks every region a placed cat rules out.
+  let auto = placeCat(select(newRun(p), cat(0)), EASY, cat(0));
+  auto = autoX(auto);
+  auto = solve(auto, rows.slice(1), doubleTap);
+  ok(cleanCushions(auto) < n, 'auto-X marks exclude cushions');
+  // During play the facts report 0 clean cushions, so the HUD does not count the bonus early.
+  const mid = solve(newRun(p), rows.slice(0, 2), doubleTap);
+  eq(runFacts(mid, 'meawdoku-easy', EASY).cleanCushions, 0, 'clean cushions are 0 while the board is in play');
+
+  // Scoring: positive only, per difficulty, shown as a breakdown row.
+  const base = { won: true, timeSec: 30, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
+  for (const [d, per] of [['easy', 80], ['normal', 120], ['hard', 150]] as const) {
+    const total0 = scoreFor({ ...base, difficulty: d });
+    const f = { ...base, difficulty: d, cleanCushions: 3 };
+    const row = scoreBreakdownFor(f).lines.find((l) => l.kind === 'cleanCushions');
+    eq(row, { kind: 'cleanCushions', label: 'meawdoku.scoreCleanCushions', delta: 3 * per, count: 3 }, d + ' clean-cushion row is 3 x ' + per);
+    eq(scoreFor(f), total0 + 3 * per, d + ' total adds the clean-cushion bonus');
+    eq(scoreFor({ ...f, cleanCushions: -2 }), total0, d + ' a negative clean-cushion count is ignored');
+    eq(scoreFor({ ...f, won: false }), 0, d + ' a loss gets no clean-cushion bonus');
+  }
+  eq(liveScore({ ...base, difficulty: 'easy', won: false, cleanCushions: 6 }), 1800, 'HUD score while playing leaves out the clean-cushion bonus');
+  eq(liveScore({ ...base, difficulty: 'easy', won: true, cleanCushions: 6 }), 1800 + 480, 'once won the live score includes it');
+  const th = read('../../src/modules/meawdoku/locales/th.json') as Record<string, string>;
+  const en = read('../../src/modules/meawdoku/locales/en.json') as Record<string, string>;
+  eq([th['meawdoku.scoreCleanCushions'], en['meawdoku.scoreCleanCushions']], ['เบาะสะอาด ({n} เบาะ)', 'Clean cushions ({n})'], 'clean-cushion row labels');
+  const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
+  ok(stage.includes("data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind}"), 'win dialog breakdown renders every line kind, so the clean-cushion row shows as mwd-break-cleanCushions');
+  ok(stage.includes('{#each result.lines as line (line.kind)}'), 'win dialog lists the breakdown lines');
+});
+
+test('time bonus rebalance: easy 0, normal tiers 1600 / 960 / 480 / 0, hard smooth decay max 2400', () => {
+  setRuleOverrides({});
+  const win = { won: true, mistakes: 0, livesLeft: 3, hintsUsed: 0, hintsShown: 0, size: 6, profile: 'meawdoku-easy' };
+  eq(timeBonusFor({ ...win, difficulty: 'easy', timeSec: 0 }), 0, 'easy default none is 0');
+  const star = STAR_TIME_SEC.normal;
+  const tier = (timeSec: number) => timeBonusFor({ ...win, difficulty: 'normal', timeSec });
+  eq([tier(star * 0.5), tier(star), tier(star * 1.5), tier(star * 1.5 + 1)], [1600, 960, 480, 0], 'normal speed tiers');
+  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 0 }), 2400, 'hard smooth decay max 2400 at 0 s');
+  eq(timeBonusFor({ ...win, difficulty: 'hard', timeSec: 300 }), 1200, 'hard smooth decay halves at 300 s');
 });
