@@ -14,7 +14,7 @@ const screensDir = join(root, 'src/modules/god-mode/screens');
 
 // 1. Registry includes all 4 Make a Wish custom components
 const registry = createNesComponentRegistry();
-for (const type of ['nes-textarea', 'nes-wish-card-list', 'nes-image-annotator', 'nes-image-lightbox']) {
+for (const type of ['nes-textarea', 'nes-wish-card-list', 'nes-image-annotator', 'nes-image-lightbox', 'nes-wish-thread']) {
   assert.ok(registry.has(type), 'registry has ' + type);
   assert.ok(NES_COMPONENT_TYPES.has(type), 'NES_COMPONENT_TYPES has ' + type);
 }
@@ -169,6 +169,8 @@ const detailBaseData = {
   deleteConfirmActions: [],
   pullBackActions: [{ id: 'pull-back', label: 'Edit', action: 'startEdit', testid: 'wish-pull-back' }],
   lightbox: { src: '', alt: 'Shot', ariaLabel: 'Enlarge', closeLabel: 'Close' },
+  showThread: true,
+  thread: { messages: [], emojis: ['👍'], draft: '', labels: {} },
   labels: { deleteConfirm: 'Delete?' },
 };
 
@@ -197,3 +199,23 @@ detailEngine.dispatch({ type: 'setEditText', nodeId: 'wish-detail-edit-textarea'
 assert.deepEqual(detailActions.map((a) => a.type), ['setEditText']);
 
 console.log('wishKidoUi: ok (registry, composer/list/detail YAML screens, visibility transitions, actions)');
+
+// 5. Wish #16: the wish detail thread (nes-wish-thread) shows unless the author is editing a pulled-back wish
+const threadNode = findNode(detailEngine.getSnapshot().tree, 'wish-detail-thread');
+assert.ok(threadNode, 'detail screen has the wish thread');
+assert.equal(threadNode.component, 'nes-wish-thread');
+detailEngine.setData({ ...detailBaseData, showThread: true, thread: { messages: [], emojis: ['👍'], draft: '', labels: {} } });
+assert.equal(findNode(detailEngine.getSnapshot().tree, 'wish-detail-thread').visible, true, 'thread visible on the detail');
+detailEngine.setData({ ...detailBaseData, editing: true, showThread: false, thread: { messages: [], emojis: [], draft: '', labels: {} } });
+assert.equal(findNode(detailEngine.getSnapshot().tree, 'wish-detail-thread').visible, false, 'thread hidden while editing');
+assert.equal(detailEngine.getSnapshot().errors.length, 0, 'detail schema accepts thread data');
+const wishListSrc = readFileSync(join(root, 'src/modules/god-mode/WishList.svelte'), 'utf8');
+for (const a of ['setChatDraft', 'sendChat', 'insertChatEmoji', 'toggleChatReaction']) assert.ok(wishListSrc.includes("'" + a + "'"), 'WishList handles ' + a);
+const bridgeNode = readFileSync(join(root, 'src/modules/kido-ui-bridge/NesKidoNode.svelte'), 'utf8');
+assert.ok(bridgeNode.includes('<NesWishThread'), 'bridge renders nes-wish-thread');
+const godTh = JSON.parse(readFileSync(join(root, 'src/modules/god/locales/th.json'), 'utf8'));
+const godEn = JSON.parse(readFileSync(join(root, 'src/modules/god/locales/en.json'), 'utf8'));
+for (const k of ['god.wish.chat.title', 'god.wish.chat.send', 'god.wish.chat.emoji', 'god.wish.chat.addReaction']) {
+  assert.ok(godTh[k] && godEn[k], 'chat string ' + k + ' in th and en');
+}
+console.log('wishKidoUi: wish thread checks passed');

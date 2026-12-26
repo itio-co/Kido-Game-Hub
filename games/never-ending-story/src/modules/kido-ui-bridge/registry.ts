@@ -18,6 +18,7 @@ import {
  * NES-specific / hybrid components:
  * - nes-wish-card-list (collapsible repeating wish card group)
  * - nes-image-annotator (screenshot pin + pen ink annotator + photo strip/review gallery)
+ * - nes-wish-thread (Wish #16: Slack-like message thread with emoji picker and emoji reactions)
  */
 export const NES_DOMAIN_COMPONENTS: readonly KidoComponentDefinition[] = [
   {
@@ -82,6 +83,15 @@ export const NES_DOMAIN_COMPONENTS: readonly KidoComponentDefinition[] = [
     supportsBind: true,
     slots: ['root', 'stage', 'toolbar', 'dots', 'pinEditor', 'hint'],
     defaultProps: { mode: 'annotate', tool: 'pin' },
+  },
+  {
+    type: 'nes-wish-thread',
+    displayName: 'NES Wish Thread',
+    category: 'data',
+    supportsChildren: false,
+    supportsBind: true,
+    slots: ['root', 'title', 'list', 'message', 'reactions', 'composer', 'emojiPicker'],
+    defaultProps: { sendAction: 'sendChat', inputAction: 'setChatDraft', reactAction: 'toggleChatReaction' },
   },
   {
     type: 'nes-image-lightbox',

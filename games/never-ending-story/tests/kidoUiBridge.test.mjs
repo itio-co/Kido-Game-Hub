@@ -16,7 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // 1. Registry extends @itio/kido-ui built-ins with NES domain components
 const registry = createNesComponentRegistry();
-assert.equal(NES_DOMAIN_COMPONENTS.length, 8);
+assert.equal(NES_DOMAIN_COMPONENTS.length, 9);
 for (const type of ['nes-case-header', 'nes-stat-strip', 'nes-evidence-card', 'nes-action-bar', 'nes-textarea', 'nes-wish-card-list', 'nes-image-annotator', 'nes-image-lightbox']) {
   assert.ok(registry.has(type), `registry has ${type}`);
   assert.ok(NES_COMPONENT_TYPES.has(type), `NES_COMPONENT_TYPES has ${type}`);

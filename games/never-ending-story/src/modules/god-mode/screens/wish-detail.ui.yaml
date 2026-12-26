@@ -144,6 +144,16 @@ root:
           path: hasVersionMeta
           equals: true
 
+    - id: wish-detail-thread
+      ui:component: nes-wish-thread
+      bind: thread
+      props:
+        testid: wish-chat
+      dependsOn:
+        visibleWhen:
+          path: showThread
+          equals: true
+
     - id: wish-detail-lightbox
       ui:component: nes-image-lightbox
       bind: lightbox

@@ -8,6 +8,12 @@
   import { createNesKidoEngine, NesKidoRenderer } from '../kido-ui-bridge';
   import {
     fetchWishPage,
+    fetchWishThread,
+    postWishMessage,
+    toggleWishReaction,
+    WISH_CHAT_EMOJIS,
+    WISH_CHAT_MAX_TEXT,
+    type WishChatMessage,
     deleteWish,
     fetchWishShotUrl,
     resendWish,
@@ -44,6 +50,17 @@
   let busy = $state(false);
   let changeError = $state('');
 
+  /** Wish #16: the Slack-like thread under the open wish. */
+  let chatMessages = $state<WishChatMessage[]>([]);
+  let chatSide = $state<'author' | 'god'>('author');
+  let chatDraft = $state('');
+  let chatLoading = $state(false);
+  let chatBusy = $state(false);
+  let chatError = $state('');
+  let chatPicker = $state(false);
+  let chatReactFor = $state<number | null>(null);
+  let chatSeq = 0;
+
   const me = readPlayerId().playerId;
   const groups = $derived(partitionWishes(pack.wishes, me));
   const headers = () => playerAuthHeaders();
@@ -59,11 +76,35 @@
     for (const url of extras) URL.revokeObjectURL(url);
     extras = [];
     open = null;
+    chatSeq++;
+    chatMessages = [];
+    chatDraft = '';
+    chatError = '';
+    chatPicker = false;
+    chatReactFor = null;
+    chatBusy = false;
+    chatLoading = false;
+  }
+
+  async function loadThread(id: string): Promise<void> {
+    const seq = ++chatSeq;
+    chatLoading = true;
+    const r = await fetchWishThread(id, fetch, headers());
+    if (seq !== chatSeq || open?.id !== id) return;
+    chatLoading = false;
+    if (!r.ok) {
+      // An older Worker has no thread endpoint: keep the wish readable and say the thread is unavailable.
+      chatError = t('god.wish.chat.err.' + r.failure);
+      return;
+    }
+    chatMessages = r.thread.messages;
+    chatSide = r.thread.side;
   }
 
   async function openWish(w: WishRow): Promise<void> {
     closeDetail();
     open = w;
+    void loadThread(w.id);
     const rest = w.images.filter((i) => i.index > 0);
     const urls = await Promise.all(rest.map((i) => fetchWishShotUrl(location.origin + new URL(i.url, location.origin).pathname, fetch, headers())));
     if (open?.id !== w.id) {
@@ -161,6 +202,46 @@
       inspectUrl: w.inspectUrl,
       inspectLabel: t('god.wish.inspectLink'),
     };
+  }
+
+
+  function chatAuthor(m: WishChatMessage): string {
+    if (m.mine) return t('god.wish.chat.you');
+    if (m.authorSide === 'god') return m.authorName ? t('god.wish.chat.godNamed', { name: m.authorName }) : 'God';
+    return m.authorName || t('god.wish.senderAdmin');
+  }
+
+  function chatFailure(failure: string): string {
+    return t('god.wish.chat.err.' + failure);
+  }
+
+  async function sendChat(): Promise<void> {
+    const w = open;
+    const body = chatDraft.trim();
+    if (!w || !body || chatBusy) return;
+    chatBusy = true;
+    chatError = '';
+    const r = await postWishMessage(w.id, body, fetch, headers());
+    if (open?.id !== w.id) return;
+    chatBusy = false;
+    if (!r.ok) { chatError = chatFailure(r.failure); return; }
+    chatMessages = r.thread.messages;
+    chatDraft = '';
+    chatPicker = false;
+  }
+
+  async function reactChat(payload: unknown): Promise<void> {
+    const w = open;
+    const p = payload && typeof payload === 'object' ? (payload as { messageId?: unknown; emoji?: unknown }) : {};
+    if (!w || typeof p.messageId !== 'number' || typeof p.emoji !== 'string' || chatBusy) return;
+    chatBusy = true;
+    chatError = '';
+    const r = await toggleWishReaction(w.id, p.messageId, p.emoji, fetch, headers());
+    if (open?.id !== w.id) return;
+    chatBusy = false;
+    chatReactFor = null;
+    if (!r.ok) { chatError = chatFailure(r.failure); return; }
+    chatMessages = r.thread.messages;
   }
 
   const lightboxData = $derived({
@@ -333,6 +414,38 @@
         },
       ],
       lightbox: lightboxData,
+      showThread: !editing,
+      thread: {
+        messages: chatMessages.map((m) => ({
+          id: m.id,
+          body: m.body,
+          stamp: stampText(m.createdAt),
+          author: chatAuthor(m),
+          side: m.authorSide,
+          mine: m.mine,
+          reactions: m.reactions.map((r) => ({ emoji: r.emoji, count: r.count, mine: r.mine })),
+        })),
+        emojis: WISH_CHAT_EMOJIS,
+        draft: chatDraft,
+        maxLength: WISH_CHAT_MAX_TEXT,
+        busy: chatBusy,
+        loading: chatLoading,
+        pickerOpen: chatPicker,
+        reactFor: chatReactFor,
+        error: chatError,
+        side: chatSide,
+        labels: {
+          title: t('god.wish.chat.title'),
+          empty: t('god.wish.chat.empty'),
+          loading: t('god.wish.chat.loading'),
+          placeholder: t('god.wish.chat.placeholder'),
+          send: t('god.wish.chat.send'),
+          sending: t('god.wish.chat.sending'),
+          emoji: t('god.wish.chat.emoji'),
+          react: t('god.wish.chat.react'),
+          addReaction: t('god.wish.chat.addReaction'),
+        },
+      },
       labels: {
         deleteConfirm: t('god.wish.deleteConfirm'),
       },
@@ -371,6 +484,26 @@
       case 'closeLightbox':
         zoom = null;
         break;
+      case 'setChatDraft':
+        if (typeof event.payload === 'string') chatDraft = [...event.payload].slice(0, WISH_CHAT_MAX_TEXT).join('');
+        break;
+      case 'sendChat':
+        void sendChat();
+        break;
+      case 'toggleChatPicker':
+        chatPicker = !chatPicker;
+        break;
+      case 'insertChatEmoji':
+        if (typeof event.payload === 'string' && WISH_CHAT_EMOJIS.includes(event.payload)) {
+          chatDraft = [...(chatDraft + event.payload)].slice(0, WISH_CHAT_MAX_TEXT).join('');
+        }
+        break;
+      case 'toggleReactionPicker':
+        chatReactFor = typeof event.payload === 'number' && chatReactFor !== event.payload ? event.payload : null;
+        break;
+      case 'toggleChatReaction':
+        void reactChat(event.payload);
+        break;
     }
   }
 
@@ -395,6 +528,8 @@
       deleteConfirmActions: [],
       pullBackActions: [],
       lightbox: { src: '' },
+      showThread: true,
+      thread: {},
       labels: {},
     },
     onAction: handleDetailAction,

@@ -268,3 +268,88 @@ export function resendWish(id: string, text: string, wishTitle = '', fetcher: ty
   if (problem) return Promise.resolve({ ok: false as const, failure: problem as WishChangeFailure });
   return changeWish(id, 'PUT', { text: body, wishTitle: title }, fetcher, extraHeaders);
 }
+
+// ---- Wish #16: the thread on a wish (messages + emoji reactions) ----
+
+export const WISH_CHAT_EMOJIS: readonly string[] = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉', '⭐'];
+export const WISH_CHAT_MAX_TEXT = 1000;
+
+export type WishChatReaction = { emoji: string; count: number; mine: boolean };
+export type WishChatMessage = {
+  id: number;
+  body: string;
+  createdAt: string;
+  authorName: string;
+  authorSide: 'author' | 'god';
+  mine: boolean;
+  reactions: WishChatReaction[];
+};
+export type WishChatThread = { side: 'author' | 'god'; messages: WishChatMessage[] };
+export type WishChatFailure = 'empty-message' | 'message-too-long' | 'thread-full' | 'rate-limited' | 'forbidden' | 'not-found' | 'network' | 'error';
+
+function chatMessage(raw: unknown): WishChatMessage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  if (typeof m.id !== 'number' || typeof m.body !== 'string') return null;
+  const reactions = Array.isArray(m.reactions) ? m.reactions : [];
+  return {
+    id: m.id,
+    body: m.body,
+    createdAt: typeof m.createdAt === 'string' ? m.createdAt : '',
+    authorName: typeof m.authorName === 'string' ? m.authorName : '',
+    authorSide: m.authorSide === 'god' ? 'god' : 'author',
+    mine: m.mine === true,
+    reactions: reactions
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof (r as { emoji?: unknown }).emoji === 'string')
+      .map((r) => ({ emoji: String(r.emoji), count: typeof r.count === 'number' ? r.count : 1, mine: r.mine === true })),
+  };
+}
+
+async function chatCall(path: string, method: 'GET' | 'POST', body: unknown, fetcher: typeof fetch, extraHeaders: Record<string, string>): Promise<{ ok: true; thread: WishChatThread } | { ok: false; failure: WishChatFailure }> {
+  let res: Response;
+  try {
+    const url = new URL(path, `${location.origin}${appBase()}/`).href;
+    res = await fetcher(url, {
+      method,
+      credentials: 'same-origin',
+      headers: body === undefined ? extraHeaders : { 'content-type': 'application/json', ...extraHeaders },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, failure: 'network' };
+  }
+  let data: Record<string, unknown> = {};
+  try { data = (await res.json()) as Record<string, unknown>; } catch { /* non-JSON */ }
+  if (!res.ok || data.ok !== true || !Array.isArray(data.messages)) {
+    const code = String(data.error ?? '');
+    const known: WishChatFailure[] = ['empty-message', 'message-too-long', 'thread-full', 'rate-limited'];
+    const failure: WishChatFailure = res.status === 0 ? 'network'
+      : (known as string[]).includes(code) ? (code as WishChatFailure)
+      : res.status === 429 ? 'rate-limited'
+      : res.status === 401 || res.status === 403 ? 'forbidden'
+      : res.status === 404 ? 'not-found'
+      : 'error';
+    return { ok: false, failure };
+  }
+  return {
+    ok: true,
+    thread: {
+      side: data.side === 'god' ? 'god' : 'author',
+      messages: data.messages.map(chatMessage).filter((m): m is WishChatMessage => !!m),
+    },
+  };
+}
+
+const chatPath = (id: string) => `api/god/wishes/${encodeURIComponent(id)}/messages`;
+
+export function fetchWishThread(id: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  return chatCall(chatPath(id), 'GET', undefined, fetcher, extraHeaders);
+}
+
+export function postWishMessage(id: string, body: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  return chatCall(chatPath(id), 'POST', { body }, fetcher, extraHeaders);
+}
+
+export function toggleWishReaction(id: string, messageId: number, emoji: string, fetcher: typeof fetch = fetch, extraHeaders: Record<string, string> = {}) {
+  return chatCall(`${chatPath(id)}/${messageId}/reactions`, 'POST', { emoji }, fetcher, extraHeaders);
+}
