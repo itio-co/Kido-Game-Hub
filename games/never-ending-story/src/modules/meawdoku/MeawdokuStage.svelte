@@ -132,6 +132,8 @@
   $effect(() => { if (!challenge) writeJson(PREFS_KEY, { difficulty, profile: pick, boards, starBest }); });
 
   let phase = $state<Phase>('intro');
+  /** Win screen: the score breakdown sits collapsed under the total score and opens only when the player asks (reset on every new result). */
+  let breakdownOpen = $state(false);
   let run = $state<Run | null>(null);
   /** The board on screen was opened from a Challenge link (same difficulty + board as the link). */
   const runIsChallenge = $derived(!!challenge && !!run && !run.puzzle.tutorial && run.puzzle.difficulty === challenge.difficulty && (run.puzzle.board ?? 0) === challenge.board);
@@ -464,6 +466,7 @@
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
+    breakdownOpen = false;
     if (run.status === 'won') { playWin(hear()); if (settings.sound) playSfx('win', MEAWDOKU_SOUND_PACK); } else playLose(hear());
     // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
     const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
@@ -1157,6 +1160,28 @@
             {/if}
             {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && result.lines.length}
+              <!-- Score breakdown (nes-meawdoku-collapse-score-breakdown): collapsed by default right under the total score,
+                   so the 3 action buttons including the share button stay on a 390x844 screen. -->
+              <div class="mwd-breakbox" data-open={breakdownOpen ? 'yes' : 'no'}>
+                <button type="button" class="mwd-break-toggle" data-testid="mwd-break-toggle" aria-expanded={breakdownOpen} aria-controls="mwd-breakdown" onclick={() => (breakdownOpen = !breakdownOpen)}>
+                  <span>{breakdownOpen ? t('meawdoku.scoreHideDetail') : t('meawdoku.scoreShowDetail')}</span>
+                  <span class="mwd-break-chev" aria-hidden="true">▾</span>
+                </button>
+                <dl class="mwd-break" id="mwd-breakdown" data-testid="mwd-breakdown" data-mode={result.timeBonusMode} hidden={!breakdownOpen}>
+                  {#each result.lines as line (line.kind)}
+                    <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
+                      <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                      <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
+                    </div>
+                  {/each}
+                  <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                    <dt>{t('meawdoku.scoreTotal')}</dt>
+                    <dd>{formatScore(result.score)}</dd>
+                  </div>
+                </dl>
+              </div>
+            {/if}
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
                 {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
@@ -1167,20 +1192,6 @@
                 <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
                 <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
                 <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
-              </dl>
-            {/if}
-            {#if result.won && result.lines.length}
-              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
-                {#each result.lines as line (line.kind)}
-                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
-                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
-                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
-                  </div>
-                {/each}
-                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
-                  <dt>{t('meawdoku.scoreTotal')}</dt>
-                  <dd>{formatScore(result.score)}</dd>
-                </div>
               </dl>
             {/if}
             {#if !result.won}
@@ -1782,6 +1793,23 @@
   .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
   .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
   .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
+  /* Collapsible score breakdown under the total score (collapsed by default). The toggle is a small warm cream pill
+     that hugs its label; the panel opens right beneath it, above the percentile line. */
+  .mwd-breakbox { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: -3px; }
+  .mwd-break-toggle {
+    align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 4px 16px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
+    border: 1px solid color-mix(in srgb, var(--mwd-apply) 38%, var(--border));
+    background: color-mix(in srgb, var(--mwd-apply) 10%, var(--mwd-cream));
+    color: var(--mwd-ink, var(--text)); font: inherit; font-size: var(--fs-sm, 13px); font-weight: 600; line-height: 1.3;
+  }
+  .mwd-break-toggle:hover { background: color-mix(in srgb, var(--mwd-apply) 18%, var(--mwd-cream)); }
+  .mwd-break-chev { display: inline-block; font-size: 12px; line-height: 1; transition: transform 160ms ease; }
+  .mwd-breakbox[data-open="yes"] .mwd-break-chev { transform: rotate(180deg); }
+  .mwd-still .mwd-break-chev { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .mwd-break-chev { transition: none; } }
+  /* Author display rules would otherwise override the UA [hidden] rule. */
+  .mwd-break[hidden] { display: none; }
   .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
   /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
   .mwd-starwrap { width: 100%; }

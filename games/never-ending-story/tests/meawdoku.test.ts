@@ -941,6 +941,11 @@ test('clean cushions: bonus per difficulty, double tap stays clean, X left or cl
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
   ok(stage.includes("data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind}"), 'win dialog breakdown renders every line kind, so the clean-cushion row shows as mwd-break-cleanCushions');
   ok(stage.includes('{#each result.lines as line (line.kind)}'), 'win dialog lists the breakdown lines');
+  ok(stage.includes('data-testid="mwd-break-toggle"') && stage.includes('aria-expanded={breakdownOpen}') && stage.includes('aria-controls="mwd-breakdown"'), 'win screen breakdown has an accessible toggle (aria-expanded + aria-controls)');
+  ok(stage.includes('hidden={!breakdownOpen}') && stage.includes('let breakdownOpen = $state(false);'), 'win screen breakdown is collapsed by default');
+  ok(stage.includes('breakdownOpen = false;'), 'every finished run resets the breakdown to collapsed');
+  ok(stage.indexOf('data-testid="mwd-break-toggle"') > stage.indexOf('data-testid="mwd-final-score"') && stage.indexOf('data-testid="mwd-break-toggle"') < stage.indexOf('data-testid="mwd-percentile"'), 'breakdown toggle sits directly under the total score, above the percentile line');
+  eq([th['meawdoku.scoreShowDetail'], th['meawdoku.scoreHideDetail']], ['ดูรายละเอียดคะแนน', 'ซ่อนรายละเอียดคะแนน'], 'Thai toggle labels');
 });
 
 test('time bonus rebalance: easy 0, normal tiers 1600 / 960 / 480 / 0, hard smooth decay max 2400', () => {

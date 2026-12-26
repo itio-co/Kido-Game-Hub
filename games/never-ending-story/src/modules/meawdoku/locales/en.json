@@ -63,6 +63,8 @@
   "meawdoku.scoreHintsLeft": "Hints left ({n})",
   "meawdoku.scoreCleanCushions": "Clean cushions ({n})",
   "meawdoku.scoreTotal": "Total",
+  "meawdoku.scoreShowDetail": "See score details",
+  "meawdoku.scoreHideDetail": "Hide score details",
   "meawdoku.scoreTier": "({tier})",
   "meawdoku.timeBonus": "Time bonus +{bonus}",
   "meawdoku.timeBonusTier": "Time bonus +{bonus} · {tier}",
