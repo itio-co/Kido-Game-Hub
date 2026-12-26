@@ -27,7 +27,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.route('**/api/**', async (route) => {
   const url = new URL(route.request().url());
-  if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use'] }) });
+  if (url.pathname.endsWith('/api/god/me')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, role: 'god', via: 'token', actions: ['god_pet:use', 'lab:view', 'inspect:use', 'feature:share-every-game'] }) });
   return route.abort();
 });
 await page.addInitScript((s) => {
@@ -358,6 +358,41 @@ await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 assert.equal(await page.locator('[data-testid="mwd-stars"]').getAttribute('data-stars'), '3', 'clean fast win is 3 stars');
 const finalScore = await scoreNum('mwd-final-score');
 assert.equal(finalScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 for six quick cats + 6 clean cushions 480, time is not counted: ' + finalScore);
+// Collapsible score breakdown (nes-meawdoku-collapse-score-breakdown): collapsed by default, right under the total score.
+const breakToggle = page.locator('[data-testid="mwd-break-toggle"]');
+assert.equal(await breakToggle.count(), 1, 'win screen has the score-details toggle under the score');
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'false', 'score breakdown starts collapsed');
+assert.equal(await breakToggle.getAttribute('aria-controls'), 'mwd-breakdown', 'toggle controls the breakdown');
+assert.match(await breakToggle.innerText(), /ดูรายละเอียดคะแนน/, 'collapsed toggle invites «ดูรายละเอียดคะแนน»');
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), false, 'score breakdown is hidden by default');
+{
+  const order = await page.evaluate(() => {
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const score = q('mwd-final-score'), toggle = q('mwd-break-toggle'), pct = q('mwd-percentile');
+    return { scoreBottom: score.getBoundingClientRect().bottom, toggleTop: toggle.getBoundingClientRect().top, toggleBottom: toggle.getBoundingClientRect().bottom, pctTop: pct.getBoundingClientRect().top };
+  });
+  assert.ok(order.toggleTop >= order.scoreBottom - 1, 'toggle sits directly under the total score');
+  assert.ok(order.pctTop >= order.toggleBottom - 1, 'toggle sits above the percentile line');
+  const share = page.locator('[data-testid="mwd-results"] [data-testid="win-share"]');
+  if (await share.count()) {
+    const box = await share.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 844, 'collapsed: «แชร์ผลนี้» is inside the 390x844 viewport: ' + JSON.stringify(box));
+    assert.match(await share.innerText(), /แชร์ผลนี้/, 'share button label');
+  } else {
+    console.log('note: win-share not rendered (share flag off); viewport check skipped');
+  }
+}
+await breakToggle.click();
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'true', 'clicking the toggle expands the breakdown');
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), true, 'expanded breakdown is visible');
+assert.match(await breakToggle.innerText(), /ซ่อนรายละเอียดคะแนน/, 'expanded toggle reads «ซ่อนรายละเอียดคะแนน»');
+{
+  const pos = await page.evaluate(() => {
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+    return { toggleBottom: q('mwd-break-toggle').bottom, breakTop: q('mwd-breakdown').top, breakBottom: q('mwd-breakdown').bottom, pctTop: q('mwd-percentile').top };
+  });
+  assert.ok(pos.breakTop >= pos.toggleBottom - 1 && pos.pctTop >= pos.breakBottom - 1, 'expanded breakdown opens between the toggle and the percentile line, under the score');
+}
 assert.equal(await page.locator('[data-testid="mwd-breakdown"]').count(), 1, 'win dialog shows the score breakdown');
 assert.equal(await page.locator('[data-testid="mwd-break-base"]').count(), 1, 'breakdown lists the base score');
 assert.equal((await page.locator('[data-testid="mwd-break-base"] dd').innerText()).trim(), '+1,000', 'base score uses a thousands comma');
@@ -373,6 +408,56 @@ assert.match(await page.locator('[data-testid="mwd-break-cleanCushions"]').inner
 assert.equal((await page.locator('[data-testid="mwd-break-cleanCushions"] dd').innerText()).trim(), '+480', '6 clean cushions on easy = +480 (double taps keep cushions clean)');
 assert.equal(await page.locator('[data-testid="mwd-break-total"] dd').innerText(), '3,030', 'breakdown total with thousands comma');
 assert.equal(await page.locator('[data-testid="mwd-result"]').count(), 0, 'win dialog drops the bottom summary line');
+// Keyboard: Enter on the focused toggle collapses it again.
+await breakToggle.focus();
+await page.keyboard.press('Enter');
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'false', 'Enter on the toggle collapses the breakdown');
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), false, 'collapsed again after Enter');
+await breakToggle.click();
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'true', 'second click expands again');
+// Replay the same board: the next win screen starts collapsed again.
+await page.locator('[data-testid="mwd-retry"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'false', 'after replay the win screen starts collapsed');
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), false, 'after replay the breakdown is hidden');
+// Next board: expand, go to the next board, win it -> collapsed again.
+await breakToggle.click();
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), true, 'expand before going to the next board');
+await page.locator('[data-testid="mwd-next"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), '2', 'next board opened board 2');
+{
+  const easy2 = labPuzzle('easy', 2);
+  for (let row = 0; row < easy2.size; row++) {
+    await cell(row * easy2.size + easy2.solution[row]).click({ clickCount: 2, delay: 30 });
+  }
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+assert.equal(await breakToggle.getAttribute('aria-expanded'), 'false', 'after the next board the win screen starts collapsed');
+assert.equal(await page.locator('[data-testid="mwd-breakdown"]').isVisible(), false, 'after the next board the breakdown is hidden');
+// Put the saved easy board back to 1 so the later star-bank checks still start on easy board 1.
+await topBack.click();
+await page.locator('[data-testid="mwd-intro"]').waitFor();
+await page.evaluate(() => {
+  const k = 'nes.meawdoku.lab.v1';
+  const v = JSON.parse(localStorage.getItem(k) ?? '{}');
+  v.boards = { ...(v.boards ?? {}), easy: 1 };
+  localStorage.setItem(k, JSON.stringify(v));
+});
+await page.reload({ waitUntil: 'domcontentloaded' });
+await open();
+await page.locator('[data-testid="mwd-diff-btn"][data-diff="easy"]').click();
+await page.locator('[data-testid="mwd-start"]').click();
+await page.locator('[data-testid="mwd-board"]').waitFor();
+assert.equal(await stage.getAttribute('data-board'), '1', 'easy board restored to 1');
+for (let row = 0; row < easy.size; row++) {
+  await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
+}
+await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 await topBack.click();
 await page.locator('[data-testid="mwd-intro"]').waitFor();
 assert.equal(await page.locator('[data-testid="mwd-win"]').count(), 0, 'Back on the win dialog clears the result');
@@ -532,6 +617,7 @@ await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
 const comboWinScore = await scoreNum('mwd-final-score');
 assert.equal(comboWinScore, 3030, 'easy default: base 1000 + 3 mackerel left 300 + 5 hints left 500 + combo 750 + 6 clean cushions 480, time is not counted: ' + comboWinScore);
 assert.match(await page.locator('[data-testid="mwd-final-score"]').innerText(), /\d,\d{3}/, 'final score uses a thousand comma');
+await page.locator('[data-testid="mwd-break-toggle"]').click(); // breakdown is collapsed by default
 const comboRow = page.locator('[data-testid="mwd-combo-bonus"]');
 assert.equal(await comboRow.count(), 1, 'win dialog shows the combo bonus row');
 assert.match(await comboRow.innerText(), /โบนัสคอมโบ \(สูงสุด x6\)/, 'combo row names the best combo');
