@@ -22,5 +22,6 @@ Bridges `@itio/kido-ui` and `@itio/kido-ui/svelte` into Never Ending Story so re
 
 | Version | Notes |
 |---|---|
+| `0.1.3` | Wish #16: เพิ่ม `nes-wish-thread` ห้องพูดคุยแบบ Slack thread พร้อมปุ่มเลือกอีโมจิและรีแอ็กชันอีโมจิ ใช้ในหน้ารายละเอียดคำขอในเกม เหตุผล: `@itio/kido-ui@0.1.0` ไม่มีคอมโพเนนต์แชต จึงทำเป็น bridge component ใน NES ก่อน และเป็นตัวเลือกที่จะยกขึ้นไปไว้ใน `@itio/kido-ui` ภายหลัง ใช้โทเคนธีมของ NES เท่านั้น จึงตามธีมสว่าง/มืด |
 | `0.1.2` | Make a Wish (`nes-make-a-wish-ui-fixes`): `nes-textarea` draws one border on the shell when `bare` is set, with an optional character count and a single-line input. `nes-image-annotator` keeps pointer events on the screenshot so a tap places a pin and a drag with the pen draws. |
 | `0.1.0` | Initial NES Kido UI bridge, 4 NES domain components, `createNesKidoEngine`, `NesKidoRenderer`, and real Player Case Dossier screen behind `feature:kido-ui-screens`. |
