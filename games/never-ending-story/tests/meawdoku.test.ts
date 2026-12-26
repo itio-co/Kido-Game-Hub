@@ -458,7 +458,7 @@ test('practice menu: meawdoku is a GOD-only lab card', () => {
 
 test('module, locales, motion and sound preload', () => {
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.4', true, 'GAME-0014'], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab, mod.tags.gdp], ['meawdoku', '0.1.5', true, 'GAME-0014'], 'manifest');
   const th = read('../../src/modules/meawdoku/locales/th.json');
   const en = read('../../src/modules/meawdoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
@@ -715,7 +715,7 @@ test('0.1.2: Back / close from a board, the lesson or a result returns to the Me
   ok(lab.includes('bind:backHandler={stageBack}') && lab.includes('onExit={exitBack}'), 'rotate-gate exit follows the same Back path');
   ok(lab.includes('<MeawdokuStage onExit={onClose}'), 'leaving from the Lobby still calls the app close');
   const mod = read('../../src/modules/meawdoku/module.json');
-  eq(mod.version, '0.1.4', 'module version');
+  eq(mod.version, '0.1.5', 'module version');
 });
 test('no skip on loss: the loss dialog offers retry (primary) and close, never a new board', () => {
   const stage = readText('../../src/modules/meawdoku/MeawdokuStage.svelte');
@@ -724,7 +724,7 @@ test('no skip on loss: the loss dialog offers retry (primary) and close, never a
   ok(stage.includes("class={result.won ? 'mwd-ghost' : 'mwd-primary'} data-testid=\"mwd-retry\""), 'retry is the primary button on a loss');
   ok(/if \(!result\?\.won\) return;\n\s*boards = \{ \.\.\.boards/.test(stage), 'nextBoard refuses to advance an uncleared board');
   ok(!/data-testid="mwd-board-(pick|select|input)"/.test(stage), 'no board-number picker is added');
-  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.4', 'meawdoku bumped to 0.1.4');
+  eq(read('../../src/modules/meawdoku/module.json').version, '0.1.5', 'meawdoku bumped to 0.1.5');
 });
 test('star checklist: clear / no mackerel lost / difficulty goal, stars = met conditions', () => {
   setRuleOverrides({});
