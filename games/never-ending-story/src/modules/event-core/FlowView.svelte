@@ -11,6 +11,7 @@
   import { storyField } from './storyText';
   import { PRACTICE_GROUPS, practiceGroup } from './types';
   import { cardIsNew } from './practiceUnlock';
+  import { readRecentPlays, recordPracticePlay, sortByRecentPlay, withSeenFallback } from './practiceRecent';
   import { case02Cleared } from '../../lib/case02Merge';
   import { appStorage } from '../../lib/deployment';
   import { flowDifficulty } from '../../lib/flowDifficulty';
@@ -198,6 +199,7 @@
     {@const totalCount = menu.length}
     {@const labChip = session.labAccess}
     {@const category = session.category === 'lab' && !labChip ? 'all' : session.category}
+    {@const recent = withSeenFallback(readRecentPlays(appStorage), session.seen)}
     <div class="pgrid">
       <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
@@ -208,7 +210,7 @@
         {#if labChip}<button type="button" class:on={category === 'lab'} data-chip="lab" data-testid="practice-chip-lab" onclick={() => session.setCategory('lab')}>{t('event.group.lab')}</button>{/if}
       </div>
       <div class="cards">
-        {#each menu.filter((game) => category === 'all' || (category === 'lab' ? session.cardIsLab(game) : practiceGroup(game.group) === category)) as game (game.id)}
+        {#each sortByRecentPlay(menu.filter((game) => category === 'all' || (category === 'lab' ? session.cardIsLab(game) : practiceGroup(game.group) === category)), recent) as game (game.id)}
           {@const unlocked = session.cardUnlocked(game)}
           {@const cleared = hasFirstClear(session.achievements, game.game)}
           {@const isNew = cardIsNew(game, { played: session.played, achievements: session.achievements, seen: session.seen, levels: session.levels }, unlocked)}
@@ -247,7 +249,7 @@
             {#if unlocked && (game.game === 'cross' || game.game === 'jig' || game.game === 'slide')}
               <div class="modes">
                 <button type="button" class="mode" onclick={() => session.openPractice(game.slug)}>{t('practice.modePractice')}</button>
-                <button type="button" class="mode ch" onclick={() => (window.location.hash = `#/challenge/${game.game}`)}>⚔️ {t('practice.modeChallenge')}</button>
+                <button type="button" class="mode ch" onclick={() => { recordPracticePlay(appStorage, game.slug); window.location.hash = `#/challenge/${game.game}`; }}>⚔️ {t('practice.modeChallenge')}</button>
               </div>
             {:else if unlocked && !labCard}
               <button type="button" class="share" onclick={() => session.copyPracticeLink(game.slug)}>{t('practice.share')}</button>
