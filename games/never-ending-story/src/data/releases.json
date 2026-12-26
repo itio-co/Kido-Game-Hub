@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.5",
+      "date": "2026-12-26",
+      "title": {
+        "en": "Practice list sorted by recently played, Meawdoku idle cats and collapsible score breakdown",
+        "th": "มุมฝึกเล่นเรียงตามที่เล่นล่าสุด แมวเหมียวดูกุขยับเล่นเอง และรายละเอียดคะแนนแบบพับได้"
+      },
+      "body": {
+        "en": "event-core@1.11.0: the practice list (มุมฝึกเล่น) sorts cards by most recently played on every category tab; games you have not played yet keep their previous order below. meawdoku@0.1.5: cats placed on the board now play short random idle animations (wiggle, hop, squish, peek) at random intervals while you play, skipped when animations are off or reduced motion is on; on the win Results screen the score breakdown now sits collapsed under the total score, and a «Show score details» button opens the full breakdown, so the replay, next board and share buttons stay visible on a phone.",
+        "th": "event-core@1.11.0: หน้ามุมฝึกเล่นเรียงการ์ดตามเกมที่เล่นล่าสุดในทุกแท็บหมวด เกมที่ยังไม่เคยเล่นคงลำดับเดิมไว้ด้านล่าง meawdoku@0.1.5: แมวที่วางอยู่บนกระดานสุ่มเล่นท่าสั้นๆ เองเป็นระยะระหว่างเล่น (ส่ายหัว กระโดดดึ๋ง ยืดตัว เอียงหัวมอง) และจะไม่เล่นเมื่อปิดแอนิเมชันหรือเปิดลดการเคลื่อนไหว หน้าสรุปผลชนะย้ายรายละเอียดคะแนนมาไว้ใต้คะแนนรวมและพับซ่อนไว้ กดปุ่ม «ดูรายละเอียดคะแนน» เพื่อกางดูได้ ปุ่มเล่นใหม่ กระดานถัดไป และแชร์จึงยังเห็นได้บนมือถือ"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.5"
+    },
+    {
       "version": "0.13.4",
       "date": "2026-12-25",
       "title": {

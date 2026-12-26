@@ -29,6 +29,7 @@
   } from './game.ts';
   import { DIFFICULTIES, SIZE, type Difficulty } from './generator.ts';
   import { MOTION, dur, motionOn } from './motion.ts';
+  import { CAT_IDLE_MOTION_MS, isFreshPlacement, pickIdleDelayMs, pickRandomIdleMotion, pickRandomPlacedCat, type CatIdleMotion } from './catIdleAnim.ts';
   import { SparkleStars, WinCelebration, gridStagger, type EffectHandle } from '../effects';
   import { SoundButton, SoundSettingsControls, playSfx, startBgm, stopBgm, unlockAudio } from '../sound';
   import { MEAWDOKU_SOUND_PACK, registerMeawdokuSounds } from './soundPack.ts';
@@ -131,6 +132,8 @@
   $effect(() => { if (!challenge) writeJson(PREFS_KEY, { difficulty, profile: pick, boards, starBest }); });
 
   let phase = $state<Phase>('intro');
+  /** Win screen: the score breakdown sits collapsed under the total score and opens only when the player asks (reset on every new result). */
+  let breakdownOpen = $state(false);
   let run = $state<Run | null>(null);
   /** The board on screen was opened from a Challenge link (same difficulty + board as the link). */
   const runIsChallenge = $derived(!!challenge && !!run && !run.puzzle.tutorial && run.puzzle.difficulty === challenge.difficulty && (run.puzzle.board ?? 0) === challenge.board);
@@ -330,6 +333,7 @@
     const cells = changed(prev, next.marks);
     const was = run.status;
     const gainedCat = cells.filter((i) => next.marks[i] === 2);
+    noteCatChanges(prev, next.marks);
     const lostLife = next.mistakes > run.mistakes;
     run = next;
     const nowC = performance.now();
@@ -391,6 +395,7 @@
       profileId = chosen.id;
       settings = chosen.values;
       run = newRun(p);
+      catPlacedAt.clear();
       combo = newCombo(); comboPop = null;
       phase = 'play';
       introSeq += 1;
@@ -461,6 +466,7 @@
       onResult?.({ won: facts.won, stars: out.stars, difficulty: run.puzzle.difficulty, board: run.puzzle.board ?? 0 });
     } else result = { stars: 0, score: 0, timeBonus: 0, timeBonusMode: 'none', timeBonusTier: null, lines: [], won: run.status === 'won', tutorial: true, lesson: lessonOf(run.puzzle), checks: [], delta: 0 };
     writeJson(RUN_KEY, null); saved = null;
+    breakdownOpen = false;
     if (run.status === 'won') { playWin(hear()); if (settings.sound) playSfx('win', MEAWDOKU_SOUND_PACK); } else playLose(hear());
     // A win lets the board celebration (cat wave + pastel confetti + twinkling mini stars) play before the dialog.
     const wait = dur(settings.animations, run.status === 'won' ? MOTION.win : 500);
@@ -622,6 +628,7 @@
     const next = undo(run, settings);
     if (next === run) return;
     const cells = changed(run.marks, next.marks);
+    noteCatChanges(run.marks, next.marks);
     run = next;
     flash('undo', cells, cells[0] ?? -1, 150);
     playUndo(hear());
@@ -868,9 +875,75 @@
       }
     }, 250);
   });
-  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); stopIdle(); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
+  // Random-interval idle animations for placed cats (nes-meawdoku-cat-idle-animation).
+  // While a board is being played and at least one cat sits on it, wait a random 2.2-5.8 s, let one random placed
+  // cat do one short cute motion, then wait again. Only the inner cat <img> moves, so taps still land on the cell.
+  let idleCell = $state<number | null>(null);
+  let idleMotion = $state<CatIdleMotion | null>(null);
+  let idleWaitTimer = 0;
+  let idlePlayTimer = 0;
+  let idleLastKey: string | null = null;
+  let idleLastMotion: CatIdleMotion | null = null;
+  /** performance.now() when each cell's cat was placed, so a fresh placement keeps its pop. */
+  const catPlacedAt = new Map<number, number>();
+  const idleLive = $derived(playing && !still && !tabHidden && !paused && !help && !!run && run.marks.includes(2));
+
+  function noteCatChanges(prev: readonly number[], next: readonly number[]): void {
+    const now = performance.now();
+    for (let i = 0; i < next.length; i++) {
+      if (next[i] === 2 && prev[i] !== 2) catPlacedAt.set(i, now);
+      else if (next[i] !== 2 && prev[i] === 2) catPlacedAt.delete(i);
+    }
+  }
+  function clearIdleMotion(): void {
+    window.clearTimeout(idlePlayTimer);
+    idlePlayTimer = 0;
+    idleCell = null;
+    idleMotion = null;
+  }
+  function stopIdle(): void {
+    window.clearTimeout(idleWaitTimer);
+    idleWaitTimer = 0;
+    clearIdleMotion();
+  }
+  function scheduleIdle(): void {
+    window.clearTimeout(idleWaitTimer);
+    idleWaitTimer = window.setTimeout(playIdle, pickIdleDelayMs());
+  }
+  function playIdle(): void {
+    idleWaitTimer = 0;
+    if (!idleLive || !run) { stopIdle(); return; }
+    const now = performance.now();
+    const marks = run.marks;
+    const busy = fx;
+    const keys: string[] = [];
+    for (let i = 0; i < marks.length; i++) {
+      if (marks[i] !== 2) continue;
+      if (isFreshPlacement(catPlacedAt.get(i), now)) continue;
+      if (busy?.kind === 'cat' && busy.cells.includes(i)) continue;
+      if (busy?.kind === 'bad' && (busy.cells.includes(i) || busy.focus === i)) continue;
+      keys.push(String(i));
+    }
+    const key = pickRandomPlacedCat(keys, idleLastKey);
+    if (key !== null) {
+      const motion = pickRandomIdleMotion(idleLastMotion);
+      idleLastKey = key;
+      idleLastMotion = motion;
+      clearIdleMotion();
+      idleCell = Number(key);
+      idleMotion = motion;
+      idlePlayTimer = window.setTimeout(clearIdleMotion, CAT_IDLE_MOTION_MS[motion]);
+    }
+    scheduleIdle();
+  }
+  $effect(() => {
+    if (idleLive) { if (!idleWaitTimer) scheduleIdle(); }
+    else stopIdle();
+  });
+
   /** Lobby profile sheet (the ⚙️ round button); replaces the old <select> on the Lobby face. */
   let profileSheet = $state(false);
   /** Sound popover (BGM / SFX volume + quick mute), opened from the 🔊 button in the Lobby tools or the board top bar. */
@@ -1087,6 +1160,28 @@
             {/if}
             {#if result.won && !still}<WinCelebration preset="dialog" effects={{ sparkles: false }} starSelector=".mwd-star-glyph.on, .mwd-stars > span.on" />{/if}
             <p class="mwd-final" data-testid="mwd-final-score">{t('meawdoku.score', { n: formatScore(result.score) })}</p>
+            {#if result.won && result.lines.length}
+              <!-- Score breakdown (nes-meawdoku-collapse-score-breakdown): collapsed by default right under the total score,
+                   so the 3 action buttons including the share button stay on a 390x844 screen. -->
+              <div class="mwd-breakbox" data-open={breakdownOpen ? 'yes' : 'no'}>
+                <button type="button" class="mwd-break-toggle" data-testid="mwd-break-toggle" aria-expanded={breakdownOpen} aria-controls="mwd-breakdown" onclick={() => (breakdownOpen = !breakdownOpen)}>
+                  <span>{breakdownOpen ? t('meawdoku.scoreHideDetail') : t('meawdoku.scoreShowDetail')}</span>
+                  <span class="mwd-break-chev" aria-hidden="true">▾</span>
+                </button>
+                <dl class="mwd-break" id="mwd-breakdown" data-testid="mwd-breakdown" data-mode={result.timeBonusMode} hidden={!breakdownOpen}>
+                  {#each result.lines as line (line.kind)}
+                    <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
+                      <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
+                      <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
+                    </div>
+                  {/each}
+                  <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
+                    <dt>{t('meawdoku.scoreTotal')}</dt>
+                    <dd>{formatScore(result.score)}</dd>
+                  </div>
+                </dl>
+              </div>
+            {/if}
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
                 {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
@@ -1097,20 +1192,6 @@
                 <div data-testid="mwd-run-hints"><dt>{t('meawdoku.stat.hints')}</dt><dd>{run.hintsUsed}</dd></div>
                 <div data-testid="mwd-run-time"><dt>{t('meawdoku.stat.time')}</dt><dd>{formatTime(Math.round(run.elapsedMs / 1000) * 1000)}</dd></div>
                 <div data-testid="mwd-run-combo"><dt>{t('meawdoku.stat.combo')}</dt><dd>x{combo.maxCombo}</dd></div>
-              </dl>
-            {/if}
-            {#if result.won && result.lines.length}
-              <dl class="mwd-break" data-testid="mwd-breakdown" data-mode={result.timeBonusMode}>
-                {#each result.lines as line (line.kind)}
-                  <div class="mwd-break-row" data-testid={line.kind === 'combo' ? 'mwd-combo-bonus' : 'mwd-break-' + line.kind} data-kind={line.kind}>
-                    <dt>{t(line.label, { n: line.count ?? 0, time: formatTime((line.timeSec ?? 0) * 1000), tier: line.detail ? t('meawdoku.tier.' + line.detail) : '' })}</dt>
-                    <dd class:minus={line.delta < 0} class:zero={line.delta === 0}>{line.delta < 0 ? '−' + formatScore(Math.abs(line.delta)) : line.delta === 0 ? '0' : '+' + formatScore(line.delta)}</dd>
-                  </div>
-                {/each}
-                <div class="mwd-break-row mwd-break-total" data-testid="mwd-break-total">
-                  <dt>{t('meawdoku.scoreTotal')}</dt>
-                  <dd>{formatScore(result.score)}</dd>
-                </div>
               </dl>
             {/if}
             {#if !result.won}
@@ -1219,7 +1300,7 @@
             style="--cushion: {CUSHION[(cushionOf[reg] ?? reg) % CUSHION.length]}; --d: {(fx?.cells.indexOf(i) ?? 0) * (fx?.kind === 'auto' ? 60 : 0)}ms"
           >
             {#if mark === 2 || (fx?.kind === 'bad' && fx.focus === i)}
-              {@render catFace(mood(i))}
+              {@render catFace(mood(i), mark === 2 && idleCell === i && idleMotion && !(fx?.kind === 'cat' && fx.cells.includes(i)) && !(fx?.kind === 'bad' && fx.cells.includes(i)) ? idleMotion : null)}
             {:else if mark === 1}
               {@render markX(!!fx && fx.cells.includes(i) && (fx.kind === 'xin' || fx.kind === 'auto'), !!fx && fx.kind === 'xout' && fx.cells.includes(i), !!spot && spot.action === 'clear_x' && spotPending.includes(i))}
             {:else if spot?.action === 'place_cat' && spotPending.includes(i)}
@@ -1323,8 +1404,8 @@
   <FirstClearPage gameLabel={t('meawdoku.title')} onContinue={finishClear} />
 {/if}
 
-{#snippet catFace(kind: string)}
-  <img class="mwd-cat {kind}" src={CAT_ICON[kind] ?? catIconNormalUrl} alt="" draggable="false" />
+{#snippet catFace(kind: string, idle: CatIdleMotion | null = null)}
+  <img class="mwd-cat {kind}" class:mwd-idle-wiggle={idle === 'wiggle'} class:mwd-idle-hop={idle === 'hop'} class:mwd-idle-squish={idle === 'squish'} class:mwd-idle-peek={idle === 'peek'} data-idle={idle ?? undefined} src={CAT_ICON[kind] ?? catIconNormalUrl} alt="" draggable="false" />
 {/snippet}
 
 {#snippet ruleIcon(dark: readonly number[])}
@@ -1585,6 +1666,17 @@
   .mwd-cat.sad .ear-l { animation: none; transform: rotate(-16deg); }
   .mwd-cat.sad .ear-r { animation: none; transform: rotate(16deg); }
   .mwd-cell.pop .mwd-cat { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
+  /* Placed-cat idle motions: short, transform-only, on the inner icon. The placement pop above wins while it plays. */
+  .mwd-cell .mwd-cat.mwd-idle-wiggle { transform-origin: 50% 85%; animation: mwd-idle-wiggle 800ms ease-in-out; }
+  .mwd-cell .mwd-cat.mwd-idle-hop { transform-origin: 50% 100%; animation: mwd-idle-hop 760ms ease-in-out; }
+  .mwd-cell .mwd-cat.mwd-idle-squish { transform-origin: 50% 100%; animation: mwd-idle-squish 720ms ease-in-out; }
+  .mwd-cell .mwd-cat.mwd-idle-peek { transform-origin: 50% 80%; animation: mwd-idle-peek 840ms ease-in-out; }
+  .mwd-cell.pop .mwd-cat.mwd-idle-wiggle, .mwd-cell.pop .mwd-cat.mwd-idle-hop,
+  .mwd-cell.pop .mwd-cat.mwd-idle-squish, .mwd-cell.pop .mwd-cat.mwd-idle-peek { animation: mwd-pop 350ms cubic-bezier(.2, .8, .2, 1); }
+  @keyframes mwd-idle-wiggle { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-8deg); } 55% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+  @keyframes mwd-idle-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(0) scale(1.06, 0.92); } 60% { transform: translateY(-5px) scale(0.96, 1.06); } 82% { transform: translateY(0) scale(1.03, 0.97); } }
+  @keyframes mwd-idle-squish { 0%, 100% { transform: scale(1, 1); } 35% { transform: scale(1.10, 0.90); } 70% { transform: scale(0.94, 1.08); } }
+  @keyframes mwd-idle-peek { 0%, 100% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(10deg) translateY(-2px); } 55% { transform: rotate(10deg) translateY(-2px); } 80% { transform: rotate(-7deg); } }
   .mwd-board.lose { filter: saturate(0.7) brightness(0.92); }
   .mwd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 4px 12px var(--mwd-ink-12); }
   .mwd-tools .mwd-tool { white-space: nowrap; padding: 0 6px; background: var(--mwd-fur); color: var(--mwd-eye); border-color: transparent; box-shadow: 0 2px 0 var(--mwd-ink-12); border-radius: 12px; }
@@ -1701,6 +1793,23 @@
   .mwd-break-tier { margin-left: 0.25em; color: var(--text-muted); font-weight: 600; }
   .mwd-break-total { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
   .mwd-break-total dt, .mwd-break-total dd { font-weight: 800; }
+  /* Collapsible score breakdown under the total score (collapsed by default). The toggle is a small warm cream pill
+     that hugs its label; the panel opens right beneath it, above the percentile line. */
+  .mwd-breakbox { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: -3px; }
+  .mwd-break-toggle {
+    align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 4px 16px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
+    border: 1px solid color-mix(in srgb, var(--mwd-apply) 38%, var(--border));
+    background: color-mix(in srgb, var(--mwd-apply) 10%, var(--mwd-cream));
+    color: var(--mwd-ink, var(--text)); font: inherit; font-size: var(--fs-sm, 13px); font-weight: 600; line-height: 1.3;
+  }
+  .mwd-break-toggle:hover { background: color-mix(in srgb, var(--mwd-apply) 18%, var(--mwd-cream)); }
+  .mwd-break-chev { display: inline-block; font-size: 12px; line-height: 1; transition: transform 160ms ease; }
+  .mwd-breakbox[data-open="yes"] .mwd-break-chev { transform: rotate(180deg); }
+  .mwd-still .mwd-break-chev { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .mwd-break-chev { transition: none; } }
+  /* Author display rules would otherwise override the UA [hidden] rule. */
+  .mwd-break[hidden] { display: none; }
   .mwd-seg-stars { font-size: 11px; font-weight: 700; color: var(--text-muted); }
   /* Win dialog: 3 equal columns, one large star each with its condition label directly below. */
   .mwd-starwrap { width: 100%; }

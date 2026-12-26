@@ -63,6 +63,8 @@
   "meawdoku.scoreHintsLeft": "คำใบ้ที่เหลือ ({n} ครั้ง)",
   "meawdoku.scoreCleanCushions": "เบาะสะอาด ({n} เบาะ)",
   "meawdoku.scoreTotal": "รวมคะแนน",
+  "meawdoku.scoreShowDetail": "ดูรายละเอียดคะแนน",
+  "meawdoku.scoreHideDetail": "ซ่อนรายละเอียดคะแนน",
   "meawdoku.scoreTier": "({tier})",
   "meawdoku.timeBonus": "โบนัสเวลา +{bonus}",
   "meawdoku.timeBonusTier": "โบนัสเวลา +{bonus} · {tier}",
