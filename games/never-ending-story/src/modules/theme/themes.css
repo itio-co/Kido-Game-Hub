@@ -879,3 +879,110 @@
   --btn: var(--chip);
   --btn-ink: var(--chip-ink);
 }
+
+/* 1.3.9 season 0.1.0 / season-fish 0.1.0: season accents, album / entry / reward surfaces and ornamental fish art colours. */
+:root {
+  --ssn-accent-s1: #3aa7c9;
+  --ssn-accent-s2: #f2a541;
+  --ssn-ink: #3b2a3a;
+  --ssn-outline: #3b2a3a;
+  --ssn-shade: rgba(20, 30, 45, 0.45);
+  --ssn-shadow: rgba(0, 0, 0, 0.22);
+  --ssn-shadow-soft: rgba(0, 0, 0, 0.5);
+  --ssn-white: #ffffff;
+  --ssn-eye: #2b2230;
+  --ssn-blush: #ff8fa3;
+  --ssn-crown: #f2c14e;
+  --ssn-water-1: #eaf7fc;
+  --ssn-water-2: #f8fdff;
+  --ssn-locked-bg: #f1f1f3;
+  --ssn-locked-border: #dcdce2;
+  --ssn-medal-ink: #7a4b00;
+  --ssn-medal-bg: #fff1c2;
+  --ssn-medal-border: #f0c95a;
+  --ssn-rarity-common-bg: #e3f1d8;
+  --ssn-rarity-common-ink: #3d6b22;
+  --ssn-rarity-uncommon-bg: #dcebfa;
+  --ssn-rarity-uncommon-ink: #1f4f86;
+  --ssn-rarity-rare-bg: #efe2fb;
+  --ssn-rarity-rare-ink: #5b2d91;
+  --ssn-rarity-legendary-bg: #fff0bf;
+  --ssn-rarity-legendary-ink: #8a5a00;
+  --ssn-reward-1: #e6f6fc;
+  --ssn-reward-2: #f4fbfe;
+  --ssn-reward-border: #9fd3e6;
+  --ssn-reward-ink: #23404d;
+  --ssn-fish-goldfish-body: #ff9f43;
+  --ssn-fish-goldfish-fin: #ffd08a;
+  --ssn-fish-goldfish-accent: #fff3d6;
+  --ssn-fish-betta-body: #d6456b;
+  --ssn-fish-betta-fin: #7b5cd6;
+  --ssn-fish-betta-accent: #ffd1e0;
+  --ssn-fish-guppy-body: #4fb3d9;
+  --ssn-fish-guppy-fin: #f6c445;
+  --ssn-fish-guppy-accent: #ff8a65;
+  --ssn-fish-platy-body: #f28b3c;
+  --ssn-fish-platy-fin: #2f2f3a;
+  --ssn-fish-platy-accent: #ffe0b2;
+  --ssn-fish-koi-body: #fbf7ef;
+  --ssn-fish-koi-fin: #f3e3cf;
+  --ssn-fish-koi-accent: #e5533d;
+  --ssn-fish-angelfish-body: #e8e4f5;
+  --ssn-fish-angelfish-fin: #9a8fd1;
+  --ssn-fish-angelfish-accent: #3b3b52;
+  --ssn-fish-puffer-body: #f2d16b;
+  --ssn-fish-puffer-fin: #d9a93a;
+  --ssn-fish-puffer-accent: #6b4f1d;
+  --ssn-fish-emperor-koi-body: #fff8e6;
+  --ssn-fish-emperor-koi-fin: #f6d77a;
+  --ssn-fish-emperor-koi-accent: #c0392b;
+}
+
+/* season-fish art redraw in the Meawdoku ปลาทู storybook style: warm brown outline, cream belly, soft highlight, blush. */
+:root {
+  --ssn-fish-outline: #4a301d;
+  --ssn-fish-cream: #fff1dc;
+  --ssn-fish-cream-warm: #fbe7a8;
+  --ssn-fish-blush: #fdb8bd;
+  --ssn-fish-highlight: #fff8ec;
+  --ssn-fish-spot: #4a3428;
+  --ssn-fish-stripe: #5c5478;
+  --ssn-fish-guppy-stripe: #6fa6c8;
+  --ssn-fish-locked-body: #d9cfc2;
+  --ssn-fish-locked-fin: #e8dfd3;
+  /* season-fish 0.1.1: Meawdoku win screen batch reward cards and the "ใหม่!" tag. */
+  --ssn-batch-card: #fffaf0;
+  --ssn-batch-card-border: #f1dcc0;
+  --ssn-batch-new-bg: #ff7a59;
+  --ssn-batch-new-ink: #fff8ec;
+  --ssn-batch-new-border: #fff1dc;
+  /* season-fish 0.1.3: face-down card back on the card-draw screen (Revision 4). */
+  --ssn-card-back: #3f7f9c;
+  --ssn-card-back-border: #2f637c;
+  --ssn-card-back-mark: #fff1dc;
+  --ssn-fish-locked-belly: #f3ece2;
+  --ssn-fish-locked-accent: #c4b7a8;
+  --ssn-fish-locked-mark: #b3a596;
+  --ssn-fish-goldfish-body: #f7a64c;
+  --ssn-fish-goldfish-fin: #ffd9a0;
+  --ssn-fish-betta-body: #e36b86;
+  --ssn-fish-betta-fin: #b9a6e8;
+  --ssn-fish-betta-belly: #ffe3ea;
+  --ssn-fish-guppy-body: #8fbfdc;
+  --ssn-fish-guppy-fin: #f6c85a;
+  --ssn-fish-guppy-accent: #ff8a65;
+  --ssn-fish-platy-body: #f0b24a;
+  --ssn-fish-platy-fin: #f7c56a;
+  --ssn-fish-koi-body: #fbf6ec;
+  --ssn-fish-koi-fin: #f3e3cf;
+  --ssn-fish-koi-accent: #e5533d;
+  --ssn-fish-angelfish-body: #f4f0fb;
+  --ssn-fish-angelfish-fin: #cfc6ee;
+  --ssn-fish-puffer-body: #f6d56a;
+  --ssn-fish-puffer-fin: #f3d27a;
+  --ssn-fish-puffer-accent: #c9a24a;
+  --ssn-fish-emperor-koi-body: #fff6df;
+  --ssn-fish-emperor-koi-fin: #f6d77a;
+  --ssn-fish-emperor-koi-accent: #d9483b;
+  --ssn-fish-emperor-gold: #f0c14e;
+}

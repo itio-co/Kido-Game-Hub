@@ -1,0 +1,20 @@
+{
+  "id": "season",
+  "name": "Season",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: core Season system, separate from the items that reset within seasons. Owns only the season lifecycle and calendar: season definitions (id, Thai/English title, startsOn, endsOn in Asia/Bangkok, accent), currentSeason() with active / gap / before-first phase, nextSeason(), and season start / end / reset boundary helpers (seasonResetMs = start of the next season). Provides the generic seasonal-reset contract: registerSeasonalResetItem({ id, owner, label, storage }) in a module's own seasonItems.ts (discovered by glob), listSeasonalResetItems(), seasonScopeKey(itemId, seasonId) and isSeasonScopeStale(). Public GET /api/season/current returns the current season, its reset boundary and the registered items. No fish species, fish logic or fish UI lives here; the season fish collection is the separate module season-fish.",
+  "entry": "src/modules/season/index.ts",
+  "publicEntries": [
+    "src/modules/season/index.ts",
+    "src/modules/season/calendar.ts",
+    "src/modules/season/resetItems.ts",
+    "src/modules/season/discover.ts",
+    "src/modules/season/server.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.13.0",
+    "theme": "^1.3.9"
+  },
+  "gdd": "src/modules/season/GDD.md"
+}

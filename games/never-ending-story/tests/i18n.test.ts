@@ -105,6 +105,7 @@ const OWNER: Record<string, string> = {
   prf: 'profile',
   corp: 'corporate-connect',
   kidoUi: 'kido-ui-bridge',
+  seasonFish: 'season-fish',
 };
 
 function ownerFromSource(source: string): string {
@@ -266,6 +267,10 @@ const SCAN_SKIP_FILE = [
   /quiz-dash\/decks\.ts$/,
   // star-spin 0.1.0 starter wheel preset data (contains both titleTh and titleEn)
   /star-spin\/presets\.ts$/,
+  // season 0.1.0 season definitions and season-fish 0.1.0 catalog / registration carry their own {th,en} content labels
+  /season\/calendar\.ts$/,
+  /season-fish\/catalog\.ts$/,
+  /season-fish\/seasonItems\.ts$/,
   // how-to catalogs carry their own {th,en} rule lines (minigame-core 1.13.0)
   /\/howto\.ts$/,
   // Meawdoku hint steps carry their own {th,en} explanations
