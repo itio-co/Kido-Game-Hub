@@ -937,3 +937,42 @@
   --ssn-fish-emperor-koi-fin: #f6d77a;
   --ssn-fish-emperor-koi-accent: #c0392b;
 }
+
+/* season-fish art redraw in the Meawdoku ปลาทู storybook style: warm brown outline, cream belly, soft highlight, blush. */
+:root {
+  --ssn-fish-outline: #4a301d;
+  --ssn-fish-cream: #fff1dc;
+  --ssn-fish-cream-warm: #fbe7a8;
+  --ssn-fish-blush: #fdb8bd;
+  --ssn-fish-highlight: #fff8ec;
+  --ssn-fish-spot: #4a3428;
+  --ssn-fish-stripe: #5c5478;
+  --ssn-fish-guppy-stripe: #6fa6c8;
+  --ssn-fish-locked-body: #d9cfc2;
+  --ssn-fish-locked-fin: #e8dfd3;
+  --ssn-fish-locked-belly: #f3ece2;
+  --ssn-fish-locked-accent: #c4b7a8;
+  --ssn-fish-locked-mark: #b3a596;
+  --ssn-fish-goldfish-body: #f7a64c;
+  --ssn-fish-goldfish-fin: #ffd9a0;
+  --ssn-fish-betta-body: #e36b86;
+  --ssn-fish-betta-fin: #b9a6e8;
+  --ssn-fish-betta-belly: #ffe3ea;
+  --ssn-fish-guppy-body: #8fbfdc;
+  --ssn-fish-guppy-fin: #f6c85a;
+  --ssn-fish-guppy-accent: #ff8a65;
+  --ssn-fish-platy-body: #f0b24a;
+  --ssn-fish-platy-fin: #f7c56a;
+  --ssn-fish-koi-body: #fbf6ec;
+  --ssn-fish-koi-fin: #f3e3cf;
+  --ssn-fish-koi-accent: #e5533d;
+  --ssn-fish-angelfish-body: #f4f0fb;
+  --ssn-fish-angelfish-fin: #cfc6ee;
+  --ssn-fish-puffer-body: #f6d56a;
+  --ssn-fish-puffer-fin: #f3d27a;
+  --ssn-fish-puffer-accent: #c9a24a;
+  --ssn-fish-emperor-koi-body: #fff6df;
+  --ssn-fish-emperor-koi-fin: #f6d77a;
+  --ssn-fish-emperor-koi-accent: #d9483b;
+  --ssn-fish-emperor-gold: #f0c14e;
+}

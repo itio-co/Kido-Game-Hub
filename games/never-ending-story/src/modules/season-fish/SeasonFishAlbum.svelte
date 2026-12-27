@@ -61,7 +61,7 @@
       {#each season.species as sp (sp.id)}
         {@const n = album.counts[sp.id] ?? 0}
         <li class="ssn-album-card" class:locked={n === 0} data-testid="season-fish" data-species={sp.id} data-count={n} data-locked={n === 0 ? 'yes' : 'no'} data-rarity={sp.rarity}>
-          <div class="ssn-album-art"><FishIcon species={sp} locked={n === 0} size={64} />{#if n === 0}<span class="ssn-album-q" aria-hidden="true">?</span>{/if}</div>
+          <div class="ssn-album-art"><FishIcon species={sp} locked={n === 0} size={74} />{#if n === 0}<span class="ssn-album-q" aria-hidden="true">?</span>{/if}</div>
           <b class="ssn-album-name">{n > 0 ? sp.name[lang] : '???'}</b>
           <span class="ssn-album-rarity" data-rarity={sp.rarity}>{RARITY_LABEL[sp.rarity][lang]}</span>
           <span class="ssn-album-count">{n > 0 ? t('seasonFish.caught', { n }) : t('seasonFish.locked')}</span>
@@ -104,7 +104,7 @@
     background: linear-gradient(180deg, var(--ssn-water-1), var(--ssn-water-2)); border: 2px solid color-mix(in srgb, var(--ssn-accent) 35%, var(--ssn-white));
   }
   .ssn-album-card.locked { background: var(--ssn-locked-bg); border-color: var(--ssn-locked-border); }
-  .ssn-album-art { position: relative; height: 48px; display: flex; align-items: center; justify-content: center; }
+  .ssn-album-art { position: relative; height: 76px; display: flex; align-items: center; justify-content: center; }
   .ssn-album-q { position: absolute; font-size: 22px; font-weight: 900; color: var(--ssn-white); text-shadow: 0 1px 2px var(--ssn-shadow-soft); }
   .ssn-album-name { font-size: 14px; }
   .ssn-album-rarity { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: var(--ssn-rarity-common-bg); color: var(--ssn-rarity-common-ink); }
