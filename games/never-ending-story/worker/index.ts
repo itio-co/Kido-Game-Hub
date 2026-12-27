@@ -39,6 +39,7 @@ import type { CorpD1Database } from '../src/modules/corporate-connect/tenantDb';
 import { canFor } from '../src/lib/policyStore';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
+import { bindRedisEnv, cachedGet, invalidate, invalidatePlayers, playerKey, publicKey, PLAYER_TTL_S, PUBLIC_TTL_S } from './redisCache';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -277,10 +278,14 @@ const MAX_JSON = 200_000;
 
 /** GET/PUT a rev-versioned JSON document (player_state / player_home). PUT needs body {rev, data, schema_version?}. */
 async function revDoc(req: Request, env: Env, pid: string, table: 'player_state' | 'player_home', col: 'state_json' | 'room_json'): Promise<Response> {
-  const cur = await env.DB.prepare(`SELECT schema_version, ${col} AS data, rev, updated_at FROM ${table} WHERE playerId=?`).bind(pid)
-    .first<{ schema_version: number; data: string; rev: number; updated_at: number }>();
-  const view = (r: typeof cur) => (r ? { schema_version: r.schema_version, data: JSON.parse(r.data), rev: r.rev, updated_at: r.updated_at } : { schema_version: 1, data: null, rev: 0, updated_at: 0 });
-  if (req.method === 'GET') return json({ ok: true, ...view(cur) });
+  type Row = { schema_version: number; data: string; rev: number; updated_at: number };
+  const read = () => env.DB.prepare(`SELECT schema_version, ${col} AS data, rev, updated_at FROM ${table} WHERE playerId=?`).bind(pid).first<Row>();
+  const view = (r: Row | null) => (r ? { schema_version: r.schema_version, data: JSON.parse(r.data), rev: r.rev, updated_at: r.updated_at } : { schema_version: 1, data: null, rev: 0, updated_at: 0 });
+  if (req.method === 'GET') {
+    // Redis cache (nes-redis-d1-cache), keyed per player; the caller was already authenticated by meApi.
+    return cachedGet(env, playerKey(table === 'player_state' ? 'state' : 'home', pid), PLAYER_TTL_S, async () => json({ ok: true, ...view(await read()) }));
+  }
+  const cur = await read();
   if (req.method !== 'PUT') return err(405, 'method');
   const b = await body(req);
   const text = JSON.stringify(b.data ?? null);
@@ -297,6 +302,7 @@ async function revDoc(req: Request, env: Env, pid: string, table: 'player_state'
   ).bind(pid, sv, text, now, rev).run();
   if ((res.meta?.changes ?? 0) === 0) return err(409, 'rev conflict');
   await env.DB.prepare('UPDATE players SET last_seen=? WHERE playerId=?').bind(now, pid).run();
+  await invalidatePlayers(pid);
   return json({ ok: true, rev: rev + 1, updated_at: now });
 }
 
@@ -534,11 +540,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
   // Rule overrides God has set (module rules): public read, small, cached 30 s at the edge.
-  if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
+  if (path === '/rules' && req.method === 'GET') return cachedGet(env, publicKey('rules'), PUBLIC_TTL_S, () => publicRules(env.DB as unknown as RulesDb));
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
-  if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  if (path === '/settings' && req.method === 'GET') return cachedGet(env, publicKey('settings'), PUBLIC_TTL_S, () => publicSettings(env.DB as unknown as RulesDb));
   // Profiles God stored (module profile): public read, cached 30 s at the edge.
-  if (path === '/profiles' && req.method === 'GET') return publicProfiles(env.DB as unknown as RulesDb);
+  if (path === '/profiles' && req.method === 'GET') return cachedGet(env, publicKey('profiles'), PUBLIC_TTL_S, () => publicProfiles(env.DB as unknown as RulesDb));
   if (path === '/quiz-dash/decks' && req.method === 'GET') return publicQuizDecks(env.DB as unknown as RulesDb);
   if (path === '/rooms' || path.startsWith('/rooms/')) {
     const pid = await playerFromToken(env, req);
@@ -568,7 +574,15 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const out = await bagGodApi(req, env.DB as unknown as BagDb, path.slice(4), who);
     if (out) return out;
   }
-  if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
+  if (path.startsWith('/god/')) {
+    const res = await godApi(req, env, path.slice(4));
+    // Redis cache (nes-redis-d1-cache): a successful God write to rules, star rules, settings or profiles drops the public copy.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && res.ok) {
+      const pub = (['rules', 'star-rules', 'settings', 'profiles'] as const).find((n) => path === '/god/' + n || path.startsWith('/god/' + n + '/'));
+      if (pub) await invalidate(publicKey(pub === 'profiles' ? 'profiles' : pub === 'settings' ? 'settings' : 'rules'));
+    }
+    return res;
+  }
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
   // Star Spin (star-spin 0.1.0): prize spins (God-only lab:view), party wheels & share links.
@@ -869,6 +883,7 @@ export default {
   async handleFetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     let BASE: string;
+    bindRedisEnv(env);
     try { BASE = normalizeAppBase(env.APP_BASE); } catch { return err(500, 'invalid deployment base'); }
     if (url.pathname === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     if (!url.pathname.startsWith(`${BASE}/`)) return new Response('Not found', { status: 404 });
