@@ -461,8 +461,11 @@
     // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
     // Cold load with no cached access: labAllowed is false until GET /api/god/me answers. Wait for that first check
     // instead of bouncing a God recipient of a shared lab link (star-spin party, quiz-dash live join, lab cards).
-    if (!labAllowed && !godAccessSettled) return;
+    if (!labAllowed && !godAccessSettled && !labWaitExpired) return;
     if (!labAllowed) {
+      // The wait ran out before the God check answered: refuse like a non-God link, but remember the link so a late
+      // God answer can still open it (a God recipient on a very slow network is not lost to the practice list).
+      if (!godAccessSettled) labLinkTimedOut = route;
       showToast(t('event.lockedFromChallenge'));
       toPractice();
       return;
@@ -887,9 +890,23 @@
 
   /** True once the first God access check after load has settled (ok, denied or failed). Lab deep links wait for it before being refused. */
   let godAccessSettled = $state(false);
+  /** The bounded wait for that first check ran out (the check itself may still be pending). */
+  let labWaitExpired = $state(false);
+  /** Lab deep link refused only because the wait ran out; reopened if the late answer says God. */
+  let labLinkTimedOut = $state<string | null>(null);
+  /** Longest a lab deep link waits for the first God access check before falling back to the non-God behavior. */
+  const LAB_GOD_WAIT_MS = 8000;
+  $effect(() => {
+    const late = labLinkTimedOut;
+    if (!late || !godAccessSettled) return;
+    labLinkTimedOut = null;
+    // Reopen only if the visitor is still where the refusal left them and has not opened another route.
+    if (labAllowed && isHomeHash(window.location.hash)) window.location.hash = late;
+  });
   onMount(() => {
     const ac = new AbortController();
-    void refreshGodAccess().catch(() => {}).finally(() => { godAccessSettled = true; });
+    const labWait = window.setTimeout(() => { labWaitExpired = true; }, LAB_GOD_WAIT_MS);
+    void refreshGodAccess().catch(() => {}).finally(() => { godAccessSettled = true; window.clearTimeout(labWait); });
     const onFocus = () => { if (!ac.signal.aborted) void refreshGodAccess(); };
     window.addEventListener('focus', onFocus);
     loadPlayerRoom()
