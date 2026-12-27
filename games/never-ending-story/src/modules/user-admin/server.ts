@@ -20,7 +20,6 @@ import {
 } from '../../lib/policyStore';
 import { playerFilterBinds, playerFilterSql, playerOrderSql, playerPageParams } from './playerQuery';
 import { eraseStatements, type GamDb } from '../gamification/server';
-import { invalidatePlayers } from '../../../worker/redisCache';
 import { SERVICE_SCOPES, createServiceAccount, isServiceToken, listServiceAccounts, revokeServiceAccount, rotateServiceAccount, serviceByToken, servicePrincipal, setServiceAccountRole, type ServiceScope } from './serviceAccount';
 export { SERVICE_SCOPES, isServiceToken, serviceByToken, servicePrincipal, type ServiceScope };
 
@@ -411,8 +410,6 @@ export async function userAdminApi(req: Request, env: UserAdminEnv, path: string
       const gam = (await eraseStatements(env.DB as unknown as GamDb, id, who, Date.now())) as unknown as Stmt[];
       const legacy = ['runs', 'player_state', 'player_events', 'player_home', 'players'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE playerId=?`).bind(id));
       const res = await env.DB.batch([...gam, ...legacy]);
-      // Redis cache (nes-redis-d1-cache): the deleted player's cached state/home must not be served any more.
-      await invalidatePlayers(id);
       return json({ ok: true, deleted: res.slice(gam.length).map((r) => r.meta.changes) });
     }
   }

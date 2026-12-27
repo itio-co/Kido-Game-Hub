@@ -317,4 +317,57 @@ assert.equal((await call('GET', '/settings')).status, 200);
   assert.ok(!store.has('nes:cache:v1:player:state:' + IDS.b) && !store.has('nes:cache:v1:player:home:' + IDS.b), 'deleted player cache dropped');
 }
 
+// 11. Unauthenticated / unauthorized God writes (401/403) to rules, star-rules, settings, profiles do not touch Redis;
+//     other failures (400, 404, 405) and successful writes still drop the public copies.
+{
+  const fill = async () => { for (const p of ['/rules', '/settings', '/profiles']) await call('GET', p); };
+  const cached = (n) => store.has('nes:cache:v1:public:' + n);
+  const allCached = () => cached('rules') && cached('settings') && cached('profiles');
+  const writes = [
+    ['PUT', '/god/rules/unlock:demo', { ruleSet: {} }],
+    ['DELETE', '/god/rules/unlock:demo'],
+    ['PUT', '/god/star-rules/river-crossing', {}],
+    ['PUT', '/god/settings/lab/connecting-star', {}],
+    ['DELETE', '/god/settings/lab/connecting-star', {}],
+    ['PUT', '/god/profiles/profile/example/example-easy', {}],
+    ['POST', '/god/profiles/revert', {}],
+  ];
+  for (const [label, token, want] of [['no auth', undefined, 401], ['player', TOKENS.a, 403]]) {
+    await fill();
+    assert.ok(allCached(), 'public copies cached');
+    const before = redisCalls();
+    for (const [method, path, body] of writes) {
+      const r = await call(method, path, { token, body });
+      assert.equal(r.status, want, label + ' ' + method + ' ' + path + ' ' + JSON.stringify(r.body));
+    }
+    assert.equal(redisCalls(), before, label + ': 401/403 writes make no Redis call');
+    assert.ok(allCached(), label + ': public copies kept');
+  }
+  // 400 (invalid body) still drops, as do 404/405.
+  await fill();
+  let r = await call('PUT', '/god/rules/unlock:demo', { token: TOKENS.super_god, body: { ruleSet: 'bad' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.ok(!cached('rules'), '400 on rules still drops rules');
+  await fill();
+  r = await call('POST', '/god/settings/lab/connecting-star', { token: TOKENS.super_god, body: {} });
+  assert.ok(r.status === 405 || r.status === 404, 'got ' + r.status);
+  assert.ok(!cached('settings') && !cached('rules'), 'other error on settings still drops settings and rules');
+  await fill();
+  r = await call('PUT', '/god/profiles/profile/example/example-easy', { token: TOKENS.super_god, body: {} });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.ok(!cached('profiles'), '400 on profiles still drops profiles');
+}
+
+// 12. Player delete moved to worker/index.ts: still drops the deleted player's cache; a refused delete leaves others alone.
+{
+  await call('GET', '/players/me/state', { token: TOKENS.a });
+  assert.ok(store.has('nes:cache:v1:player:state:' + IDS.a));
+  const d = await call('DELETE', '/god/players/' + IDS.a, { token: TOKENS.a });
+  assert.equal(d.status, 403, JSON.stringify(d.body));
+  assert.ok(sqlite.prepare('SELECT 1 FROM players WHERE playerId=?').get(IDS.a), 'player a still exists');
+  const ok = await call('DELETE', '/god/players/' + IDS.a, { token: TOKENS.super_god });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.ok(!store.has('nes:cache:v1:player:state:' + IDS.a), 'deleted player a cache dropped from worker');
+}
+
 console.log('redisCacheHttp: ok');

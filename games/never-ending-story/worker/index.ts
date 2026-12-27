@@ -581,10 +581,23 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const write = req.method !== 'GET' && req.method !== 'HEAD';
     const pub = write ? (['rules', 'star-rules', 'settings', 'profiles'] as const).find((n) => path === '/god/' + n || path.startsWith('/god/' + n + '/')) : undefined;
     const keys = !pub ? [] : pub === 'settings' ? [publicKey('settings'), publicKey('rules')] : [publicKey(pub === 'profiles' ? 'profiles' : 'rules')];
+    // Skip the drop only when the reply is 401/403: godApi answers 401 before any handler, and rules, star-rules, settings
+    // and profiles check permission (403) before their first write, so neither can follow a partial write.
+    // Player delete (user-admin, DELETE /god/players/<id>, same route regex) drops that player's cached state/home here,
+    // so the user-admin module stays unchanged. Always attempted: a failed batch may still have deleted rows.
+    const del = req.method === 'DELETE' ? /^\/players\/([^/]+)$/.exec(path.slice(4)) : null;
+    let deletedId: string | null = null;
+    if (del) { try { deletedId = decodeURIComponent(del[1]); } catch { /* bad escape: user-admin throws before deleting */ } }
+    const dropDeleted = async () => { if (deletedId) await invalidatePlayers(deletedId); };
     try {
-      return await godApi(req, env, path.slice(4));
-    } finally {
+      const res = await godApi(req, env, path.slice(4));
+      if (keys.length && res.status !== 401 && res.status !== 403) await invalidate(...keys);
+      await dropDeleted();
+      return res;
+    } catch (e) {
       if (keys.length) await invalidate(...keys);
+      await dropDeleted();
+      throw e;
     }
   }
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
