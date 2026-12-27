@@ -575,13 +575,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (out) return out;
   }
   if (path.startsWith('/god/')) {
-    const res = await godApi(req, env, path.slice(4));
-    // Redis cache (nes-redis-d1-cache): a successful God write to rules, star rules, settings or profiles drops the public copy.
-    if (req.method !== 'GET' && req.method !== 'HEAD' && res.ok) {
-      const pub = (['rules', 'star-rules', 'settings', 'profiles'] as const).find((n) => path === '/god/' + n || path.startsWith('/god/' + n + '/'));
-      if (pub) await invalidate(publicKey(pub === 'profiles' ? 'profiles' : pub === 'settings' ? 'settings' : 'rules'));
+    // Redis cache (nes-redis-d1-cache): any God write (non-GET) to rules, star rules, settings or profiles drops the public copy,
+    // even when the handler fails or throws, because settings writes rules before the settings batch and may fail after that.
+    // A settings write can change rules too, so it drops both.
+    const write = req.method !== 'GET' && req.method !== 'HEAD';
+    const pub = write ? (['rules', 'star-rules', 'settings', 'profiles'] as const).find((n) => path === '/god/' + n || path.startsWith('/god/' + n + '/')) : undefined;
+    const keys = !pub ? [] : pub === 'settings' ? [publicKey('settings'), publicKey('rules')] : [publicKey(pub === 'profiles' ? 'profiles' : 'rules')];
+    try {
+      return await godApi(req, env, path.slice(4));
+    } finally {
+      if (keys.length) await invalidate(...keys);
     }
-    return res;
   }
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
