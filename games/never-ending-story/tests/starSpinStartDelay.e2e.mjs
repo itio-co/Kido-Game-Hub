@@ -1,7 +1,7 @@
 // Star Spin start delay (nes-star-spin-start-delay), mobile 390x844, normal motion.
 // Prize mode: the wheel turns right after the tap while POST /api/wheel/spin is delayed; a second tap sends no
 // second request; the wheel does not stop before the minimum spin duration (profile spinDurationSec, default 5 s);
-// a slow reply keeps the wheel turning until the reply; a server refusal stops the wheel and shows the existing toast;
+// time already spent turning counts toward the minimum, so a slow reply then uses a short deceleration of about 2 s; a server refusal stops the wheel and shows the existing toast;
 // party mode still spins locally without calling the server.
 // Starts its own vite preview unless BASE is set. SHOT=<path> saves a screenshot while waiting for the server.
 import assert from 'node:assert/strict';
@@ -122,7 +122,8 @@ try {
     const stopMs = Date.now() - t0;
     const text = await page.locator('[data-testid="ssp-result-card"]').innerText();
     assert.ok(text.includes('+3'), `result card shows the server result: ${text}`);
-    assert.ok(stopMs >= 3000 + MIN_MS - 400, `slow reply: stop after reply + landing (${stopMs} ms)`);
+    assert.ok(stopMs >= MIN_MS - 150, `slow reply: never stops before the minimum (${stopMs} ms)`);
+    assert.ok(stopMs <= 3000 + 2000 + 1500, `slow reply: short deceleration after the reply, not another full spin (${stopMs} ms)`);
     results.push(`slow server (3 s): moving at 350 ms (${(r1 - r0).toFixed(0)} deg), 1 request after double tap, stopped at ${stopMs} ms`);
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -146,6 +147,7 @@ try {
     await page.locator('[data-testid="ssp-result-card"]').waitFor({ timeout: 20000 });
     const stopMs = Date.now() - t0;
     assert.ok(stopMs >= MIN_MS - 150, `fast server: stopped only after the minimum ${MIN_MS} ms (stopped at ${stopMs} ms)`);
+    assert.ok(stopMs <= MIN_MS + 1500, `fast server: stopped at about the minimum ${MIN_MS} ms (stopped at ${stopMs} ms)`);
     assert.equal(state.spinCalls, 1);
     results.push(`fast server (0.3 s): still turning at ~4 s, stopped at ${stopMs} ms (minimum ${MIN_MS} ms)`);
     assert.deepEqual(errors, []);

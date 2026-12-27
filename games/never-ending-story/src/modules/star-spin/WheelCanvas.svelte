@@ -4,7 +4,9 @@
   import {
     arcIndexAtRotation,
     computeLandingAngle,
-    landingHoldMs,
+    planLandingAfterWait,
+    decelTravelDeg,
+    hermiteLandingDeg,
     computeSliceArcs,
     type AnimationStyle,
     type SliceArc,
@@ -179,8 +181,10 @@
 
   /**
    * Result is known after a waiting turn: land on targetIndex, but never stop before the minimum spin
-   * duration (the profile's spinDurationSec) counted from the tap. If the result came early, keep the
-   * waiting turn going until the landing will finish exactly at the minimum.
+   * duration (the profile's spinDurationSec) counted from the tap. Time already spent turning counts
+   * toward that minimum. An early result keeps the waiting turn, then a short deceleration ends at the
+   * minimum. A late result starts a short deceleration right away. The deceleration begins at the
+   * waiting speed and the current angle, so the handoff does not jump.
    */
   export function landAfterWait(targetIndex: number, extraTurns = 0): void {
     if (waitStartedAt === null) {
@@ -188,20 +192,82 @@
       return;
     }
     const reduced = prefersReducedMotion();
+    if (reduced) {
+      // Reduced motion keeps its short spin; the minimum applies to normal motion.
+      spinTo(targetIndex, extraTurns);
+      return;
+    }
     const clampedBase = Math.min(10, Math.max(2, spinDurationSec));
-    const landingMs = reduced ? Math.min(800, Math.round(clampedBase * 180)) : Math.round(clampedBase * 1000);
-    // Reduced motion keeps its short spin; the minimum applies to normal motion.
-    const minMs = reduced ? 0 : Math.round(clampedBase * 1000);
-    const hold = landingHoldMs(performance.now() - waitStartedAt, minMs, landingMs);
-    if (hold > 16) {
+    const minMs = Math.round(clampedBase * 1000);
+    const plan = planLandingAfterWait(performance.now() - waitStartedAt, minMs);
+    if (plan.holdMs > 16) {
       clearHold();
       holdTimer = setTimeout(() => {
         holdTimer = null;
-        spinTo(targetIndex, extraTurns);
-      }, hold);
+        decelerateTo(targetIndex, extraTurns, plan.decelMs);
+      }, plan.holdMs);
       return;
     }
-    spinTo(targetIndex, extraTurns);
+    decelerateTo(targetIndex, extraTurns, plan.decelMs);
+  }
+
+  /**
+   * Smooth deceleration from the waiting turn onto targetIndex.
+   * Starts at the current angle and the waiting-turn speed, ends at rest inside the slice.
+   */
+  function decelerateTo(targetIndex: number, extraTurns: number, decelMs: number): void {
+    const arc = arcs[targetIndex];
+    if (!arc) return;
+    clearHold();
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    waitStartedAt = null;
+
+    const landing = computeLandingAngle(
+      {
+        currentDeg: rotationDeg,
+        targetArc: arc,
+        fullTurns: 5 + Math.max(0, Math.min(4, extraTurns)),
+        nearMiss,
+        reducedMotion: false,
+      },
+      spinDurationSec,
+    );
+    const targetMod = ((360 - landing.pointerAngle) % 360 + 360) % 360;
+    const startDeg = rotationDeg;
+    const speed = WAIT_SPEED_DEG_PER_SEC;
+    const travel = decelTravelDeg(startDeg, targetMod, speed, decelMs, extraTurns);
+    const endDeg = startDeg + travel;
+    const startTime = performance.now();
+    spinning = true;
+    highlightIdx = null;
+    lastPegIdx = arcIndexAtRotation(arcs, startDeg);
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / Math.max(120, decelMs));
+      rotationDeg = hermiteLandingDeg(startDeg, travel, speed, decelMs, elapsed);
+
+      const curIdx = arcIndexAtRotation(arcs, rotationDeg);
+      if (curIdx !== lastPegIdx && curIdx >= 0) {
+        lastPegIdx = curIdx;
+        pointerKick = true;
+        playTick();
+        setTimeout(() => { pointerKick = false; }, 55);
+      }
+
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+        rotationDeg = endDeg;
+        spinning = false;
+        highlightIdx = targetIndex;
+        playWinChime();
+        burstConfetti();
+        onStop?.(targetIndex);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
   }
 
   /** Server refused or failed before a result: stop the waiting turn where it is. */

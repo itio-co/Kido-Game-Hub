@@ -349,14 +349,69 @@ function d1(db) {
 
 console.log('ok star-spin (engine, profiles, atomic D1 prize spin, star wallet, party share, God editor)');
 
-// --- Prize spin minimum duration hold (nes-star-spin-start-delay) ---
+// --- Prize spin landing timing after the waiting turn (nes-star-spin-start-delay) ---
 {
-  // Result arrives early: keep the waiting turn so the landing ends exactly at the minimum.
-  assert.equal(engine.landingHoldMs(200, 5000, 5000), 0, 'landing as long as the minimum already ends after it');
-  assert.equal(engine.landingHoldMs(200, 5000, 800), 4000, 'short landing after an early result waits until min - landing');
-  assert.equal(engine.landingHoldMs(4500, 5000, 800), 0, 'no hold when elapsed + landing already reaches the minimum');
-  assert.equal(engine.landingHoldMs(9000, 5000, 5000), 0, 'slow server: land right away');
-  assert.equal(engine.landingHoldMs(-5, 5000, 1000), 4000, 'negative elapsed treated as 0');
-  assert.equal(engine.landingHoldMs(Number.NaN, 5000, 1000), 0, 'invalid input: no hold');
-  console.log('OK landingHoldMs minimum spin duration');
+  assert.equal(engine.LATE_LANDING_MS, 2000, 'late reply decelerates for about 2 s');
+
+  const early = engine.planLandingAfterWait(300, 5000);
+  assert.equal(early.holdMs, 2700, 'early result holds the waiting turn until 2 s before the minimum');
+  assert.equal(early.decelMs, 2000);
+  assert.equal(early.stopAfterTapMs, 5000, 'early result stops at the minimum');
+
+  const mid = engine.planLandingAfterWait(3000, 5000);
+  assert.equal(mid.holdMs, 0);
+  assert.equal(mid.decelMs, 2000);
+  assert.equal(mid.stopAfterTapMs, 5000);
+
+  for (const elapsed of [3600, 4200, 4800]) {
+    const plan = engine.planLandingAfterWait(elapsed, 5000);
+    assert.equal(plan.holdMs, 0, 'slow reply decelerates immediately');
+    assert.equal(plan.decelMs, 2000, 'slow reply uses a 2 s deceleration');
+    assert.equal(plan.stopAfterTapMs, elapsed + 2000);
+    assert.ok(plan.stopAfterTapMs >= 5000, 'never stops before the minimum');
+    assert.ok(plan.stopAfterTapMs < elapsed + 5000, 'does not add another full spin duration');
+  }
+
+  const late = engine.planLandingAfterWait(9000, 5000);
+  assert.equal(late.holdMs, 0);
+  assert.equal(late.stopAfterTapMs, 11000, 'very late reply still uses the short deceleration');
+
+  const neg = engine.planLandingAfterWait(-5, 5000);
+  assert.equal(neg.stopAfterTapMs, 5000, 'negative elapsed treated as 0');
+  const bad = engine.planLandingAfterWait(Number.NaN, 5000);
+  assert.equal(bad.stopAfterTapMs, 5000, 'invalid elapsed treated as 0');
+
+  const speed = 540;
+  const decel = 2000;
+  for (const current of [0, 17, 180, 359, 1234.5, -40]) {
+    for (const targetMod of [0, 12, 90, 200, 350]) {
+      const travel = engine.decelTravelDeg(current, targetMod, speed, decel, 0);
+      const minD = (speed * (decel / 1000)) / 3;
+      const maxD = (2 * speed * (decel / 1000)) / 3;
+      assert.ok(travel + 1e-6 >= minD, 'travel stays above the no-reverse minimum');
+      assert.ok(travel <= maxD + 1e-6, 'travel stays below the speed-up maximum');
+      const endMod = (((current + travel) % 360) + 360) % 360;
+      const want = ((targetMod % 360) + 360) % 360;
+      const diff = Math.min(Math.abs(endMod - want), 360 - Math.abs(endMod - want));
+      assert.ok(diff < 1e-6, 'lands on the target angle mod 360');
+    }
+  }
+
+  const startDeg = 100;
+  const travel = 540;
+  const dur = 2000;
+  assert.ok(Math.abs(engine.hermiteLandingDeg(startDeg, travel, speed, dur, 0) - startDeg) < 1e-9, 'no angle jump at handoff');
+  assert.ok(Math.abs(engine.hermiteLandingDeg(startDeg, travel, speed, dur, dur) - (startDeg + travel)) < 1e-6, 'ends on target');
+  const eps = 1;
+  const vStart = (engine.hermiteLandingDeg(startDeg, travel, speed, dur, eps) - startDeg) / (eps / 1000);
+  assert.ok(Math.abs(vStart - speed) < 8, 'handoff speed stays near waiting speed');
+  const vEnd = (startDeg + travel - engine.hermiteLandingDeg(startDeg, travel, speed, dur, dur - eps)) / (eps / 1000);
+  assert.ok(Math.abs(vEnd) < 8, 'ends nearly at rest');
+  let prev = startDeg;
+  for (let t = 0; t <= dur; t += 20) {
+    const a = engine.hermiteLandingDeg(startDeg, travel, speed, dur, t);
+    assert.ok(a + 1e-6 >= prev, 'deceleration never reverses');
+    prev = a;
+  }
+  console.log('OK landing plan, travel and hermite handoff');
 }
