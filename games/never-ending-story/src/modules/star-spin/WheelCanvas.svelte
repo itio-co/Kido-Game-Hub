@@ -4,6 +4,7 @@
   import {
     arcIndexAtRotation,
     computeLandingAngle,
+    landingHoldMs,
     computeSliceArcs,
     type AnimationStyle,
     type SliceArc,
@@ -49,6 +50,11 @@
   let confetti = $state<{ id: number; x: number; y: number; color: string; rot: number }[]>([]);
 
   let rafId: number | null = null;
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  /** performance.now() when the waiting turn began (prize mode starts it on tap). */
+  let waitStartedAt: number | null = null;
+  /** Waiting-turn speed: clearly moving, below the landing animation's fast start (~1000+ deg/s). */
+  const WAIT_SPEED_DEG_PER_SEC = 540;
   let audioCtx: AudioContext | null = null;
   let lastPegIdx = -1;
 
@@ -136,11 +142,85 @@
     return 1 - Math.pow(1 - t, 3.2);
   }
 
+  function clearHold(): void {
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    holdTimer = null;
+  }
+
+  /**
+   * Start turning right away without a known result (prize mode, while the server decides).
+   * Keeps turning until spinTo / landAfterWait hands over to the landing, or stopWaitingSpin stops it.
+   */
+  export function startWaitingSpin(): void {
+    clearHold();
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    const reduced = prefersReducedMotion();
+    const speed = reduced ? WAIT_SPEED_DEG_PER_SEC / 3 : WAIT_SPEED_DEG_PER_SEC;
+    waitStartedAt = performance.now();
+    let last = waitStartedAt;
+    spinning = true;
+    highlightIdx = null;
+    lastPegIdx = arcIndexAtRotation(arcs, rotationDeg);
+    const tick = (now: number) => {
+      const dt = Math.min(64, Math.max(0, now - last));
+      last = now;
+      rotationDeg = rotationDeg + (speed * dt) / 1000;
+      const curIdx = arcIndexAtRotation(arcs, rotationDeg);
+      if (curIdx !== lastPegIdx && curIdx >= 0) {
+        lastPegIdx = curIdx;
+        pointerKick = true;
+        playTick();
+        setTimeout(() => { pointerKick = false; }, 55);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  /**
+   * Result is known after a waiting turn: land on targetIndex, but never stop before the minimum spin
+   * duration (the profile's spinDurationSec) counted from the tap. If the result came early, keep the
+   * waiting turn going until the landing will finish exactly at the minimum.
+   */
+  export function landAfterWait(targetIndex: number, extraTurns = 0): void {
+    if (waitStartedAt === null) {
+      spinTo(targetIndex, extraTurns);
+      return;
+    }
+    const reduced = prefersReducedMotion();
+    const clampedBase = Math.min(10, Math.max(2, spinDurationSec));
+    const landingMs = reduced ? Math.min(800, Math.round(clampedBase * 180)) : Math.round(clampedBase * 1000);
+    // Reduced motion keeps its short spin; the minimum applies to normal motion.
+    const minMs = reduced ? 0 : Math.round(clampedBase * 1000);
+    const hold = landingHoldMs(performance.now() - waitStartedAt, minMs, landingMs);
+    if (hold > 16) {
+      clearHold();
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        spinTo(targetIndex, extraTurns);
+      }, hold);
+      return;
+    }
+    spinTo(targetIndex, extraTurns);
+  }
+
+  /** Server refused or failed before a result: stop the waiting turn where it is. */
+  export function stopWaitingSpin(): void {
+    clearHold();
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+    waitStartedAt = null;
+    spinning = false;
+    pointerKick = false;
+  }
+
   /** Spin smoothly to land strictly inside targetIndex. */
   export function spinTo(targetIndex: number, extraTurns = 0): void {
     const arc = arcs[targetIndex];
     if (!arc) return;
+    clearHold();
     if (rafId !== null) cancelAnimationFrame(rafId);
+    waitStartedAt = null;
 
     const reduced = prefersReducedMotion();
     const landing = computeLandingAngle(
@@ -250,6 +330,7 @@
   }
 
   onDestroy(() => {
+    clearHold();
     if (rafId !== null) cancelAnimationFrame(rafId);
     if (audioCtx) void audioCtx.close().catch(() => {});
   });

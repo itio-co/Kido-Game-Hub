@@ -174,8 +174,10 @@
       return;
     }
 
-    // Prize mode: server-authoritative POST /api/wheel/spin
+    // Prize mode: server-authoritative POST /api/wheel/spin.
+    // Start turning on tap; the wheel keeps turning while the server decides, then lands on the server result.
     spinning = true;
+    wheelRef?.startWaitingSpin();
     const requestId = typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `spin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -205,17 +207,19 @@
         itemSlug: reply.spin.itemEntitlement,
         spinId: reply.spin.id,
       };
-      wheelRef?.spinTo(safeIdx, extraTurns);
+      wheelRef?.landAfterWait(safeIdx, extraTurns);
       return;
     }
 
     // If quota/auth error from server, stop and inform player
     if (reply.error === 'quota-exhausted') {
+      wheelRef?.stopWaitingSpin();
       spinning = false;
       showToast(t('starSpin.quota.exhausted'));
       return;
     }
     if (reply.error === 'forbidden' || reply.error === 'unauthorized') {
+      wheelRef?.stopWaitingSpin();
       spinning = false;
       showToast(t('starSpin.err.forbidden'));
       return;
@@ -224,6 +228,7 @@
     // Offline / local preview fallback (no server Worker attached): run visual preview spin without crediting wallet
     const localIdx = pickWeightedIndex(preset.slices);
     if (localIdx < 0) {
+      wheelRef?.stopWaitingSpin();
       spinning = false;
       return;
     }
@@ -237,7 +242,7 @@
       itemSlug: localSlice.outcomeType === 'item' ? localSlice.outcomeValue : null,
       offlinePreview: true,
     };
-    wheelRef?.spinTo(localIdx, extraTurns);
+    wheelRef?.landAfterWait(localIdx, extraTurns);
   }
 
   function handleWheelStop(stoppedIdx: number): void {

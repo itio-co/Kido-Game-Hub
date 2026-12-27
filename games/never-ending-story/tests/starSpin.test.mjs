@@ -330,7 +330,7 @@ function d1(db) {
 {
   const mod = JSON.parse(readFileSync('src/modules/star-spin/module.json', 'utf8'));
   assert.equal(mod.id, 'star-spin');
-  assert.equal(mod.version, '0.1.0');
+  assert.equal(mod.version, '0.1.1');
   assert.equal(mod.tags.isLab, true);
 
   // Star currency landed in gamification 1.5.0 and stays on the current definitions key.
@@ -348,3 +348,15 @@ function d1(db) {
 }
 
 console.log('ok star-spin (engine, profiles, atomic D1 prize spin, star wallet, party share, God editor)');
+
+// --- Prize spin minimum duration hold (nes-star-spin-start-delay) ---
+{
+  // Result arrives early: keep the waiting turn so the landing ends exactly at the minimum.
+  assert.equal(engine.landingHoldMs(200, 5000, 5000), 0, 'landing as long as the minimum already ends after it');
+  assert.equal(engine.landingHoldMs(200, 5000, 800), 4000, 'short landing after an early result waits until min - landing');
+  assert.equal(engine.landingHoldMs(4500, 5000, 800), 0, 'no hold when elapsed + landing already reaches the minimum');
+  assert.equal(engine.landingHoldMs(9000, 5000, 5000), 0, 'slow server: land right away');
+  assert.equal(engine.landingHoldMs(-5, 5000, 1000), 4000, 'negative elapsed treated as 0');
+  assert.equal(engine.landingHoldMs(Number.NaN, 5000, 1000), 0, 'invalid input: no hold');
+  console.log('OK landingHoldMs minimum spin duration');
+}

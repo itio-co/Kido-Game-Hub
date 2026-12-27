@@ -237,6 +237,18 @@ export function computeLandingAngle(input: LandingCalcInput, baseDurationSec = 4
   return { targetDeg, pointerAngle, durationMs };
 }
 
+/**
+ * Prize spin start delay (nes-star-spin-start-delay): the wheel starts turning on tap and keeps turning
+ * while POST /api/wheel/spin is pending. Once the result is known, the landing animation (landingMs) follows.
+ * The wheel must not stop before `minMs` after the tap, so if the result arrives early the waiting turn is
+ * held for this many extra ms before the landing starts. Returns 0 when the landing would already end at or
+ * after the minimum.
+ */
+export function landingHoldMs(elapsedMs: number, minMs: number, landingMs: number): number {
+  if (!Number.isFinite(elapsedMs) || !Number.isFinite(minMs) || !Number.isFinite(landingMs)) return 0;
+  return Math.max(0, minMs - Math.max(0, elapsedMs) - Math.max(0, landingMs));
+}
+
 /** Party mode: remove one winning slice while preserving order and re-indexing ordinals. */
 export function removeSliceAt(slices: readonly WheelSlice[], index: number): WheelSlice[] {
   if (index < 0 || index >= slices.length) return [...slices];
