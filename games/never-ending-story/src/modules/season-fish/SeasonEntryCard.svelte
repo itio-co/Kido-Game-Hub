@@ -49,8 +49,8 @@
   .ssn-entry-art { flex: none; }
   .ssn-entry-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .ssn-entry-text b { font-size: 15px; font-weight: 900; }
-  .ssn-entry-text small { font-size: 12px; color: var(--text-muted); font-weight: 700; }
+  .ssn-entry-text small { font-size: 12px; color: var(--text-muted); font-weight: 500; }
   .ssn-entry-progress { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
   .ssn-entry-progress b { font-size: 14px; color: var(--ssn-accent); }
-  .ssn-entry-progress small { font-size: 11px; color: var(--text-muted); font-weight: 700; }
+  .ssn-entry-progress small { font-size: 11px; color: var(--text-muted); font-weight: 500; }
 </style>
