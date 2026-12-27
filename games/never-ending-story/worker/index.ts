@@ -50,6 +50,8 @@ interface Env extends AuthEnv {
   EDITOR_ASSETS?: EditorAssetsBucket;
   /** Optional separate nes-corporate D1 database (FEATURE-0005 Option B). Absent = graceful 503 on /api/org/*. */
   CORP_DB?: D1Database;
+  /** Write freeze for the D1 move (docs/d1-apac-move.md). "1" = every request except GET/HEAD /api/health gets 503 maintenance, and the cron skips. Unset or anything else = normal. Not in wrangler.jsonc: set it on the Worker only during the cutover. */
+  NES_MAINTENANCE?: string;
   NES_CORP_KEK_V1?: string;
   NES_CORP_KEK_V1_STORE?: CorpSecretStore;
   EMAIL_SEND?: CloudflareSendEmailBinding;
@@ -859,6 +861,7 @@ export function describeFailure(method: string, path: string, e: unknown): strin
 export default {
   /** Cron (set the trigger in the dashboard, see USER_STEPS): reconcile the GitHub teams with NES. A no-op while GITHUB_TEAM_SYNC is not "1" or the App is unset. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
+    if (env.NES_MAINTENANCE === '1') return;
     if (syncState(env) !== 'ready') return;
     const out = await runTeamSync(env as unknown as GithubSyncEnv);
     console.log(out.ok ? `github-team-sync ${out.state}${out.state === 'ready' ? ` applied=${out.applied} failed=${out.failed}` : ''}` : `github-team-sync failed ${out.error}`);
@@ -870,6 +873,16 @@ export default {
     const url = new URL(req.url);
     let BASE: string;
     try { BASE = normalizeAppBase(env.APP_BASE); } catch { return err(500, 'invalid deployment base'); }
+    // Write freeze (D1 move): block everything that can read or write D1, including share pages /s/ and /r/ that log visits.
+    // Only the health probe answers, so the client sees the server as reachable and keeps its offline queues for later.
+    if (env.NES_MAINTENANCE === '1') {
+      const probe = url.pathname === `${BASE}/api/health` && (req.method === 'GET' || req.method === 'HEAD');
+      if (!probe) {
+        const res = err(503, 'maintenance');
+        res.headers.set('retry-after', '600');
+        return res;
+      }
+    }
     if (url.pathname === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     if (!url.pathname.startsWith(`${BASE}/`)) return new Response('Not found', { status: 404 });
     const path = url.pathname.slice(BASE.length);
