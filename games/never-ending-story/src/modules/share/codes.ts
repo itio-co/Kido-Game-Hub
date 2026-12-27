@@ -109,3 +109,62 @@ export function meawdokuHashForRoom(room: { targetType?: string; gameId: string;
   const qs = q.toString();
   return `#/challenge/meawdoku/${difficulty}/${board}${qs ? `?${qs}` : ''}`;
 }
+
+// ---------------------------------------------------------------------------
+// Challenge Room links for every game (nes-challenge-room-all-games).
+// A room for a non-Meawdoku target stores the legacy in-app link it stands for:
+// `hash` (an in-app hash route) and/or `shareCode` (a /r/ or /s/ share room).
+// Both are validated strictly, on create (server) and on open (client), so a stored
+// room can only ever send the recipient to a known in-app route.
+// ---------------------------------------------------------------------------
+
+const SAFE_SEGMENT = /^[A-Za-z0-9._~%+@=-]{1,80}$/;
+const SAFE_QUERY = /^[A-Za-z0-9._~%+@=&,-]{0,240}$/;
+const HASH_PREFIXES = ['play', 'challenge', 'practice'];
+
+/**
+ * True for an in-app hash route a Challenge Room may open:
+ * `#/`, `#/leaderboard`, or `#/(play|challenge|practice)/<segments>` with an optional `?<query>`.
+ * No whitespace, no `\\`, no `:`, no `..`, at most 300 chars. Admin routes (#/editor, #/assets, #/showcase) are refused.
+ */
+export function isSafeChallengeHash(hash: unknown): hash is string {
+  if (typeof hash !== 'string' || hash.length === 0 || hash.length > 300) return false;
+  if (hash === '#/' || hash === '#/leaderboard') return true;
+  const m = /^#\/([a-z]+)((?:\/[^?#]*)?)(?:\?([^#]*))?$/.exec(hash);
+  if (!m || !HASH_PREFIXES.includes(m[1]!)) return false;
+  const segs = (m[2] ?? '').split('/').slice(1);
+  if (segs.length === 0 || segs.length > 8) return false;
+  if (!segs.every((s) => SAFE_SEGMENT.test(s) && !s.includes('..'))) return false;
+  return m[3] === undefined || SAFE_QUERY.test(m[3]);
+}
+
+/** Star-spin party share code inside `#/play/star-spin?share=CODE`, or null. */
+export function starSpinShareCodeFromHash(hash: string): string | null {
+  if (!/^#\/play\/star-spin(?:[/?]|$)/.test(hash)) return null;
+  const code = new URLSearchParams(hash.split('?')[1] ?? '').get('share');
+  return code && /^[A-Za-z0-9-]{1,32}$/.test(code) ? code : null;
+}
+
+/** Where a resolved Challenge Room sends the recipient. */
+export type ChallengeRoomTarget =
+  | { kind: 'hash'; hash: string }
+  | { kind: 'share'; shareCode: string }
+  | null;
+
+/**
+ * Target of a room record. Meawdoku stage rooms keep their existing legacy challenge hash.
+ * Other rooms open their stored share room (/r/<code>) or stored hash, each validated strictly.
+ */
+export function challengeRoomTarget(room: { targetType?: string; gameId: string; payload?: Record<string, unknown> | null }): ChallengeRoomTarget {
+  const meawdoku = meawdokuHashForRoom(room);
+  if (meawdoku) return { kind: 'hash', hash: meawdoku };
+  if (room.gameId === 'meawdoku') return null;
+  const p = room.payload ?? {};
+  if (typeof p.shareCode === 'string') {
+    const sc = normalizeAnyCode(p.shareCode);
+    return sc ? { kind: 'share', shareCode: sc } : null;
+  }
+  if (isSafeChallengeHash(p.hash)) return { kind: 'hash', hash: p.hash };
+  return null;
+}
+

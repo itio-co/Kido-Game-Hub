@@ -25,7 +25,7 @@ import { publicSettings } from '../src/modules/settings/server';
 import { publicProfiles } from '../src/modules/profile/server';
 import { publicQuizDecks } from '../src/modules/quiz-dash/server';
 import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
-import { challengeRoomApi, type ChallengeRoomEnv } from '../src/modules/challenge/roomServer';
+import { challengeRoomApi, challengeRoomShareCode, type ChallengeRoomEnv } from '../src/modules/challenge/roomServer';
 import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLeaderboard';
 export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
@@ -906,14 +906,18 @@ export default {
       }
       // Challenge Room short link /never/c/:code (case-insensitive): serve the app; the client resolves the code
       // into the legacy #/challenge/... route before mounting (share/challengeRoom.ts).
-      if (/^\/c\/[^/]+\/?$/i.test(path)) {
+      const challengePage = /^\/c\/([^/]+)\/?$/i.exec(path);
+      if (challengePage) {
         const res = await asset(req, env, '/index.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('cache-control', 'no-store');
         headers.set('referrer-policy', 'no-referrer');
         headers.delete('etag');
         if (res.status !== 200) return new Response(res.body, { status: res.status, headers });
-        const html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        let html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        // nes-challenge-room-all-games: a short link that stands for a /r/ share room keeps that room's OG preview.
+        const shareCode = await challengeRoomShareCode(env as unknown as ChallengeRoomEnv, challengePage[1]!);
+        if (shareCode) html = await shareLandingHtml(html, shareEnvWithTenantGate(env), req, shareCode, BASE);
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);

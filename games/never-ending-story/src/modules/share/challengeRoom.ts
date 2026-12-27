@@ -8,7 +8,7 @@
  */
 import { apiCall } from '../../lib/cloudSync';
 import { writeInviteCode } from '../../lib/inviteStore';
-import { challengeCodeFromPath, challengeRoomUrl, meawdokuHashForRoom, normalizeChallengeCode } from './codes';
+import { challengeCodeFromPath, challengeRoomUrl, isSafeChallengeHash, meawdokuHashForRoom, normalizeAnyCode, normalizeChallengeCode, starSpinShareCodeFromHash, challengeRoomTarget } from './codes';
 
 export type ChallengeRoomPayload = {
   difficulty?: string;
@@ -20,6 +20,8 @@ export type ChallengeRoomPayload = {
   playerName?: string | null;
   /** Legacy self-contained challenge hash, kept so any target can fall back to it. */
   hash?: string | null;
+  /** Share room code (/never/r/<code> or /never/s/<code>) this Challenge Room stands for. */
+  shareCode?: string | null;
 };
 
 export type ChallengeRoomRecord = {
@@ -79,6 +81,75 @@ export async function createMeawdokuRoom(input: MeawdokuRoomInput): Promise<{ co
   }
 }
 
+export type ChallengeRoomInput = {
+  gameId: string;
+  targetType?: 'stage' | 'game' | 'event';
+  /** Legacy in-app hash route the short link opens (validated with isSafeChallengeHash). */
+  hash?: string | null;
+  /** Share room code (/r/ or /s/) the short link opens, keeping its landing page, OG preview and referral chain. */
+  shareCode?: string | null;
+  invite?: string | null;
+};
+
+const GAME_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** Create (or reuse) a Challenge Room for any game. Null when the input is invalid or the API is unreachable or refuses. */
+export async function createChallengeRoom(input: ChallengeRoomInput): Promise<{ code: string; url: string } | null> {
+  if (!GAME_ID_RE.test(input.gameId)) return null;
+  const payload: ChallengeRoomPayload = {};
+  if (input.hash != null && input.hash !== '') {
+    if (!isSafeChallengeHash(input.hash)) return null;
+    payload.hash = input.hash;
+  }
+  if (input.shareCode) {
+    const sc = normalizeAnyCode(input.shareCode);
+    if (!sc) return null;
+    payload.shareCode = sc;
+  }
+  if (!payload.hash && !payload.shareCode) return null;
+  if (input.invite && /^[A-Za-z0-9_-]{1,32}$/.test(String(input.invite))) payload.invite = String(input.invite);
+  try {
+    const res = await apiCall('challenges', {
+      method: 'POST',
+      body: JSON.stringify({ targetType: input.targetType ?? 'game', gameId: input.gameId, payload }),
+    }, false);
+    if (!res?.ok) return null;
+    const body = (await res.json()) as { ok?: boolean; code?: string };
+    const code = normalizeChallengeCode(body?.code ?? '');
+    if (!body?.ok || !code) return null;
+    return { code, url: challengeRoomUrl(location.origin, appBase(), code) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Short central link for a legacy share URL of any game, or the legacy URL itself when it cannot be shortened
+ * (API unreachable, unknown link shape). Recognized: /r/<code>, /s/<code> (share rooms), `<base>/#/<route>` and
+ * `<base>/?invite=<code>` (invite link). An `?invite=` on the legacy URL rides inside the room record.
+ */
+export async function centralShareUrl(legacyUrl: string, gameId: string): Promise<string> {
+  try {
+    const u = new URL(legacyUrl, location.href);
+    if (u.origin !== location.origin) return legacyUrl;
+    if (challengeCodeFromPath(u.pathname)) return legacyUrl;
+    const invite = u.searchParams.get('invite');
+    const room = /\/(?:r|s)\/([A-Za-z0-9]{6,10})\/?$/i.exec(u.pathname);
+    let made: { code: string; url: string } | null = null;
+    if (room) {
+      made = await createChallengeRoom({ gameId, targetType: 'game', shareCode: room[1], invite });
+    } else {
+      const hash = u.hash || '#/';
+      if (!isSafeChallengeHash(hash)) return legacyUrl;
+      if (hash === '#/' && !invite) return legacyUrl;
+      made = await createChallengeRoom({ gameId, targetType: 'game', hash, invite });
+    }
+    return made ? made.url : legacyUrl;
+  } catch {
+    return legacyUrl;
+  }
+}
+
 export async function fetchChallengeRoom(code: string): Promise<ChallengeRoomRecord | null> {
   const norm = normalizeChallengeCode(code);
   if (!norm) return null;
@@ -96,21 +167,41 @@ function appBase(): string {
   return document.querySelector('meta[name="nes-app-base"]')?.getAttribute('content') || '/never';
 }
 
+/** A revoked (or unknown) star-spin party share must not open through the short link. */
+async function starSpinShareActive(code: string): Promise<boolean> {
+  try {
+    const res = await apiCall(`wheel/share/${encodeURIComponent(code)}`, { method: 'GET' }, false);
+    return !!res?.ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Before the app mounts: if the address is /never/c/:code, resolve it and put the legacy challenge hash
- * in the address bar (path kept, so the short link stays visible). Unknown code or offline: go to the app home.
+ * in the address bar (path kept, so the short link stays visible), or move to the stored /r/<share> landing.
+ * Unknown code, invalid target, revoked star-spin share, or offline: go to the app home.
  */
 export async function resolveChallengeRoomFromLocation(loc: Location = location, hist: History = history): Promise<boolean> {
   const code = challengeCodeFromPath(loc.pathname);
   if (!code) return false;
   const room = await fetchChallengeRoom(code);
-  const hash = room ? meawdokuHashForRoom(room) : null;
-  if (room && typeof room.payload?.invite === 'string' && room.payload.invite.trim()) {
+  let target = room ? challengeRoomTarget(room) : null;
+  if (target?.kind === 'hash') {
+    const wheel = starSpinShareCodeFromHash(target.hash);
+    if (wheel && !(await starSpinShareActive(wheel))) target = null;
+  }
+  if (room && target && typeof room.payload?.invite === 'string' && room.payload.invite.trim()) {
     try { writeInviteCode(room.payload.invite.trim()); } catch { /* storage unavailable */ }
   }
   try {
-    if (hash) hist.replaceState(hist.state, '', loc.pathname + loc.search + hash);
-    else hist.replaceState(hist.state, '', `${appBase()}/`);
+    if (target?.kind === 'hash') hist.replaceState(hist.state, '', loc.pathname + loc.search + target.hash);
+    else if (target?.kind === 'share') {
+      const base = loc.pathname.replace(/\/c\/[^/]+\/?$/i, '');
+      hist.replaceState(hist.state, '', `${base}/r/${target.shareCode}${loc.search}`);
+    } else hist.replaceState(hist.state, '', `${appBase()}/`);
   } catch { /* ignore */ }
-  return !!hash;
+  return !!target;
 }
+
+export { challengeRoomTarget, type ChallengeRoomTarget } from './codes';

@@ -8,7 +8,7 @@
  * worker/schema.sql and worker/migrations/035_challenge_rooms.sql), so no manual migration
  * is needed at release.
  */
-import { newChallengeCode, normalizeChallengeCode } from '../share/codes';
+import { isSafeChallengeHash, newChallengeCode, normalizeAnyCode, normalizeChallengeCode } from '../share/codes';
 
 type Stmt = {
   bind(...a: unknown[]): Stmt;
@@ -126,6 +126,11 @@ async function createRoom(req: Request, env: ChallengeRoomEnv): Promise<Response
     if (!['easy', 'normal', 'hard'].includes(String(p.difficulty))) return err(400, 'bad_payload');
     const board = Number(p.board);
     if (!Number.isInteger(board) || board < 1 || board > 100000) return err(400, 'bad_payload');
+  } else {
+    // Any other target (nes-challenge-room-all-games): a stored hash or share code must name a known in-app route.
+    const p = payload as Record<string, unknown>;
+    if (p.hash != null && !isSafeChallengeHash(p.hash)) return err(400, 'bad_hash');
+    if (p.shareCode != null && (typeof p.shareCode !== 'string' || !normalizeAnyCode(p.shareCode))) return err(400, 'bad_share_code');
   }
 
   await ensureTable(env);
@@ -173,4 +178,19 @@ export async function challengeRoomApi(req: Request, env: ChallengeRoomEnv, path
   if (!m) return null;
   if (req.method !== 'GET' && req.method !== 'HEAD') return err(405, 'method');
   return readRoom(env, m[1] ?? '');
+}
+
+/** Share room code stored in a Challenge Room (nes-challenge-room-all-games), for the OG preview of /never/c/:code. Null otherwise. */
+export async function challengeRoomShareCode(env: ChallengeRoomEnv, raw: string): Promise<string | null> {
+  const code = normalizeChallengeCode(raw);
+  if (!code) return null;
+  try {
+    await ensureTable(env);
+    const row = await env.DB.prepare('SELECT game_id, payload_json FROM challenge_rooms WHERE code=?').bind(code).first<{ game_id: string; payload_json: string }>();
+    if (!row || row.game_id === 'meawdoku') return null;
+    const p = JSON.parse(row.payload_json) as { shareCode?: unknown };
+    return typeof p?.shareCode === 'string' ? normalizeAnyCode(p.shareCode) : null;
+  } catch {
+    return null;
+  }
 }

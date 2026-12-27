@@ -7,6 +7,7 @@
   import { itemBySlug, itemCopy, itemIconFile } from '../item';
   import { imageUrl } from '../../lib/imageUrl';
   import { qrSvg } from '../share';
+  import { centralShareUrl } from '../share/challengeRoom';
   import WheelCanvas from './WheelCanvas.svelte';
   import WheelAdmin from './WheelAdmin.svelte';
   import {
@@ -383,7 +384,9 @@
     }
     const res = await createPartyShareLink(selectedPresetId);
     const code = res.ok && res.code ? res.code : `LOCAL-${selectedPresetId.slice(-6).toUpperCase()}`;
-    const url = partyShareUrlFor(code);
+    const legacyUrl = partyShareUrlFor(code);
+    // Central short link /never/c/XXXXXX (and its QR); legacy link when the API is unreachable or the code is local-only.
+    const url = res.ok && res.code ? await centralShareUrl(legacyUrl, 'star-spin') : legacyUrl;
     shareModal = { code, url, qr: qrSvg(url, { module: 5 }), copied: false };
     emitPartyWheelShared(selectedPresetId, code);
   }

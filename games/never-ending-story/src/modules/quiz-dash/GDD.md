@@ -19,5 +19,6 @@ Timed fast-quiz minigame (2–4 choice and true/false questions) with color + sh
 ## Changelog
 | Version | App | Notes |
 |---|---|---|
+| 0.1.2 | – | ลิงก์เข้าร่วมห้องสดและ QR ใช้ลิงก์สั้นกลาง `/never/c/XXXXXX` ที่เปิด `#/play/quiz-dash?room=<code>` · API ใช้ไม่ได้ใช้ลิงก์เดิม · แชร์ผลใช้ลิงก์สั้นผ่านโมดูล share |
 | 0.1.1 | 0.12.13 | Deck editor lives on the Quiz Dash admin page (`#/games/quiz-dash/decks`). The client accepts the God API body (`{ ok, decks, audit, deck }`) that `god()` returns, and a nested `data` wrapper. Narrow screens stack the Thai/English answer fields. |
 | 0.1.0 | 0.12.3 | Initial v1 implementation of GAME-0012: Solo, Async Share, Live Rooms, Pass-and-Play, 16-field Profiles, Rules, Starter Decks, and God Deck Editor. |
