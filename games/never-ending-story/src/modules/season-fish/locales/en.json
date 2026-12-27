@@ -18,11 +18,13 @@
   "seasonFish.batchTap": "Tap to open the fish album",
   "seasonFish.batchOpen": "Drew {n} seasonal fish from {rights} leftover mackerel. Tap to open the fish album",
   "seasonFish.newTag": "New!",
-  "seasonFish.itemsCta": "Claim bonus items ({n} fish)",
-  "seasonFish.itemsCtaLabel": "Claim bonus items: {n} seasonal fish drawn from {rights} leftover mackerel. Open the item reward screen",
-  "seasonFish.itemsTitle": "Bonus items earned!",
-  "seasonFish.itemsCount": "{n} seasonal fish",
   "seasonFish.itemsAlbum": "Open the fish album",
-  "seasonFish.itemsBack": "Back to score summary",
-  "seasonFish.itemsNext": "Next board"
+  "seasonFish.leftoverTitle": "What you have left",
+  "seasonFish.leftoverSub": "What is left on a win becomes reward draws",
+  "seasonFish.leftoverPlatu": "{n} mackerel left",
+  "seasonFish.leftoverRights": "{n} fish draws",
+  "seasonFish.continue": "Continue",
+  "seasonFish.cardsTitle": "Seasonal fish draw",
+  "seasonFish.cardsTap": "Tap the cards to reveal all",
+  "seasonFish.cardFaceDown": "Card {n} is face down"
 }

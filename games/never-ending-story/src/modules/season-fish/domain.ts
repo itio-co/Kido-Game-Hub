@@ -50,7 +50,21 @@ export function seasonFishSlices(season: FishSeason): WheelSlice[] {
  */
 export function awardRandomUnit(awardId: string): () => number {
   let i = 0;
-  return () => hash32(`${awardId}#draw#${i++}`) / 0x100000000;
+  // season-fish 0.1.3: FNV-1a alone barely mixes a change in the last character, so `${awardId}#draw#0`, `#draw#1`, …
+  // produced almost the same unit and consecutive draws in one batch were nearly always the same fish.
+  // The MurmurHash3 32-bit finalizer (fmix32) avalanches those bits. Still a pure function of the award id.
+  return () => fmix32(hash32(`${awardId}#draw#${i++}`)) / 0x100000000;
+}
+
+/** MurmurHash3 32-bit finalizer: spreads every input bit across the whole word. */
+export function fmix32(h: number): number {
+  h = h >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
 }
 
 /**

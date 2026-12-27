@@ -232,3 +232,24 @@ test('award request with livesLeft is a clamped batch', () => {
 });
 
 console.log(`season tests: ${n} passed`);
+
+test('batch draws within one award are independent (season-fish 0.1.3 correlation fix)', () => {
+  const s = currentFishSeason();
+  let allSame3 = 0, consec = 0, pairs = 0;
+  const N = 5000;
+  const freq = {};
+  for (let k = 0; k < N; k++) {
+    const id = 'meawdoku:' + k.toString(36).padStart(4, '0') + 'x' + ((k * 7919) % 100000).toString(36);
+    const d = drawSeasonFishBatch(s, 5, awardRandomUnit(id));
+    if (d[0] === d[1] && d[1] === d[2]) allSame3++;
+    for (let i = 1; i < d.length; i++) { pairs++; if (d[i] === d[i - 1]) consec++; }
+    for (const x of d) freq[x] = (freq[x] ?? 0) + 1;
+  }
+  const tot = Object.values(freq).reduce((a, b) => a + b, 0);
+  const pSame = Object.values(freq).reduce((a, b) => a + (b / tot) ** 2, 0);
+  // Before the fix ~92% of batches had the first three fish identical; independent draws give ~3%.
+  assert.ok(allSame3 / N < pSame * pSame * 2 + 0.01, `first three identical in ${allSame3}/${N}`);
+  assert.ok(Math.abs(consec / pairs - pSame) < 0.03, `consecutive same ${consec}/${pairs}, expected ~${pSame.toFixed(3)}`);
+  // Still deterministic per award id.
+  assert.deepEqual(drawSeasonFishBatch(s, 5, awardRandomUnit('meawdoku:fixed-id')), drawSeasonFishBatch(s, 5, awardRandomUnit('meawdoku:fixed-id')));
+});

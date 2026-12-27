@@ -956,6 +956,10 @@
   --ssn-batch-new-bg: #ff7a59;
   --ssn-batch-new-ink: #fff8ec;
   --ssn-batch-new-border: #fff1dc;
+  /* season-fish 0.1.3: face-down card back on the card-draw screen (Revision 4). */
+  --ssn-card-back: #3f7f9c;
+  --ssn-card-back-border: #2f637c;
+  --ssn-card-back-mark: #fff1dc;
   --ssn-fish-locked-belly: #f3ece2;
   --ssn-fish-locked-accent: #c4b7a8;
   --ssn-fish-locked-mark: #b3a596;
