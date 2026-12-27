@@ -47,12 +47,12 @@ Cloudflare (ตรวจแบบอ่านอย่างเดียว 27 �
 
 | สคริปต์ | หน้าที่ |
 |---|---|
-| `scripts/d1-move/copy.mjs` | คัดลอกทั้งฐาน: สร้างตาราง → ใส่ข้อมูลทุกตารางด้วย bind parameter (แบ่งหน้าอ่านทีละ 50 แถว เขียนเป็นชุดไม่เกิน ~4 MB หรือ 200 คำสั่ง บน D1 แต่ละชุดนำหน้าด้วย `PRAGMA defer_foreign_keys = ON`) → ปรับ `sqlite_sequence` ให้เท่าต้นทาง → สร้าง index → สร้าง trigger (หลังใส่ข้อมูล จึงไม่ชน trigger แบบ append-only) |
-| `scripts/d1-move/verify.mjs` | เทียบต้นทางกับปลายทาง: object ทุกตัวใน `sqlite_master` (ตาราง index trigger view), จำนวนแถวและแฮชเนื้อหา SHA-256 ต่อตาราง (เรียงแถวแล้วแฮช ไม่ขึ้นกับลำดับ แยกชนิดค่า null/ตัวเลข/ข้อความ), `sqlite_sequence`, และ `PRAGMA foreign_key_check` บนปลายทาง · ไม่ผ่านจะจบด้วย exit 1 |
+| `scripts/d1-move/copy.mjs` | คัดลอกทั้งฐาน: สร้างตาราง → ใส่ข้อมูลทุกตารางด้วย bind parameter (แบ่งหน้าอ่านทีละ 50 แถว เขียนเป็นชุดไม่เกิน ~4 MB หรือ 200 คำสั่ง บน D1 แต่ละชุดนำหน้าด้วย `PRAGMA defer_foreign_keys = ON`) → ปรับ `sqlite_sequence` ให้เท่าต้นทาง → สร้าง index → สร้าง trigger (หลังใส่ข้อมูล จึงไม่ชน trigger แบบ append-only) · ค่าทุกค่ายังส่งเป็น bind parameter แต่ตัวเลขที่ bind มาถึง SQLite เป็น REAL (ทั้ง D1 REST และ node:sqlite) คอลัมน์ที่ไม่มี INTEGER affinity จะเก็บเป็น REAL ต่อไป โดยเฉพาะ `sqlite_sequence.seq` ที่ไม่มีชนิดข้อมูล สคริปต์จึงอ่าน `typeof()` จากต้นทาง และถ้าต้นทางเก็บเป็น INTEGER จะเขียนด้วย `CAST(? AS INTEGER)` เพื่อให้ชนิดการเก็บตรงกับ production |
+| `scripts/d1-move/verify.mjs` | เทียบต้นทางกับปลายทาง: object ทุกตัวใน `sqlite_master` (ตาราง index trigger view), จำนวนแถวและแฮชเนื้อหา SHA-256 ต่อตาราง (เรียงแถวแล้วแฮช ไม่ขึ้นกับลำดับ แยกชนิดค่า null/ตัวเลข/ข้อความ), ชนิดการเก็บของทุกค่า (`typeof()` ต่อตาราง เพราะแฮชที่ผ่าน JSON มองไม่เห็นความต่างระหว่าง INTEGER 5 กับ REAL 5.0), `sqlite_sequence` รวมชนิดการเก็บของ `seq`, และ `PRAGMA foreign_key_check` บนปลายทาง · ไม่ผ่านจะจบด้วย exit 1 |
 | `scripts/d1-move/lib.mjs` | ตัวเชื่อมฐานข้อมูล: `local:<ไฟล์>` (SQLite ในเครื่อง) หรือ `d1:<uuid>` (REST API `/query`) |
 
 - ต้นทางเปิดแบบอ่านอย่างเดียว สคริปต์ยอมส่งเฉพาะ `SELECT` และ `PRAGMA` ที่อ่านค่า และเปิดไฟล์ในเครื่องแบบ read-only
-- ปฏิเสธถ้าต้นทางกับปลายทางเป็นฐานเดียวกัน ถ้าปลายทางคือ production `nes-game` (`65eaf360-…`) หรือ dev `nes-game-dev` และถ้าปลายทางมี object อยู่แล้ว (ปลายทางต้องเป็นฐานใหม่ที่ว่าง)
+- ปฏิเสธถ้าต้นทางกับปลายทางเป็นฐานเดียวกัน ถ้าปลายทางคือ production `nes-game` (`65eaf360-…`) หรือ dev `nes-game-dev` (`6a7404ed-…`) โดยไม่มีตัวเลือกใดปลดการปฏิเสธนี้ และถ้าปลายทางมี object อยู่แล้ว (ปลายทางต้องเป็นฐานใหม่ที่ว่าง)
 - ข้อมูลรับรองของ D1 อ่านจาก env เท่านั้น: `CLOUDFLARE_ACCOUNT_ID` และ `CLOUDFLARE_API_TOKEN` (ต้นทางใช้สิทธิ์อ่าน D1 ได้ ปลายทางต้องมีสิทธิ์แก้ D1) ไม่พิมพ์ค่าออกมา
 - ข้าม `_cf_KV` ซึ่งเป็นตารางภายในของ D1
 
@@ -64,12 +64,13 @@ node scripts/d1-move/copy.mjs   --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18
 node scripts/d1-move/verify.mjs --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18 --target d1:<NEW_APAC_ID>
 ```
 
-### ผลซ้อมในเครื่อง (27 ธ.ค. 2026)
+### ผลซ้อมในเครื่อง (28 ธ.ค. 2026, หลังแก้ชนิดการเก็บ INTEGER)
 
-อ่าน schema และข้อมูลทั้งหมดของ production `nes-game` แบบอ่านอย่างเดียว แล้วสร้างเป็นไฟล์ SQLite ในเครื่อง (`/tmp/nes-d1-apac-rehearsal/source.sqlite` ไม่อยู่ใน repo) จากนั้นคัดลอกไปไฟล์ใหม่และตรวจ
+อ่าน schema และข้อมูลทั้งหมดของ production `nes-game` แบบอ่านอย่างเดียว แล้วสร้างเป็นไฟล์ SQLite ในเครื่อง (`/tmp/nes-d1-apac-rehearsal/source.sqlite` ไม่อยู่ใน repo) ไฟล์ต้นทางนี้เคยเก็บ `sqlite_sequence.seq` เป็น REAL เพราะตอนสร้างไฟล์ bind ตัวเลขผ่าน node:sqlite จึงแปลงกลับเป็น INTEGER ก่อนซ้อม ให้ตรงกับ production จากนั้นคัดลอกไปไฟล์ใหม่และตรวจ
 
 - copy: 86 ตาราง, 822 แถว, 94 index (อีก 75 index เป็นของ PRIMARY KEY/UNIQUE ที่ SQLite สร้างเองพร้อมตาราง), 33 trigger, `sqlite_sequence` 19 แถว ใช้เวลา ~0.15 วินาที
-- verify: ทุกตาราง ok, schema object ต้นทาง 213 = ปลายทาง 213, `sqlite_sequence` ตรงกัน, `foreign_key_check` ไม่พบข้อผิด → `VERIFY OK`
+- verify: ทุกตาราง ok ทั้งแฮชเนื้อหาและชนิดการเก็บ, schema object ต้นทาง 213 = ปลายทาง 213, `sqlite_sequence` ตรงกันทั้งค่าและชนิดการเก็บ (`seq` เป็น INTEGER ทั้ง 19 แถว), `foreign_key_check` ไม่พบข้อผิด → `VERIFY OK`
+- ลองทำให้ `seq` ปลายทางเป็น REAL: verify จับได้และจบด้วย `VERIFY FAILED` (exit 1) ส่วนผลซ้อมรอบก่อนหน้าซึ่งปลายทางเก็บ `seq` เป็น REAL ก็ถูกจับได้เช่นกัน
 - รูป wish ขนาดใหญ่สุด (195,712 ตัวอักษร) คัดลอกครบ
 - ไฟล์ต้นทางไม่เปลี่ยน (sha256 ก่อนและหลังเท่ากัน)
 - การปฏิเสธทำงาน: ปลายทางที่ไม่ว่าง, ต้นทางกับปลายทางเป็นฐานเดียวกัน, ปลายทางเป็น dev

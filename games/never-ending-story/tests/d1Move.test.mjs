@@ -1,12 +1,13 @@
 // D1 move copy/verify scripts (scripts/d1-move): full copy with bound parameters, large values, foreign keys,
 // append-only triggers, sqlite_sequence, refusals (same db, non-empty target, production/dev target, source writes),
-// and verify catches changed content.
+// INTEGER storage class kept in columns without INTEGER affinity and in sqlite_sequence,
+// and verify catches changed content and storage-class differences.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { copyDatabase } from '../scripts/d1-move/copy.mjs';
+import { copyDatabase, parseArgs } from '../scripts/d1-move/copy.mjs';
 import { verifyDatabase } from '../scripts/d1-move/verify.mjs';
 import { parseEndpoint, openEndpoint, readOnly, PROD_D1_ID, DEV_D1_ID } from '../scripts/d1-move/lib.mjs';
 
@@ -31,13 +32,17 @@ const file = (name) => path.join(dir, name);
     DELETE FROM parent WHERE id = 3;
     INSERT INTO child (parent_id, prev_id, big) VALUES (1, NULL, '${'A'.repeat(195712)}'), (2, 1, 'small');
     UPDATE sqlite_sequence SET seq = 7 WHERE name = 'child';
+    -- No declared type: no affinity, so a bound number would stay REAL unless cast.
+    CREATE TABLE loose (k TEXT, v, w BLOB);
+    INSERT INTO loose VALUES ('int', 5, 6), ('real', 2.5, 7.5), ('text', '5', NULL), ('null', NULL, 8);
   `);
+  assert.deepEqual(db.prepare('SELECT DISTINCT typeof(seq) t FROM sqlite_sequence').all().map((x) => x.t), ['integer']);
   db.close();
 }
 
 const r = await copyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
-assert.equal(r.tables, 2);
-assert.equal(r.rows, 4);
+assert.equal(r.tables, 3);
+assert.equal(r.rows, 8);
 assert.equal(r.indexes, 2);
 assert.equal(r.triggers, 2);
 let v = await verifyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
@@ -49,6 +54,8 @@ assert.equal(v.ok, true, v.problems.join('; '));
   const seq = Object.fromEntries(d.prepare('SELECT name, seq FROM sqlite_sequence').all().map((x) => [x.name, x.seq]));
   assert.equal(seq.parent, 3, 'sqlite_sequence keeps source high-water mark');
   assert.equal(seq.child, 7, 'sequence ahead of MAX(id) is preserved');
+  assert.deepEqual(d.prepare('SELECT name, typeof(seq) t FROM sqlite_sequence ORDER BY name').all().map((x) => x.name + ':' + x.t), ['child:integer', 'parent:integer'], 'sqlite_sequence.seq stored as INTEGER');
+  assert.deepEqual(d.prepare('SELECT k, typeof(v) tv, typeof(w) tw FROM loose ORDER BY k').all().map((x) => [x.k, x.tv, x.tw].join(':')), ['int:integer:integer', 'null:null:integer', 'real:real:real', 'text:text:null'], 'storage classes kept in columns without INTEGER affinity');
   assert.equal(d.prepare("SELECT count(*) n FROM sqlite_master WHERE type='trigger'").get().n, 2);
   assert.throws(() => d.prepare('DELETE FROM child').run(), /append-only/, 'triggers active on target');
   d.close();
@@ -59,6 +66,10 @@ await assert.rejects(copyDatabase(local('src.sqlite'), local('dst.sqlite'), { lo
 await assert.rejects(copyDatabase(local('src.sqlite'), local('src.sqlite'), { log: quiet }), /same database/);
 await assert.rejects(copyDatabase(local('src.sqlite'), parseEndpoint('d1:' + PROD_D1_ID), { log: quiet }), /production/);
 await assert.rejects(copyDatabase(local('src.sqlite'), parseEndpoint('d1:' + DEV_D1_ID), { log: quiet }), /dev D1/);
+// The removed --allow-prod-target flag is an unknown argument now; nothing unlocks production or dev as a target.
+assert.throws(() => parseArgs(['--source', 'local:a', '--target', 'd1:' + DEV_D1_ID, '--allow-prod-target']), /unknown argument --allow-prod-target/);
+await assert.rejects(copyDatabase(local('src.sqlite'), parseEndpoint('d1:' + DEV_D1_ID), { allowProdTarget: true, log: quiet }), /dev D1/);
+await assert.rejects(copyDatabase(local('src.sqlite'), parseEndpoint('d1:' + PROD_D1_ID), { allowProdTarget: true, log: quiet }), /production/);
 {
   const src = readOnly(await openEndpoint(local('src.sqlite'), { readOnly: true }));
   assert.throws(() => src.query("INSERT INTO parent (name) VALUES ('z')"), /read-only/);
@@ -84,6 +95,33 @@ await assert.rejects(copyDatabase(local('src.sqlite'), parseEndpoint('d1:' + DEV
   v = await verifyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
   assert.equal(v.ok, false);
   assert.ok(v.problems.some((p) => p.includes('schema missing in target')), v.problems.join('; '));
+}
+
+// Verify detects INTEGER vs REAL in sqlite_sequence, which the value comparison alone cannot see.
+{
+  const d = new DatabaseSync(file('dst.sqlite'));
+  d.exec("UPDATE sqlite_sequence SET seq = CAST(seq AS REAL) WHERE name = 'child'");
+  assert.equal(d.prepare("SELECT typeof(seq) t FROM sqlite_sequence WHERE name = 'child'").get().t, 'real');
+  d.close();
+  v = await verifyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
+  assert.equal(v.ok, false);
+  assert.ok(v.problems.some((p) => p.includes('sqlite_sequence differs')), v.problems.join('; '));
+  const d2 = new DatabaseSync(file('dst.sqlite'));
+  d2.exec("UPDATE sqlite_sequence SET seq = CAST(seq AS INTEGER) WHERE name = 'child'");
+  d2.exec("CREATE TRIGGER child_frozen BEFORE UPDATE ON child BEGIN SELECT RAISE(ABORT, 'append-only'); END"); // dropped by the previous check
+  d2.close();
+  v = await verifyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
+  assert.equal(v.ok, true, v.problems.join('; '));
+}
+// Verify detects INTEGER vs REAL in a column without INTEGER affinity; the JSON content hash stays equal.
+{
+  const d = new DatabaseSync(file('dst.sqlite'));
+  d.exec("UPDATE loose SET v = CAST(v AS REAL) WHERE k = 'int'");
+  d.close();
+  v = await verifyDatabase(local('src.sqlite'), local('dst.sqlite'), { log: quiet });
+  assert.equal(v.ok, false);
+  assert.ok(v.problems.some((p) => p.includes('storage class differs in loose')), v.problems.join('; '));
+  assert.ok(!v.problems.some((p) => p.includes('content hash differs in loose')), 'content hash alone hides the difference: ' + v.problems.join('; '));
 }
 
 fs.rmSync(dir, { recursive: true, force: true });

@@ -129,8 +129,18 @@ export async function userTables(db) {
 }
 
 export async function tableColumns(db, table) {
+  return (await tableColumnInfo(db, table)).map((c) => c.name);
+}
+
+/** Column names with declared types (for affinity). */
+export async function tableColumnInfo(db, table) {
   const info = await db.query(`PRAGMA table_info(${q(table)})`);
-  return info.map((c) => c.name);
+  return info.map((c) => ({ name: c.name, type: c.type ?? '' }));
+}
+
+/** SQLite gives INTEGER affinity only when the declared type contains "INT". */
+export function hasIntegerAffinity(declType) {
+  return /INT/i.test(String(declType ?? ''));
 }
 
 /** Target must hold no user objects (a fresh D1 only has _cf_KV). */
@@ -166,8 +176,33 @@ export async function tableDigest(db, table, cols) {
 export async function readSequence(db) {
   const has = await db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'");
   if (!has.length) return [];
-  const rows = await db.query('SELECT name, seq FROM sqlite_sequence ORDER BY name');
-  return rows.map((r) => ({ name: r.name, seq: Number(r.seq) }));
+  // seq has no affinity; keep its storage class (typeof) because JSON turns INTEGER 5 and REAL 5.0 into the same number.
+  const rows = await db.query('SELECT name, seq, typeof(seq) AS seq_type FROM sqlite_sequence ORDER BY name');
+  return rows.map((r) => ({ name: r.name, seq: Number(r.seq), seq_type: r.seq_type }));
+}
+
+/** Prefix for typeof() aliases that no column of the table uses. */
+export function storageAlias(cols) {
+  let a = '__sc';
+  while (cols.some((c) => String(c).startsWith(a))) a += '_';
+  return a;
+}
+
+/**
+ * Order-independent digest of the storage class (typeof) of every value in a table.
+ * The value hash goes through JSON, where INTEGER 5 and REAL 5.0 look identical, so this catches
+ * integer-vs-real differences in columns without INTEGER affinity. Reads only typeof(), not the values.
+ */
+export async function tableStorageDigest(db, table, cols) {
+  const alias = storageAlias(cols);
+  const sel = cols.map((c, i) => `typeof(${q(c)}) AS ${q(alias + i)}`).join(', ');
+  const rows = await db.query(`SELECT ${sel} FROM ${q(table)}`);
+  const enc = rows.map((r) => cols.map((c, i) => r[alias + i]).join(',')).sort();
+  const h = createHash('sha256');
+  for (const e of enc) h.update(e + ';');
+  const classes = {};
+  for (const e of enc) for (const t of e.split(',')) classes[t] = (classes[t] ?? 0) + 1;
+  return { rows: rows.length, sha256: h.digest('hex'), classes };
 }
 
 export function schemaKey(o) {
