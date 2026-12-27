@@ -14,5 +14,6 @@ export { SEASON_CACHE_KEY } from './store.ts';
 export { SEASON_FISH_ITEM_ID } from './seasonItems.ts';
 export { default as SeasonFishAlbum } from './SeasonFishAlbum.svelte';
 export { default as SeasonFishReward } from './SeasonFishReward.svelte';
+export { default as SeasonItemRewardScreen } from './SeasonItemRewardScreen.svelte';
 export { default as SeasonEntryCard } from './SeasonEntryCard.svelte';
 export { default as FishIcon } from './FishIcon.svelte';

@@ -44,7 +44,7 @@
   import { percentileCopy, submitBoardScore, type BoardSubmitResult } from '../../lib/leaderboard';
   import type { PercentileCopy } from '../../lib/boardLeaderboard';
   import { formatScore, liveScore, scoreBreakdownFor, starChecklistFor, starConditionsFor, type ScoreLine, type SpeedTier, type StarCheck, type TimeBonusMode } from './ruleSets.ts';
-  import { SeasonFishAlbum, SeasonFishReward, awardSeasonFish, onSeasonChange, refreshSeason, seasonAlbum, type SeasonFishAward } from '../season-fish';
+  import { SeasonFishAlbum, SeasonFishReward, SeasonItemRewardScreen, awardSeasonFish, onSeasonChange, refreshSeason, seasonAlbum, type SeasonFishAward } from '../season-fish';
   import { currentFishSeason } from '../season-fish/catalog.ts';
   import { parseStarBank, recordBoardStars, starsByDifficulty, totalStars, type StarBank } from './starBank.ts';
   import {
@@ -136,8 +136,10 @@
   let phase = $state<Phase>('intro');
   /** Win screen: the score breakdown sits collapsed under the total score and opens only when the player asks (reset on every new result). */
   let breakdownOpen = $state(false);
-  // Season fish (season-fish 0.1.1): the batch of fish drawn from leftover ปลาทู lives, shown on the win Results screen.
+  // Season fish (season-fish 0.1.2): the batch of fish drawn from leftover ปลาทู lives. The win Score Summary only shows a
+  // «รับไอเท็มเพิ่ม» CTA; the drawn fish are revealed on the separate Item Reward screen (itemRewardOpen).
   let seasonAward = $state<SeasonFishAward | null>(null);
+  let itemRewardOpen = $state(false);
   let seasonAlbumOpen = $state(false);
   let seasonTick = $state(0);
   const seasonNow = currentFishSeason();
@@ -461,6 +463,7 @@
     if (!run) return;
     hint = null;
     seasonAward = null;
+    itemRewardOpen = false;
     const tutorial = !!run.puzzle.tutorial;
     if (!tutorial) {
       combo = pauseCombo(combo, performance.now());
@@ -528,6 +531,8 @@
     if (phase === 'challenge') { if (challengeFromOutside) onExit(); else leaveChallenge(); return; }
     // A challenge board, its result or a lesson opened from the rules returns to the Challenge Intro first.
     if (challenge) { showChallengeIntro(challenge); return; }
+    // Item Reward screen (season-fish 0.1.2): Back returns to the Score Summary first.
+    if (itemRewardOpen && phase === 'end') { itemRewardOpen = false; return; }
     toLobby();
   }
   $effect(() => {
@@ -1167,6 +1172,11 @@
       </svg>
       </div>
       <div class="mwd-results-scroll">
+        {#if itemRewardOpen && result.won && seasonAward}
+          <!-- Dedicated Item Reward screen (season-fish 0.1.2, Revision 3): replaces the Score Summary while open. -->
+          <SeasonItemRewardScreen award={seasonAward} hasNext={!result.tutorial && result.won} onAlbum={() => (seasonAlbumOpen = true)}
+            onBack={() => (itemRewardOpen = false)} onNext={() => { itemRewardOpen = false; afterWin(nextBoard); }} />
+        {:else}
         <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
           {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
           <div class="mwd-hello" aria-hidden="true">
@@ -1216,7 +1226,7 @@
               </div>
             {/if}
             {#if result.won && seasonAward}
-              <SeasonFishReward award={seasonAward} onOpen={() => (seasonAlbumOpen = true)} />
+              <SeasonFishReward award={seasonAward} onOpen={() => (itemRewardOpen = true)} />
             {/if}
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
@@ -1242,6 +1252,7 @@
           {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
         </section>
+        {/if}
       </div>
     </section>
   {:else if phase === 'building'}

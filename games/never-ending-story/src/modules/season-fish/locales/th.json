@@ -17,5 +17,12 @@
   "seasonFish.batchRights": "สุ่มจากปลาทูที่เหลือ {n} ตัว",
   "seasonFish.batchTap": "แตะเพื่อเปิดสมุดสะสมปลา",
   "seasonFish.batchOpen": "สุ่มจากปลาทูที่เหลือ {rights} ตัว ได้ปลาประจำซีซัน {n} ตัว แตะเพื่อเปิดสมุดสะสมปลา",
-  "seasonFish.newTag": "ใหม่!"
+  "seasonFish.newTag": "ใหม่!",
+  "seasonFish.itemsCta": "รับไอเท็มเพิ่ม (ปลา {n} ตัว)",
+  "seasonFish.itemsCtaLabel": "รับไอเท็มเพิ่ม ปลาประจำซีซัน {n} ตัว สุ่มจากปลาทูที่เหลือ {rights} ตัว เปิดหน้ารับไอเท็ม",
+  "seasonFish.itemsTitle": "ได้รับไอเท็มเพิ่ม!",
+  "seasonFish.itemsCount": "ปลาประจำซีซัน {n} ตัว",
+  "seasonFish.itemsAlbum": "เปิดสมุดสะสมปลา",
+  "seasonFish.itemsBack": "กลับหน้าสรุปคะแนน",
+  "seasonFish.itemsNext": "กระดานถัดไป"
 }
