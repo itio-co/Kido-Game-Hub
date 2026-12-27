@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Game-wide Season entry (season-fish 0.1.0) for the NES practice hub (มุมฝึกเล่น): season name, species progress and total
+   * Game-wide Season entry (season-fish 0.1.0) for the NES home page (ห้องของฉัน, season-fish 0.1.4; was on the practice hub มุมฝึกเล่น): season name, species progress and total
    * fish. Tapping opens the same Season Fish Album as the Meawdoku Lobby widget.
    */
   import { onMount } from 'svelte';

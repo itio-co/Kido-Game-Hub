@@ -31,6 +31,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
+  import { SeasonEntryCard } from './modules/season-fish';
   import ShowcaseView from './components/ShowcaseView.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Sheet from './components/Sheet.svelte';
@@ -1263,6 +1264,13 @@
       {/if}
     {/if}
 
+    <!-- Season entry on the home page (season-fish 0.1.4, story nes-season-card-home): the same card that was on มุมฝึกเล่น, for every player. -->
+    {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
+      <div class="room-season" data-testid="room-season">
+        <SeasonEntryCard />
+      </div>
+    {/if}
+
     {#if overlay === 'theme' && session.screen === 'player-room'}
       <ThemeSheet
         value={parseTheme(save.player.uiTheme)}
@@ -1415,6 +1423,17 @@
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
+  /* Season entry card on the home page: full width just under the GOD bubble's default spot (status bar bottom 48px +
+     GOD bubble 64px + 12px), on the ceiling band of the room art, above the souvenir-shelf hotspot. */
+  .room-season {
+    position: absolute;
+    z-index: 5;
+    left: 12px;
+    right: 12px;
+    top: calc(var(--app-status-h, 60px) + 64px);
+  }
+  .room-season :global(.ssn-entry) { margin: 0; }
+
   .theme-chip {
     position: absolute;
     left: 12px;
