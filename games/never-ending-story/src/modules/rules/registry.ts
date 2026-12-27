@@ -24,8 +24,15 @@ export type RuleSetDef = {
   group?: string;
 };
 
-const defs = new Map<string, RuleSetDef>();
-let overrides: Record<string, RuleSet> = {};
+/**
+ * One registry per page, even when a standalone module chunk (dist/modules/<id>/*.js) bundles its own copy of this file:
+ * the state lives on globalThis, so rule overrides the host loaded from GET /api/rules also apply inside lab modules.
+ */
+type RegistryState = { defs: Map<string, RuleSetDef>; overrides: Record<string, RuleSet> };
+const STATE_KEY = Symbol.for('nes.rules.registry');
+const holder = globalThis as typeof globalThis & { [STATE_KEY]?: RegistryState };
+const state: RegistryState = (holder[STATE_KEY] ??= { defs: new Map<string, RuleSetDef>(), overrides: {} });
+const defs = state.defs;
 
 export const ID_RE = /^[a-z0-9][a-z0-9:_.-]{0,63}$/;
 export const SCOPE_RE = /^[A-Za-z0-9_.-]{1,48}$/;
@@ -48,10 +55,10 @@ export function defaultsOf(def: RuleSetDef, scope?: string): RuleSet {
 
 /** Replace every stored override (what the server sent, or the cached copy). Anything that is not an object is dropped. */
 export function setRuleOverrides(map: Record<string, unknown> | null | undefined): void {
-  overrides = {};
-  for (const [k, v] of Object.entries(map ?? {})) if (v && typeof v === 'object') overrides[k] = v as RuleSet;
+  state.overrides = {};
+  for (const [k, v] of Object.entries(map ?? {})) if (v && typeof v === 'object') state.overrides[k] = v as RuleSet;
 }
-export const ruleOverrides = (): Readonly<Record<string, RuleSet>> => overrides;
+export const ruleOverrides = (): Readonly<Record<string, RuleSet>> => state.overrides;
 
 /** The stored override that applies to `id` / `scope` (own scope, then own id, then the fallback id), or null. Valid ones only. */
 export function overrideFor(id: string, scope?: string | null): RuleSet | null {
@@ -59,7 +66,7 @@ export function overrideFor(id: string, scope?: string | null): RuleSet | null {
   if (!def) return null;
   const keys = [scope ? keyOf(id, scope) : '', id, def.fallback ?? ''].filter(Boolean);
   for (const k of keys) {
-    const o = overrides[k];
+    const o = state.overrides[k];
     if (o && !validateRuleSet(o, { metrics: def.metrics, outcomes: def.outcomes }).length) return o;
   }
   return null;

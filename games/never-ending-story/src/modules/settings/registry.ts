@@ -11,8 +11,15 @@ import { FIELD_RE, NAME_RE, fieldErrors, settingsKey, type Field, type Problem, 
 import { parseTiers, tierErrors } from './tiers.ts';
 
 type AnyDef = SettingsDef<any>;
-const defs = new Map<string, AnyDef>();
-let stored: Record<string, Values> = {};
+/**
+ * One registry per page, even when a standalone module chunk (dist/modules/<id>/*.js) bundles its own copy of this file:
+ * the state lives on globalThis, so settings the host loaded from GET /api/settings also apply inside lab modules.
+ */
+type RegistryState = { defs: Map<string, AnyDef>; stored: Record<string, Values> };
+const STATE_KEY = Symbol.for('nes.settings.registry');
+const holder = globalThis as typeof globalThis & { [STATE_KEY]?: RegistryState };
+const state: RegistryState = (holder[STATE_KEY] ??= { defs: new Map<string, AnyDef>(), stored: {} });
+const defs = state.defs;
 
 export const defsKey = (ns: string, id: string): string => `${ns}:${id}`;
 
@@ -104,17 +111,17 @@ export const listSettingsFor = (owner: string): AnyDef[] => listSettings().filte
 
 /** Replace every stored value set (GET /api/settings or the God page). Keys `ns:id[@scope]` -> values. Non-objects are dropped. */
 export function setSettingOverrides(map: Record<string, unknown> | null | undefined): void {
-  stored = {};
+  state.stored = {};
   for (const [k, v] of Object.entries(map ?? {})) {
     const vals = v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown }).values : v;
-    if (vals && typeof vals === 'object' && !Array.isArray(vals)) stored[k] = vals as Values;
+    if (vals && typeof vals === 'object' && !Array.isArray(vals)) state.stored[k] = vals as Values;
   }
 }
-export const settingOverrides = (): Readonly<Record<string, Values>> => stored;
+export const settingOverrides = (): Readonly<Record<string, Values>> => state.stored;
 
 /** Was anything stored for this def at this scope ('' = all scopes)? Rules fields count too. */
 export function isStored(def: AnyDef, scope = ''): boolean {
-  if (stored[settingsKey(def.ns, def.id, scope)]) return true;
+  if (state.stored[settingsKey(def.ns, def.id, scope)]) return true;
   const rules = ruleOverrides();
   return def.fields.some((f) => f.type === 'rules' && !!rules[keyOf(f.ruleSet, scope || null)]);
 }
@@ -129,7 +136,7 @@ export function resolveSettings(ns: string, id: string, scope?: string | null): 
   if (!def) throw new Error(`unknown settings "${ns}:${id}"`);
   const base = defaultsOf(def, scope);
   const out: Values = { ...base };
-  for (const layer of [stored[settingsKey(ns, id)], scope ? stored[settingsKey(ns, id, scope)] : undefined]) {
+  for (const layer of [state.stored[settingsKey(ns, id)], scope ? state.stored[settingsKey(ns, id, scope)] : undefined]) {
     if (!layer) continue;
     for (const f of def.fields) {
       if (f.type === 'rules' || !(f.id in layer)) continue;
