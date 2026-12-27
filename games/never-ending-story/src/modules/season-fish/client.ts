@@ -27,18 +27,26 @@ export type SeasonFishAward = {
   rights?: number;
 };
 
-const listeners = new Set<() => void>();
-let memory: SeasonCache | null = null;
+/**
+ * One client cache per page, even when a standalone module chunk (dist/modules/<id>/*.js, e.g. Meawdoku) bundles its own
+ * copy of this file: the state lives on globalThis, so fish drawn inside the Meawdoku chunk reach the host's
+ * Season entry card and album listeners, and a later save never writes a stale copy back over the saved cache.
+ */
+type ClientState = { listeners: Set<() => void>; memory: SeasonCache | null };
+const STATE_KEY = Symbol.for('nes.season-fish.client');
+const holder = globalThis as typeof globalThis & { [STATE_KEY]?: ClientState };
+const state: ClientState = (holder[STATE_KEY] ??= { listeners: new Set<() => void>(), memory: null });
+const listeners = state.listeners;
 
 const storage = () => (typeof localStorage === 'undefined' ? null : appStorage);
 
 function cache(): SeasonCache {
-  if (!memory) memory = readCache(storage());
-  return memory;
+  if (!state.memory) state.memory = readCache(storage());
+  return state.memory;
 }
 
 function save(next: SeasonCache): void {
-  memory = next;
+  state.memory = next;
   writeCache(storage(), next);
   for (const l of listeners) l();
 }

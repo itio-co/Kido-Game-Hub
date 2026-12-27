@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.6",
+      "date": "2026-12-27",
+      "title": {
+        "en": "Season fish collection, helper item bag, Wish chat & emoji, and a shared combo module",
+        "th": "สะสมปลาประจำซีซัน กระเป๋าไอเทมตัวช่วย ห้องพูดคุยและอิโมจิในคำขอ และโมดูลคอมโบกลาง"
+      },
+      "body": {
+        "en": "season@0.1.0 + season-fish@0.1.3: a new core Season system and a seasonal fish collection of 8 ornamental pond fish. On a Meawdoku win, the leftover ปลาทู lives become draw rights, all drawn at once in one headless batch. The win first shows a leftover summary, then tap continue to face-down fish cards that flip open quickly one by one, then the score summary with share. The Meawdoku Lobby and มุมฝึกเล่น show a «ซีซัน · สะสมปลา» card that opens the Season Fish Album. item-bag@0.1.0: shared stackable helper items live in the existing bag under a ตัวช่วย tab, starting with หลอดไฟคำใบ้; in Meawdoku and Sudoku, when the free hints run out the hint button can spend a hint bulb. god@2.27.0 / god-mode@1.16.0 / kido-ui-bridge@0.1.3: the in-game wish detail gets a chat thread with emoji reactions (Wish #16). combo@0.1.0: Meawdoku combo logic moves to a shared combo module with the same rules and look. rules@0.1.1 / settings@0.1.3: standalone Lab games now use the God star rules and settings loaded by the host.",
+        "th": "season@0.1.0 + season-fish@0.1.3: ระบบซีซันแกนกลางใหม่ และสมุดสะสมปลาประจำซีซัน 8 ชนิด เป็นปลาสวยงามในบ่อ เมื่อชนะกระดานเหมียวดูกุ ชีวิตปลาทูที่เหลือจะเป็นสิทธิ์สุ่มปลา และสุ่มทั้งหมดพร้อมกันในครั้งเดียว หน้าชนะแสดงสรุปสิ่งที่เหลือก่อน กดไปต่อแล้วการ์ดปลาที่คว่ำอยู่จะพลิกเปิดทีละใบอย่างรวดเร็ว จากนั้นเป็นหน้าสรุปคะแนนพร้อมปุ่มแชร์ Lobby เหมียวดูกุและมุมฝึกเล่นมีการ์ด «ซีซัน · สะสมปลา» แตะเพื่อเปิดสมุดสะสมปลา item-bag@0.1.0: ไอเทมตัวช่วยแบบสะสมได้เก็บในกระเป๋าเดิมใต้แท็บ ตัวช่วย เริ่มจากหลอดไฟคำใบ้ ในเหมียวดูกุและซูโดกุ เมื่อคำใบ้ฟรีหมด ปุ่มคำใบ้จะใช้หลอดไฟคำใบ้แทนได้ god@2.27.0 / god-mode@1.16.0 / kido-ui-bridge@0.1.3: หน้ารายละเอียดคำขอในเกมมีห้องพูดคุยพร้อมอิโมจิ (Wish #16) combo@0.1.0: ตรรกะคอมโบของเหมียวดูกุย้ายไปโมดูลคอมโบกลาง กติกาและหน้าตาเดิม rules@0.1.1 / settings@0.1.3: เกมแล็บแบบ standalone ใช้กติกาดาวและการตั้งค่าที่ God ตั้งไว้จาก host แล้ว"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.6"
+    },
+    {
       "version": "0.13.5",
       "date": "2026-12-26",
       "title": {

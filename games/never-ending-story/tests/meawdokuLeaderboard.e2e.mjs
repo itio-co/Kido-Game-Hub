@@ -20,6 +20,23 @@ const seed = JSON.stringify({
   },
 });
 
+// season-fish 0.1.3 (Revision 4): a Meawdoku win that drew seasonal fish shows the leftover summary, then the card draw,
+// before the score summary (mwd-win). Step through both when they appear; a win with no fish shows mwd-win directly.
+async function reachWinSummary(page, timeout = 8000) {
+  const win = page.locator('[data-testid="mwd-win"]');
+  const leftover = page.locator('[data-testid="season-leftover"]');
+  const cards = page.locator('[data-testid="season-card-draw"]');
+  await win.or(leftover).or(cards).first().waitFor({ timeout });
+  if (await leftover.isVisible()) {
+    await page.locator('[data-testid="season-leftover-continue"]').click();
+    await cards.or(win).first().waitFor({ timeout });
+  }
+  if (await cards.isVisible()) {
+    await page.locator('[data-testid="season-card-draw-continue"]').click({ timeout });
+  }
+  await win.waitFor({ timeout });
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 
 /** mode: { total, rank, percentile, top, offline } keyed by challengeId, or a default. */
@@ -67,7 +84,7 @@ async function win(page, difficulty, board) {
   for (let row = 0; row < p.size; row++) {
     await page.locator('[data-testid="mwd-cell"][data-cell="' + (row * p.size + p.solution[row]) + '"]').click({ clickCount: 2, delay: 30 });
   }
-  await page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 15000 });
+  await reachWinSummary(page, 15000);
 }
 
 const topRows = (n, meRank) => Array.from({ length: n }, (_, i) => ({
