@@ -41,13 +41,41 @@ Cloudflare (ตรวจแบบอ่านอย่างเดียว 27 �
 | AUTOINCREMENT | 26 ตาราง · `sqlite_sequence` มี 19 แถว | ต้องคัดลอก `sqlite_sequence` ด้วย ไม่อย่างนั้น id ใหม่อาจซ้ำของเดิมที่ถูกลบไปแล้ว |
 | **แถวใหญ่** | `god_wish_images.b64` ยาวสุด 194,092 ตัวอักษร (9 จาก 11 แถวเกิน 100 KB) · `god_wishes.shot_b64` ยาวสุด 195,712 (แถวรวมยาวสุด 214,209; 18 แถวเกิน 90 KB) | **สำคัญ:** D1 จำกัดคำสั่ง SQL ไว้ 100,000 ไบต์ ไฟล์ dump ที่มี INSERT แบบข้อความตรง ๆ ของแถวเหล่านี้จะนำเข้าไม่ได้ (`Statement too long`) ต้องส่งค่าแบบ bind parameter ซึ่งรับได้ถึง 2 MB ต่อค่า |
 
-## 3. วิธีคัดลอกที่เลือก
+## 3. วิธีคัดลอกและตรวจ (สคริปต์)
 
-ใช้ `wrangler d1 export` เฉพาะ **schema** (`--no-data`) แล้วนำเข้า schema ในฐานใหม่ จากนั้นคัดลอก **ข้อมูล** ด้วยสคริปต์ที่อ่านทีละตารางผ่าน D1 `/query` แล้วเขียนลงฐานใหม่ด้วย bind parameter (แบ่งเป็นชุดด้วย `batch`) วิธีนี้เลี่ยงปัญหาแถวใหญ่เกิน 100 KB และคัดลอก `sqlite_sequence` ได้ตรง ๆ
+ไม่ใช้ `wrangler d1 export` เพราะระหว่าง export ฐานต้นทางจะถูกบล็อก สคริปต์อ่าน schema จาก `sqlite_master` ผ่าน D1 `/query` แทน
 
-ทางเลือกสำรอง: export ทั้งฐานเป็น SQL แล้วแยก INSERT ของ `god_wishes` และ `god_wish_images` ออกมาเขียนใหม่ด้วย bind parameter ยุ่งกว่าและต้องระวังลำดับ trigger
+| สคริปต์ | หน้าที่ |
+|---|---|
+| `scripts/d1-move/copy.mjs` | คัดลอกทั้งฐาน: สร้างตาราง → ใส่ข้อมูลทุกตารางด้วย bind parameter (แบ่งหน้าอ่านทีละ 50 แถว เขียนเป็นชุดไม่เกิน ~4 MB หรือ 200 คำสั่ง บน D1 แต่ละชุดนำหน้าด้วย `PRAGMA defer_foreign_keys = ON`) → ปรับ `sqlite_sequence` ให้เท่าต้นทาง → สร้าง index → สร้าง trigger (หลังใส่ข้อมูล จึงไม่ชน trigger แบบ append-only) |
+| `scripts/d1-move/verify.mjs` | เทียบต้นทางกับปลายทาง: object ทุกตัวใน `sqlite_master` (ตาราง index trigger view), จำนวนแถวและแฮชเนื้อหา SHA-256 ต่อตาราง (เรียงแถวแล้วแฮช ไม่ขึ้นกับลำดับ แยกชนิดค่า null/ตัวเลข/ข้อความ), `sqlite_sequence`, และ `PRAGMA foreign_key_check` บนปลายทาง · ไม่ผ่านจะจบด้วย exit 1 |
+| `scripts/d1-move/lib.mjs` | ตัวเชื่อมฐานข้อมูล: `local:<ไฟล์>` (SQLite ในเครื่อง) หรือ `d1:<uuid>` (REST API `/query`) |
 
-ระหว่างคัดลอก ต้นทางต้องไม่มีการเขียน ใช้สวิตช์หยุดเขียนด้านล่าง
+- ต้นทางเปิดแบบอ่านอย่างเดียว สคริปต์ยอมส่งเฉพาะ `SELECT` และ `PRAGMA` ที่อ่านค่า และเปิดไฟล์ในเครื่องแบบ read-only
+- ปฏิเสธถ้าต้นทางกับปลายทางเป็นฐานเดียวกัน ถ้าปลายทางคือ production `nes-game` (`65eaf360-…`) หรือ dev `nes-game-dev` และถ้าปลายทางมี object อยู่แล้ว (ปลายทางต้องเป็นฐานใหม่ที่ว่าง)
+- ข้อมูลรับรองของ D1 อ่านจาก env เท่านั้น: `CLOUDFLARE_ACCOUNT_ID` และ `CLOUDFLARE_API_TOKEN` (ต้นทางใช้สิทธิ์อ่าน D1 ได้ ปลายทางต้องมีสิทธิ์แก้ D1) ไม่พิมพ์ค่าออกมา
+- ข้าม `_cf_KV` ซึ่งเป็นตารางภายในของ D1
+
+```bash
+cd games/never-ending-story
+# คัดลอก production -> ฐาน APAC ใหม่
+node scripts/d1-move/copy.mjs   --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18 --target d1:<NEW_APAC_ID>
+# ตรวจ
+node scripts/d1-move/verify.mjs --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18 --target d1:<NEW_APAC_ID>
+```
+
+### ผลซ้อมในเครื่อง (27 ธ.ค. 2026)
+
+อ่าน schema และข้อมูลทั้งหมดของ production `nes-game` แบบอ่านอย่างเดียว แล้วสร้างเป็นไฟล์ SQLite ในเครื่อง (`/tmp/nes-d1-apac-rehearsal/source.sqlite` ไม่อยู่ใน repo) จากนั้นคัดลอกไปไฟล์ใหม่และตรวจ
+
+- copy: 86 ตาราง, 822 แถว, 94 index (อีก 75 index เป็นของ PRIMARY KEY/UNIQUE ที่ SQLite สร้างเองพร้อมตาราง), 33 trigger, `sqlite_sequence` 19 แถว ใช้เวลา ~0.15 วินาที
+- verify: ทุกตาราง ok, schema object ต้นทาง 213 = ปลายทาง 213, `sqlite_sequence` ตรงกัน, `foreign_key_check` ไม่พบข้อผิด → `VERIFY OK`
+- รูป wish ขนาดใหญ่สุด (195,712 ตัวอักษร) คัดลอกครบ
+- ไฟล์ต้นทางไม่เปลี่ยน (sha256 ก่อนและหลังเท่ากัน)
+- การปฏิเสธทำงาน: ปลายทางที่ไม่ว่าง, ต้นทางกับปลายทางเป็นฐานเดียวกัน, ปลายทางเป็น dev
+- เทสต์ `tests/d1Move.test.mjs` ผ่าน
+
+ยังไม่ได้ซ้อมกับ D1 จริงบน Cloudflare เพราะยังไม่ได้รับอนุมัติให้สร้างฐานข้อมูล
 
 ## 4. สวิตช์หยุดเขียน `NES_MAINTENANCE` (ปิดไว้เป็นค่าเริ่มต้น)
 
@@ -62,23 +90,18 @@ Cloudflare (ตรวจแบบอ่านอย่างเดียว 27 �
 
 เวลาเป็นค่าประมาณ ข้อมูลเล็กจึงน่าจะเร็วกว่านี้
 
-0. **ก่อนวันสลับ (ไม่มีการหยุด):** merge PR นี้ผ่าน release ตามปกติ เพื่อให้โค้ดสวิตช์ขึ้น production · ซ้อมคัดลอกหนึ่งรอบ: สร้างฐานซ้อม `nes-game-apac-rehearsal` (`--location apac`) แล้วคัดลอกจาก production แบบอ่านอย่างเดียวโดยไม่หยุดเขียน ตรวจ schema และจำนวนแถว (ผลอาจต่างเล็กน้อยเพราะ production ยังมีการเขียน) แล้วลบฐานซ้อมได้ · เตรียมสคริปต์คัดลอกและสคริปต์ตรวจให้พร้อม
+0. **ก่อนวันสลับ (ไม่มีการหยุด):** merge PR นี้ผ่าน release ตามปกติ เพื่อให้โค้ดสวิตช์ขึ้น production · ซ้อมกับ D1 จริงหนึ่งรอบ: สร้างฐานซ้อม `nes-game-apac-rehearsal` (`--location apac`) รัน `copy.mjs` จาก production ไปฐานซ้อมโดยไม่หยุดเขียน แล้วรัน `verify.mjs` (จำนวนแถวอาจต่างเล็กน้อยเพราะ production ยังมีการเขียน แต่เป็นการทดสอบว่า REST API, bind parameter ของแถวใหญ่ และ batch ทำงานจริง) จากนั้นลบฐานซ้อมได้เมื่อคุณอนุมัติการลบ
 1. **สร้างฐานใหม่** (ถ้ายังไม่ได้สร้างตอนซ้อม): `npx wrangler d1 create nes-game-apac --location apac` แล้วจด id ใหม่ ตรวจ `running_in_region` เป็น APAC ห้ามใช้ `--update-config`
 2. **หยุดการเขียน** เลือกช่วงคนเล่นน้อย บันทึกเวลา ตั้ง `NES_MAINTENANCE=1` บน `nes-game` ตรวจ `GET /never/api/health` = 200 และ `GET /never/api/rules` = 503 `maintenance` รอ ~30 วินาทีให้ request ที่ค้างอยู่จบ
-3. **คัดลอก schema:** `npx wrangler d1 export nes-game --remote --no-data --output schema.sql` (ต้นทางถูกบล็อกชั่วครู่ระหว่าง export แต่ตอนนี้หยุดเขียนอยู่แล้ว) ตัดคำสั่งที่เกี่ยวกับ `_cf_KV` ถ้ามี แล้วนำเข้า `npx wrangler d1 execute nes-game-apac --remote --file schema.sql`
-4. **คัดลอกข้อมูลทุกตาราง** รวม `sqlite_sequence` ด้วย bind parameter จาก `nes-game` ไป `nes-game-apac`
-5. **ตรวจ** ทั้งสองฝั่งต้องตรงกัน:
-   - รายชื่อและ SQL ของทุก object ใน `sqlite_master` (ตาราง index trigger) ยกเว้น `_cf_KV`
-   - `SELECT COUNT(*)` ของทุกตาราง 86 ตาราง และ `sqlite_sequence`
-   - `PRAGMA foreign_key_check` ว่าง
-   - checksum ข้อมูล เช่น ผลรวม `LENGTH` ของทุกคอลัมน์ต่อตาราง และความยาวรวมของ `god_wishes.shot_b64` กับ `god_wish_images.b64`
-   - ถ้าไม่ตรง: ลบ `nes-game-apac` สร้างใหม่ แล้วทำข้อ 3–5 ซ้ำ (ห้าม DELETE เพราะ trigger append-only) หรือยกเลิกโดยปิดสวิตช์ ระบบเดิมยังอยู่ครบ
+3. **คัดลอกทั้งฐาน:** `node scripts/d1-move/copy.mjs --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18 --target d1:<NEW_APAC_ID>` (schema, ข้อมูลทุกตาราง, `sqlite_sequence`, index, trigger)
+4. **ตรวจ:** `node scripts/d1-move/verify.mjs --source d1:65eaf360-4c9b-4a55-a8ec-e4d0be0e9d18 --target d1:<NEW_APAC_ID>` ต้องได้ `VERIFY OK`
+5. **ถ้าไม่ผ่าน:** ลบ `nes-game-apac` สร้างใหม่ แล้วทำข้อ 3–4 ซ้ำ (ห้าม DELETE เพราะ trigger append-only และสคริปต์ปฏิเสธปลายทางที่ไม่ว่าง) หรือยกเลิกโดยปิดสวิตช์ ระบบเดิมยังอยู่ครบ
 6. **สลับ binding** ทำ PR สลับที่เปลี่ยน `database_name`/`database_id` ใน `wrangler.jsonc` เป็น `nes-game-apac` และ id ใหม่ พร้อมอัปเดตเครื่องมือใน repo และเอกสารตามตารางข้อ 1 แล้ว merge เข้า `main` ให้ Workers Builds deploy · ตรวจ settings ของ Worker ว่า binding `DB` เป็น id ใหม่ และ secret ยังอยู่ · อัปเดต `/workspace/nes-tools` ให้ตรงกัน
 7. **เปิดใช้งาน** deploy ของขั้น 6 ลบ `NES_MAINTENANCE` ให้เองเพราะไม่อยู่ใน config ตรวจว่าไม่มี binding นี้แล้ว ถ้ายังอยู่ให้ลบ แล้วตรวจ `GET /never/api/rules` = 200
 8. **ตรวจหลังสลับ** เข้าสู่ระบบ อ่านเซฟ หมุนวงล้อลุ้นดาวหนึ่งครั้ง เปิดหน้า GOD ดูรายการ wish และรูป ดูเวลา `POST /api/wheel/spin` ใน observability เทียบกับ 3.6–4.8 วินาทีเดิม และดูว่ามี error D1 หรือไม่
 9. **เก็บฐานเดิม** `nes-game` (`65eaf360-…`) ไว้ไม่ลบอย่างน้อย 30 วัน (และอยู่ในช่วง Time Travel) ห้ามเขียนลงฐานเดิมหลังสลับ
 
-เวลาหยุดโดยประมาณ: ข้อ 2 ~1 นาที · ข้อ 3 ~1–2 นาที · ข้อ 4 ~2–5 นาที · ข้อ 5 ~2–3 นาที · ข้อ 6 ~3–6 นาที (รอ Workers Builds) · ข้อ 7–8 ~2 นาที รวมราว 10–20 นาที
+เวลาหยุดโดยประมาณ: ข้อ 2 ~1 นาที · ข้อ 3 คัดลอก ~1–3 นาที · ข้อ 4 ตรวจ ~1–3 นาที · ข้อ 5 เฉพาะเมื่อไม่ผ่าน · ข้อ 6 ~3–6 นาที (รอ Workers Builds) · ข้อ 7–8 ~2 นาที รวมราว 10–20 นาที
 
 ## 6. ย้อนกลับ
 
