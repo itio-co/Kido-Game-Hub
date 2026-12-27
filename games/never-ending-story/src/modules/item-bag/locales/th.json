@@ -1,0 +1,12 @@
+{
+  "itemBag.tab.story": "ของเรื่องราว",
+  "itemBag.tab.helpers": "ตัวช่วย",
+  "itemBag.tabs": "หมวดในกระเป๋า",
+  "itemBag.empty": "ยังไม่มีไอเทมตัวช่วย",
+  "itemBag.count": "มี {n} ชิ้น",
+  "itemBag.usedIn": "ใช้ได้ใน: {games}",
+  "itemBag.consumable": "ใช้แล้วหมดไป",
+  "itemBag.hintFromBag": "ใช้หลอดไฟคำใบ้จากกระเป๋า (เหลือ {n})",
+  "itemBag.hintEmpty": "คำใบ้ฟรีหมดแล้ว และไม่มีหลอดไฟคำใบ้ในกระเป๋า",
+  "itemBag.bagLeft": "กระเป๋า {n}"
+}

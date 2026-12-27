@@ -16,6 +16,8 @@
   import { appStorage } from '../../lib/deployment';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
+  import { HelperBagTab, onBagChange, readBag, syncBag } from '../item-bag';
+  import { onMount } from 'svelte';
   import { readEggs } from '../../lib/eggs';
   import { hasFirstClear } from '../gamification/firstClear';
   import { readStirFry } from '../stirfry';
@@ -113,6 +115,13 @@
       resetShellScroll(lvWrapEl);
     });
     return () => { cancelled = true; };
+  });
+  // item-bag 0.1.0: helper items in the event bag's ตัวช่วย tab.
+  let helperCounts = $state<Record<string, number>>(readBag().counts);
+  onMount(() => {
+    const off = onBagChange(() => { helperCounts = readBag().counts; });
+    void syncBag().then((b) => (helperCounts = b.counts));
+    return off;
   });
 </script>
 
@@ -386,7 +395,9 @@
       closeLabel={t('bag.close')}
       testid="bag-panel"
       onClose={() => session.closeOverlay()}
-    />
+    >
+        {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+      </ItemBox>
   {:else if session.overlay === 'storage'}
     <ItemBox
       title={t('storage.title')}

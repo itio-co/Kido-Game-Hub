@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
+  // item-bag 0.1.0: when the free per-board hints run out, the hint button spends หลอดไฟคำใบ้ from the shared bag.
+  import { consumeHintBulb, hintBulbs, hintButtonState, onBagChange, settingsForHint, syncBag } from '../item-bag';
   import { getLocale, t } from '../../lib/i18n';
   import { FirstClearPage, LabDialog, ShareAction, formatTime, peekFirstClearPage, takeFirstClearPage } from '../minigame-core';
   import { labPuzzle } from './boards.ts';
@@ -55,6 +57,13 @@
   const hl = $derived(run ? highlights(run, settings) : null);
   const counts = $derived(run ? valueCounts(run) : []);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
+  /** item-bag: หลอดไฟคำใบ้ in the shared bag (client cache, refreshed from the server). */
+  let bulbs = $state(hintBulbs());
+  const hintBtn = $derived(hintButtonState(left, settings.maxHints, bulbs));
+  /** The open hint preview came from a bag bulb (spent when the player accepts it). */
+  let hintFromBag = $state(false);
+  let hintBusy = $state(false);
+  let offBag: (() => void) | null = null;
   const hintCells = $derived(new Set(hint?.cells ?? []));
   const preview = $derived(settingsFor(difficulty, pick || null));
   const profileChoices = $derived(sudokuProfiles.list().filter((p) => !p.hidden));
@@ -139,12 +148,29 @@
   function pencil(): void { if (run) run = togglePencil(run, settings); }
   function askHint(): void {
     if (!run || hint) return;
-    const got = showHint(run, settings);
+    const source = hintBtn.source;
+    if (source !== 'free' && source !== 'bag') { msg = t(source === 'empty' ? 'itemBag.hintEmpty' : 'sudoku.msg.noHints'); return; }
+    const got = showHint(run, settingsForHint(settings, source));
     if (!got) { msg = t('sudoku.msg.noHints'); return; }
-    run = got.run; hint = got.hint; msg = '';
+    run = got.run; hint = got.hint; hintFromBag = source === 'bag'; msg = '';
   }
-  function cancelHint(): void { hint = null; }
-  function takeHint(): void { if (run && hint) { const h = hint; hint = null; setRun(acceptHint(run, settings, h)); } }
+  function cancelHint(): void { hint = null; hintFromBag = false; }
+  async function takeHint(): Promise<void> {
+    if (!run || !hint || hintBusy) return;
+    const h = hint;
+    const fromBag = hintFromBag;
+    if (fromBag) {
+      // Spend one bulb only when the hint is accepted (cancelling the preview costs nothing).
+      hintBusy = true;
+      const spent = await consumeHintBulb('sudoku');
+      hintBusy = false;
+      bulbs = hintBulbs();
+      if (!spent.ok) { hint = null; hintFromBag = false; msg = t('itemBag.hintEmpty'); return; }
+    }
+    if (!run) return;
+    hint = null; hintFromBag = false;
+    setRun(acceptHint(run, settingsForHint(settings, fromBag ? 'bag' : 'free'), h));
+  }
   function onKey(e: KeyboardEvent): void {
     if (phase !== 'play' || !run) return;
     if (/^[1-9]$/.test(e.key) && Number(e.key) <= n) { key(Number(e.key)); e.preventDefault(); }
@@ -170,13 +196,15 @@
   let last = 0;
   let timer = 0;
   onMount(() => {
+    offBag = onBagChange(() => { bulbs = hintBulbs(); });
+    void syncBag().then(() => { bulbs = hintBulbs(); });
     timer = window.setInterval(() => {
       const now = performance.now();
       const dt = now - last; last = now;
       if (phase === 'play' && run && run.status === 'play' && document.visibilityState === 'visible') setRun(tick(run, settings, dt));
     }, 250);
   });
-  onDestroy(() => window.clearInterval(timer));
+  onDestroy(() => { window.clearInterval(timer); offBag?.(); });
   const live = $derived(run ? (phase === 'end' && run.status !== 'won' ? 0 : liveScore(runFacts(run, profileId))) : 0);
   const clock = $derived(!run || settings.timer === 'hidden' ? '' : settings.timer === 'countDown' ? t('sudoku.timeLeft', { time: formatTime(Math.max(0, settings.timeLimitSec * 1000 - run.elapsedMs)) }) : formatTime(run.elapsedMs));
 
@@ -290,7 +318,7 @@
           {#if settings.undo}<button type="button" class="sdk-tool" data-testid="sdk-undo" disabled={!run.history.length} onclick={back}><span aria-hidden="true">↶</span>{t('sudoku.undo')}</button>{/if}
           <button type="button" class="sdk-tool" data-testid="sdk-erase" onclick={clearCell}><span aria-hidden="true">⌫</span>{t('sudoku.erase')}</button>
           {#if settings.pencil}<button type="button" class="sdk-tool" class:on={run.pencil} aria-pressed={run.pencil} data-testid="sdk-pencil" onclick={pencil}><span aria-hidden="true">✎</span>{t('sudoku.pencil')}</button>{/if}
-          {#if settings.maxHints !== 0}<button type="button" class="sdk-tool" data-testid="sdk-hint-btn" disabled={left <= 0} onclick={askHint}><span aria-hidden="true">💡</span>{left === Infinity ? t('sudoku.hint') : t('sudoku.hintLeft', { n: left })}</button>{/if}
+          {#if settings.maxHints !== 0}<button type="button" class="sdk-tool" class:sdk-hint-bag={hintBtn.source === 'bag'} data-testid="sdk-hint-btn" data-hint-source={hintBtn.source} disabled={hintBtn.disabled || !!hint} onclick={askHint} aria-label={hintBtn.source === 'bag' ? t('itemBag.hintFromBag', { n: hintBtn.badge }) : hintBtn.source === 'empty' ? t('itemBag.hintEmpty') : undefined}><span aria-hidden="true">{hintBtn.source === 'bag' ? '💡🎒' : '💡'}</span><span data-testid="sdk-hint-count">{hintBtn.source === 'bag' ? t('itemBag.bagLeft', { n: hintBtn.badge }) : left === Infinity ? t('sudoku.hint') : t('sudoku.hintLeft', { n: left })}</span></button>{/if}
         </div>
         <div class="sdk-keys" data-testid="sdk-keys" style="--n: {n}">
           {#each variant.symbols as s, i (i)}
@@ -382,6 +410,8 @@
   .sdk-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
   .sdk-tool { min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--hud); color: var(--text); font: inherit; font-size: var(--fs-sm, 13px); font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
   .sdk-tool span { font-size: 18px; line-height: 1; }
+  /* item-bag: bag fallback (bulbs left in the bag) is outlined in the coin colour. */
+  .sdk-hint-bag { border-color: var(--coin, var(--accent)); box-shadow: inset 0 0 0 1px var(--coin, var(--accent)); }
   .sdk-tool.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .sdk-keys { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; }
   .sdk-key { min-height: 58px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--hud)); color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }

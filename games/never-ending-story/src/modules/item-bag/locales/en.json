@@ -1,0 +1,12 @@
+{
+  "itemBag.tab.story": "Story items",
+  "itemBag.tab.helpers": "Helpers",
+  "itemBag.tabs": "Bag categories",
+  "itemBag.empty": "No helper items yet",
+  "itemBag.count": "{n} owned",
+  "itemBag.usedIn": "Usable in: {games}",
+  "itemBag.consumable": "Used up when spent",
+  "itemBag.hintFromBag": "Use a Hint Bulb from your bag ({n} left)",
+  "itemBag.hintEmpty": "No free hints left and no Hint Bulbs in your bag",
+  "itemBag.bagLeft": "Bag {n}"
+}

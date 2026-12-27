@@ -11,6 +11,8 @@
 
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
+  // item-bag 0.1.0: when the free per-board hints run out, the hint button spends หลอดไฟคำใบ้ from the shared bag.
+  import { consumeHintBulb, hintBulbs, hintButtonState, onBagChange, settingsForHint, syncBag } from '../item-bag';
   import { getLocale, t } from '../../lib/i18n';
   import { FirstClearPage, LabDialog, ShareAction, STATUS_BAR_KEY, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage, type StatusBarApi } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
@@ -176,6 +178,13 @@
   const cushionOf = $derived(run ? assignRegionColors(run.puzzle.regions, run.puzzle.size) : []);
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
+  /** item-bag: หลอดไฟคำใบ้ in the shared bag (client cache, refreshed from the server). */
+  let bulbs = $state(hintBulbs());
+  const hintBtn = $derived(hintButtonState(left, settings.maxHints, bulbs));
+  /** The open hint preview came from a bag bulb (spent when the player accepts it). */
+  let hintFromBag = $state(false);
+  let hintBusy = $state(false);
+  let offBag: (() => void) | null = null;
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
   /** Result summary split at " · " so each stat wraps as a whole ("เหลือปลาทู 3" never loses its number). */
   /** Thousand separators for every score shown (3,600). */
@@ -653,17 +662,29 @@
   }
   function askHint(): void {
     if (!run || hint) return;
-    const got = showHint(run, settings);
+    const source = hintBtn.source;
+    if (source !== 'free' && source !== 'bag') { msg = t(source === 'empty' ? 'itemBag.hintEmpty' : 'meawdoku.msg.noHints'); return; }
+    const got = showHint(run, settingsForHint(settings, source));
     if (!got) { msg = t('meawdoku.msg.noHints'); return; }
-    run = got.run; hint = got.hint; msg = '';
+    run = got.run; hint = got.hint; hintFromBag = source === 'bag'; msg = '';
     playHintOpen(hear());
   }
-  function cancelHint(): void { hint = null; playHintCancel(hear()); }
-  function takeHint(): void {
-    if (!run || !hint) return;
+  function cancelHint(): void { hint = null; hintFromBag = false; playHintCancel(hear()); }
+  async function takeHint(): Promise<void> {
+    if (!run || !hint || hintBusy) return;
     const h = hint;
-    hint = null;
-    commit(acceptHint(run, settings, h));
+    const fromBag = hintFromBag;
+    if (fromBag) {
+      // Spend one bulb only when the hint is accepted (cancelling the preview costs nothing).
+      hintBusy = true;
+      const spent = await consumeHintBulb('meawdoku');
+      hintBusy = false;
+      bulbs = hintBulbs();
+      if (!spent.ok) { hint = null; hintFromBag = false; msg = t('itemBag.hintEmpty'); return; }
+    }
+    if (!run) return;
+    hint = null; hintFromBag = false;
+    commit(acceptHint(run, settingsForHint(settings, fromBag ? 'bag' : 'free'), h));
     playHintAccept(hear());
   }
   function flipMode(): void {
@@ -853,6 +874,8 @@
   let timer = 0;
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
+    offBag = onBagChange(() => { bulbs = hintBulbs(); });
+    void syncBag().then(() => { bulbs = hintBulbs(); });
     warm();
     registerMeawdokuSounds();
     startBgm(MEAWDOKU_SOUND_PACK);
@@ -875,7 +898,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); stopIdle(); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { offBag?.(); stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); stopIdle(); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   // Random-interval idle animations for placed cats (nes-meawdoku-cat-idle-animation).
@@ -1341,7 +1364,7 @@
       {:else}
         <div class="mwd-tools mwd-iconbar" data-testid="mwd-tools">
           {#if settings.undo}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-undo" data-testid="mwd-undo" disabled={!run.history.length} onclick={back} aria-label={t('meawdoku.undo')} title={t('meawdoku.undo')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12.5 8.5 6 15l6.5 6.5" /><path d="M6.5 15h12.2a7 7 0 1 1 0 14H13" /></svg></button>{/if}
-          {#if settings.maxHints !== 0 && !trial}{@const hintName = left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg><span class="mwd-hint-badge" class:zero={left <= 0} data-testid="mwd-hint-count" aria-hidden="true">{left === Infinity ? '∞' : left}</span></button>{/if}
+          {#if settings.maxHints !== 0 && !trial}{@const hintName = hintBtn.source === 'bag' ? t('itemBag.hintFromBag', { n: hintBtn.badge }) : hintBtn.source === 'empty' ? t('itemBag.hintEmpty') : left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" class:mwd-hint-bag={hintBtn.source === 'bag'} data-testid="mwd-hint-btn" data-hint-source={hintBtn.source} disabled={hintBtn.disabled || !!hint} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg>{#if hintBtn.source === 'bag'}<span class="mwd-hint-bagtag" aria-hidden="true">🎒</span>{/if}<span class="mwd-hint-badge" class:zero={hintBtn.disabled} class:bag={hintBtn.source === 'bag'} data-testid="mwd-hint-count" aria-hidden="true">{hintBtn.badge === Infinity ? '∞' : hintBtn.badge}</span></button>{/if}
           <button type="button" class="mwd-tool mwd-iconbtn mwd-ic-clear" data-testid="mwd-clear" onclick={wipe} aria-label={t('meawdoku.clearX')} title={t('meawdoku.clearX')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6.5 9h19" /><path d="M12.5 9V6.8a1.8 1.8 0 0 1 1.8-1.8h3.4a1.8 1.8 0 0 1 1.8 1.8V9" /><path d="M8.8 9.2 10 25.2a2.6 2.6 0 0 0 2.6 2.4h6.8a2.6 2.6 0 0 0 2.6-2.4l1.2-16" /><path class="xin" d="m13.4 14.6 5.2 6.4M18.6 14.6l-5.2 6.4" /></svg></button>
           {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
@@ -1706,6 +1729,10 @@
     background: color-mix(in srgb, var(--mwd-apply) 82%, var(--mwd-eye)); color: var(--mwd-apply-ink);
     border: 1.5px solid var(--mwd-cream); font-size: 11px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
   }
+  /* item-bag: bag fallback badge (bulbs left in the bag) is marked with a small bag tag and the accent colour. */
+  .mwd-hint-badge.bag { background: var(--coin, var(--accent)); color: var(--coin-ink, var(--accent-ink)); }
+  .mwd-hint-bagtag { position: absolute; bottom: 0; left: 1px; font-size: 11px; line-height: 1; }
+  .mwd-ic-hint { position: relative; }
   .mwd-hint-badge.zero { background: color-mix(in srgb, var(--mwd-eye) 35%, var(--mwd-cream)); }
   .mwd-still .mwd-iconbtn { transition: none; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }

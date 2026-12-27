@@ -5,6 +5,7 @@
   import { ListView, groupBy } from '../list-view';
   import { getLocale, t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
+  import type { Snippet } from 'svelte';
 
   let {
     title,
@@ -19,6 +20,7 @@
     counts = {},
     countLabel,
     albumKind = null,
+    helperTab = null,
   }: {
     title: string;
     ownedIds: readonly string[];
@@ -36,10 +38,14 @@
     countLabel?: (n: number) => string;
     /** 1.3.0: items of this kind (e.g. 'sticker') leave the grid and go into one album slot, grouped by collection. Null = old grid. */
     albumKind?: string | null;
+    /** 1.4.0: adds two category tabs, ของเรื่องราว (the usual grid) and ตัวช่วย (this snippet, e.g. item-bag HelperBagTab). Null = old bag without tabs. */
+    helperTab?: Snippet | null;
   } = $props();
 
   let selectedId = $state<string | null>(null);
   let albumOpen = $state(false);
+  /** 1.4.0: selected category tab. */
+  let tab = $state<'story' | 'helpers'>('story');
   /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
   let columns = $state(6);
   let gridEl = $state<HTMLElement | null>(null);
@@ -178,6 +184,12 @@
   {/if}
   <div class="calc">
     <div class="calh"><span>{title}</span></div>
+    {#if helperTab && !selected && !albumOpen}
+      <div class="ib-tabs" role="tablist" aria-label={t('itemBag.tabs')} data-testid="item-box-tabs">
+        <button type="button" role="tab" class="ib-tab" class:on={tab === 'story'} aria-selected={tab === 'story'} data-testid="item-box-tab-story" onclick={() => (tab = 'story')}>{t('itemBag.tab.story')}</button>
+        <button type="button" role="tab" class="ib-tab" class:on={tab === 'helpers'} aria-selected={tab === 'helpers'} data-testid="item-box-tab-helpers" onclick={() => (tab = 'helpers')}>{t('itemBag.tab.helpers')}</button>
+      </div>
+    {/if}
     {#if selected}
       <ItemDetail
         title={selected.count === null ? selected.title : `${selected.title} ×${selected.count}`}
@@ -205,6 +217,8 @@
           {/snippet}
         </ListView>
       </div>
+    {:else if helperTab && tab === 'helpers'}
+      <div role="tabpanel" data-testid="item-box-helpers-panel">{@render helperTab()}</div>
     {:else}
       {#if ownedIds.length === 0}
         <p class="empty">{emptyText}</p>
@@ -449,5 +463,25 @@
     content: '';
     min-height: 2.2em;
     margin-top: 2px;
+  }
+  /* 1.4.0: category tabs (ของเรื่องราว / ตัวช่วย). */
+  .ib-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 2px 10px;
+  }
+  .ib-tab {
+    flex: 1;
+    min-height: 44px;
+    border-radius: var(--radius-pill, 999px);
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 800;
+    font-size: var(--fs, 1rem);
+  }
+  .ib-tab.on {
+    background: var(--accent);
+    color: var(--accent-ink, var(--text));
   }
 </style>
