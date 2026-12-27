@@ -263,6 +263,19 @@
     return true;
   }
 
+  /**
+   * Practice-card link `#/practice/<slug>` (copyPracticeLink for crossword, jigsaw and slide cards, which have no route):
+   * open that card exactly as tapping it does (openPractice applies the same unlock rules and shows the lock toast).
+   */
+  function openPracticeCardLink(hash: string): void {
+    const m = /^#\/practice\/([^?]+)\??/.exec(hash);
+    if (!m) return;
+    let slug = m[1]!;
+    try { slug = decodeURIComponent(slug); } catch { /* keep raw */ }
+    // After session.use has restored the saved screen (it queues that in a microtask).
+    setTimeout(() => { void session.openPractice(slug); }, 0);
+  }
+
   function toPractice(): void {
     if (popRoute()) return;
     window.location.hash = '';
@@ -446,6 +459,9 @@
       return;
     }
     // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
+    // Cold load with no cached access: labAllowed is false until GET /api/god/me answers. Wait for that first check
+    // instead of bouncing a God recipient of a shared lab link (star-spin party, quiz-dash live join, lab cards).
+    if (!labAllowed && !godAccessSettled) return;
     if (!labAllowed) {
       showToast(t('event.lockedFromChallenge'));
       toPractice();
@@ -869,9 +885,11 @@
     versions: buildInfo(),
   }));
 
+  /** True once the first God access check after load has settled (ok, denied or failed). Lab deep links wait for it before being refused. */
+  let godAccessSettled = $state(false);
   onMount(() => {
     const ac = new AbortController();
-    void refreshGodAccess();
+    void refreshGodAccess().catch(() => {}).finally(() => { godAccessSettled = true; });
     const onFocus = () => { if (!ac.signal.aborted) void refreshGodAccess(); };
     window.addEventListener('focus', onFocus);
     loadPlayerRoom()
@@ -884,6 +902,7 @@
     const onHash = () => {
       const was = route;
       route = window.location.hash;
+      if (route.startsWith('#/practice/')) openPracticeCardLink(route);
       // a route reached by a hash change after load was pushed by the app; a deep link / reload was not
       if (isHomeHash(route)) routeFromApp = false;
       else if (isHomeHash(was)) routeFromApp = true;
@@ -928,6 +947,7 @@
         if (ac.signal.aborted) return;
         session.use(loaded.flow, loaded.screens, save.flow);
         const hash = window.location.hash;
+        openPracticeCardLink(hash);
         if (hash === '#ending-comic' || hash === '#/ending-comic') {
           session.jumpEndingComic();
         }

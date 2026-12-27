@@ -118,24 +118,57 @@ export function meawdokuHashForRoom(room: { targetType?: string; gameId: string;
 // room can only ever send the recipient to a known in-app route.
 // ---------------------------------------------------------------------------
 
-const SAFE_SEGMENT = /^[A-Za-z0-9._~%+@=-]{1,80}$/;
-const SAFE_QUERY = /^[A-Za-z0-9._~%+@=&,-]{0,240}$/;
+// Characters encodeURIComponent leaves as-is (unreserved + ! ' ( ) *), plus the ruleset separators @ and +.
+const SAFE_SEGMENT = /^[A-Za-z0-9._~%!'()@*+-]+$/;
+const SAFE_QUERY = /^[A-Za-z0-9._~%!'()@*+=&,:-]*$/;
 const HASH_PREFIXES = ['play', 'challenge', 'practice'];
+const MAX_SEGMENT = 240; // a 24-char Thai nickname is 216 chars once percent-encoded
+const MAX_HASH = 800;
+
+/** Decode repeatedly (at most 3 times) so double-encoded tricks such as %252e%252e are seen. Null on bad encoding. */
+function decodeFully(s: string): string | null {
+  let cur = s;
+  for (let i = 0; i < 3; i++) {
+    let next: string;
+    try { next = decodeURIComponent(cur); } catch { return null; }
+    if (next === cur) return cur;
+    cur = next;
+  }
+  return cur;
+}
+
+/** A decoded path segment must stay inside the app: no `..`, scheme (`:`), `//`, backslash, whitespace or controls. */
+function safeDecodedSegment(raw: string): boolean {
+  const d = decodeFully(raw);
+  if (d === null || d.length === 0) return false;
+  if (d.includes('..') || d.includes(':') || d.includes('//') || d.includes('\\') || d.startsWith('/') || d.endsWith('/')) return false;
+  // eslint-disable-next-line no-control-regex
+  return !/[\s\\\u0000-\u001f\u007f]/.test(d);
+}
 
 /**
  * True for an in-app hash route a Challenge Room may open:
  * `#/`, `#/leaderboard`, or `#/(play|challenge|practice)/<segments>` with an optional `?<query>`.
- * No whitespace, no `\\`, no `:`, no `..`, at most 300 chars. Admin routes (#/editor, #/assets, #/showcase) are refused.
+ * Segments accept what encodeURIComponent produces (percent-encoded Thai nicknames in `/vs/<nick>`,
+ * and the characters it leaves: ! ' ( ) *), up to 240 chars each and 800 for the whole hash.
+ * Decoded segments may not contain `..`, `:`, `//`, a leading or trailing `/`, `\\` or whitespace
+ * (an inner `/` is fine: practice slugs such as `flow/practice/cross-0` are stored percent-encoded), so outside URLs, `javascript:`
+ * and traversal are refused. Admin routes (#/editor, #/assets, #/showcase) are refused.
  */
 export function isSafeChallengeHash(hash: unknown): hash is string {
-  if (typeof hash !== 'string' || hash.length === 0 || hash.length > 300) return false;
+  if (typeof hash !== 'string' || hash.length === 0 || hash.length > MAX_HASH) return false;
   if (hash === '#/' || hash === '#/leaderboard') return true;
   const m = /^#\/([a-z]+)((?:\/[^?#]*)?)(?:\?([^#]*))?$/.exec(hash);
   if (!m || !HASH_PREFIXES.includes(m[1]!)) return false;
   const segs = (m[2] ?? '').split('/').slice(1);
   if (segs.length === 0 || segs.length > 8) return false;
-  if (!segs.every((s) => SAFE_SEGMENT.test(s) && !s.includes('..'))) return false;
-  return m[3] === undefined || SAFE_QUERY.test(m[3]);
+  if (!segs.every((s) => s.length <= MAX_SEGMENT && SAFE_SEGMENT.test(s) && safeDecodedSegment(s))) return false;
+  if (m[3] === undefined) return true;
+  if (!SAFE_QUERY.test(m[3])) return false;
+  const q = decodeFully(m[3].replace(/\+/g, ' '));
+  if (q === null || /javascript:/i.test(q) || q.includes('://') || q.includes('..')) return false;
+  // eslint-disable-next-line no-control-regex
+  return !/[\\\u0000-\u001f\u007f]/.test(q);
 }
 
 /** Star-spin party share code inside `#/play/star-spin?share=CODE`, or null. */

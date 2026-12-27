@@ -205,3 +205,30 @@ export async function resolveChallengeRoomFromLocation(loc: Location = location,
 }
 
 export { challengeRoomTarget, type ChallengeRoomTarget } from './codes';
+
+/**
+ * Copy text that is still being fetched (e.g. the short link from POST /api/challenges) without losing the tap's
+ * user activation. Safari only allows clipboard writes during the gesture, so an awaited network call before
+ * writeText makes the copy fail on iPhone. ClipboardItem accepts a Promise<Blob>, and clipboard.write is started
+ * synchronously inside the gesture. Falls back to writeText after the text resolves (desktop, older browsers).
+ * Resolves with the text; rejects when nothing could be copied.
+ */
+export async function copyTextWhenReady(text: Promise<string> | string): Promise<string> {
+  const pending = Promise.resolve(text);
+  pending.catch(() => {});
+  const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+  if (clip && typeof clip.write === 'function' && typeof ClipboardItem !== 'undefined') {
+    try {
+      const blob = pending.then((t) => new Blob([t], { type: 'text/plain' }));
+      blob.catch(() => {});
+      await clip.write([new ClipboardItem({ 'text/plain': blob })]);
+      return await pending;
+    } catch {
+      /* ClipboardItem with a promise unsupported or refused: try writeText below. */
+    }
+  }
+  const value = await pending;
+  if (!clip?.writeText) throw new Error('clipboard unavailable');
+  await clip.writeText(value);
+  return value;
+}

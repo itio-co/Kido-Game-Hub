@@ -94,7 +94,7 @@ import {
   snapshotEventScroll,
   type ScrollShot,
 } from './leaveEvent';
-import { centralShareUrl } from '../share/challengeRoom';
+import { centralShareUrl, copyTextWhenReady } from '../share/challengeRoom';
 
 export type TalkChoice = { title: string; run: () => void };
 export type Talk = { who: string; text: string; choices: TalkChoice[]; notice?: boolean };
@@ -1584,12 +1584,13 @@ export function createFlow(onSave: (progress: FlowProgress) => void) {
       const card = flow?.practice.find((item) => item.slug === slug);
       const path = card?.route ?? `#/practice/${encodeURIComponent(slug)}`;
       const url = `${window.location.origin}${window.location.pathname}${path}`;
-      const shortUrl = await centralShareUrl(url, card?.game || 'practice');
+      // Start the clipboard write inside the tap (Safari drops writes made after an awaited fetch).
+      const shortUrl = centralShareUrl(url, card?.game || 'practice');
       try {
-        await navigator.clipboard.writeText(shortUrl);
+        await copyTextWhenReady(shortUrl);
         showToast(t('event.linkCopied'));
       } catch {
-        showToast(shortUrl);
+        showToast(await shortUrl);
       }
     },
     async openLevel(index: number) {

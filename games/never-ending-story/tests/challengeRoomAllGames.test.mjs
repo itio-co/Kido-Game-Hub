@@ -53,6 +53,20 @@ let passed = 0;
     '#/play/', '#/play/../../god', '#/play/x?a=1#b', '#/play/<script>', '#/play/a b', '#/play/x?u=javascript:1', '#/god', '#/play/x\\y', 42, null, '#/play/' + 'a'.repeat(400)]) {
     assert.equal(codes.isSafeChallengeHash(h), false, 'unsafe: ' + String(h));
   }
+  // Real rhythm challenger links: Thai nickname (percent-encoded, > 80 chars) and characters encodeURIComponent leaves.
+  const { rhythmHash } = await load('src/modules/rhythm/chart.ts');
+  const thaiNick = 'ยายมาลีใจดีมากนะจ๊ะ';
+  const thaiHash = rhythmHash('#/play/stirfry', 'normal', 482913, { nick: thaiNick, score: 120, time: 30.5 }, 'rhythm@1.1.0+stirfry@1.2.0');
+  assert.ok(thaiHash.includes('/vs/' + encodeURIComponent(thaiNick)), 'rhythmHash encodes the Thai nickname: ' + thaiHash);
+  assert.ok(encodeURIComponent(thaiNick).length > 80, 'encoded Thai nickname exceeds the old 80-char segment cap');
+  assert.equal(codes.isSafeChallengeHash(thaiHash), true, 'Thai nickname challenger link is safe: ' + thaiHash);
+  const punctHash = rhythmHash('#/play/piano', 'hard', 7, { nick: "A!'()*-_.~", score: 1, time: 2 });
+  assert.equal(codes.isSafeChallengeHash(punctHash), true, 'encodeURIComponent leftovers are safe: ' + punctHash);
+  assert.equal(codes.isSafeChallengeHash('#/practice/' + encodeURIComponent('flow/practice/cross-0')), true, 'practice card link');
+  for (const h of ['#/play/%2e%2e/x', '#/play/%252e%252e/x', '#/play/javascript%3Aalert(1)', '#/play/%2F%2Fevil.example',
+    '#/play/a%5Cb', '#/play/a%20b', '#/play/%E0%B8', '#/play/stirfry/normal/1/vs/' + 'a'.repeat(241)]) {
+    assert.equal(codes.isSafeChallengeHash(h), false, 'unsafe: ' + h);
+  }
   assert.equal(codes.starSpinShareCodeFromHash('#/play/star-spin?share=ABCD2345'), 'ABCD2345');
   assert.equal(codes.starSpinShareCodeFromHash('#/play/star-spin'), null);
   assert.equal(codes.starSpinShareCodeFromHash('#/play/quiz-dash?share=ABCD2345'), null);
@@ -69,6 +83,16 @@ const env = envOf(sqlite);
     const r = await post(env, { targetType: 'game', gameId: 'star-spin', payload: { hash } });
     assert.equal(r.status, 400, 'reject ' + hash);
     assert.equal((await r.json()).error, 'bad_hash');
+  }
+  {
+    const { rhythmHash } = await load('src/modules/rhythm/chart.ts');
+    const hash = rhythmHash('#/play/stirfry', 'normal', 482913, { nick: 'ยายมาลีใจดีมากนะจ๊ะ', score: 120, time: 30.5 }, 'rhythm@1.1.0+stirfry@1.2.0');
+    const r = await post(env, { targetType: 'game', gameId: 'stirfry', payload: { hash } });
+    assert.equal(r.status, 200, 'server accepts Thai nickname challenger link: ' + (await r.clone().text()));
+    const { code } = await r.json();
+    const got = await (await call(env, '/challenges/' + code)).json();
+    assert.equal(got.payload.hash, hash, 'stored hash round-trips');
+    assert.deepEqual(codes.challengeRoomTarget(got), { kind: 'hash', hash });
   }
   const badShare = await post(env, { targetType: 'game', gameId: 'piano', payload: { shareCode: '!!' } });
   assert.equal(badShare.status, 400);
