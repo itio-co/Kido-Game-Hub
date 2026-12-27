@@ -11,6 +11,8 @@
 
   import { getContext, onDestroy, onMount } from 'svelte';
   import { appStorage } from '../../lib/deployment';
+  // item-bag 0.1.0: when the free per-board hints run out, the hint button spends หลอดไฟคำใบ้ from the shared bag.
+  import { consumeHintBulb, hintBulbs, hintButtonState, onBagChange, settingsForHint, syncBag } from '../item-bag';
   import { getLocale, t } from '../../lib/i18n';
   import { FirstClearPage, LabDialog, ShareAction, STATUS_BAR_KEY, formatTime, getWinShareHandler, shareEveryGameEnabled, peekFirstClearPage, takeFirstClearPage, type StatusBarApi } from '../minigame-core';
   import { labPuzzle, tutorialPuzzle } from './boards.ts';
@@ -44,6 +46,8 @@
   import { percentileCopy, submitBoardScore, type BoardSubmitResult } from '../../lib/leaderboard';
   import type { PercentileCopy } from '../../lib/boardLeaderboard';
   import { formatScore, liveScore, scoreBreakdownFor, starChecklistFor, starConditionsFor, type ScoreLine, type SpeedTier, type StarCheck, type TimeBonusMode } from './ruleSets.ts';
+  import { SeasonFishAlbum, SeasonFishReward, SeasonItemRewardScreen, SeasonLeftoverSummary, awardSeasonFish, drawRightsFromLives, onSeasonChange, refreshSeason, seasonAlbum, type SeasonFishAward } from '../season-fish';
+  import { currentFishSeason } from '../season-fish/catalog.ts';
   import { parseStarBank, recordBoardStars, starsByDifficulty, totalStars, type StarBank } from './starBank.ts';
   import {
     buzz, playCatBad, playCatOk, playClearX, playDragX, playHintAccept, playHintCancel, playHintOpen,
@@ -134,6 +138,28 @@
   let phase = $state<Phase>('intro');
   /** Win screen: the score breakdown sits collapsed under the total score and opens only when the player asks (reset on every new result). */
   let breakdownOpen = $state(false);
+  // Season fish (season-fish 0.1.3, Revision 4): the batch of fish drawn from leftover ปลาทู lives. A win that drew fish
+  // goes leftover summary («สรุปสิ่งที่เหลือ») → card draw (face-down cards flip one by one) → Score Summary (final, share).
+  // A win with no fish goes straight to the Score Summary. seasonWinStep is decided synchronously in finish().
+  let seasonAward = $state<SeasonFishAward | null>(null);
+  let seasonWinStep = $state<'leftover' | 'cards' | 'summary'>('summary');
+  let seasonRights = $state(0);
+  let seasonSeq = 0;
+  let seasonContinueWaiting = false;
+  /** «ไปต่อ» on the leftover summary: open the cards, or wait the few ms until the local batch award resolves. */
+  function continueFromLeftover(): void {
+    if (seasonAward) { seasonContinueWaiting = false; seasonWinStep = 'cards'; }
+    else seasonContinueWaiting = true;
+  }
+  let seasonAlbumOpen = $state(false);
+  let seasonTick = $state(0);
+  const seasonNow = currentFishSeason();
+  const seasonProgress = $derived.by(() => { void seasonTick; return seasonAlbum(seasonNow).progress; });
+  onMount(() => {
+    const off = onSeasonChange(() => { seasonTick++; });
+    void refreshSeason().then(() => { seasonTick++; });
+    return off;
+  });
   let run = $state<Run | null>(null);
   /** The board on screen was opened from a Challenge link (same difficulty + board as the link). */
   const runIsChallenge = $derived(!!challenge && !!run && !run.puzzle.tutorial && run.puzzle.difficulty === challenge.difficulty && (run.puzzle.board ?? 0) === challenge.board);
@@ -176,6 +202,13 @@
   const cushionOf = $derived(run ? assignRegionColors(run.puzzle.regions, run.puzzle.size) : []);
   const hl = $derived(run ? highlights(run, settings) : null);
   const left = $derived(run ? hintsLeft(run, settings) : 0);
+  /** item-bag: หลอดไฟคำใบ้ in the shared bag (client cache, refreshed from the server). */
+  let bulbs = $state(hintBulbs());
+  const hintBtn = $derived(hintButtonState(left, settings.maxHints, bulbs));
+  /** The open hint preview came from a bag bulb (spent when the player accepts it). */
+  let hintFromBag = $state(false);
+  let hintBusy = $state(false);
+  let offBag: (() => void) | null = null;
   const fish = $derived(run ? livesLeft(run, settings) : settings.lives === 'off' ? null : Number(settings.lives));
   /** Result summary split at " · " so each stat wraps as a whole ("เหลือปลาทู 3" never loses its number). */
   /** Thousand separators for every score shown (3,600). */
@@ -447,6 +480,11 @@
   function finish(): void {
     if (!run) return;
     hint = null;
+    seasonAward = null;
+    seasonWinStep = 'summary';
+    seasonRights = 0;
+    seasonContinueWaiting = false;
+    const seq = ++seasonSeq;
     const tutorial = !!run.puzzle.tutorial;
     if (!tutorial) {
       combo = pauseCombo(combo, performance.now());
@@ -458,6 +496,16 @@
         const rec = recordBoardStars(starBest, run.puzzle.difficulty, run.puzzle.board ?? 0, out.stars);
         starBest = rec.bank;
         delta = rec.delta;
+        // Seasonal fish: 1 per win, +1 bonus on the first clear of this board in the season (positive-only).
+        // Seasonal fish (season-fish 0.1.1): each leftover ปลาทู life is one draw right; all rights are drawn in one headless batch.
+        const left = livesLeft(run, settings);
+        const maxLives = settings.lives === 'off' ? 0 : Number(settings.lives);
+        seasonRights = drawRightsFromLives(left, maxLives);
+        seasonWinStep = seasonRights > 0 ? 'leftover' : 'summary';
+        void awardSeasonFish({
+          gameId: 'meawdoku', levelId: `${run.puzzle.difficulty}-${run.puzzle.board ?? 0}`,
+          livesLeft: left, maxLives,
+        }).then((a) => { if (seq !== seasonSeq) return; seasonAward = a; if (!a || a.count === 0) { seasonWinStep = 'summary'; seasonContinueWaiting = false; } else if (seasonContinueWaiting && seasonWinStep === 'leftover') { seasonContinueWaiting = false; seasonWinStep = 'cards'; } });
         void reportWin(meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge), out.score, {
           stars: out.stars, bestCombo: combo.maxCombo, timeSec: facts.timeSec, mistakes: run.mistakes, hints: run.hintsUsed,
         });
@@ -507,6 +555,9 @@
     if (phase === 'challenge') { if (challengeFromOutside) onExit(); else leaveChallenge(); return; }
     // A challenge board, its result or a lesson opened from the rules returns to the Challenge Intro first.
     if (challenge) { showChallengeIntro(challenge); return; }
+    // Revision 4 (season-fish 0.1.3): Back on the card-draw screen returns to the leftover summary; Back on the leftover
+    // summary or the final Score Summary returns to the Meawdoku Lobby.
+    if (phase === 'end' && seasonWinStep === 'cards' && result?.won) { seasonWinStep = 'leftover'; return; }
     toLobby();
   }
   $effect(() => {
@@ -653,17 +704,29 @@
   }
   function askHint(): void {
     if (!run || hint) return;
-    const got = showHint(run, settings);
+    const source = hintBtn.source;
+    if (source !== 'free' && source !== 'bag') { msg = t(source === 'empty' ? 'itemBag.hintEmpty' : 'meawdoku.msg.noHints'); return; }
+    const got = showHint(run, settingsForHint(settings, source));
     if (!got) { msg = t('meawdoku.msg.noHints'); return; }
-    run = got.run; hint = got.hint; msg = '';
+    run = got.run; hint = got.hint; hintFromBag = source === 'bag'; msg = '';
     playHintOpen(hear());
   }
-  function cancelHint(): void { hint = null; playHintCancel(hear()); }
-  function takeHint(): void {
-    if (!run || !hint) return;
+  function cancelHint(): void { hint = null; hintFromBag = false; playHintCancel(hear()); }
+  async function takeHint(): Promise<void> {
+    if (!run || !hint || hintBusy) return;
     const h = hint;
-    hint = null;
-    commit(acceptHint(run, settings, h));
+    const fromBag = hintFromBag;
+    if (fromBag) {
+      // Spend one bulb only when the hint is accepted (cancelling the preview costs nothing).
+      hintBusy = true;
+      const spent = await consumeHintBulb('meawdoku');
+      hintBusy = false;
+      bulbs = hintBulbs();
+      if (!spent.ok) { hint = null; hintFromBag = false; msg = t('itemBag.hintEmpty'); return; }
+    }
+    if (!run) return;
+    hint = null; hintFromBag = false;
+    commit(acceptHint(run, settingsForHint(settings, fromBag ? 'bag' : 'free'), h));
     playHintAccept(hear());
   }
   function flipMode(): void {
@@ -853,6 +916,8 @@
   let timer = 0;
   let challengeHashListener: (() => void) | null = null;
   onMount(() => {
+    offBag = onBagChange(() => { bulbs = hintBulbs(); });
+    void syncBag().then(() => { bulbs = hintBulbs(); });
     warm();
     registerMeawdokuSounds();
     startBgm(MEAWDOKU_SOUND_PACK);
@@ -875,7 +940,7 @@
       }
     }, 250);
   });
-  onDestroy(() => { stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); stopIdle(); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
+  onDestroy(() => { offBag?.(); stopBgm(); document.removeEventListener('pointerdown', unlockAudio, true); document.removeEventListener('visibilitychange', onVisibility); stopIdle(); if (comboRaf) cancelAnimationFrame(comboRaf); window.clearTimeout(popTimer); if (challengeHashListener) window.removeEventListener('hashchange', challengeHashListener); window.clearInterval(timer); window.clearTimeout(endTimer); window.clearTimeout(buildTimer); clearArm(); });
 
   let help = $state(false);
   // Random-interval idle animations for placed cats (nes-meawdoku-cat-idle-animation).
@@ -1074,6 +1139,18 @@
           <span class="mwd-widget-label mwd-widget-title">{t('meawdoku.lobbyRank')}</span>
           <span class="mwd-widget-sub">{t('meawdoku.diff.' + difficulty)} · {t('meawdoku.board', { n: boards[difficulty] })}</span>
         </button>
+        <button type="button" class="mwd-widget mwd-widget-season" style="--ssn-accent: {seasonNow.accent}" data-testid="mwd-season-card" data-season={seasonNow.id} data-unlocked={seasonProgress.unlocked} data-total-fish={seasonProgress.totalFish}
+          aria-haspopup="dialog" aria-label={t('seasonFish.entryLabel', { season: seasonNow.title[getLocale() === 'en' ? 'en' : 'th'], n: seasonProgress.unlocked, total: seasonProgress.totalSpecies })} onclick={() => (seasonAlbumOpen = true)}>
+          <span class="mwd-season-fish" aria-hidden="true">🐟</span>
+          <span class="mwd-season-text">
+            <span class="mwd-widget-label mwd-widget-title">{t('seasonFish.lobbyTitle')}</span>
+            <span class="mwd-widget-sub" data-testid="mwd-season-name">{seasonNow.title[getLocale() === 'en' ? 'en' : 'th']}</span>
+          </span>
+          <span class="mwd-season-progress">
+            <b data-testid="mwd-season-species">{t('seasonFish.speciesProgress', { n: seasonProgress.unlocked, total: seasonProgress.totalSpecies })}</b>
+            <span class="mwd-widget-sub" data-testid="mwd-season-fish">{t('seasonFish.totalFish', { n: seasonProgress.totalFish })}</span>
+          </span>
+        </button>
       </div>
 
       <div class="mwd-lobby-hero">
@@ -1134,6 +1211,14 @@
       </svg>
       </div>
       <div class="mwd-results-scroll">
+        {#if result.won && !result.tutorial && seasonWinStep === 'leftover' && seasonRights > 0}
+          <!-- Leftover summary (season-fish 0.1.3, Revision 4): what is left, as draw rights, then «ไปต่อ». -->
+          <SeasonLeftoverSummary rights={seasonAward?.rights ?? seasonRights} plaTuSrc={plaTuUrl} onContinue={continueFromLeftover} />
+        {:else if result.won && !result.tutorial && seasonWinStep === 'cards' && seasonAward}
+          <!-- Card-draw screen (season-fish 0.1.3, Revision 4): face-down cards flip open one by one, then «ไปต่อ» to the Score Summary. -->
+          <SeasonItemRewardScreen award={seasonAward} onAlbum={() => (seasonAlbumOpen = true)}
+            onBack={() => (seasonWinStep = 'leftover')} onContinue={() => (seasonWinStep = 'summary')} />
+        {:else}
         <section class="mwd-end" data-testid={result.won ? 'mwd-win' : 'mwd-lose'}>
           {#if result.won && !still}<WinCelebration preset="dialog" effects={{ starReveal: false }} sparkleCount={10} sparkleSeed={5} sparkleMargin={2} />{/if}
           <div class="mwd-hello" aria-hidden="true">
@@ -1182,6 +1267,9 @@
                 </dl>
               </div>
             {/if}
+            {#if result.won && seasonAward}
+              <SeasonFishReward award={seasonAward} />
+            {/if}
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>
                 {#if runIsChallenge}<span aria-hidden="true">⚔️</span>{/if}<span aria-hidden="true">🏆</span>
@@ -1206,6 +1294,7 @@
           {#if result.won && !result.tutorial}<div class="mwd-share"><ShareAction payload={sharePayload} /></div>{/if}
           <button type="button" class="mwd-ghost" data-testid="mwd-close" onclick={() => afterWin(toLobby)}>{t('meawdoku.close')}</button>
         </section>
+        {/if}
       </div>
     </section>
   {:else if phase === 'building'}
@@ -1341,7 +1430,7 @@
       {:else}
         <div class="mwd-tools mwd-iconbar" data-testid="mwd-tools">
           {#if settings.undo}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-undo" data-testid="mwd-undo" disabled={!run.history.length} onclick={back} aria-label={t('meawdoku.undo')} title={t('meawdoku.undo')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12.5 8.5 6 15l6.5 6.5" /><path d="M6.5 15h12.2a7 7 0 1 1 0 14H13" /></svg></button>{/if}
-          {#if settings.maxHints !== 0 && !trial}{@const hintName = left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" data-testid="mwd-hint-btn" disabled={left <= 0} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg><span class="mwd-hint-badge" class:zero={left <= 0} data-testid="mwd-hint-count" aria-hidden="true">{left === Infinity ? '∞' : left}</span></button>{/if}
+          {#if settings.maxHints !== 0 && !trial}{@const hintName = hintBtn.source === 'bag' ? t('itemBag.hintFromBag', { n: hintBtn.badge }) : hintBtn.source === 'empty' ? t('itemBag.hintEmpty') : left === Infinity ? t('meawdoku.hint') : t('meawdoku.hintLeft', { n: left })}<button type="button" class="mwd-tool mwd-iconbtn mwd-ic-hint" class:mwd-hint-bag={hintBtn.source === 'bag'} data-testid="mwd-hint-btn" data-hint-source={hintBtn.source} disabled={hintBtn.disabled || !!hint} onclick={askHint} aria-label={hintName} title={hintName}><svg viewBox="0 0 32 32" aria-hidden="true"><path class="bulb" d="M16 4.5a8.2 8.2 0 0 0-4.9 14.8c.9.7 1.4 1.6 1.5 2.7h6.8c.1-1.1.6-2 1.5-2.7A8.2 8.2 0 0 0 16 4.5z" /><path class="shine" d="M12.2 9.4a4.6 4.6 0 0 1 2.6-2" /><path class="base" d="M12.8 24.4h6.4M13.8 27h4.4" /><path class="ray" d="M16 1.6v1.2M5.6 6.2l.9.9M26.4 6.2l-.9.9M3.2 15.4h1.3M27.5 15.4h1.3" /></svg>{#if hintBtn.source === 'bag'}<span class="mwd-hint-bagtag" aria-hidden="true">🎒</span>{/if}<span class="mwd-hint-badge" class:zero={hintBtn.disabled} class:bag={hintBtn.source === 'bag'} data-testid="mwd-hint-count" aria-hidden="true">{hintBtn.badge === Infinity ? '∞' : hintBtn.badge}</span></button>{/if}
           <button type="button" class="mwd-tool mwd-iconbtn mwd-ic-clear" data-testid="mwd-clear" onclick={wipe} aria-label={t('meawdoku.clearX')} title={t('meawdoku.clearX')}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6.5 9h19" /><path d="M12.5 9V6.8a1.8 1.8 0 0 1 1.8-1.8h3.4a1.8 1.8 0 0 1 1.8 1.8V9" /><path d="M8.8 9.2 10 25.2a2.6 2.6 0 0 0 2.6 2.4h6.8a2.6 2.6 0 0 0 2.6-2.4l1.2-16" /><path class="xin" d="m13.4 14.6 5.2 6.4M18.6 14.6l-5.2 6.4" /></svg></button>
           {#if canShareBoard && !run.puzzle.tutorial && (run.puzzle.board ?? 0) > 0}<button type="button" class="mwd-tool mwd-share-board" data-testid="mwd-share-board" disabled={boardSharing} onclick={() => void shareBoard()}>{t('meawdoku.shareBoard')}</button>{/if}
           {#if settings.autoX}<button type="button" class="mwd-tool" data-testid="mwd-autox" onclick={fill}>{t('meawdoku.autoX')}</button>{/if}
@@ -1364,6 +1453,9 @@
     </div>
   {/if}
 </div>
+{#if seasonAlbumOpen}
+  <SeasonFishAlbum onClose={() => (seasonAlbumOpen = false)} />
+{/if}
 {#if lbOpen}
   <BoardLeaderboardSheet board={lbOpen.challengeId} difficulty={lbOpen.difficulty} boardNo={lbOpen.board} isChallenge={lbOpen.isChallenge} onClose={() => (lbOpen = null)} />
 {/if}
@@ -1706,6 +1798,10 @@
     background: color-mix(in srgb, var(--mwd-apply) 82%, var(--mwd-eye)); color: var(--mwd-apply-ink);
     border: 1.5px solid var(--mwd-cream); font-size: 11px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
   }
+  /* item-bag: bag fallback badge (bulbs left in the bag) is marked with a small bag tag and the accent colour. */
+  .mwd-hint-badge.bag { background: var(--coin, var(--accent)); color: var(--coin-ink, var(--accent-ink)); }
+  .mwd-hint-bagtag { position: absolute; bottom: 0; left: 1px; font-size: 11px; line-height: 1; }
+  .mwd-ic-hint { position: relative; }
   .mwd-hint-badge.zero { background: color-mix(in srgb, var(--mwd-eye) 35%, var(--mwd-cream)); }
   .mwd-still .mwd-iconbtn { transition: none; }
   .mwd-hint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--mwd-cream); box-shadow: 0 6px 16px var(--mwd-ink-16); }
@@ -1977,6 +2073,17 @@
   .mwd-podium .p3 { fill: color-mix(in srgb, var(--mwd-apply) 45%, var(--mwd-cream)); }
   .mwd-podium text { font-size: 13px; font-weight: 900; text-anchor: middle; fill: var(--mwd-eye); font-family: inherit; }
   .mwd-podium .crown { fill: var(--mwd-apply); stroke: var(--mwd-eye); stroke-width: 1.4; stroke-linejoin: round; }
+  .mwd-widget-season {
+    grid-column: 1 / -1; cursor: pointer; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 64px; padding: 8px 14px; text-align: left;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ssn-accent) 30%, var(--mwd-cream)), color-mix(in srgb, var(--ssn-accent) 12%, var(--mwd-cream)));
+    border-color: color-mix(in srgb, var(--ssn-accent) 55%, var(--mwd-wood-edge));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--ssn-accent) 40%, var(--mwd-wood-edge)), 0 9px 16px var(--mwd-ink-12);
+  }
+  .mwd-widget-season:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--ssn-accent) 40%, var(--mwd-wood-edge)); }
+  .mwd-season-fish { font-size: 32px; line-height: 1; }
+  .mwd-season-text { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
+  .mwd-season-progress { display: flex; flex-direction: column; align-items: flex-end; }
+  .mwd-season-progress b { font-size: 16px; font-weight: 900; color: var(--mwd-eye); }
   .mwd-widget-title { font-size: 15px; color: var(--mwd-eye); }
   .mwd-widget-sub { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--mwd-eye) 75%, var(--mwd-cream)); }
 

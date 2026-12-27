@@ -1,6 +1,6 @@
 // Practice list x Lab games x "Act as another role". /api is mocked; nothing here reaches a real server.
 //  - a normal player: no Lab card, no LAB badge, count «1/15» (Lab games are not counted);
-//  - GOD: the eight GOD-only lab games show with a LAB badge and open and play, count «12/23»;
+//  - GOD: every GOD-only lab game (modules with tags.isLab + lab.ts) shows with a LAB badge and opens and plays; the count adds exactly the Lab games;
 //  - GOD acting as a player (GOD float menu, view-only): the Lab cards are gone, count back to «1/15», the float stays
 //    with an «acting as» chip, a #/play/<lab> deep link is refused, and no request carries any acting-role marker;
 //  - tapping the chip returns to the real role and the Lab cards are back.
@@ -11,22 +11,39 @@
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4611/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-lab-practice-list node tests/labPracticeList.e2e.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4611/';
 const SHOTS = process.env.SHOTS ?? '';
-const LABS = [
-  { id: 'stirfry-grandma', pre: 'sfg', invite: 'sfg-intro' },
-  { id: 'connecting-star', pre: 'cs', invite: 'cs-intro' },
-  { id: 'lantern-shadow', pre: 'ls', invite: 'ls-intro' },
-  { id: 'river-crossing', pre: 'rc', invite: 'rc-intro' },
-  { id: 'knot-untangle', pre: 'ku', invite: 'ku-intro' },
-  { id: 'color-paths', pre: 'cp', invite: 'cp-intro' },
-  { id: 'squirrel-go-nuts', pre: 'sq', invite: 'sq-intro' },
-  { id: 'sudoku', pre: 'sdk', invite: 'sdk-intro', start: 'sdk-start' },
-];
+// Every Lab game is a module whose module.json has tags.isLab and a lab.ts entry (src/lib/labGames.ts), so the list comes from
+// the module registry instead of a hardcoded count: adding a Lab module only needs its intro/start/play selectors below.
+const MODULES = new URL('../src/modules/', import.meta.url);
+const LAB_IDS = readdirSync(MODULES, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(new URL(`${d.name}/lab.ts`, MODULES)))
+  .filter((d) => JSON.parse(readFileSync(new URL(`${d.name}/module.json`, MODULES), 'utf8')).tags?.isLab === true)
+  .map((d) => d.name)
+  .sort();
+// invite: the intro / lobby shown when the card opens; start: the button that begins play; play: the play screen.
+const FLOW = {
+  'stirfry-grandma': { invite: 'sfg-intro', start: 'sfg-accept', play: '[data-testid="sfg-stage"][data-phase="play"]' },
+  'connecting-star': { invite: 'cs-intro', start: 'cs-accept', play: '[data-testid="cs-stage"][data-phase="play"]' },
+  'lantern-shadow': { invite: 'ls-intro', start: 'ls-accept', play: '[data-testid="ls-stage"][data-phase="play"]', before: 'ls-wick' },
+  'river-crossing': { invite: 'rc-intro', start: 'rc-accept', play: '[data-testid="rc-stage"][data-phase="play"]' },
+  'knot-untangle': { invite: 'ku-intro', start: 'ku-accept', play: '[data-testid="ku-stage"][data-phase="play"]' },
+  'color-paths': { invite: 'cp-intro', start: 'cp-accept', play: '[data-testid="cp-stage"][data-phase="play"]' },
+  'squirrel-go-nuts': { invite: 'sq-intro', start: 'sq-accept', play: '[data-testid="sq-stage"][data-phase="play"]' },
+  sudoku: { invite: 'sdk-intro', start: 'sdk-start', play: '[data-testid="sdk-stage"][data-phase="play"]' },
+  // Meawdoku opens its Lobby first; Start opens the board.
+  meawdoku: { invite: 'mwd-intro', start: 'mwd-start', play: '[data-testid="mwd-board"]' },
+  'quiz-dash': { invite: 'qd-intro', start: 'qd-start', play: '[data-testid="qd-solo-play"], [data-testid="qd-prompt"]' },
+  'star-spin': { invite: 'ssp-intro', start: 'ssp-start', play: '[data-testid="ssp-spin-btn"]' },
+};
+const LABS = LAB_IDS.map((id) => {
+  assert.ok(FLOW[id], `${id}: new Lab module, add its intro/start/play selectors to FLOW in this test`);
+  return { id, ...FLOW[id] };
+});
 
 const seed = JSON.stringify({
   version: 1,
@@ -91,12 +108,20 @@ const chipsFit = async (page, label) => {
     assert.ok(box && box.x >= 0 && box.x + box.width <= row.vw + 1, `${label}: every chip is on screen ${JSON.stringify(box)} vw=${row.vw}`);
   }
 };
+// The unlock count is checked against the cards on screen, so it does not depend on how many games exist:
+// «unlocked/total» must equal the unlocked / all cards shown, the player's total must leave every Lab game out, and GOD's
+// total must add exactly the Lab games (all unlocked for GOD).
+const cardsShown = (page) => page.locator('.gcardwrap').count();
+const unlockedShown = async (page) => (await cardsShown(page)) - (await page.locator('.gcardwrap .gcard.off').count());
+const domCount = async (page) => `${await unlockedShown(page)}/${await cardsShown(page)}`;
+let playerCount = '';
+let godCount = '';
 const count = async (page) => (await page.locator('.punlock').innerText()).match(/(\d+)\/(\d+)/).slice(1, 3).join('/');
 const card = (page, id) => page.locator(`.gcardwrap[data-game="${id}"]`);
 async function assertNoLab(page, label) {
   for (const l of LABS) assert.equal(await card(page, l.id).count(), 0, `${label}: no ${l.id} card`);
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), 0, `${label}: no LAB badge`);
-  assert.equal(await count(page), '1/15', `${label}: count excludes the lab games`);
+  assert.equal(await count(page), playerCount, `${label}: count excludes the lab games (${playerCount})`);
 }
 async function assertLabs(page, label) {
   for (const l of LABS) {
@@ -105,7 +130,7 @@ async function assertLabs(page, label) {
     assert.equal(await card(page, l.id).locator('.gic').innerText() !== '🔒', true, `${label}: ${l.id} is not locked`);
   }
   assert.equal(await page.locator('[data-testid="gcard-lab"]').count(), LABS.length, `${label}: exactly the lab cards carry LAB`);
-  assert.equal(await count(page), '12/23', `${label}: count includes the lab games and the four hub games`);
+  assert.equal(await count(page), godCount, `${label}: count includes the lab games (${godCount})`);
 }
 
 for (const [width, height] of [[412, 915], [1280, 800]]) {
@@ -116,6 +141,7 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   {
     const s = await open(width, height, null);
     await s.page.waitForTimeout(1500);
+    playerCount = await domCount(s.page);
     await assertNoLab(s.page, `player ${width}`);
     assert.equal(await s.page.locator('[data-testid="god-float"]').count(), 0, 'player: no GOD float');
     assert.equal(await labChip(s.page).count(), 0, 'player: no Lab filter chip');
@@ -136,6 +162,12 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
   const god = await open(width, height, 'super_god');
   const { page } = god;
   await page.locator('[data-testid="god-float"]').waitFor({ timeout: 20000 });
+  godCount = await domCount(page);
+  const [playerUnlocked, playerTotal] = playerCount.split('/').map(Number);
+  const [godUnlocked, godTotal] = godCount.split('/').map(Number);
+  assert.equal(godTotal, playerTotal + LABS.length, `god ${width}: GOD total adds exactly the ${LABS.length} Lab games`);
+  // GOD may also see other cards unlocked, so only require that the unlocked count grew by at least the Lab games.
+  assert.ok(godUnlocked >= playerUnlocked + LABS.length, `god ${width}: every Lab game counts as unlocked for GOD (${godUnlocked} >= ${playerUnlocked} + ${LABS.length})`);
   await assertLabs(page, `god ${width}`);
   await god.shot('god-real-list');
   // Lab filter chip: only for a role with lab:view; fits the row; selecting keeps only the LAB cards
@@ -178,15 +210,19 @@ for (const [width, height] of [[412, 915], [1280, 800]]) {
     await tap(gc);
     await page.locator(`[data-testid="${lab.invite}"]`).waitFor({ timeout: 20000 });
     assert.equal(await page.locator('[data-testid="lab-badge"]').count(), 0, `${lab.id}: no LAB badge on the play screen`);
-    await tap(page.locator(`[data-testid="${lab.start ?? lab.pre + '-accept'}"]`));
-    if (lab.id === 'lantern-shadow') await tap(page.locator('[data-testid="ls-wick"]')); // light the lantern first
-    await page.locator(`[data-testid="${lab.pre}-stage"][data-phase="play"]`).waitFor({ timeout: 15000 });
+    await tap(page.locator(`[data-testid="${lab.start}"]`));
+    if (lab.before) await tap(page.locator(`[data-testid="${lab.before}"]`)); // lantern-shadow: light the lantern first
+    await page.locator(lab.play).first().waitFor({ timeout: 15000 });
     if (lab.id === 'stirfry-grandma' || lab.id === 'connecting-star') await god.shot(`god-play-${lab.id}`);
-    await tap(page.locator('[data-testid="game-status-back"]').first());
+    // Back leaves the board; a game with its own Lobby returns there first, and Back again leaves the Lobby for the list.
+    for (let i = 0; i < 3 && !(await page.locator('.pgrid').isVisible()); i++) {
+      await tap(page.locator('[data-testid="game-status-back"]').first());
+      await page.waitForTimeout(600);
+    }
     await page.locator('.pgrid').waitFor({ timeout: 15000 });
     await assertLabs(page, `god ${width} after ${lab.id}`);
   }
-  console.log(`ok ${width} god: eight lab cards with LAB, each opens and plays, count 12/23`);
+  console.log(`ok ${width} god: ${LABS.length} lab cards with LAB, each opens and plays`);
 
   // 3. GOD acts as a player: view only, float stays, chip shown
   const float = page.locator('[data-testid="god-float"]');

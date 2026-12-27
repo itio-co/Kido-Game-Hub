@@ -6,6 +6,7 @@
 import { bangkokDay, dayLabel } from '../../lib/streak';
 import { redactSnapshot } from './snapshot';
 import { atLeast, type Principal } from '../../lib/roles';
+import { deleteWishChat } from './wishChat';
 
 export const WISH_MAX_TEXT = 2000;
 /** Player-written wish title. Separate from `title`, which is the screen name from the inspect snapshot. */
@@ -507,6 +508,8 @@ export async function withdrawWish(db: WishDb, id: string, who: Principal, now: 
   const res = await db.prepare("DELETE FROM god_wishes WHERE id=? AND player_id=? AND COALESCE(status,'new')='new'").bind(id, who.playerId).run();
   if (!(res.meta.changes ?? 0)) return bad(409, 'not-pending');
   await db.prepare('DELETE FROM god_wish_images WHERE wish_id=?').bind(id).run();
+  // Wish #16: a withdrawn wish takes its thread with it.
+  await deleteWishChat(db, id);
   await db.prepare('INSERT INTO god_wish_events (wish_id, action, actor, detail, at) VALUES (?,?,?,?,?)').bind(id, 'withdraw', 'author', null, now).run();
   return { status: 200, body: { ok: true, id } };
 }

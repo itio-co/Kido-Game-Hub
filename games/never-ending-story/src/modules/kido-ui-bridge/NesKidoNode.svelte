@@ -6,6 +6,7 @@
   import NesImageLightbox from './components/NesImageLightbox.svelte';
   import NesWishCardList from './components/NesWishCardList.svelte';
   import NesImageAnnotator from './components/NesImageAnnotator.svelte';
+  import NesWishThread from './components/NesWishThread.svelte';
   import { hasNesDomainDescendant } from './engine';
 
   interface Props {
@@ -185,6 +186,9 @@
 
   {:else if node.component === 'nes-image-annotator'}
     <NesImageAnnotator {node} {context} {colSpanStyle} />
+
+  {:else if node.component === 'nes-wish-thread'}
+    <NesWishThread {node} {context} {colSpanStyle} />
 
   {:else if node.component === 'nes-case-header'}
     <header

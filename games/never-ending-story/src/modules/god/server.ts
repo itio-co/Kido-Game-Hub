@@ -5,6 +5,7 @@ import { godTitles } from '../../lib/groups';
 import { actionsFor as actionsFromPolicies, isSuperGodPrincipal } from '../../lib/policies';
 import { createSnapshot, listSnapshots, readSnapshot, revokeSnapshot, snapshotPath, type SnapshotStore } from './snapshot';
 import { WISH_MAX_BODY_BYTES, createWish, listWishes, markWishesRead, parseWish, readWish, readWishShot, reviseWish, setWishStatus, withdrawWish, ensureWishTable, WISH_ACCEPTED_FLAG, WISH_READ_STATUSES, wishActor, type WishAction } from './wish';
+import { WISH_CHAT_MAX_BODY_BYTES, listWishMessages, postWishMessage, toggleWishReaction } from './wishChat';
 import { userAdminApi } from '../user-admin/server';
 import { liveRunFilter, runIsEvidence, voidRun, type GamDb } from '../gamification/server';
 import { achievementAdminApi } from '../gamification/adminApi';
@@ -628,6 +629,26 @@ export async function godApi(req: Request, env: GodEnv, path: string): Promise<R
     if ('error' in made) return fail(made.error === 'too-large' ? 413 : 400, made.error);
     const url = new URL(snapshotPath(normalizeAppBase(env.APP_BASE), made.id, made.token), req.url).href;
     return json({ ok: true, id: made.id, expiresAt: made.expiresAt, url });
+  }
+  // Wish #16: the thread on a wish. The wish author, or a wish moderator (wishes:moderate), checked in wishChat.ts.
+  const chat = /^\/wishes\/([^/]+)\/messages(?:\/(\d{1,12})\/reactions)?$/.exec(path);
+  if (chat && (req.method === 'GET' || req.method === 'POST')) {
+    const moderate = await canFor(env.DB, who, 'wishes:moderate');
+    const send = (r: { status: number; body: Record<string, unknown> }) => json(r.body, r.status);
+    if (req.method === 'GET') {
+      if (chat[2]) return fail(404, 'no-such-endpoint');
+      return send(await listWishMessages(env.DB, chat[1], who, moderate));
+    }
+    const length = Number(req.headers.get('content-length') ?? 0);
+    if (length > WISH_CHAT_MAX_BODY_BYTES) return fail(413, 'too-large');
+    let input: unknown = null;
+    try {
+      const text = await req.text();
+      if (new TextEncoder().encode(text).length > WISH_CHAT_MAX_BODY_BYTES) return fail(413, 'too-large');
+      input = JSON.parse(text);
+    } catch { return fail(400, 'bad-json'); }
+    if (chat[2]) return send(await toggleWishReaction(env.DB, chat[1], chat[2], who, moderate, input, Date.now()));
+    return send(await postWishMessage(env.DB, chat[1], who, moderate, input, Date.now()));
   }
   const acceptedActions = async () => canFor(env.DB, who, WISH_ACCEPTED_FLAG);
   if (path === '/wishes' && req.method === 'POST') {

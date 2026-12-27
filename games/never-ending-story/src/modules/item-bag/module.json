@@ -1,0 +1,17 @@
+{
+  "id": "item-bag",
+  "name": "Consumable helper bag",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "Shared stackable consumable helper items (first: hint-bulb หลอดไฟคำใบ้) kept in the existing bag as a separate ตัวช่วย tab. Extensible helper catalog (registerHelper). Server-authoritative D1 player_consumables + append-only consumable_ledger (wallet pattern, atomic non-negative spend, idempotent grants, one-time starter grant, God grant), client cache nesg.consumables.v1 with offline spend queue. Theme-agnostic hint fallback: hintButtonState / settingsForHint / consumeHintBulb for minigames whose free per-board hints ran out (Meawdoku, Sudoku).",
+  "entry": "src/modules/item-bag/index.ts",
+  "publicEntries": [
+    "src/modules/item-bag/index.ts",
+    "src/modules/item-bag/server.ts"
+  ],
+  "dependsOn": {
+    "core": ">=0.6.37",
+    "item": "^1.3.0"
+  },
+  "gdd": "src/modules/item-bag/GDD.md"
+}

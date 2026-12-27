@@ -138,6 +138,28 @@ CREATE TABLE IF NOT EXISTS god_wish_images (
   PRIMARY KEY (wish_id, idx)
 );
 
+-- Wish #16: the thread on a wish (messages + emoji reactions). migrations/036_wish_chat.sql; the Worker also creates these on first use.
+CREATE TABLE IF NOT EXISTS god_wish_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  wish_id     TEXT NOT NULL,
+  author_key  TEXT NOT NULL,                       -- 'password' | '<role>:<playerId>' (never returned)
+  author_name TEXT NOT NULL DEFAULT '',            -- nickname at post time
+  author_side TEXT NOT NULL DEFAULT 'author',      -- 'author' (the wish author) | 'god' (a wish moderator)
+  body        TEXT NOT NULL,                       -- plain text, up to 1000 characters
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS god_wish_messages_wish ON god_wish_messages (wish_id, id);
+
+CREATE TABLE IF NOT EXISTS god_wish_reactions (
+  message_id INTEGER NOT NULL,
+  wish_id    TEXT NOT NULL,
+  actor_key  TEXT NOT NULL,
+  emoji      TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (message_id, actor_key, emoji)
+);
+CREATE INDEX IF NOT EXISTS god_wish_reactions_wish ON god_wish_reactions (wish_id);
+
 CREATE TABLE IF NOT EXISTS god_wish_events (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   wish_id  TEXT NOT NULL,
@@ -1065,3 +1087,58 @@ CREATE TABLE IF NOT EXISTS challenge_rooms (
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS challenge_rooms_fingerprint ON challenge_rooms (fingerprint);
+
+-- item-bag 0.1.0 (nes-item-bag, migration 037): shared consumable helper items. The Worker also creates these tables on first use.
+CREATE TABLE IF NOT EXISTS consumable_ledger (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id     TEXT NOT NULL REFERENCES players(playerId),
+  item_id       TEXT NOT NULL,               -- helper id from the item-bag catalog, e.g. 'hint-bulb'
+  delta         INTEGER NOT NULL CHECK (delta <> 0),
+  kind          TEXT NOT NULL CHECK (kind IN ('earn','spend')),
+  reason        TEXT NOT NULL,               -- 'starter' | 'use' | 'god-grant' | free text from God
+  game_id       TEXT,                        -- minigame that spent it, e.g. 'meawdoku'
+  actor         TEXT NOT NULL DEFAULT 'server',
+  balance_after INTEGER NOT NULL CHECK (balance_after >= 0),
+  idem_key      TEXT NOT NULL UNIQUE,        -- 'starter:<item>:<player>' | 'spend:<player>:<client id>' | 'grant:<player>:<id>'
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consumable_ledger_player ON consumable_ledger (player_id, item_id, id);
+
+CREATE TABLE IF NOT EXISTS player_consumables (
+  player_id      TEXT NOT NULL REFERENCES players(playerId),
+  item_id        TEXT NOT NULL,
+  balance        INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  last_ledger_id INTEGER REFERENCES consumable_ledger(id),
+  updated_at     INTEGER NOT NULL,
+  PRIMARY KEY (player_id, item_id)
+);
+
+-- Migration 038: Season & fish collection (season 0.1.0). The Worker also creates these on first use.
+-- season_fish_collection: how many fish of each species a player has in a season (counts only grow).
+-- season_fish_ledger: one row per awarded win, idempotent by (player_id, award_id); also tells whether a
+-- level/board was already cleared in the season (first-clear bonus) and supports the per-minute rate guard.
+-- The Worker creates both tables on first use, so applying this file is optional.
+
+CREATE TABLE IF NOT EXISTS season_fish_collection (
+  player_id TEXT NOT NULL,
+  season_id TEXT NOT NULL,
+  species_id TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, season_id, species_id)
+);
+
+CREATE TABLE IF NOT EXISTS season_fish_ledger (
+  player_id TEXT NOT NULL,
+  award_id TEXT NOT NULL,
+  season_id TEXT NOT NULL,
+  game_id TEXT NOT NULL,
+  level_id TEXT NOT NULL,
+  drops_json TEXT NOT NULL,
+  count INTEGER NOT NULL CHECK (count >= 1),
+  first_clear INTEGER NOT NULL DEFAULT 0 CHECK (first_clear IN (0, 1)),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, award_id)
+);
+CREATE INDEX IF NOT EXISTS season_fish_ledger_level ON season_fish_ledger (player_id, season_id, game_id, level_id);
+CREATE INDEX IF NOT EXISTS season_fish_ledger_time ON season_fish_ledger (player_id, created_at);

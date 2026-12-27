@@ -1,0 +1,14 @@
+{
+  "id": "combo",
+  "name": "Combo",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: central, theme-agnostic combo engine for every minigame, extracted from Meawdoku's combo (nes-meawdoku-combo-decay). Pure state with no clock of its own (the caller passes nowMs): comboHit / comboBreak / expireCombo / pauseCombo / resumeCombo, configurable decay window (fixed decaySec, or per combo via decaySecFor; 0 = combo off), positive-only bonus curves (step: x2 = +step, x3 = +2 steps, ...; or tiers), optional combo cap, arcade praise tiers (x2 Great ... x7+ Insane) or custom tiers, comboMultiplier (>= 1), and restoreCombo for a saved run. A broken or expired combo never subtracts points and keeps the earned bonus and best combo. ComboBadge.svelte is a reusable badge (praise word, +N pop, optional decay bar) coloured only by CSS tokens. First consumer: Meawdoku 0.1.6.",
+  "entry": "src/modules/combo/index.ts",
+  "publicEntries": [
+    "src/modules/combo/index.ts",
+    "src/modules/combo/combo.ts"
+  ],
+  "dependsOn": {},
+  "gdd": "src/modules/combo/GDD.md"
+}

@@ -12,10 +12,13 @@
   import { PRACTICE_GROUPS, practiceGroup } from './types';
   import { cardIsNew } from './practiceUnlock';
   import { readRecentPlays, recordPracticePlay, sortByRecentPlay, withSeenFallback } from './practiceRecent';
+  import { SeasonEntryCard } from '../season-fish';
   import { case02Cleared } from '../../lib/case02Merge';
   import { appStorage } from '../../lib/deployment';
   import { flowDifficulty } from '../../lib/flowDifficulty';
   import { itemCopy, itemForBagId } from '../item';
+  import { HelperBagTab, onBagChange, readBag, syncBag } from '../item-bag';
+  import { onMount } from 'svelte';
   import { readEggs } from '../../lib/eggs';
   import { hasFirstClear } from '../gamification/firstClear';
   import { readStirFry } from '../stirfry';
@@ -114,6 +117,13 @@
     });
     return () => { cancelled = true; };
   });
+  // item-bag 0.1.0: helper items in the event bag's ตัวช่วย tab.
+  let helperCounts = $state<Record<string, number>>(readBag().counts);
+  onMount(() => {
+    const off = onBagChange(() => { helperCounts = readBag().counts; });
+    void syncBag().then((b) => (helperCounts = b.counts));
+    return off;
+  });
 </script>
 
 <div class="flow">
@@ -203,6 +213,8 @@
     <div class="pgrid">
       <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
+      <!-- Season & fish collection (season 0.1.0): game-wide entry to the Season Fish Album. -->
+      <SeasonEntryCard />
       <div class="chips" data-testid="practice-chips">
         {#each groups as group (group)}
           <button type="button" class:on={category === group} data-chip={group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>
@@ -386,7 +398,9 @@
       closeLabel={t('bag.close')}
       testid="bag-panel"
       onClose={() => session.closeOverlay()}
-    />
+    >
+        {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+      </ItemBox>
   {:else if session.overlay === 'storage'}
     <ItemBox
       title={t('storage.title')}

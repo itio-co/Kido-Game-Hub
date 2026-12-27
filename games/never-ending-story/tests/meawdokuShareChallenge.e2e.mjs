@@ -19,6 +19,23 @@ const save = (onboarded) => JSON.stringify({
   },
 });
 
+// season-fish 0.1.3 (Revision 4): a Meawdoku win that drew seasonal fish shows the leftover summary, then the card draw,
+// before the score summary (mwd-win). Step through both when they appear; a win with no fish shows mwd-win directly.
+async function reachWinSummary(page, timeout = 8000) {
+  const win = page.locator('[data-testid="mwd-win"]');
+  const leftover = page.locator('[data-testid="season-leftover"]');
+  const cards = page.locator('[data-testid="season-card-draw"]');
+  await win.or(leftover).or(cards).first().waitFor({ timeout });
+  if (await leftover.isVisible()) {
+    await page.locator('[data-testid="season-leftover-continue"]').click();
+    await cards.or(win).first().waitFor({ timeout });
+  }
+  if (await cards.isVisible()) {
+    await page.locator('[data-testid="season-card-draw-continue"]').click({ timeout });
+  }
+  await win.waitFor({ timeout });
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=swiftshader'] });
 const errors = [];
 
@@ -57,7 +74,7 @@ assert.equal(await stage.getAttribute('data-board'), '21', 'GOD plays easy board
 const easy = labPuzzle('easy', 21);
 const cell = (c) => god.page.locator('[data-testid="mwd-cell"][data-cell="' + c + '"]');
 for (let row = 0; row < easy.size; row++) await cell(row * easy.size + easy.solution[row]).click({ clickCount: 2, delay: 30 });
-await god.page.locator('[data-testid="mwd-win"]').waitFor({ timeout: 8000 });
+await reachWinSummary(god.page, 8000);
 await god.page.locator('[data-testid="win-share"]').click();
 const urlInput = god.page.locator('[data-testid="share-url"]');
 await urlInput.waitFor({ timeout: 8000 });
