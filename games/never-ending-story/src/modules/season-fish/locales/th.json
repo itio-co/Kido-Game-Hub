@@ -1,0 +1,16 @@
+{
+  "seasonFish.albumTitle": "สมุดสะสมปลา",
+  "seasonFish.period": "{from} – {to}",
+  "seasonFish.close": "ปิดสมุดสะสมปลา",
+  "seasonFish.speciesProgress": "{n}/{total} ชนิด",
+  "seasonFish.totalFish": "ปลาทั้งหมด {n} ตัว",
+  "seasonFish.caught": "ได้แล้ว {n} ตัว",
+  "seasonFish.locked": "ยังไม่พบ",
+  "seasonFish.howTo": "ชนะกระดานในมินิเกมเพื่อรับปลาประจำซีซัน · ผ่านกระดานครั้งแรกได้ปลาโบนัสเพิ่ม",
+  "seasonFish.reward": "+{n} ปลาประจำซีซัน",
+  "seasonFish.rewardFirstClear": "โบนัสผ่านครั้งแรก +{n}",
+  "seasonFish.rewardNew": "ชนิดใหม่!",
+  "seasonFish.entryTitle": "ซีซัน · สะสมปลา",
+  "seasonFish.entryLabel": "{season} สะสมปลา {n}/{total} ชนิด เปิดสมุดสะสมปลา",
+  "seasonFish.lobbyTitle": "ซีซัน · สะสมปลา"
+}

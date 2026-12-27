@@ -1,0 +1,26 @@
+{
+  "id": "season-fish",
+  "name": "Season Fish Collection",
+  "kind": "feature",
+  "version": "0.1.0",
+  "description": "0.1.0: seasonal fish collection, a seasonal-reset item plugged into the core season module (seasonItems.ts registers 'season-fish'; state is scoped to currentSeason().id, so a new season starts a fresh album while past season rows stay in D1). Owns the collectible fish catalog per season (Season 1: 8 ornamental pond fish ปลาทอง, ปลากัด, ปลาหางนกยูง, ปลาสอด, ปลาคาร์ฟ, ปลาเทวดา, ปลาปักเป้า, ปลาคราฟจักรพรรดิ with rarity tiers and drawn SVG icons; distinct from Meawdoku's ปลาทู lives), positive-only rewards (1 fish per win of a compatible minigame, +1 bonus on the first clear of a level/board; replays still drop a fish; nothing subtracts fish), the shared helper awardSeasonFish({ gameId, levelId }) used by Meawdoku, the device cache nes.season.fish.v1 with a pending queue, D1 season_fish_collection / season_fish_ledger (migration 037, created on first use), API GET /api/season/fish and POST /api/season/fish/award (player token, idempotent by awardId, 20 new awards/minute, server decides first clear and species), the Season Fish Album sheet, the win-summary fish pill and the game-wide entry card on มุมฝึกเล่น.",
+  "entry": "src/modules/season-fish/index.ts",
+  "publicEntries": [
+    "src/modules/season-fish/index.ts",
+    "src/modules/season-fish/catalog.ts",
+    "src/modules/season-fish/domain.ts",
+    "src/modules/season-fish/client.ts",
+    "src/modules/season-fish/server.ts",
+    "src/modules/season-fish/seasonItems.ts",
+    "src/modules/season-fish/SeasonFishAlbum.svelte",
+    "src/modules/season-fish/SeasonFishReward.svelte",
+    "src/modules/season-fish/SeasonEntryCard.svelte",
+    "src/modules/season-fish/FishIcon.svelte"
+  ],
+  "dependsOn": {
+    "core": ">=0.13.0",
+    "season": "^0.1.0",
+    "theme": "^1.3.9"
+  },
+  "gdd": "src/modules/season-fish/GDD.md"
+}

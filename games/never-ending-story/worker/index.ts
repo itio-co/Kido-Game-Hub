@@ -30,6 +30,8 @@ import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLead
 export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
 import { starSpinApi } from '../src/modules/star-spin/server';
+import { seasonApi } from '../src/modules/season/server';
+import { seasonFishApi } from '../src/modules/season-fish/server';
 import { corporateConnectApi, checkActiveTenantMember, getTenantMemberNicknames, recordTenantShareLink, type CorpEnv, type CorpSecretStore } from '../src/modules/corporate-connect/server';
 import type { CloudflareSendEmailBinding } from '../src/modules/corporate-connect/adapters';
 import type { CorpD1Database } from '../src/modules/corporate-connect/tenantDb';
@@ -567,6 +569,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const canLab = me ? await canFor(env.DB, { role: me.role, via: 'token', playerId: me.playerId }, 'lab:view') : false;
     return starSpinApi(req, env.DB as unknown as GamDb, path.slice('/wheel'.length), { playerId: me?.playerId ?? null, canLab });
   }
+  // Core season (season 0.1.0): GET /api/season/current = current season, reset boundary, registered seasonal-reset items.
+  if (path === '/season/current') {
+    const out = seasonApi(path, req.method);
+    if (out) return out;
+  }
+  // Season fish collection (season-fish 0.1.0): GET /api/season/fish (public; collection when signed in), POST /api/season/fish/award.
+  if (path === '/season/fish' || path.startsWith('/season/fish/')) return seasonFishApi(req, env.DB as unknown as Parameters<typeof seasonFishApi>[1], path, await playerFromToken(env, req));
   // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
   if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));
   if (path.startsWith('/auth/') || path.startsWith('/players/me/line')) {
