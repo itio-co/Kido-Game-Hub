@@ -9,9 +9,9 @@ import './seasonItems.ts';
 import { apiCall, ensureToken } from '../../lib/cloudSync';
 import { appStorage } from '../../lib/deployment';
 import { currentFishSeason, speciesOf, type FishSpecies, type FishSeason } from './catalog.ts';
-import { SEASON_FISH_GAMES, albumProgress, type AlbumCounts, type AlbumProgress } from './domain.ts';
+import { SEASON_FISH_GAMES, albumProgress, drawRightsFromLives, type AlbumCounts, type AlbumProgress } from './domain.ts';
 import {
-  applyLocalAward, dropPending, mergeServerSnapshot, readCache, seasonCounts, writeCache, type SeasonCache,
+  applyLocalAward, dropPending, mergeServerSnapshot, readCache, seasonCounts, writeCache, type PendingAward, type SeasonCache,
 } from './store.ts';
 
 export type SeasonFishAward = {
@@ -23,6 +23,8 @@ export type SeasonFishAward = {
   bonus: number;
   firstClear: boolean;
   newSpecies: string[];
+  /** Leftover ปลาทู lives that were drawn in this batch (Revision 2). Absent for a legacy award. */
+  rights?: number;
 };
 
 const listeners = new Set<() => void>();
@@ -69,6 +71,12 @@ async function post(path: string, body: unknown): Promise<{ status: number; body
   } catch { return null; }
 }
 
+/** Request body of a queued award. A batch award sends its draw rights as `livesLeft` (already clamped on this device). */
+function pendingBody(p: PendingAward) {
+  const base = { awardId: p.awardId, gameId: p.gameId, levelId: p.levelId, seasonId: p.seasonId };
+  return typeof p.draws === 'number' ? { ...base, livesLeft: p.draws } : base;
+}
+
 let syncing: Promise<void> | null = null;
 
 /** Sends queued awards in order. Stops at the first network failure and keeps the rest queued. */
@@ -78,7 +86,7 @@ export function syncPendingAwards(): Promise<void> {
     const token = await ensureToken().catch(() => null);
     if (!token) return;
     for (const p of [...cache().pending]) {
-      const res = await post('season/fish/award', p);
+      const res = await post('season/fish/award', pendingBody(p));
       if (!res) break;
       if (res.status === 429) break;
       if (res.status >= 500) break;
@@ -106,13 +114,27 @@ export async function refreshSeason(): Promise<void> {
  * Returns what was earned (for the win summary), or null when nothing was awarded (loss, unknown game is still
  * awarded locally only if eligible — ineligible games return null).
  */
-export async function awardSeasonFish(input: { gameId: string; levelId: string; won?: boolean; awardId?: string }): Promise<SeasonFishAward | null> {
+export async function awardSeasonFish(input: {
+  gameId: string;
+  levelId: string;
+  won?: boolean;
+  awardId?: string;
+  /**
+   * Revision 2 (Meawdoku): leftover ปลาทู lives on the win. When given, the win draws that many seasonal fish in one
+   * headless batch (one request, one D1 transaction). null = lives off = 0 rights. Omit for the legacy award.
+   */
+  livesLeft?: number | null;
+  maxLives?: number | null;
+}): Promise<SeasonFishAward | null> {
   const won = input.won !== false;
   if (!SEASON_FISH_GAMES.includes(input.gameId)) return null;
   if (!won) return null;
+  const batch = 'livesLeft' in input;
+  const rights = batch ? drawRightsFromLives(input.livesLeft, input.maxLives ?? undefined) : null;
+  if (batch && rights === 0) return null;
   const season = currentFishSeason();
   const awardId = input.awardId ?? newAwardId(input.gameId);
-  const { cache: next, award } = applyLocalAward(cache(), season, { awardId, gameId: input.gameId, levelId: input.levelId, won });
+  const { cache: next, award } = applyLocalAward(cache(), season, { awardId, gameId: input.gameId, levelId: input.levelId, won, draws: rights });
   if (award.duplicate || award.count === 0) return null;
   save(next);
   const local: SeasonFishAward = {
@@ -123,6 +145,7 @@ export async function awardSeasonFish(input: { gameId: string; levelId: string; 
     bonus: award.bonus,
     firstClear: award.firstClear,
     newSpecies: award.newSpecies,
+    ...(batch ? { rights: rights ?? 0 } : {}),
   };
   // Sync in the background; the win screen already shows the local result.
   void syncPendingAwards();

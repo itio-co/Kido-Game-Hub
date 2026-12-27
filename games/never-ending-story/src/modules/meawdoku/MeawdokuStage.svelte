@@ -136,7 +136,7 @@
   let phase = $state<Phase>('intro');
   /** Win screen: the score breakdown sits collapsed under the total score and opens only when the player asks (reset on every new result). */
   let breakdownOpen = $state(false);
-  // Season fish (season 0.1.0): the fish earned by the finished board, shown as a pill on the win Results screen.
+  // Season fish (season-fish 0.1.1): the batch of fish drawn from leftover ปลาทู lives, shown on the win Results screen.
   let seasonAward = $state<SeasonFishAward | null>(null);
   let seasonAlbumOpen = $state(false);
   let seasonTick = $state(0);
@@ -473,7 +473,12 @@
         starBest = rec.bank;
         delta = rec.delta;
         // Seasonal fish: 1 per win, +1 bonus on the first clear of this board in the season (positive-only).
-        void awardSeasonFish({ gameId: 'meawdoku', levelId: `${run.puzzle.difficulty}-${run.puzzle.board ?? 0}` }).then((a) => { seasonAward = a; });
+        // Seasonal fish (season-fish 0.1.1): each leftover ปลาทู life is one draw right; all rights are drawn in one headless batch.
+        const left = livesLeft(run, settings);
+        void awardSeasonFish({
+          gameId: 'meawdoku', levelId: `${run.puzzle.difficulty}-${run.puzzle.board ?? 0}`,
+          livesLeft: left, maxLives: settings.lives === 'off' ? 0 : Number(settings.lives),
+        }).then((a) => { seasonAward = a; });
         void reportWin(meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge), out.score, {
           stars: out.stars, bestCombo: combo.maxCombo, timeSec: facts.timeSec, mistakes: run.mistakes, hints: run.hintsUsed,
         });
@@ -1211,7 +1216,7 @@
               </div>
             {/if}
             {#if result.won && seasonAward}
-              <SeasonFishReward award={seasonAward} />
+              <SeasonFishReward award={seasonAward} onOpen={() => (seasonAlbumOpen = true)} />
             {/if}
             {#if result.won && run}
               <button type="button" class="mwd-pct" data-testid="mwd-percentile" data-state={standingState} data-kind={standingCopy?.kind ?? ''} data-challenge-id={meawdokuChallengeId(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)} onclick={() => run && openLeaderboard(run.puzzle.difficulty, run.puzzle.board ?? 1, runIsChallenge)}>

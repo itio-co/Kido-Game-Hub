@@ -10,7 +10,7 @@
 import './seasonItems.ts';
 import { currentFishSeason, fishSeasonPublic } from './catalog.ts';
 import {
-  RATE_LIMIT_PER_MINUTE, dropsFor, fishRewardFor, levelKey, validateAwardRequest, type AlbumCounts,
+  RATE_LIMIT_PER_MINUTE, awardRandomUnit, drawSeasonFishBatch, dropsFor, fishRewardFor, levelKey, validateAwardRequest, type AlbumCounts,
 } from './domain.ts';
 
 type Stmt = {
@@ -84,7 +84,7 @@ export async function seasonFishApi(req: Request, db: SeasonFishDb, path: string
     try { body = await req.json(); } catch { return err(400, 'bad-body'); }
     const v = validateAwardRequest(body, nowMs);
     if (!v.ok) return err(400, v.error);
-    const { awardId, gameId, levelId, seasonId } = v.value;
+    const { awardId, gameId, levelId, seasonId, draws } = v.value;
     await ensureSeasonTables(db);
 
     const prior = await db.prepare('SELECT drops_json, count, first_clear FROM season_fish_ledger WHERE player_id = ? AND award_id = ?')
@@ -94,26 +94,47 @@ export async function seasonFishApi(req: Request, db: SeasonFishDb, path: string
       return json({ ok: true, duplicate: true, drops, count: Number(prior.count), bonus: Number(prior.first_clear) ? 1 : 0, firstClear: !!Number(prior.first_clear), collection: await snapshot(db, playerId, seasonId) });
     }
 
+    // Revision 2: leftover ปลาทู lives = 0 means no draw rights. Nothing is written.
+    if (draws === 0) {
+      return json({ ok: true, duplicate: false, skipped: true, drops: [], count: 0, bonus: 0, firstClear: false, rights: 0, collection: await snapshot(db, playerId, seasonId) });
+    }
+
     const recent = await db.prepare('SELECT COUNT(*) AS n FROM season_fish_ledger WHERE player_id = ? AND created_at > ?')
       .bind(playerId, nowMs - 60_000).first<{ n: number }>();
     if (Number(recent?.n ?? 0) >= RATE_LIMIT_PER_MINUTE) return err(429, 'rate-limited');
 
     const seen = await db.prepare('SELECT 1 AS ok FROM season_fish_ledger WHERE player_id = ? AND season_id = ? AND game_id = ? AND level_id = ? LIMIT 1')
       .bind(playerId, seasonId, gameId, levelId).first<{ ok: number }>();
-    const reward = fishRewardFor({ won: true, firstClear: !seen });
-    const drops = dropsFor(season, awardId, reward.count);
-    // Ledger row first: INSERT OR IGNORE means a concurrent retry of the same awardId inserts nothing and adds no fish.
-    const inserted = await db.prepare('INSERT OR IGNORE INTO season_fish_ledger (player_id, award_id, season_id, game_id, level_id, drops_json, count, first_clear, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .bind(playerId, awardId, seasonId, gameId, levelId, JSON.stringify(drops), reward.count, reward.firstClear ? 1 : 0, nowMs).run();
-    if ((inserted.meta?.changes ?? 1) === 0) {
-      return json({ ok: true, duplicate: true, drops, count: reward.count, bonus: reward.bonus, firstClear: reward.firstClear, collection: await snapshot(db, playerId, seasonId) });
-    }
+    const batch = draws !== null;
+    const reward = batch
+      ? { base: draws, bonus: 0, count: draws, firstClear: false }
+      : fishRewardFor({ won: true, firstClear: !seen });
+    // All N fish of this win are drawn here, in this one request.
+    const drops = batch ? drawSeasonFishBatch(season, reward.count, awardRandomUnit(awardId)) : dropsFor(season, awardId, reward.count);
     const perSpecies = new Map<string, number>();
     for (const id of drops) perSpecies.set(id, (perSpecies.get(id) ?? 0) + 1);
-    await db.batch([...perSpecies].map(([species, n]) => db.prepare(`INSERT INTO season_fish_collection (player_id, season_id, species_id, count, updated_at) VALUES (?,?,?,?,?)
+    // One D1 transaction (db.batch) for the whole batch: collection rows are added only while this award has no ledger
+    // row yet, then the ledger row is inserted with INSERT OR IGNORE. A concurrent retry of the same awardId therefore
+    // adds no fish twice, and either every fish of the batch is stored or none is.
+    const notYet = 'NOT EXISTS (SELECT 1 FROM season_fish_ledger WHERE player_id = ? AND award_id = ?)';
+    await db.batch([
+      ...[...perSpecies].map(([species, n]) => db.prepare(`INSERT INTO season_fish_collection (player_id, season_id, species_id, count, updated_at)
+        SELECT ?, ?, ?, ?, ? WHERE ${notYet}
         ON CONFLICT(player_id, season_id, species_id) DO UPDATE SET count = count + excluded.count, updated_at = excluded.updated_at`)
-      .bind(playerId, seasonId, species, n, nowMs)));
-    return json({ ok: true, duplicate: false, drops, count: reward.count, bonus: reward.bonus, firstClear: reward.firstClear, collection: await snapshot(db, playerId, seasonId) });
+        .bind(playerId, seasonId, species, n, nowMs, playerId, awardId)),
+      db.prepare('INSERT OR IGNORE INTO season_fish_ledger (player_id, award_id, season_id, game_id, level_id, drops_json, count, first_clear, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(playerId, awardId, seasonId, gameId, levelId, JSON.stringify(drops), drops.length, reward.firstClear ? 1 : 0, nowMs),
+    ]);
+    const stored = await db.prepare('SELECT drops_json, count, first_clear FROM season_fish_ledger WHERE player_id = ? AND award_id = ?')
+      .bind(playerId, awardId).first<{ drops_json: string; count: number; first_clear: number }>();
+    const finalDrops = stored ? JSON.parse(stored.drops_json) as string[] : drops;
+    const same = JSON.stringify(finalDrops) === JSON.stringify(drops);
+    return json({
+      ok: true, duplicate: !same, drops: finalDrops, count: finalDrops.length,
+      bonus: stored && Number(stored.first_clear) ? 1 : 0, firstClear: !!(stored && Number(stored.first_clear)),
+      ...(batch ? { rights: draws } : {}),
+      collection: await snapshot(db, playerId, seasonId),
+    });
   }
   return err(404, 'not-found');
 }

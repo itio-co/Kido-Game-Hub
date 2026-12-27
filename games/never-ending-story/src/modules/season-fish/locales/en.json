@@ -6,11 +6,16 @@
   "seasonFish.totalFish": "{n} fish in total",
   "seasonFish.caught": "Caught {n}",
   "seasonFish.locked": "Not found yet",
-  "seasonFish.howTo": "Win minigame boards to earn seasonal fish · the first clear of a board adds a bonus fish",
+  "seasonFish.howTo": "Win minigame boards to earn seasonal fish · in Meawdoku, each leftover mackerel on a win is one draw, all drawn at once",
   "seasonFish.reward": "+{n} seasonal fish",
   "seasonFish.rewardFirstClear": "First-clear bonus +{n}",
   "seasonFish.rewardNew": "New species!",
   "seasonFish.entryTitle": "Season · Fish collection",
   "seasonFish.entryLabel": "{season}: {n}/{total} species collected. Open the fish album",
-  "seasonFish.lobbyTitle": "Season · Fish"
+  "seasonFish.lobbyTitle": "Season · Fish",
+  "seasonFish.batchTitle": "{n} seasonal fish",
+  "seasonFish.batchRights": "Drawn from {n} leftover mackerel",
+  "seasonFish.batchTap": "Tap to open the fish album",
+  "seasonFish.batchOpen": "Drew {n} seasonal fish from {rights} leftover mackerel. Tap to open the fish album",
+  "seasonFish.newTag": "New!"
 }

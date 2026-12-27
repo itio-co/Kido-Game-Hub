@@ -950,6 +950,12 @@
   --ssn-fish-guppy-stripe: #6fa6c8;
   --ssn-fish-locked-body: #d9cfc2;
   --ssn-fish-locked-fin: #e8dfd3;
+  /* season-fish 0.1.1: Meawdoku win screen batch reward cards and the "ใหม่!" tag. */
+  --ssn-batch-card: #fffaf0;
+  --ssn-batch-card-border: #f1dcc0;
+  --ssn-batch-new-bg: #ff7a59;
+  --ssn-batch-new-ink: #fff8ec;
+  --ssn-batch-new-border: #fff1dc;
   --ssn-fish-locked-belly: #f3ece2;
   --ssn-fish-locked-accent: #c4b7a8;
   --ssn-fish-locked-mark: #b3a596;

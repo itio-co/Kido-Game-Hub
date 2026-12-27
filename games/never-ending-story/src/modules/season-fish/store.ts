@@ -4,12 +4,18 @@
  * first and queued in `pending` until the server confirms them; a server snapshot then replaces the synced part.
  * Pure functions over plain data; storage access is injected so tests need no browser.
  */
-import { addDrops, dropsFor, fishRewardFor, levelKey, type AlbumCounts } from './domain.ts';
+import { addDrops, awardRandomUnit, drawSeasonFishBatch, dropsFor, fishRewardFor, levelKey, type AlbumCounts } from './domain.ts';
 import type { FishSeason } from './catalog.ts';
 
 export const SEASON_CACHE_KEY = 'nes.season.fish.v1';
 
-export type PendingAward = { awardId: string; gameId: string; levelId: string; seasonId: string };
+export type PendingAward = {
+  awardId: string; gameId: string; levelId: string; seasonId: string;
+  /** Batch draw rights (leftover ปลาทู lives). Absent = legacy award. */
+  draws?: number;
+  /** Locally drawn species of a batch award, re-applied while the award is still pending. */
+  drops?: string[];
+};
 
 export type SeasonCache = {
   v: 1;
@@ -61,7 +67,9 @@ export function parseCache(raw: unknown): SeasonCache {
       if (!p || typeof p !== 'object') continue;
       const o = p as Record<string, unknown>;
       if (typeof o.awardId === 'string' && typeof o.gameId === 'string' && typeof o.levelId === 'string' && typeof o.seasonId === 'string') {
-        cache.pending.push({ awardId: o.awardId, gameId: o.gameId, levelId: o.levelId, seasonId: o.seasonId });
+        const p: PendingAward = { awardId: o.awardId, gameId: o.gameId, levelId: o.levelId, seasonId: o.seasonId };
+        if (typeof o.draws === 'number' && Number.isFinite(o.draws)) { p.draws = Math.max(0, Math.floor(o.draws)); p.drops = strings(o.drops); }
+        cache.pending.push(p);
       }
     }
   }
@@ -93,7 +101,7 @@ export type LocalAward = {
  * Applies a win to the device cache. First clear of a level = the level is not yet in `cleared`.
  * A repeated awardId changes nothing (idempotent). Returns the new cache and what was earned.
  */
-export function applyLocalAward(cache: SeasonCache, season: FishSeason, input: { awardId: string; gameId: string; levelId: string; won: boolean }): { cache: SeasonCache; award: LocalAward } {
+export function applyLocalAward(cache: SeasonCache, season: FishSeason, input: { awardId: string; gameId: string; levelId: string; won: boolean; draws?: number | null }): { cache: SeasonCache; award: LocalAward } {
   const s = seasonOf(cache, season.id);
   const key = levelKey(input.gameId, input.levelId);
   const firstClear = !s.cleared.includes(key);
@@ -101,7 +109,12 @@ export function applyLocalAward(cache: SeasonCache, season: FishSeason, input: {
   if (!input.won || s.applied.includes(input.awardId)) {
     return { cache, award: { awardId: input.awardId, seasonId: season.id, drops: [], count: 0, bonus: 0, firstClear: false, newSpecies: [], duplicate: s.applied.includes(input.awardId) } };
   }
-  const drops = dropsFor(season, input.awardId, reward.count);
+  const batch = typeof input.draws === 'number';
+  const rights = batch ? Math.max(0, Math.floor(input.draws as number)) : reward.count;
+  if (batch && rights === 0) {
+    return { cache, award: { awardId: input.awardId, seasonId: season.id, drops: [], count: 0, bonus: 0, firstClear: false, newSpecies: [], duplicate: false } };
+  }
+  const drops = batch ? drawSeasonFishBatch(season, rights, awardRandomUnit(input.awardId)) : dropsFor(season, input.awardId, reward.count);
   const newSpecies = [...new Set(drops.filter((id) => (s.counts[id] ?? 0) === 0))];
   const next: SeasonCache = {
     v: 1,
@@ -113,9 +126,11 @@ export function applyLocalAward(cache: SeasonCache, season: FishSeason, input: {
         applied: [...s.applied, input.awardId].slice(-APPLIED_CAP),
       },
     },
-    pending: [...cache.pending, { awardId: input.awardId, gameId: input.gameId, levelId: input.levelId, seasonId: season.id }],
+    pending: [...cache.pending, batch
+      ? { awardId: input.awardId, gameId: input.gameId, levelId: input.levelId, seasonId: season.id, draws: rights, drops }
+      : { awardId: input.awardId, gameId: input.gameId, levelId: input.levelId, seasonId: season.id }],
   };
-  return { cache: next, award: { awardId: input.awardId, seasonId: season.id, drops, count: reward.count, bonus: reward.bonus, firstClear, newSpecies, duplicate: false } };
+  return { cache: next, award: { awardId: input.awardId, seasonId: season.id, drops, count: drops.length, bonus: batch ? 0 : reward.bonus, firstClear: batch ? false : firstClear, newSpecies, duplicate: false } };
 }
 
 /**
@@ -132,7 +147,7 @@ export function mergeServerSnapshot(cache: SeasonCache, season: FishSeason, snap
   for (const p of stillPending) {
     const key = levelKey(p.gameId, p.levelId);
     const first = !snap.cleared.includes(key) && !stillPending.slice(0, stillPending.indexOf(p)).some((q) => levelKey(q.gameId, q.levelId) === key);
-    counts = addDrops(counts, dropsFor(season, p.awardId, fishRewardFor({ won: true, firstClear: first }).count));
+    counts = addDrops(counts, typeof p.draws === 'number' ? (p.drops ?? []) : dropsFor(season, p.awardId, fishRewardFor({ won: true, firstClear: first }).count));
   }
   return {
     v: 1,

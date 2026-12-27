@@ -5,8 +5,8 @@ export {
   type FishRarity, type FishSeason, type FishShape, type FishSpecies, type SeasonFishCatalog, type SeasonMilestone,
 } from './catalog.ts';
 export {
-  FISH_FIRST_CLEAR_BONUS, FISH_PER_WIN, RATE_LIMIT_PER_MINUTE, SEASON_FISH_GAMES, addDrops, albumProgress, dropsFor,
-  fishRewardFor, hash32, levelKey, pickSpecies, validateAwardRequest,
+  FISH_FIRST_CLEAR_BONUS, FISH_PER_WIN, MAX_SEASON_FISH_DRAWS, RATE_LIMIT_PER_MINUTE, SEASON_FISH_GAMES, addDrops, albumProgress, dropsFor,
+  drawRightsFromLives, drawSeasonFishBatch, fishRewardFor, hash32, seasonFishSlices, levelKey, pickSpecies, validateAwardRequest,
   type AlbumCounts, type AlbumProgress, type AwardRequest, type FishReward,
 } from './domain.ts';
 export { awardSeasonFish, onSeasonChange, refreshSeason, seasonAlbum, syncPendingAwards, type SeasonFishAward } from './client.ts';

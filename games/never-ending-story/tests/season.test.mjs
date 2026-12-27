@@ -10,8 +10,9 @@ import {
 } from '../src/modules/season/resetItems.ts';
 import { SEASON_FISH_CATALOGS, currentFishSeason, fishSeasonById } from '../src/modules/season-fish/catalog.ts';
 import {
-  SEASON_FISH_GAMES, addDrops, albumProgress, dropsFor, fishRewardFor, validateAwardRequest,
+  SEASON_FISH_GAMES, addDrops, albumProgress, awardRandomUnit, drawRightsFromLives, drawSeasonFishBatch, dropsFor, fishRewardFor, seasonFishSlices, validateAwardRequest,
 } from '../src/modules/season-fish/domain.ts';
+import { pickWeightedIndex } from '../src/modules/star-spin/engine.ts';
 import { applyLocalAward, emptyCache, mergeServerSnapshot, parseCache, seasonCounts } from '../src/modules/season-fish/store.ts';
 
 const at = (iso) => Date.parse(iso);
@@ -154,6 +155,80 @@ test('award request validation', () => {
   const ok = validateAwardRequest({ awardId: 'meawdoku:dddd0001', gameId: 'meawdoku', levelId: 'easy-1' }, now);
   assert.equal(ok.ok, true); assert.equal(ok.value.seasonId, 's1');
   assert.deepEqual([...SEASON_FISH_GAMES], ['meawdoku']);
+});
+
+// Revision 2: leftover ปลาทู lives -> one headless batch draw with the star-spin weighted pick.
+test('draw rights are leftover lives clamped to 0..maxLives', () => {
+  assert.equal(drawRightsFromLives(3, 3), 3);
+  assert.equal(drawRightsFromLives(1, 3), 1);
+  assert.equal(drawRightsFromLives(0, 3), 0);
+  assert.equal(drawRightsFromLives(-2, 3), 0);
+  assert.equal(drawRightsFromLives(4, 3), 3);
+  assert.equal(drawRightsFromLives(9, 5), 5);
+  assert.equal(drawRightsFromLives(9), 5);
+  assert.equal(drawRightsFromLives(2.9, 3), 2);
+  assert.equal(drawRightsFromLives(null, 3), 0, 'lives off = no rights');
+  assert.equal(drawRightsFromLives(undefined), 0);
+  assert.equal(drawRightsFromLives(Number.NaN), 0);
+});
+
+test('batch draw of N fish uses the star-spin weighted selection', () => {
+  const s = currentFishSeason(at('2026-12-27T00:00:00Z'));
+  const slices = seasonFishSlices(s);
+  assert.equal(slices.length, 8);
+  assert.deepEqual(slices.map((x) => x.weight), s.species.map((x) => x.weight));
+  // Fixed rolls land in the cumulative weight bands of the star-spin pick (total 122).
+  const total = s.species.reduce((a, x) => a + x.weight, 0);
+  let acc = 0;
+  for (const sp of s.species) {
+    const mid = (acc + sp.weight / 2) / total;
+    assert.equal(slices[pickWeightedIndex(slices, () => mid)].id, sp.id);
+    acc += sp.weight;
+  }
+  const rolls = [0.01, 0.5, 0.99];
+  let k = 0;
+  const drawn = drawSeasonFishBatch(s, 3, () => rolls[k++]);
+  assert.equal(drawn.length, 3);
+  assert.deepEqual(drawn, rolls.map((u) => slices[pickWeightedIndex(slices, () => u)].id));
+  assert.deepEqual(drawSeasonFishBatch(s, 0, () => 0.5), [], 'N = 0 draws nothing');
+  assert.deepEqual(drawSeasonFishBatch(s, 5, awardRandomUnit('meawdoku:batch0001')), drawSeasonFishBatch(s, 5, awardRandomUnit('meawdoku:batch0001')), 'same award id, same batch');
+  // Distribution follows weights: goldfish (30) far more often than emperor koi (2).
+  const counts = {};
+  const rnd = awardRandomUnit('dist');
+  for (const id of drawSeasonFishBatch(s, 20000, rnd)) counts[id] = (counts[id] ?? 0) + 1;
+  assert.ok(counts.goldfish > counts['emperor-koi'] * 5, JSON.stringify(counts));
+});
+
+test('device cache applies a whole batch once and keeps it while pending', () => {
+  const s = currentFishSeason(at('2026-12-27T00:00:00Z'));
+  const r1 = applyLocalAward(emptyCache(), s, { awardId: 'meawdoku:batch0001', gameId: 'meawdoku', levelId: 'easy-1', won: true, draws: 3 });
+  assert.equal(r1.award.count, 3);
+  assert.equal(r1.award.drops.length, 3);
+  assert.equal(albumProgress(s, seasonCounts(r1.cache, s.id)).totalFish, 3);
+  assert.equal(r1.cache.pending.length, 1);
+  assert.equal(r1.cache.pending[0].draws, 3);
+  assert.deepEqual(r1.cache.pending[0].drops, r1.award.drops);
+  const again = applyLocalAward(r1.cache, s, { awardId: 'meawdoku:batch0001', gameId: 'meawdoku', levelId: 'easy-1', won: true, draws: 3 });
+  assert.equal(again.award.duplicate, true);
+  assert.equal(albumProgress(s, seasonCounts(again.cache, s.id)).totalFish, 3, 'same win is not drawn twice');
+  const zero = applyLocalAward(r1.cache, s, { awardId: 'meawdoku:batch0002', gameId: 'meawdoku', levelId: 'easy-2', won: true, draws: 0 });
+  assert.equal(zero.award.count, 0);
+  assert.equal(zero.cache, r1.cache, 'N = 0 changes nothing');
+  const merged = mergeServerSnapshot(parseCache(JSON.stringify(r1.cache)), s, { counts: {}, cleared: [], awardIds: [] });
+  assert.equal(albumProgress(s, seasonCounts(merged, s.id)).totalFish, 3, 'pending batch keeps its locally drawn fish');
+  const synced = mergeServerSnapshot(r1.cache, s, { counts: Object.fromEntries(r1.award.drops.map((d) => [d, r1.award.drops.filter((x) => x === d).length])), cleared: [], awardIds: ['meawdoku:batch0001'] });
+  assert.equal(synced.pending.length, 0);
+  assert.equal(albumProgress(s, seasonCounts(synced, s.id)).totalFish, 3);
+});
+
+test('award request with livesLeft is a clamped batch', () => {
+  const now = at('2026-12-27T00:00:00Z');
+  const v = validateAwardRequest({ awardId: 'meawdoku:batch0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: 3, maxLives: 3 }, now);
+  assert.equal(v.ok, true); assert.equal(v.value.draws, 3);
+  assert.equal(validateAwardRequest({ awardId: 'meawdoku:batch0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: 0 }, now).value.draws, 0);
+  assert.equal(validateAwardRequest({ awardId: 'meawdoku:batch0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: null }, now).value.draws, 0);
+  assert.equal(validateAwardRequest({ awardId: 'meawdoku:batch0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: 50 }, now).value.draws, 5);
+  assert.equal(validateAwardRequest({ awardId: 'meawdoku:batch0003', gameId: 'meawdoku', levelId: 'easy-1' }, now).value.draws, null);
 });
 
 console.log(`season tests: ${n} passed`);

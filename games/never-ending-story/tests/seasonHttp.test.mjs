@@ -153,4 +153,58 @@ assert.equal(r.status, 200); assert.equal(r.body.duplicate, true);
 // counts never negative
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM season_fish_collection WHERE count < 0').get().n, 0);
 
+
+// Revision 2: leftover ปลาทู lives -> one batched request, one D1 transaction, N fish.
+sqlite.prepare('INSERT INTO players (playerId, nickname, token_hash, created_at, last_seen, role) VALUES (?,?,?,?,?,?)')
+  .run('season-player-c-0001', 'nick-c', sha('test-only-season-c'), 1, 1, 'player');
+TOKENS.c = 'test-only-season-c';
+let batches = 0;
+const realBatch = db.batch;
+db.batch = async (list) => { batches++; return realBatch(list); };
+const ledgerRows = (pid) => sqlite.prepare('SELECT COUNT(*) AS n FROM season_fish_ledger WHERE player_id=?').get(pid).n;
+const before = batches;
+r = await award('c', { awardId: 'meawdoku:lives0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: 3, maxLives: 3 });
+assert.equal(r.status, 200);
+assert.equal(r.body.count, 3, '3 leftover lives draw 3 fish');
+assert.equal(r.body.drops.length, 3);
+assert.equal(r.body.rights, 3);
+assert.equal(r.body.bonus, 0);
+for (const d of r.body.drops) assert.ok(speciesIds.has(d));
+assert.equal(total(r.body.collection.counts), 3, 'collection gains all 3 fish');
+assert.equal(batches - before, 1, 'all 3 fish are stored in one D1 batch (transaction)');
+assert.equal(ledgerRows('season-player-c-0001'), 1, 'one ledger row for the whole batch');
+const storedDrops = JSON.parse(sqlite.prepare('SELECT drops_json FROM season_fish_ledger WHERE player_id=? AND award_id=?').get('season-player-c-0001', 'meawdoku:lives0003').drops_json);
+assert.deepEqual(storedDrops, r.body.drops);
+const sumC = sqlite.prepare('SELECT COALESCE(SUM(count),0) AS n FROM season_fish_collection WHERE player_id=?').get('season-player-c-0001').n;
+assert.equal(sumC, 3);
+
+// idempotent retry of the same win returns the same fish and adds nothing
+r = await award('c', { awardId: 'meawdoku:lives0003', gameId: 'meawdoku', levelId: 'easy-1', livesLeft: 3, maxLives: 3 });
+assert.equal(r.body.duplicate, true);
+assert.deepEqual(r.body.drops, storedDrops);
+assert.equal(total(r.body.collection.counts), 3);
+
+// concurrent retries of one win: fish are added once
+const conc = await Promise.all([1, 2, 3].map(() => award('c', { awardId: 'meawdoku:lives0005', gameId: 'meawdoku', levelId: 'easy-2', livesLeft: 5, maxLives: 5 })));
+for (const c of conc) { assert.equal(c.status, 200); assert.equal(c.body.drops.length, 5); }
+assert.equal(sqlite.prepare('SELECT COALESCE(SUM(count),0) AS n FROM season_fish_collection WHERE player_id=?').get('season-player-c-0001').n, 8);
+
+// N = 0: no-op
+const rowsBefore = ledgerRows('season-player-c-0001');
+r = await award('c', { awardId: 'meawdoku:lives0000', gameId: 'meawdoku', levelId: 'easy-3', livesLeft: 0, maxLives: 3 });
+assert.equal(r.status, 200); assert.equal(r.body.skipped, true); assert.deepEqual(r.body.drops, []); assert.equal(r.body.count, 0);
+assert.equal(total(r.body.collection.counts), 8);
+assert.equal(ledgerRows('season-player-c-0001'), rowsBefore, 'N = 0 writes nothing');
+r = await award('c', { awardId: 'meawdoku:livesnull', gameId: 'meawdoku', levelId: 'easy-3', livesLeft: null });
+assert.equal(r.body.skipped, true);
+assert.equal(ledgerRows('season-player-c-0001'), rowsBefore);
+
+// clamp: more lives than the maximum setting
+r = await award('c', { awardId: 'meawdoku:lives0009', gameId: 'meawdoku', levelId: 'hard-1', livesLeft: 9, maxLives: 3 });
+assert.equal(r.body.drops.length, 3);
+assert.equal(total(r.body.collection.counts), 11);
+r = await call('/season/fish', 'c');
+assert.equal(total(r.body.collection.counts), 11, 'GET shows updated collection counts');
+
 console.log('season HTTP tests passed');
+

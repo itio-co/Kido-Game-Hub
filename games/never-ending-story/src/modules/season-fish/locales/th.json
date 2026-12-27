@@ -6,11 +6,16 @@
   "seasonFish.totalFish": "ปลาทั้งหมด {n} ตัว",
   "seasonFish.caught": "ได้แล้ว {n} ตัว",
   "seasonFish.locked": "ยังไม่พบ",
-  "seasonFish.howTo": "ชนะกระดานในมินิเกมเพื่อรับปลาประจำซีซัน · ผ่านกระดานครั้งแรกได้ปลาโบนัสเพิ่ม",
+  "seasonFish.howTo": "ชนะกระดานในมินิเกมเพื่อรับปลาประจำซีซัน · ในเหมียวดูกุ ปลาทูที่เหลือตอนชนะคือสิทธิ์สุ่มปลา สุ่มทีเดียวครบทุกสิทธิ์",
   "seasonFish.reward": "+{n} ปลาประจำซีซัน",
   "seasonFish.rewardFirstClear": "โบนัสผ่านครั้งแรก +{n}",
   "seasonFish.rewardNew": "ชนิดใหม่!",
   "seasonFish.entryTitle": "ซีซัน · สะสมปลา",
   "seasonFish.entryLabel": "{season} สะสมปลา {n}/{total} ชนิด เปิดสมุดสะสมปลา",
-  "seasonFish.lobbyTitle": "ซีซัน · สะสมปลา"
+  "seasonFish.lobbyTitle": "ซีซัน · สะสมปลา",
+  "seasonFish.batchTitle": "ได้ปลาประจำซีซัน {n} ตัว",
+  "seasonFish.batchRights": "สุ่มจากปลาทูที่เหลือ {n} ตัว",
+  "seasonFish.batchTap": "แตะเพื่อเปิดสมุดสะสมปลา",
+  "seasonFish.batchOpen": "สุ่มจากปลาทูที่เหลือ {rights} ตัว ได้ปลาประจำซีซัน {n} ตัว แตะเพื่อเปิดสมุดสะสมปลา",
+  "seasonFish.newTag": "ใหม่!"
 }
