@@ -30,6 +30,7 @@ import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLead
 export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
 import { starSpinApi } from '../src/modules/star-spin/server';
+import { bagApi, bagGodApi, type BagDb } from '../src/modules/item-bag/server';
 import { corporateConnectApi, checkActiveTenantMember, getTenantMemberNicknames, recordTenantShareLink, type CorpEnv, type CorpSecretStore } from '../src/modules/corporate-connect/server';
 import type { CloudflareSendEmailBinding } from '../src/modules/corporate-connect/adapters';
 import type { CorpD1Database } from '../src/modules/corporate-connect/tenantDb';
@@ -557,6 +558,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path.startsWith('/god/asset/')) return flowEditorAssetApi(req, env, path.slice('/god/asset/'.length));
   // Flow editor save (flow-editor 0.1.2): God edits Case 01 -> validates the YAML -> opens a PR on the case file.
   if (path === '/god/editor-pr' || path.startsWith('/god/editor-pr/')) return flowEditorSaveApi(req, env, path.slice('/god/editor-pr'.length));
+  // Consumable helper bag (item-bag 0.1.0): God grant of helper items (positive amounts only).
+  if (path === '/god/bag/consumables/grant') {
+    const t = bearer(req);
+    const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
+    const who = me ? { playerId: me.playerId, isGod: me.role === 'god' || me.role === 'super_god' || me.role === 'a_god' } : null;
+    const out = await bagGodApi(req, env.DB as unknown as BagDb, path.slice(4), who);
+    if (out) return out;
+  }
   if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
@@ -566,6 +575,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const me = t ? await playerRoleByTokenHash(env.DB, await sha256Hex(t), parseAGodIds(env.NES_A_GOD_IDS)) : null;
     const canLab = me ? await canFor(env.DB, { role: me.role, via: 'token', playerId: me.playerId }, 'lab:view') : false;
     return starSpinApi(req, env.DB as unknown as GamDb, path.slice('/wheel'.length), { playerId: me?.playerId ?? null, canLab });
+  }
+  // Consumable helper bag (item-bag 0.1.0): read counts (with the one-time starter grant) and spend helpers. Player token required.
+  if (path === '/bag' || path.startsWith('/bag/')) {
+    const pid = await playerFromToken(env, req);
+    if (!pid) return err(401, 'unauthorized');
+    const out = await bagApi(req, env.DB as unknown as BagDb, path.slice(4), pid);
+    if (out) return out;
+    return err(404, 'not found');
   }
   // Books library (books 2.0.0): Google Books search proxy, library read and offline-safe ops. Player token required.
   if (path.startsWith('/books/')) return booksApi(req, env as never, path.slice('/books'.length), await playerFromToken(env, req));

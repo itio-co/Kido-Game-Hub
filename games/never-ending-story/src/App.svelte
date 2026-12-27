@@ -13,6 +13,8 @@
   import { declaredEventTheme, isEventSurface, resolveTheme, ThemeSheet } from './modules/theme';
   import { parseTheme, type ThemeId } from './lib/themeIds';
   import { ItemBox, bagPopPending } from './modules/item-box';
+  // item-bag 0.1.0: shared consumable helper items (หลอดไฟคำใบ้) shown in the existing bag under the ตัวช่วย tab.
+  import { HelperBagTab, onBagChange, readBag, syncBag } from './modules/item-bag';
   import { createBackSentinel } from './lib/backStack';
   import { ACHIEVEMENTS_PAGE_FLAG, AchievementsPage, buildCatalog, fetchAchievements, fetchWallet, readAchievements, readWallet, unlocksOf, WALLET_EVENT, walletStacks, type AchievementRowData, type Wallet } from './modules/gamification';
   import { KIDO_UI_SCREENS_FLAG, PlayerDossierKido, type DossierBagRow } from './modules/kido-ui-bridge';
@@ -116,6 +118,7 @@
   /** Achievement rules with this player's earn counts (server list, cached); the streak card shows the streak tiers, the Achievement page all of them. */
   let achievements = $state<AchievementRowData[]>(readAchievements());
   let wallet = $state<Wallet>(readWallet());
+  let helperCounts = $state<Record<string, number>>(readBag().counts);
   const walletBag = $derived(walletStacks(wallet));
   let streak = $state<StreakCache | null>(readStreak());
   /** Cached server view with wins still waiting for the server applied, or a local empty board until the server answers. */
@@ -905,6 +908,8 @@
     const onWallet = () => { wallet = readWallet(); };
     window.addEventListener(WALLET_EVENT, onWallet);
     void fetchWallet().then((w) => (wallet = w));
+    const offBag = onBagChange(() => { helperCounts = readBag().counts; });
+    void syncBag().then((b) => (helperCounts = b.counts));
     window.addEventListener(STREAK_EVENT, onStreak);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
@@ -936,6 +941,7 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('popstate', onBackPop);
+      offBag();
       window.removeEventListener(WALLET_EVENT, onWallet); window.removeEventListener(STREAK_EVENT, onStreak);
       setFirstClearStore(null);
       setRewardStore(null);
@@ -1062,7 +1068,9 @@
             testid="dock-bag"
             albumKind={stickerAlbum}
             embedded
-          />
+          >
+            {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+          </ItemBox>
         {/if}
       {/snippet}
       {#snippet stage()}
@@ -1282,7 +1290,9 @@
         testid="room-bag-panel"
         albumKind={stickerAlbum}
         onClose={() => (overlay = null)}
-      />
+      >
+            {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+          </ItemBox>
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
     {:else if overlay === 'kido-dossier' && kidoUiScreensOn && session.screen === 'player-room'}

@@ -95,6 +95,7 @@ const OWNER: Record<string, string> = {
   character: 'character',
   god: 'god',
   storage: 'item-box',
+  itemBag: 'item-bag',
   listview: 'list-view',
   gam: 'gamification',
   gdp: 'gdp',
