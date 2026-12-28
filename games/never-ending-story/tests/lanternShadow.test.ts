@@ -37,7 +37,7 @@ const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].eve
 test('module: lab, GOD only, id is the first-clear game id, 0.1.6 (zodiac figures for Case 02)', () => {
   ok(mod.id === 'lantern-shadow' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0005', 'tags');
-  ok(mod.version === '0.1.6', 'version');
+  ok(mod.version === '0.1.7', 'version');
   ok(!!godTh['god.lab.game.lantern-shadow'], 'lab menu label');
 });
 

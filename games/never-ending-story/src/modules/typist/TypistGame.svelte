@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount, tick as nextTick } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
+  import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, publishResult, readBests, recordBestScore, submitFinishedRun, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
   import { readPlayerId } from '../../lib/playerId';
   import { currentRuleset } from '../../lib/rulesetCatalog';
   import { t } from '../../lib/i18n';
@@ -220,7 +220,7 @@
         await reportFinish(code, lastSessionId);
         showSessionBoard(code, lastSessionId);
       }
-    }
+    } else publishResult({ game: 'typist', won: false, puzzle: run.game, stars: sum.stars, ms: sum.timeMs });
     if (!fromShareCode() || !lastSessionId) {
       winResult = {
         game: run.game,

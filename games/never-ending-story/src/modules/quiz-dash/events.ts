@@ -1,12 +1,13 @@
 /**
  * End-of-run events & first-clear recording for Quiz Dash (GAME-0012 §10.2).
  */
-import { recordClear } from '../minigame-core/firstClear.ts';
+import { defineMinigame } from '../minigame-core/define.ts';
 import { publishResult } from '../minigame-core/resultEvent.ts';
 import type { QuizRunFacts } from './engine.ts';
 import { starsFor, tierFor, type QuizDashTier } from './ruleSets.ts';
 
 export const GAME_ID = 'quiz-dash';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 export type QuizDashEvent =
   | {
@@ -69,11 +70,7 @@ export function finishRun(
     rank: facts.rank,
     players: facts.players,
   });
-  const grant = recordClear(GAME_ID, facts.finished);
-  if (grant) {
-    emit({ type: 'quiz-dash.first_clear', mode: facts.mode, deck: facts.deck });
-  }
-  publishResult({
+  const grant = publishResult({
     game: GAME_ID,
     won: facts.finished,
     stars,
@@ -81,5 +78,8 @@ export function finishRun(
     ms: facts.avgAnswerMs * facts.total,
     ...(puzzle ? { puzzle } : {}),
   });
+  if (grant) {
+    emit({ type: 'quiz-dash.first_clear', mode: facts.mode, deck: facts.deck });
+  }
   return { stars, tier, firstClear: !!grant };
 }

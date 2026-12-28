@@ -22,6 +22,7 @@
     ready,
     compatibility,
     onExit,
+    embedded = false,
     children,
   }: {
     game: string;
@@ -32,6 +33,11 @@
     compatibility?: CompatibilityProfile;
     /** Same exit path the game's back button uses; offered on the compatibility overlay. */
     onExit?: () => void;
+    /**
+     * Embedded form (lab games, case puzzles): the game keeps its own layout, chrome and replay. The host only
+     * mounts it through the core, with no box of its own.
+     */
+    embedded?: boolean;
     children: Snippet<[number]>;
   } = $props();
 
@@ -56,7 +62,9 @@
   });
 
   const parentBar = getContext<StatusBarApi | undefined>(STATUS_BAR_KEY);
-  const ownsBar = !parentBar;
+  // svelte-ignore state_referenced_locally
+  const inline = embedded;
+  const ownsBar = !parentBar && !inline;
   const localBar: StatusBarApi = {
     setTimer(label) { timer = label; },
     setMetronome(ctrl) { metronome = ctrl; },
@@ -69,7 +77,7 @@
   if (ownsBar) setContext(STATUS_BAR_KEY, localBar);
 
   $effect(() => {
-    if (!parentBar) return;
+    if (!parentBar || inline) return;
     return () => {
       parentBar.setTimer(null);
       parentBar.setMetronome(null);
@@ -127,10 +135,17 @@
       })();
     },
   };
-  setContext(HOST_KEY, api);
-  setContext(COMPAT_KEY, compat);
+  if (!inline) {
+    setContext(HOST_KEY, api);
+    setContext(COMPAT_KEY, compat);
+  }
 </script>
 
+{#if inline}
+<div class="mg-embed" data-testid="minigame-host" data-embedded="1" data-game={game} data-session={session} data-step="play" data-compatible="1">
+  {@render children(session)}
+</div>
+{:else}
 <div class="mg-host" class:app-chrome={!ownsBar} data-gameplay="minigame" data-testid="minigame-host" data-game={game} data-session={session} data-step={step ?? 'play'} data-compatible={compat.ok ? '1' : '0'}>
   {#if ownsBar}
     <GameStatusBar
@@ -171,8 +186,10 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
+  .mg-embed { display: contents; }
   .mg-host {
     position: absolute;
     inset: 0;

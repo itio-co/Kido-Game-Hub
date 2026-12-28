@@ -6,10 +6,12 @@
  * A theme (themes.json) picks the puzzles, difficulty rules, copy and an optional fixed reveal.
  */
 
+import { defineMinigame } from '../minigame-core/define.ts';
 import { connectingStarStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:connecting-star`). Same as the module id. */
 export const GAME_ID = 'connecting-star';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice', 'story'] });
 export const BOARD = 1000;
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

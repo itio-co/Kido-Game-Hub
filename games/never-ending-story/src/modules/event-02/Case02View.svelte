@@ -11,7 +11,8 @@
   import { MAP_FLOORS, ROOMS, SAVE_KEY, ZODIAC, roomDef, roomOf, STUDY_PHOTO, type Room, clockAngles, codeMatches, collectionProgress, newRun, nextStep, readSave, starId, unitDigit, zodiacOf, type Case02Save, type Step } from './code.ts';
   import { DISC_SLUG, starSlug } from './items.ts';
   import { ImageScene, type FlowScene, type FlowSpot } from '../event-core';
-  import { recordCaseClear } from './clears.ts';
+  import { CASE02_GAMES } from './clears.ts';
+  import MinigameHost from '../minigame-core/MinigameHost.svelte';
   import { markDirty } from '../../lib/cloudSync';
 
   let { onExit, onGrant, onBook, god = false, locale = 'th' }: {
@@ -116,8 +117,8 @@
     next();
   }
   function pickDifficulty(d: 'easy' | 'medium' | 'hard') { save.difficulty = d; page = 1; persist(); }
-  /** A real win inside the case: record the minigame's first clear (GDP 4.3, unlocks it in the minigame menu), then move on. Skips never record. */
-  function won(ok: boolean) { if (!ok) return; gameWon = true; recordCaseClear(save.step); }
+  /** A real win inside the case: the stage's publishResult records the first clear (GDP 4.3, unlocks it in the minigame menu). Skips never record. */
+  function won(ok: boolean) { if (ok) gameWon = true; }
   /** The stage's own win screen (solved shadow, stars, first-clear page) stays up until the player closes it; then the case moves on. Leaving without a win goes back one beat. */
   function exitGame(back: Step) { if (gameWon) { gameWon = false; next(); } else go(back); }
   let gameWon = $state(false);
@@ -167,10 +168,14 @@
 <section class="c2" data-testid="case02" data-step={save.step} data-page={page}>
   {#if isGame}
     <div class="c2-game">
+      <MinigameHost embedded game={(CASE02_GAMES as Record<string, string>)[save.step]} label={save.step}>
+      {#snippet children()}
       {#if save.step === 'stirfry'}<StirfryGrandmaStage theme="lab" fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('grandma-recipe')} />
       {:else if save.step === 'knot'}<KnotUntangleStage theme="lab" fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('porch-mek')} />
       {:else if save.step === 'lantern'}<LanternShadowStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('disc-insert')} />
       {:else}<ConnectingStarStage theme={'case02-' + z.id} fixedDifficulty={stageDiff} onResult={(r) => won(r.won)} onExit={() => exitGame('chair')} />{/if}
+      {/snippet}
+      </MinigameHost>
       {#if god}<button class="c2-skip" data-testid="case02-skip" onclick={() => { gameWon = false; next(); }}>{tt('skip')}</button>{/if}
     </div>
   {:else if walking && needRoom}

@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage } from '../minigame-core';
   import HowToCard from '../minigame-core/HowToCard.svelte';
   import LabDialog from '../minigame-core/LabDialog.svelte';
   import { howtoCard, resolveRules, type HowToCard as HowToCardModel, type HowToRule } from '../minigame-core/howto.ts';
@@ -167,7 +167,7 @@
     const res = crossingResult(themeId, theme, { level: lid, def: level, state: s, hints, ms: performance.now() - startedAt });
     result = res;
     // First-clear rule: everything across is the win, with any number of stars (GDP unlock rule).
-    recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.level, stars: res.stars, hints: res.hints, ms: res.ms });
     onResult?.(res);
     hint = null; msg = '';
     phase = 'reveal';

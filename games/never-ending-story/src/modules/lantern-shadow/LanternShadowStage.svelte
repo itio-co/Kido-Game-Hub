@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, LockWheel, nearestIndex, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, LockWheel, nearestIndex, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     BOARD, CENTER, DIFFICULTIES, GAME_ID, STEP_DEG, buildLantern, checkPlates, figureDots, hintFor, norm, settle, shadowResult, snapRule, spot,
     type Difficulty, type ShadowResult,
@@ -117,7 +117,7 @@
     const res = shadowResult(themeId, theme, { puzzle: figId, difficulty, hints, ms: performance.now() - startedAt, check: c });
     result = res;
     // First-clear rule: a readable shadow is the win. While the module is tagged isLab the clear is stored but no menu lists it.
-    recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.puzzle, stars: res.stars, hints: res.hints, ms: res.ms });
     onResult?.(res);
     blink = null; ghost = false; msg = '';
     phase = 'reveal';

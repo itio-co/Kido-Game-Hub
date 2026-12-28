@@ -81,7 +81,7 @@ const cell = (r: number, c: number) => r * 4 + c;
 test('module: lab, GOD only, id is the first-clear game id, 0.2.0, GOD menu label in th + en', () => {
   ok(mod.id === 'squirrel-go-nuts' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0004', 'tags');
-  ok(mod.version === '0.2.0', 'version');
+  ok(mod.version === '0.2.1', 'version');
   ok(!!godTh['god.lab.game.squirrel-go-nuts'] && !!godEn['god.lab.game.squirrel-go-nuts'], 'lab menu label');
 });
 
@@ -325,7 +325,7 @@ test('sequential: levelStars reads bests from the shared store; recordLevelClear
 
 test('sequential: locales: locked strings exist in th and en; module 0.2.0', () => {
   for (const k of ['squirrelNuts.levelLocked', 'squirrelNuts.levelLockedHint', 'squirrelNuts.levelStars', 'squirrelNuts.levelGridLabel']) ok(!!th[k] && !!en[k], k);
-  ok(mod.version === '0.2.0', `squirrel-go-nuts version ${mod.version}`);
+  ok(mod.version === '0.2.1', `squirrel-go-nuts version ${mod.version}`);
 });
 
 if (failed) { console.error(`squirrelNuts: ${failed} failed`); process.exitCode = 1; } else console.log('squirrelNuts ok');

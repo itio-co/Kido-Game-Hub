@@ -2,7 +2,7 @@
   import { onDestroy, tick } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, StartCountdown, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, StartCountdown, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { appStorage } from '../../lib/deployment';
   import { RhythmGame, applyPackBest, bestFor, parsePackBests, type RhythmBests, type RhythmPack, type RhythmStoryResult } from '../rhythm';
   import { stirfryPack } from '../stirfry';
@@ -106,7 +106,7 @@
       appStorage.setItem(bestsKey(theme), JSON.stringify(next));
     }
     // First-clear rule: the stage's own win rule decides. Lab gating: see stage.ts GAME_ID; the achievement is stored, the player menu never lists a Lab game.
-    recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.difficulty, stars: res.stars });
     onResult?.(res);
     phase = 'summary';
   }

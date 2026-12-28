@@ -330,7 +330,7 @@ function d1(db) {
 {
   const mod = JSON.parse(readFileSync('src/modules/star-spin/module.json', 'utf8'));
   assert.equal(mod.id, 'star-spin');
-  assert.equal(mod.version, '0.1.0');
+  assert.equal(mod.version, '0.1.1');
   assert.equal(mod.tags.isLab, true);
 
   // Star currency landed in gamification 1.5.0 and stays on the current definitions key.

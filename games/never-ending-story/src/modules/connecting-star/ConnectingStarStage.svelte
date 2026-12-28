@@ -2,8 +2,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, publishResult, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { RewardCard } from '../item';
+  import './rewards'; // the standalone lab bundle has its own item copy
   import {
     BOARD, DIFFICULTIES, GAME_ID, buildBoard, checkLines, drawLine, edgeKey, hintFor, nearestStar, snapUnits, starResult, startStroke, strokeLines, undoStroke,
     type Difficulty, type Point, type StarResult,
@@ -165,7 +166,6 @@
     const res = starResult(themeId, theme, { puzzle: board.puzzle, difficulty, hints, ms: performance.now() - startedAt, check: c });
     result = res;
     // First-clear rule: a solved sky is the win. While the module is tagged isLab the clear is stored but no menu lists it.
-    recordClear(GAME_ID, res.won);
     publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.puzzle, stars: res.stars, hints: res.hints, ms: res.ms });
     onResult?.(res);
     drag = null; clearAids();

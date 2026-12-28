@@ -2,10 +2,12 @@
  * Domain events for Star Spin (GAME-0013 §12.3):
  * star-spin.spun, star-spin.reward_granted, star-spin.party_wheel_shared, star-spin.first_clear.
  */
-import { recordClear } from '../minigame-core/firstClear.ts';
+import { defineMinigame } from '../minigame-core/define.ts';
+import { publishResult } from '../minigame-core/resultEvent.ts';
 import type { OutcomeType, WheelKind } from './engine.ts';
 
 export const GAME_ID = 'star-spin';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 export type StarSpinEvent =
   | { type: 'star-spin.spun'; kind: WheelKind; preset: string; slice: string; outcomeType: OutcomeType; profile: string }
@@ -29,7 +31,7 @@ function emit(ev: StarSpinEvent): void {
 
 export function emitSpun(info: { kind: WheelKind; preset: string; slice: string; outcomeType: OutcomeType; profile: string }): { firstClear: boolean } {
   emit({ type: 'star-spin.spun', ...info });
-  const firstClear = !!recordClear(GAME_ID, true);
+  const firstClear = !!publishResult({ game: GAME_ID, won: true, puzzle: info.preset });
   if (firstClear) emit({ type: 'star-spin.first_clear', kind: info.kind });
   return { firstClear };
 }

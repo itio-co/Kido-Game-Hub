@@ -1039,7 +1039,7 @@
   {:else if playingLab || meawdokuChallenge}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
-      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={leaveLab} /></div>
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><MinigameHost embedded game={labRouteId ?? 'meawdoku'} label={appBarTitle} onExit={leaveLab}>{#snippet children()}<LabView onClose={leaveLab} />{/snippet}</MinigameHost></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
