@@ -125,8 +125,9 @@ async function register(id) {
   return (await res.json()).token;
 }
 let seq = 0;
+// nes-streak-daily-checkin: streak days come from the daily check-in, not from wins.
 async function win(token, clientId = `win-${String(++seq).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee`) {
-  const res = await call('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${token}` }, body: JSON.stringify({ game: 'jig', score: 10, clientId }) });
+  const res = await call('/players/me/streak/checkin', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${token}` }, body: '{}' });
   assert.equal(res.status, 200, await res.clone().text());
   return { ...(await res.json()), clientId };
 }
@@ -148,7 +149,7 @@ for (let d = 0; d < 6; d++) {
 }
 assert.equal(n('SELECT count(*) n FROM streak_days WHERE player_id=?', A), 6);
 assert.deepEqual({ ...sqlite.prepare("SELECT value, run_key FROM player_metrics WHERE player_id=? AND metric_key='streak_in_a_row'").get(A) }, { value: 6, run_key: '2026-12-01' }, 'the streak only updates its metric: 6 clean days, run = first clean day');
-assert.equal(n("SELECT count(*) n FROM streak_days WHERE player_id=? AND source='live' AND win_report_id IS NOT NULL", A), 6, 'each day links its win_reports row');
+assert.equal(n("SELECT count(*) n FROM streak_days WHERE player_id=? AND source='backfill' AND win_report_id IS NULL AND run_session_id IS NULL", A), 6, 'check-in days have no win or run, stored as backfill (no migration)');
 atDay(6);
 const day7 = await win(tokA);
 assert.equal(day7.streak.unlocks.length, 1, 'day 7 completes the block');
@@ -163,15 +164,17 @@ assert.equal(comp.exclusive, 0);
 const ev = sqlite.prepare('SELECT ordinal, role, e.payload_json FROM achievement_evidence ae JOIN gam_events e ON e.id=ae.event_id WHERE completion_id=? ORDER BY ordinal').all(comp.id);
 assert.equal(ev.length, 7);
 assert.equal(ev[6].role, 'trigger');
-assert.equal(JSON.parse(ev[6].payload_json).win.game, 'jig', 'trigger evidence keeps a snapshot of the win');
+assert.equal(JSON.parse(ev[6].payload_json).day, '2026-12-07', 'trigger evidence is the 7th check-in day');
 assert.equal(n('SELECT count(*) n FROM gam_definitions'), 1);
-// Linkable end to end: coin -> completion -> evidence -> streak day -> win report.
+// Linkable end to end: coin -> completion -> evidence -> streak day (a check-in day, no win report).
 assert.equal(n(`SELECT count(*) n FROM coin_ledger l JOIN player_achievements pa ON pa.id=l.completion_id
   JOIN achievement_evidence ae ON ae.completion_id=pa.id JOIN gam_events e ON e.id=ae.event_id
-  JOIN streak_days s ON s.id=e.streak_day_id JOIN win_reports w ON w.id=s.win_report_id WHERE l.player_id=?`, A), 7);
+  JOIN streak_days s ON s.id=e.streak_day_id WHERE l.player_id=? AND s.kind='win'`, A), 7);
 
-// Idempotency: the same clientId again, and another win the same day, pay nothing.
+// Idempotency: another check-in the same day, and a win the same day, pay nothing and count nothing.
 const retry = await win(tokA, day7.clientId);
+const winSameDay = await call('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tokA}` }, body: JSON.stringify({ game: 'jig', score: 10 }) });
+assert.equal((await winSameDay.json()).streak.counted, false, 'a win does not count a streak day');
 assert.equal(retry.streak.counted, false);
 const again = await win(tokA);
 assert.equal(again.streak.counted, false);
@@ -394,7 +397,7 @@ const envBare = { APP_BASE: '/never', INVITE_MODE: 'public', ASSETS_KV: KV, DB: 
 const callBare = (path, init = {}) => worker.fetch(new Request('https://games.itio.space/never/api' + path, init), envBare);
 const rb = await callBare('/players/register', { method: 'POST', headers: JSON_H, body: JSON.stringify({ playerId: 'gam-test-bare-000001', nickname: 'bare' }) });
 const tb = (await rb.json()).token;
-const wb = await callBare('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tb}` }, body: JSON.stringify({ game: 'jig' }) });
+const wb = await callBare('/players/me/streak/checkin', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tb}` }, body: JSON.stringify({ game: 'jig' }) });
 assert.equal(wb.status, 200);
 assert.deepEqual((await wb.json()).streak.unlocks, []);
 const wal = await callBare('/players/me/wallet', { headers: { authorization: `Bearer ${tb}` } });
@@ -417,7 +420,7 @@ assert.deepEqual(await gam.eraseStatements(envBare.DB, 'x', { role: 'god', via: 
   let last;
   for (let d = 0; d < 7; d++) {
     atDay(400 + d);
-    const r = await callPre('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tp}` }, body: JSON.stringify({ game: 'jig', clientId: `pre-${String(d).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee` }) });
+    const r = await callPre('/players/me/streak/checkin', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tp}` }, body: JSON.stringify({ game: 'jig', clientId: `pre-${String(d).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee` }) });
     last = (await r.json()).streak;
   }
   assert.equal(last.unlocks.length, 1, 'seed rules pay before the table exists');
@@ -436,7 +439,7 @@ assert.deepEqual(await gam.eraseStatements(envBare.DB, 'x', { role: 'god', via: 
   let last;
   for (let d = 0; d < 7; d++) {
     atDay(700 + d);
-    const r = await call('/players/me/streak/win', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tn}` }, body: JSON.stringify({ game: 'jig', clientId: `nc-${String(d).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee` }) });
+    const r = await call('/players/me/streak/checkin', { method: 'POST', headers: { ...JSON_H, authorization: `Bearer ${tn}` }, body: JSON.stringify({ game: 'jig', clientId: `nc-${String(d).padStart(8, '0')}-bbbb-cccc-dddd-eeeeeeeeeeee` }) });
     last = (await r.json()).streak;
   }
   assert.equal(last.unlocks.length, 1, 'the tier is still earned');

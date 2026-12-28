@@ -45,7 +45,7 @@
   import { shouldAskLine } from './lib/lineAsk';
   import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
   import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
-  import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
+  import { beginRoundGate, dismissCelebrate, endRoundGate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, onMinigameResult, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { awardFromResult, setRewardStore } from './modules/item';
   import './modules/item/discover';
@@ -315,6 +315,16 @@
   );
 
   const session = createFlow((progress) => {
+
+  // Daily check-in (nes-streak-daily-checkin) can count the day while the player is still in the prologue, the
+  // tutorial, a share landing page, or a deep-linked game. Hold the celebration through the streak gate until the
+  // player is back in My Room; the invite gate covers the screen (z-index) and is re-checked by the gate's pump.
+  const celebrateHold = $derived(showPrologue || showTutor || !!landingCode || session.screen !== 'player-room');
+  let celebrateHeld = false;
+  $effect(() => {
+    if (celebrateHold && !celebrateHeld) { celebrateHeld = true; beginRoundGate(); }
+    else if (!celebrateHold && celebrateHeld) { celebrateHeld = false; endRoundGate(); }
+  });
     save.flow = progress;
     save.knowledge.evidence = [...progress.evidence];
     if ((progress.caseDone || progress.cleared) && !save.knowledge.solvedCaseIds.includes('case-01')) {

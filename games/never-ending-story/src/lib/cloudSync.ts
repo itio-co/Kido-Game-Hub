@@ -7,13 +7,13 @@ import { appStorage, appBase } from './deployment';
  */
 import { readPlayerId } from './playerId';
 import { clearForeignProgress, markFreshLogin } from './freshLogin';
-import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, emptyRecord, shouldShowCelebrate, viewOf, type CelebrateMark, type StreakView } from './streak';
+import { bangkokDay, CELEBRATE_STORAGE_KEY, dayLabel, shouldShowCelebrate, type CelebrateMark, type StreakView } from './streak';
 import { normalizeRole, type Role } from './roles';
 import { SYNC_KEYS } from './lineMerge';
 import { currentTags, type ClientTags } from './scoreTags';
 import { isOffline, onConnectivity, requestHealthProbe } from './connectivity';
 import { clearInvite, inviteRegisterFields, notifyInviteGate } from './inviteStore';
-import { markStat, pendingStats, pendingWinsToday, recordStat, withPendingWins } from './offlineStats';
+import { markStat, pendingStats, recordStat } from './offlineStats';
 import { ALL_RULESETS } from './rulesetCatalog';
 
 const TOKEN_KEY = 'nesg.playerToken.v1';
@@ -109,7 +109,7 @@ function resetSyncMeta(): void {
  */
 export function switchPlayer(playerId: string, token: string | null, nickname: string | null): void {
   appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId, nickname: nickname?.trim() || null }));
-  if (token) appStorage.setItem(TOKEN_KEY, token);
+  if (token) { appStorage.setItem(TOKEN_KEY, token); void checkInStreak(); }
   // Drop the previous player's save, nav and queues so they cannot appear as this player's stage.
   try {
     if (typeof localStorage !== 'undefined') clearForeignProgress(localStorage);
@@ -163,7 +163,8 @@ export async function ensureToken(): Promise<string | null> {
   if (res?.status === 403) { notifyInviteGate(); return null; }
   if (!res?.ok) return null;
   const data = (await res.json()) as { token?: string };
-  if (data.token) { appStorage.setItem(TOKEN_KEY, data.token); clearInvite(); }
+  // Registered just now (e.g. after passing the invite gate): today's check-in happens at this point.
+  if (data.token) { appStorage.setItem(TOKEN_KEY, data.token); clearInvite(); void checkInStreak(); }
   return data.token ?? null;
 }
 
@@ -236,24 +237,18 @@ type StreakReply = {
 
 export type StreakCelebrate = { view: StreakView; batteryGranted: boolean };
 
-/** Streak token + view as last stored from the server, without local pending wins. */
+/** Streak token + view as last stored from the server. */
 function readStreakRaw(): StreakCache | null {
   const c = readJson<StreakCache | null>(STREAK_KEY, null);
   return c && c.view && typeof c.view.count === 'number' ? c : null;
 }
 
 /**
- * The board to show: the last server view with wins still waiting for the server applied, so the chip and
- * panel stay current offline. `pending` > 0 means part of it is local only. Delivered wins are not added twice.
+ * The board to show: the last server view. Wins waiting on this device no longer raise the streak
+ * (nes-streak-daily-checkin: only the daily check-in counts a day), so nothing local is added.
  */
 export function readStreak(): StreakCache | null {
-  const raw = readStreakRaw();
-  let pending = 0;
-  try { pending = pendingWinsToday(readPlayerId().playerId); } catch { /* no storage */ }
-  if (!pending) return raw;
-  const today = dayLabel(bangkokDay(Date.now()));
-  const base = raw ?? { token: null, view: viewOf(emptyRecord(), bangkokDay(Date.now())), at: 0 };
-  return { ...base, view: withPendingWins(base.view, pending, today), pending };
+  return readStreakRaw();
 }
 
 function streakToken(): string | null {
@@ -290,6 +285,34 @@ export function takeStreakCelebrate(reply: { counted?: boolean; batteryGranted?:
   if (next) writeJson(CELEBRATE_STORAGE_KEY, next);
   if (!show) return null;
   return { view: reply.view, batteryGranted: !!(reply.batteryGranted ?? reply.refilled) };
+}
+
+/** Bangkok day this device last got a successful check-in reply for, per player: `{ pid, day }`. */
+const CHECKIN_KEY = 'nesg.streakCheckin.v1';
+let checkingIn: Promise<void> | null = null;
+
+/**
+ * Daily check-in (nes-streak-daily-checkin): count today's streak day when a registered player enters the app.
+ * Only a device that already holds its player token checks in; it never registers (a visitor on the invite /
+ * waiting list has no token). At most one request per player per Bangkok day once the server answered;
+ * a failed request is retried on the next entry, foreground return or reconnect.
+ */
+export function checkInStreak(): Promise<void> {
+  if (checkingIn) return checkingIn;
+  checkingIn = doCheckIn().catch(() => undefined).finally(() => { checkingIn = null; });
+  return checkingIn;
+}
+
+async function doCheckIn(): Promise<void> {
+  if (!appStorage.getItem(TOKEN_KEY)) return;
+  const pid = readPlayerId().playerId;
+  const today = dayLabel(bangkokDay(Date.now()));
+  const mark = readJson<{ pid?: string; day?: string } | null>(CHECKIN_KEY, null);
+  if (mark?.pid === pid && mark.day === today) return;
+  const res = await call('players/me/streak/checkin', { method: 'POST', body: JSON.stringify({ streakToken: streakToken() }) });
+  if (!res?.ok) return;
+  const reply = keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
+  if (reply) writeJson(CHECKIN_KEY, { pid, day: reply.view.today || today });
 }
 
 /** Fetch the board from the server (needs this device's player token). Falls back to the cached view. */
@@ -492,10 +515,12 @@ export async function pullOnStartup(timeoutMs = 1500): Promise<void> {
 export function startBackgroundSync(): void {
   void flushRuns();
   void flushStreakWin();
+  void checkInStreak();
   if (meta().dirty) void pushAll();
   const resync = () => {
     void flushRuns();
     void flushStreakWin();
+    void checkInStreak();
     void pushAll();
   };
   window.addEventListener('online', resync);
@@ -503,5 +528,7 @@ export function startBackgroundSync(): void {
   onConnectivity((state) => { if (state === 'online') resync(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void pushAll();
+    // Back in the foreground: check in when this is a new Bangkok day (a no-op once today is checked in).
+    else void checkInStreak();
   });
 }

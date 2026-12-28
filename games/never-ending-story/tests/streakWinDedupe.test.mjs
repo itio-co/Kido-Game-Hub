@@ -55,13 +55,13 @@ const tok = await register(PID);
 const id = 'win-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
 const first = await win(tok, { game: 'jig', clientId: id, score: 10 });
-assert.equal(first.streak.counted, true);
+assert.equal(first.streak.counted, false, 'nes-streak-daily-checkin: a win no longer counts a streak day');
 assert.equal(first.streak.view.totalWins, 1);
-assert.equal(first.streak.view.count, 1);
+assert.equal(first.streak.view.count, 0);
 
 const retry = await win(tok, { game: 'jig', clientId: id, score: 10 });
 assert.equal(retry.streak.view.totalWins, 1, 'same clientId does not increment totalWins again');
-assert.equal(retry.streak.view.count, 1);
+assert.equal(retry.streak.view.count, 0);
 assert.equal(retry.streak.counted, false, 'duplicate is a successful no-op, not a new counted day');
 const rows = sqlite.prepare('SELECT client_id, game FROM win_reports WHERE playerId=?').all(PID);
 assert.equal(rows.length, 1, 'one win_reports row');
