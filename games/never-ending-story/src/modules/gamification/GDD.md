@@ -86,7 +86,7 @@ D1 migration `015a_gam_evidence.sql` (15 ตาราง + ทริกเกอ
 ## 13. Changelog (ผูกกับเวอร์ชันโมดูล)
 | เวอร์ชัน | แอป | การเปลี่ยนแปลง |
 |---|---|---|
-| 1.5.3 | 0.13.6 | สตรีคเปลี่ยนเป็น daily check-in (`nes-streak-daily-checkin`): ข้อความความสำเร็จและ metric ของสตรีคบอกว่าเช็กอินแทนการชนะมินิเกม หลักฐานวันจาก check-in เก็บเป็น `backfill` ตาม CHECK เดิม ไม่ต้อง migration ชุดนิยาม `achievements.json` คีย์ `1.5.3` เท่า `1.5.2` (กติกาไม่เปลี่ยน) |
+| 1.5.3 | 0.13.7 | สตรีคเปลี่ยนเป็น daily check-in (`nes-streak-daily-checkin`): ข้อความความสำเร็จและ metric ของสตรีคบอกว่าเช็กอินแทนการชนะมินิเกม หลักฐานวันจาก check-in เก็บเป็น `backfill` ตาม CHECK เดิม ไม่ต้อง migration ชุดนิยาม `achievements.json` คีย์ `1.5.3` เท่า `1.5.2` (กติกาไม่เปลี่ยน) |
 | 1.5.2 | 0.13.0 | ไอคอนผ่านครั้งแรกของเหมียวดูกุ (`first-clear:meawdoku`) ใน `icons.ts` ชุดนิยาม `achievements.json` คีย์ `1.5.2` เท่า `1.5.1` (กติกาไม่เปลี่ยน) |
 | 1.5.1 | — | ไอคอนผ่านครั้งแรกของซูโดกุ (`first-clear:sudoku`) ใน `icons.ts` ชุดนิยาม `achievements.json` คีย์ `1.5.1` เท่า `1.5.0` (กติกาไม่เปลี่ยน) |
 | 1.3.2 | 0.11.2 | การ์ดสตรีค (`StreakPanel`) ไม่มีแถบ/ลิงก์ Achievement อีกต่อไป ไม่ว่าจะมี flag `feature:achievements-page` หรือไม่ (คำขอ izCgydvsZK3pWi1Z3_mk9NQE) หน้า Achievement เปิดจากปุ่มในห้องของฉัน |

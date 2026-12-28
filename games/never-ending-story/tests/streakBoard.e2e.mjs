@@ -1,5 +1,5 @@
 // Streak board in the player room: chip, board states (active, battery-saved day, reset, offline),
-// and a story jigsaw win that reports to POST players/me/streak/win. The API is mocked; nothing reaches a server.
+// and a story jigsaw win that reports to POST players/me/streak/win (a win stat only since nes-streak-daily-checkin). The API is mocked; nothing reaches a server.
 // Not in `npm test` (needs a browser and a static server):
 //   BASE=http://127.0.0.1:4173/ CHROME=/usr/bin/google-chrome-stable SHOTS=/workspace/nes-streak-shots node tests/streakBoard.e2e.mjs
 import assert from 'node:assert/strict';
@@ -111,7 +111,7 @@ const kinds = (page) => page.locator('[data-testid="streak-week"] li').evaluateA
   assert.equal((await page.locator('[data-testid="streak-count"]').innerText()).trim(), '12');
   assert.equal(await page.locator('[data-testid="streak-batteries"]').getAttribute('data-count'), '2');
   assert.deepEqual(await kinds(page), ['win', 'win', 'win', 'win', '', '', '']);
-  assert.ok((await page.locator('[data-testid="streak-status"]').innerText()).includes('เล่นชนะแล้ว'));
+  assert.ok((await page.locator('[data-testid="streak-status"]').innerText()).includes('เช็กอินแล้ว'));
   assert.ok((await page.locator('[data-testid="streak-best"]').innerText()).includes('12 วัน'));
   assert.ok((await page.locator('[data-testid="streak-wins"]').innerText()).includes('31 เกม'));
   assert.equal(await page.locator('[data-testid="streak-offline"]').count(), 0);
@@ -170,7 +170,8 @@ const kinds = (page) => page.locator('[data-testid="streak-week"] li').evaluateA
   const { ctx, page, seen } = await open({
     view: VIEWS.active,
     nav: { screen: 'jigsaw', history: ['player-room', 'event-select', 'living-room', 'tray'], context: 'event' },
-    onWin: { ...VIEWS.active, count: 13, best: 13 },
+    // nes-streak-daily-checkin: a win only raises total wins; the streak count stays and the reply is never counted.
+    onWin: { view: { ...VIEWS.active, totalWins: 32 }, counted: false },
   });
   await page.waitForSelector('[data-testid="jigsaw-board"]', { timeout: 20000 });
   await page.waitForTimeout(400);
@@ -199,17 +200,17 @@ const kinds = (page) => page.locator('[data-testid="streak-week"] li').evaluateA
     await shot(page, 'debug-jigsaw.png');
     throw e;
   });
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('nesg.streak.v1') ?? 'null')?.view?.count === 13, null, { timeout: 5000 });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('nesg.streak.v1') ?? 'null')?.view?.totalWins === 32, null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nesg.streak.v1') ?? 'null')?.view?.count), 12, 'a win does not change the streak count');
   assert.equal(seen.wins.length, 1, 'one win report');
   assert.equal(seen.wins[0].game, 'jig');
   assert.equal(seen.wins[0].streakToken, FAKE_STREAK, 'stored token sent with the win');
   assert.match(seen.wins[0].clientId, /^win-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'stable ledger id sent as clientId');
   assert.equal(await page.evaluate(() => localStorage.getItem('nesg.streakPending.v1')), null, 'pending cleared after send');
   await page.locator('[data-testid="minigame-win-continue"]').click();
-  await page.locator('[data-testid="streak-celebrate-dialog"]').waitFor({ timeout: 8000 });
-  assert.equal(await page.locator('[data-testid="streak-celebrate-dialog"]').getAttribute('data-granted'), '0');
-  assert.ok((await page.locator('[data-testid="streak-celebrate-title"]').innerText()).includes('คุณทำสตรีควันนี้แล้ว'));
-  assert.ok((await page.locator('[data-testid="streak-celebrate-full"]').innerText()).includes('ถ่านเต็ม'));
+  // A win no longer counts a streak day, so no celebration follows the win (the check-in celebration is covered separately).
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('[data-testid="streak-celebrate-dialog"]').count(), 0, 'no streak celebration after a win');
   await ctx.close();
 }
 
