@@ -4,6 +4,10 @@
 
 - Follow `docs/modules.md`, the affected module's `module.json` and Thai GDD,
   and `docs/build.md`. Read `docs/deploy-cloudflare.md` for hosting changes.
+- For any UI change (screens, components, layout, art, motion), follow the NES UI
+  standard `docs/design/ui-standard-th.md` and run its pre-review checklist on 390×844
+  light and dark screenshots before showing UI for review. Add generalizable UI review
+  comments to that standard.
 - Inspect branch, status and diffs before work. Preserve unrelated edits and
   existing local commits. Do not reset, discard, or silently substitute an older
   checkout. A successful build does not prove all requested editor changes exist.
