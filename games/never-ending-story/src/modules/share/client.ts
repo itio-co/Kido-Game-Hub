@@ -11,7 +11,7 @@ import { inviteUrl, peekMyInviteCode } from '../invite';
 import { defaultShareText, labSafePlayHash, lineShareUrl, withInviteParam, appHomeUrl, meawdokuChallengeHash, meawdokuChallengeUrl } from './resultShare';
 import { resolveShareCopy } from './copy';
 import type { ResultSharePayload } from '../minigame-core/shareHook';
-import { createMeawdokuRoom } from './challengeRoom';
+import { centralShareUrl, createMeawdokuRoom } from './challengeRoom';
 
 const FROM_KEY = 'nesg.share.from';
 const REPLAY_KEY = 'nesg.share.replay';
@@ -145,7 +145,7 @@ export async function openShare(opts: { sessionId: string; setting?: ShareSettin
   const created = await createShare(opts.sessionId, s, opts.stats);
   if (!created.ok) return false;
   const roomCode = created.roomCode || created.code;
-  const url = await invitedUrl(shareUrlFor(roomCode));
+  const url = await centralShareUrl(await invitedUrl(shareUrlFor(roomCode)), s.module);
   const text = shareText(opts.stats?.score ?? 0, opts.gameLabel ?? s.module, created.roomCode);
   await presentShare({ url, text, roomCode });
   return true;
@@ -198,6 +198,9 @@ export async function openResultShare(payload: ResultSharePayload): Promise<bool
       : appHomeUrl(location.origin, appBase());
   }
   url = await invitedUrl(url);
+  // Every game's result share goes out as the central short link /never/c/XXXXXX (nes-challenge-room-all-games).
+  // Meawdoku already returned above. Offline / API error: centralShareUrl keeps the legacy URL.
+  url = await centralShareUrl(url, payload.module || setting?.module || 'share');
   await presentShare({ url, text, roomCode });
   return true;
 }

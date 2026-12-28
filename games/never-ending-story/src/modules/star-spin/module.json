@@ -2,7 +2,7 @@
   "id": "star-spin",
   "name": "Star Spin",
   "kind": "feature",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lab game from GAME-0013 (วงล้อลุ้นดาว — Star Spin): unified configurable lucky wheel for both server-authoritative Prize spins (weighted RNG, atomic D1 quota/stock/star-wallet ledger with idempotency, optional % display via profile) and Party/Custom picker wheels (custom slices, remove-on-win, offline local fallback + D1 save with share link & QR), plus God Wheel Editor (CRUD, auto-%, live preview, test spin, spin log, audit log). GOD only (tags.isLab).",
   "entry": "src/modules/star-spin/index.ts",
   "publicEntries": [

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { centralShareUrl } from '../share/challengeRoom';
   import { onDestroy, onMount } from 'svelte';
   import { appBase, appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -315,7 +316,7 @@
         liveError = data.error === 'live_rooms_unavailable' ? t('quizDash.live.offlineNotice') : String(data.error || 'open_failed');
         return;
       }
-      liveJoinUrl = data.joinUrl ?? '';
+      liveJoinUrl = data.joinUrl ? await centralShareUrl(data.joinUrl, 'quiz-dash') : '';
       saveRoomSession({
         code: data.code,
         participantId: data.hostId ?? 'host',

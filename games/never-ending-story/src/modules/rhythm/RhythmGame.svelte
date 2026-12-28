@@ -13,6 +13,7 @@
   import { rhythmRuleset } from './ruleset';
   import { buildChart, chartId, isChartSeed, newChartSeed, paramsFor, parseRhythmHash, rhythmHash, RHYTHM_DIFFICULTIES, type RhythmDifficulty, type RhythmLink } from './chart';
   import { currentRuleset, resolveGame, versionIn } from '../../lib/rulesetCatalog';
+  import { centralShareUrl, copyTextWhenReady } from '../share/challengeRoom';
   import { bestKey, gameCopy, HOST_KEY, STATUS_BAR_KEY, nextPhase, readBest, recordBestScore, submitFinishedRun, UnsupportedRuleset, WinResultDialog, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
 
   let { pack, onExit, onShare, onRememberShare, story }: { pack: RhythmPack; onExit: () => void; onShare?: (sessionId: string) => void | Promise<void>; onRememberShare?: (info: { level: string; seed: number; ruleset: string }) => void; story?: RhythmStory } = $props();
@@ -312,11 +313,13 @@
       : undefined;
     const hash = rhythmHash(pack.route, run.difficulty, run.seed, from, rulesetKey);
     const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    // Start the clipboard write inside the tap (Safari drops writes made after an awaited fetch).
+    const shortUrl = centralShareUrl(url, pack.id ?? 'rhythm');
     try {
-      await navigator.clipboard.writeText(url);
+      await copyTextWhenReady(shortUrl);
       shareNote = c('shared');
     } catch {
-      shareNote = url;
+      shareNote = await shortUrl;
     }
     window.setTimeout(() => (shareNote = ''), 1600);
   }
