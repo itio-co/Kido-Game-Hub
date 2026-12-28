@@ -256,7 +256,7 @@
   "streak.saved": "saved by a battery",
   "streak.state.done": "Checked in today. Today's streak day is counted.",
   "streak.state.new": "Open the game to start a streak.",
-  "streak.state.open": "Today is not counted yet. Open the game again to check in.",
+  "streak.state.open": "Today is not counted yet. The check-in will be tried again.",
   "streak.state.reset": "Out of batteries, so the streak starts over. Open the game today to begin again.",
   "streak.title": "Daily streak",
   "streak.wins": "Total wins",

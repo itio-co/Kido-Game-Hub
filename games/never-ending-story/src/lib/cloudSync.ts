@@ -109,7 +109,7 @@ function resetSyncMeta(): void {
  */
 export function switchPlayer(playerId: string, token: string | null, nickname: string | null): void {
   appStorage.setItem('nesg.playerId.v1', JSON.stringify({ playerId, nickname: nickname?.trim() || null }));
-  if (token) { appStorage.setItem(TOKEN_KEY, token); void checkInStreak(); }
+  if (token) appStorage.setItem(TOKEN_KEY, token);
   // Drop the previous player's save, nav and queues so they cannot appear as this player's stage.
   try {
     if (typeof localStorage !== 'undefined') clearForeignProgress(localStorage);
@@ -117,6 +117,12 @@ export function switchPlayer(playerId: string, token: string | null, nickname: s
   } catch { /* private mode */ }
   markFreshLogin(appStorage);
   resetSyncMeta();
+  // Daily check-in for the switched player only after the cleanup above, and only while the App listens for the
+  // streak reply. The LINE callback page never mounts the App (it redirects), so there the next boot checks in
+  // after the App has mounted. A check-in still in flight for the previous player is invalidated by the epoch.
+  checkInEpoch++;
+  pendingCelebrateTaken = false;
+  if (streakAppListening) void checkInStreak();
 }
 
 /** A merged (tombstoned) player's token now authenticates as the primary: follow it so this device loads that save. */
@@ -255,8 +261,16 @@ function streakToken(): string | null {
   return readStreakRaw()?.token ?? null;
 }
 
+/** Counts stored streak replies, so a slow GET can tell that a newer reply (e.g. the check-in) landed meanwhile. */
+let streakWrites = 0;
+
 function keepStreak(reply: StreakReply | undefined): StreakReply | null {
   if (!reply?.view) return null;
+  // A counted day never becomes uncounted again on the same Bangkok day: a reply read before today's check-in
+  // (state not 'done') must not replace a stored view that already shows today as counted.
+  const stored = readStreakRaw()?.view;
+  if (stored && stored.today === reply.view.today && stored.state === 'done' && reply.view.state !== 'done') return null;
+  streakWrites++;
   // Keep the previous token when the server has no key configured (token null): the record is still the server's.
   writeJson(STREAK_KEY, { token: reply.token ?? streakToken(), view: reply.view, at: Date.now() } satisfies StreakCache);
   const batteryGranted = !!(reply.batteryGranted ?? reply.refilled);
@@ -289,7 +303,24 @@ export function takeStreakCelebrate(reply: { counted?: boolean; batteryGranted?:
 
 /** Bangkok day this device last got a successful check-in reply for, per player: `{ pid, day }`. */
 const CHECKIN_KEY = 'nesg.streakCheckin.v1';
+/**
+ * A counted check-in whose celebration has not been dismissed yet: `{ pid, view, batteryGranted }`. Kept so the
+ * celebration survives a reload right after the check-in (LINE merge / player switch reload) or a reply that
+ * arrived while no App was listening.
+ */
+const CHECKIN_CELEBRATE_KEY = 'nesg.streakCheckinCelebrate.v1';
 let checkingIn: Promise<void> | null = null;
+let checkingEpoch = -1;
+/** Bumped by switchPlayer: a reply for an earlier player/identity is dropped. */
+let checkInEpoch = 0;
+/** True while the App listens for STREAK_EVENT (so a counted reply is not lost). */
+let streakAppListening = false;
+/** The pending celebration is handed to the App at most once per page load. */
+let pendingCelebrateTaken = false;
+
+export function setStreakAppListening(on: boolean): void {
+  streakAppListening = on;
+}
 
 /**
  * Daily check-in (nes-streak-daily-checkin): count today's streak day when a registered player enters the app.
@@ -297,30 +328,74 @@ let checkingIn: Promise<void> | null = null;
  * waiting list has no token). At most one request per player per Bangkok day once the server answered;
  * a failed request is retried on the next entry, foreground return or reconnect.
  */
-export function checkInStreak(): Promise<void> {
-  if (checkingIn) return checkingIn;
-  checkingIn = doCheckIn().catch(() => undefined).finally(() => { checkingIn = null; });
-  return checkingIn;
+export function checkInStreak(opts: { retry?: boolean } = {}): Promise<void> {
+  if (checkingIn && checkingEpoch === checkInEpoch) return checkingIn;
+  checkingEpoch = checkInEpoch;
+  const run: Promise<void> = doCheckIn(!!opts.retry).catch(() => undefined).finally(() => { if (checkingIn === run) checkingIn = null; });
+  checkingIn = run;
+  return run;
 }
 
-async function doCheckIn(): Promise<void> {
+async function doCheckIn(retry: boolean): Promise<void> {
   if (!appStorage.getItem(TOKEN_KEY)) return;
+  const epoch = checkInEpoch;
   const pid = readPlayerId().playerId;
   const today = dayLabel(bangkokDay(Date.now()));
   const mark = readJson<{ pid?: string; day?: string } | null>(CHECKIN_KEY, null);
-  if (mark?.pid === pid && mark.day === today) return;
+  // `retry` (streak panel opened while today is not counted): ask again even if this device thinks it checked in.
+  if (!retry && mark?.pid === pid && mark.day === today) return;
   const res = await call('players/me/streak/checkin', { method: 'POST', body: JSON.stringify({ streakToken: streakToken() }) });
   if (!res?.ok) return;
-  const reply = keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
-  if (reply) writeJson(CHECKIN_KEY, { pid, day: reply.view.today || today });
+  const data = (await res.json()) as { streak?: StreakReply };
+  // The device switched to another player while this request was in flight: the reply is not this player's.
+  if (epoch !== checkInEpoch || readPlayerId().playerId !== pid) return;
+  const reply = keepStreak(data.streak);
+  if (reply) {
+    writeJson(CHECKIN_KEY, { pid, day: reply.view.today || today });
+    if (reply.counted) {
+      writeJson(CHECKIN_CELEBRATE_KEY, { pid, view: reply.view, batteryGranted: !!(reply.batteryGranted ?? reply.refilled) });
+    }
+  }
+}
+
+/**
+ * The counted check-in celebration still waiting to be dismissed (today, this player), or null.
+ * Goes through takeStreakCelebrate, so a day already offered on this device is not offered twice.
+ */
+export function takePendingCheckinCelebrate(): StreakCelebrate | null {
+  const p = readJson<{ pid?: string; view?: StreakView; batteryGranted?: boolean } | null>(CHECKIN_CELEBRATE_KEY, null);
+  if (pendingCelebrateTaken || !p?.view) return null;
+  const today = dayLabel(bangkokDay(Date.now()));
+  if (p.pid !== readPlayerId().playerId || p.view.today !== today) {
+    appStorage.removeItem(CHECKIN_CELEBRATE_KEY);
+    return null;
+  }
+  // Not filtered by the per-day celebrate mark: that mark is written when the reply is offered, which may have
+  // happened on a page that reloaded before the player saw it. The pending entry itself lives until dismissal.
+  pendingCelebrateTaken = true;
+  return { view: p.view, batteryGranted: !!p.batteryGranted };
+}
+
+/** The player dismissed the celebration (or it is no longer wanted). */
+export function clearPendingCheckinCelebrate(): void {
+  appStorage.removeItem(CHECKIN_CELEBRATE_KEY);
 }
 
 /** Fetch the board from the server (needs this device's player token). Falls back to the cached view. */
 export async function refreshStreak(): Promise<StreakCache | null> {
   if (!appStorage.getItem(TOKEN_KEY)) return readStreak();
+  // Startup race: the check-in POST may count today while this GET is in flight. Let an in-flight check-in
+  // answer first, and never let a GET that started before a newer stored reply overwrite it.
+  if (checkingIn) await checkingIn;
+  if (!appStorage.getItem(TOKEN_KEY)) return readStreak();
+  const started = streakWrites;
   const tok = streakToken();
   const res = await call('players/me/streak', tok ? { headers: { 'x-streak-token': tok } } : {});
-  if (res?.ok) keepStreak(((await res.json()) as { streak?: StreakReply }).streak);
+  if (res?.ok) {
+    const streak = ((await res.json()) as { streak?: StreakReply }).streak;
+    if (checkingIn) await checkingIn;
+    if (streakWrites === started) keepStreak(streak);
+  }
   return readStreak();
 }
 
