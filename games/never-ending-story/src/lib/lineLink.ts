@@ -4,6 +4,7 @@
  * Never store, return or log kido/LINE tokens; NES device tokens are stored as SHA-256 hashes only.
  */
 import { bangkokDay, readRecord, tokenClaim } from './streak';
+import { invalidatePlayers } from '../../worker/redisCache';
 import { mergeGamification, mergeGamificationStatements, type Actor, type GamDb } from '../modules/gamification/server';
 import { booksMergeStatements } from '../modules/books/server';
 import { MERGE_RULESET, hasProgress, highestRole, itemCount, mergeEvent, mergeHome, mergeStateDoc, mergeStreak, type EventRow } from './lineMerge';
@@ -496,6 +497,7 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
     const reason = opts.reason ? `Admin merge of ${sourceId.slice(0, 8)}: ${opts.reason}` : `Admin merge of ${sourceId.slice(0, 8)}`;
     stmts.push(...((await mergeGamificationStatements(db as unknown as GamDb, primaryId, sourceId, mergeId, now, opts.actor, reason)) as unknown as LineStatement[]));
     await db.batch(stmts);
+    await invalidatePlayers(primaryId, sourceId);
     return { mergeId, noop: false };
   }
   await db.batch(stmts);
@@ -506,6 +508,7 @@ export async function mergePlayers(env: LineEnv, subject: string, primaryId: str
   } catch (e) {
     console.warn('gamification merge skipped', e instanceof Error ? e.message : 'error');
   }
+  await invalidatePlayers(primaryId, sourceId);
   return { mergeId, noop: false };
 }
 
