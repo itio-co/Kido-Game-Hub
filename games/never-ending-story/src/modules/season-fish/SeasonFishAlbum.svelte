@@ -77,7 +77,7 @@
 <style>
   /* Embedded in the Item Box Season tab: plain block inside the box, no sheet chrome. */
   .ssn-album-layer.embedded { position: static; inset: auto; z-index: auto; display: block; }
-  .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 14px; border-top-width: 3px; padding: 10px 8px 12px; box-shadow: none; }
+  .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 0; border-top: 0; padding: 4px 2px 12px; box-shadow: none; background: transparent; }
   .ssn-album-layer { position: absolute; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; }
   .ssn-album-bg { position: absolute; inset: 0; background: var(--ssn-shade); }
   .ssn-album {
@@ -111,7 +111,9 @@
   .ssn-album-card.locked { background: var(--ssn-locked-bg); border-color: var(--ssn-locked-border); }
   .ssn-album-art { position: relative; height: 76px; display: flex; align-items: center; justify-content: center; }
   .ssn-album-q { position: absolute; font-size: 22px; font-weight: 900; color: var(--ssn-white); text-shadow: 0 1px 2px var(--ssn-shadow-soft); }
-  .ssn-album-name { font-size: 14px; }
+  /* Cards are always light water / locked grey, so their text uses the fixed dark season ink instead of the theme text colour (pale in dark themes). */
+  .ssn-album-name { font-size: 14px; color: var(--ssn-ink); }
+  .ssn-album-card .ssn-album-count { color: color-mix(in srgb, var(--ssn-ink) 70%, var(--ssn-locked-bg)); }
   .ssn-album-rarity { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: var(--ssn-rarity-common-bg); color: var(--ssn-rarity-common-ink); }
   .ssn-album-rarity[data-rarity='uncommon'] { background: var(--ssn-rarity-uncommon-bg); color: var(--ssn-rarity-uncommon-ink); }
   .ssn-album-rarity[data-rarity='rare'] { background: var(--ssn-rarity-rare-bg); color: var(--ssn-rarity-rare-ink); }

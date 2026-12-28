@@ -479,10 +479,12 @@
     margin: 0 2px 10px;
   }
   .ib-tab {
-    flex: 1;
-    min-width: 0;
+    /* 1.5.0: size each tab from its label (equal thirds made ของเรื่องราว spill out of its pill on narrow phones). */
+    flex: 1 1 auto;
+    min-width: max-content;
     min-height: 44px;
-    padding: 4px 2px;
+    padding: 4px 6px;
+    box-sizing: border-box;
     line-height: 1.25;
     white-space: nowrap;
     border-radius: var(--radius-pill, 999px);
