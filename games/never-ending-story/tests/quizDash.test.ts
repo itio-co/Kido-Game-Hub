@@ -30,6 +30,8 @@ import {
   quizDashProfiles,
   settingsFor,
 } from '../src/modules/quiz-dash/profiles.ts';
+import { createLiveReporter, onQuizDashEvent, type QuizDashEvent } from '../src/modules/quiz-dash/events.ts';
+import { clearMinigameResultHandlers, onMinigameResult } from '../src/modules/minigame-core/resultEvent.ts';
 import { starsFor, tierFor } from '../src/modules/quiz-dash/ruleSets.ts';
 import {
   ROOM_HOST_DISCONNECT_GRACE_MS,
@@ -43,6 +45,7 @@ import {
   createRoomState,
   evaluateAlarms,
   joinRoom,
+  restartRoomGame,
   revealCurrentQuestion,
   setParticipantConnected,
   startRoomGame,
@@ -249,5 +252,39 @@ const idleRoom = createRoomState({
 assert.equal(evaluateAlarms(idleRoom, 1000 + ROOM_IDLE_CLOSE_MS + 1).changed, true);
 assert.equal(idleRoom.phase, 'closed');
 assert.equal(closeRoom(idleRoom, 'done', 2000, 'not-host').ok, false);
+
+// Live room reports each player's finished round once.
+for (const hostPlays of [false, true]) {
+  const live = createRoomState({ code: 'LIV123', hostId: 'h', hostToken: 'ht', hostNickname: 'Host', config: { ...room.config, hostPlays, allowLateJoin: true }, questions: roomQs, nowMs: 1000 });
+  joinRoom(live, { participantId: 'p1', token: 't1', nickname: 'Nong', nowMs: 1100 });
+  const seen: QuizDashEvent[] = [];
+  const core: string[] = [];
+  const off = onQuizDashEvent((e) => seen.push(e));
+  onMinigameResult((e) => core.push(e.game + ':' + e.won));
+  const host = createLiveReporter();
+  const player = createLiveReporter();
+  const push = () => { host(buildRoomSnapshot(live, 'h')); player(buildRoomSnapshot(live, 'p1')); };
+  for (let round = 0; round < 2; round++) {
+    push();
+    startRoomGame(live, 'h', 2000);
+    push();
+    submitRoomAnswer(live, 'p1', 0, live.questions[0]!.answers.findIndex((a) => a.correct), 2500);
+    while (live.phase !== 'podium') { assert.ok(advanceRoom(live, 3000, 'h').ok); push(); }
+    push();
+    push();
+    const done = seen.filter((e) => e.type === 'quiz-dash.run_finished');
+    assert.equal(done.length, (round + 1) * (hostPlays ? 2 : 1), 'one report per player per round');
+    const mine = done.find((e) => e.type === 'quiz-dash.run_finished' && e.correct === 1);
+    assert.ok(mine && mine.type === 'quiz-dash.run_finished' && mine.mode === 'live' && mine.rank === 1 && mine.players === (hostPlays ? 2 : 1), 'own live facts');
+    assert.equal(core.length, done.length);
+    assert.ok(core.every((c) => c === 'quiz-dash:true'));
+    joinRoom(live, { participantId: 'late' + round, token: 'l' + round, nickname: 'Late', nowMs: 4000 });
+    assert.equal(createLiveReporter()(buildRoomSnapshot(live, 'late' + round)), false, 'arriving on the podium reports nothing');
+    delete live.participants['late' + round];
+    restartRoomGame(live, 'h', 5000);
+  }
+  off();
+  clearMinigameResultHandlers();
+}
 
 console.log('ok quizDash (profiles, rules, decks, solo, pass-and-play, live rooms)');

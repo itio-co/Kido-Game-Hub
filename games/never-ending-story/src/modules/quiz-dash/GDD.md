@@ -19,6 +19,6 @@ Timed fast-quiz minigame (2–4 choice and true/false questions) with color + sh
 ## Changelog
 | Version | App | Notes |
 |---|---|---|
-| 0.1.2 | — | Registers with minigame-core (`defineMinigame`) and reports each finished round once through `publishResult`, which also records the first clear. |
+| 0.1.2 | — | Registers with minigame-core (`defineMinigame`) and reports each finished round once through `publishResult`, which also records the first clear. A live room that reaches the podium reports once for each participant who played, with their own facts; a host who does not play reports nothing. |
 | 0.1.1 | 0.12.13 | Deck editor lives on the Quiz Dash admin page (`#/games/quiz-dash/decks`). The client accepts the God API body (`{ ok, decks, audit, deck }`) that `god()` returns, and a nested `data` wrapper. Narrow screens stack the Thai/English answer fields. |
 | 0.1.0 | 0.12.3 | Initial v1 implementation of GAME-0012: Solo, Async Share, Live Rooms, Pass-and-Play, 16-field Profiles, Rules, Starter Decks, and God Deck Editor. |

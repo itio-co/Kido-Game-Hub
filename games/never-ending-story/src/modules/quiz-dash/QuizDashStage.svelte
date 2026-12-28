@@ -29,7 +29,7 @@
     type PassPlayRun,
     type SoloRun,
   } from './engine.ts';
-  import { finishRun } from './events.ts';
+  import { createLiveReporter, finishRun } from './events.ts';
   import { quizDashProfiles, settingsFor, type QuizDashSettings } from './profiles.ts';
   import { rememberQuizDashShare } from './share.ts';
   import type { QuizDashTier } from './ruleSets.ts';
@@ -75,6 +75,7 @@
   let roomStatus = $state<RoomConnectionStatus>('idle');
   let roomSnap = $state<RoomSnapshot | null>(null);
   let roomClient: LiveRoomClient | null = null;
+  const reportLive = createLiveReporter();
   let liveRemainingMs = $state<number>(0);
 
   const selectedDeck = $derived(decks.find((d) => d.id === selectedDeckId) ?? decks[0] ?? STARTER_DECKS[0]!);
@@ -256,6 +257,7 @@
       wsUrl,
       onSnapshot: (snap) => {
         roomSnap = snap;
+        reportLive(snap);
         if (snap.phase === 'question' && snap.currentQuestion) {
           liveRemainingMs = Math.max(0, snap.currentQuestion.endsAtMs - Date.now());
         }
