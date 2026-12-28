@@ -31,7 +31,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
-  import { SeasonEntryIcon } from './modules/season-fish';
+  import { SeasonFishAlbum } from './modules/season-fish';
   import ShowcaseView from './components/ShowcaseView.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Sheet from './components/Sheet.svelte';
@@ -1279,7 +1279,7 @@
         onclick={() => (overlay = 'join-room')}
       >{t('share.room.chip')}</button>
       <!-- Room Vertical Toolbar (story nes-season-home-icon): one bottom-right rail. Order top to bottom:
-           Kido dossier (God), achievements (God), season, bag, streak. Items stack with flex gap, no per-button offsets. -->
+           Kido dossier (God), achievements (God), bag, streak. The season collection is the Season tab of the room bag. Items stack with flex gap, no per-button offsets. -->
       <div class="room-toolbar" data-testid="room-toolbar">
       {#if kidoUiScreensOn}
         <button
@@ -1312,9 +1312,6 @@
           </svg>
         </button>
       {/if}
-      <div class="room-season" data-testid="room-season">
-        <SeasonEntryIcon />
-      </div>
       <button
         type="button"
         class="hud-icon room-bag"
@@ -1377,6 +1374,7 @@
         onClose={() => (overlay = null)}
       >
             {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+            {#snippet seasonTab()}<SeasonFishAlbum embedded />{/snippet}
           </ItemBox>
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
@@ -1501,7 +1499,7 @@
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
   /* Room Vertical Toolbar (story nes-season-home-icon): one bottom-right rail holding the Kido dossier and achievements
-     buttons (God only), the season icon, the bag and the streak chip at the bottom. Flex column + gap, so items stack
+     buttons (God only), the bag and the streak chip at the bottom. Flex column + gap, so items stack
      naturally without per-button bottom offsets. Bottom-left chips (theme, join room) are unchanged. */
   .room-toolbar {
     position: absolute;
@@ -1516,12 +1514,10 @@
   }
   .room-toolbar > :global(*) { pointer-events: auto; }
   .room-toolbar .streak-chip,
-  .room-toolbar .hud-icon,
-  .room-toolbar :global(.ssn-icon) {
+  .room-toolbar .hud-icon {
     position: relative;
     inset: auto;
   }
-  .room-season { display: contents; }
 
   .theme-chip {
     position: absolute;

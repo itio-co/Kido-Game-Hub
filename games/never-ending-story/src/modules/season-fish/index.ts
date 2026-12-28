@@ -17,5 +17,4 @@ export { default as SeasonFishReward } from './SeasonFishReward.svelte';
 export { default as SeasonItemRewardScreen } from './SeasonItemRewardScreen.svelte';
 export { default as SeasonLeftoverSummary } from './SeasonLeftoverSummary.svelte';
 export { default as SeasonEntryCard } from './SeasonEntryCard.svelte';
-export { default as SeasonEntryIcon } from './SeasonEntryIcon.svelte';
 export { default as FishIcon } from './FishIcon.svelte';
