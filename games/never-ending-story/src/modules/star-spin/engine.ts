@@ -237,6 +237,97 @@ export function computeLandingAngle(input: LandingCalcInput, baseDurationSec = 4
   return { targetDeg, pointerAngle, durationMs };
 }
 
+/**
+ * Prize spin start delay (nes-star-spin-start-delay): the wheel starts turning on tap and keeps turning
+ * while POST /api/wheel/spin is pending. Time already spent turning since the tap counts toward the
+ * minimum spin duration (the profile's spinDurationSec).
+ *
+ * Short deceleration used once the result is known and the minimum is already reached or close, ms.
+ * Also the length of the final slow-down when the result arrived early.
+ */
+export const LATE_LANDING_MS = 2000;
+
+export type LandingPlan = {
+  /** Keep the constant-speed waiting turn this long before the deceleration starts. */
+  holdMs: number;
+  /** Length of the smooth deceleration that ends on the server slice. */
+  decelMs: number;
+  /** Expected stop time measured from the tap. Never below minMs. */
+  stopAfterTapMs: number;
+};
+
+/**
+ * Plan the landing after a waiting turn.
+ * - Result early, with more than lateMs left before the minimum: keep turning at the waiting speed,
+ *   then decelerate for lateMs so the wheel stops at the minimum.
+ * - Result early but within lateMs of the minimum, or result late: start the deceleration now and
+ *   run it for lateMs (a short slow-down, not another full spin duration).
+ * The wheel never stops before minMs after the tap.
+ */
+export function planLandingAfterWait(elapsedMs: number, minMs: number, lateMs = LATE_LANDING_MS): LandingPlan {
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const min = Number.isFinite(minMs) ? Math.max(0, minMs) : 0;
+  const late = Number.isFinite(lateMs) && lateMs > 0 ? lateMs : LATE_LANDING_MS;
+  const remaining = min - elapsed;
+  if (remaining > late) {
+    return { holdMs: remaining - late, decelMs: late, stopAfterTapMs: min };
+  }
+  return { holdMs: 0, decelMs: late, stopAfterTapMs: elapsed + late };
+}
+
+/**
+ * Forward clockwise travel (deg) from currentDeg to a rotation whose angle mod 360 equals targetMod,
+ * landing inside the server slice, chosen so a Hermite deceleration from startSpeedDegPerSec to rest
+ * neither reverses nor speeds up at the start.
+ *
+ * Cubic Hermite with end speed 0 stays non-reversing when travel >= v*T/3, and does not speed up
+ * at the start when travel <= (2/3)*v*T. With a 2 s deceleration and the 540 deg/s waiting speed
+ * that band is [360, 720], which always contains a forward landing.
+ */
+export function decelTravelDeg(
+  currentDeg: number,
+  targetMod: number,
+  startSpeedDegPerSec: number,
+  decelMs: number,
+  extraTurns = 0,
+): number {
+  const currentMod = ((currentDeg % 360) + 360) % 360;
+  const want = ((targetMod % 360) + 360) % 360;
+  let delta = want - currentMod;
+  if (delta <= 0) delta += 360;
+  const T = Math.max(0.2, decelMs / 1000);
+  const v = Math.max(0, startSpeedDegPerSec);
+  const minD = (v * T) / 3;
+  const maxD = (2 * v * T) / 3;
+  let travel = delta;
+  while (travel + 1e-6 < minD) travel += 360;
+  let extra = Math.max(0, Math.min(4, Math.floor(extraTurns)));
+  while (extra > 0 && travel + 360 <= maxD + 1e-6) {
+    travel += 360;
+    extra--;
+  }
+  return travel;
+}
+
+/**
+ * Angle during the deceleration, elapsedMs after it starts.
+ * Starts at startDeg with speed startSpeedDegPerSec and ends at startDeg + travelDeg with speed 0.
+ */
+export function hermiteLandingDeg(
+  startDeg: number,
+  travelDeg: number,
+  startSpeedDegPerSec: number,
+  decelMs: number,
+  elapsedMs: number,
+): number {
+  const dur = Math.max(1, decelMs);
+  const u = Math.min(1, Math.max(0, elapsedMs / dur));
+  const T = dur / 1000;
+  const h10 = u * u * u - 2 * u * u + u;
+  const h01 = -2 * u * u * u + 3 * u * u;
+  return startDeg + T * startSpeedDegPerSec * h10 + travelDeg * h01;
+}
+
 /** Party mode: remove one winning slice while preserving order and re-indexing ordinals. */
 export function removeSliceAt(slices: readonly WheelSlice[], index: number): WheelSlice[] {
   if (index < 0 || index >= slices.length) return [...slices];
