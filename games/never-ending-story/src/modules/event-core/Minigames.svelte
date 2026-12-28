@@ -8,7 +8,7 @@
   import JigsawBoard from '../jigsaw/JigsawBoard.svelte';
   import { formatTime } from '../minigame-core/result';
   import WinResultDialog from '../minigame-core/WinResultDialog.svelte';
-  import { STATUS_BAR_KEY, type PlayMeta, type StatusBarApi } from '../minigame-core';
+  import { MinigameHost, STATUS_BAR_KEY, type PlayMeta, type StatusBarApi } from '../minigame-core';
   import CrosswordBoard from '../crossword/CrosswordBoard.svelte';
   import type { FlowSession } from './session.svelte';
 
@@ -42,6 +42,8 @@
   });
 </script>
 
+<MinigameHost embedded game={session.screen} label={t(`challenge.game.${session.screen === 'crossword' ? 'cross' : session.screen === 'jigsaw' ? 'jig' : 'slide'}`)}>
+{#snippet children()}
 <div class="mg" data-gameplay="story">
   {#if session.screen === 'crossword'}
     <CrosswordBoard
@@ -94,6 +96,8 @@
 {#if session.winResult}
   <WinResultDialog result={session.winResult} onContinue={() => void session.confirmWin()} />
 {/if}
+{/snippet}
+</MinigameHost>
 
 <style>
   .mg { position: absolute; inset: 0; z-index: 1; padding: var(--app-status-h, 48px) 12px 132px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: linear-gradient(160deg, var(--surface), var(--surface)); }

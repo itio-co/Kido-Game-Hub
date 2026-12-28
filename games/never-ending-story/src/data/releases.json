@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.7",
+      "date": "2026-12-28",
+      "title": {
+        "en": "Daily check-in streak, season card on the home page, short challenge links for every game, instant prize wheel, and a shared minigame core",
+        "th": "สตรีคเช็กอินรายวัน การ์ดซีซันบนหน้าแรก ลิงก์ชาเลนจ์สั้นสำหรับทุกเกม วงล้อรางวัลหมุนทันที และแกนมินิเกมร่วม"
+      },
+      "body": {
+        "en": "gamification@1.5.3: the daily streak counts when a registered player enters the app (daily check-in) instead of on a win; wins only raise «ชนะทั้งหมด», and the check-in celebration waits until the player is back in My Room. season-fish@0.1.4 / event-core@1.12.1: the «ซีซัน · สะสมปลา» card moves from มุมฝึกเล่น to the home page «ห้องของฉัน». meawdoku@0.1.8: the Meawdoku Lobby season card is shorter, and Meawdoku registers with the shared minigame core. share@1.3.7 / challenge@1.3.10: every game's share uses the central Challenge Room short link /never/c/XXXXXX (star-spin@0.1.1, rhythm@1.4.1, quiz-dash@0.1.2, event-core practice cards); if the API is unavailable the old link is used. star-spin@0.1.1: in prize mode the wheel starts turning as soon as it is tapped, keeps turning while it waits for the server result, and stops on that result, never before the minimum spin time. minigame-core@1.14.0: every minigame registers with the shared core, mounts through MinigameHost and reports each finished round once through publishResult (item@1.3.2, event-02@0.2.4, piano@1.4.2, typing@1.1.4, typist@1.1.4, color-paths@0.3.1, connecting-star@0.3.5, knot-untangle@0.1.5, lantern-shadow@0.1.7, river-crossing@0.3.2, squirrel-go-nuts@0.2.1, stirfry-grandma@0.4.3, sudoku@0.1.2). Server: an optional Redis cache for frequent D1 reads, active only when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set, and a dormant NES_MAINTENANCE write-freeze switch prepared for the planned D1 move to APAC (no database is moved in this release). Also adds the NES UI standard document.",
+        "th": "gamification@1.5.3: สตรีครายวันนับเมื่อผู้เล่นที่ลงทะเบียนแล้วเข้าแอป (เช็กอินรายวัน) แทนการนับตอนชนะ การชนะเพิ่มเฉพาะ «ชนะทั้งหมด» และหน้าฉลองเช็กอินจะรอจนผู้เล่นกลับมาที่ «ห้องของฉัน» season-fish@0.1.4 / event-core@1.12.1: การ์ด «ซีซัน · สะสมปลา» ย้ายจากมุมฝึกเล่นไปหน้าแรก «ห้องของฉัน» meawdoku@0.1.8: การ์ดซีซันใน Lobby เหมียวดูกุเตี้ยลง และเหมียวดูกุลงทะเบียนกับแกนมินิเกมร่วม share@1.3.7 / challenge@1.3.10: การแชร์ของทุกเกมใช้ลิงก์สั้นกลางของ Challenge Room /never/c/XXXXXX (star-spin@0.1.1, rhythm@1.4.1, quiz-dash@0.1.2, การ์ดในมุมฝึกเล่นของ event-core) ถ้า API ใช้ไม่ได้จะใช้ลิงก์เดิม star-spin@0.1.1: โหมดรางวัล วงล้อเริ่มหมุนทันทีที่กด หมุนต่อระหว่างรอผลจากเซิร์ฟเวอร์ แล้วหยุดที่ผลนั้น โดยไม่หยุดก่อนครบเวลาหมุนขั้นต่ำ minigame-core@1.14.0: มินิเกมทุกเกมลงทะเบียนกับแกนร่วม เปิดผ่าน MinigameHost และส่งผลจบรอบครั้งเดียวผ่าน publishResult (item@1.3.2, event-02@0.2.4, piano@1.4.2, typing@1.1.4, typist@1.1.4, color-paths@0.3.1, connecting-star@0.3.5, knot-untangle@0.1.5, lantern-shadow@0.1.7, river-crossing@0.3.2, squirrel-go-nuts@0.2.1, stirfry-grandma@0.4.3, sudoku@0.1.2) ฝั่งเซิร์ฟเวอร์: แคช Redis เสริมสำหรับการอ่าน D1 ที่เรียกบ่อย ซึ่งทำงานเมื่อตั้ง UPSTASH_REDIS_REST_URL และ UPSTASH_REDIS_REST_TOKEN แล้วเท่านั้น และสวิตช์หยุดเขียน NES_MAINTENANCE ที่ยังไม่เปิดใช้ เตรียมไว้สำหรับแผนย้าย D1 ไป APAC (รุ่นนี้ไม่มีการย้ายฐานข้อมูล) และเพิ่มเอกสารมาตรฐาน UI ของเกม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.7"
+    },
+    {
       "version": "0.13.6",
       "date": "2026-12-27",
       "title": {

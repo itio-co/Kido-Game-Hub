@@ -1,5 +1,6 @@
 /** Practice drills, the story case, or an online challenge/share link. */
 import type { CompatibilityProfile } from './compatibility';
+import { sharedSlot } from './shared.ts';
 
 export type PlayMode = 'practice' | 'story' | 'challenge';
 
@@ -22,7 +23,7 @@ export type MinigameDef = {
   compatibility?: CompatibilityProfile;
 };
 
-const registry = new Map<string, MinigameDef>();
+const registry = sharedSlot('registry', () => new Map<string, MinigameDef>());
 
 /** Identity helper so every minigame, engine, and pack registers through this module. */
 export function defineMinigame<T extends MinigameDef>(def: T): T {

@@ -13,7 +13,7 @@ import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { acceptedNickname } from '../src/lib/nickname';
-import { streakRead, streakWin, type StreakReply } from './streak';
+import { streakRead, streakWin, streakWinTotal, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
@@ -25,7 +25,7 @@ import { publicSettings } from '../src/modules/settings/server';
 import { publicProfiles } from '../src/modules/profile/server';
 import { publicQuizDecks } from '../src/modules/quiz-dash/server';
 import { roomsApi, type LiveRoomNamespace } from '../src/modules/rooms/server';
-import { challengeRoomApi, type ChallengeRoomEnv } from '../src/modules/challenge/roomServer';
+import { challengeRoomApi, challengeRoomShareCode, type ChallengeRoomEnv } from '../src/modules/challenge/roomServer';
 import { boardLeaderboardApi, type BoardLeaderboardNamespace } from './boardLeaderboard';
 export { BoardLeaderboardDO } from './boardLeaderboard';
 export { LiveRoomDO } from '../src/modules/rooms/durableObject';
@@ -39,6 +39,7 @@ import type { CorpD1Database } from '../src/modules/corporate-connect/tenantDb';
 import { canFor } from '../src/lib/policyStore';
 import { inviteApi, registerGate, applyReferrer, grantBetaPlayer, healBetaPlayers } from '../src/modules/invite/server';
 import { runTeamSync, syncState, type GithubSyncEnv } from '../src/lib/githubSync';
+import { bindRedisEnv, cachedGet, invalidate, invalidatePlayers, playerKey, publicKey, PLAYER_TTL_S, PUBLIC_TTL_S } from './redisCache';
 import { shareApi, shareLandingHtml, shareOgResponse, setReferredByOnRegister, findShareReferrer, applySharePrefs, readSharePrefs } from '../src/modules/share/server';
 
 interface Env extends AuthEnv {
@@ -50,6 +51,8 @@ interface Env extends AuthEnv {
   EDITOR_ASSETS?: EditorAssetsBucket;
   /** Optional separate nes-corporate D1 database (FEATURE-0005 Option B). Absent = graceful 503 on /api/org/*. */
   CORP_DB?: D1Database;
+  /** Write freeze for the D1 move (docs/d1-apac-move.md). "1" = every request except GET/HEAD /api/health gets 503 maintenance, and the cron skips. Unset or anything else = normal. Not in wrangler.jsonc: set it on the Worker only during the cutover. */
+  NES_MAINTENANCE?: string;
   NES_CORP_KEK_V1?: string;
   NES_CORP_KEK_V1_STORE?: CorpSecretStore;
   EMAIL_SEND?: CloudflareSendEmailBinding;
@@ -277,10 +280,14 @@ const MAX_JSON = 200_000;
 
 /** GET/PUT a rev-versioned JSON document (player_state / player_home). PUT needs body {rev, data, schema_version?}. */
 async function revDoc(req: Request, env: Env, pid: string, table: 'player_state' | 'player_home', col: 'state_json' | 'room_json'): Promise<Response> {
-  const cur = await env.DB.prepare(`SELECT schema_version, ${col} AS data, rev, updated_at FROM ${table} WHERE playerId=?`).bind(pid)
-    .first<{ schema_version: number; data: string; rev: number; updated_at: number }>();
-  const view = (r: typeof cur) => (r ? { schema_version: r.schema_version, data: JSON.parse(r.data), rev: r.rev, updated_at: r.updated_at } : { schema_version: 1, data: null, rev: 0, updated_at: 0 });
-  if (req.method === 'GET') return json({ ok: true, ...view(cur) });
+  type Row = { schema_version: number; data: string; rev: number; updated_at: number };
+  const read = () => env.DB.prepare(`SELECT schema_version, ${col} AS data, rev, updated_at FROM ${table} WHERE playerId=?`).bind(pid).first<Row>();
+  const view = (r: Row | null) => (r ? { schema_version: r.schema_version, data: JSON.parse(r.data), rev: r.rev, updated_at: r.updated_at } : { schema_version: 1, data: null, rev: 0, updated_at: 0 });
+  if (req.method === 'GET') {
+    // Redis cache (nes-redis-d1-cache), keyed per player; the caller was already authenticated by meApi.
+    return cachedGet(env, playerKey(table === 'player_state' ? 'state' : 'home', pid), PLAYER_TTL_S, async () => json({ ok: true, ...view(await read()) }));
+  }
+  const cur = await read();
   if (req.method !== 'PUT') return err(405, 'method');
   const b = await body(req);
   const text = JSON.stringify(b.data ?? null);
@@ -297,6 +304,7 @@ async function revDoc(req: Request, env: Env, pid: string, table: 'player_state'
   ).bind(pid, sv, text, now, rev).run();
   if ((res.meta?.changes ?? 0) === 0) return err(409, 'rev conflict');
   await env.DB.prepare('UPDATE players SET last_seen=? WHERE playerId=?').bind(now, pid).run();
+  await invalidatePlayers(pid);
   return json({ ok: true, rev: rev + 1, updated_at: now });
 }
 
@@ -321,18 +329,6 @@ async function meApi(req: Request, env: Env, path: string): Promise<Response> {
   return res;
 }
 
-/** Row id of the win just logged, so the streak day links to it (evidence). Null when unknown. */
-async function winReportIdFor(env: Env, pid: string, clientId: string | null): Promise<number | null> {
-  try {
-    const row = clientId
-      ? await env.DB.prepare('SELECT id FROM win_reports WHERE client_id=? AND playerId=?').bind(clientId, pid).first<{ id: number }>()
-      : await env.DB.prepare('SELECT id FROM win_reports WHERE playerId=? ORDER BY id DESC LIMIT 1').bind(pid).first<{ id: number }>();
-    return row?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
 async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
   // End only the caller's own session. The LINE link and other devices stay.
   if (path === '/logout' && req.method === 'POST') {
@@ -342,6 +338,12 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
   }
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
+    return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
+  }
+  if (path === '/streak/checkin' && req.method === 'POST') {
+    // Daily check-in: the registered player's app calls this on entry. Counts today at most once (Bangkok day).
+    const b = await body(req);
+    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken ?? req.headers.get('x-streak-token'), Date.now(), {}));
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
   }
   if (path === '/streak/win' && req.method === 'POST') {
@@ -355,8 +357,9 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
       const streak = await safeStreak(() => streakRead(env, pid, b.streakToken));
       return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
     }
-    const winReportId = logged === 'inserted' ? await winReportIdFor(env, pid, clientId) : null;
-    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { winReportId }));
+    // nes-streak-daily-checkin: a win is logged as a stat and only raises total wins; the streak day is counted by
+    // POST /streak/checkin. The reply stays a normal streak reply (counted: false) so older cached clients finish.
+    const streak = await safeStreak(() => streakWinTotal(env, pid, b.streakToken, Date.now()));
     // Reserved the id but the streak write failed: drop the row so a retry can still count.
     if (!streak && logged === 'inserted' && clientId) await unlogWin(env.DB, clientId);
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
@@ -534,11 +537,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   if (req.method !== 'GET' && !sameOrigin(req)) return err(403, 'cross-origin');
   // Rule overrides God has set (module rules): public read, small, cached 30 s at the edge.
-  if (path === '/rules' && req.method === 'GET') return publicRules(env.DB as unknown as RulesDb);
+  if (path === '/rules' && req.method === 'GET') return cachedGet(env, publicKey('rules'), PUBLIC_TTL_S, () => publicRules(env.DB as unknown as RulesDb));
   // God-set values of every game's settings (module settings): public rows only, cached 30 s at the edge.
-  if (path === '/settings' && req.method === 'GET') return publicSettings(env.DB as unknown as RulesDb);
+  if (path === '/settings' && req.method === 'GET') return cachedGet(env, publicKey('settings'), PUBLIC_TTL_S, () => publicSettings(env.DB as unknown as RulesDb));
   // Profiles God stored (module profile): public read, cached 30 s at the edge.
-  if (path === '/profiles' && req.method === 'GET') return publicProfiles(env.DB as unknown as RulesDb);
+  if (path === '/profiles' && req.method === 'GET') return cachedGet(env, publicKey('profiles'), PUBLIC_TTL_S, () => publicProfiles(env.DB as unknown as RulesDb));
   if (path === '/quiz-dash/decks' && req.method === 'GET') return publicQuizDecks(env.DB as unknown as RulesDb);
   if (path === '/rooms' || path.startsWith('/rooms/')) {
     const pid = await playerFromToken(env, req);
@@ -568,7 +571,32 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const out = await bagGodApi(req, env.DB as unknown as BagDb, path.slice(4), who);
     if (out) return out;
   }
-  if (path.startsWith('/god/')) return godApi(req, env, path.slice(4));
+  if (path.startsWith('/god/')) {
+    // Redis cache (nes-redis-d1-cache): any God write (non-GET) to rules, star rules, settings or profiles drops the public copy,
+    // even when the handler fails or throws, because settings writes rules before the settings batch and may fail after that.
+    // A settings write can change rules too, so it drops both.
+    const write = req.method !== 'GET' && req.method !== 'HEAD';
+    const pub = write ? (['rules', 'star-rules', 'settings', 'profiles'] as const).find((n) => path === '/god/' + n || path.startsWith('/god/' + n + '/')) : undefined;
+    const keys = !pub ? [] : pub === 'settings' ? [publicKey('settings'), publicKey('rules')] : [publicKey(pub === 'profiles' ? 'profiles' : 'rules')];
+    // Skip the drop only when the reply is 401/403: godApi answers 401 before any handler, and rules, star-rules, settings
+    // and profiles check permission (403) before their first write, so neither can follow a partial write.
+    // Player delete (user-admin, DELETE /god/players/<id>, same route regex) drops that player's cached state/home here,
+    // so the user-admin module stays unchanged. Always attempted: a failed batch may still have deleted rows.
+    const del = req.method === 'DELETE' ? /^\/players\/([^/]+)$/.exec(path.slice(4)) : null;
+    let deletedId: string | null = null;
+    if (del) { try { deletedId = decodeURIComponent(del[1]); } catch { /* bad escape: user-admin throws before deleting */ } }
+    const dropDeleted = async () => { if (deletedId) await invalidatePlayers(deletedId); };
+    try {
+      const res = await godApi(req, env, path.slice(4));
+      if (keys.length && res.status !== 401 && res.status !== 403) await invalidate(...keys);
+      await dropDeleted();
+      return res;
+    } catch (e) {
+      if (keys.length) await invalidate(...keys);
+      await dropDeleted();
+      throw e;
+    }
+  }
   // God Mode wish: the in-game sheet posts here. godApi enforces can(..., 'wishes:create').
   if (path === '/wishes' && req.method === 'POST') return godApi(req, env, '/wishes');
   // Star Spin (star-spin 0.1.0): prize spins (God-only lab:view), party wheels & share links.
@@ -703,7 +731,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     }
     const nick = cleanNick(run.nickname);
     const ruleset = rulesetFor(run) ?? legacyRuleset(run.game);
-    // A finished verified run with a score is a win for the daily streak, once per session.
+    // A finished verified run with a score is a win (total-wins stat), once per session.
     const prior = verified
       ? await env.DB.prepare('SELECT verified FROM runs WHERE sessionId=?').bind(run.sessionId).first<{ verified: number }>()
       : null;
@@ -730,7 +758,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
           run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
-    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
+    // nes-streak-daily-checkin: a finished run is a win stat only; it no longer counts a streak day.
+    const streak = countsForStreak && stored ? await safeStreak(() => streakWinTotal(env, pid, b.streakToken, Date.now())) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }
 
@@ -859,6 +888,7 @@ export function describeFailure(method: string, path: string, e: unknown): strin
 export default {
   /** Cron (set the trigger in the dashboard, see USER_STEPS): reconcile the GitHub teams with NES. A no-op while GITHUB_TEAM_SYNC is not "1" or the App is unset. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
+    if (env.NES_MAINTENANCE === '1') return;
     if (syncState(env) !== 'ready') return;
     const out = await runTeamSync(env as unknown as GithubSyncEnv);
     console.log(out.ok ? `github-team-sync ${out.state}${out.state === 'ready' ? ` applied=${out.applied} failed=${out.failed}` : ''}` : `github-team-sync failed ${out.error}`);
@@ -869,7 +899,18 @@ export default {
   async handleFetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     let BASE: string;
+    bindRedisEnv(env);
     try { BASE = normalizeAppBase(env.APP_BASE); } catch { return err(500, 'invalid deployment base'); }
+    // Write freeze (D1 move): block everything that can read or write D1, including share pages /s/ and /r/ that log visits.
+    // Only the health probe answers, so the client sees the server as reachable and keeps its offline queues for later.
+    if (env.NES_MAINTENANCE === '1') {
+      const probe = url.pathname === `${BASE}/api/health` && (req.method === 'GET' || req.method === 'HEAD');
+      if (!probe) {
+        const res = err(503, 'maintenance');
+        res.headers.set('retry-after', '600');
+        return res;
+      }
+    }
     if (url.pathname === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     if (!url.pathname.startsWith(`${BASE}/`)) return new Response('Not found', { status: 404 });
     const path = url.pathname.slice(BASE.length);
@@ -906,14 +947,18 @@ export default {
       }
       // Challenge Room short link /never/c/:code (case-insensitive): serve the app; the client resolves the code
       // into the legacy #/challenge/... route before mounting (share/challengeRoom.ts).
-      if (/^\/c\/[^/]+\/?$/i.test(path)) {
+      const challengePage = /^\/c\/([^/]+)\/?$/i.exec(path);
+      if (challengePage) {
         const res = await asset(req, env, '/index.html', BASE);
         const headers = new Headers(res.headers);
         headers.set('cache-control', 'no-store');
         headers.set('referrer-policy', 'no-referrer');
         headers.delete('etag');
         if (res.status !== 200) return new Response(res.body, { status: res.status, headers });
-        const html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        let html = injectBase(await res.text(), BASE).replace('<head>', `<head><base href="${BASE}/">`);
+        // nes-challenge-room-all-games: a short link that stands for a /r/ share room keeps that room's OG preview.
+        const shareCode = await challengeRoomShareCode(env as unknown as ChallengeRoomEnv, challengePage[1]!);
+        if (shareCode) html = await shareLandingHtml(html, shareEnvWithTenantGate(env), req, shareCode, BASE);
         return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers });
       }
       const sharePage = /^\/(?:s|r)\/([A-Za-z0-9]{6,10})(\/og\.png)?$/i.exec(path);

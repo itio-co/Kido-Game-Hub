@@ -39,10 +39,12 @@ export type RewardStore = {
 };
 
 const rules: RewardRule[] = [];
-const memory = new Set<string>();
-const pending: string[] = [];
-let store: RewardStore | null = null;
-const lastBatch = new Set<string>();
+/** Shared across standalone module bundles, so a lab's RewardCard sees what the app granted. */
+const SLOT = Symbol.for('nes.item.rewards');
+const state = ((globalThis as Record<symbol, unknown>)[SLOT] ??= {
+  memory: new Set<string>(), pending: [] as string[], store: null as RewardStore | null, lastBatch: new Set<string>(),
+}) as { memory: Set<string>; pending: string[]; store: RewardStore | null; lastBatch: Set<string> };
+const { memory, pending, lastBatch } = state;
 
 export function registerRewardRule(rule: RewardRule): void {
   if (!rule.game) return;
@@ -58,12 +60,12 @@ export function rewardRules(): readonly RewardRule[] {
 }
 
 export function setRewardStore(next: RewardStore | null): void {
-  store = next;
-  if (!store) return;
+  state.store = next;
+  if (!state.store) return;
   const left: string[] = [];
   for (const slug of pending) {
     try {
-      if (!store.has(slug)) store.add(slug);
+      if (!state.store.has(slug)) state.store.add(slug);
       memory.add(slug);
     } catch { left.push(slug); }
   }
@@ -79,7 +81,7 @@ export function clearRewardMemory(): void {
 
 function owned(slug: string): boolean {
   if (memory.has(slug)) return true;
-  try { return store?.has(slug) === true; } catch { return false; }
+  try { return state.store?.has(slug) === true; } catch { return false; }
 }
 
 function resolveSlug(rule: RewardRule, event: MinigameRewardEvent): string | null {
@@ -98,8 +100,8 @@ function matches(rule: RewardRule, event: MinigameRewardEvent): boolean {
 function remember(slug: string): boolean {
   if (owned(slug)) return false;
   memory.add(slug);
-  if (!store) { pending.push(slug); return true; }
-  try { store.add(slug); return true; } catch { pending.push(slug); return true; }
+  if (!state.store) { pending.push(slug); return true; }
+  try { state.store.add(slug); return true; } catch { pending.push(slug); return true; }
 }
 
 /** Award matching items for a won result. Idempotent per slug when `once` is not false. */

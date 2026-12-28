@@ -3,6 +3,7 @@
  * A theme (themes.json) supplies every visual, string prefix, chart seed, win rule and reveal;
  * the stage logic here never names an event, a case or a lock digit.
  */
+import { defineMinigame } from '../minigame-core/define.ts';
 import { appStorage } from '../../lib/deployment.ts';
 import { stirfryStars } from './ruleSets.ts';
 /**
@@ -12,6 +13,7 @@ import { stirfryStars } from './ruleSets.ts';
  * Removing the tag and adding a practice card with this game id graduates it, and GOD saves with the clear arrive unlocked.
  */
 export const GAME_ID = 'stirfry-grandma';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice', 'story'] });
 
 export type StageDifficulty = 'easy' | 'normal' | 'hard';
 export const STAGE_DIFFICULTIES: StageDifficulty[] = ['easy', 'normal', 'hard'];

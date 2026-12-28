@@ -12,7 +12,6 @@
   import { PRACTICE_GROUPS, practiceGroup } from './types';
   import { cardIsNew } from './practiceUnlock';
   import { readRecentPlays, recordPracticePlay, sortByRecentPlay, withSeenFallback } from './practiceRecent';
-  import { SeasonEntryCard } from '../season-fish';
   import { case02Cleared } from '../../lib/case02Merge';
   import { appStorage } from '../../lib/deployment';
   import { flowDifficulty } from '../../lib/flowDifficulty';
@@ -213,8 +212,6 @@
     <div class="pgrid">
       <p class="punlock">{t('event.unlockedCount', { unlocked: unlockedCount, total: totalCount })}</p>
       <button type="button" class="boardbtn" onclick={() => (window.location.hash = '#/leaderboard')}>{t('practice.board')}</button>
-      <!-- Season & fish collection (season 0.1.0): game-wide entry to the Season Fish Album. -->
-      <SeasonEntryCard />
       <div class="chips" data-testid="practice-chips">
         {#each groups as group (group)}
           <button type="button" class:on={category === group} data-chip={group} onclick={() => session.setCategory(group)}>{t(`event.group.${group}`)}</button>

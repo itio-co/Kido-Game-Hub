@@ -1,13 +1,14 @@
 /**
  * End of a Sudoku run (GDP section 10.3): stars and score from the rule sets, the sudoku.run_finished / sudoku.first_clear
- * events, recordClear('sudoku', won) through minigame-core (first-clear achievement first-clear:sudoku), and the shared
+ * events, publishResult({ game: 'sudoku', won }) through minigame-core (first-clear achievement first-clear:sudoku), and the shared
  * minigame result bus.
  */
-import { recordClear } from '../minigame-core/firstClear.ts';
+import { defineMinigame } from '../minigame-core/define.ts';
 import { publishResult } from '../minigame-core/resultEvent.ts';
 import { scoreFor, starsFor } from './ruleSets.ts';
 
 export const GAME_ID = 'sudoku';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 export type RunFacts = { won: boolean; timeSec: number; mistakes: number; hintsUsed: number; hintsShown: number; difficulty: string; profile: string; variant: string };
 export type SudokuEvent =
@@ -27,12 +28,11 @@ export function finishRun(f: RunFacts, puzzle?: string): { stars: number; score:
   const stars = f.won ? starsFor(f) : 0;
   const score = scoreFor(f);
   emit({ type: 'sudoku.run_finished', won: f.won, difficulty: f.difficulty, profile: f.profile, timeSec: f.timeSec, mistakes: f.mistakes, hintsUsed: f.hintsUsed, stars, score });
-  const grant = recordClear(GAME_ID, f.won);
+  const grant = publishResult({ game: GAME_ID, won: f.won, stars, hints: f.hintsUsed, ms: f.timeSec * 1000, ...(puzzle ? { puzzle } : {}) });
   if (grant) {
     emit({ type: 'sudoku.first_clear', difficulty: f.difficulty, profile: f.profile });
     // TODO(sudoku-first-clear sticker): the GDP gives sticker sudoku-first-clear through achievement first-clear:sudoku once
     // gamification has item-type rewards (separate FEATURE GDP). Sudoku does not hand out the sticker itself.
   }
-  publishResult({ game: GAME_ID, won: f.won, stars, hints: f.hintsUsed, ms: f.timeSec * 1000, ...(puzzle ? { puzzle } : {}) });
   return { stars, score, firstClear: !!grant };
 }

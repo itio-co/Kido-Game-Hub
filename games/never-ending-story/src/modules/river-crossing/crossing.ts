@@ -6,11 +6,13 @@
  * second mode with its own state, so nothing here assumes the boat is the only way across.
  */
 
+import { defineMinigame } from '../minigame-core/define.ts';
 import { effectiveSettings } from '../star-rules/api.ts';
 import { RIVER_STAR_DEFAULTS, riverStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:river-crossing`). Same as the module id. */
 export const GAME_ID = 'river-crossing';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 /** Modes a level can use. Only 'boat' is built; 'bridge' is the later extra stage. */
 export const MODES = ['boat'] as const;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { centralShareUrl } from '../share/challengeRoom';
   import { onDestroy, onMount } from 'svelte';
   import { appBase, appStorage } from '../../lib/deployment';
   import { getLocale, t } from '../../lib/i18n';
@@ -29,7 +30,7 @@
     type PassPlayRun,
     type SoloRun,
   } from './engine.ts';
-  import { finishRun } from './events.ts';
+  import { createLiveReporter, finishRun } from './events.ts';
   import { quizDashProfiles, settingsFor, type QuizDashSettings } from './profiles.ts';
   import { rememberQuizDashShare } from './share.ts';
   import type { QuizDashTier } from './ruleSets.ts';
@@ -75,6 +76,7 @@
   let roomStatus = $state<RoomConnectionStatus>('idle');
   let roomSnap = $state<RoomSnapshot | null>(null);
   let roomClient: LiveRoomClient | null = null;
+  const reportLive = createLiveReporter();
   let liveRemainingMs = $state<number>(0);
 
   const selectedDeck = $derived(decks.find((d) => d.id === selectedDeckId) ?? decks[0] ?? STARTER_DECKS[0]!);
@@ -256,6 +258,7 @@
       wsUrl,
       onSnapshot: (snap) => {
         roomSnap = snap;
+        reportLive(snap);
         if (snap.phase === 'question' && snap.currentQuestion) {
           liveRemainingMs = Math.max(0, snap.currentQuestion.endsAtMs - Date.now());
         }
@@ -315,7 +318,7 @@
         liveError = data.error === 'live_rooms_unavailable' ? t('quizDash.live.offlineNotice') : String(data.error || 'open_failed');
         return;
       }
-      liveJoinUrl = data.joinUrl ?? '';
+      liveJoinUrl = data.joinUrl ? await centralShareUrl(data.joinUrl, 'quiz-dash') : '';
       saveRoomSession({
         code: data.code,
         participantId: data.hostId ?? 'host',

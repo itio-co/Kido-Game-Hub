@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext, onDestroy, onMount } from 'svelte';
   import { version } from '../../../package.json';
-  import { bestKey, COMPAT_KEY, gameCopy, HOST_KEY, STATUS_BAR_KEY, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type CompatStatus, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
+  import { bestKey, COMPAT_KEY, gameCopy, HOST_KEY, STATUS_BAR_KEY, publishResult, readBest, recordBestScore, submitFinishedRun, WinResultDialog, type CompatStatus, type MinigameHostApi, type StatusBarApi, type WinResult } from '../minigame-core';
   import { readPlayerId } from '../../lib/playerId';
   import { currentRuleset } from '../../lib/rulesetCatalog';
   import { fromShareCode, openShare, reportFinish, sessionBoardScreen, showSessionBoard, takeShareReplay, SessionBoard } from '../share';
@@ -315,7 +315,7 @@
       });
       const code = fromShareCode();
       if (code) { await reportFinish(code, lastSessionId); showSessionBoard(code, lastSessionId); }
-    }
+    } else publishResult({ game: 'piano', won: false, puzzle: song.id, stars, ms: timeMs });
     if (fromShareCode() && lastSessionId) return;
     winResult = {
       game,

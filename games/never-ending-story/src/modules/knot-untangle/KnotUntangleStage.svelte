@@ -2,7 +2,7 @@
   import { flushSync, onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import { BOARD, GAME_ID, NODE_R, PHYS, RopeSim, SETTLE_STEPS, hintFor, hintsLeft, knotResult, scramble, type Difficulty, type KnotResult, type Pt } from './knot';
   import { knotTheme, levelById } from './themes';
 
@@ -201,7 +201,7 @@
     const res = knotResult(themeId, theme, { level: lid, def: level, won: true, startCrossings, moves, hints: hintsUsed, rearranged, ms: performance.now() - startedAt });
     result = res;
     // First-clear rule: an untangled rope with the end hooked is the win (GDP unlock rule).
-    recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.level, hints: res.hints, ms: res.ms });
     onResult?.(res);
     hint = null; msg = '';
     phase = 'reveal';

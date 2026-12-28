@@ -5,11 +5,13 @@
  * always valid). Every pair joined = cleared. No fail, no timer. Stars come from hints (shared minigame rule) and,
  * on levels with `fill`, covering every cell is the bonus for the 3rd star (GDP §3 step 5, open question 2 default).
  */
+import { defineMinigame } from '../minigame-core/define.ts';
 import { colorPathsStars } from './ruleSets.ts';
 import { countSolutions } from './solver.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:color-paths`). Same as the module id. */
 export const GAME_ID = 'color-paths';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 /** Fixed colour slots; the theme maps each to a token and a shape so colour is never the only cue. */
 export const COLOR_IDS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'] as const;

@@ -1,6 +1,7 @@
 // event-02 Case 02 «ลิ้นชักหมายเลข 7»: round roll, unit-digit dial, zodiac month table, steps, collection, save parsing.
 import { setFirstClearStore } from '../src/modules/minigame-core/firstClear.ts';
-import { CASE02_GAMES, recordCaseClear } from '../src/modules/event-02/clears.ts';
+import { CASE02_GAMES } from '../src/modules/event-02/clears.ts';
+import { publishResult } from '../src/modules/minigame-core/resultEvent.ts';
 import { buildLantern } from '../src/modules/lantern-shadow/puzzle.ts';
 import { case02Cleared, mergeCase02Save } from '../src/lib/case02Merge.ts';
 import { ZODIAC, STEPS, codeMatches, codeOf, collectionProgress, newRun, nextStep, readSave, rollRound, starId, unitDigit, zodiacOf, clockAngles, roomOf, ROOMS, MAP_FLOORS, roomDef } from '../src/modules/event-02/code.ts';
@@ -42,10 +43,10 @@ ok(readSave(JSON.stringify({ ...run, stars: ['Z03', 'Z99', 'x'] }))!.stars.join(
 {
   const held: string[] = [];
   setFirstClearStore({ has: (id) => held.includes(id), add: (g) => { held.push(g.achievementId); } });
-  for (const step of Object.keys(CASE02_GAMES)) ok(recordCaseClear(step)?.achievementId === 'first-clear:' + (CASE02_GAMES as Record<string, string>)[step], 'first clear recorded for ' + step);
+  for (const [step, game] of Object.entries(CASE02_GAMES)) ok(publishResult({ game, won: true })?.achievementId === 'first-clear:' + game, 'first clear recorded for ' + step);
   ok(held.join() === 'first-clear:stirfry-grandma,first-clear:knot-untangle,first-clear:lantern-shadow,first-clear:connecting-star', 'all four unlocks held');
-  ok(recordCaseClear('lantern') === null && held.length === 4, 'second win does not grant again');
-  ok(recordCaseClear('dial') === null, 'non-game step records nothing');
+  ok(publishResult({ game: CASE02_GAMES.lantern, won: true }) === null && held.length === 4, 'second win does not grant again');
+  ok(!('dial' in CASE02_GAMES), 'non-game step has no game');
   setFirstClearStore(null);
 }
 // Lantern Shadow plays the round's zodiac

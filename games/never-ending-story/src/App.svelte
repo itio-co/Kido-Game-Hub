@@ -31,6 +31,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
+  import { SeasonEntryCard } from './modules/season-fish';
   import ShowcaseView from './components/ShowcaseView.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Sheet from './components/Sheet.svelte';
@@ -44,12 +45,12 @@
   import { pendingMerge } from './lib/lineAuth';
   import { shouldAskLine } from './lib/lineAsk';
   import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
-  import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
-  import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
+  import { checkInStreak, clearPendingCheckinCelebrate, readStreak, refreshStreak, setStreakAppListening, STREAK_EVENT, takePendingCheckinCelebrate, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
+  import { dismissCelebrate, offerCelebrate, setCelebrateRoomHold, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, onMinigameResult, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { awardFromResult, setRewardStore } from './modules/item';
   import './modules/item/discover';
-  import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
+  import { bangkokDay, dayLabel, emptyRecord, viewOf } from './lib/streak';
   import { loadGameComponent } from './lib/moduleLoader';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { InviteGate } from './modules/invite';
@@ -131,9 +132,22 @@
   function openStreak(): void {
     overlay = 'streak';
     void fetchAchievements().then((rows) => (achievements = rows));
-    void refreshStreak().then((next) => {
+    void (async () => {
+      // Today not counted yet (e.g. the check-in failed on entry): try the check-in again from the panel.
+      const cached = readStreak()?.view;
+      if (!cached || cached.state !== 'done' || cached.today !== dayLabel(bangkokDay(Date.now()))) await checkInStreak({ retry: true });
+      const next = await refreshStreak();
       streak = next;
-    });
+    })();
+  }
+  function closeCelebrate(): void {
+    clearPendingCheckinCelebrate();
+    dismissCelebrate();
+  }
+  /** Offer the counted check-in celebration that is still waiting (e.g. counted before this page loaded). */
+  function offerPendingCheckin(): void {
+    const pending = takePendingCheckinCelebrate();
+    if (pending) offerCelebrate(pending);
   }
   let decorSlotId = $state<string | null>(null);
   let selectedId = $state<string | null>(null);
@@ -263,6 +277,19 @@
     return true;
   }
 
+  /**
+   * Practice-card link `#/practice/<slug>` (copyPracticeLink for crossword, jigsaw and slide cards, which have no route):
+   * open that card exactly as tapping it does (openPractice applies the same unlock rules and shows the lock toast).
+   */
+  function openPracticeCardLink(hash: string): void {
+    const m = /^#\/practice\/([^?]+)\??/.exec(hash);
+    if (!m) return;
+    let slug = m[1]!;
+    try { slug = decodeURIComponent(slug); } catch { /* keep raw */ }
+    // After session.use has restored the saved screen (it queues that in a microtask).
+    setTimeout(() => { void session.openPractice(slug); }, 0);
+  }
+
   function toPractice(): void {
     if (popRoute()) return;
     window.location.hash = '';
@@ -326,6 +353,30 @@
   function commit(): void {
     writeSave($state.snapshot(save));
   }
+
+  // Daily check-in (nes-streak-daily-checkin) can count the day while the player is still in the prologue (incl. the
+  // LINE question), the tutorial, a share landing page, the invite gate, the LINE merge sheet, or a deep-linked
+  // lab/hub game (those show while session.screen is still 'player-room'). Hold the celebration with the app-level
+  // hold until the player is back in My Room; unlike the round gate, that hold is also respected by the
+  // MinigameHost "next round" path.
+  let inviteGateShown = $state(false);
+  $effect(() => {
+    const sync = () => { inviteGateShown = !!document.querySelector('[data-testid="invite-gate"]'); };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  });
+  const celebrateHold = $derived(
+    showPrologue || showTutor || !!landingCode || !!linePending || inviteGateShown
+    || fullscreenGame || playingCase02 || showcasing || editing || browsing || !room
+    || session.screen !== 'player-room',
+  );
+  $effect(() => {
+    setCelebrateRoomHold(celebrateHold);
+    if (!celebrateHold) offerPendingCheckin();
+    return () => setCelebrateRoomHold(false);
+  });
 
   const statusSolid = $derived(!fullscreenGame && ['practice', 'level-map', 'notebook', 'case-board', 'event-select', 'difficulty'].includes(session.screen));
 
@@ -446,7 +497,13 @@
       return;
     }
     // GOD only while the module is tagged isLab (the acting role counts). A deep link from anyone else goes back to the practice list.
+    // Cold load with no cached access: labAllowed is false until GET /api/god/me answers. Wait for that first check
+    // instead of bouncing a God recipient of a shared lab link (star-spin party, quiz-dash live join, lab cards).
+    if (!labAllowed && !godAccessSettled && !labWaitExpired) return;
     if (!labAllowed) {
+      // The wait ran out before the God check answered: refuse like a non-God link, but remember the link so a late
+      // God answer can still open it (a God recipient on a very slow network is not lost to the practice list).
+      if (!godAccessSettled) labLinkTimedOut = route;
       showToast(t('event.lockedFromChallenge'));
       toPractice();
       return;
@@ -869,9 +926,25 @@
     versions: buildInfo(),
   }));
 
+  /** True once the first God access check after load has settled (ok, denied or failed). Lab deep links wait for it before being refused. */
+  let godAccessSettled = $state(false);
+  /** The bounded wait for that first check ran out (the check itself may still be pending). */
+  let labWaitExpired = $state(false);
+  /** Lab deep link refused only because the wait ran out; reopened if the late answer says God. */
+  let labLinkTimedOut = $state<string | null>(null);
+  /** Longest a lab deep link waits for the first God access check before falling back to the non-God behavior. */
+  const LAB_GOD_WAIT_MS = 8000;
+  $effect(() => {
+    const late = labLinkTimedOut;
+    if (!late || !godAccessSettled) return;
+    labLinkTimedOut = null;
+    // Reopen only if the visitor is still where the refusal left them and has not opened another route.
+    if (labAllowed && isHomeHash(window.location.hash)) window.location.hash = late;
+  });
   onMount(() => {
     const ac = new AbortController();
-    void refreshGodAccess();
+    const labWait = window.setTimeout(() => { labWaitExpired = true; }, LAB_GOD_WAIT_MS);
+    void refreshGodAccess().catch(() => {}).finally(() => { godAccessSettled = true; window.clearTimeout(labWait); });
     const onFocus = () => { if (!ac.signal.aborted) void refreshGodAccess(); };
     window.addEventListener('focus', onFocus);
     loadPlayerRoom()
@@ -884,6 +957,7 @@
     const onHash = () => {
       const was = route;
       route = window.location.hash;
+      if (route.startsWith('#/practice/')) openPracticeCardLink(route);
       // a route reached by a hash change after load was pushed by the app; a deep link / reload was not
       if (isHomeHash(route)) routeFromApp = false;
       else if (isHomeHash(was)) routeFromApp = true;
@@ -911,6 +985,7 @@
     const offBag = onBagChange(() => { helperCounts = readBag().counts; });
     void syncBag().then((b) => (helperCounts = b.counts));
     window.addEventListener(STREAK_EVENT, onStreak);
+    setStreakAppListening(true);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
@@ -928,6 +1003,7 @@
         if (ac.signal.aborted) return;
         session.use(loaded.flow, loaded.screens, save.flow);
         const hash = window.location.hash;
+        openPracticeCardLink(hash);
         if (hash === '#ending-comic' || hash === '#/ending-comic') {
           session.jumpEndingComic();
         }
@@ -943,6 +1019,7 @@
       window.removeEventListener('popstate', onBackPop);
       offBag();
       window.removeEventListener(WALLET_EVENT, onWallet); window.removeEventListener(STREAK_EVENT, onStreak);
+      setStreakAppListening(false);
       setFirstClearStore(null);
       setRewardStore(null);
       stopRewards();
@@ -982,7 +1059,7 @@
     <StreakCelebrateDialog
       view={celebrate.view}
       batteryGranted={celebrate.batteryGranted}
-      onClose={dismissCelebrate}
+      onClose={closeCelebrate}
     />
   {/if}
   {#if linePending}
@@ -1039,7 +1116,7 @@
   {:else if playingLab || meawdokuChallenge}
     {#if LabView}
       <!-- Below the status bar (back / settings), so the lab's own title and close button stay reachable. data-overlay-host: the GOD bubble steps off the lab title and the first-clear page opens inside this layer (there is no Lab sheet any more). -->
-      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><LabView onClose={leaveLab} /></div>
+      <div class="applab" data-testid="practice-lab-host" data-overlay-host data-gameplay="minigame"><MinigameHost embedded game={labRouteId ?? 'meawdoku'} label={appBarTitle} onExit={leaveLab}>{#snippet children()}<LabView onClose={leaveLab} />{/snippet}</MinigameHost></div>
     {/if}
   {:else if playingBooks}
     <MinigameHost game="books" label={gameLabel('books')} onExit={toRoom}>
@@ -1263,6 +1340,13 @@
       {/if}
     {/if}
 
+    <!-- Season entry on the home page (season-fish 0.1.4, story nes-season-card-home): the same card that was on มุมฝึกเล่น, for every player. -->
+    {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
+      <div class="room-season" data-testid="room-season">
+        <SeasonEntryCard />
+      </div>
+    {/if}
+
     {#if overlay === 'theme' && session.screen === 'player-room'}
       <ThemeSheet
         value={parseTheme(save.player.uiTheme)}
@@ -1415,6 +1499,17 @@
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
+  /* Season entry card on the home page: full width just under the GOD bubble's default spot (status bar bottom 48px +
+     GOD bubble 64px + 12px), on the ceiling band of the room art, above the souvenir-shelf hotspot. */
+  .room-season {
+    position: absolute;
+    z-index: 5;
+    left: 12px;
+    right: 12px;
+    top: calc(var(--app-status-h, 60px) + 64px);
+  }
+  .room-season :global(.ssn-entry) { margin: 0; }
+
   .theme-chip {
     position: absolute;
     left: 12px;

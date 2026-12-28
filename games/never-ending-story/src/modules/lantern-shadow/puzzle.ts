@@ -6,10 +6,12 @@
  * A theme (themes.json) picks the figures, difficulty rules, copy, lighting and an optional fixed reveal.
  */
 
+import { defineMinigame } from '../minigame-core/define.ts';
 import { lanternShadowStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:lantern-shadow`). Same as the module id. */
 export const GAME_ID = 'lantern-shadow';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice', 'story'] });
 export const BOARD = 1000;
 export const CENTER = BOARD / 2;
 /** Distance between neighbouring dots of a figure on the wall. */

@@ -1,13 +1,14 @@
 /**
  * End of a Meawdoku run (GAME-0014 section 12.3): stars and score from the rule sets, meawdoku.run_finished /
- * meawdoku.first_clear, recordClear('meawdoku', won) through minigame-core (first-clear:meawdoku), and the shared result bus.
+ * meawdoku.first_clear, publishResult({ game: 'meawdoku', won }) through minigame-core (first-clear:meawdoku), and the shared result bus.
  * A lesson board does not call this.
  */
-import { recordClear } from '../minigame-core/firstClear.ts';
+import { defineMinigame } from '../minigame-core/define.ts';
 import { publishResult } from '../minigame-core/resultEvent.ts';
 import { scoreFor, starsFor, timeBonusFor, timeBonusModeOf, timeBonusTierFor, type SpeedTier, type TimeBonusMode } from './ruleSets.ts';
 
 export const GAME_ID = 'meawdoku';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice', 'challenge'] });
 
 export type RunFacts = {
   won: boolean; timeSec: number; mistakes: number; livesLeft: number | null; hintsUsed: number; hintsShown: number;
@@ -43,11 +44,10 @@ export function finishRun(f: RunFacts, puzzle?: string): { stars: number; score:
     type: 'meawdoku.run_finished', won: f.won, difficulty: f.difficulty, size: f.size, profile: f.profile,
     timeSec: f.timeSec, mistakes: f.mistakes, livesLeft: f.livesLeft, hintsUsed: f.hintsUsed, stars, score,
   });
-  const grant = recordClear(GAME_ID, f.won);
+  const grant = publishResult({ game: GAME_ID, won: f.won, stars, hints: f.hintsUsed, ms: f.timeSec * 1000, ...(puzzle ? { puzzle } : {}) });
   if (grant) {
     emit({ type: 'meawdoku.first_clear', difficulty: f.difficulty, profile: f.profile });
     // The first-clear sticker waits until gamification can grant an item reward. Meawdoku does not hand out a sticker.
   }
-  publishResult({ game: GAME_ID, won: f.won, stars, hints: f.hintsUsed, ms: f.timeSec * 1000, ...(puzzle ? { puzzle } : {}) });
   return { stars, score, timeBonus, timeBonusMode, timeBonusTier, firstClear: !!grant };
 }

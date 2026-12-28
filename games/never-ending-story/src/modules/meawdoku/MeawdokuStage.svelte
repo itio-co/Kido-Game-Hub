@@ -2174,6 +2174,11 @@
   @media (min-width: 700px) {
     .mwd-lobby-widgets { margin-top: 20px; }
   }
+  /* Season card (meawdoku 0.1.8): it is one horizontal row, but the short-viewport rules above set
+     min-height 112px / 100px on every .mwd-widget, which stretched it and left empty space above and
+     below its two text lines. Keep it compact on every viewport; 56px stays a comfortable tap target. */
+  .mwd-widget.mwd-widget-season { min-height: 56px; padding: 6px 14px; }
+  .mwd-widget-season .mwd-season-fish { font-size: 28px; }
 
   /* ===== Lobby animations: entrance pop, cat breathing, watermark drift (off when still / reduced motion) ===== */
   @keyframes mwd-lobby-breathe {
