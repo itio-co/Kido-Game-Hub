@@ -31,7 +31,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
-  import { SeasonEntryCard } from './modules/season-fish';
+  import { SeasonEntryIcon } from './modules/season-fish';
   import ShowcaseView from './components/ShowcaseView.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Sheet from './components/Sheet.svelte';
@@ -1340,10 +1340,11 @@
       {/if}
     {/if}
 
-    <!-- Season entry on the home page (season-fish 0.1.4, story nes-season-card-home): the same card that was on มุมฝึกเล่น, for every player. -->
+    <!-- Season entry on the home page (season-fish 0.1.5, story nes-season-home-icon): a HUD icon in the bottom-right stack
+         above the room bag, for every player. It replaced the full-width card, which covered the keepsake shelf on 360x640. -->
     {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
-      <div class="room-season" data-testid="room-season">
-        <SeasonEntryCard />
+      <div class="room-season" class:above-achv={achievementsOn} class:above-dossier={kidoUiScreensOn} data-testid="room-season">
+        <SeasonEntryIcon />
       </div>
     {/if}
 
@@ -1499,16 +1500,24 @@
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
-  /* Season entry card on the home page: full width just under the GOD bubble's default spot (status bar bottom 48px +
-     GOD bubble 64px + 12px), on the ceiling band of the room art, above the souvenir-shelf hotspot. */
+  /* Season entry icon on the home page: bottom-right stack, above the room bag (same column as the achievements slot).
+     Directly above the bag it covered the right-rug hotspot on 390x844 and 412x915 (the rug sits higher relative to the
+     bottom HUD on tall screens), so it is lifted by one more HUD step: 76px clears the rug on 412x915, 80px adds a 4px gap.
+     The lifted slot is the Kido dossier slot, and the achievements slot is just below it, so when either God-only button
+     shows, the icon moves up one slot, and two slots when both show. */
   .room-season {
     position: absolute;
     z-index: 5;
-    left: 12px;
     right: 12px;
-    top: calc(var(--app-status-h, 60px) + 64px);
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 3 * clamp(44px, 18cqi, 64px) + 36px + 4px);
   }
-  .room-season :global(.ssn-entry) { margin: 0; }
+  .room-season.above-achv,
+  .room-season.above-dossier {
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 4 * clamp(44px, 18cqi, 64px) + 48px + 4px);
+  }
+  .room-season.above-achv.above-dossier {
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 5 * clamp(44px, 18cqi, 64px) + 60px + 4px);
+  }
 
   .theme-chip {
     position: absolute;
