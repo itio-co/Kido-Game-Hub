@@ -318,5 +318,13 @@ D1: `players`, `player_state`, `player_events`, `player_home`, `runs` (มีค
 ## Deployment space (0.6.14)
 Worker รับ APP_BASE เช่น `/never`, `/never/dev` หรือ `/dev/never`; แต่ละ deployment ต้องใช้ KV/D1 และ secret แยกกัน หน้า HTML ส่ง base ให้ client เพื่อแยก localStorage และ API โดย production ยังคงใช้ key เดิม พื้นที่ทดสอบใช้ service worker แบบ network-only ไม่ลบ cache ของ production
 
+## ตำแหน่งฐานข้อมูล D1 ของเกมจริง (เตรียมย้ายไป APAC, `nes-d1-apac-move`)
+- **ปัญหา:** D1 `nes-game` ของ production อยู่ ENAM ผู้เล่นไทยเข้าที่ colo กรุงเทพฯ การหมุนวงล้อลุ้นดาวคุยกับ D1 ต่อกันราว 12 รอบ จึงช้า 3.6–4.8 วินาที ส่วน D1 ทดสอบ `nes-game-dev` อยู่ APAC อยู่แล้ว
+- **ตัดสินใจ (27 ธ.ค. 2026):** ย้ายข้อมูล D1 ของเกมจริงทั้งหมดทุกตารางไปฐานใหม่ `nes-game-apac` (`--location apac`) · เตรียมแผนและ PR ก่อน การย้ายจริงทำหลังตรวจแผนและอนุมัติ · เก็บฐานเดิมไว้เพื่อย้อนกลับ · ไม่แตะ dev
+- **เหตุผล:** ลดเวลารอ D1 ของทุก endpoint ไม่ใช่แค่วงล้อ · D1 ย้ายภูมิภาคของฐานเดิมไม่ได้ ต้องสร้างใหม่แล้วคัดลอก
+- **สวิตช์หยุดเขียน:** ตัวแปร `NES_MAINTENANCE=1` บน Worker ทำให้ทุก request ยกเว้น `GET/HEAD /api/health` ตอบ 503 และ cron หยุด ปิดไว้เป็นค่าเริ่มต้น ไม่อยู่ใน `wrangler.jsonc` เพื่อให้ deploy ครั้งถัดไปปิดสวิตช์เอง
+- **เหตุผลของวิธีคัดลอก:** รูป wish บางแถวยาวเกิน 100 KB ซึ่งเกินขนาดคำสั่ง SQL สูงสุดของ D1 จึงคัดลอกข้อมูลด้วย bind parameter แทนการนำเข้า dump SQL
+- รายละเอียดและขั้นตอน: [`docs/d1-apac-move.md`](../d1-apac-move.md)
+
 ## เครดิต
 - ขั้นตอน LINE Login แบบเว็บ (authorize / callback / scope) อ้างอิงเอกสาร LINE Login v2.1 ของ LINE Corporation
