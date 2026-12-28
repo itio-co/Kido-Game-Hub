@@ -45,12 +45,12 @@
   import { pendingMerge } from './lib/lineAuth';
   import { shouldAskLine } from './lib/lineAsk';
   import { applyFreshLoginNav, consumeFreshLogin, consumeResumeLogin, isHomeHash } from './lib/freshLogin';
-  import { readStreak, refreshStreak, STREAK_EVENT, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
-  import { dismissCelebrate, offerCelebrate, subscribeCelebrate } from './lib/streakGate';
+  import { checkInStreak, clearPendingCheckinCelebrate, readStreak, refreshStreak, setStreakAppListening, STREAK_EVENT, takePendingCheckinCelebrate, takeStreakCelebrate, type StreakCache, type StreakCelebrate } from './lib/cloudSync';
+  import { dismissCelebrate, offerCelebrate, setCelebrateRoomHold, subscribeCelebrate } from './lib/streakGate';
   import { CompatibilityGate, MINIGAME_SETTINGS_KEY, setFirstClearStore, setShareEveryGameEnabled, onMinigameResult, STATUS_BAR_KEY, MinigameHost, SCENE_PORTRAIT_PROFILE, type CompatStatus, type MinigameSettingsApi, type MetroControl, type PlayMeta, type StatusBarApi } from './modules/minigame-core';
   import { awardFromResult, setRewardStore } from './modules/item';
   import './modules/item/discover';
-  import { bangkokDay, emptyRecord, viewOf } from './lib/streak';
+  import { bangkokDay, dayLabel, emptyRecord, viewOf } from './lib/streak';
   import { loadGameComponent } from './lib/moduleLoader';
   import { BooksGame, booksCounts, isBooksHotspot, isBooksRoute, parseBooks, type BooksState } from './modules/books';
   import { InviteGate } from './modules/invite';
@@ -132,9 +132,22 @@
   function openStreak(): void {
     overlay = 'streak';
     void fetchAchievements().then((rows) => (achievements = rows));
-    void refreshStreak().then((next) => {
+    void (async () => {
+      // Today not counted yet (e.g. the check-in failed on entry): try the check-in again from the panel.
+      const cached = readStreak()?.view;
+      if (!cached || cached.state !== 'done' || cached.today !== dayLabel(bangkokDay(Date.now()))) await checkInStreak({ retry: true });
+      const next = await refreshStreak();
       streak = next;
-    });
+    })();
+  }
+  function closeCelebrate(): void {
+    clearPendingCheckinCelebrate();
+    dismissCelebrate();
+  }
+  /** Offer the counted check-in celebration that is still waiting (e.g. counted before this page loaded). */
+  function offerPendingCheckin(): void {
+    const pending = takePendingCheckinCelebrate();
+    if (pending) offerCelebrate(pending);
   }
   let decorSlotId = $state<string | null>(null);
   let selectedId = $state<string | null>(null);
@@ -340,6 +353,30 @@
   function commit(): void {
     writeSave($state.snapshot(save));
   }
+
+  // Daily check-in (nes-streak-daily-checkin) can count the day while the player is still in the prologue (incl. the
+  // LINE question), the tutorial, a share landing page, the invite gate, the LINE merge sheet, or a deep-linked
+  // lab/hub game (those show while session.screen is still 'player-room'). Hold the celebration with the app-level
+  // hold until the player is back in My Room; unlike the round gate, that hold is also respected by the
+  // MinigameHost "next round" path.
+  let inviteGateShown = $state(false);
+  $effect(() => {
+    const sync = () => { inviteGateShown = !!document.querySelector('[data-testid="invite-gate"]'); };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  });
+  const celebrateHold = $derived(
+    showPrologue || showTutor || !!landingCode || !!linePending || inviteGateShown
+    || fullscreenGame || playingCase02 || showcasing || editing || browsing || !room
+    || session.screen !== 'player-room',
+  );
+  $effect(() => {
+    setCelebrateRoomHold(celebrateHold);
+    if (!celebrateHold) offerPendingCheckin();
+    return () => setCelebrateRoomHold(false);
+  });
 
   const statusSolid = $derived(!fullscreenGame && ['practice', 'level-map', 'notebook', 'case-board', 'event-select', 'difficulty'].includes(session.screen));
 
@@ -948,6 +985,7 @@
     const offBag = onBagChange(() => { helperCounts = readBag().counts; });
     void syncBag().then((b) => (helperCounts = b.counts));
     window.addEventListener(STREAK_EVENT, onStreak);
+    setStreakAppListening(true);
     // First-clear rule (minigame-core hook): the player's save holds the achievement; the menu reads it from there.
     // The full-screen achievement page is shown by WinResultDialog / FirstClearPage after the win dialog.
     setFirstClearStore({ has: (id) => session.achievements.includes(id), add: (grant) => session.addFirstClear(grant) });
@@ -981,6 +1019,7 @@
       window.removeEventListener('popstate', onBackPop);
       offBag();
       window.removeEventListener(WALLET_EVENT, onWallet); window.removeEventListener(STREAK_EVENT, onStreak);
+      setStreakAppListening(false);
       setFirstClearStore(null);
       setRewardStore(null);
       stopRewards();
@@ -1020,7 +1059,7 @@
     <StreakCelebrateDialog
       view={celebrate.view}
       batteryGranted={celebrate.batteryGranted}
-      onClose={dismissCelebrate}
+      onClose={closeCelebrate}
     />
   {/if}
   {#if linePending}

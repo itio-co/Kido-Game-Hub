@@ -13,7 +13,7 @@ import { decodeRun, tagFor, unb64url, type ChallengeRunPb } from '../src/modules
 import { ALL_RULESETS, acceptRuleset, legacyRuleset, rhythmFor, scoringFor, versionIn, resolveGame } from '../src/lib/rulesetCatalog';
 import { parseAGodIds, playerRoleByTokenHash } from '../src/lib/roles';
 import { acceptedNickname } from '../src/lib/nickname';
-import { streakRead, streakWin, type StreakReply } from './streak';
+import { streakRead, streakWin, streakWinTotal, type StreakReply } from './streak';
 import { logWin, tagRun, tagsFrom, unlogWin } from './scoreTags';
 import { liveRunFilter, playerAchievements, walletOf, type GamDb } from '../src/modules/gamification/server';
 import { AuthError, authConfig, lineChannel, lineIdentity, type AuthEnv } from './kidoAuth';
@@ -329,18 +329,6 @@ async function meApi(req: Request, env: Env, path: string): Promise<Response> {
   return res;
 }
 
-/** Row id of the win just logged, so the streak day links to it (evidence). Null when unknown. */
-async function winReportIdFor(env: Env, pid: string, clientId: string | null): Promise<number | null> {
-  try {
-    const row = clientId
-      ? await env.DB.prepare('SELECT id FROM win_reports WHERE client_id=? AND playerId=?').bind(clientId, pid).first<{ id: number }>()
-      : await env.DB.prepare('SELECT id FROM win_reports WHERE playerId=? ORDER BY id DESC LIMIT 1').bind(pid).first<{ id: number }>();
-    return row?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
 async function meRoutes(req: Request, env: Env, path: string, pid: string): Promise<Response> {
   // End only the caller's own session. The LINE link and other devices stay.
   if (path === '/logout' && req.method === 'POST') {
@@ -350,6 +338,12 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
   }
   if (path === '/streak' && req.method === 'GET') {
     const streak = await safeStreak(() => streakRead(env, pid, req.headers.get('x-streak-token')));
+    return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
+  }
+  if (path === '/streak/checkin' && req.method === 'POST') {
+    // Daily check-in: the registered player's app calls this on entry. Counts today at most once (Bangkok day).
+    const b = await body(req);
+    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken ?? req.headers.get('x-streak-token'), Date.now(), {}));
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
   }
   if (path === '/streak/win' && req.method === 'POST') {
@@ -363,8 +357,9 @@ async function meRoutes(req: Request, env: Env, path: string, pid: string): Prom
       const streak = await safeStreak(() => streakRead(env, pid, b.streakToken));
       return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
     }
-    const winReportId = logged === 'inserted' ? await winReportIdFor(env, pid, clientId) : null;
-    const streak = await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { winReportId }));
+    // nes-streak-daily-checkin: a win is logged as a stat and only raises total wins; the streak day is counted by
+    // POST /streak/checkin. The reply stays a normal streak reply (counted: false) so older cached clients finish.
+    const streak = await safeStreak(() => streakWinTotal(env, pid, b.streakToken, Date.now()));
     // Reserved the id but the streak write failed: drop the row so a retry can still count.
     if (!streak && logged === 'inserted' && clientId) await unlogWin(env.DB, clientId);
     return streak ? json({ ok: true, streak }) : err(503, 'streak unavailable');
@@ -736,7 +731,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     }
     const nick = cleanNick(run.nickname);
     const ruleset = rulesetFor(run) ?? legacyRuleset(run.game);
-    // A finished verified run with a score is a win for the daily streak, once per session.
+    // A finished verified run with a score is a win (total-wins stat), once per session.
     const prior = verified
       ? await env.DB.prepare('SELECT verified FROM runs WHERE sessionId=?').bind(run.sessionId).first<{ verified: number }>()
       : null;
@@ -763,7 +758,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
           run.challengerSessionId || null, verified, now).run();
     const stored = (res.meta?.changes ?? 0) > 0;
     if (stored) await tagRun(env.DB, run.sessionId, tagsFrom(req, b.tags));
-    const streak = countsForStreak && stored ? await safeStreak(() => streakWin(env, pid, b.streakToken, Date.now(), { runSessionId: run.sessionId })) : null;
+    // nes-streak-daily-checkin: a finished run is a win stat only; it no longer counts a streak day.
+    const streak = countsForStreak && stored ? await safeStreak(() => streakWinTotal(env, pid, b.streakToken, Date.now())) : null;
     return json({ ok: true, sessionId: run.sessionId, verified: !!verified, stored, ...(streak ? { streak } : {}) });
   }
 

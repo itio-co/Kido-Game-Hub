@@ -1,6 +1,7 @@
 /**
  * Daily streak rules, shared by the Worker (authoritative) and the client (display only).
- * A day is a Bangkok calendar day (UTC+7, no DST). A day counts when the player wins one minigame.
+ * A day is a Bangkok calendar day (UTC+7, no DST). A day counts when the registered player enters the app
+ * (daily check-in, nes-streak-daily-checkin); minigame wins only raise the total-wins card.
  * Each missed day uses one battery; with too few batteries the streak resets.
  * Each counted streak day grants one battery if the pack is not already full (max MAX_BATTERIES).
  * See docs/gdd/core.md §9.3.
@@ -113,6 +114,25 @@ export type WinOutcome = {
   restarted: boolean;
 };
 
+/**
+ * Daily check-in on `today` (nes-streak-daily-checkin): the streak day counts when the player enters the app,
+ * at most once per Bangkok day. Wins no longer move the streak, and a check-in does not move `totalWins`.
+ */
+export function applyCheckin(rec: StreakRecord, today: number): WinOutcome {
+  return applyDay(settle(rec, today), today);
+}
+
+/**
+ * A win (story, practice or ranked run) reported on `today`: only the "total wins" card moves (capped per day).
+ * The streak day itself is counted by the daily check-in. Missed days are not settled here; the next check-in
+ * or the read-only view does that.
+ */
+export function applyWinTotal(rec: StreakRecord, today: number): StreakRecord {
+  const winsToday = rec.winsDay === today ? rec.winsToday : 0;
+  if (winsToday >= MAX_WINS_PER_DAY) return rec;
+  return { ...rec, totalWins: rec.totalWins + 1, winsDay: today, winsToday: winsToday + 1 };
+}
+
 /** Record one win on `today`. The streak moves at most once per day; total wins move on every win (capped per day). */
 export function applyWin(rec: StreakRecord, today: number): WinOutcome {
   const base = settle(rec, today);
@@ -124,6 +144,12 @@ export function applyWin(rec: StreakRecord, today: number): WinOutcome {
     winsDay: today,
     winsToday: winsToday + 1,
   };
+  return applyDay(next, today);
+}
+
+/** Count `today` as a streak day on an already settled record, unless it is counted already. */
+function applyDay(next: StreakRecord, today: number): WinOutcome {
+  const base = next;
   if (base.lastDay === today) {
     return { record: next, counted: false, refilled: false, batteryGranted: false, restarted: false };
   }
