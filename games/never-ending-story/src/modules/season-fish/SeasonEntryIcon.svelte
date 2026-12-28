@@ -25,7 +25,7 @@
   });
 </script>
 
-<button type="button" class="ssn-icon" data-testid="season-entry-icon" data-season={season.id}
+<button type="button" class="hud-icon ssn-icon" data-testid="season-entry-icon" data-season={season.id}
   aria-label={t('seasonFish.entryLabel', { season: season.title[lang], n: album.progress.unlocked, total: album.progress.totalSpecies })}
   aria-haspopup="dialog" onclick={() => (open = true)}>
   <FishIcon species={showcase} locked={album.progress.totalFish === 0} size={44} />
@@ -34,36 +34,23 @@
 {#if open}<SeasonFishAlbum onClose={() => (open = false)} />{/if}
 
 <style>
-  /* Same circle as the room HUD buttons (.hud-icon in app.css). */
-  .ssn-icon {
-    position: relative;
-    width: clamp(44px, 18cqi, 64px);
-    height: clamp(44px, 18cqi, 64px);
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border-radius: 50%;
-    border: 3px solid var(--cyan);
-    background: var(--hud);
-    color: var(--ink);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-  .ssn-icon :global(.ssn-fish) { width: 72%; height: 72%; display: block; }
+  /* Uses the .hud-icon class, so size, border width, border colour, radius and fill come from the same HUD rules
+     and theme overrides as the room bag button (rounded square with the thick frame in every theme). */
+  .ssn-icon { position: relative; cursor: pointer; }
+  .ssn-icon :global(.ssn-fish) { width: 34px; height: 34px; display: block; }
   .ssn-icon:active { transform: translateY(1px); }
   .ssn-icon:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   /* Progress badge at the lower right, like the HUD lock badge; numbers only, so it stays compact. */
   .ssn-icon-badge {
     position: absolute;
-    right: -6px;
-    bottom: -4px;
+    right: -8px;
+    bottom: -6px;
     min-width: 26px;
     height: 20px;
     padding: 0 5px;
     box-sizing: border-box;
     border-radius: 10px;
-    border: 2px solid var(--cyan);
+    border: 2px solid var(--line, var(--cyan));
     background: var(--hud);
     color: var(--ink);
     font-size: 12px;
