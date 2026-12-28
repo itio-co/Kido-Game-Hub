@@ -11,6 +11,8 @@
  * installed PWAs and landscape layouts keep their existing behaviour.
  */
 
+import { sharedSlot } from './shared.ts';
+
 export const VISIBLE_FRAME_EVENT = 'nes-visible-frame';
 export const VISIBLE_FRAME_KEY = '__NES_VISIBLE_FRAME__';
 
@@ -45,7 +47,7 @@ const PAD = 8;
 /** Ignore URL-bar shrink (~50–70px); a software keyboard is much taller. */
 export const LIFT_INSET_MIN = 80;
 
-let installed: Window | null = null;
+const slot = sharedSlot('dialog-keyboard', () => ({ installed: null as Window | null }));
 let focused: HTMLElement | null = null;
 let dialog: HTMLElement | null = null;
 let saved: Partial<Record<(typeof STYLE_KEYS)[number], string>> | null = null;
@@ -188,7 +190,7 @@ function clearLift(): void {
 }
 
 function sync(): void {
-  const win = installed;
+  const win = slot.installed;
   if (!win || !focused || !focused.isConnected) {
     if (dialog) clearLift();
     return;
@@ -247,13 +249,13 @@ export function installDialogKeyboard(win: Window = window): () => void {
   if (typeof win === 'undefined' || typeof win.addEventListener !== 'function') {
     return () => {};
   }
-  if (installed === win) {
+  if (slot.installed === win) {
     return () => {};
   }
-  if (installed && installed !== win) {
+  if (slot.installed && slot.installed !== win) {
     // Tests may install against a different window; drop the previous one.
   }
-  installed = win;
+  slot.installed = win;
   win.addEventListener('focusin', onFocusIn);
   win.addEventListener('focusout', onFocusOut);
   win.addEventListener(VISIBLE_FRAME_EVENT, onViewport);
@@ -261,7 +263,7 @@ export function installDialogKeyboard(win: Window = window): () => void {
   win.visualViewport?.addEventListener('scroll', onViewport);
   win.addEventListener('resize', onViewport);
   return () => {
-    if (installed !== win) return;
+    if (slot.installed !== win) return;
     win.removeEventListener('focusin', onFocusIn);
     win.removeEventListener('focusout', onFocusOut);
     win.removeEventListener(VISIBLE_FRAME_EVENT, onViewport);
@@ -272,6 +274,6 @@ export function installDialogKeyboard(win: Window = window): () => void {
     blurTimer = 0;
     focused = null;
     clearLift();
-    installed = null;
+    slot.installed = null;
   };
 }

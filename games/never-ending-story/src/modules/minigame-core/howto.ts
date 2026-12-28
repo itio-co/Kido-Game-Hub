@@ -1,3 +1,5 @@
+import { sharedSlot } from './shared.ts';
+
 /**
  * Per-level how-to cards (minigame-core 1.13.0).
  *
@@ -142,7 +144,7 @@ export function howtoCard(
   return { kind: 'new', rules, changed };
 }
 
-const registry = new Map<string, HowToSpec>();
+const registry = sharedSlot('howto', () => new Map<string, HowToSpec>());
 
 /** A game calls this from its own `howto.ts`. Re-registering replaces the spec. */
 export function registerHowTo(gameId: string, spec: HowToSpec): HowToSpec {

@@ -132,7 +132,7 @@ export function scoreAnswer(
   return { points, streakBonus, total: points + streakBonus };
 }
 
-export function maxPossibleScore(settings: QuizDashSettings, questionCount: number): number {
+export function maxPossibleScore(settings: Pick<QuizDashSettings, 'pointsMode' | 'maxPoints' | 'streakBonus' | 'streakBonusPoints' | 'streakBonusCap'>, questionCount: number): number {
   if (settings.pointsMode === 'accuracy' || questionCount <= 0) return 0;
   let sum = 0;
   for (let i = 1; i <= questionCount; i++) {

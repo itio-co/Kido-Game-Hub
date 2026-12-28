@@ -47,7 +47,7 @@ const noOverlap = (paths: Paths): boolean => {
 test('module: lab, GOD only, id is the first-clear game id, 0.3.0, GOD menu label in th + en', () => {
   ok(mod.id === 'color-paths' && GAME_ID === mod.id, 'ids');
   ok(mod.tags.isLab === true && mod.tags.gdp === 'GDP-0011', 'tags');
-  ok(mod.version === '0.3.0', 'version');
+  ok(mod.version === '0.3.1', 'version');
   ok(!!godTh['god.lab.game.color-paths'] && !!godEn['god.lab.game.color-paths'], 'lab menu label');
 });
 
@@ -376,7 +376,7 @@ test('levelStars reads bests from the shared store; recordLevelClear keeps the b
 
 test('locales: locked strings exist in th and en', () => {
   for (const k of ['colorPaths.levelLocked', 'colorPaths.levelLockedHint', 'colorPaths.levelStars', 'colorPaths.levelGridLabel']) ok(!!th[k] && !!en[k], k);
-  ok(mod.version === '0.3.0', `color-paths version ${mod.version}`);
+  ok(mod.version === '0.3.1', `color-paths version ${mod.version}`);
 });
 
 if (failed) { console.error(`colorPaths: ${failed} failed`); process.exitCode = 1; } else console.log('colorPaths ok');

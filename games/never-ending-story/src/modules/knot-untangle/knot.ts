@@ -4,7 +4,10 @@
  * A rope only pulls when it is at full length (max-length constraint), so slack rope sags under gravity
  * and never tightens by itself while a point moves (GDP §7).
  */
+import { defineMinigame } from '../minigame-core/define.ts';
+
 export const GAME_ID = 'knot-untangle';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice', 'story'] });
 
 /** Board size in level units (portrait 5:6). The view scales it with an SVG viewBox. */
 export const BOARD = { w: 1000, h: 1200 } as const;

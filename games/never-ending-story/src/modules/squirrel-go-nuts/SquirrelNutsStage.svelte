@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     GAME_ID, adjacent, cellCount, colOf, dragTo, hintFor, kindOf, nutsResult, parse, rowOf, shortfall, stepInto, tally, tipOf, undo,
     type Hint, type NutsResult, type Plan,
@@ -171,7 +171,7 @@
     if (res.won) {
       result = res;
       // First-clear rule: every nut collected (and home on a home level) is the win, with any number of stars (GDP unlock rule).
-      recordClear(GAME_ID, true);
+      publishResult({ game: GAME_ID, won: true, theme: themeId, puzzle: res.level, stars: res.stars, hints: res.hints, ms: res.ms });
       // any star count clears the level and opens the next one
       recordLevelClear(levelNo, res.stars, res.ms);
       const next = stars.slice();

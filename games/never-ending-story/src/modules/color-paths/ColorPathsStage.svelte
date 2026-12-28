@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
-  import { FirstClearPage, peekFirstClearPage, recordClear, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
+  import { FirstClearPage, peekFirstClearPage, publishResult, ShareAction, takeFirstClearPage, LabDialog } from '../minigame-core';
   import {
     GAME_ID, colOf, coveredCells, cellCount, dragTo, endAt, filled, hintFor, joinedColor, joinedCount, pathsResult, press, rowOf, solved,
     type Hint, type Paths, type PathsResult, type Shape,
@@ -164,7 +164,7 @@
     const res = pathsResult(themeId, theme, { level: lid, def: level, paths, hints, moves, ms: performance.now() - startedAt });
     result = res;
     // First-clear rule: every pair joined is the win, with any number of stars (GDP unlock rule).
-    recordClear(GAME_ID, res.won);
+    publishResult({ game: GAME_ID, won: res.won, theme: themeId, puzzle: res.level, stars: res.stars, hints: res.hints, ms: res.ms });
     if (res.won) {
       // any star count clears the level and opens the next one
       recordLevelClear(levelNo, res.stars, res.ms);

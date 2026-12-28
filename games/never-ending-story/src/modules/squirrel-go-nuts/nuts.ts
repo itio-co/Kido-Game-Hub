@@ -8,10 +8,12 @@
  * a run that falls short just puts the squirrel back in the nest with the plan kept for editing (GDP §2 step 6).
  * Stars follow the shared minigame rule (hints only).
  */
+import { defineMinigame } from '../minigame-core/define.ts';
 import { nutsStars } from './ruleSets.ts';
 
 /** Game id for the first-clear rule (minigame-core `recordClear`, gamification `first-clear:squirrel-go-nuts`). Same as the module id. */
 export const GAME_ID = 'squirrel-go-nuts';
+defineMinigame({ id: GAME_ID, kind: 'minigame', modes: ['practice'] });
 
 export type Level = {
   /** Grid rows, all the same width: `.` floor · `#` tree · `S` nest (exactly one) · `n` nut · `b` bonus nut. */

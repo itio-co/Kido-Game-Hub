@@ -387,7 +387,7 @@ test('practice menu: sudoku is a GOD-only lab card on the practice list', () => 
 
 test('module: lab tag, version 0.1.1, locales match', () => {
   const mod = read('../../src/modules/sudoku/module.json');
-  eq([mod.id, mod.version, mod.tags.isLab], ['sudoku', '0.1.1', true], 'manifest');
+  eq([mod.id, mod.version, mod.tags.isLab], ['sudoku', '0.1.2', true], 'manifest');
   const th = read('../../src/modules/sudoku/locales/th.json');
   const en = read('../../src/modules/sudoku/locales/en.json');
   eq(Object.keys(th).sort(), Object.keys(en).sort(), 'same keys');
