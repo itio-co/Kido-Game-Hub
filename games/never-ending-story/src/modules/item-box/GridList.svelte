@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Shared grid list control: same-size square slots in auto-fill columns, a name under each art,
+   * Shared grid list control: equal-size slots in auto-fill columns, a name under each art,
    * an optional ×N count badge, dashed empty placeholders filling at least `minRows` rows.
    * Self-contained: only Svelte itself is imported, data comes in through plain props, colours use
    * CSS custom properties with fallbacks. Built so it can be ported to Kido UI with minimal changes.
@@ -100,35 +100,60 @@
 
 <style>
   .gl {
+    --gl-label-size: calc(var(--fs-sm, 0.85rem) * 0.85);
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--gl-min, 56px), 1fr));
+    align-items: start;
     gap: var(--gl-gap, 6px);
     padding: 4px 2px 8px;
   }
-  .gl-slot {
+  /* One cell box for filled, locked and empty slots: a square art area plus two label lines. */
+  .gl-slot,
+  .gl-empty {
     position: relative;
     width: 100%;
     min-width: 0;
     max-width: 100%;
+    min-height: 0;
+    margin: 0;
     box-sizing: border-box;
     padding: 4px 3px 3px;
     border-radius: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 2px;
+  }
+  .gl-slot::before,
+  .gl-empty::before {
+    content: '';
+    grid-area: 1 / 1;
+    width: 100%;
+    aspect-ratio: 1;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .gl-slot::after,
+  .gl-empty::after {
+    content: '';
+    grid-area: 2 / 1;
+    height: calc(var(--gl-label-size) * 2.6);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .gl-slot {
     border: 2px solid var(--cyan);
     background: var(--hud);
     color: var(--ink);
     font: inherit;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
     cursor: pointer;
   }
   .gl-art {
+    grid-area: 1 / 1;
     width: 100%;
-    aspect-ratio: 1;
+    height: 100%;
     min-width: 0;
     min-height: 0;
-    flex: none;
     position: relative;
     overflow: hidden;
     display: grid;
@@ -157,19 +182,32 @@
     font-weight: 800;
   }
   .gl-name {
-    min-height: 2.2em;
-    font-size: calc(var(--fs-sm, 0.85rem) * 0.85);
+    grid-area: 2 / 1;
+    flex: none;
+    width: 100%;
+    height: 2.6em;
+    font-size: var(--gl-label-size);
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.3;
+    color: inherit;
     text-align: center;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    word-break: break-word;
+    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .gl-badge {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: calc(var(--fs-sm, 0.85rem) * 0.7);
     font-weight: 600;
     line-height: 1.3;
@@ -197,7 +235,7 @@
     box-sizing: border-box;
   }
   .gl-slot.locked .gl-art {
-    opacity: 0.85;
+    opacity: 0.75;
   }
   .gl-slot.fresh {
     animation: gl-fresh 0.7s ease;
@@ -211,26 +249,7 @@
     .gl-slot.fresh { animation: none; }
   }
   .gl-empty {
-    width: 100%;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    padding: 4px 3px 3px;
-    box-sizing: border-box;
-  }
-  .gl-empty::before {
-    content: '';
-    width: 100%;
-    aspect-ratio: 1;
-    min-height: 0;
-    border-radius: 8px;
     border: 2px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
     background: color-mix(in srgb, var(--paper, var(--surface)) 40%, transparent);
-    box-sizing: border-box;
-  }
-  .gl-empty::after {
-    content: '';
-    min-height: 2.2em;
-    margin-top: 2px;
   }
 </style>

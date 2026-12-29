@@ -128,10 +128,9 @@
   .ssn-album-slots { margin-top: 8px; }
   /* Fish art fills the square slot art area; the slot chrome is the shared grid's. */
   .ssn-album-slots :global(.gl-art svg) { width: 100%; height: 100%; }
-  .ssn-album-slots :global(.gl-slot.locked) { background: var(--ssn-locked-bg); border-color: var(--ssn-locked-border); }
   /* Embedded in the Item Box Season tab: plain block inside the box, no sheet chrome. */
   .ssn-album-layer.embedded { position: static; inset: auto; z-index: auto; display: block; }
-  .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 0; border-top: 0; padding: 4px 2px 12px; box-shadow: none; background: transparent; }
+  .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 0; border-top: 0; padding: 4px 0 12px; box-shadow: none; background: transparent; }
   .ssn-album-layer { position: absolute; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; }
   .ssn-album-bg { position: absolute; inset: 0; background: var(--ssn-shade); }
   .ssn-album {
