@@ -29,6 +29,7 @@ export function avoidOverlappingBox(
   box: FractionBox | null,
   stage: { width: number; height: number },
   sizePx = GOD_FLOAT_SIZE_PX,
+  prefer: 'below' | 'beside' = 'below',
 ): { x: number; y: number } {
   if (!box || stage.width <= 0 || stage.height <= 0) return { x: pos.x, y: pos.y };
   const hx = sizePx / 2 / stage.width;
@@ -41,6 +42,14 @@ export function avoidOverlappingBox(
     pos.y - hy < box.bottom &&
     pos.y + hy > box.top;
   if (!overlaps) return { x: pos.x, y: pos.y };
+  // god-mode 1.16.1: a sheet control (e.g. the bag ✕) sits in a header row; stepping beside it keeps the
+  // bubble out of the sheet content and its other controls below.
+  if (prefer === 'beside') {
+    const l = box.left - hx - gapX;
+    if (l >= MIN) return { x: axis(l, pos.x), y: pos.y };
+    const r = box.right + hx + gapX;
+    if (r <= MAX) return { x: axis(r, pos.x), y: pos.y };
+  }
   const below = box.bottom + hy + gapY;
   if (below <= MAX) return { x: pos.x, y: axis(below, pos.y) };
   const above = box.top - hy - gapY;

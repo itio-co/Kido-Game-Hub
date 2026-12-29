@@ -2,8 +2,8 @@
   "id": "item-bag",
   "name": "Consumable helper bag",
   "kind": "feature",
-  "version": "0.1.0",
-  "description": "Shared stackable consumable helper items (first: hint-bulb หลอดไฟคำใบ้) kept in the existing bag as a separate ตัวช่วย tab. Extensible helper catalog (registerHelper). Server-authoritative D1 player_consumables + append-only consumable_ledger (wallet pattern, atomic non-negative spend, idempotent grants, one-time starter grant, God grant), client cache nesg.consumables.v1 with offline spend queue. Theme-agnostic hint fallback: hintButtonState / settingsForHint / consumeHintBulb for minigames whose free per-board hints ran out (Meawdoku, Sudoku).",
+  "version": "0.1.1",
+  "description": "0.1.1: the ตัวช่วย tab shows each helper as a slot of the shared grid list control (item-box GridList) instead of a long description card; tapping a helper opens the item detail view with its description, consumable note and «ใช้ได้ใน» games. Shared stackable consumable helper items (first: hint-bulb หลอดไฟคำใบ้) kept in the existing bag as a separate ตัวช่วย tab. Extensible helper catalog (registerHelper). Server-authoritative D1 player_consumables + append-only consumable_ledger (wallet pattern, atomic non-negative spend, idempotent grants, one-time starter grant, God grant), client cache nesg.consumables.v1 with offline spend queue. Theme-agnostic hint fallback: hintButtonState / settingsForHint / consumeHintBulb for minigames whose free per-board hints ran out (Meawdoku, Sudoku).",
   "entry": "src/modules/item-bag/index.ts",
   "publicEntries": [
     "src/modules/item-bag/index.ts",
@@ -11,7 +11,8 @@
   ],
   "dependsOn": {
     "core": ">=0.6.37",
-    "item": "^1.3.0"
+    "item": "^1.3.0",
+    "item-box": "^1.6.0"
   },
   "gdd": "src/modules/item-bag/GDD.md"
 }

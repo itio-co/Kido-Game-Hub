@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import GridList from './GridList.svelte';
+  import type { GridListItem } from './gridList';
+  import { setBagDetailHost, type BagDetailView } from './bagDetailHost';
   import { setBagDetailOpen, setBagPopHandler } from './bagHistory';
   import { ItemDetail, ItemIcon, allCollections, allItems, collectionTitle, itemCopy, itemForBagId, itemIconFile, itemImageFile, kindBySlug } from '../item';
   import { ListView, groupBy } from '../list-view';
@@ -49,23 +52,6 @@
   let albumOpen = $state(false);
   /** 1.4.0: selected category tab. */
   let tab = $state<'story' | 'helpers' | 'season'>('story');
-  /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
-  let columns = $state(6);
-  let gridEl = $state<HTMLElement | null>(null);
-
-  $effect(() => {
-    const el = gridEl;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const n = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
-      if (n > 0 && n !== columns) columns = n;
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  });
-
   /** Tabs show when the bag has a helpers tab (as before) — a season tab alone does not add a tab bar. */
   const tabsOn = $derived(helperTab !== null);
   const OTHER = 'other';
@@ -106,14 +92,17 @@
     }));
   });
   /** Cells taken in the bag grid: plain items plus one album slot. */
-  const filledCells = $derived(gridViews.length + (albumViews.length ? 1 : 0));
-  // At least 3 full rows of slots, then whole extra rows if the bag holds more. `slots` is a floor on the cell count.
-  const empties = $derived.by(() => {
-    const cols = Math.max(1, columns);
-    const floor = Math.max(slots, cols * 3);
-    const filled = Math.ceil(filledCells / cols) * cols;
-    return Math.max(0, Math.max(floor, filled) - filledCells);
+  /** Story tab cells for the shared grid list control (1.6.0): the album slot first, then plain items. */
+  const storyCells = $derived.by((): GridListItem[] => {
+    const cells: GridListItem[] = [];
+    if (albumViews.length) cells.push({ id: ALBUM_SLOT, label: t('storage.album.slot'), icon: albumIcon, count: albumViews.length, testid: 'item-slot-sticker-album', countTestid: 'sticker-album-count' });
+    for (const item of gridViews) cells.push({ id: item.id, label: item.title, icon: item.iconUrl, fresh: item.fresh, count: item.count });
+    return cells;
   });
+  const ALBUM_SLOT = '__album__';
+
+  /** 1.6.0: detail view opened by tab content (helpers, Season) through bagDetailHost. */
+  let tabDetail = $state<BagDetailView | null>(null);
 
   /** History entries this box pushed (album, then detail): Android back closes one level at a time. */
   let pushed = 0;
@@ -128,7 +117,8 @@
 
   /** Close the top level: detail first, then the album. */
   function popLevel(): void {
-    if (selectedId) selectedId = null;
+    if (tabDetail) tabDetail = null;
+    else if (selectedId) selectedId = null;
     else albumOpen = false;
   }
 
@@ -137,6 +127,17 @@
     const wasOpen = selectedId !== null;
     selectedId = id;
     if (!wasOpen) push({ nesBagDetail: id });
+  }
+
+  function selectStoryCell(id: string): void {
+    if (id === ALBUM_SLOT) openAlbum();
+    else openDetail(id);
+  }
+
+  function openTabDetail(view: BagDetailView): void {
+    const wasOpen = tabDetail !== null;
+    tabDetail = view;
+    if (!wasOpen) push({ nesBagDetail: view.testid ?? 'tab' });
   }
 
   function openAlbum(): void {
@@ -165,11 +166,12 @@
       event.stopImmediatePropagation();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || (!selectedId && !albumOpen)) return;
+      if (event.key !== 'Escape' || (!selectedId && !albumOpen && !tabDetail)) return;
       event.preventDefault();
       back();
     };
     setBagPopHandler(onPop);
+    setBagDetailHost({ open: openTabDetail, closed: () => { tabDetail = null; } });
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
@@ -177,6 +179,7 @@
         try { history.go(-pushed); } catch { /* closing the bag; onPop still attached */ }
       }
       setBagPopHandler(null);
+      setBagDetailHost(null);
       setBagDetailOpen(false);
     };
   });
@@ -185,18 +188,31 @@
 
 <div class="time-sheet" class:embedded data-testid={testid}>
   {#if !embedded}
-  <button type="button" class="calx" data-testid="item-box-close" aria-label={closeLabel} onclick={onClose}>✕</button>
+  <button type="button" class="calx" data-god-avoid data-testid="item-box-close" aria-label={closeLabel} onclick={onClose}>✕</button>
   {/if}
   <div class="calc">
     <div class="calh"><span>{title}</span></div>
-    {#if tabsOn && !selected && !albumOpen}
-      <div class="ib-tabs" role="tablist" aria-label={t('itemBag.tabs')} data-testid="item-box-tabs">
+    {#if tabsOn && !selected && !albumOpen && !tabDetail}
+      <div class="ib-tabs" data-god-avoid role="tablist" aria-label={t('itemBag.tabs')} data-testid="item-box-tabs">
         <button type="button" role="tab" class="ib-tab" class:on={tab === 'story'} aria-selected={tab === 'story'} data-testid="item-box-tab-story" onclick={() => (tab = 'story')}>{t('itemBag.tab.story')}</button>
         {#if helperTab}<button type="button" role="tab" class="ib-tab" class:on={tab === 'helpers'} aria-selected={tab === 'helpers'} data-testid="item-box-tab-helpers" onclick={() => (tab = 'helpers')}>{t('itemBag.tab.helpers')}</button>{/if}
         {#if seasonTab}<button type="button" role="tab" class="ib-tab" class:on={tab === 'season'} aria-selected={tab === 'season'} data-testid="item-box-tab-season" onclick={() => (tab = 'season')}>Season</button>{/if}
       </div>
     {/if}
-    {#if selected}
+    {#if tabDetail}
+      <ItemDetail
+        title={tabDetail.title}
+        description={tabDetail.description}
+        imageUrl={tabDetail.imageUrl ?? ''}
+        {closeLabel}
+        art={tabDetail.art}
+        onClose={back}
+      >
+        {#snippet extra()}
+          {#each tabDetail?.lines ?? [] as line, i (i)}<p class="ib-detail-line" data-testid="item-detail-line">{line}</p>{/each}
+        {/snippet}
+      </ItemDetail>
+    {:else if selected}
       <ItemDetail
         title={selected.count === null ? selected.title : `${selected.title} ×${selected.count}`}
         description={selected.description}
@@ -207,7 +223,7 @@
     {:else if albumOpen}
       <div class="album" data-testid="sticker-album-page">
         <div class="album-head">
-          <button type="button" class="album-back" data-testid="sticker-album-back" aria-label={t('storage.album.back')} onclick={back}>‹</button>
+          <button type="button" class="album-back" data-god-avoid data-testid="sticker-album-back" aria-label={t('storage.album.back')} onclick={back}>‹</button>
           <span>{t('storage.album.title')}</span>
         </div>
         <ListView id="sticker-album" groups={albumGroups} key={(v) => v.id} testid="sticker-album">
@@ -231,44 +247,7 @@
       {#if ownedIds.length === 0}
         <p class="empty">{emptyText}</p>
       {/if}
-      <div class="grid" data-testid="item-box-grid" bind:this={gridEl}>
-        {#if albumViews.length}
-          <div class="stack">
-            <ItemIcon title={t('storage.album.slot')} iconUrl={albumIcon} slug="sticker-album" onclick={openAlbum} />
-            <span class="count" data-testid="sticker-album-count">×{albumViews.length}</span>
-          </div>
-        {/if}
-        {#each gridViews as item (item.id)}
-          {#if item.count === null}
-            <ItemIcon
-              title={item.title}
-              iconUrl={item.iconUrl}
-              fresh={item.fresh}
-              slug={item.id}
-              onclick={() => openDetail(item.id)}
-            />
-          {:else}
-            <div
-              class="stack"
-              data-testid="item-stack"
-              data-item={item.id}
-              onclick={() => openDetail(item.id)}
-            >
-              <ItemIcon
-                title={item.title}
-                iconUrl={item.iconUrl}
-                fresh={item.fresh}
-                slug={item.id}
-                onclick={() => openDetail(item.id)}
-              />
-              <span class="count" data-testid="item-count" aria-label={countLabel ? countLabel(item.count) : String(item.count)}>×{item.count}</span>
-            </div>
-          {/if}
-        {/each}
-        {#each Array.from({ length: empties }, (_, index) => index) as index (index)}
-          <div class="empty-slot" data-testid="item-slot-empty" aria-hidden="true"></div>
-        {/each}
-      </div>
+      <GridList items={storyCells} minSlots={slots} onSelect={selectStoryCell} testid="item-box-grid" />
     {/if}
   </div>
 </div>
@@ -347,55 +326,12 @@
     height: 44px;
   }
   /* 1.2.0: about half the previous 3-across slot (~126px on a 473px phone → 5–6 across). */
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-    gap: 6px;
-    padding: 4px 2px 8px;
-  }
-  .stack {
-    position: relative;
-    min-width: 0;
-    cursor: pointer;
-  }
-  .stack > :global(*:first-child) {
-    width: 100%;
-  }
-  .grid :global(.item-icon),
-  .album :global(.item-icon) {
-    min-width: 0;
-    padding: 4px 3px 3px;
-    border-radius: 8px;
-    border-width: 2px;
-    gap: 2px;
-  }
-  .grid :global(.item-icon .name),
-  .album :global(.item-icon .name) {
-    min-height: 2.2em;
-    font-size: calc(var(--fs-sm, 0.85rem) * 0.85);
-    line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .grid :global(.item-icon .fallback) {
-    font-size: 0.95rem;
-  }
-  .count {
-    position: absolute;
-    top: 0;
-    right: 0;
-    min-width: 18px;
-    padding: 0 4px;
-    border-radius: var(--radius-pill, 999px);
-    background: var(--coin, var(--accent));
-    color: var(--coin-ink, var(--accent-ink));
-    border: 2px solid var(--border);
-    font-weight: 800;
-    font-size: calc(var(--fs-sm, 15px) * 0.75);
-    line-height: 1.35;
+  .ib-detail-line {
+    margin: 0;
+    font-size: var(--fs);
+    line-height: 1.5;
+    font-weight: 600;
     text-align: center;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
   }
   .album-head {
     display: flex;
@@ -448,29 +384,6 @@
   .album-row-text small {
     color: var(--text-muted, var(--text));
     font-size: var(--fs-sm, 0.85rem);
-  }
-  .empty-slot {
-    width: 100%;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    padding: 4px 3px 3px;
-    box-sizing: border-box;
-  }
-  .empty-slot::before {
-    content: '';
-    width: 100%;
-    aspect-ratio: 1;
-    min-height: 0;
-    border-radius: 8px;
-    border: 2px dashed color-mix(in srgb, var(--line, var(--border)) 55%, transparent);
-    background: color-mix(in srgb, var(--paper, var(--surface)) 40%, transparent);
-    box-sizing: border-box;
-  }
-  .empty-slot::after {
-    content: '';
-    min-height: 2.2em;
-    margin-top: 2px;
   }
   /* 1.4.0: category tabs (ของเรื่องราว / ตัวช่วย). */
   .ib-tabs {
