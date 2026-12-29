@@ -1,7 +1,13 @@
 <script lang="ts">
-  /** ตัวช่วย tab content: one row per registered helper with icon, ×N stack badge, Thai description and the minigames that can use it. */
+  /**
+   * ตัวช่วย tab content. item-bag 0.1.1: each registered helper is a slot of the shared grid list control
+   * (item-box GridList), the same control and slot size as the ของเรื่องราว tab, with a ×N badge and dashed
+   * empty placeholders. Tapping a helper opens the item detail view inside the box (description,
+   * «ใช้แล้วหมดไป», «ใช้ได้ใน: …»); Android back closes that detail first.
+   */
   import { getLocale, t } from '../../lib/i18n';
   import { imageUrl } from '../../lib/imageUrl';
+  import { GridList, openBagDetail, type GridListItem } from '../item-box';
   import { helperTitle, listHelpers } from './catalog.ts';
   import { readBag } from './client.ts';
 
@@ -22,102 +28,45 @@
       games: h.games.map((g) => (locale === 'en' ? g.title.en : g.title.th)).join(', '),
     }));
   });
+
+  const cells = $derived(rows.map((row): GridListItem => ({
+    id: row.id,
+    label: row.title,
+    icon: row.iconUrl,
+    count: row.count,
+    locked: row.count === 0,
+    testid: 'helper-slot-' + row.id,
+    countTestid: 'helper-count-' + row.id,
+    ariaLabel: `${row.title} ${t('itemBag.count', { n: row.count })}`,
+  })));
+
+  function select(id: string): void {
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    openBagDetail({
+      title: `${row.title} ×${row.count}`,
+      description: row.description,
+      imageUrl: row.iconUrl,
+      lines: [t('itemBag.consumable'), t('itemBag.usedIn', { games: row.games })],
+      testid: 'helper-' + row.id,
+    });
+  }
 </script>
 
 <div class="ibg" data-testid="helper-bag-tab">
   {#if rows.length === 0}
     <p class="ibg-empty">{t('itemBag.empty')}</p>
   {/if}
-  {#each rows as row (row.id)}
-    <article class="ibg-row" class:ibg-zero={row.count === 0} data-testid={'helper-row-' + row.id} data-item={row.id} data-count={row.count}>
-      <div class="ibg-icon">
-        <img src={row.iconUrl} alt="" />
-        <span class="ibg-count" data-testid={'helper-count-' + row.id} aria-label={t('itemBag.count', { n: row.count })}>×{row.count}</span>
-      </div>
-      <div class="ibg-text">
-        <strong class="ibg-title">{row.title} <small>{t('itemBag.consumable')}</small></strong>
-        <p class="ibg-desc">{row.description}</p>
-        <p class="ibg-games" data-testid={'helper-games-' + row.id}>{t('itemBag.usedIn', { games: row.games })}</p>
-      </div>
-    </article>
-  {/each}
+  <GridList items={cells} onSelect={select} testid="helper-bag-grid" />
 </div>
 
 <style>
-  .ibg {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 4px 2px 8px;
-  }
-  .ibg-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px;
-    border-radius: 12px;
-    border: 2px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-  }
-  .ibg-zero .ibg-icon img { opacity: 0.55; }
-  .ibg-icon {
-    position: relative;
-    flex: none;
-    width: 64px;
-    height: 64px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--surface-2);
-  }
-  .ibg-icon img {
-    width: 52px;
-    height: 52px;
-    object-fit: contain;
-  }
-  .ibg-count {
-    position: absolute;
-    top: -6px;
-    right: -8px;
-    min-width: 22px;
-    padding: 0 5px;
-    border-radius: var(--radius-pill, 999px);
-    background: var(--coin, var(--accent));
-    color: var(--coin-ink, var(--accent-ink));
-    border: 2px solid var(--border);
-    font-weight: 800;
-    font-size: calc(var(--fs-sm, 15px) * 0.8);
-    line-height: 1.35;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .ibg-text {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .ibg-title {
-    font-size: calc(var(--fs, 1rem) + 1px);
-  }
-  .ibg-title small {
-    font-weight: 600;
-    font-size: var(--fs-sm, 0.85rem);
-    opacity: 0.75;
-    margin-left: 4px;
-  }
-  .ibg-desc,
-  .ibg-games {
-    margin: 0;
-    font-size: var(--fs, 1rem);
-    line-height: 1.45;
-  }
-  .ibg-games {
-    font-weight: 700;
-  }
   .ibg-empty {
     margin: 16px 8px;
     text-align: center;
+  }
+  /* Helpers at 0 stay readable but look spent. */
+  .ibg :global(.gl-slot.locked .gl-art) {
+    opacity: 0.55;
   }
 </style>

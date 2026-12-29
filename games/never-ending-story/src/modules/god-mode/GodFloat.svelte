@@ -92,6 +92,20 @@
     };
   }
 
+  function avoidBoxes(stage: HTMLElement): { left: number; top: number; right: number; bottom: number }[] {
+    const s = stage.getBoundingClientRect();
+    if (s.width <= 0 || s.height <= 0) return [];
+    return [...stage.querySelectorAll('[data-god-avoid]')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({
+        left: (r.left - s.left) / s.width,
+        top: (r.top - s.top) / s.height,
+        right: (r.right - s.left) / s.width,
+        bottom: (r.bottom - s.top) / s.height,
+      }));
+  }
+
   function syncView(): void {
     const stage = root?.offsetParent as HTMLElement | null;
     const rect = stage?.getBoundingClientRect();
@@ -100,7 +114,10 @@
       viewY = y;
       return;
     }
-    const next = avoidOverlappingBox({ x, y }, headerBox(), { width: rect.width, height: rect.height });
+    let next = avoidOverlappingBox({ x, y }, headerBox(), { width: rect.width, height: rect.height });
+    // god-mode 1.16.1: also step off sheet controls marked data-god-avoid (e.g. the bag ✕), which the
+    // bubble covered because it sits above every sheet. Saved preferences are not changed.
+    if (stage) for (const box of avoidBoxes(stage)) next = avoidOverlappingBox(next, box, { width: rect.width, height: rect.height }, undefined, 'beside');
     viewX = next.x;
     viewY = next.y;
   }

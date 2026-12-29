@@ -5,22 +5,31 @@
     imageUrl,
     closeLabel,
     onClose,
+    extra,
+    art,
   }: {
     title: string;
     description: string;
     imageUrl: string;
     closeLabel: string;
     onClose: () => void;
+    /** Optional content under the description (e.g. «ใช้ได้ใน» line, rarity). */
+    extra?: import('svelte').Snippet;
+    /** Optional art shown where the image goes (e.g. an inline SVG). */
+    art?: import('svelte').Snippet;
   } = $props();
 </script>
 
 <div class="item-detail" data-testid="item-detail" role="dialog" aria-label={title}>
-  <button type="button" class="close" data-testid="item-detail-close" aria-label={closeLabel} onclick={onClose}>✕</button>
-  {#if imageUrl}
+  <button type="button" class="close" data-god-avoid data-testid="item-detail-close" aria-label={closeLabel} onclick={onClose}>✕</button>
+  {#if art}
+    <div class="art">{@render art()}</div>
+  {:else if imageUrl}
     <img src={imageUrl} alt="" />
   {/if}
   <h2>{title}</h2>
   <p>{description}</p>
+  {#if extra}{@render extra()}{/if}
 </div>
 
 <style>
@@ -31,6 +40,16 @@
     gap: 12px;
     padding: 8px 8px 4px;
     text-align: center;
+  }
+  .art {
+    width: min(100%, 240px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+  .art :global(svg) {
+    width: 100%;
+    height: 100%;
   }
   .item-detail img {
     width: min(100%, 240px);

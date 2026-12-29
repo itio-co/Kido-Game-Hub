@@ -23,8 +23,9 @@ if (!chrome) {
 }
 
 const img = (file) => new URL(`../public/img/${file}`, import.meta.url).href;
-const boxCss = readFileSync(new URL('../src/modules/item-box/ItemBox.svelte', import.meta.url), 'utf8');
-const boxStyle = boxCss.slice(boxCss.indexOf('<style>'), boxCss.indexOf('</style>'));
+// item-box 1.6.0: the bag grid is the shared grid list control (GridList.svelte).
+const boxCss = readFileSync(new URL('../src/modules/item-box/GridList.svelte', import.meta.url), 'utf8');
+const boxStyle = boxCss.slice(boxCss.indexOf('<style>') + 7, boxCss.indexOf('</style>'));
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
@@ -34,12 +35,12 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   ${style}
   ${boxStyle}
 </style></head><body>
-<div class="phone"><div class="calc"><div class="grid" id="grid">
-  <button class="item-icon" id="key"><span class="glyph"><img src="${img('items/star-box-key.png')}" alt=""></span><span class="name">กุญแจ</span></button>
-  <button class="item-icon" id="coin"><span class="glyph"><img src="${img('items/streak-coin.png')}" alt=""></span><span class="name">เหรียญ</span></button>
-  <button class="item-icon" id="star"><span class="glyph"><img src="${img('case02/08-star-z08.webp')}" alt=""></span><span class="name">ดาวราศี</span></button>
-  <button class="item-icon" id="disc"><span class="glyph"><img src="${img('case02/04-star-disc-front.webp')}" alt=""></span><span class="name">แผ่นดาว</span></button>
-  <div class="empty-slot" id="empty"></div>
+<div class="phone"><div class="calc"><div class="gl" id="grid">
+  <button class="gl-slot" id="key"><span class="gl-art"><img src="${img('items/star-box-key.png')}" alt=""></span><span class="gl-name">กุญแจ</span></button>
+  <button class="gl-slot" id="coin"><span class="gl-art"><img src="${img('items/streak-coin.png')}" alt=""></span><span class="gl-name">เหรียญ</span></button>
+  <button class="gl-slot" id="star"><span class="gl-art"><img src="${img('case02/08-star-z08.webp')}" alt=""></span><span class="gl-name">ดาวราศี</span></button>
+  <button class="gl-slot" id="disc"><span class="gl-art"><img src="${img('case02/04-star-disc-front.webp')}" alt=""></span><span class="gl-name">แผ่นดาว</span></button>
+  <div class="gl-empty" id="empty"></div>
 </div></div></div>
 </body></html>`;
 
@@ -49,7 +50,7 @@ await page.setContent(html, { waitUntil: 'networkidle' });
 const boxes = await page.evaluate(() => {
   const box = (id) => {
     const el = document.getElementById(id);
-    const glyph = el.querySelector('.glyph');
+    const glyph = el.querySelector('.gl-art');
     const image = el.querySelector('img');
     const r = el.getBoundingClientRect();
     const g = glyph ? glyph.getBoundingClientRect() : null;

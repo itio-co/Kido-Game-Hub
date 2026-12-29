@@ -10,6 +10,14 @@
   import { RARITY_LABEL, currentFishSeason } from './catalog.ts';
   import { onSeasonChange, refreshSeason, seasonAlbum } from './client.ts';
   import FishIcon from './FishIcon.svelte';
+  import { GridList, openBagDetail, type GridListItem } from '../item-box';
+
+  /**
+   * 0.1.6: embedded in the Item Box Season tab, the species render through the shared grid list control
+   * (item-box GridList): same slot size, columns and dashed placeholders as the other bag tabs.
+   * Collected = colour art + name + ×N; locked = silhouette + ???. Tapping a fish opens the item detail
+   * view inside the box (name, rarity, count or ยังไม่พบ). The standalone album sheet keeps its cards.
+   */
 
   let { onClose = () => {}, embedded = false }: { onClose?: () => void; /** 0.1.5: render inline (Item Box Season tab) without the sheet layer, backdrop, dialog role or close button. */ embedded?: boolean } = $props();
   const season = currentFishSeason();
@@ -26,6 +34,33 @@
   function onKey(e: KeyboardEvent): void { if (!embedded && e.key === 'Escape') { e.stopPropagation(); onClose(); } }
   /** The sheet is portalled to `.phone`; the embedded tab panel must stay where it is rendered. */
   function portalUnlessEmbedded(node: HTMLElement) { return embedded ? {} : portalToPhone(node); }
+  const fishCells = $derived(season.species.map((sp): GridListItem => {
+    const n = album.counts[sp.id] ?? 0;
+    return {
+      id: sp.id,
+      label: n > 0 ? sp.name[lang] : '???',
+      count: n > 0 ? n : null,
+      locked: n === 0,
+      testid: 'season-fish-slot-' + sp.id,
+      ariaLabel: n > 0 ? `${sp.name[lang]} ${t('seasonFish.caught', { n })}` : t('seasonFish.locked'),
+    };
+  }));
+  let detailFish = $state<string | null>(null);
+  function selectFish(id: string): void {
+    const sp = season.species.find((x) => x.id === id);
+    if (!sp) return;
+    const n = album.counts[sp.id] ?? 0;
+    detailFish = sp.id;
+    openBagDetail({
+      title: sp.name[lang],
+      description: n > 0 ? t('seasonFish.caught', { n }) : t('seasonFish.locked'),
+      lines: [RARITY_LABEL[sp.rarity][lang]],
+      art: fishDetailArt,
+      testid: 'season-fish-' + sp.id,
+    });
+  }
+  const detailSpecies = $derived(season.species.find((x) => x.id === detailFish) ?? null);
+
   const day = (d: string) => { const [y, m, dd] = d.split('-'); return `${Number(dd)}/${Number(m)}/${y}`; };
 </script>
 
@@ -59,6 +94,16 @@
       </ul>
     </div>
 
+    {#if embedded}
+      <div class="ssn-album-slots" data-testid="season-album-grid">
+        <GridList items={fishCells} onSelect={selectFish} testid="season-fish-grid">
+          {#snippet art(cell)}
+            {@const sp = season.species.find((x) => x.id === cell.id)}
+            {#if sp}<FishIcon species={sp} locked={cell.locked} size={74} />{/if}
+          {/snippet}
+        </GridList>
+      </div>
+    {:else}
     <ul class="ssn-album-grid" data-testid="season-album-grid">
       {#each season.species as sp (sp.id)}
         {@const n = album.counts[sp.id] ?? 0}
@@ -70,11 +115,20 @@
         </li>
       {/each}
     </ul>
+    {/if}
     <p class="ssn-album-note">{t('seasonFish.howTo')}</p>
   </div>
 </div>
 
+{#snippet fishDetailArt()}
+  {#if detailSpecies}<FishIcon species={detailSpecies} locked={(album.counts[detailSpecies.id] ?? 0) === 0} size={160} />{/if}
+{/snippet}
+
 <style>
+  .ssn-album-slots { margin-top: 8px; }
+  /* Fish art fills the square slot art area; the slot chrome is the shared grid's. */
+  .ssn-album-slots :global(.gl-art svg) { width: 100%; height: 100%; }
+  .ssn-album-slots :global(.gl-slot.locked) { background: var(--ssn-locked-bg); border-color: var(--ssn-locked-border); }
   /* Embedded in the Item Box Season tab: plain block inside the box, no sheet chrome. */
   .ssn-album-layer.embedded { position: static; inset: auto; z-index: auto; display: block; }
   .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 0; border-top: 0; padding: 4px 2px 12px; box-shadow: none; background: transparent; }
