@@ -21,6 +21,7 @@
     countLabel,
     albumKind = null,
     helperTab = null,
+    seasonTab = null,
   }: {
     title: string;
     ownedIds: readonly string[];
@@ -40,12 +41,14 @@
     albumKind?: string | null;
     /** 1.4.0: adds two category tabs, ของเรื่องราว (the usual grid) and ตัวช่วย (this snippet, e.g. item-bag HelperBagTab). Null = old bag without tabs. */
     helperTab?: Snippet | null;
+    /** 1.5.0: adds a third tab "Season" (season-fish collection, story nes-season-home-icon) rendered from this snippet. */
+    seasonTab?: Snippet | null;
   } = $props();
 
   let selectedId = $state<string | null>(null);
   let albumOpen = $state(false);
   /** 1.4.0: selected category tab. */
-  let tab = $state<'story' | 'helpers'>('story');
+  let tab = $state<'story' | 'helpers' | 'season'>('story');
   /** Measured auto-fill column count; 3-row floor uses this (6×3 on a 473px phone, 5×3 on 390px). */
   let columns = $state(6);
   let gridEl = $state<HTMLElement | null>(null);
@@ -63,6 +66,8 @@
     return () => ro.disconnect();
   });
 
+  /** Tabs show when the bag has a helpers tab (as before) — a season tab alone does not add a tab bar. */
+  const tabsOn = $derived(helperTab !== null);
   const OTHER = 'other';
   const views = $derived(ownedIds.map((id) => {
     const item = itemForBagId(id);
@@ -184,10 +189,11 @@
   {/if}
   <div class="calc">
     <div class="calh"><span>{title}</span></div>
-    {#if helperTab && !selected && !albumOpen}
+    {#if tabsOn && !selected && !albumOpen}
       <div class="ib-tabs" role="tablist" aria-label={t('itemBag.tabs')} data-testid="item-box-tabs">
         <button type="button" role="tab" class="ib-tab" class:on={tab === 'story'} aria-selected={tab === 'story'} data-testid="item-box-tab-story" onclick={() => (tab = 'story')}>{t('itemBag.tab.story')}</button>
-        <button type="button" role="tab" class="ib-tab" class:on={tab === 'helpers'} aria-selected={tab === 'helpers'} data-testid="item-box-tab-helpers" onclick={() => (tab = 'helpers')}>{t('itemBag.tab.helpers')}</button>
+        {#if helperTab}<button type="button" role="tab" class="ib-tab" class:on={tab === 'helpers'} aria-selected={tab === 'helpers'} data-testid="item-box-tab-helpers" onclick={() => (tab = 'helpers')}>{t('itemBag.tab.helpers')}</button>{/if}
+        {#if seasonTab}<button type="button" role="tab" class="ib-tab" class:on={tab === 'season'} aria-selected={tab === 'season'} data-testid="item-box-tab-season" onclick={() => (tab = 'season')}>Season</button>{/if}
       </div>
     {/if}
     {#if selected}
@@ -217,6 +223,8 @@
           {/snippet}
         </ListView>
       </div>
+    {:else if seasonTab && helperTab && tab === 'season'}
+      <div role="tabpanel" data-testid="item-box-season-panel">{@render seasonTab()}</div>
     {:else if helperTab && tab === 'helpers'}
       <div role="tabpanel" data-testid="item-box-helpers-panel">{@render helperTab()}</div>
     {:else}
@@ -471,8 +479,14 @@
     margin: 0 2px 10px;
   }
   .ib-tab {
-    flex: 1;
+    /* 1.5.0: size each tab from its label (equal thirds made ของเรื่องราว spill out of its pill on narrow phones). */
+    flex: 1 1 auto;
+    min-width: max-content;
     min-height: 44px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    line-height: 1.25;
+    white-space: nowrap;
     border-radius: var(--radius-pill, 999px);
     border: 2px solid var(--border);
     background: var(--surface);

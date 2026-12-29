@@ -11,7 +11,7 @@
   import { onSeasonChange, refreshSeason, seasonAlbum } from './client.ts';
   import FishIcon from './FishIcon.svelte';
 
-  let { onClose }: { onClose: () => void } = $props();
+  let { onClose = () => {}, embedded = false }: { onClose?: () => void; /** 0.1.5: render inline (Item Box Season tab) without the sheet layer, backdrop, dialog role or close button. */ embedded?: boolean } = $props();
   const season = currentFishSeason();
   let tick = $state(0);
   const album = $derived.by(() => { void tick; return seasonAlbum(season); });
@@ -23,15 +23,17 @@
     void refreshSeason().then(() => { tick++; });
     return off;
   });
-  function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }
+  function onKey(e: KeyboardEvent): void { if (!embedded && e.key === 'Escape') { e.stopPropagation(); onClose(); } }
+  /** The sheet is portalled to `.phone`; the embedded tab panel must stay where it is rendered. */
+  function portalUnlessEmbedded(node: HTMLElement) { return embedded ? {} : portalToPhone(node); }
   const day = (d: string) => { const [y, m, dd] = d.split('-'); return `${Number(dd)}/${Number(m)}/${y}`; };
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<div class="ssn-album-layer" use:portalToPhone>
-  <div class="ssn-album-bg" role="presentation" onclick={onClose}></div>
-  <div class="ssn-album" role="dialog" aria-modal="true" aria-labelledby="ssn-album-title" data-testid="season-album" data-season={season.id}
+<div class="ssn-album-layer" class:embedded use:portalUnlessEmbedded>
+  {#if !embedded}<div class="ssn-album-bg" role="presentation" onclick={onClose}></div>{/if}
+  <div class="ssn-album" class:embedded role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-labelledby="ssn-album-title" data-testid="season-album" data-season={season.id}
     data-unlocked={album.progress.unlocked} data-total-species={album.progress.totalSpecies} data-total-fish={album.progress.totalFish} style="--ssn-accent: {season.accent}">
     <header class="ssn-album-head">
       <div class="ssn-album-titles">
@@ -39,7 +41,7 @@
         <p class="ssn-album-season" data-testid="season-album-season">{season.title[lang]}</p>
         <p class="ssn-album-dates">{t('seasonFish.period', { from: day(season.startsOn), to: day(season.endsOn) })}</p>
       </div>
-      <button type="button" class="ssn-album-close" data-testid="season-album-close" aria-label={t('seasonFish.close')} onclick={onClose}>✕</button>
+      {#if !embedded}<button type="button" class="ssn-album-close" data-testid="season-album-close" aria-label={t('seasonFish.close')} onclick={onClose}>✕</button>{/if}
     </header>
 
     <div class="ssn-album-progress">
@@ -73,6 +75,9 @@
 </div>
 
 <style>
+  /* Embedded in the Item Box Season tab: plain block inside the box, no sheet chrome. */
+  .ssn-album-layer.embedded { position: static; inset: auto; z-index: auto; display: block; }
+  .ssn-album.embedded { width: 100%; max-width: none; max-height: none; overflow: visible; border-radius: 0; border-top: 0; padding: 4px 2px 12px; box-shadow: none; background: transparent; }
   .ssn-album-layer { position: absolute; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; }
   .ssn-album-bg { position: absolute; inset: 0; background: var(--ssn-shade); }
   .ssn-album {
@@ -106,7 +111,9 @@
   .ssn-album-card.locked { background: var(--ssn-locked-bg); border-color: var(--ssn-locked-border); }
   .ssn-album-art { position: relative; height: 76px; display: flex; align-items: center; justify-content: center; }
   .ssn-album-q { position: absolute; font-size: 22px; font-weight: 900; color: var(--ssn-white); text-shadow: 0 1px 2px var(--ssn-shadow-soft); }
-  .ssn-album-name { font-size: 14px; }
+  /* Cards are always light water / locked grey, so their text uses the fixed dark season ink instead of the theme text colour (pale in dark themes). */
+  .ssn-album-name { font-size: 14px; color: var(--ssn-ink); }
+  .ssn-album-card .ssn-album-count { color: color-mix(in srgb, var(--ssn-ink) 70%, var(--ssn-locked-bg)); }
   .ssn-album-rarity { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: var(--ssn-rarity-common-bg); color: var(--ssn-rarity-common-ink); }
   .ssn-album-rarity[data-rarity='uncommon'] { background: var(--ssn-rarity-uncommon-bg); color: var(--ssn-rarity-uncommon-ink); }
   .ssn-album-rarity[data-rarity='rare'] { background: var(--ssn-rarity-rare-bg); color: var(--ssn-rarity-rare-ink); }

@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.13.8",
+      "date": "2026-12-28",
+      "title": {
+        "en": "Season collection moves into a Season tab in the Item Box, and My Room's bottom-right buttons share one vertical toolbar",
+        "th": "ชุดสะสมปลาประจำซีซันย้ายไปเป็นแท็บ Season ในกระเป๋า และปุ่มมุมขวาล่างของห้องของฉันรวมเป็นแถบเครื่องมือแนวตั้ง"
+      },
+      "body": {
+        "en": "season-fish@0.1.5 / item-box@1.5.0: the seasonal fish collection on the home page «ห้องของฉัน» moves into a third tab labelled Season in the room bag (Item Box), after «ของเรื่องราว» and «ตัวช่วย». The full-width «ซีซัน · สะสมปลา» card, which covered the keepsake-shelf hotspot on 360x640, is removed, and the Season Fish Album is shown embedded in the tab without its own backdrop or close button. core@0.13.8: the bottom-right buttons of My Room (the God player file and achievements buttons, the bag and the streak) are grouped in one vertical toolbar with equal spacing, and the right-rug hotspot moves slightly inward so it no longer overlaps the bag button. The Meawdoku Lobby season card is unchanged.",
+        "th": "season-fish@0.1.5 / item-box@1.5.0: ชุดสะสมปลาประจำซีซันของหน้าแรก «ห้องของฉัน» ย้ายไปเป็นแท็บที่สามชื่อ Season ในกระเป๋าของห้อง (Item Box) ต่อจาก «ของเรื่องราว» และ «ตัวช่วย» การ์ด «ซีซัน · สะสมปลา» แบบเต็มความกว้างซึ่งทับจุดแตะชั้นของที่ระลึกบนจอ 360x640 ถูกเอาออก และสมุดสะสมปลาแสดงแบบฝังในแท็บโดยไม่มีฉากหลังและปุ่มปิดของตัวเอง core@0.13.8: ปุ่มมุมขวาล่างของ «ห้องของฉัน» (ปุ่มแฟ้มผู้เล่นและความสำเร็จของ God ปุ่มกระเป๋า และสตรีค) รวมอยู่ในแถบเครื่องมือแนวตั้งเดียวที่เว้นระยะเท่ากัน และจุดแตะพรมขวาเลื่อนเข้าด้านในเล็กน้อยเพื่อไม่ให้ทับปุ่มกระเป๋า การ์ดซีซันใน Lobby เหมียวดูกุยังเหมือนเดิม"
+      },
+      "url": "https://github.com/itio-co/Kido-Game-Hub/releases/tag/nes-v0.13.8"
+    },
+    {
       "version": "0.13.7",
       "date": "2026-12-28",
       "title": {

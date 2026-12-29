@@ -31,7 +31,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Prologue from './components/Prologue.svelte';
   import RoomView from './components/RoomView.svelte';
-  import { SeasonEntryCard } from './modules/season-fish';
+  import { SeasonFishAlbum } from './modules/season-fish';
   import ShowcaseView from './components/ShowcaseView.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Sheet from './components/Sheet.svelte';
@@ -1278,35 +1278,24 @@
         title={t('share.room.chip')}
         onclick={() => (overlay = 'join-room')}
       >{t('share.room.chip')}</button>
-      <button
-        type="button"
-        class="streak-chip"
-        class:lit={streakView.state === 'done'}
-        class:cold={streakView.count === 0}
-        data-testid="streak-btn"
-        aria-label={t('streak.button', { n: streakView.count })}
-        title={t('streak.title')}
-        onclick={openStreak}
-      >
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <path d="M13.6 2 4.8 13.4h6l-1.4 8.6 8.8-11.4h-6z" fill="currentColor" />
-        </svg>
-        <span class="n" data-testid="streak-btn-count">{streakView.count}</span>
-      </button>
-      <button
-        type="button"
-        class="hud-icon room-bag"
-        data-testid="room-bag-btn"
-        aria-label={t('hud.bag')}
-        title={t('hud.bag')}
-        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
-      >
-        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-          <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-          <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-      </button>
+      <!-- Room Vertical Toolbar (story nes-season-home-icon): one bottom-right rail. Order top to bottom:
+           Kido dossier (God), achievements (God), bag, streak. The season collection is the Season tab of the room bag. Items stack with flex gap, no per-button offsets. -->
+      <div class="room-toolbar" data-testid="room-toolbar">
+      {#if kidoUiScreensOn}
+        <button
+          type="button"
+          class="hud-icon room-kido-dossier"
+          data-testid="room-kido-dossier-btn"
+          aria-label={t('kidoUi.dossier.button')}
+          title={t('kidoUi.dossier.button')}
+          onclick={() => { overlay = 'kido-dossier'; void fetchWallet().then((w) => (wallet = w)); }}
+        >
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M5 4h10l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
       {#if achievementsOn}
         <button
           type="button"
@@ -1323,29 +1312,38 @@
           </svg>
         </button>
       {/if}
-      {#if kidoUiScreensOn}
-        <button
-          type="button"
-          class="hud-icon room-kido-dossier"
-          data-testid="room-kido-dossier-btn"
-          aria-label={t('kidoUi.dossier.button')}
-          title={t('kidoUi.dossier.button')}
-          onclick={() => { overlay = 'kido-dossier'; void fetchWallet().then((w) => (wallet = w)); }}
-        >
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-            <path d="M5 4h10l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-            <path d="M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </button>
-      {/if}
-    {/if}
-
-    <!-- Season entry on the home page (season-fish 0.1.4, story nes-season-card-home): the same card that was on มุมฝึกเล่น, for every player. -->
-    {#if session.screen === 'player-room' && session.ready && !overlay && !showTutor && !showPrologue && !placingPhoto && !session.overlay}
-      <div class="room-season" data-testid="room-season">
-        <SeasonEntryCard />
+      <button
+        type="button"
+        class="hud-icon room-bag"
+        data-testid="room-bag-btn"
+        aria-label={t('hud.bag')}
+        title={t('hud.bag')}
+        onclick={() => { overlay = 'room-bag'; void fetchWallet().then((w) => (wallet = w)); }}
+      >
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <path d="M6 9.2h12v9.3a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <path d="M9 9.2V7.6a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M6 13.2h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="streak-chip"
+        class:lit={streakView.state === 'done'}
+        class:cold={streakView.count === 0}
+        data-testid="streak-btn"
+        aria-label={t('streak.button', { n: streakView.count })}
+        title={t('streak.title')}
+        onclick={openStreak}
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M13.6 2 4.8 13.4h6l-1.4 8.6 8.8-11.4h-6z" fill="currentColor" />
+        </svg>
+        <span class="n" data-testid="streak-btn-count">{streakView.count}</span>
+      </button>
       </div>
     {/if}
+
 
     {#if overlay === 'theme' && session.screen === 'player-room'}
       <ThemeSheet
@@ -1376,6 +1374,7 @@
         onClose={() => (overlay = null)}
       >
             {#snippet helperTab()}<HelperBagTab counts={helperCounts} />{/snippet}
+            {#snippet seasonTab()}<SeasonFishAlbum embedded />{/snippet}
           </ItemBox>
     {:else if overlay === 'achievements' && achievementsOn && session.screen === 'player-room'}
       <AchievementsPage input={achInput} onClose={() => (overlay = null)} />
@@ -1499,16 +1498,26 @@
 
 <style>
   .applab { position: absolute; left: 0; right: 0; bottom: 0; top: var(--app-status-h, calc(48px + env(safe-area-inset-top, 0px))); overscroll-behavior-y: none; }
-  /* Season entry card on the home page: full width just under the GOD bubble's default spot (status bar bottom 48px +
-     GOD bubble 64px + 12px), on the ceiling band of the room art, above the souvenir-shelf hotspot. */
-  .room-season {
+  /* Room Vertical Toolbar (story nes-season-home-icon): one bottom-right rail holding the Kido dossier and achievements
+     buttons (God only), the bag and the streak chip at the bottom. Flex column + gap, so items stack
+     naturally without per-button bottom offsets. Bottom-left chips (theme, join room) are unchanged. */
+  .room-toolbar {
     position: absolute;
     z-index: 5;
-    left: 12px;
     right: 12px;
-    top: calc(var(--app-status-h, 60px) + 64px);
+    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    pointer-events: none;
   }
-  .room-season :global(.ssn-entry) { margin: 0; }
+  .room-toolbar > :global(*) { pointer-events: auto; }
+  .room-toolbar .streak-chip,
+  .room-toolbar .hud-icon {
+    position: relative;
+    inset: auto;
+  }
 
   .theme-chip {
     position: absolute;
@@ -1555,27 +1564,6 @@
     align-items: center;
     gap: 4px;
     font-family: "Itim", "Noto Sans Thai", sans-serif;
-  }
-  /* Room bag (gamification): bottom-right, directly above the streak chip. */
-  .hud-icon.room-bag {
-    right: 12px;
-    left: auto;
-    z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + clamp(44px, 18cqi, 64px) + 12px);
-  }
-  /* Achievement page button (flag feature:achievements-page): directly above the room bag. */
-  .hud-icon.room-achv {
-    right: 12px;
-    left: auto;
-    z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 2 * clamp(44px, 18cqi, 64px) + 24px);
-  }
-  /* Kido UI Player Case Dossier button (flag feature:kido-ui-screens): directly above achievements. */
-  .hud-icon.room-kido-dossier {
-    right: 12px;
-    left: auto;
-    z-index: 5;
-    bottom: calc(var(--hud-btn-bottom) + var(--safe-bottom) + 3 * clamp(44px, 18cqi, 64px) + 36px);
   }
   .streak-chip .n { font-size: 26px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
   .streak-chip.lit { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
